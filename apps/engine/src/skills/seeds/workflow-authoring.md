@@ -61,13 +61,13 @@ use POST, PUT, PATCH or DELETE as discovery. For a write-only connector, use
 its documented request contract and the held preview with declared destination
 input. Skipping available read evidence makes the pipeline generate guesses.
 
-1. **Ground** — Use the connector IDs and slugs already in context. Look up
-   an identity when it is missing or ambiguous. For EVERY connector the workflow will call:
-   (a) a read-only `probe_connector`; (b) a read-only `call_connector` when
-   the probe does not cover the needed shape; and
-   (c) `search_docs` / `search_knowledge` when the endpoint surface is
-   unclear. For no-safe-read connectors, use the documented request contract;
-   never dispatch a write to manufacture evidence.
+1. **Ground** — Reuse known IDs/slugs; look up identity only when missing or
+   ambiguous. For each connector with a safe read, make one focused initial
+   `probe_connector` against the documented endpoint relevant to the planned
+   step. Add another focused read, `call_connector`, or docs lookup only for a
+   concrete missing identity, field, pagination, or response shape. For a
+   write-only connector, use its documented request contract and never write
+   to manufacture evidence.
 2. **`author_workflow`** (ONE call) — pass the user's goal VERBATIM plus the
    connector ids/slugs (and an `input_example` when the user supplied one).
    Pass an explicitly requested workflow `name` and `slug` in those tool fields.
@@ -188,9 +188,11 @@ shape that fails at runtime. Follow the order:
 2. **`list_connectors`.** List when the available identities are unknown.
    Reuse a known connector. Request its details only for missing configuration
    such as the base URL or the exact environment-specific placeholder.
-3. **Read-only `probe_connector` (MANDATORY when available).** Verify a safe
-   read and record its shape. For write-only connectors, use the documented
-   request contract; never probe with a write.
+3. **Read-only `probe_connector` (MANDATORY when available).** Make one
+   focused safe read relevant to the planned step. Add another probe or detail
+   lookup only for a concrete missing identity, field, pagination, or response
+   shape — never browse endpoint depths just to collect more evidence. For
+   write-only connectors, use docs; never probe a write.
 4. **Read-only `call_connector` (probe supplement).** Capture a needed read
    shape. For a write-only operation, preserve documented method, URL and body;
    the held preview is the first resolved request artifact.
@@ -205,7 +207,7 @@ shape that fails at runtime. Follow the order:
    grounds generation in the recorded shapes; without them it generates
    against guesses.
 
-Load a topic when its guidance is missing for the operation you are about to perform.
+Load a topic only when its guidance is needed.
 
 ## Five consecutive failures → ask the user
 
@@ -266,4 +268,4 @@ Give each workflow `output_schema` property a `title` and `x-title` `{"de","en"}
 
 ## Focused authoring skills
 
-For a new draft, pass the goal and resolved connectors to `author_workflow`; its generator selects `workflow-authoring-*` topic guidance. When writing or repairing steps yourself, the topic rules reach you only through `load_skill`. Load the relevant topic then or when the generator reports a need. Use `load_skill('workflow-authoring-<topic>')`: `structures` for loops, branches and parallel steps, `transforms` for code, `repair` for patches, `automation` and `schedules` for activation, `boundaries` for limits, `product-callers` for identity and storage, `transactional-mail`, `output-format` and `loop-examples`.
+For a new draft, pass the goal and resolved connectors to `author_workflow`; its generator selects `workflow-authoring-*` topic guidance. When writing or repairing steps yourself, the topic rules reach you only through `load_skill`. Load the relevant topic then or when the generator reports a need. Use `load_skill('workflow-authoring-<topic>')`: `structures` for loops, branches and parallel steps, `transforms` for code, `repair` for patches, `automation` and `schedules` for activation, `boundaries` for limits, `product-callers` for identity and storage, `transactional-mail` only for signed per-request replies or outbox deliveries, `output-format` and `loop-examples`.

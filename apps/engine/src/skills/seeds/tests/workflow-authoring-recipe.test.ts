@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { autoloadForToolCall, autoloadForUserTurn } from "../../../conversations/skill-autoload.ts";
+import { loadSkillTool } from "../../../conversations/tools/load-skill.ts";
 import { loadSkillSeedsFromContent } from "../../../skills/seed.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -59,8 +60,8 @@ describe("workflow-authoring.md · Build Recipe (mandatory preflight)", () => {
   });
 
   test("uses the current connector identity and loads relevant missing guidance", () => {
-    expect(workflowAuthoring).toContain("Use the connector IDs and slugs already in context");
-    expect(workflowAuthoring).toContain("Load a topic when its guidance is missing");
+    expect(workflowAuthoring).toContain("Reuse known IDs/slugs");
+    expect(workflowAuthoring).toContain("Load a topic only when its guidance is needed");
   });
 
   test("uses only read discovery and holds a write-only connector for preview", () => {
@@ -69,9 +70,36 @@ describe("workflow-authoring.md · Build Recipe (mandatory preflight)", () => {
     expect(workflowAuthoring).toMatch(/held preview/i);
   });
 
+  test("requires one focused safe read per connector and evidence for any additional read", () => {
+    expect(workflowAuthoring).toMatch(/one focused initial\s*`probe_connector`/i);
+    expect(workflowAuthoring).toMatch(/documented endpoint relevant to the planned\s*step/i);
+    expect(workflowAuthoring).toMatch(
+      /concrete missing identity, field, pagination, or response\s*shape/i,
+    );
+    expect(workflowAuthoring).toMatch(
+      /never browse endpoint depths just to collect more evidence/i,
+    );
+  });
+
   test("declares a missing destination as input, previews it held, then asks", () => {
     expect(workflowAuthoring).toMatch(/optional input without\s+a default/i);
     expect(workflowAuthoring).toMatch(/held preview,\s*then ask/i);
+  });
+
+  test("reserves transactional-mail for signed replies or an outbox, not an ordinary report", () => {
+    expect(workflowAuthoring).toMatch(
+      /transactional-mail` only for signed per-request replies or outbox deliveries/i,
+    );
+    expect(loadSkillTool.important_notes?.join("\n")).toMatch(
+      /transactional-mail is only for signed per-request replies or outbox deliveries/i,
+    );
+  });
+
+  test("uses a step dry run only for an isolated failure and still requires the full preview", () => {
+    expect(conversationalAuthoring).toContain(
+      "Use `dry_run_step` only to isolate a particular failing step or transform",
+    );
+    expect(conversationalAuthoring).toContain("it does not replace the whole-workflow preview");
   });
 });
 
