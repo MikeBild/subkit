@@ -196,7 +196,6 @@ export function keyProvenance(program: ts.Program) {
     if (
       !declaration ||
       !ts.isBindingElement(declaration) ||
-      !ts.isObjectBindingPattern(declaration.parent) ||
       declaration.dotDotDotToken ||
       seen.has(declaration)
     )
@@ -211,11 +210,13 @@ export function keyProvenance(program: ts.Program) {
           ? parameterValues(owner)
           : undefined;
     const name = declaration.propertyName ?? declaration.name;
-    const keys = ts.isComputedPropertyName(name)
-      ? typeKeys(name.expression)
-      : ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)
-        ? [name.text]
-        : [];
+    const keys = ts.isArrayBindingPattern(declaration.parent)
+      ? [String(declaration.parent.elements.indexOf(declaration))]
+      : ts.isComputedPropertyName(name)
+        ? typeKeys(name.expression)
+        : ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)
+          ? [name.text]
+          : [];
     if (!sources || keys.length !== 1) return undefined;
     const defaulted = (
       value: ts.Node | undefined,
@@ -286,6 +287,13 @@ export function keyProvenance(program: ts.Program) {
           value ? propertyValues(value, name, seen) : [undefined],
         ),
       );
+    if (ts.isArrayLiteralExpression(node) && /^\d+$/.test(name)) {
+      const elements = tupleElements(node);
+      if (elements) {
+        const value = elements[Number(name)];
+        return [value && !ts.isOmittedExpression(value) ? value : undefined];
+      }
+    }
     if (ts.isObjectLiteralExpression(node)) {
       const values: (ts.Node | undefined)[] = [];
       for (const property of [...node.properties].reverse()) {

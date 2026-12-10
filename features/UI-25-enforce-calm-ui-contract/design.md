@@ -233,3 +233,9 @@ Add the exact Settings forwarding form and its supplied counterpart to the exist
 Parameter dependency is observed through the existing values traversal before expanding caller contexts. Calls with fixed substitution names retain the existing direct path, avoiding unrelated call-graph expansion. Caller lookup caches direct calls and indexes member names before resolving symbols; the regular per-file process deadline and all assertions remain unchanged.
 
 The shared call index and scoped argument bindings live in calm-call-context.test-support.ts. keyProvenance supplies them to translatorArguments and the source recorder. calm-copy-forwarded-values.test.ts covers key/value association against JavaScript execution; calm-copy-values-settings.test.ts retains the existing four forms and adds forwarding on the actual error paragraph. No production call site is changed.
+
+## Typed tuple substitution bindings
+
+Extend shared binding projection to array patterns using the binding's actual index, including omitted slots, then project concrete array elements before consulting declared tuple types. Reuse tuple spread normalization and existing conditional, return, property, default and parameter traversal. Unknown spreads remain unresolved. Keep each substitution alternative attached to its translation key.
+
+Add an execution-oracle matrix for typed bindings, nested patterns, defaults, spreads and forwarding, plus the exact missing/supplied tuple case in the real bilingual Settings matrix. Run ordinary glossary source probes and all previous caller matrices without changing limits, copy or exceptions. Draft and original-reference hold remain unchanged.

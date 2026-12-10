@@ -7,7 +7,7 @@ import {
 import { settingsRuntimeRender } from "./calm-settings-runtime.test-support";
 import { CATALOGS } from "./i18n";
 
-for (const form of ["returned", "inline", "property", "destructured", "forwarded"])
+for (const form of ["returned", "inline", "property", "destructured", "forwarded", "tuple"])
   test(`R8 Settings values retain unsampled missing substitutions: form=${form}`, () => {
     const path = "../features/settings/mcp-change-approvals.tsx";
     const original = readFileSync(new URL(path, import.meta.url), "utf8");
@@ -20,14 +20,14 @@ for (const form of ["returned", "inline", "property", "destructured", "forwarded
           "const { t } = useI18n();",
           `const { t } = useI18n();
           const selected: { values: Record<string, string> } = { values: ${expression} };
-          ${form === "destructured" ? "const { values } = selected;" : `const values = (): Record<string, string> => ${expression};`}
+          ${form === "tuple" ? `const [values]: readonly [Record<string, string>] = [${expression}] as const;` : form === "destructured" ? "const { values } = selected;" : `const values = (): Record<string, string> => ${expression};`}
           ${form === "forwarded" ? 'const message = (values: Record<string, string>) => t("workspace.approvals.httpTargetInvalid", values);' : ""}`,
         )
         .replace(
           't("workspace.mcpChanges.loadFailed")',
           form === "forwarded"
             ? `message(${expression})`
-            : `t("workspace.approvals.httpTargetInvalid", ${form === "inline" ? expression : form === "property" ? "selected.values" : form === "destructured" ? "values" : "values()"})`,
+            : `t("workspace.approvals.httpTargetInvalid", ${form === "inline" ? expression : form === "property" ? "selected.values" : form === "destructured" || form === "tuple" ? "values" : "values()"})`,
         );
       const runtime = settingsRuntimeRender(source, ["fixture", "other", "origin-missing"]);
       for (const render of runtime.renders) {
