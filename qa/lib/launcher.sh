@@ -47,17 +47,20 @@ qa_launcher_begin() {
   QA_LAUNCHER_PROJECT="qa-$(basename "$QA_JOURNEY_DIR" | cut -c1-40)-$(openssl rand -hex 6)"
   QA_LAUNCHER_COMPOSE=(docker compose -p "$QA_LAUNCHER_PROJECT" -f "$QA_RUNTIME/evidence/docker-compose.yml")
   QA_ENGINE_PID=
+  QA_FIXTURE_PID=
   date -u +%s > "$QA_RUNTIME/started"
   trap qa_launcher_cleanup EXIT
 }
 
 qa_launcher_cleanup() {
-  local remaining=0
-  if [[ -n "$QA_ENGINE_PID" ]]; then
-    kill "$QA_ENGINE_PID" 2>/dev/null || true
-    wait "$QA_ENGINE_PID" 2>/dev/null || true
-    if kill -0 "$QA_ENGINE_PID" 2>/dev/null; then remaining=1; fi
-  fi
+  local remaining=0 child
+  for child in "$QA_ENGINE_PID" "${QA_FIXTURE_PID:-}"; do
+    if [[ -n "$child" ]]; then
+      kill "$child" 2>/dev/null || true
+      wait "$child" 2>/dev/null || true
+      if kill -0 "$child" 2>/dev/null; then remaining=$((remaining + 1)); fi
+    fi
+  done
   printf '{"remaining_processes":%d}\n' "$remaining" > "$QA_RESULTS/process-teardown.json"
   printf '{"runtime_seconds":%d}\n' "$(( $(date -u +%s) - $(cat "$QA_RUNTIME/started") ))" > "$QA_RESULTS/runtime-seconds.json"
   [[ $remaining == 0 ]]
