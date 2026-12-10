@@ -6,6 +6,7 @@ import {
   checkTemplateContract,
   contractCredential,
   contractKind,
+  contractSecretValues,
   type ExchangeContract,
   ExchangeContractSchema,
   expectedAuthHeader,
@@ -196,6 +197,18 @@ describe("contractCredential", () => {
       mode: "signed_jwt",
       private_key: "pem",
     });
+  });
+});
+
+describe("contractSecretValues", () => {
+  test("a connection without credentials contributes no values to redact", () => {
+    expect(contractSecretValues({ mode: "none" })).toEqual([]);
+  });
+
+  test("header credentials contribute the configured values", () => {
+    expect(
+      contractSecretValues({ mode: "header", headers: { First: "one", Second: "two" } }),
+    ).toEqual(["one", "two"]);
   });
 });
 
