@@ -196,9 +196,9 @@ async function goal(id, expected, action) {
 try {
   mkdirSync(evidence, { recursive: true });
   const boot = await request('/v1/bootstrap/complete', { key: null, method: 'POST', expected: 200,
-    body: { token: bootstrapToken, admin_email: 'offline-owner@example.test', tenant_name: 'Synthetic QA Feedback',
-      llm_provider: 'mock', llm_api_key: 'mock' } });
+    body: { token: bootstrapToken, admin_email: 'offline-owner@example.test', tenant_name: 'Synthetic QA Feedback' } });
   admin = boot.json.api_key;
+  assert.ok(admin, 'workspace bootstrap issues the key for creating the two independent members');
   author = await createUser('offline-author@example.test', 'Synthetic feedback author');
   const reader = await createUser('offline-reader@example.test', 'Synthetic feedback reader');
   const authorKey = await issueKey(author.id, 'Synthetic author');
