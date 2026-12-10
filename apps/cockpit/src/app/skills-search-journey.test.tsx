@@ -23,42 +23,50 @@ const second = {
   status: "draft",
 };
 
-isolated("bug #1327: body-only matches survive collection search, filters, grouping and clearing", async () => {
-  const app = await mount("/skills", {
-    locale: "en",
-    permissions: ["skill:read"],
-    routes: {
-      "/v1/skills": (url) => {
-        const q = url.searchParams.get("q");
-        const records = q === "Zürich" ? [first] : q === "absent" ? [] : [first, second];
-        return {
-          items: records.map(({ body: _body, ...summary }) => summary),
-          total: records.length,
-        };
+isolated(
+  "bug #1327: body-only matches survive collection search, filters, grouping and clearing",
+  async () => {
+    const app = await mount("/skills", {
+      locale: "en",
+      permissions: ["skill:read"],
+      routes: {
+        "/v1/skills": (url) => {
+          const q = url.searchParams.get("q");
+          const records = q === "Zürich" ? [first] : q === "absent" ? [] : [first, second];
+          return {
+            items: records.map(({ body: _body, ...summary }) => summary),
+            total: records.length,
+          };
+        },
+        [`/v1/skills/${first.id}`]: () => first,
       },
-      [`/v1/skills/${first.id}`]: () => first,
-    },
-  });
-  const search = app.dom.window.document.querySelector<HTMLInputElement>('input[type="search"]');
-  expect(search).not.toBeNull();
-  if (!search) return;
-  await app.fillElement(search, "Zürich");
-  expect(app.text()).toContain(first.title);
-  expect(app.text()).not.toContain(second.title);
-  await app.clickText("Finance");
-  expect(app.text()).not.toContain(first.title);
-  await app.clickText("Writing");
-  expect(app.text()).toContain(first.title);
-  await app.fillElement(search, "");
-  expect(app.text()).toContain(first.title);
-  expect(app.text()).not.toContain(second.title);
-  await app.clickText("All");
-  expect(app.text()).toContain(second.title);
-  await app.fillElement(search, "absent");
-  expect(app.text()).not.toContain(first.title);
-  expect(app.text()).not.toContain(second.title);
-  await app.fillElement(search, "Zürich");
-  await app.clickText(first.title);
-  app.at(`/skills/${first.id}`);
-  expect(app.text()).toContain(first.body);
-});
+    });
+    const search = app.dom.window.document.querySelector<HTMLInputElement>('input[type="search"]');
+    expect(search).not.toBeNull();
+    if (!search) return;
+    await app.fillElement(search, "Zürich");
+    expect(app.text()).toContain(first.title);
+    expect(app.text()).not.toContain(second.title);
+    await app.fillElement(search, "");
+    await app.clickText("Finance1");
+    await app.fillElement(search, "Zürich");
+    expect(app.text()).not.toContain(first.title);
+    await app.clickText("Writing1");
+    expect(app.text()).toContain(first.title);
+    await app.fillElement(search, "");
+    expect(app.text()).toContain(first.title);
+    expect(app.text()).not.toContain(second.title);
+    await app.clickText("All2");
+    await app.clickText("Status");
+    expect(app.text()).toContain("Active");
+    expect(app.text()).toContain("Draft");
+    expect(app.text()).toContain(second.title);
+    await app.fillElement(search, "absent");
+    expect(app.text()).not.toContain(first.title);
+    expect(app.text()).not.toContain(second.title);
+    await app.fillElement(search, "Zürich");
+    await app.clickText(first.title);
+    app.at(`/skills/${first.id}`);
+    expect(app.text()).toContain(first.body);
+  },
+);
