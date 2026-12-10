@@ -4,12 +4,12 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-for (const mode of ["journey", "shared", "shared-ambient"] as const) {
+for (const mode of ["journey", "shared", "shared-ambient", "mock-provider"] as const) {
   test(`bug #1051: ${mode} forwards only an explicit journey mock opt-in`, async () => {
     const dir = await mkdtemp(join(tmpdir(), "stdio-launcher-"));
     const binary =
       // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion
-      '#!/bin/sh\nprintf "%s %s %s\\n" "$SUBKIT_DEPLOYMENT_MODE" "$NODE_ENV" "${SUBKIT_ALLOW_MOCK-unset}"\n';
+      '#!/bin/sh\nprintf "%s %s %s %s\\n" "$SUBKIT_DEPLOYMENT_MODE" "$NODE_ENV" "${SUBKIT_ALLOW_MOCK-unset}" "${LLM_PROVIDER-unset}"\n';
     try {
       await mkdir(join(dir, "results"));
       await writeFile(join(dir, "probe"), binary);
@@ -44,7 +44,7 @@ qa_launcher_assert_release() { :; }
 python3() { if [[ "$1" == -c ]]; then command python3 "$@"; fi; }
 node() { :; }
 source() { :; }
-${mode === "journey" ? '. qa/exploratory/second-admin-confirms-stdio-mcp-command-on-multi-user-engine/local.sh "$QA_RESULTS"' : "QA_DEPLOYMENT_MODE=server qa_launcher_start_engine"}
+${mode === "journey" ? '. qa/exploratory/second-admin-confirms-stdio-mcp-command-on-multi-user-engine/local.sh "$QA_RESULTS"' : mode === "mock-provider" ? 'QA_DEPLOYMENT_MODE=server qa_launcher_start_engine "" --mock-provider' : "QA_DEPLOYMENT_MODE=server qa_launcher_start_engine"}
 cat "$QA_RUNTIME/engine.raw"
 exec 9>&-
 `;
@@ -55,7 +55,10 @@ exec 9>&-
         EXPECT_CACHED: mode === "shared" ? "1" : "0",
       };
       delete env.SUBKIT_ALLOW_MOCK;
-      if (mode === "shared-ambient") env.SUBKIT_ALLOW_MOCK = "1";
+      if (mode === "shared-ambient") {
+        env.SUBKIT_ALLOW_MOCK = "1";
+        env.LLM_PROVIDER = "mock";
+      }
       const child = Bun.spawn(["bash", "-c", script], { env, stdout: "pipe", stderr: "pipe" });
       const [stdout, stderr, status] = await Promise.all([
         new Response(child.stdout).text(),
@@ -64,7 +67,7 @@ exec 9>&-
       ]);
       expect(status, stderr).toBe(0);
       expect(stdout.trim().split("\n").at(-1)).toBe(
-        `server production ${mode === "journey" ? "1" : "unset"}`,
+        `server production ${mode === "mock-provider" ? "1 mock" : mode === "journey" ? "1 unset" : "unset unset"}`,
       );
     } finally {
       await rm(dir, { recursive: true, force: true });

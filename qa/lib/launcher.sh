@@ -34,7 +34,7 @@ qa_launcher_begin() {
     qa/lib/local-connectors.mjs qa/lib/local-data-services.mjs
     qa/lib/stdio-journey.mjs qa/lib/stdio-cockpit.mjs qa/lib/fixtures/env-dump-mcp.mjs
     qa/release.py qa/release-public-key.pem qa/release-pin.sh qa/lib/database.sh qa/lib/reset-database.mjs
-    qa/lib/object-store.sh qa/lib/reset-bucket.mjs
+    qa/lib/object-store.sh qa/lib/compose-object-store-secret.sh qa/lib/reset-bucket.mjs
     qa/provider-suites/compose-teardown.sh)
   git diff --exit-code HEAD -- "$QA_JOURNEY_DIR" "${shared[@]}"
   git rev-parse HEAD > "$QA_RESULTS/qa-commit.txt"
@@ -123,6 +123,11 @@ qa_launcher_start_engine() {
   local -a mock=()
   if [[ ${1:-} == --allow-mock ]]; then
     mock=(SUBKIT_ALLOW_MOCK=1)
+  fi
+  # The legacy multi-user MCP journeys select their provider explicitly.
+  if [[ ${2:-} == --mock-provider ]]; then
+    [[ $mode == server ]]
+    mock+=(LLM_PROVIDER=mock SUBKIT_ALLOW_MOCK=1)
   fi
   local -a wasm=()
   if [[ ${QA_ENGINE_DISABLE_WASM_SIMD:-0} == 1 ]]; then
