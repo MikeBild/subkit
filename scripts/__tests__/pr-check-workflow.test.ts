@@ -50,7 +50,9 @@ test("a new first-attempt failure fails the PR even when the retry passes", () =
     mkdirSync(join(base, "apps/desktop"), { recursive: true });
     writeFileSync(join(head, "shard.txt"), `${file}\n`);
     writeFileSync(join(head, "delivery-tests.txt"), `${file}\n`);
-    writeFileSync(join(root, "git"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    writeFileSync(join(root, "git"), '#!/bin/sh\nprintf "%s\\n" "$*" >> git-commands\n', {
+      mode: 0o755,
+    });
     writeFileSync(
       join(root, "bun"),
       [
@@ -74,11 +76,14 @@ test("a new first-attempt failure fails the PR even when the retry passes", () =
       env: {
         ...process.env,
         PATH: `${root}:${process.env.PATH}`,
-        BASE_SHA: "test",
+        BASE_REV: workflow.match(/^ {2}BASE_REV: (.+)$/m)?.[1],
         RUNNER_TEMP: runnerTemp,
       },
       encoding: "utf8",
     });
+    expect(readFileSync(join(head, "git-commands"), "utf8")).toContain(
+      "worktree add -q --detach ../base HEAD^1",
+    );
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("unstable (failed first, passed on retry)");
     expect(readFileSync(join(runnerTemp, "shard-logs", file, "first.log"), "utf8")).toContain(
