@@ -2538,6 +2538,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "http-reference-bilingual-bundle-preserves-translated-chapter",
         "http-reference-browser-root-redirect-is-not-cached",
