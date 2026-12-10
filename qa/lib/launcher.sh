@@ -80,6 +80,17 @@ qa_launcher_assert_release() {
   [[ $(jq -er .release.commit "$QA_LAUNCHER_RESERVATION") == "$commit" ]]
 }
 
+qa_launcher_prepare_cli() {
+  export QA_RELEASE QA_CLI
+  QA_RELEASE=$(jq -c . "$QA_RESULTS/release.json")
+  python3 qa/release.py download subkit-linux-x64
+  QA_CLI="$QA_RUNTIME/subkit-linux-x64"
+  chmod 700 "$QA_CLI"
+  "$QA_CLI" --version > "$QA_RESULTS/cli-version.txt"
+  [[ $(cat "$QA_RESULTS/cli-version.txt") == "$QA_PIN_VERSION" ]]
+  sha256sum "$QA_CLI" | cut -d ' ' -f1 > "$QA_RESULTS/cli-binary.sha256"
+}
+
 qa_launcher_start_engine() {
   export SUBKIT_IMAGE="$QA_PIN_ENGINE_IMAGE"
   local expected binary="$QA_RUNTIME/engine_linux_x64" port

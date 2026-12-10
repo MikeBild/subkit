@@ -1,6 +1,6 @@
 # CLI journeys
 
-187 journeys, 72 automated. Generated from `qa/journeys/catalog.json`.
+187 journeys, 78 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -92,12 +92,12 @@
 | [cross-cli-skill-history-json-keeps-newest-first-audit-identities](cross-cli-skill-history-json-keeps-newest-first-audit-identities.md) | Reconcile individual audited revisions and their newest-first order between CLI and HTTP. | automated |
 | [cross-cli-skill-list-json-respects-bounded-http-inventory](cross-cli-skill-list-json-respects-bounded-http-inventory.md) | Reconcile a bounded CLI skill list with independent HTTP inventory and a wider control. | automated |
 | [cross-cli-skill-patch-title-flag-overrides-file-title-only](cross-cli-skill-patch-title-flag-overrides-file-title-only.md) | Combine a patch file with explicit title and verify precedence plus companion field retention. | automated |
-| [cross-cli-skill-readback-archive-retains-identity-and-body](cross-cli-skill-readback-archive-retains-identity-and-body.md) | Archive an active skill from the CLI and reopen its stable ID and unchanged content through HTTP. | spec only |
-| [cross-cli-skill-readback-category-flag-overrides-file](cross-cli-skill-readback-category-flag-overrides-file.md) | Patch with a JSON file and a category flag, and compare the saved category with independent HTTP. | spec only |
-| [cross-cli-skill-readback-description-flag-overrides-file](cross-cli-skill-readback-description-flag-overrides-file.md) | Patch with a JSON file and an explicit description, then verify that unrelated file fields are kept. | spec only |
-| [cross-cli-skill-readback-examples-replacement-keeps-order](cross-cli-skill-readback-examples-replacement-keeps-order.md) | Replace an existing examples list through the CLI and verify exact order and untouched body through HTTP. | spec only |
-| [cross-cli-skill-readback-get-preserves-localized-guidance](cross-cli-skill-readback-get-preserves-localized-guidance.md) | Read an HTTP-created skill from the CLI and compare its localized content and stable ID. | spec only |
-| [cross-cli-skill-readback-restore-uses-audit-identity](cross-cli-skill-readback-restore-uses-audit-identity.md) | Restore an earlier audited skill through the CLI and independently reopen the restored content. | spec only |
+| [cross-cli-skill-readback-archive-retains-identity-and-body](cross-cli-skill-readback-archive-retains-identity-and-body.md) | Archive an active skill from the CLI and reopen its stable ID and unchanged content through HTTP. | automated |
+| [cross-cli-skill-readback-category-flag-overrides-file](cross-cli-skill-readback-category-flag-overrides-file.md) | Patch with a JSON file and a category flag, and compare the saved category with independent HTTP. | automated |
+| [cross-cli-skill-readback-description-flag-overrides-file](cross-cli-skill-readback-description-flag-overrides-file.md) | Patch with a JSON file and an explicit description, then verify that unrelated file fields are kept. | automated |
+| [cross-cli-skill-readback-examples-replacement-keeps-order](cross-cli-skill-readback-examples-replacement-keeps-order.md) | Replace an existing examples list through the CLI and verify exact order and untouched body through HTTP. | automated |
+| [cross-cli-skill-readback-get-preserves-localized-guidance](cross-cli-skill-readback-get-preserves-localized-guidance.md) | Read an HTTP-created skill from the CLI and compare its localized content and stable ID. | automated |
+| [cross-cli-skill-readback-restore-uses-audit-identity](cross-cli-skill-readback-restore-uses-audit-identity.md) | Restore an earlier audited skill through the CLI and independently reopen the restored content. | automated |
 | [cross-file-cli-default-dedup-reuses-byte-identical-content](cross-file-cli-default-dedup-reuses-byte-identical-content.md) | Upload identical bytes from different local filenames and verify the documented default checksum reuse. | automated |
 | [cross-file-cli-json-get-preserves-localized-http-metadata](cross-file-cli-json-get-preserves-localized-http-metadata.md) | Edit localized file metadata over HTTP and reopen the exact filename, description and category in CLI JSON. | automated |
 | [cross-file-cli-mime-override-reopens-on-http](cross-file-cli-mime-override-reopens-on-http.md) | Upload a neutral file extension with an explicit MIME type and verify persisted HTTP metadata. | automated |

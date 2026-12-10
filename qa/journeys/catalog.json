@@ -2505,6 +2505,27 @@
         "cross-cli-skill-patch-title-flag-overrides-file-title-only"
       ]
     },
+    "launcher-cross-cli-skill-readback-b": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/exploratory/cross-cli-skill-readback-b/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "cases": [
+        "cross-cli-skill-readback-archive-retains-identity-and-body",
+        "cross-cli-skill-readback-category-flag-overrides-file",
+        "cross-cli-skill-readback-description-flag-overrides-file",
+        "cross-cli-skill-readback-examples-replacement-keeps-order",
+        "cross-cli-skill-readback-get-preserves-localized-guidance",
+        "cross-cli-skill-readback-restore-uses-audit-identity"
+      ]
+    },
     "launcher-cross-file-cli-http-b": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -6986,10 +7007,11 @@
         "path": "qa/exploratory/cross-cli-skill-readback-b/journey.mjs",
         "line": 140
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Archive an active skill from the CLI and reopen its stable ID and unchanged content through HTTP."
-      ]
+      ],
+      "suite": "launcher-cross-cli-skill-readback-b"
     },
     {
       "id": "cross-cli-skill-readback-category-flag-overrides-file",
@@ -7005,10 +7027,11 @@
         "path": "qa/exploratory/cross-cli-skill-readback-b/journey.mjs",
         "line": 132
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Patch with a JSON file and a category flag, and compare the saved category with independent HTTP."
-      ]
+      ],
+      "suite": "launcher-cross-cli-skill-readback-b"
     },
     {
       "id": "cross-cli-skill-readback-description-flag-overrides-file",
@@ -7024,10 +7047,11 @@
         "path": "qa/exploratory/cross-cli-skill-readback-b/journey.mjs",
         "line": 125
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Patch with a JSON file and an explicit description, then verify that unrelated file fields are kept."
-      ]
+      ],
+      "suite": "launcher-cross-cli-skill-readback-b"
     },
     {
       "id": "cross-cli-skill-readback-examples-replacement-keeps-order",
@@ -7043,10 +7067,11 @@
         "path": "qa/exploratory/cross-cli-skill-readback-b/journey.mjs",
         "line": 148
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Replace an existing examples list through the CLI and verify exact order and untouched body through HTTP."
-      ]
+      ],
+      "suite": "launcher-cross-cli-skill-readback-b"
     },
     {
       "id": "cross-cli-skill-readback-get-preserves-localized-guidance",
@@ -7062,10 +7087,11 @@
         "path": "qa/exploratory/cross-cli-skill-readback-b/journey.mjs",
         "line": 116
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Read an HTTP-created skill from the CLI and compare its localized content and stable ID."
-      ]
+      ],
+      "suite": "launcher-cross-cli-skill-readback-b"
     },
     {
       "id": "cross-cli-skill-readback-restore-uses-audit-identity",
@@ -7081,10 +7107,11 @@
         "path": "qa/exploratory/cross-cli-skill-readback-b/journey.mjs",
         "line": 156
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Restore an earlier audited skill through the CLI and independently reopen the restored content."
-      ]
+      ],
+      "suite": "launcher-cross-cli-skill-readback-b"
     },
     {
       "id": "cross-file-cli-default-dedup-reuses-byte-identical-content",
