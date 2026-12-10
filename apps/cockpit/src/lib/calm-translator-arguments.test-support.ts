@@ -1,6 +1,7 @@
 import ts from "typescript";
 
 type Analysis = {
+  returnValues: (call: ts.CallExpression) => ts.Expression[] | undefined;
   tupleElements: (node: ts.Expression) => ts.Expression[] | undefined;
   typeAt: (node: ts.Node) => ts.Type;
   symbolAt: (node: ts.Node) => ts.Symbol | undefined;
@@ -36,6 +37,10 @@ export function translatorArguments(checker: ts.TypeChecker, analysis: Analysis)
         alternatives = alternatives.flatMap((before) => parts.map((part) => [...before, ...part]));
       }
       return alternatives;
+    }
+    if (ts.isCallExpression(node)) {
+      const returns = analysis.returnValues(node);
+      if (returns) return returns.flatMap((value) => tuples(value, seen));
     }
     const elements = analysis.tupleElements(node);
     return elements ? [elements] : [];

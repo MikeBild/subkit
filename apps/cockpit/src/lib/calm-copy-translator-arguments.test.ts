@@ -19,12 +19,27 @@ for (const expression of [
   't("missing", { ...(branch ? values : {}) })',
   't(...(branch ? ["missing", values] as const : ["other"] as const))',
   "t(...args)",
+  "t(...returned())",
+  "t(...blocked())",
+  "t(...forwarded())",
+  "t(...overridden())",
 ])
   test(`R8 translator argument pairs match executed tuples and objects: ${expression}`, () => {
     const declarations = `
       const values: Record<string, string> = { origin: "url" };
       const alias = values;
       const args = branch ? ["missing", values] as const : ["other"] as const;
+      const returned = (): ["missing" | "other", Record<string, string>] =>
+        branch ? ["missing", {}] : ["other", values];
+      function blocked(): ["missing" | "other", Record<string, string>] {
+        if (branch) return ["missing", {}];
+        return ["other", values];
+      }
+      const forwarded = () => returned();
+      const overridden = (): ["missing" | "other", Record<string, string>] => {
+        try { return ["missing", {}]; }
+        finally { return ["other", values]; }
+      };
     `;
     const executed = new Set<string>();
     for (const branch of [true, false])
@@ -72,6 +87,56 @@ for (const spread of [false, true])
       const runtime = settingsRuntimeRender(source, ["fixture", "other", "origin-missing"]);
       for (const render of runtime.renders) {
         const selected = !spread || render.tenant === "origin-missing";
+        expect(render.html.includes("{origin}")).toBe(selected && !supplied);
+        if (selected && supplied) expect(render.html).toContain("https://fixture.invalid");
+        if (!selected)
+          expect(render.html).toContain(CATALOGS[render.locale]["workspace.mcpChanges.loadFailed"]);
+      }
+      const uses = productionSubstitutionUses((file) =>
+        file === path ? source : readFileSync(new URL(file, import.meta.url), "utf8"),
+      );
+      for (const locale of ["de", "en"] as const)
+        expect(
+          renderedGlossaryText(
+            {
+              catalog: "cockpit",
+              key: "workspace.approvals.httpTargetInvalid",
+              text: CATALOGS[locale]["workspace.approvals.httpTargetInvalid"],
+            },
+            uses,
+          ).includes("{origin}"),
+        ).toBe(!supplied);
+    }
+  }, 120000);
+
+for (const inline of [false, true])
+  test(`R8 returned Settings tuples preserve concrete paired alternatives: inline=${inline}`, () => {
+    const path = "../features/settings/mcp-change-approvals.tsx";
+    const original = readFileSync(new URL(path, import.meta.url), "utf8");
+    for (const supplied of [false, true]) {
+      const values = supplied ? '{ origin: "https://fixture.invalid" }' : "{}";
+      const source = original
+        .replace(
+          "const { t } = useI18n();",
+          `const { t } = useI18n();
+          const args = (): [
+            "workspace.approvals.httpTargetInvalid" | "workspace.mcpChanges.loadFailed",
+            Record<string, string>,
+          ] => tenant === "origin-missing"
+            ? ["workspace.approvals.httpTargetInvalid", ${values}]
+            : ["workspace.mcpChanges.loadFailed", { origin: "https://fixture.invalid" }];`,
+        )
+        .replace(
+          't("workspace.mcpChanges.loadFailed")',
+          inline
+            ? `tenant === "origin-missing"
+              ? t("workspace.approvals.httpTargetInvalid", ${values})
+              : t("workspace.mcpChanges.loadFailed", { origin: "https://fixture.invalid" })`
+            : "t(...args())",
+        );
+      const runtime = settingsRuntimeRender(source, ["fixture", "other", "origin-missing"]);
+      for (const render of runtime.renders) {
+        const selected = render.tenant === "origin-missing";
         expect(render.html.includes("{origin}")).toBe(selected && !supplied);
         if (selected && supplied) expect(render.html).toContain("https://fixture.invalid");
         if (!selected)

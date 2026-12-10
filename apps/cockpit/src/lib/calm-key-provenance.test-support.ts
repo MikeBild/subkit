@@ -471,6 +471,6 @@ export function keyProvenance(program: ts.Program) {
   };
   return Object.assign(
     (node: ts.Node) => [...new Set(resolve(node))],
-    translatorArguments(checker, { tupleElements, typeAt, symbolAt }),
+    translatorArguments(checker, { tupleElements, typeAt, symbolAt, returnValues }),
   );
 }
