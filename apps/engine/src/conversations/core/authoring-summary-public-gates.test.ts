@@ -8,6 +8,7 @@ import {
   computeNextSuggestedTool,
   computeProgressLabel,
   computeStage,
+  hasCurrentWorkflowPreview,
 } from "./authoring-summary.ts";
 
 const connector = (): AuthoringSummary["active_target"] => ({
@@ -71,6 +72,32 @@ function freshConnector(
 }
 
 describe("authoring public input gate contracts", () => {
+  it("recognizes only successful whole-workflow previews for the current draft", () => {
+    const state = createEmptyState("workflow");
+    const preview = { ok: true, step_id: "one", summary: "Preview completed." };
+    const document = { workflow: draft(), latest_preview: preview };
+    expect(hasCurrentWorkflowPreview(document)).toBe(false);
+    expect(hasCurrentWorkflowPreview({ ...document, state })).toBe(false);
+    state.checkpoints.workflow_previewed = {
+      ...checkpoint("workflow_previewed"),
+      verified_by_tool: "dry_run_step",
+    };
+    expect(hasCurrentWorkflowPreview({ ...document, state })).toBe(false);
+    state.checkpoints.workflow_previewed.verified_by_tool = "dry_run_workflow";
+    expect(hasCurrentWorkflowPreview({ ...document, state })).toBe(true);
+    for (const invalid of [
+      { ...preview, ok: false },
+      { ...preview, requires_repair: true },
+      { ...preview, mode: "schema_only" as const },
+    ]) {
+      expect(hasCurrentWorkflowPreview({ ...document, state, latest_preview: invalid })).toBe(
+        false,
+      );
+    }
+    state.workflow_mutation_seq++;
+    expect(hasCurrentWorkflowPreview({ ...document, state })).toBe(false);
+  });
+
   it("keeps connector and workflow gate families isolated across probe and inactive-draft facts", () => {
     const inspected = freshConnector("connector_inspected", "connector_validated");
     const nonOAuth = { ...connectorDraft(), auth_type: "none" as const };

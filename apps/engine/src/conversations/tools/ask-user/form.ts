@@ -1,5 +1,6 @@
 import { z } from "@hono/zod-openapi";
 import { resolveConnectorTemplate } from "../../../connectors/template-resolver.ts";
+import { hasCurrentWorkflowPreview } from "../../core/authoring-summary.ts";
 import {
   resolveDraftCredentialSeedMode,
   validateCredentialFormFields,
@@ -181,7 +182,7 @@ export const askUserFormTool: ConversationTool = {
       tool: "ask_user_form",
       input: args,
       userMessage: ctx.recentUserMessage,
-      previewed: Boolean(ctx.getDraft().latest_preview),
+      previewed: hasCurrentWorkflowPreview(ctx.getDraft()),
     });
     if (askedTooEarly) return askedTooEarly;
     const hasSensitiveField = args.fields.some(

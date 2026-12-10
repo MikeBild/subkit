@@ -19,14 +19,14 @@ const RECIPIENT_FORM = {
   },
 };
 
-function buildAndPreview(to: string) {
+function buildAndPreview(to: string, slug = "morning-weather-mail") {
   return [
     {
       tool: "edit_workflow_patch",
       args: {
         patches: [
-          { op: "replace", path: "/name", value: "morning-weather-mail" },
-          { op: "add", path: "/slug", value: "morning-weather-mail" },
+          { op: "replace", path: "/name", value: slug },
+          { op: "add", path: "/slug", value: slug },
           {
             op: "add",
             path: "/input_schema",
@@ -146,6 +146,45 @@ test("a mail workflow without a recipient builds, previews with the write held a
   ).toHaveLength(1);
   expect(card?.output).toMatchObject({ status: "awaiting_input" });
 });
+
+test.each([true, false])(
+  "a step check before a recipient prompt (early question %s)",
+  async (earlyQuestion) => {
+    const conversationId = await newConversation();
+    const build = buildAndPreview("${input.recipient}", `step-preview-${earlyQuestion}`);
+    getMockProvider().setConversePlan(conversationId, [
+      ...build.slice(0, -1),
+      { tool: "dry_run_step", args: { step_id: "weather" } },
+      { tool: "dry_run_workflow", args: { input: { recipient: "recipient@example.test" } } },
+      ...(earlyQuestion ? [RECIPIENT_FORM] : []),
+      ...build.slice(-1),
+      RECIPIENT_FORM,
+    ]);
+    const outcome = await appendMessageWithTurn(
+      {
+        tenant_id: ctx.tenant_id,
+        conversation_id: conversationId,
+        actor_id: ctx.user_id,
+        message: MAIL_REQUEST,
+      },
+      ctx.testDb.db,
+    );
+    const calls = results(outcome.result.events);
+    const runs = calls.filter((entry) => entry.tool === "dry_run_workflow");
+    expect(runs[0]?.output).toMatchObject({
+      error_code: "workflow_placeholder_destination",
+      requires_user_input: false,
+      next_best_actions: ["dry_run_workflow"],
+    });
+    const forms = calls.filter((entry) => entry.tool === "ask_user_form");
+    if (earlyQuestion) {
+      expect(forms[0]?.output).toMatchObject({ error_code: "destination_question_before_preview" });
+      return;
+    }
+    expect(runs[1]?.output).toMatchObject({ preview_evidence: { held_steps: ["send"] } });
+    expect(forms[0]?.output).toMatchObject({ status: "awaiting_input" });
+  },
+);
 
 test("a mail workflow that names its recipient builds and previews without a question", async () => {
   const conversationId = await newConversation();

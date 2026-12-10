@@ -127,6 +127,17 @@ function savedDraftPreviewed(
   return checkpointStatus(state, "workflow_previewed") === "fresh" && latest_preview?.ok === true;
 }
 
+export function hasCurrentWorkflowPreview(draft: DraftDocument): boolean {
+  const state = draft.state;
+  return (
+    !!state &&
+    state.checkpoints.workflow_previewed?.verified_by_tool === "dry_run_workflow" &&
+    savedDraftPreviewed(state, draft.latest_preview) &&
+    draft.latest_preview?.mode !== "schema_only" &&
+    !draft.latest_preview?.requires_repair
+  );
+}
+
 export function computeConnectorMissingFields(connector: ConnectorDraftDocument | null): string[] {
   if (!connector) return [];
   const missing: string[] = [];
