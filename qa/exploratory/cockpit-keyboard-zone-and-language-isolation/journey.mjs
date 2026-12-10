@@ -90,11 +90,26 @@ try {
     await page.getByTestId('account-language-de').click();
     const isolated=await browser.newContext({locale:'en-US'});
     try {
-      await isolated.addCookies([{name,value:value.join('='),url:base}]);
+      await isolated.addCookies(await c.cookies(base));
+      const identity=await isolated.request.get(base+prefix+'/api/v1/identity/whoami');
+      const original=await ok(prefix+'/api/v1/identity/whoami','GET',undefined,session);
+      if (identity.status() !== 200 || (await identity.json()).id !== original.id) {
+        throw new Error('Independent browser could not establish the workspace member session (HTTP '+identity.status()+')');
+      }
       const other=await isolated.newPage();
       await browserResponse(await other.goto(base+prefix+'/'));
       const otherNav=other.getByTestId('nav-settings');
-      await ready(other);
+      try {
+        await ready(other);
+      } catch (error) {
+        row.independentPage = await other.evaluate(() => ({
+          path:location.pathname.replace(/\/i\/[^/]+/,'/i/installation'),
+          controls:['nav-settings','setup-skip','auth-provider-api-key','auth-heading'].filter(
+            id=>Boolean(document.querySelector('[data-testid="'+id+'"]'))),
+          documentState:document.readyState,
+        }));
+        throw error;
+      }
       row.actual={before,chosen:await nav.getAttribute('aria-label'),independent:await otherNav.getAttribute('aria-label'),
         independentOverride:await other.evaluate(()=>localStorage.getItem('sk-cockpit-locale'))};
       await nav.screenshot({path:out+'/profile-german.png'});
