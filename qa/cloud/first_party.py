@@ -176,6 +176,11 @@ CASES = {
         "cockpit-file-find-restore-via-released-guide": ("cockpit-file-documented-restore-navigation",),
         "cockpit-file-restore-keeps-workflow-consumer-reference": ("cockpit-file-restore-stable-workflow",),
     },
+    "cockpit-feedback": {
+        "cockpit-member-submit-feedback-and-reopen-with-consent": (
+            "member-reports-feedback-and-independent-member-reads-it", "member-can-opt-into-diagnostics",
+        ),
+    },
     "feedback-offline": {id_: (id_,) for id_ in (
         "feedback-offline-queue-authored-time-attachment-exactly-once",
         "feedback-explicit-attachment-only-excludes-diagnostics",
@@ -325,6 +330,7 @@ REPORTS = {
     "skill-candidate-bulk": ("observations.json", "qa/exploratory/skill-candidate-decisions/bulk.mjs"),
 
     "cockpit-file-history": ("runtime.jsonl", "qa/exploratory/cockpit-file-history/journey.mjs"),
+    "cockpit-feedback": ("feedback-journey.json", "qa/exploratory/cockpit-feedback/journey.mjs"),
     "feedback-offline": ("feedback-offline.json", "qa/exploratory/feedback-offline/journey.mjs"),
     "solution-lifecycle": ("observations.json", "qa/exploratory/solution-lifecycle/journey.mjs"),
     "owner-invitation": ("journey.json", "qa/owner-invitation/journey.mjs"),

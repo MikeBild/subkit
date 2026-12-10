@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-678 journeys, 293 automated. Generated from `qa/journeys/catalog.json`.
+678 journeys, 294 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -165,7 +165,7 @@
 | [cockpit-inbox-search-matches-localized-body](cockpit-inbox-search-matches-localized-body.md) | Find a localized phrase in an entry body rather than a title | automated |
 | [cockpit-language-override-is-isolated-between-browser-contexts](cockpit-language-override-is-isolated-between-browser-contexts.md) | apps/cockpit/src/lib/locale-store.ts:21-41,64-69. An explicit browser language does not change another browser profile. | automated |
 | [cockpit-limit-localized-run-result-utf8](cockpit-limit-localized-run-result-utf8.md) | Lokalisiertes Markdown-Laufergebnis auf 64 KiB begrenzen | automated |
-| [cockpit-member-submit-feedback-and-reopen-with-consent](cockpit-member-submit-feedback-and-reopen-with-consent.md) | Feedback an die Workspace-Inbox übergeben und Diagnostik steuern | spec only |
+| [cockpit-member-submit-feedback-and-reopen-with-consent](cockpit-member-submit-feedback-and-reopen-with-consent.md) | Feedback an die Workspace-Inbox übergeben und Diagnostik steuern | automated |
 | [cockpit-notification-channel-search-finds-platform](cockpit-notification-channel-search-finds-platform.md) | Find channels by platform while excluding a different platform. | automated |
 | [cockpit-notification-rule-cancel-keeps-server-state](cockpit-notification-rule-cancel-keeps-server-state.md) | Cancel editing a rule and reopen its original settings. | automated |
 | [cockpit-notification-rule-create-links-selected-external-channel](cockpit-notification-rule-create-links-selected-external-channel.md) | Select a specific external channel in the create dialog and verify persisted routing. | automated |

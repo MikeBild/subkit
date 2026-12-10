@@ -73,8 +73,6 @@ try {
   }
   async function selectPreference(kind, value) {
     await page.getByTestId('account-menu-trigger').click();
-    await page.getByTestId('account-' + kind + '-menu').focus();
-    await page.keyboard.press('ArrowRight');
     await page.getByTestId('account-' + kind + '-' + value).click();
   }
   await feedback.emulateMedia({colorScheme: 'light'});

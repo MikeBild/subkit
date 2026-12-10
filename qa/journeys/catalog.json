@@ -4987,6 +4987,29 @@
         "chat-first-04-reload-mid-turn-resumes-card",
         "chat-first-13-offline-feedback-queues-and-sends"
       ]
+    },
+    "cockpit-feedback": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cloud/first-party-managed.sh",
+        "cockpit-feedback"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "feedback-journey.json",
+        "release.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cockpit-member-submit-feedback-and-reopen-with-consent"
+      ]
     }
   },
   "journeys": [
@@ -12110,10 +12133,11 @@
         "path": "qa/exploratory/cockpit-feedback/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Beide Feedbacks erscheinen einmal mit exakt gespeichertem Text und Autor. Nur die Einwilligung fügt zulässige Diagnostik ohne Query-Parameter an."
-      ]
+      ],
+      "suite": "cockpit-feedback"
     },
     {
       "id": "cockpit-notification-channel-search-finds-platform",

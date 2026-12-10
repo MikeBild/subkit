@@ -41,6 +41,7 @@ case "${2:-round-budget}" in
   direct-skill-library) journey=qa/exploratory/direct-skill-library/journey.mjs ;;
   owner-invitation) journey=qa/owner-invitation/journey.mjs ;;
   cockpit-file-history) journey=qa/exploratory/cockpit-file-history/journey.mjs ;;
+  cockpit-feedback) journey=qa/exploratory/cockpit-feedback/journey.mjs ;;
   feedback-offline) journey=qa/exploratory/feedback-offline/journey.mjs ;;
   workspace-preferences) journey=qa/exploratory/workspace-preferences/journey.mjs ;;
   solution-lifecycle) journey=qa/exploratory/solution-lifecycle/journey.mjs ;;
@@ -314,7 +315,7 @@ python3 "$root/qa/evidence.py" events <engine.private.log >evidence/engine.jsonl
 if [[ "$journey" == qa/exploratory/intake-cli-recovery/journey.mjs ]]; then
   python3 "$root/qa/cloud/audit-engine-evidence.py" <engine.private.log >"$output/engine-http.jsonl"
 fi
-for artifact in evidence/release.json evidence/observations.json evidence/evidence.json evidence/provider.json evidence/engine.jsonl evidence/engine-requests.jsonl evidence/cases.json evidence/protocol.json evidence/canonical-workflow.json evidence/fixture.json evidence/journey.json evidence/result.json evidence/operation-engine.jsonl evidence/workflow-lifecycle.jsonl evidence/task-restart-supervisor.json evidence/task-restart-lifecycle.jsonl evidence/task-effect-receiver.json evidence/runtime.jsonl evidence/workspace-preferences.json evidence/usage-export.csv evidence/feedback-offline.json evidence/mcp-signed-executable-fallback.json evidence/spec-results.json evidence/*.png; do
+for artifact in evidence/release.json evidence/observations.json evidence/evidence.json evidence/provider.json evidence/engine.jsonl evidence/engine-requests.jsonl evidence/cases.json evidence/protocol.json evidence/canonical-workflow.json evidence/fixture.json evidence/journey.json evidence/result.json evidence/operation-engine.jsonl evidence/workflow-lifecycle.jsonl evidence/task-restart-supervisor.json evidence/task-restart-lifecycle.jsonl evidence/task-effect-receiver.json evidence/runtime.jsonl evidence/workspace-preferences.json evidence/usage-export.csv evidence/feedback-offline.json evidence/feedback-journey.json evidence/mcp-signed-executable-fallback.json evidence/spec-results.json evidence/*.png; do
   if [ -f "$artifact" ]; then cp "$artifact" "$output/"; fi
 done
 if [[ "$journey" == qa/task-budget/journey.mjs && -s "$output/observations.json" ]]; then
