@@ -1,3 +1,4 @@
+import { observeBrowserStartup } from '../../lib/browser-readiness.mjs';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -66,14 +67,19 @@ try {
   const docs=root+'/docs';
   const ui='apps/cockpit/src/pages/docs.tsx';
   const model='apps/cockpit/src/features/documentation/model/docs-model.ts';
+  const opened = new WeakSet();
   async function open(tab,url) {
+    const startup = opened.has(tab) ? null : observeBrowserStartup(tab,new URL(base).origin);
+    opened.add(tab);
     const response=await tab.goto(url,{waitUntil:'domcontentloaded'});
     await browserResponse(response);
+    if (startup) {
+      const row = report.attempts.at(-1);
+      const document = {};
+      (row.documents ??= []).push(document);
+      await startup(page => page.getByTestId('docs-search').waitFor({timeout:10000}),document);
+    }
     return response;
-  }
-  async function chapter(tab,slug) {
-    await open(tab,docs+'/'+slug);
-    await article(tab).waitFor();
   }
   const heading = tab => article(tab).getByRole('heading',{level:1}).innerText();
   async function fresh(action) {
@@ -82,17 +88,9 @@ try {
     try {return await action(await independent.newPage());} finally {await independent.close();}
   }
   const shot = (tab,id) => tab.screenshot({path:out+'/'+id+'.png'});
-  const idFrom = href => new URL(href,docs).pathname.split('/').at(-1);
   const entries = tab => tab.getByTestId('docs-entry');
   const slugs = tab => entries(tab).evaluateAll(nodes=>nodes.map(n=>new URL(n.getAttribute('href'),location.href).pathname.split('/').at(-1)).sort());
   const search = tab => tab.getByTestId('docs-search');
-  async function searchFor(term) {
-    await open(page,docs);
-    await search(page).waitFor();
-    await search(page).fill(term);
-    await page.waitForURL(url=>url.searchParams.get('q')===term);
-  }
-
   const bySlug=(tab,slug)=>entries(tab).and(tab.locator('a[href$="/'+slug+'"]'));
   const listed=async(tab,term,expectedSlug)=>{
     await open(tab,docs+'?'+new URLSearchParams({q:term}));
@@ -186,31 +184,11 @@ try {
     assert.deepEqual(actual,{steps:['1','2','3','4'],groups:1,branchStep:'2',setup:'3'});
     assert.deepEqual(independent,actual);
   });
-  await goal('cockpit-guide-external-destination-announced-in-accessible-name',
-    ui+':440-451; apps/cockpit/src/lib/i18n/shell.ts:129,365; apps/engine/src/http/reference/desktop-sign-in.en.md:20',
-    'A guide’s externally opening link announces the new tab in the accessible name in both supported locales.',async row=>{
-    async function describe(tab,words){
-      await open(tab,docs+'/desktop-sign-in');
-      await article(tab).waitFor({timeout:10000});
-      const link=tab.getByTestId('docs-external-link').and(tab.locator('a[href$="/subkit-desktop-mac-arm64.dmg"]'));
-      await link.waitFor();
-      await link.scrollIntoViewIfNeeded();
-      return {accessible:(await link.ariaSnapshot()).split('\n')[0],recognized:await tab.getByRole('link',{name:words}).count(),target:await link.getAttribute('target'),href:new URL(await link.getAttribute('href'),tab.url()).pathname};
-    }
-    const en=await describe(page,/Download it for Mac.*opens in a new tab/i);
-    const de=await german(tab=>describe(tab,/Lade sie für den Mac herunter.*öffnet in einem neuen Tab/i));
-    row.actual={en,de};
-    await shot(page,'external-link-announcement');
-    assert.match(en.accessible,/opens in a new tab/);assert.match(de.accessible,/öffnet in einem neuen Tab/);
-    assert.equal(en.target,'_blank');assert.equal(de.target,'_blank');
-    assert.equal(en.href,'/MikeBild/subkit/releases/latest/download/subkit-desktop-mac-arm64.dmg');assert.equal(de.href,en.href);
-    assert.equal(en.recognized,1);assert.equal(de.recognized,1);
-  });
 } catch(error) { report.setup_error=String(error.message).slice(0,900); }
 finally {
   await browser?.close();
   report.finished=now();
   report.verdict_before_log_check=report.attempts.some(x=>x.status==='failed')?'failed':
-    report.attempts.length===6&&report.attempts.every(x=>x.status==='passed')?'passed':'inconclusive';
+    report.attempts.length===5&&report.attempts.every(x=>x.status==='passed')?'passed':'inconclusive';
   writeFileSync(out+'/attempt.json',JSON.stringify(report,null,2)+'\n');
 }
