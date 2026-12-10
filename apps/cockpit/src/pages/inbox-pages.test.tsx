@@ -14,6 +14,7 @@ import {
 } from "@/features/inbox/model/inbox-items";
 import { de, item, W } from "@/features/overview/model/overview-model-fixtures.ts";
 import { translate } from "@/lib/i18n";
+import { inboxSearchText } from "@/lib/i18n/inbox-search-test-fixtures";
 import { retirementGerman } from "@/lib/i18n/retirement-test-fixtures";
 import { INBOX_CLIPS_KEY, InboxPage } from "./inbox";
 
@@ -98,7 +99,7 @@ for (const locale of ["en", "de"] as const) {
     const note = clip({
       id: "note",
       title: "Depot note",
-      body: "Local marker Zürich stored in this note only.",
+      body: inboxSearchText.body,
       url: "",
     });
     const unrelated = clip({
@@ -113,8 +114,8 @@ for (const locale of ["en", "de"] as const) {
       deriveCollection(items, config, initialCollectionState(config, { q })).shown.map(
         (entry) => entry.id,
       );
-    expect(search("Zürich")).toEqual(["clip:note"]);
-    expect(search("zÜRICH")).toEqual(["clip:note"]);
+    expect(search(inboxSearchText.query)).toEqual(["clip:note"]);
+    expect(search(inboxSearchText.mixedCaseQuery)).toEqual(["clip:note"]);
     expect(search("Depot")).toEqual(["clip:note", "clip:other"]);
     expect(search("missing")).toEqual([]);
     expect(search("")).toEqual(["clip:note", "clip:other"]);
@@ -126,14 +127,14 @@ test("bug #1328: body search preserves bundles, support filters and closed clip 
   const items = clipInboxItems(
     [
       clip({ id: "first", body: "No match" }),
-      clip({ id: "second", body: "Zürich" }),
-      clip({ id: "support", category: "support", body: "Zürich" }),
-      clip({ id: "discarded", state: "discarded", body: "Zürich", url: "" }),
+      clip({ id: "second", body: inboxSearchText.query }),
+      clip({ id: "support", category: "support", body: inboxSearchText.query }),
+      clip({ id: "discarded", state: "discarded", body: inboxSearchText.query, url: "" }),
     ],
     links,
   );
   const config = inboxConfig(de, new Date());
-  const state = initialCollectionState(config, { q: "Zürich" });
+  const state = initialCollectionState(config, { q: inboxSearchText.query });
   expect(deriveCollection(items, config, state).shown.map((entry) => entry.id)).toEqual([
     "clip:support",
     "clips:heise.de",
