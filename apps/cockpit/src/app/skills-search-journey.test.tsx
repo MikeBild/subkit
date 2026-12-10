@@ -5,7 +5,7 @@ const isolated = journeys(import.meta.path);
 const first = {
   id: "11111111-1111-4111-8111-111111111111",
   title: "Alpine guidance",
-  body: "Use Zürich for the regional example.",
+  body: "Use Montréal for the regional example.",
   category: "writing",
   status: "active",
   scope: "global",
@@ -32,7 +32,7 @@ isolated(
       routes: {
         "/v1/skills": (url) => {
           const q = url.searchParams.get("q");
-          const records = q === "Zürich" ? [first] : q === "absent" ? [] : [first, second];
+          const records = q === "Montréal" ? [first] : q === "absent" ? [] : [first, second];
           return {
             items: records.map(({ body: _body, ...summary }) => summary),
             total: records.length,
@@ -44,12 +44,12 @@ isolated(
     const search = app.dom.window.document.querySelector<HTMLInputElement>('input[type="search"]');
     expect(search).not.toBeNull();
     if (!search) return;
-    await app.fillElement(search, "Zürich");
+    await app.fillElement(search, "Montréal");
     expect(app.text()).toContain(first.title);
     expect(app.text()).not.toContain(second.title);
     await app.fillElement(search, "");
     await app.clickText("Finance1");
-    await app.fillElement(search, "Zürich");
+    await app.fillElement(search, "Montréal");
     expect(app.text()).not.toContain(first.title);
     await app.clickText("Writing1");
     expect(app.text()).toContain(first.title);
@@ -64,7 +64,7 @@ isolated(
     await app.fillElement(search, "absent");
     expect(app.text()).not.toContain(first.title);
     expect(app.text()).not.toContain(second.title);
-    await app.fillElement(search, "Zürich");
+    await app.fillElement(search, "Montréal");
     await app.clickText(first.title);
     app.at(`/skills/${first.id}`);
     expect(app.text()).toContain(first.body);

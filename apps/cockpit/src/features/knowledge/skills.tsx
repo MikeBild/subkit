@@ -209,7 +209,6 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
     () => new Set((matches.data?.items ?? []).map((item) => item.id)),
     [matches.data],
   );
-  // Summary rows omit bodies; API matches contribute the query to local collection search.
   const searchWords = useCallback(
     (_t: unknown, item: SkillView) => (matchedIds.has(item.id) ? [searchText] : []),
     [matchedIds, searchText],
