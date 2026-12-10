@@ -55,7 +55,9 @@ function visibleHtmlText(html: string): string {
         ].join("\n");
       }
     }
-    return Array.from(element.childNodes).map(visit).join(" ");
+    const text = Array.from(element.childNodes).map(visit).join(" ");
+    if (/^h[1-6]$/.test(element.localName)) return "\n" + text + "\n";
+    return text;
   };
   try {
     return visit(document.documentElement);
