@@ -1,3 +1,4 @@
+import { observeBrowserStartup } from '../../lib/browser-readiness.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import {createRequire} from 'node:module';
@@ -97,17 +98,13 @@ try {
         throw new Error('Independent browser could not establish the workspace member session (HTTP '+identity.status()+')');
       }
       const other=await isolated.newPage();
+      const startup=observeBrowserStartup(other);
       await browserResponse(await other.goto(base+prefix+'/'));
       const otherNav=other.getByTestId('nav-settings');
       try {
         await ready(other);
       } catch (error) {
-        row.independentPage = await other.evaluate(() => ({
-          path:location.pathname.replace(/\/i\/[^/]+/,'/i/installation'),
-          controls:['nav-settings','setup-skip','auth-provider-api-key','auth-heading'].filter(
-            id=>Boolean(document.querySelector('[data-testid="'+id+'"]'))),
-          documentState:document.readyState,
-        }));
+        row.independentPage = await startup();
         throw error;
       }
       row.actual={before,chosen:await nav.getAttribute('aria-label'),independent:await otherNav.getAttribute('aria-label'),

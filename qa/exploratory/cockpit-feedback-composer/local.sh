@@ -7,8 +7,9 @@ source "$root/qa/lib/launcher.sh"
 reservation=${2:-${1:?Supply a reserved evidence directory}/reservation.json}
 qa_launcher_begin "$root/qa/exploratory/cockpit-feedback-composer" "$1" "$reservation"
 verifier=qa/exploratory/package18-recipes/verify-log.py
-git diff --exit-code HEAD -- "$verifier"
-sha256sum "$verifier" >> "$QA_RESULTS/harness.sha256"
+startup=qa/lib/browser-readiness.mjs
+git diff --exit-code HEAD -- "$startup" "$verifier"
+sha256sum "$startup" "$verifier" >> "$QA_RESULTS/harness.sha256"
 
 python3 qa/release.py resolve-tag "$QA_PIN_TAG"
 qa_launcher_assert_release "$QA_PIN_COMMIT"
