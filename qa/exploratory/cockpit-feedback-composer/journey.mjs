@@ -75,8 +75,10 @@ try {
       const writes=[];
       tab.on('request',req=>{if(req.method()==='POST'&&/\/v1\/feedback(?:\/|$)/.test(new URL(req.url()).pathname)) writes.push(req.method());});
       try {
-        await browserResponse(await tab.goto(base+prefix+'/settings?area=help'));
+        await browserResponse(await tab.goto(base+prefix+'/'));
         await ready(tab);
+        await tab.getByTestId('nav-settings').click();
+        await tab.getByTestId('settings-area-nav-help').click();
         await tab.getByTestId('settings-help-report-open').click();
         const dialog=tab.getByTestId('feedback');
         await dialog.waitFor();
