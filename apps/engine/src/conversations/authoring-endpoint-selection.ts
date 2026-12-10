@@ -1,6 +1,68 @@
 import type { DiscoveredEndpoint, DiscoveryResult } from "../connectors/discovery/types.ts";
 
 export const DISCOVERED_ENDPOINTS_PER_CONNECTOR = 40;
+const RESPONSE_SHAPE_MAX_CHARS = 240;
+const RESPONSE_SHAPE_MAX_PATHS = 12;
+const RESPONSE_SHAPE_CONNECTOR_MAX_CHARS = 1_500;
+const RESPONSE_FIELDS_PREFIX = " → response fields: ";
+
+function responseFields(endpoint: DiscoveredEndpoint, maxChars: number): string | null {
+  if (maxChars <= RESPONSE_FIELDS_PREFIX.length) return null;
+  for (const [, schema] of Object.entries(endpoint.response_schemas).filter(([status]) =>
+    /^2(?:\d\d|xx)$/i.test(status),
+  )) {
+    const paths = responseFieldPaths(schema);
+    const rendered = renderResponseFields(
+      paths,
+      Math.min(RESPONSE_SHAPE_MAX_CHARS, maxChars - RESPONSE_FIELDS_PREFIX.length),
+    );
+    if (rendered) return `${RESPONSE_FIELDS_PREFIX}${rendered}`;
+  }
+  return null;
+}
+
+function responseFieldPaths(schema: unknown): string[] {
+  const paths: string[] = [];
+  const visit = (value: unknown, prefix: string, depth: number) => {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      depth > 3 ||
+      paths.length >= RESPONSE_SHAPE_MAX_PATHS
+    )
+      return;
+    const record = value as { properties?: unknown; items?: unknown };
+    if (
+      record.properties &&
+      typeof record.properties === "object" &&
+      !Array.isArray(record.properties)
+    ) {
+      for (const [key, child] of Object.entries(record.properties)) {
+        if (paths.length >= RESPONSE_SHAPE_MAX_PATHS) break;
+        const path = prefix ? `${prefix}.${key}` : key;
+        paths.push(path);
+        visit(child, path, depth + 1);
+      }
+    }
+    if (record.items) visit(record.items, `${prefix}[]`, depth + 1);
+  };
+  visit(schema, "", 0);
+  return paths;
+}
+
+function renderResponseFields(paths: readonly string[], maxChars: number): string | null {
+  let rendered = "";
+  for (const path of paths) {
+    const next = rendered ? `${rendered}, ${path}` : path;
+    if (next.length > maxChars) {
+      if (rendered && rendered.length + 3 <= maxChars) return `${rendered}, …`;
+      return rendered || null;
+    }
+    rendered = next;
+  }
+  return rendered || null;
+}
 
 export function selectDiscoveredEndpoints(
   endpoints: ReadonlyArray<DiscoveredEndpoint>,
@@ -44,10 +106,13 @@ export function formatDiscoveredEndpoints(
       cap,
       regrounding?.pins.get(c.id) ?? [],
     );
+    let responseShapeCharsRemaining = RESPONSE_SHAPE_CONNECTOR_MAX_CHARS;
     const lines = selected.map((e) => {
       const ct = e.request_content_type ? ` [${e.request_content_type}]` : "";
       const summary = e.summary ? ` — ${e.summary}` : "";
-      return `- ${e.method} ${e.path}${ct}${summary}`;
+      const fields = responseFields(e, responseShapeCharsRemaining);
+      if (fields) responseShapeCharsRemaining -= fields.length;
+      return `- ${e.method} ${e.path}${ct}${summary}${fields ?? ""}`;
     });
     if (index.endpoints.length > selected.length) {
       lines.push(
