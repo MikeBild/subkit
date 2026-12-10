@@ -2867,6 +2867,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "files-mixed-invalid-metadata-patch-is-atomic",
         "files-search-finds-unicode-filename-case-insensitively"
@@ -2918,6 +2925,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "files-cursor-walks-inventory-with-stable-total",
         "files-stats-reconcile-status-and-size-counts"
@@ -2935,6 +2949,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "files-list-limit-boundary-rejects-over-maximum",
         "files-offset-pages-alphabetical"
@@ -3044,6 +3065,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "http-operating-figures-reject-reversed-window-and-recover",
         "http-workflow-quality-empty-interval-remains-numeric"
@@ -3061,6 +3089,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "http-execution-stats-refuse-unrecognized-timezone",
         "http-operating-figures-explicit-bounds-override-preset"
@@ -3292,6 +3327,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "http-workspace-language-preserves-other-settings",
         "http-workspace-timezone-rejects-unknown-zone"
