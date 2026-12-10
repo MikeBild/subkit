@@ -5460,6 +5460,30 @@
       "cases": [
         "cockpit-member-submit-feedback-and-reopen-with-consent"
       ]
+    },
+    "launcher-mcp-connector-navigation": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/exploratory/mcp-connector-navigation/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "integration-http-pages-filtered-connector-catalog",
+        "mcp-connector-category-move-refreshes-existing-session"
+      ]
     }
   },
   "journeys": [
@@ -32809,10 +32833,11 @@
         "path": "qa/exploratory/mcp-connector-navigation/journey.mjs",
         "line": 118
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Sorted category pages return each matching connector once, keep the same filtered total and reject a zero limit."
-      ]
+      ],
+      "suite": "launcher-mcp-connector-navigation"
     },
     {
       "id": "integration-inventory-enabled-filters-partition-mcp-catalog",
@@ -33061,10 +33086,11 @@
         "path": "qa/exploratory/mcp-connector-navigation/journey.mjs",
         "line": 94
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A connector moved to a new category appears there and disappears from the old list in the existing MCP session."
-      ]
+      ],
+      "suite": "launcher-mcp-connector-navigation"
     },
     {
       "id": "mcp-connector-clear-description-visible",

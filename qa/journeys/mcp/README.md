@@ -1,6 +1,6 @@
 # MCP journeys
 
-182 journeys, 101 automated. Generated from `qa/journeys/catalog.json`.
+182 journeys, 103 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -25,7 +25,7 @@
 | [integration-description-source-human-filters-authored-connector](integration-description-source-human-filters-authored-connector.md) | An authored description is discoverable under human provenance and can be read in MCP detail. | spec only |
 | [integration-disabled-connectors-excluded-from-unhealthy-inventory](integration-disabled-connectors-excluded-from-unhealthy-inventory.md) | The combined disabled and operational-health filters return an empty list while preserving the connector in inventory. | spec only |
 | [integration-environment-filter-selects-independent-mcp-detail](integration-environment-filter-selects-independent-mcp-detail.md) | The production filter selects only the production integration, and MCP detail reports the same environment. | spec only |
-| [integration-http-pages-filtered-connector-catalog](integration-http-pages-filtered-connector-catalog.md) | Page a connector category without mixing in other categories | spec only |
+| [integration-http-pages-filtered-connector-catalog](integration-http-pages-filtered-connector-catalog.md) | Page a connector category without mixing in other categories | automated |
 | [integration-inventory-enabled-filters-partition-mcp-catalog](integration-inventory-enabled-filters-partition-mcp-catalog.md) | The HTTP active and inactive views isolate the expected connector, while the unfiltered MCP catalog retains both. | automated |
 | [integration-mcp-driver-precedes-key-classification](integration-mcp-driver-precedes-key-classification.md) | A header-authenticated MCP integration is classified under MCP. Only the header-authenticated HTTP integration appears under keys. | automated |
 | [knowledge-mcp-reader-matches-category-to-http-catalog](knowledge-mcp-reader-matches-category-to-http-catalog.md) | Find the same knowledge category through MCP and HTTP | spec only |
@@ -38,7 +38,7 @@
 | [mcp-app-workflow-catalog-retains-assistant-marker](mcp-app-workflow-catalog-retains-assistant-marker.md) | Find the configured assistant among app workflows without including the neighboring app. | spec only |
 | [mcp-confirmation-report-empty-denominator-remains-null](mcp-confirmation-report-empty-denominator-remains-null.md) | An interval with no turns reports zero asks and a null per-turn rate consistently across MCP and HTTP. | automated |
 | [mcp-connector-address-edit-retains-placeholder-name](mcp-connector-address-edit-retains-placeholder-name.md) | Editing a base URL exposes the new address in an existing MCP session and retains the same connector placeholder. | automated |
-| [mcp-connector-category-move-refreshes-existing-session](mcp-connector-category-move-refreshes-existing-session.md) | Find a relocated connector in an open MCP session | spec only |
+| [mcp-connector-category-move-refreshes-existing-session](mcp-connector-category-move-refreshes-existing-session.md) | Find a relocated connector in an open MCP session | automated |
 | [mcp-connector-clear-description-visible](mcp-connector-clear-description-visible.md) | Clearing a connector description is visible immediately in MCP and HTTP, with the connector identity intact. | automated |
 | [mcp-connector-cleared-config-removes-obsolete-placeholder](mcp-connector-cleared-config-removes-obsolete-placeholder.md) | Clearing a saved connector configuration removes its configuration token while keeping the base URL token. | automated |
 | [mcp-connector-combines-driver-and-category](mcp-connector-combines-driver-and-category.md) | The connector catalog returns the intersection of the selected driver and category. | automated |
