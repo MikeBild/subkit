@@ -73,7 +73,7 @@ try {
       const before=await inventory();
       const ctx=await browser.newContext({storageState:installedState,locale:'en-US',viewport:{width:1440,height:1000}});
       const tab=await ctx.newPage();
-      const startup=observeBrowserStartup(tab);
+      const waitForStartup=observeBrowserStartup(tab,base);
       const writes=[];
       tab.on('request',req=>{if(req.method()==='POST'&&/\/v1\/feedback(?:\/|$)/.test(new URL(req.url()).pathname)) writes.push(req.method());});
       try {
@@ -83,10 +83,7 @@ try {
         const landing = await tab.goto(base+prefix+'/');
         await browserResponse(landing);
         row.landing = {status:landing.status(),path:new URL(tab.url()).pathname.replace(prefix,'/installation')};
-        try { await ready(tab); } catch (error) {
-          row.startup = await startup();
-          throw error;
-        }
+        await waitForStartup(ready,row);
         await tab.getByTestId('nav-settings').click();
         await tab.getByTestId('settings-area-nav-help').click();
         await tab.getByTestId('settings-help-report-open').click();

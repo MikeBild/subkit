@@ -98,15 +98,10 @@ try {
         throw new Error('Independent browser could not establish the workspace member session (HTTP '+identity.status()+')');
       }
       const other=await isolated.newPage();
-      const startup=observeBrowserStartup(other);
+      const waitForStartup=observeBrowserStartup(other,base);
       await browserResponse(await other.goto(base+prefix+'/'));
       const otherNav=other.getByTestId('nav-settings');
-      try {
-        await ready(other);
-      } catch (error) {
-        row.independentPage = await startup();
-        throw error;
-      }
+      await waitForStartup(ready,row);
       row.actual={before,chosen:await nav.getAttribute('aria-label'),independent:await otherNav.getAttribute('aria-label'),
         independentOverride:await other.evaluate(()=>localStorage.getItem('sk-cockpit-locale'))};
       await nav.screenshot({path:out+'/profile-german.png'});
