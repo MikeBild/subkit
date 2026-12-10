@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "133b96055e172c4cd79dec4a4c651a8f93ee49ed",
+  "source": "33e9c6df18306bd2a7359d345d9ebb06c48a5cb5",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2744,9 +2744,17 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     }
   ],
   "unpublished": {
-    "version": null,
+    "version": "14.11.1",
     "notes": [],
-    "highlights": null
+    "highlights": [
+      "Review a workflow change in chat, try it and confirm the updated version on one card. The normal approval opens in Production.",
+      "Open that card from Slack, Google Chat or Telegram using the channel’s own link button. The signed-in owner confirms it in the Cockpit.",
+      "Planned agents have their own group, so you can find scheduled work without searching through run history.",
+      "Ask about a task run in chat to see its steps. When SubKit can’t answer, the conversation tells you what information is missing.",
+      "After a service refuses a write, SubKit tells you the request was sent once and lets you check the result before you try again.",
+      "Audit entries identify the run and who initiated it. When a workflow needs a desktop device, its approval card tells you which permission to grant.",
+      "SubKit Desktop uses a smaller local database profile on computers with 8 GB of memory or less."
+    ]
   },
   "highlights": {
     "12.1.0": [
