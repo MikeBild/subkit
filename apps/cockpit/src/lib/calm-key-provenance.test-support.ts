@@ -207,6 +207,61 @@ export function keyProvenance(program: ts.Program) {
     if (target.flags & ts.NodeFlags.HasImplicitReturn) result.values.push(undefinedValue());
     return result.values;
   };
+  const bindingValues = (
+    node: ts.Node,
+    seen = new Set<ts.Node>(),
+  ): (ts.Node | undefined)[] | undefined => {
+    const declaration = ts.isBindingElement(node) ? node : symbolAt(node)?.valueDeclaration;
+    if (
+      !declaration ||
+      !ts.isBindingElement(declaration) ||
+      !ts.isObjectBindingPattern(declaration.parent) ||
+      declaration.dotDotDotToken ||
+      seen.has(declaration)
+    )
+      return undefined;
+    seen = new Set(seen).add(declaration);
+    const owner = declaration.parent.parent;
+    const sources = ts.isVariableDeclaration(owner)
+      ? owner.initializer && [owner.initializer]
+      : ts.isBindingElement(owner)
+        ? bindingValues(owner, seen)
+        : undefined;
+    const name = declaration.propertyName ?? declaration.name;
+    const keys = ts.isComputedPropertyName(name)
+      ? typeKeys(name.expression)
+      : ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)
+        ? [name.text]
+        : [];
+    if (!sources || keys.length !== 1) return undefined;
+    const defaulted = (
+      value: ts.Node | undefined,
+      visited = new Set<ts.Node>(),
+    ): (ts.Node | undefined)[] => {
+      if (!value || typeAt(value).flags & ts.TypeFlags.Undefined) return [declaration.initializer];
+      if (!declaration.initializer || visited.has(value)) return [value];
+      visited = new Set(visited).add(value);
+      if (ts.isConditionalExpression(value))
+        return [...defaulted(value.whenTrue, visited), ...defaulted(value.whenFalse, visited)];
+      if (
+        ts.isParenthesizedExpression(value) ||
+        ts.isAsExpression(value) ||
+        ts.isTypeAssertionExpression(value) ||
+        ts.isSatisfiesExpression(value) ||
+        ts.isNonNullExpression(value)
+      )
+        return defaulted(value.expression, visited);
+      const target = symbolAt(value)?.valueDeclaration;
+      if (target && ts.isVariableDeclaration(target) && target.initializer)
+        return defaulted(target.initializer, visited);
+      return [value];
+    };
+    return sources.flatMap((source) =>
+      (source ? propertyValues(source, keys[0]!, seen) : [undefined]).flatMap((value) =>
+        defaulted(value),
+      ),
+    );
+  };
   const propertyValues = (
     node: ts.Node,
     name: string,
@@ -230,6 +285,9 @@ export function keyProvenance(program: ts.Program) {
     const declaration = symbolAt(node)?.valueDeclaration;
     if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer)
       return propertyValues(declaration.initializer, name, seen);
+    const bound = bindingValues(node, seen);
+    if (bound)
+      return bound.flatMap((value) => (value ? propertyValues(value, name, seen) : [undefined]));
     if (ts.isCallExpression(node)) {
       const returns = returnValues(node);
       if (returns) return returns.flatMap((value) => propertyValues(value, name, seen));
@@ -263,6 +321,8 @@ export function keyProvenance(program: ts.Program) {
           else if (ts.isShorthandPropertyAssignment(property)) {
             const target = checker.getShorthandAssignmentValueSymbol(property)?.valueDeclaration;
             if (target && ts.isVariableDeclaration(target)) values.push(target.initializer);
+            else if (target && ts.isBindingElement(target))
+              values.push(...(bindingValues(target, seen) ?? [target.name]));
           }
           return values;
         }
@@ -498,6 +558,7 @@ export function keyProvenance(program: ts.Program) {
       symbolAt,
       returnValues,
       propertyValues,
+      bindingValues,
       typeKeys,
     }),
   );

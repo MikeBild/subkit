@@ -215,3 +215,9 @@ Extend the JavaScript execution oracle for expression returns, block returns, fo
 Share the existing concrete property projection with translator values resolution before consulting declared types. Dot and statically named element reads retain concrete initializers, alias/conditional/spread precedence and reachable local returns, including nested containers. Keep each values alternative attached to its translator key and retain unresolved inputs as unresolved; runtime samples remain additive.
 
 Extend the execution oracle for property forms and paired tuples, and the real Settings DE/EN matrix with the unchanged broad Record-annotated property reproducer alongside returned and inline values. Run missing/supplied live probes through the ordinary glossary gate with the supplied sibling intact. Preserve catalogs, baseline, prior matrices, deadlines and visual hold. No product UI or reference changes.
+
+## Destructured substitution bindings
+
+Resolve local object binding elements through their owning initializer and the shared concrete property lookup before using declared types. Preserve renames, nested bindings, computed names, defaults and alias chains as source alternatives, and reuse the projection when a destructured container is itself read through a property. Keep each values alternative attached to its translator key; unresolved inputs and runtime observations retain their existing semantics.
+
+Extend the execution oracle and the real Settings DE/EN matrix with the exact destructured Record-annotated reproducer and its always-supplied counterpart. Verify missing/supplied probes through the ordinary glossary gate with the supplied sibling intact, retain previous caller matrices, and record actual elapsed times without changing deadlines. No copy, exception, UI or reference changes; draft and visual hold remain.

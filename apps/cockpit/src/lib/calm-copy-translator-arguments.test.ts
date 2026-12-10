@@ -29,6 +29,16 @@ for (const expression of [
   't("missing", overriddenValues())',
   't("missing", { ...returnedValues() })',
   "t(...pairedValues())",
+  't("missing", destructured)',
+  't("missing", destructuredAlias)',
+  't("missing", nestedBinding)',
+  't("missing", computedBinding)',
+  't("missing", boundContainer.values)',
+  't("missing", reshorthand.destructured)',
+  't("missing", undefinedDefault)',
+  't("missing", defaultBinding)',
+  't("missing", suppliedBinding)',
+  't(...(branch ? ["missing", missingBinding] as const : ["other", suppliedBinding] as const))',
   't("missing", selected.values)',
   't("missing", selected["values"])',
   't("missing", selected[valueKey])',
@@ -45,6 +55,16 @@ for (const expression of [
       const selected: { values: Record<string, string> } = { values: branch ? {} : values };
       const valueKey = "values" as const;
       const nested = { selected };
+      const { values: destructured } = selected;
+      const destructuredAlias = destructured;
+      const { selected: { values: nestedBinding } } = nested;
+      const { [valueKey]: computedBinding } = selected;
+      const { selected: boundContainer } = nested;
+      const reshorthand = { destructured };
+      const { values: undefinedDefault = values } = { values: branch ? undefined : {} };
+      const { values: defaultBinding = values } = branch ? {} : { values: {} };
+      const { values: suppliedBinding = {} } = { values };
+      const { values: missingBinding } = { values: {} };
       const missingContainer: { values: Record<string, string> } = { values: {} };
       const suppliedContainer: { values: Record<string, string> } = { values };
       const container = (): { values: Record<string, string> } => selected;
@@ -96,11 +116,13 @@ for (const expression of [
 
 test("R8 unresolved values are not recorded as a proven empty substitution object", () => {
   const uses = substitutionUses(
-    'declare const values: Record<string, string>; declare const objects: Record<string, Record<string, string>>; t("unknown", values); t("unknownProperty", objects.values); declare const untyped: any; t("untypedProperty", untyped.values); t("empty", {});',
+    'declare const values: Record<string, string>; declare const objects: Record<string, Record<string, string>>; t("unknown", values); t("unknownProperty", objects.values); declare const untyped: any; t("untypedProperty", untyped.values); const { values: unresolvedBinding } = objects; t("unknownBinding", unresolvedBinding); const { values: untypedBinding } = untyped; t("untypedBinding", untypedBinding); t("empty", {});',
   );
   expect(uses.has("unknown")).toBe(false);
   expect(uses.has("unknownProperty")).toBe(false);
   expect(uses.has("untypedProperty")).toBe(false);
+  expect(uses.has("unknownBinding")).toBe(false);
+  expect(uses.has("untypedBinding")).toBe(false);
   expect(uses.get("empty")).toEqual([{}]);
 });
 
@@ -197,7 +219,7 @@ for (const inline of [false, true])
     }
   }, 120000);
 
-for (const form of ["returned", "inline", "property"])
+for (const form of ["returned", "inline", "property", "destructured"])
   test(`R8 Settings values retain unsampled missing substitutions: form=${form}`, () => {
     const path = "../features/settings/mcp-change-approvals.tsx";
     const original = readFileSync(new URL(path, import.meta.url), "utf8");
@@ -209,12 +231,12 @@ for (const form of ["returned", "inline", "property"])
         .replace(
           "const { t } = useI18n();",
           `const { t } = useI18n();
-          const values = (): Record<string, string> => ${expression};
-          const selected: { values: Record<string, string> } = { values: ${expression} };`,
+          const selected: { values: Record<string, string> } = { values: ${expression} };
+          ${form === "destructured" ? "const { values } = selected;" : `const values = (): Record<string, string> => ${expression};`}`,
         )
         .replace(
           't("workspace.mcpChanges.loadFailed")',
-          `t("workspace.approvals.httpTargetInvalid", ${form === "inline" ? expression : form === "property" ? "selected.values" : "values()"})`,
+          `t("workspace.approvals.httpTargetInvalid", ${form === "inline" ? expression : form === "property" ? "selected.values" : form === "destructured" ? "values" : "values()"})`,
         );
       const runtime = settingsRuntimeRender(source, ["fixture", "other", "origin-missing"]);
       for (const render of runtime.renders) {
