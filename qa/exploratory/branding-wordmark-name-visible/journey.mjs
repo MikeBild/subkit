@@ -5,6 +5,7 @@
 // qa/exploratory/branding/journey.mjs (lines 22-31, 34-40, 52-63, 64-80, 117-142). Only the
 // journey 'branding-wordmark-name-visible' is in scope. Every row of the fixed table in design.md
 // is checked in order; the first deviating row decides a failed attempt.
+import { observeBrowserStartup } from '../../lib/browser-readiness.mjs';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -139,6 +140,7 @@ try {
 
   // Harness lines 128-142: fresh light and dark Cockpit sessions show the saved name.
   const wordmarks = {};
+  row.wordmarks = wordmarks;
   for (const theme of ['light', 'dark']) {
     const { page, context, prefix } = await cockpit(theme);
     const view = await page.evaluate(async path => {
@@ -147,17 +149,19 @@ try {
       return { status: r.status, tenantName: x?.tenant?.display_name ?? null, brandingName: x?.branding?.display_name ?? null };
     }, prefix + '/v1/cockpit/bootstrap');
     check('E-5 ' + theme + ' GET /v1/cockpit/bootstrap', 200, view.status);
+    const observation = { tenantName: view.tenantName, brandingName: view.brandingName };
+    wordmarks[theme] = observation;
+    const startup = observeBrowserStartup(page, new URL(base).origin);
     await page.reload();
     const mark = page.getByTestId('cockpit-wordmark-name');
-    await mark.waitFor();
+    await startup(() => mark.waitFor(), observation);
     const visible = (await mark.innerText()).trim();
     const shown = await mark.isVisible();
-    wordmarks[theme] = { visible, shown, tenantName: view.tenantName, brandingName: view.brandingName };
+    Object.assign(observation, { visible, shown });
     await page.screenshot({ path: env.QA_RESULTS + '/wordmark-' + theme + '.jpg', type: 'jpeg', quality: 70 });
     await context.close();
   }
   // Both themes are observed before the verdict, so the evidence names each theme's wordmark.
-  row.wordmarks = wordmarks;
   for (const theme of ['light', 'dark']) check('E-6 ' + theme + ' visible cockpit-wordmark-name',
     { text: saved.display_name, visible: true }, { text: wordmarks[theme].visible, visible: wordmarks[theme].shown });
   row.status = 'passed';
