@@ -72,19 +72,18 @@
         function update() {
           var panel = document.getElementById('startup')
           if (!panel) return
-          var de = document.documentElement.lang === 'de'
           var remaining = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000))
           var retry = document.getElementById('startup-retry')
           document.getElementById('startup-title').textContent = retryAt
-            ? (de ? 'Cockpit konnte nicht geladen werden' : 'Cockpit could not finish loading')
-            : (de ? 'Cockpit wird geladen' : 'Loading Cockpit')
+            ? 'Cockpit could not finish loading'
+            : 'Loading Cockpit'
           document.getElementById('startup-message').textContent = retryAt
-            ? (de ? 'Eine erforderliche Datei konnte nicht geladen werden. Möglicherweise wurden zu viele Anfragen gestellt. Warte 60 Sekunden und versuche es erneut.' : 'A required file could not be loaded. Requests may be temporarily limited. Wait 60 seconds, then try again.')
-            : (de ? 'Bitte warte, während das Cockpit startet.' : 'Please wait while the Cockpit starts.')
+            ? 'A required file could not be loaded. Requests may be temporarily limited. Wait 60 seconds, then try again.'
+            : 'Please wait while the Cockpit starts.'
           document.getElementById('startup-wait').textContent = remaining
-            ? (de ? 'Erneut versuchen in ' + remaining + ' Sekunden.' : 'Retry available in ' + remaining + ' seconds.')
-            : (de ? 'Du kannst es jetzt erneut versuchen.' : 'You can try again now.')
-          retry.textContent = de ? 'Erneut laden' : 'Retry loading'
+            ? 'Retry available in ' + remaining + ' seconds.'
+            : 'You can try again now.'
+          retry.textContent = 'Retry loading'
           retry.disabled = !retryAt || remaining > 0
         }
         window.addEventListener('error', function (event) {
@@ -113,7 +112,7 @@
   </head>
   <body class="h-full">
     <div id="root">
-      <main id="startup" aria-labelledby="startup-title">
+      <main id="startup" lang="en" aria-labelledby="startup-title">
         <h1 id="startup-title">Loading Cockpit</h1>
         <p id="startup-message" role="status">Please wait while the Cockpit starts.</p>
         <p id="startup-wait">If loading fails, wait 60 seconds before reloading this page.</p>

@@ -1,11 +1,9 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { type Browser, chromium } from "playwright";
-import { cockpitCsp, inlineScriptHashes } from "../../../engine/src/http/cockpit";
+import { cockpitCsp, inlineScriptHashes } from "./cockpit";
 
-// Exercise the real document under the production CSP. The module fixture isolates
-// startup transport from authentication and backend state, including a failed import.
-const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+const html = readFileSync(new URL("../../../cockpit/index.html", import.meta.url), "utf8");
 let browser: Browser;
 beforeAll(async () => {
   browser = await chromium.launch({ headless: true });
@@ -68,7 +66,6 @@ for (const failedPath of ["/src/main.tsx", "/dependency.js"]) {
       await page.getByRole("heading", { name: "Cockpit ready" }).waitFor();
       expect(await retry.count()).toBe(0);
       expect(documents).toBe(2);
-      // Recovery must not erase the original failed response from the receipt.
       expect(responses).toContain(429);
     } finally {
       await context.close();
