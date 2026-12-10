@@ -68,7 +68,8 @@ async function openCockpit(key, locale = 'en-US') {
   const context = await browser.newContext({ locale, viewport: { width: 1280, height: 960 } });
   const page = await context.newPage();
   pages.push(page);
-  await page.goto(base);
+  const chooser = await page.goto(base + '/v1/identity/login/start?redirect_to=/cockpit');
+  assert.equal(chooser?.status(), 200, 'the browser sign-in chooser loads');
   await page.getByTestId('auth-provider-api-key').click();
   const field = page.locator('input[name=api_key]');
   await field.fill(key);

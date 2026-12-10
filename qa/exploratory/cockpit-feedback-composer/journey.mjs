@@ -58,6 +58,7 @@ try {
   const page=await c.newPage();
   await page.goto(base+prefix+'/');
   await ready(page);
+  const installedState = await c.storageState();
   const guide='apps/engine/src/http/reference/send-feedback.en.md';
   const ui='apps/cockpit/src/features/feedback/feedback-dialog.tsx';
   const identity=await ok(prefix+'/api/v1/identity/whoami','GET',undefined,session);
@@ -69,13 +70,17 @@ try {
   function openGoal(id,expectation,fn) {
     return goal(id,expectation,async row=>{
       const before=await inventory();
-      const ctx=await browser.newContext({locale:'en-US',viewport:{width:1440,height:1000}});
-      await ctx.addCookies([{name,value:value.join('='),url:base}]);
+      const ctx=await browser.newContext({storageState:installedState,locale:'en-US',viewport:{width:1440,height:1000}});
       const tab=await ctx.newPage();
       const writes=[];
       tab.on('request',req=>{if(req.method()==='POST'&&/\/v1\/feedback(?:\/|$)/.test(new URL(req.url()).pathname)) writes.push(req.method());});
       try {
-        await browserResponse(await tab.goto(base+prefix+'/'));
+        const who = await ctx.request.get(base+prefix+'/api/v1/identity/whoami');
+        if (who.status() !== 200) throw new Error('Installation session readback returned HTTP '+who.status());
+        if ((await who.json()).id !== identity.id) throw new Error('Installation session belongs to a different member');
+        const landing = await tab.goto(base+prefix+'/');
+        await browserResponse(landing);
+        row.landing = {status:landing.status(),path:new URL(tab.url()).pathname.replace(prefix,'/installation')};
         await ready(tab);
         await tab.getByTestId('nav-settings').click();
         await tab.getByTestId('settings-area-nav-help').click();
