@@ -100,7 +100,15 @@ qa_launcher_start_engine() {
   local expected binary="$QA_RUNTIME/engine_linux_x64" port
   expected=$(jq -er '.asset_digests.engine_linux_x64 | sub("^sha256:"; "")' "$QA_RESULTS/release.json")
   local cached="${QA_RELEASE_CACHE:-}/engine_linux_x64"
-  if [[ -n ${QA_RELEASE_CACHE:-} && -f "$cached" ]] && printf '%s  %s\n' "$expected" "$cached" | sha256sum -c - >/dev/null; then
+  if [[ ${1:-} == --resolved-cache ]]; then
+    SUBKIT_IMAGE=$(jq -er .engine_image "$QA_RESULTS/release.json")
+    if [[ -f "$cached" ]]; then
+      printf '%s  %s\n' "$expected" "$cached" | sha256sum -c -
+    fi
+    local metadata
+    metadata=$(jq -c . "$QA_RESULTS/release.json")
+    QA_RELEASE="$metadata" python3 qa/release.py download engine_linux_x64
+  elif [[ -n ${QA_RELEASE_CACHE:-} && -f "$cached" ]] && printf '%s  %s\n' "$expected" "$cached" | sha256sum -c - >/dev/null; then
     cp "$cached" "$binary"
   else
     curl -fsSL --http1.1 --retry 3 --retry-all-errors "https://github.com/MikeBild/subkit/releases/download/$QA_PIN_TAG/engine_linux_x64" -o "$binary"
