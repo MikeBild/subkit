@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-517 journeys, 179 automated. Generated from `qa/journeys/catalog.json`.
+517 journeys, 185 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -188,8 +188,8 @@
 | [desktop-http-whitespace-text-stays-readable-as-original](desktop-http-whitespace-text-stays-readable-as-original.md) | Leading tabs and surrounding nonbreaking spaces in a plain-text attachment remain intact in both the note and the original download. | spec only |
 | [desktop-http-zero-expected-version-is-invalid](desktop-http-zero-expected-version-is-invalid.md) | Version zero is rejected by input validation. A corrected request with the initial positive version updates the note once. | spec only |
 | [discovery-keeps-optional-openapi-scheme-optional](discovery-keeps-optional-openapi-scheme-optional.md) | Declared by launcher-discovery-keeps-optional-openapi-scheme-optional | automated |
-| [dns-operator-distinguish-active-and-revoked-cloudflare-token](dns-operator-distinguish-active-and-revoked-cloudflare-token.md) | Verify an accepted Cloudflare token, then prove a token rejected by the controlled destination cannot produce an active-token result. | spec only |
-| [dns-operator-read-only-selected-zone-records](dns-operator-read-only-selected-zone-records.md) | Reopen the exact DNS records for the selected Cloudflare zone, preserving Unicode text and excluding records from the neighboring synthetic zone. | spec only |
+| [dns-operator-distinguish-active-and-revoked-cloudflare-token](dns-operator-distinguish-active-and-revoked-cloudflare-token.md) | Verify an accepted Cloudflare token, then prove a token rejected by the controlled destination cannot produce an active-token result. | automated |
+| [dns-operator-read-only-selected-zone-records](dns-operator-read-only-selected-zone-records.md) | Reopen the exact DNS records for the selected Cloudflare zone, preserving Unicode text and excluding records from the neighboring synthetic zone. | automated |
 | [docker-engine-reaches-host-through-host-docker-internal](docker-engine-reaches-host-through-host-docker-internal.md) | Declared by launcher-docker-engine-reaches-host-through-host-docker-internal | automated |
 | [engine-agent-skill-installer-includes-same-engine-reference-set](engine-agent-skill-installer-includes-same-engine-reference-set.md) | Install the referenced decision and setup pages and compare them with the serving Engine. | spec only |
 | [engine-agent-skill-installer-writes-verbatim-skill-in-selected-directory](engine-agent-skill-installer-writes-verbatim-skill-in-selected-directory.md) | Install the documented skill into an isolated override directory and compare its Markdown with the read-only route. | spec only |
@@ -276,7 +276,7 @@
 | [files-stats-exclude-deleted-file](files-stats-exclude-deleted-file.md) | Delete one synthetic file and reconcile the inventory and statistics against its surviving sibling. | spec only |
 | [files-stats-reconcile-status-and-size-counts](files-stats-reconcile-status-and-size-counts.md) | Reconcile the file inventory total against the status and size counts after two distinct uploads. | automated |
 | [files-undo-restore-preserves-history](files-undo-restore-preserves-history.md) | Undo a restore using the version it displaced and verify the current bytes and history. | automated |
-| [finance-operator-reopen-exact-stripe-charge-reconciliation](finance-operator-reopen-exact-stripe-charge-reconciliation.md) | Reopen a single selected Stripe charge with amount, refund and the correct booking instant for reconciliation. | spec only |
+| [finance-operator-reopen-exact-stripe-charge-reconciliation](finance-operator-reopen-exact-stripe-charge-reconciliation.md) | Reopen a single selected Stripe charge with amount, refund and the correct booking instant for reconciliation. | automated |
 | [finance-retains-decimal-cent-above-javascript-integer-range](finance-retains-decimal-cent-above-javascript-integer-range.md) | Add a one-cent bookkeeping adjustment to a decimal-string balance beyond the safe integer range and reopen the exact amount. | spec only |
 | [half-even-reconcile-mixed-statement](half-even-reconcile-mixed-statement.md) | Abrechnung mit Half-even für Beträge und Gutschriften entscheiden | spec only |
 | [http-async-reconnect-retrieve-two-terminal-dispatch-results](http-async-reconnect-retrieve-two-terminal-dispatch-results.md) | Nach Prozesswechsel zwei asynchrone Dispatch-Ergebnisse getrennt abrufen | spec only |
@@ -420,7 +420,7 @@
 | [integration-inbound-workflow-delete-retires-trigger-endpoint](integration-inbound-workflow-delete-retires-trigger-endpoint.md) | Retire the public trigger endpoint by deleting its owning workflow | spec only |
 | [inventory-sku-reconciliation](inventory-sku-reconciliation.md) | Inventurdifferenz nach SKU ausgeben | spec only |
 | [invoice-payment-reconciliation](invoice-payment-reconciliation.md) | Zahlung gegen Rechnung abgleichen | spec only |
-| [jira-investigator-reopen-exact-localized-summary-search](jira-investigator-reopen-exact-localized-summary-search.md) | Run the published JQL recipe with localized quoted text and a field projection, and reopen only the matching issue with the requested fields. | spec only |
+| [jira-investigator-reopen-exact-localized-summary-search](jira-investigator-reopen-exact-localized-summary-search.md) | Run the published JQL recipe with localized quoted text and a field projection, and reopen only the matching issue with the requested fields. | automated |
 | [knowledge-curator-appends-a-new-document-without-replacing-the-original](knowledge-curator-appends-a-new-document-without-replacing-the-original.md) | Append a document while preserving the original Markdown | spec only |
 | [knowledge-curator-recovers-from-duplicate-inline-source-slug](knowledge-curator-recovers-from-duplicate-inline-source-slug.md) | Recover from a duplicate inline source slug | spec only |
 | [knowledge-curator-withdraw-source-removes-reader-search](knowledge-curator-withdraw-source-removes-reader-search.md) | Zurückgezogenes Runbook aus der Mitgliedersuche entfernen und andere Quelle erhalten | spec only |
@@ -473,7 +473,7 @@
 | [personal-pause-rejects-past-deadline-without-clearing-pause](personal-pause-rejects-past-deadline-without-clearing-pause.md) | Reject a past deadline without clearing the existing active pause. | spec only |
 | [personal-pause-replaces-timed-pause-with-indefinite](personal-pause-replaces-timed-pause-with-indefinite.md) | Replace the timer with an indefinite pause across independent clients. | spec only |
 | [product-customer-save-reopen-own-delivery-preference](product-customer-save-reopen-own-delivery-preference.md) | Eigene Lieferpräferenz speichern und später erneut lesen | spec only |
-| [reader-reopen-released-jina-markdown-verbatim](reader-reopen-released-jina-markdown-verbatim.md) | Convert a specific Unicode URL using the shipped Jina Reader recipe and reopen the Markdown response with the heading and link intact. | spec only |
+| [reader-reopen-released-jina-markdown-verbatim](reader-reopen-released-jina-markdown-verbatim.md) | Convert a specific Unicode URL using the shipped Jina Reader recipe and reopen the Markdown response with the heading and link intact. | automated |
 | [recipe-editors-preserve-winning-zone-query-on-version-conflict](recipe-editors-preserve-winning-zone-query-on-version-conflict.md) | Keep the winning bound-recipe query when a second session saves a stale edit | spec only |
 | [recipe-github-install-triage-digest](recipe-github-install-triage-digest.md) | Veröffentlichtes GitHub-Triage-Rezept installieren | spec only |
 | [recipe-github-retrieve-open-issues](recipe-github-retrieve-open-issues.md) | Offene GitHub-Issues per veröffentlichtem Rezept abrufen | spec only |
@@ -481,7 +481,7 @@
 | [remote-origin-cannot-redirect-connector-to-loopback](remote-origin-cannot-redirect-connector-to-loopback.md) | Declared by launcher-remote-origin-cannot-redirect-connector-to-loopback | automated |
 | [report-author-retains-literal-punctuation-in-text-mode](report-author-retains-literal-punctuation-in-text-mode.md) | Render a text-only delivery note and reopen its literal punctuation while the HTML mode control escapes it. | spec only |
 | [report-reader-reopens-name-based-markdown-after-output-transform](report-reader-reopens-name-based-markdown-after-output-transform.md) | Read the final Markdown generated by an output transform using the documented name fallback and compare it to the step source. | spec only |
-| [repository-owner-reopen-only-private-owned-github-repositories](repository-owner-reopen-only-private-owned-github-repositories.md) | Reopen only private repositories owned by the authenticated GitHub user, excluding public and collaborator repositories. | spec only |
+| [repository-owner-reopen-only-private-owned-github-repositories](repository-owner-reopen-only-private-owned-github-repositories.md) | Reopen only private repositories owned by the authenticated GitHub user, excluding public and collaborator repositories. | automated |
 | [second-admin-confirms-stdio-mcp-command-on-multi-user-engine](second-admin-confirms-stdio-mcp-command-on-multi-user-engine.md) | Let a colleague confirm the local MCP command I entered on our shared engine, so nobody runs a command alone. | automated |
 | [slack-chat-owner-install-workspace-and-link-self](slack-chat-owner-install-workspace-and-link-self.md) | Slack-App einrichten und das eigene Slack-Konto verknüpfen | spec only |
 | [stdio-mcp-command-change-needs-new-confirmation](stdio-mcp-command-change-needs-new-confirmation.md) | Change a confirmed local MCP command and be sure SubKit runs the changed command only after it was confirmed again. | automated |

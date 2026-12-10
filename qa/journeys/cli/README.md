@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 80 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 81 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -126,7 +126,7 @@
 | [files-rename-preserves-content](files-rename-preserves-content.md) | Rename a file without changing its identity or content | automated |
 | [files-unconfirmed-non-tty-delete](files-unconfirmed-non-tty-delete.md) | Keep a file when deletion is unconfirmed | automated |
 | [files-upload-and-retrieve-exact-content](files-upload-and-retrieve-exact-content.md) | Store a document and retrieve its exact content | automated |
-| [filing-reader-cancel-stale-download-and-reopen-fresh-revision](filing-reader-cancel-stale-download-and-reopen-fresh-revision.md) | Abort an in-flight synthetic SEC filing conversion from the signed CLI, rerun the same recipe, and reopen only the fresh filing revision. | spec only |
+| [filing-reader-cancel-stale-download-and-reopen-fresh-revision](filing-reader-cancel-stale-download-and-reopen-fresh-revision.md) | Abort an in-flight synthetic SEC filing conversion from the signed CLI, rerun the same recipe, and reopen only the fresh filing revision. | automated |
 | [http-execution-stats-duration-reconciles-run-timestamps](http-execution-stats-duration-reconciles-run-timestamps.md) | Reconcile reported execution duration totals and extrema with persisted run timestamps. | automated |
 | [http-execution-stats-group-counts-match-signed-cli-runs](http-execution-stats-group-counts-match-signed-cli-runs.md) | Reconcile grouped workflow run counts against individual signed CLI receipts. | automated |
 | [http-execution-stats-local-day-shifts-bucket-not-count](http-execution-stats-local-day-shifts-bucket-not-count.md) | Compare local calendar days in execution statistics | automated |

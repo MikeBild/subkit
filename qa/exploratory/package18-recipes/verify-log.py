@@ -33,4 +33,27 @@ for row in receipt['attempts']:
             missing.append(('execution_id', execution_id))
 receipt['engine_log_missing'] = missing
 receipt['status'] = 'inconclusive' if missing else receipt['verdict_before_log_check']
+# Each invocation runs one recipe. Keep its individual executions in the receipt,
+# including both sides of the revoked-token and stale-filing checks.
+case_id = receipt.get('expected', {}).get('caseId')
+if case_id:
+    variants = [row['variant'] for row in receipt['attempts']]
+    if receipt['status'] == 'passed':
+        spec = receipt['expected']
+        if spec['recipe'] == 'sec-filing-to-markdown':
+            required = ['stale-filing', 'fresh-filing']
+        elif spec['auth'] == 'bearer':
+            required = ['explicit-bind-and-selector']
+            if spec.get('verifyRevoked'):
+                required.append('revoked-token')
+        else:
+            required = ['shipped']
+        if variants != required or not all(row.get('execution_id') for row in receipt['attempts']):
+            raise ValueError(f'{case_id} is missing the required execution evidence')
+    receipt['attempts'].append({
+        'id': case_id,
+        'status': receipt['status'],
+        'actual': receipt.get('setup_diagnostic') or ', '.join(variants),
+        'evidence': ['result.json', 'engine.jsonl'],
+    })
 (output / 'result.json').write_text(json.dumps(receipt, indent=2) + '\n')

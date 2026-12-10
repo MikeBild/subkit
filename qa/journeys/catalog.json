@@ -5484,6 +5484,181 @@
         "integration-http-pages-filtered-connector-catalog",
         "mcp-connector-category-move-refreshes-existing-session"
       ]
+    },
+    "launcher-recipe-jina-markdown": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "env",
+        "QA_RECIPE_MODE=jina-markdown",
+        "bash",
+        "qa/exploratory/package18-recipes/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "reader-reopen-released-jina-markdown-verbatim"
+      ]
+    },
+    "launcher-recipe-filing-retry": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "env",
+        "QA_RECIPE_MODE=filing-retry",
+        "bash",
+        "qa/exploratory/package18-recipes/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "filing-reader-cancel-stale-download-and-reopen-fresh-revision"
+      ]
+    },
+    "launcher-recipe-dns-records": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "env",
+        "QA_RECIPE_MODE=dns-records",
+        "bash",
+        "qa/exploratory/package18-recipes/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "dns-operator-read-only-selected-zone-records"
+      ]
+    },
+    "launcher-recipe-cloudflare-token": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "env",
+        "QA_RECIPE_MODE=cloudflare-token",
+        "bash",
+        "qa/exploratory/package18-recipes/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "dns-operator-distinguish-active-and-revoked-cloudflare-token"
+      ]
+    },
+    "launcher-recipe-stripe-charge": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "env",
+        "QA_RECIPE_MODE=stripe-charge",
+        "bash",
+        "qa/exploratory/package18-recipes/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "finance-operator-reopen-exact-stripe-charge-reconciliation"
+      ]
+    },
+    "launcher-recipe-jira-jql": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "env",
+        "QA_RECIPE_MODE=jira-jql",
+        "bash",
+        "qa/exploratory/package18-recipes/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "jira-investigator-reopen-exact-localized-summary-search"
+      ]
+    },
+    "launcher-recipe-github-owned": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "env",
+        "QA_RECIPE_MODE=github-owned",
+        "bash",
+        "qa/exploratory/package18-recipes/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "repository-owner-reopen-only-private-owned-github-repositories"
+      ]
     }
   },
   "journeys": [
@@ -7804,10 +7979,11 @@
         "path": "qa/exploratory/package18-recipes/journey.mjs",
         "line": 167
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The original execution ends aborted without stale output. The same workflow version reruns with parent lineage, and only the fresh revision appears in the new result."
-      ]
+      ],
+      "suite": "launcher-recipe-filing-retry"
     },
     {
       "id": "http-execution-stats-duration-reconciles-run-timestamps",
@@ -26211,10 +26387,11 @@
         "path": "qa/exploratory/package18-recipes/journey.mjs",
         "line": 92
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The active token produces an active status. The rejected token receives the provider error and cannot produce an active result."
-      ]
+      ],
+      "suite": "launcher-recipe-cloudflare-token"
     },
     {
       "id": "dns-operator-read-only-selected-zone-records",
@@ -26230,10 +26407,11 @@
         "path": "qa/exploratory/package18-recipes/journey.mjs",
         "line": 87
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "One authenticated page-1 request targets the selected zone. Reopened output preserves its TXT record exactly and excludes the Tokyo record."
-      ]
+      ],
+      "suite": "launcher-recipe-dns-records"
     },
     {
       "id": "docker-engine-reaches-host-through-host-docker-internal",
@@ -27927,10 +28105,11 @@
         "path": "qa/exploratory/package18-recipes/journey.mjs",
         "line": 92
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "One selected-charge read returns the exact amount, refund, currency, booking time and description."
-      ]
+      ],
+      "suite": "launcher-recipe-stripe-charge"
     },
     {
       "id": "finance-retains-decimal-cent-above-javascript-integer-range",
@@ -30721,10 +30900,11 @@
         "path": "qa/exploratory/package18-recipes/journey.mjs",
         "line": 92
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The receiver gets the exact JQL text and requested field list. The saved output contains only the matching issue and its projected fields."
-      ]
+      ],
+      "suite": "launcher-recipe-jira-jql"
     },
     {
       "id": "knowledge-curator-appends-a-new-document-without-replacing-the-original",
@@ -31646,10 +31826,11 @@
         "path": "qa/exploratory/package18-recipes/journey.mjs",
         "line": 87
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The receiver gets the exact URL bytes and Markdown request header. Reopened execution output exactly matches the Markdown returned by that receiver."
-      ]
+      ],
+      "suite": "launcher-recipe-jina-markdown"
     },
     {
       "id": "recipe-editors-preserve-winning-zone-query-on-version-conflict",
@@ -31779,10 +31960,11 @@
         "path": "qa/exploratory/package18-recipes/journey.mjs",
         "line": 92
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The request preserves the private and owner filters and reopens only the private owned repository."
-      ]
+      ],
+      "suite": "launcher-recipe-github-owned"
     },
     {
       "id": "second-admin-confirms-stdio-mcp-command-on-multi-user-engine",
