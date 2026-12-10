@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { translatorArguments } from "./calm-translator-arguments.test-support";
 
 export function keyProvenance(program: ts.Program) {
   const checker = program.getTypeChecker();
@@ -468,5 +469,8 @@ export function keyProvenance(program: ts.Program) {
     const type = checker.getTypeAtLocation(node);
     return type.isStringLiteral() ? [type.value] : [];
   };
-  return (node: ts.Node) => [...new Set(resolve(node))];
+  return Object.assign(
+    (node: ts.Node) => [...new Set(resolve(node))],
+    translatorArguments(checker, { tupleElements, typeAt, symbolAt }),
+  );
 }

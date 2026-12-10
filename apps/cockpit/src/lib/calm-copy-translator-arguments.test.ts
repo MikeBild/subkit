@@ -1,0 +1,95 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import ts from "typescript";
+import {
+  productionSubstitutionUses,
+  renderedGlossaryText,
+  substitutionUses,
+} from "./calm-copy-substitutions.test-support";
+import { settingsRuntimeRender } from "./calm-settings-runtime.test-support";
+import { CATALOGS } from "./i18n";
+
+for (const expression of [
+  't(...([branch ? "missing" : "other"] as const))',
+  't(...[], ...[branch ? "missing" : "other"], ...[values])',
+  't("missing", values)',
+  't("missing", alias)',
+  't("missing", branch ? values : {})',
+  't("missing", { ...values })',
+  't("missing", { ...(branch ? values : {}) })',
+  't(...(branch ? ["missing", values] as const : ["other"] as const))',
+  "t(...args)",
+])
+  test(`R8 translator argument pairs match executed tuples and objects: ${expression}`, () => {
+    const declarations = `
+      const values: Record<string, string> = { origin: "url" };
+      const alias = values;
+      const args = branch ? ["missing", values] as const : ["other"] as const;
+    `;
+    const executed = new Set<string>();
+    for (const branch of [true, false])
+      new Function("t", "branch", ts.transpile(declarations + expression))(
+        (key: string, values = {}) =>
+          executed.add(JSON.stringify([key, Object.keys(values).sort()])),
+        branch,
+      );
+    const uses = substitutionUses(`declare const branch: boolean; ${declarations} ${expression}`);
+    expect(
+      new Set(
+        [...uses].flatMap(([key, uses]) =>
+          uses.map((values) => JSON.stringify([key, Object.keys(values).sort()])),
+        ),
+      ),
+    ).toEqual(executed);
+  });
+
+test("R8 unresolved values are not recorded as a proven empty substitution object", () => {
+  const uses = substitutionUses(
+    'declare const values: Record<string, string>; t("unknown", values); t("empty", {});',
+  );
+  expect(uses.has("unknown")).toBe(false);
+  expect(uses.get("empty")).toEqual([{}]);
+});
+
+for (const spread of [false, true])
+  test(`R8 real Settings translator arguments retain unsampled keys and supplied values: spread=${spread}`, () => {
+    const path = "../features/settings/mcp-change-approvals.tsx";
+    const original = readFileSync(new URL(path, import.meta.url), "utf8");
+    for (const supplied of [false, true]) {
+      const key = spread
+        ? 'tenant === "origin-missing" ? "workspace.approvals.httpTargetInvalid" : "workspace.mcpChanges.loadFailed"'
+        : '"workspace.approvals.httpTargetInvalid"';
+      const args = `${key}${supplied ? ", substitutions" : ""}`;
+      const source = original
+        .replace(
+          "const { t } = useI18n();",
+          `const { t } = useI18n(); const substitutions = { origin: "https://fixture.invalid" };`,
+        )
+        .replace(
+          't("workspace.mcpChanges.loadFailed")',
+          spread ? `t(...([${args}] as const))` : `t(${args})`,
+        );
+      const runtime = settingsRuntimeRender(source, ["fixture", "other", "origin-missing"]);
+      for (const render of runtime.renders) {
+        const selected = !spread || render.tenant === "origin-missing";
+        expect(render.html.includes("{origin}")).toBe(selected && !supplied);
+        if (selected && supplied) expect(render.html).toContain("https://fixture.invalid");
+        if (!selected)
+          expect(render.html).toContain(CATALOGS[render.locale]["workspace.mcpChanges.loadFailed"]);
+      }
+      const uses = productionSubstitutionUses((file) =>
+        file === path ? source : readFileSync(new URL(file, import.meta.url), "utf8"),
+      );
+      for (const locale of ["de", "en"] as const)
+        expect(
+          renderedGlossaryText(
+            {
+              catalog: "cockpit",
+              key: "workspace.approvals.httpTargetInvalid",
+              text: CATALOGS[locale]["workspace.approvals.httpTargetInvalid"],
+            },
+            uses,
+          ).includes("{origin}"),
+        ).toBe(!supplied);
+    }
+  }, 120000);

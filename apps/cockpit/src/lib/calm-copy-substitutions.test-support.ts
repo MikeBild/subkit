@@ -41,7 +41,7 @@ export function substitutionUses(text: string, callerPath = resolve(import.meta.
 function sourceSubstitutionUses(
   source: ts.SourceFile,
   checker: ts.TypeChecker,
-  literalKeys: (node: ts.Node) => string[],
+  literalKeys: ReturnType<typeof keyProvenance>,
 ) {
   const callerPath = source.fileName;
   const supplied = new Map<string, Record<string, string>[]>();
@@ -117,19 +117,14 @@ function sourceSubstitutionUses(
   const record = (key: ts.Node | undefined, values: ts.Node | undefined) => {
     if (!key) return;
     const alternatives = [...new Set(literalKeys(key))];
-    const names =
-      values && ts.isObjectLiteralExpression(values)
-        ? values.properties.flatMap((property) =>
-            property.name && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
-              ? [property.name.text]
-              : [],
-          )
-        : [];
-    for (const alternative of alternatives)
-      supplied.set(alternative, [
-        ...(supplied.get(alternative) ?? []),
-        Object.fromEntries(names.map((name) => [name, " "])),
-      ]);
+    for (const names of literalKeys.values(values)) {
+      if (!names) continue;
+      for (const alternative of alternatives)
+        supplied.set(alternative, [
+          ...(supplied.get(alternative) ?? []),
+          Object.fromEntries(names.map((name) => [name, " "])),
+        ]);
+    }
   };
   const visit = (node: ts.Node) => {
     if (
@@ -137,7 +132,7 @@ function sourceSubstitutionUses(
       (binding(node.expression) === "translator" ||
         (ts.isIdentifier(node.expression) && node.expression.text === "t"))
     )
-      record(node.arguments[0], node.arguments[1]);
+      for (const args of literalKeys.calls(node)) record(args[0], args[1]);
     if (ts.isObjectLiteralExpression(node)) {
       const value = (name: string) =>
         node.properties.find(

@@ -1,0 +1,100 @@
+import ts from "typescript";
+
+type Analysis = {
+  tupleElements: (node: ts.Expression) => ts.Expression[] | undefined;
+  typeAt: (node: ts.Node) => ts.Type;
+  symbolAt: (node: ts.Node) => ts.Symbol | undefined;
+};
+
+export function translatorArguments(checker: ts.TypeChecker, analysis: Analysis) {
+  const unwrap = (node: ts.Node): ts.Node =>
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isTypeAssertionExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isNonNullExpression(node)
+      ? unwrap(node.expression)
+      : node;
+  const initializer = (node: ts.Node) => {
+    const declaration = analysis.symbolAt(node)?.valueDeclaration;
+    return declaration && ts.isVariableDeclaration(declaration)
+      ? declaration.initializer
+      : undefined;
+  };
+  const tuples = (input: ts.Expression, seen = new Set<ts.Node>()): ts.Expression[][] => {
+    const node = unwrap(input) as ts.Expression;
+    if (seen.has(node)) return [];
+    seen = new Set(seen).add(node);
+    if (ts.isConditionalExpression(node))
+      return [...tuples(node.whenTrue, seen), ...tuples(node.whenFalse, seen)];
+    const value = initializer(node);
+    if (value) return tuples(value, seen);
+    if (ts.isArrayLiteralExpression(node)) {
+      let alternatives: ts.Expression[][] = [[]];
+      for (const element of node.elements) {
+        const parts = ts.isSpreadElement(element) ? tuples(element.expression, seen) : [[element]];
+        alternatives = alternatives.flatMap((before) => parts.map((part) => [...before, ...part]));
+      }
+      return alternatives;
+    }
+    const elements = analysis.tupleElements(node);
+    return elements ? [elements] : [];
+  };
+  const calls = (call: ts.CallExpression): ts.Expression[][] => {
+    let alternatives: ts.Expression[][] = [[]];
+    for (const argument of call.arguments) {
+      const parts = ts.isSpreadElement(argument) ? tuples(argument.expression) : [[argument]];
+      alternatives = alternatives.flatMap((before) => parts.map((part) => [...before, ...part]));
+    }
+    return alternatives;
+  };
+  type Names = string[] | undefined;
+  const values = (input: ts.Node | undefined, seen = new Set<ts.Node>()): Names[] => {
+    if (!input) return [[]];
+    const node = unwrap(input);
+    if (seen.has(node)) return [undefined];
+    seen = new Set(seen).add(node);
+    if (ts.isConditionalExpression(node))
+      return [...values(node.whenTrue, seen), ...values(node.whenFalse, seen)];
+    const value = initializer(node);
+    if (value) return values(value, seen);
+    if (ts.isObjectLiteralExpression(node)) {
+      let alternatives: Names[] = [[]];
+      for (const property of node.properties) {
+        let parts: Names[];
+        if (ts.isSpreadAssignment(property)) parts = values(property.expression, seen);
+        else {
+          const name = property.name;
+          const type =
+            name && ts.isComputedPropertyName(name) ? analysis.typeAt(name.expression) : undefined;
+          const key = type?.isStringLiteral()
+            ? type.value
+            : name &&
+                (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name))
+              ? name.text
+              : undefined;
+          parts = key === undefined ? [undefined] : [[key]];
+        }
+        alternatives = alternatives.flatMap((before) =>
+          parts.map((part) => (before && part ? [...new Set([...before, ...part])] : undefined)),
+        );
+      }
+      return alternatives;
+    }
+    const type = analysis.typeAt(node);
+    return (type.isUnion() ? type.types : [type]).flatMap((part): Names[] => {
+      if (part.flags & ts.TypeFlags.Undefined) return [[]];
+      if (!(part.flags & ts.TypeFlags.Object) || checker.getIndexInfosOfType(part).length)
+        return [undefined];
+      let alternatives: string[][] = [[]];
+      for (const property of checker.getPropertiesOfType(part))
+        alternatives = alternatives.flatMap((names) =>
+          property.flags & ts.SymbolFlags.Optional
+            ? [names, [...names, property.name]]
+            : [[...names, property.name]],
+        );
+      return alternatives;
+    });
+  };
+  return { calls, values };
+}
