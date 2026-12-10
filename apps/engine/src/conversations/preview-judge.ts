@@ -161,16 +161,21 @@ function hasFinalOutput(params: JudgePreviewParams): boolean {
 function renderFinalOutputSection(params: JudgePreviewParams): string[] {
   if (!hasFinalOutput(params)) return [];
   const bounded = truncateForLlm(params.final_output, FINAL_OUTPUT_BUDGET_CHARS, { store: false });
+  const held = params.final_output_held === true;
   return [
     "",
-    "Final output the caller receives (after output_transform) — THIS is the object to judge. The step outputs above are only evidence of how it was produced:",
+    held
+      ? "Upstream output available during the held preview — evidence of the visible result, but NOT a delivered final output. Do not infer dispatch from it; use a `held_request` for the intended outbound destination and payload."
+      : "Final output the caller receives (after output_transform) — THIS is the object to judge. The step outputs above are only evidence of how it was produced:",
     "```json",
     renderJson(bounded.data),
     "```",
     ...(params.output_schema
       ? [
           "",
-          "Declared output_schema the final output must satisfy:",
+          held
+            ? "Declared output_schema for the intended visible result. In a held preview, use it only to check explicitly requested visible result fields; it neither proves delivery nor makes upstream output a delivered payload:"
+            : "Declared output_schema the final output must satisfy:",
           "```json",
           renderJson(params.output_schema),
           "```",
@@ -222,6 +227,11 @@ function buildJudgePrompt(params: JudgePreviewParams, language: WorkspaceLanguag
     '- "partial": the output mostly satisfies the goal, but something the goal explicitly asks for is missing or empty.',
     '- "failed": the output does not satisfy the goal.',
     '- `missing` lists each concrete item the goal asks for that is absent or empty in the output (e.g. "project names are empty strings", "droplet specs (CPU/memory/disk) absent"). Empty when the verdict is "passes".',
+    ...(params.final_output_held === true
+      ? [
+          "- HELD PREVIEW: outbound writes are intentionally held and must never be described as already sent. A complete `held_request` is evidence of the intended destination and payload: judge those against the delivery and content criteria, and do not list delivery as missing merely because the request was held. Still report missing or empty destination/payload fields.",
+        ]
+      : []),
     "- Judge CONTENT, not cosmetic style. An empty value where the goal requires data is never a pass.",
     '- NAMED-FIELD COMPLETENESS: every field, column, or property the goal EXPLICITLY names must be present in the output. A table missing a column the goal listed, or an object missing a key the goal asked for, is at most "partial", never "passes" — list each absent named field in `missing`. Concretely: if the goal names four columns and the output table\'s header row carries only two of them, that is "partial" (the other two are missing) — do NOT pass it just because the rows present look well-formed. (Only judge fields the goal actually names; do not invent requirements. An EMPTY result set — zero data rows — is exempt: there is no data for the columns to carry.)',
     '- CRITERIA/FILTER CONSISTENCY: if the goal restricts the result to a subset (any "only X" / "where Y" / "by <whom>" / "in <category>" qualifier), the output must not contain items whose own values VISIBLY CONTRADICT that restriction — that means the filter was not applied → "failed". Concretely: if the goal asks only for items in a particular state and an output row plainly shows the OPPOSITE state, the filter was not applied → "failed", even if the table itself is well-formed. Judge only against restrictions the goal states and values visible in the output; an unverifiable count (the goal asks for N and fewer are shown, with no way to know how many exist) is NOT a violation on its own.',

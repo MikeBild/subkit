@@ -159,6 +159,87 @@ describe("preview judge · the judge sees the final output and the output_schema
     expect(outcome.verdict).toBe("passes");
   });
 
+  test("a held preview renders upstream output as evidence, not a delivered final output", async () => {
+    getMockProvider().generateOverrides.judge = () => ({
+      verdict: "passes",
+      reason: "The visible result is complete and the request remains held.",
+      missing: [],
+    });
+    await judgePreview({
+      goal: GOAL,
+      definition_summary: "- forecast (request); - send (held)",
+      step_artifacts: [
+        ...forecastArtifacts,
+        {
+          step_id: "send",
+          kind: "request",
+          status: "held",
+          held_request: { to: "recipient@example.test", body: "summary" },
+        },
+      ],
+      final_output: { hottest_day: "2026-06-23", max_temp: 31.2 },
+      output_schema: SCHEMA,
+      final_output_held: true,
+      tenant_id: ctx.tenant_id,
+      db: ctx.testDb.db,
+    });
+    const prompt = judgePrompt();
+    expect(prompt).toContain("Upstream output available during the held preview");
+    expect(prompt).toContain("NOT a delivered final output");
+    expect(prompt).toContain("use it only to check explicitly requested visible result fields");
+    expect(prompt).not.toContain(
+      "Final output the caller receives (after output_transform) — THIS",
+    );
+  });
+
+  test("a held preview tells the judge to verify the intended request without claiming it was sent", async () => {
+    getMockProvider().generateOverrides.judge = () => ({
+      verdict: "passes",
+      reason: "The held request contains the requested result and intended destination.",
+      missing: [],
+    });
+    await judgePreview({
+      goal: "Send the summary to the requested destination.",
+      acceptance: {
+        outputs: [{ name: "summary" }],
+        delivery: { channel: "email", destination: "recipient@example.test" },
+      },
+      definition_summary: "- send (request)",
+      step_artifacts: [
+        {
+          step_id: "send",
+          kind: "request",
+          status: "held",
+          held_request: { to: "recipient@example.test", body: "summary" },
+        },
+      ],
+      final_output: null,
+      final_output_held: true,
+      tenant_id: ctx.tenant_id,
+      db: ctx.testDb.db,
+    });
+    const prompt = judgePrompt();
+    expect(prompt).toContain("HELD PREVIEW");
+    expect(prompt).toContain("must never be described as already sent");
+    expect(prompt).toContain("do not list delivery as missing merely because the request was held");
+  });
+
+  test("an ordinary preview does not receive held-preview delivery guidance", async () => {
+    getMockProvider().generateOverrides.judge = () => ({
+      verdict: "passes",
+      reason: "ok",
+      missing: [],
+    });
+    await judgePreview({
+      goal: GOAL,
+      definition_summary: "- forecast (request)",
+      step_artifacts: forecastArtifacts,
+      tenant_id: ctx.tenant_id,
+      db: ctx.testDb.db,
+    });
+    expect(judgePrompt()).not.toContain("HELD PREVIEW");
+  });
+
   test("dry_run_workflow passes output_schema through: a conforming green preview keeps its verdict, a violating one is repaired or downgraded", async () => {
     getMockProvider().generateOverrides.judge = () => ({
       verdict: "passes",
