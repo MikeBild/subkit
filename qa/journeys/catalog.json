@@ -1715,6 +1715,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-docs-first-workflow-link-reopens-article",
         "cockpit-docs-reset-recovers-empty-search"
@@ -1760,6 +1767,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-feedback-form-follows-explicit-language",
         "cockpit-feedback-form-follows-explicit-theme"
@@ -2127,6 +2141,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-workspace-combined-name-and-zone-save"
       ]
@@ -2200,6 +2221,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-workspace-discard-rename-keeps-brand",
         "cockpit-workspace-timezone-save-reopens"
@@ -2217,6 +2245,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-workspace-discard-timezone-change",
         "cockpit-workspace-language-reopens-after-save"

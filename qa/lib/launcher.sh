@@ -84,7 +84,7 @@ qa_launcher_start_engine() {
   export SUBKIT_IMAGE="$QA_PIN_ENGINE_IMAGE"
   local expected binary="$QA_RUNTIME/engine_linux_x64" port
   expected=$(jq -er '.asset_digests.engine_linux_x64 | sub("^sha256:"; "")' "$QA_RESULTS/release.json")
-  curl -fsSL --retry 2 "https://github.com/MikeBild/subkit/releases/download/$QA_PIN_TAG/engine_linux_x64" -o "$binary"
+  curl -fsSL --http1.1 --retry 3 --retry-all-errors "https://github.com/MikeBild/subkit/releases/download/$QA_PIN_TAG/engine_linux_x64" -o "$binary"
   printf '%s  %s\n' "$expected" "$binary" | sha256sum -c -
   chmod 700 "$binary"
   printf '%s\n' "$expected" > "$QA_RESULTS/engine-binary.sha256"
