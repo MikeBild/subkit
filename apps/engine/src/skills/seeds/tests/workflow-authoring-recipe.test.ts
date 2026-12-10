@@ -58,8 +58,9 @@ describe("workflow-authoring.md · Build Recipe (mandatory preflight)", () => {
     }
   });
 
-  test("explicitly documents 'load more skills rather than fewer'", () => {
-    expect(workflowAuthoring).toMatch(/load more skills rather than fewer/i);
+  test("uses the current connector identity and loads relevant missing guidance", () => {
+    expect(workflowAuthoring).toContain("Use the connector IDs and slugs already in context");
+    expect(workflowAuthoring).toContain("Load a topic when its guidance is missing");
   });
 
   test("uses only read discovery and holds a write-only connector for preview", () => {
@@ -69,7 +70,7 @@ describe("workflow-authoring.md · Build Recipe (mandatory preflight)", () => {
   });
 
   test("declares a missing destination as input, previews it held, then asks", () => {
-    expect(workflowAuthoring).toMatch(/required input without\s+a default/i);
+    expect(workflowAuthoring).toMatch(/optional input without\s+a default/i);
     expect(workflowAuthoring).toMatch(/held preview,\s*then ask/i);
   });
 });
