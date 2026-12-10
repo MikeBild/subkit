@@ -21,7 +21,8 @@ env:
   MASTER_KEY: "00000000000000000000000000000000000000000000000000000000000000aa"
   DATABASE_URL: postgres://subkit:subkit-test@127.0.0.1:5432/subkit
   SUBKIT_COVERAGE_OWNED_DATABASE_URL: postgres://subkit:subkit-test@127.0.0.1:5432/subkit
-  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  # The pull_request checkout is a merge commit. Its first parent is the base actually tested.
+  BASE_REV: HEAD^1
   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
 jobs:
@@ -43,7 +44,7 @@ jobs:
           path: apps/engine/assets/embeddings/minilm
           key: embedding-model-${{ hashFiles('vendor/embedding-assets.json') }}
       - name: Commit messages of the pull request
-        run: bash scripts/check-commit-message.sh --range "$HEAD_SHA" --not "$BASE_SHA" origin/main
+        run: bash scripts/check-commit-message.sh --range "$HEAD_SHA" --not "$BASE_REV" origin/main
       - run: bun run verify push
 
   ui:
@@ -104,7 +105,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: |
-          bun scripts/affected-tests.ts --list --depth 3 "$BASE_SHA...HEAD" | grep -E '\.test\.tsx?$' > graph.txt || true
+          bun scripts/affected-tests.ts --list --depth 3 "$BASE_REV...HEAD" | grep -E '\.test\.tsx?$' > graph.txt || true
           git grep -lE 'readdirSync|globSync|new Glob|readdir\(' -- '*.test.ts' '*.test.tsx' > scans.txt || true
           # These two consumers must agree on the same delivery schedule.
           printf '%s\n' apps/engine/src/http/routes/cockpit-events.test.ts apps/engine/src/notifications/cockpit-push-attention.test.ts > delivery-tests.txt
@@ -119,7 +120,7 @@ jobs:
       - name: Coverage floor of the changed source files
         if: matrix.shard == 1
         run: |
-          changed=$(git diff --name-only --diff-filter=AMR "$BASE_SHA...HEAD" -- 'apps/*.ts' 'packages/*.ts' | grep -vE '\.test\.tsx?$' || true)
+          changed=$(git diff --name-only --diff-filter=AMR "$BASE_REV...HEAD" -- 'apps/*.ts' 'packages/*.ts' | grep -vE '\.test\.tsx?$' || true)
           [ -z "$changed" ] && { echo "no changed source files"; exit 0; }
           bun apps/engine/scripts/check-coverage-floor.ts --changed-files $changed
       - name: Run the shard and compare failures with the base commit
@@ -145,7 +146,7 @@ jobs:
             { grep '\.docker\.test\.ts$' shard.txt || true; } | run_pool
           fi
           [ -s "$RUNNER_TEMP/candidates.txt" ] || { echo "all shard tests passed"; exit 0; }
-          git worktree add -q --detach ../base "$BASE_SHA"
+          git worktree add -q --detach ../base "$BASE_REV"
           (cd ../base && bun install --frozen-lockfile >/dev/null && (cd apps/desktop && bun install --frozen-lockfile >/dev/null) && bun run build assets >/dev/null 2>&1 && bun run build subkit --skip-deps >/dev/null 2>&1)
           new=0
           while IFS= read -r file; do
