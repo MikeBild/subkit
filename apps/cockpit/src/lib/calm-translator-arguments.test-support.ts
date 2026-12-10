@@ -1,6 +1,7 @@
 import ts from "typescript";
 
 type Analysis = {
+  parameterValues: (node: ts.Node) => (ts.Node | undefined)[] | undefined;
   bindingValues: (node: ts.Node) => (ts.Node | undefined)[] | undefined;
   propertyValues: (node: ts.Node, name: string) => (ts.Node | undefined)[];
   typeKeys: (node: ts.Node) => string[];
@@ -66,7 +67,7 @@ export function translatorArguments(checker: ts.TypeChecker, analysis: Analysis)
       return [...values(node.whenTrue, seen), ...values(node.whenFalse, seen)];
     const value = initializer(node);
     if (value) return values(value, seen);
-    const bound = analysis.bindingValues(node);
+    const bound = analysis.bindingValues(node) ?? analysis.parameterValues(node);
     if (bound) return bound.flatMap((value) => values(value, seen));
     if (ts.isPropertyAccessExpression(node))
       return analysis

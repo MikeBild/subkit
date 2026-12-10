@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { callContexts } from "./calm-call-context.test-support";
 import { translatorArguments } from "./calm-translator-arguments.test-support";
 
 export function keyProvenance(program: ts.Program) {
@@ -38,32 +39,8 @@ export function keyProvenance(program: ts.Program) {
     }
     return renderIndex.get(owner) ?? [];
   };
-  const calls = new Map<ts.SignatureDeclaration, ts.CallExpression[]>();
   const pushes = new Map<ts.Symbol, ts.Expression[]>();
-  const callers = (owner: ts.SignatureDeclaration) => {
-    if (!calls.has(owner))
-      calls.set(
-        owner,
-        allCalls.filter((call) => {
-          const expression = call.expression;
-          if (
-            !ts.isIdentifier(expression) &&
-            !(
-              ts.isPropertyAccessExpression(expression) &&
-              owner.name &&
-              expression.name.text === owner.name.getText()
-            )
-          )
-            return false;
-          const target = symbolAt(expression)?.valueDeclaration;
-          return (
-            target === owner ||
-            (target && ts.isVariableDeclaration(target) && target.initializer === owner)
-          );
-        }),
-      );
-    return calls.get(owner)!;
-  };
+  const callers = (owner: ts.SignatureDeclaration) => contexts.callers(owner);
   const pushed = (symbol: ts.Symbol) => {
     if (!pushes.has(symbol))
       pushes.set(
@@ -138,6 +115,8 @@ export function keyProvenance(program: ts.Program) {
     });
   };
   const argumentAt = (call: ts.CallExpression, position: number): ts.Expression | undefined => {
+    const selected = contexts.argumentsByCall.get(call);
+    if (selected) return selected[position];
     let index = 0;
     for (const argument of call.arguments) {
       const values = ts.isSpreadElement(argument) ? tupleElements(argument.expression) : [argument];
@@ -207,6 +186,8 @@ export function keyProvenance(program: ts.Program) {
     if (target.flags & ts.NodeFlags.HasImplicitReturn) result.values.push(undefinedValue());
     return result.values;
   };
+  const contexts = callContexts(allCalls, { symbolAt, typeAt, returnValues });
+  const parameterValues = (node: ts.Node) => contexts.parameters(node, translator.calls);
   const bindingValues = (
     node: ts.Node,
     seen = new Set<ts.Node>(),
@@ -226,7 +207,9 @@ export function keyProvenance(program: ts.Program) {
       ? owner.initializer && [owner.initializer]
       : ts.isBindingElement(owner)
         ? bindingValues(owner, seen)
-        : undefined;
+        : ts.isParameter(owner)
+          ? parameterValues(owner)
+          : undefined;
     const name = declaration.propertyName ?? declaration.name;
     const keys = ts.isComputedPropertyName(name)
       ? typeKeys(name.expression)
@@ -285,7 +268,7 @@ export function keyProvenance(program: ts.Program) {
     const declaration = symbolAt(node)?.valueDeclaration;
     if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer)
       return propertyValues(declaration.initializer, name, seen);
-    const bound = bindingValues(node, seen);
+    const bound = bindingValues(node, seen) ?? parameterValues(node);
     if (bound)
       return bound.flatMap((value) => (value ? propertyValues(value, name, seen) : [undefined]));
     if (ts.isCallExpression(node)) {
@@ -550,16 +533,19 @@ export function keyProvenance(program: ts.Program) {
     const type = checker.getTypeAtLocation(node);
     return type.isStringLiteral() ? [type.value] : [];
   };
-  return Object.assign(
-    (node: ts.Node) => [...new Set(resolve(node))],
-    translatorArguments(checker, {
-      tupleElements,
-      typeAt,
-      symbolAt,
-      returnValues,
-      propertyValues,
-      bindingValues,
-      typeKeys,
-    }),
-  );
+  const translator = translatorArguments(checker, {
+    tupleElements,
+    typeAt,
+    symbolAt,
+    returnValues,
+    propertyValues,
+    bindingValues,
+    parameterValues,
+    typeKeys,
+  });
+  return Object.assign((node: ts.Node) => [...new Set(resolve(node))], translator, {
+    usesParameters: (node: ts.Node | undefined) =>
+      contexts.observesParameters(() => translator.values(node)),
+    within: (node: ts.Node, run: () => void) => contexts.within(node, translator.calls, run),
+  });
 }

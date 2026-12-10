@@ -131,15 +131,26 @@ function sourceSubstitutionUses(
       ts.isCallExpression(node) &&
       (binding(node.expression) === "translator" ||
         (ts.isIdentifier(node.expression) && node.expression.text === "t"))
-    )
-      for (const args of literalKeys.calls(node)) record(args[0], args[1]);
+    ) {
+      const args = literalKeys.calls(node);
+      if (args.some((pair) => literalKeys.usesParameters(pair[1])))
+        literalKeys.within(node, () => {
+          for (const pair of literalKeys.calls(node)) record(pair[0], pair[1]);
+        });
+      else for (const pair of args) record(pair[0], pair[1]);
+    }
     if (ts.isObjectLiteralExpression(node)) {
       const value = (name: string) =>
         node.properties.find(
           (p): p is ts.PropertyAssignment =>
             ts.isPropertyAssignment(p) && p.name.getText(source) === name,
         )?.initializer;
-      record(value("key"), value("values"));
+      const key = value("key");
+      if (key) {
+        const values = value("values");
+        if (literalKeys.usesParameters(values)) literalKeys.within(node, () => record(key, values));
+        else record(key, values);
+      }
     }
     ts.forEachChild(node, visit);
   };
