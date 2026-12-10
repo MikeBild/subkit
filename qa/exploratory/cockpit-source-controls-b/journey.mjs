@@ -90,8 +90,17 @@ try {
     await id('kn-sources-review').click();
     await id('kn-sources-review-dialog').waitFor();
   };
+  let watchedSourceId;
+  const attentionReads=[];
   const monitor=res=>{
     const pathname=new URL(res.url()).pathname;
+    if(watchedSourceId&&pathname===prefix+'/api/v1/attention'){
+      const sourceId=watchedSourceId;
+      attentionReads.push(res.json().then(data=>({
+        status:res.status(),
+        hasSource:data.items?.some(item=>item.subject?.id===sourceId&&item.reason==='knowledge_review_due') ?? false
+      }),()=>({status:res.status(),unreadable:true})));
+    }
     if(pathname.includes('/api/v1/knowledge-sources')||pathname.endsWith('/api/v1/attention'))void browserResponse(res);
   };
   page.on('response',monitor);
@@ -165,6 +174,7 @@ try {
   });
   await goal('cockpit-source-due-review-links-overview-to-exact-source',doc+':56-64',
     'A saved overdue review appears in the Inbox and the Review action opens the corresponding source.',async row=>{
+    watchedSourceId=due.id;
     await open(due);await review();
     await id('kn-sources-review-dialog').locator('input[type=date]').fill('2026-10-15');
     const pending=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith(route+'/'+due.id)&&r.request().method()==='PATCH');
@@ -192,8 +202,19 @@ try {
         visibleRows:await inbox.getByRole('listitem').count(),
         sourceButtons:await inbox.getByRole('button',{name:due.name,exact:true}).count(),
         reviewButtons:await inbox.getByRole('button',{name:'Review',exact:true}).count(),
-        matchingRows:await sourceRow.count()
+        matchingRows:await sourceRow.count(),
+        browserReads:await Promise.all(attentionReads)
       };
+      const received=attentionReads.length;
+      try {
+        await page.reload();
+        await inbox.waitFor();
+        await action.waitFor();
+        row.actual.afterReload={reviewVisible:true};
+      } catch {
+        row.actual.afterReload={reviewVisible:await action.isVisible(),inboxVisible:await inbox.isVisible()};
+      }
+      row.actual.afterReload.browserReads=await Promise.all(attentionReads.slice(received));
       throw error;
     }
     await shot('due-review-inbox');
