@@ -178,7 +178,25 @@ try {
     assert.ok(expectedItem,'Independent HTTP must name the due source');
     const sourceRow=inbox.getByRole('listitem').filter({has:page.getByRole('button',{name:due.name,exact:true})});
     const action=sourceRow.getByRole('button',{name:'Review',exact:true});
-    await action.waitFor();const href=expectedItem.actions.find(a=>a.verb==='review').href;await shot('due-review-inbox');
+    const href=expectedItem.actions.find(a=>a.verb==='review').href;
+    try {
+      await action.waitFor();
+    } catch (error) {
+      const sessionAttention=await ok(prefix+'/api/v1/attention','GET',undefined,session);
+      const sessionItem=sessionAttention.items.find(item=>item.reason==='knowledge_review_due');
+      row.actual={
+        savedStatus:response.status(),readerFoundSource:true,
+        sessionFoundSource:sessionItem?.subject?.id===due.id,
+        sessionDueCount:sessionItem?.counts?.knowledge_reviews ?? 0,
+        sessionHasReview:sessionItem?.actions.some(a=>a.verb==='review'&&a.href===href) ?? false,
+        visibleRows:await inbox.getByRole('listitem').count(),
+        sourceButtons:await inbox.getByRole('button',{name:due.name,exact:true}).count(),
+        reviewButtons:await inbox.getByRole('button',{name:'Review',exact:true}).count(),
+        matchingRows:await sourceRow.count()
+      };
+      throw error;
+    }
+    await shot('due-review-inbox');
     await action.click();await heading(due.name).waitFor();
     const persisted=(await detail(due.id)).review_due_at;
     row.actual={http:response.status(),href,page:new URL(page.url()).pathname,persisted};
