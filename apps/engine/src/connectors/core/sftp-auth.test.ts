@@ -3,6 +3,7 @@ import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync } fr
 import { type ParsedKey, utils } from "ssh2";
 import {
   classifyKeyParseFailure,
+  ed25519OpenSshKey,
   normalizePrivateKeyText,
   pkcs8ToSsh2Key,
   privateKeyFormat,
@@ -12,6 +13,7 @@ import {
   sftpAuthConsistencyIssue,
   sftpAuthOf,
   sftpAuthTypeIssue,
+  sftpEcCurveSupported,
   sftpKeyMessage,
   ssh2KeyInput,
 } from "./sftp-auth.ts";
@@ -227,6 +229,29 @@ describe("pkcs8ToSsh2Key", () => {
       reason: "sftp_key_not_private_key",
     });
   });
+});
+
+describe("sftpEcCurveSupported", () => {
+  test("allows only SSH ECDSA curves, including when details are unavailable", () => {
+    expect(sftpEcCurveSupported({ namedCurve: "prime256v1" })).toBe(true);
+    expect(sftpEcCurveSupported({ namedCurve: "secp384r1" })).toBe(true);
+    expect(sftpEcCurveSupported({ namedCurve: "secp521r1" })).toBe(true);
+    expect(sftpEcCurveSupported({ namedCurve: "secp224r1" })).toBe(false);
+    expect(sftpEcCurveSupported(undefined)).toBe(false);
+  });
+});
+
+test("writing an OpenSSH Ed25519 key does not alter caller buffers", () => {
+  const seed = Buffer.from(Array.from({ length: 32 }, (_, index) => index));
+  const publicKey = Buffer.from(Array.from({ length: 32 }, (_, index) => 255 - index));
+  const originalSeed = Buffer.from(seed);
+  const originalPublicKey = Buffer.from(publicKey);
+
+  const encoded = ed25519OpenSshKey(seed, publicKey);
+
+  expect(seed).toEqual(originalSeed);
+  expect(publicKey).toEqual(originalPublicKey);
+  expect(encoded).toStartWith("-----BEGIN OPENSSH PRIVATE KEY-----\n");
 });
 
 describe("ssh2KeyInput", () => {
