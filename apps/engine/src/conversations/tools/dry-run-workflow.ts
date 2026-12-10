@@ -1,5 +1,6 @@
 import { findPlaceholderDestinations, unsetWriteInputs } from "../../workflows/index.ts";
 import { getWorkflowDraft } from "../authoring-state/index.ts";
+import { hasCurrentWorkflowPreview } from "../core/authoring-summary.ts";
 import { dryRunStartLine } from "../core/dry-run.ts";
 import { previewAutoRepairCondition } from "../preview-auto-repair.ts";
 import { listRecentToolCallOutputs } from "../service/tool-state.ts";
@@ -49,7 +50,7 @@ function placeholderPreviewInputGate(
       findPlaceholderDestinations(input[name], "all").length > 0,
   );
   if (fields.length === 0) return null;
-  const previewed = ctx.getDraft().latest_preview != null;
+  const previewed = hasCurrentWorkflowPreview(ctx.getDraft());
   const message = previewed
     ? "A placeholder destination cannot be delivered. Ask the user for the real destination and apply it before another preview."
     : "The preview input contains a placeholder destination. Omit that write-only destination and run dry_run_workflow again so the held preview can identify it without using a placeholder.";

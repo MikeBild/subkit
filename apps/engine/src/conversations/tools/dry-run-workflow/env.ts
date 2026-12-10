@@ -10,7 +10,12 @@ import type { ToolContext } from "../index.ts";
 
 export const inputSchema = z
   .object({
-    input: z.unknown().optional(),
+    input: z
+      .unknown()
+      .optional()
+      .describe(
+        "For an unknown write-only destination, omit its input key. Reads run and the write stays held so the preview can ask for the destination.",
+      ),
     mode: z
       .enum(["schema_only"])
       .optional()
