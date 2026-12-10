@@ -137,7 +137,12 @@ try {
           first:await checkboxState(selectEntry(a.title)),
           second:await checkboxState(selectEntry(b.title)),
           checked:await inbox.getByRole('checkbox',{checked:true}).count(),
-          toolbar:await toolbar.isVisible()
+          toolbar:await toolbar.isVisible(),
+          inboxVisible:await inbox.isVisible(),
+          samePath:new URL(page.url()).pathname===prefix+'/intake',
+          archivePressed:await id('inbox-archive-toggle').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-pressed'))),
+          entryDetailVisible:await page.getByRole('heading',{name:entry.title,exact:true}).isVisible(),
+          visibleRows:await inbox.getByRole('listitem').count()
         };
       }
     };
