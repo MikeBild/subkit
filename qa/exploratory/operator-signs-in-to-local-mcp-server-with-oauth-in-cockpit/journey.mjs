@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 // QA-11 AC-1 (part 3, MCP column "OAuth"): a self-hosted Workspace administrator adds an MCP server
 // running on their own computer in the Cockpit, at localhost, 127.0.0.2 and [::1], with sign-in
 // "With account"; the MCP server names its own authorization server, which runs locally on
@@ -51,7 +52,7 @@ const row = {
   action: [
     '1. Use a local workspace with server.public_base_url unset. Start an HTTP MCP server at /mcp/oauth that advertises an OAuth authorization server on localhost at a second HTTP port.',
     '2. In Cockpit, open Connectors, choose Add connector, then Set up by hand and MCP server. Enter a name and the MCP address using HTTP, localhost, the MCP port and /mcp/oauth.',
-    '3. Choose Next, With account, Next and Connect. On the saved connector, choose the visible account sign-in action.',
+    '3. Choose Next, With account, Next and Connect. Completing the dialog starts the account sign-in.',
     '4. After the sign-in response, choose Test connection. With a second administrator’s API key, read the saved connector using GET /v1/connectors/{id} and check its address and sign-in type.',
     '5. If sign-in succeeds, list the tools. List them again after the access token expires and check the local servers’ request logs for a renewal.',
     '6. Repeat with 127.0.0.2 and [::1] as the MCP host, keeping the same ports and authorization server.',
@@ -98,22 +99,28 @@ async function localSession(label) {
     prefix: '/cockpit/i/' + local.result?.installation_id + '/api' };
 }
 
-async function connectAccount(page, seen, label, index, cellStart) {
-  // Sign in once in the browser: Connect account on the connector's overview, the local
-  // authorization server consents automatically and sends the browser back to the Cockpit.
-  const overview = page.getByTestId('connector-tab-overview');
-  if (await overview.waitFor({ timeout: 10000 }).then(() => true).catch(() => false)) await overview.click();
-  const signIn = page.getByTestId('connector-connect-account').or(
-    page.getByTestId('connector-status-strip').getByTestId('connector-renew-signin'),
-  );
-  await signIn.waitFor({ state: 'visible' });
-  seen.sign_in_control = await signIn.getAttribute('data-testid');
-  const callback = page.waitForResponse(r => new URL(r.url()).pathname === '/v1/connectors/mcp/oauth/callback', { timeout: 30000 });
+function observeAccountSignIn(page) {
+  // Completing the creation dialog starts sign-in. Both responses can precede
+  // the dialog click settling, including a fast local callback.
+  const started = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.origin === base && response.request().method() === 'POST' &&
+      /\/v1\/connectors\/[^/]+\/mcp\/authorize$/.test(url.pathname);
+  });
+  const callback = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.origin === base && url.pathname === '/v1/connectors/mcp/oauth/callback';
+  }, { timeout: 30000 });
+  // A refused start has no callback. Attach rejection handlers immediately;
+  // awaiting the original promises below still reports their errors.
+  started.catch(() => {});
   callback.catch(() => {});
-  const [startResponse] = await Promise.all([
-    page.waitForResponse(r => r.request().method() === 'POST' && /\/v1\/connectors\/[^/]+\/mcp\/authorize$/.test(new URL(r.url()).pathname)),
-    signIn.click(),
-  ]);
+  return { started, callback };
+}
+
+async function connectAccount(page, seen, label, index, cellStart, events, connectorId) {
+  const startResponse = await events.started;
+  assert.ok(new URL(startResponse.url()).pathname.endsWith('/v1/connectors/' + connectorId + '/mcp/authorize'));
   const start = await startResponse.json().catch(() => null);
   const signInOf = (asLines, back) => ({ start: startResponse.status(), back_in_cockpit: back,
     authorize: asLines.filter(r => r.endpoint === 'authorize' && r.status === 302).length,
@@ -128,8 +135,8 @@ async function connectAccount(page, seen, label, index, cellStart) {
     await page.screenshot({ path: `${env.QA_RESULTS}/connector-${index + 1}-sign-in.jpg`, type: 'jpeg', quality: 70 });
     return null;
   }
-  const callbackResponse = await callback;
-  report.callbacks = [...(report.callbacks ?? []), { cell: label, status: callbackResponse.status(), location: callbackResponse.headers().location ?? null }];
+  const callbackResponse = await events.callback;
+  report.callbacks = [...(report.callbacks ?? []), { cell: label, status: callbackResponse.status(), location: callbackResponse.headers().location ? new URL(callbackResponse.headers().location, base).pathname : null }];
   await page.waitForURL(u => u.origin === base && u.pathname !== '/v1/connectors/mcp/oauth/callback', { timeout: 30000 });
   await page.waitForLoadState('networkidle').catch(() => {});
   const signedIn = now();
@@ -219,6 +226,8 @@ try {
     });
     await page.getByTestId('create-connector-signin-account').click();
     await page.getByTestId('create-connector-next').click();
+    const signInEvents = observeAccountSignIn(page);
+    seen.sign_in_control = 'create-connector-next';
     const [createdResponse] = await Promise.all([
       page.waitForResponse(r => r.request().method() === 'POST' && /\/api\/v1\/connectors$/.test(new URL(r.url()).pathname)),
       page.getByTestId('create-connector-next').click(),
@@ -228,7 +237,7 @@ try {
     if (!connector?.id) continue;
 
     const authorization = await observeSavedConnector(seen, {
-      signIn: () => connectAccount(page, seen, label, index, cellStart),
+      signIn: () => connectAccount(page, seen, label, index, cellStart, signInEvents, connector.id),
       testConnection: () => testConnection(page, connector.id, label),
       readConnector: () => http('/v1/connectors/' + connector.id, { key: readerKey }),
     });
