@@ -71,6 +71,9 @@ for (const invocation of [
   "message(blockSelect())",
   "message(forwardSelect())",
   "message(selected)",
+  "message(object.value)",
+  'message(object["value"])',
+  "message(nested.inner.value)",
   "message(alias)",
   "message((alias as typeof selected))",
   'message(choose ? "other" : undefined)',
@@ -84,6 +87,8 @@ for (const invocation of [
     const forwardSelect = () => select();
     const selected = choose ? "other" : undefined;
     const alias = selected;
+    const object = { value: selected } as const;
+    const nested = { inner: object } as const;
     ${invocation};
   `;
     const expected = new Map<string, Record<string, string>[]>();
@@ -122,4 +127,33 @@ test("R8 an undefined initializer does not invent a key or recurse", () => {
     message({});
   `);
   expect([...uses]).toEqual([]);
+});
+
+test("R8 unknown property values remain distinct from undefined", () => {
+  const uses = substitutionUses(`
+    import { useI18n } from "@/lib/i18n-context";
+    const { t } = useI18n();
+    declare const object: {value: string};
+    function message(key = "default") { t(key); }
+    message(object.value);
+  `);
+  expect([...uses]).toEqual([]);
+});
+
+test("R8 nested defaults preserve supplied alternatives and undefined aliases", () => {
+  const uses = substitutionUses(`
+    import { useI18n } from "@/lib/i18n-context";
+    const { t } = useI18n();
+    function message({ payload: { key: renamed = "default" } }: {payload: {key?: "other"}}) {
+      t(renamed); t(renamed, {origin: "example.test"});
+    }
+    const absent = undefined;
+    message({payload: {key: absent}});
+    const key = "other";
+    message({payload: {key}});
+  `);
+  expect([...uses]).toEqual([
+    ["default", [{}, { origin: " " }]],
+    ["other", [{}, { origin: " " }]],
+  ]);
 });

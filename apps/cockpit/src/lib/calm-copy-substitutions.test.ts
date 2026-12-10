@@ -506,6 +506,9 @@ for (const scalar of [false, true])
           "select()",
           "selected",
           "selectedAlias",
+          "selectedObject.value",
+          "alternateObject.value",
+          "unknownObject.value",
           'tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined',
           "...returnedUndefined()",
           "...alternate()",
@@ -530,6 +533,9 @@ for (const scalar of [false, true])
           tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined;
         const selected = tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined;
         const selectedAlias = selected;
+        const selectedObject = { value: selected } as const;
+        const alternateObject = { value: "workspace.mcpChanges.loadFailed" } as const;
+        const unknownObject = { value: tenant as string };
         const mixed = (): readonly ["workspace.mcpChanges.loadFailed" | undefined] =>
           [tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined];
         const empty = (): readonly [] => [];
@@ -547,7 +553,8 @@ for (const scalar of [false, true])
         const uses = substitutionUses(source, caller);
         const usesDefault =
           (!argument.includes("loadFailed") || argument.includes("tenant")) &&
-          !argument.includes("alternate");
+          !argument.includes("alternate") &&
+          !argument.includes("unknown");
         expect(uses.get("workspace.approvals.httpTargetInvalid")).toEqual(
           usesDefault ? [supplied ? { origin: " " } : {}] : undefined,
         );
@@ -573,21 +580,3 @@ for (const scalar of [false, true])
       }
     }
   });
-
-test("R8 nested defaults preserve supplied alternatives and undefined aliases", () => {
-  const uses = substitutionUses(`
-    import { useI18n } from "@/lib/i18n-context";
-    const { t } = useI18n();
-    function message({ payload: { key: renamed = "default" } }: {payload: {key?: "other"}}) {
-      t(renamed); t(renamed, {origin: "example.test"});
-    }
-    const absent = undefined;
-    message({payload: {key: absent}});
-    const key = "other";
-    message({payload: {key}});
-  `);
-  expect([...uses]).toEqual([
-    ["default", [{}, { origin: " " }]],
-    ["other", [{}, { origin: " " }]],
-  ]);
-});

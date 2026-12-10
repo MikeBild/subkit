@@ -79,6 +79,13 @@ export function keyProvenance(program: ts.Program) {
   };
   const projectedTypes = new Map<ts.Node, ts.Type>();
   const typeAt = (node: ts.Node) => projectedTypes.get(node) ?? checker.getTypeAtLocation(node);
+  type ArgumentValue = { kind: "key"; key: string } | { kind: "undefined" } | { kind: "unknown" };
+  const argumentValue = (type: ts.Type): ArgumentValue =>
+    type.flags & ts.TypeFlags.Undefined
+      ? { kind: "undefined" }
+      : type.isStringLiteral()
+        ? { kind: "key", key: type.value }
+        : { kind: "unknown" };
   const typeKeys = (node: ts.Node): string[] => {
     const type = typeAt(node);
     const alternatives = type.isUnion() ? type.types : [type];
@@ -177,8 +184,10 @@ export function keyProvenance(program: ts.Program) {
           projectedTypes.set(alternative, part);
           return project(alternative, keys, defaults, visited);
         });
-      if (fallback && valueType.flags & ts.TypeFlags.Undefined)
-        return project(fallback, keys, defaults, visited);
+      const state = argumentValue(valueType);
+      if (state.kind === "undefined")
+        return fallback ? project(fallback, keys, defaults, visited) : [];
+      if (projectedTypes.has(value) && !keys.length && state.kind === "key") return [state.key];
       if (defaults.size && ts.isConditionalExpression(value))
         return [
           ...project(value.whenTrue, keys, defaults, visited),
@@ -199,6 +208,12 @@ export function keyProvenance(program: ts.Program) {
         const returns = returnValues(value);
         if (returns) return returns.flatMap((result) => project(result, keys, defaults, visited));
       }
+      if (defaults.size && ts.isPropertyAccessExpression(value))
+        return project(value.expression, [value.name.text, ...keys], defaults, visited);
+      if (defaults.size && ts.isElementAccessExpression(value))
+        return typeKeys(value.argumentExpression).flatMap((key) =>
+          project(value.expression, [key, ...keys], defaults, visited),
+        );
       if (!keys.length) return next(value, []);
       if (ts.isObjectLiteralExpression(value)) {
         const [name, ...rest] = keys;

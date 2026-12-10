@@ -167,3 +167,9 @@ Follow resolved variable initializers and type-only expression wrappers inside t
 ## Review of 56adeeabf: finite scalar returns
 
 Reuse resolved-signature return discovery in both key resolution and effective-argument projection. Project each returned expression with the existing default map and cycle guard before scalar delegation, so expression bodies, block returns and forwarding calls preserve undefined until defaults apply. Keep source provenance, unknown-string behavior and all caller limits unchanged. Extend the existing settings matrix with select(), alongside direct conditionals, aliases and tuple returns, and compare both runtime branches for expression/block/chained returns. Move the unchanged undefined-initializer cycle control into the argument suite to retain the source-file size limit.
+
+## Review of cd24cdf445: property effective arguments
+
+Keep property projection inside the effective-argument traversal, carrying its default map and cycle guard until the source initializer is evaluated. Dot and statically named element access share the object projection path. The shared ArgumentValue discriminated union distinguishes concrete string values, proven undefined and unresolved inputs: only undefined selects a default, while unknown inputs never invent keys. Preserve actual initializer provenance over broad annotations. Extend the existing two-branch runtime oracle and settings matrix alongside aliases, scalar returns and tuples, including supplied origin, definite overrides and unknown property values. No copy, exception or process-limit changes.
+
+Move the unchanged nested-default control into the argument suite to retain the existing test-file size limit; no assertions or deadlines are removed.
