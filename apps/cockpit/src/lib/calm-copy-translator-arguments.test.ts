@@ -23,6 +23,12 @@ for (const expression of [
   "t(...blocked())",
   "t(...forwarded())",
   "t(...overridden())",
+  't("missing", returnedValues())',
+  't("missing", blockedValues())',
+  't("missing", forwardedValues())',
+  't("missing", overriddenValues())',
+  't("missing", { ...returnedValues() })',
+  "t(...pairedValues())",
 ])
   test(`R8 translator argument pairs match executed tuples and objects: ${expression}`, () => {
     const declarations = `
@@ -35,6 +41,20 @@ for (const expression of [
         if (branch) return ["missing", {}];
         return ["other", values];
       }
+      const returnedValues = (): Record<string, string> => branch ? {} : values;
+      function blockedValues(): Record<string, string> {
+        if (branch) return {};
+        return values;
+      }
+      const forwardedValues = () => returnedValues();
+      const overriddenValues = (): Record<string, string> => {
+        try { return {}; }
+        finally { return values; }
+      };
+      const emptyValues = (): Record<string, string> => ({});
+      const suppliedValues = (): Record<string, string> => values;
+      const pairedValues = (): ["missing" | "other", Record<string, string>] =>
+        branch ? ["missing", emptyValues()] : ["other", suppliedValues()];
       const forwarded = () => returned();
       const overridden = (): ["missing" | "other", Record<string, string>] => {
         try { return ["missing", {}]; }
@@ -141,6 +161,46 @@ for (const inline of [false, true])
         if (selected && supplied) expect(render.html).toContain("https://fixture.invalid");
         if (!selected)
           expect(render.html).toContain(CATALOGS[render.locale]["workspace.mcpChanges.loadFailed"]);
+      }
+      const uses = productionSubstitutionUses((file) =>
+        file === path ? source : readFileSync(new URL(file, import.meta.url), "utf8"),
+      );
+      for (const locale of ["de", "en"] as const)
+        expect(
+          renderedGlossaryText(
+            {
+              catalog: "cockpit",
+              key: "workspace.approvals.httpTargetInvalid",
+              text: CATALOGS[locale]["workspace.approvals.httpTargetInvalid"],
+            },
+            uses,
+          ).includes("{origin}"),
+        ).toBe(!supplied);
+    }
+  }, 120000);
+
+for (const inline of [false, true])
+  test(`R8 returned Settings values retain unsampled missing substitutions: inline=${inline}`, () => {
+    const path = "../features/settings/mcp-change-approvals.tsx";
+    const original = readFileSync(new URL(path, import.meta.url), "utf8");
+    for (const supplied of [false, true]) {
+      const expression = supplied
+        ? '({ origin: "https://fixture.invalid" })'
+        : 'tenant === "origin-missing" ? {} : { origin: "https://fixture.invalid" }';
+      const source = original
+        .replace(
+          "const { t } = useI18n();",
+          `const { t } = useI18n(); const values = (): Record<string, string> => ${expression};`,
+        )
+        .replace(
+          't("workspace.mcpChanges.loadFailed")',
+          `t("workspace.approvals.httpTargetInvalid", ${inline ? expression : "values()"})`,
+        );
+      const runtime = settingsRuntimeRender(source, ["fixture", "other", "origin-missing"]);
+      for (const render of runtime.renders) {
+        const missing = render.tenant === "origin-missing" && !supplied;
+        expect(render.html.includes("{origin}")).toBe(missing);
+        if (!missing) expect(render.html).toContain("https://fixture.invalid");
       }
       const uses = productionSubstitutionUses((file) =>
         file === path ? source : readFileSync(new URL(file, import.meta.url), "utf8"),

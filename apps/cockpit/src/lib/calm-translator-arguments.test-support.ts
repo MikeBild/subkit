@@ -86,6 +86,10 @@ export function translatorArguments(checker: ts.TypeChecker, analysis: Analysis)
       }
       return alternatives;
     }
+    if (ts.isCallExpression(node)) {
+      const returns = analysis.returnValues(node);
+      if (returns) return returns.flatMap((value) => values(value, seen));
+    }
     const type = analysis.typeAt(node);
     return (type.isUnion() ? type.types : [type]).flatMap((part): Names[] => {
       if (part.flags & ts.TypeFlags.Undefined) return [[]];
