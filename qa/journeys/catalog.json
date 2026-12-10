@@ -1878,6 +1878,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-guide-browser-back-restores-index-filter",
         "cockpit-guide-german-previous-card-opens-localized-chapter",
@@ -1956,6 +1963,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-guide-filter-collapses-single-hosting-option-to-chapter",
         "cockpit-guide-german-query-finds-heading-without-umlaut",
@@ -2131,6 +2145,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-settings-help-opens-documentation-index-through-local-installation",
         "cockpit-settings-help-report-opens-bug-composer-without-sending",
@@ -2653,6 +2674,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "engine-http-knowledge-catalog-intersects-status-scope-and-category",
         "engine-http-knowledge-chunk-ceiling-refuses-201-and-recovers",
@@ -2674,6 +2702,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "engine-http-doc-image-matching-etag-revalidates-without-body",
         "engine-http-doc-image-missing-address-recovers-with-current-image",
@@ -2743,6 +2778,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "engine-http-notification-channel-create-inactive-follows-explicit-state",
         "engine-http-notification-rule-clears-source-filter-to-null",
@@ -2764,6 +2806,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "http-task-catalog-pages-sorted-category-without-leaking-other-category",
         "http-task-catalog-pause-filter-reconciles-resumed-sibling",
