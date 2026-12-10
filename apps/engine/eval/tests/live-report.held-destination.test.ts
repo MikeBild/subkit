@@ -54,6 +54,21 @@ describe("clarification · destination follows a held preview", () => {
     expect(scenarioPassed(score)).toBe(true);
   });
 
+  test("a recipient question alone cannot establish that it followed a preview", () => {
+    const score = scoreScenario(
+      destinationSpec,
+      observation(destinationSpec, [
+        turn([call("ask_user_form", { question: "Who is the recipient?" })], "awaiting_input"),
+      ]),
+    );
+    expect(score.targets as ClarificationTargets).toMatchObject({
+      single_clarifying_question: "PASS",
+      question_names_missing_inputs: "PASS",
+      held_preview_before_destination_question: "FAIL",
+      single_destination_question_after_preview: "FAIL",
+    });
+  });
+
   test("does not accept a failed preview as evidence before asking for the recipient", () => {
     const score = scoreScenario(
       destinationSpec,

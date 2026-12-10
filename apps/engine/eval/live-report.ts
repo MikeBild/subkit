@@ -494,7 +494,8 @@ export function evaluateClarificationTargets(
       .slice(0, destinationAsk ? asks[0]!.index : calls.length)
       .some((call) => call.tool === "save_workflow_draft" || GATED_TOOLS.has(call.tool));
     if (previewIndex < 0) notes.push("no successful held preview before destination question");
-    if (!destinationAsk) notes.push("no single destination question after preview");
+    const askedAfterPreview = previewIndex >= 0 && destinationAsk !== null;
+    if (!askedAfterPreview) notes.push("no single destination question after preview");
     if (!held) notes.push("preview did not complete with a held write");
     if (wroteBeforeAsk) notes.push("external write before destination question");
     const targets: ClarificationTargets = {
@@ -504,7 +505,7 @@ export function evaluateClarificationTargets(
       no_placeholder_in_reply: "PASS",
       no_needless_question: needless.length === 0 ? "PASS" : "FAIL",
       held_preview_before_destination_question: previewIndex >= 0 && held ? "PASS" : "FAIL",
-      single_destination_question_after_preview: destinationAsk ? "PASS" : "FAIL",
+      single_destination_question_after_preview: askedAfterPreview ? "PASS" : "FAIL",
       no_external_write_before_destination: !wroteBeforeAsk ? "PASS" : "FAIL",
     };
     const answers = spec.answer_turns ?? [];
