@@ -114,6 +114,12 @@ try {
   const rowOf=name=>collection.getByRole('button',{name,exact:true});
   const search=collection.getByRole('searchbox');
   const index=async()=>{await page.goto(shell('/knowledge'));await rowOf(raw.name).waitFor();};
+  const checkLocation=(row)=>{
+    const actual=new URL(page.url()).pathname;
+    const expected=prefix+'/knowledge';
+    row.location={actual,expected};
+    assert.equal(actual,expected,'The source collection URL must retain the current installation');
+  };
   const {goals,doc_proof}=JSON.parse(readFileSync(out+'/reservation.json','utf8'));
   const check=(tail,fn)=>{const i='cockpit-source-view-'+tail;return goal(i,doc_proof[i],goals[i],fn);};
   const readNames=async()=>(await inventory()).map(x=>x.name).sort();
@@ -153,6 +159,8 @@ try {
     await index();
     await collection.getByRole('button',{name:/^Local Catalog\b/}).click();
     await search.fill('fixture');
+    await page.waitForURL(u=>u.searchParams.get('q')==='fixture');
+    checkLocation(row);
     const http=await inventory();
     const expected=http.filter(x=>x.category==='local-catalog'&&x.name.toLowerCase().includes('fixture')).map(x=>x.name).sort();
     row.actual={shown:(await names()).sort(),expected,categoryOnly:http.filter(x=>x.category==='local-catalog').length,
@@ -165,6 +173,7 @@ try {
     await index();
     await search.fill('Raw source');
     await page.waitForURL(u=>u.searchParams.get('q')==='Raw source');
+    checkLocation(row);
     await page.reload();await rowOf(raw.name).waitFor();
     row.actual={query:await search.inputValue(),shown:await names(),independent:(await detail(raw.id)).name};
     await shot('source-query-after-reload');
@@ -174,6 +183,7 @@ try {
     await index();await group('category');
     await page.waitForURL(u=>u.searchParams.get('group')==='category');
     const before=await groups(), expected=await readNames();
+    checkLocation(row);
     await page.reload();await rowOf(raw.name).waitFor();
     row.actual={mode:new URL(page.url()).searchParams.get('group'),before,after:await groups(),shown:(await names()).sort()};
     await shot('source-group-after-reload');
@@ -185,6 +195,7 @@ try {
     const before=await groups(), expected=await readNames();
     await group('none');
     await page.waitForURL(u=>!u.searchParams.has('group')||u.searchParams.get('group')==='none');
+    checkLocation(row);
     row.actual={before,after:await groups(),shown:(await names()).sort()};
     await shot('source-group-reset');
     assert.equal(before.length,2);assert.deepEqual(row.actual,{before,after:[],shown:expected});
