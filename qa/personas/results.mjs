@@ -78,10 +78,16 @@ export function startCase(caseId) {
   result.status = 'running';
   persist(result);
 }
+function completeObservedStep(result) {
+  if (!active?.stepId) return;
+  const step = stepFor(result, active.stepId);
+  if (step.status === 'running' && step.actual.comparisons.length > 0) step.status = 'passed';
+}
 export function beginStep(stepId) {
   if (!active) throw new Error('No active persona case');
-  active.stepId = stepId;
   const result = load(active.caseId);
+  completeObservedStep(result);
+  active.stepId = stepId;
   const step = stepFor(result, stepId);
   if (step.status === 'unexecuted') { step.status = 'running'; step.started_at = now(); }
   persist(result);
@@ -91,9 +97,7 @@ export function recordComparison(operator, expected, actual, passed) {
   const result = load(active.caseId);
   const step = stepFor(result, active.stepId);
   step.actual.comparisons.push({ operator, expected: safe(expected), actual: safe(actual), passed, observed_at: now() });
-  if (passed) {
-    if (step.status === 'running' || step.status === 'unexecuted') step.status = 'passed';
-  } else {
+  if (!passed) {
     step.status = 'failed';
     result.status = 'failed';
   }
@@ -107,6 +111,14 @@ export function recordEvidence(data, observation) {
 }
 export function finishCase(caseId, status, diagnostic) {
   const result = load(caseId);
+  if (status === 'passed') {
+    completeObservedStep(result);
+  } else if (active?.stepId) {
+    const current = stepFor(result, active.stepId);
+    if (current.status === 'running') {
+      current.status = diagnostic?.kind === 'AssertionError' ? 'failed' : 'inconclusive';
+    }
+  }
   result.status = status;
   result.finished_at = now();
   if (diagnostic) result.diagnostic = safe(diagnostic);

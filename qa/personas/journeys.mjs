@@ -165,7 +165,9 @@ const journeys = {
         assert.equal((await inbox.innerText()).trim(), label);
         await inbox.click();
         await page.waitForURL(/\/cockpit\/intake\/?$/);
-        await page.getByTestId('inbox-page').getByRole('heading', { name: label, exact: true }).waitFor();
+        const title = page.getByTestId('inbox-page').getByRole('heading', { level: 1 });
+        await title.waitFor();
+        assert.match((await title.innerText()).trim(), new RegExp(`^${label}(?:\\s*\\d+)?$`));
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
         prove({ locale, viewport, navigation: 'inbox', horizontalOverflow: false });
         await screenshot(page, locale + '-inbox');
