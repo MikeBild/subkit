@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-679 journeys, 302 automated. Generated from `qa/journeys/catalog.json`.
+679 journeys, 308 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -225,12 +225,12 @@
 | [cockpit-source-unchanged-review-date-disables-save](cockpit-source-unchanged-review-date-disables-save.md) | An unchanged review date cannot be resubmitted, and changing it enables the save action. | spec only |
 | [cockpit-source-usage-identifies-unlinked-source](cockpit-source-usage-identifies-unlinked-source.md) | A fresh global source with no named workflow uses shows the global availability message instead of an empty unlabeled panel. | spec only |
 | [cockpit-source-version-history-shows-initial-version](cockpit-source-version-history-shows-initial-version.md) | The Versions tab lists the initial version and marks it current before any revision. | spec only |
-| [cockpit-source-view-category-and-query-intersection](cockpit-source-view-category-and-query-intersection.md) | Combine a category selection with a text query and exclude both single-filter controls. | spec only |
-| [cockpit-source-view-column-toggle-keeps-source-membership](cockpit-source-view-column-toggle-keeps-source-membership.md) | Hide and restore the source status column without hiding any source. | spec only |
-| [cockpit-source-view-group-link-retains-mode-after-reload](cockpit-source-view-group-link-retains-mode-after-reload.md) | Reopen the generated grouping URL and retain its grouping and inventory. | spec only |
-| [cockpit-source-view-group-reset-restores-ungrouped-inventory](cockpit-source-view-group-reset-restores-ungrouped-inventory.md) | Reset grouping without dropping or duplicating any source. | spec only |
-| [cockpit-source-view-kind-groups-retain-exact-source-membership](cockpit-source-view-kind-groups-retain-exact-source-membership.md) | Group by source kind and compare each group with the independent source inventory. | spec only |
-| [cockpit-source-view-query-link-opens-filtered-inventory-after-reload](cockpit-source-view-query-link-opens-filtered-inventory-after-reload.md) | Reopen the actual generated query URL and retain the filtered result. | spec only |
+| [cockpit-source-view-category-and-query-intersection](cockpit-source-view-category-and-query-intersection.md) | Combine a category selection with a text query and exclude both single-filter controls. | automated |
+| [cockpit-source-view-column-toggle-keeps-source-membership](cockpit-source-view-column-toggle-keeps-source-membership.md) | Hide and restore the source status column without hiding any source. | automated |
+| [cockpit-source-view-group-link-retains-mode-after-reload](cockpit-source-view-group-link-retains-mode-after-reload.md) | Reopen the generated grouping URL and retain its grouping and inventory. | automated |
+| [cockpit-source-view-group-reset-restores-ungrouped-inventory](cockpit-source-view-group-reset-restores-ungrouped-inventory.md) | Reset grouping without dropping or duplicating any source. | automated |
+| [cockpit-source-view-kind-groups-retain-exact-source-membership](cockpit-source-view-kind-groups-retain-exact-source-membership.md) | Group by source kind and compare each group with the independent source inventory. | automated |
+| [cockpit-source-view-query-link-opens-filtered-inventory-after-reload](cockpit-source-view-query-link-opens-filtered-inventory-after-reload.md) | Reopen the actual generated query URL and retain the filtered result. | automated |
 | [cockpit-system-theme-follows-changing-browser](cockpit-system-theme-follows-changing-browser.md) | apps/cockpit/src/lib/theme-store.ts:21-25,31-51. System appearance tracks the browser preference after an explicit choice is cleared. | automated |
 | [cockpit-task-handoff-retains-selected-completed-run-context](cockpit-task-handoff-retains-selected-completed-run-context.md) | Genau den ausgewählten abgeschlossenen Aufgabenlauf an den Workflow-Chat übergeben | automated |
 | [cockpit-timezone-dismissing-search-keeps-pending-selection](cockpit-timezone-dismissing-search-keeps-pending-selection.md) | apps/cockpit/src/components/cockpit/patterns/timezone-select.tsx:35-45,80-92 | automated |

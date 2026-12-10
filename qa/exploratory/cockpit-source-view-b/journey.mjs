@@ -1,3 +1,4 @@
+import { observeBrowserStartup } from '../../lib/browser-readiness.mjs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -58,8 +59,10 @@ try {
   const [name,...value]=cookie.split('=');
   await c.addCookies([{name,value:value.join('='),url:base}]);
   const page=await c.newPage();
+  const startup = observeBrowserStartup(page,new URL(base).origin);
+  report.initialDocument = {};
   await page.goto(base+prefix+'/');
-  await ready(page);
+  await startup(ready,report.initialDocument);
   page.setDefaultTimeout(10000);
   const actor=await ok(prefix+'/api/v1/identity/whoami','GET',undefined,session);
   const keyFor=async id=>(await ok(prefix+'/api/v1/identity/api-keys','POST',

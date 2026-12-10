@@ -1962,6 +1962,34 @@
         "cockpit-guide-toc-reopens-linked-section"
       ]
     },
+    "launcher-cockpit-source-view-b": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/exploratory/cockpit-source-view-b/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cockpit-source-view-category-and-query-intersection",
+        "cockpit-source-view-column-toggle-keeps-source-membership",
+        "cockpit-source-view-group-link-retains-mode-after-reload",
+        "cockpit-source-view-group-reset-restores-ungrouped-inventory",
+        "cockpit-source-view-kind-groups-retain-exact-source-membership",
+        "cockpit-source-view-query-link-opens-filtered-inventory-after-reload"
+      ]
+    },
     "launcher-cockpit-guide-navigation-b": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -13726,10 +13754,11 @@
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
         "line": 160
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Combine a category selection with a text query and exclude both single-filter controls."
-      ]
+      ],
+      "suite": "launcher-cockpit-source-view-b"
     },
     {
       "id": "cockpit-source-view-column-toggle-keeps-source-membership",
@@ -13745,10 +13774,11 @@
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
         "line": 147
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Hide and restore the source status column without hiding any source."
-      ]
+      ],
+      "suite": "launcher-cockpit-source-view-b"
     },
     {
       "id": "cockpit-source-view-group-link-retains-mode-after-reload",
@@ -13764,10 +13794,11 @@
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
         "line": 179
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Reopen the generated grouping URL and retain its grouping and inventory."
-      ]
+      ],
+      "suite": "launcher-cockpit-source-view-b"
     },
     {
       "id": "cockpit-source-view-group-reset-restores-ungrouped-inventory",
@@ -13783,10 +13814,11 @@
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
         "line": 189
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Reset grouping without dropping or duplicating any source."
-      ]
+      ],
+      "suite": "launcher-cockpit-source-view-b"
     },
     {
       "id": "cockpit-source-view-kind-groups-retain-exact-source-membership",
@@ -13802,10 +13834,11 @@
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
         "line": 132
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Group by source kind and compare each group with the independent source inventory."
-      ]
+      ],
+      "suite": "launcher-cockpit-source-view-b"
     },
     {
       "id": "cockpit-source-view-query-link-opens-filtered-inventory-after-reload",
@@ -13821,10 +13854,11 @@
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
         "line": 170
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Reopen the actual generated query URL and retain the filtered result."
-      ]
+      ],
+      "suite": "launcher-cockpit-source-view-b"
     },
     {
       "id": "cockpit-system-theme-follows-changing-browser",
