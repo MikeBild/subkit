@@ -61,8 +61,8 @@ use POST, PUT, PATCH or DELETE as discovery. For a write-only connector, use
 its documented request contract and the held preview with declared destination
 input. Skipping available read evidence makes the pipeline generate guesses.
 
-1. **Ground** — `get_engine_status`, then `list_connectors` to see what's
-   already wired. For EVERY connector the workflow will call:
+1. **Ground** — Use the connector IDs and slugs already in context. Look up
+   an identity when it is missing or ambiguous. For EVERY connector the workflow will call:
    (a) a read-only `probe_connector`; (b) a read-only `call_connector` when
    the probe does not cover the needed shape; and
    (c) `search_docs` / `search_knowledge` when the endpoint surface is
@@ -118,7 +118,7 @@ publish steps use real upstream data to produce held request artifacts for
 the judge. A full-live preview requires explicit confirmation to record a
 write's actual response. Use destinations supplied by the user (recipient,
 channel or webhook URL), never fabricate placeholders like `test@example.com`.
-For a missing destination, declare a required input without a default (for
+For a missing destination, declare an optional input without a default (for
 example `${input.recipient}`), run the held preview, then ask on that result.
 Never ask before preview or invent a value. If an answer is an example, name it
 and ask for the real one.
@@ -181,15 +181,17 @@ shape that fails at runtime. Follow the order:
    protocol skill(s) (`http-connectors`, `postgres-connectors`,
    `s3-connectors`, `graphql-connectors`) and any domain skill the tenant
    has seeded.
-2. **`list_connectors`.** Note `id`, `slug`, `base_url`, stored credentials.
+2. **`list_connectors`.** List when the available identities are unknown.
+   Reuse a known connector. Request its details only for missing configuration
+   such as the base URL or the exact environment-specific placeholder.
 3. **Read-only `probe_connector` (MANDATORY when available).** Verify a safe
    read and record its shape. For write-only connectors, use the documented
    request contract; never probe with a write.
 4. **Read-only `call_connector` (probe supplement).** Capture a needed read
    shape. For a write-only operation, preserve documented method, URL and body;
    the held preview is the first resolved request artifact.
-5. **`search_docs` and `search_knowledge`.** Look up endpoints, auth,
-   pagination, response structure. Do not guess paths from the URL.
+5. **`search_docs` and `search_knowledge`.** Look up missing endpoint, auth,
+   pagination or response details. Do not guess paths from the URL.
    For a POST search/report API, use one request step with
    `pagination.parameter_location: "body"`, the vendor's offset/limit names,
    `items_path`, and a bounded `max_pages`; do not unroll guessed page counts
@@ -199,7 +201,7 @@ shape that fails at runtime. Follow the order:
    grounds generation in the recorded shapes; without them it generates
    against guesses.
 
-When in doubt, load more skills rather than fewer.
+Load a topic when its guidance is missing for the operation you are about to perform.
 
 ## Five consecutive failures → ask the user
 
