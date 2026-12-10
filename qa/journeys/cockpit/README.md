@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-678 journeys, 295 automated. Generated from `qa/journeys/catalog.json`.
+679 journeys, 296 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -59,6 +59,7 @@
 | [cli-start-saved-slug-beyond-first-workflow-page](cli-start-saved-slug-beyond-first-workflow-page.md) | Start an approved workflow by slug beyond the first catalog page | spec only |
 | [cli-submit-local-workbook-for-native-extraction](cli-submit-local-workbook-for-native-extraction.md) | Lokale Excel-Datei mit japanischem Namen über die CLI einreichen | automated |
 | [cockpit-account-install-offers-platform-guidance](cockpit-account-install-offers-platform-guidance.md) | apps/engine/src/http/reference/cockpit-app.en.md:33-46. In a browser profile without an installation, Install SubKit opens installation guidance. | automated |
+| [cockpit-account-docs-link-reflects-current-page](cockpit-account-docs-link-reflects-current-page.md) | Open Help and identify the current guide section | automated |
 | [cockpit-account-release-notes-return-to-current-page](cockpit-account-release-notes-return-to-current-page.md) | apps/engine/src/http/reference/execution-identity-and-permission.en.md:52. Changes opens the release notes from the lower-left account menu. | automated |
 | [cockpit-activate-and-reopen-setting](cockpit-activate-and-reopen-setting.md) | Save an assistant setting and verify that it persists after reload | spec only |
 | [cockpit-appearance-updates-browser-theme-color](cockpit-appearance-updates-browser-theme-color.md) | apps/cockpit/src/lib/theme.ts:5-8,28-36. The theme applies matching browser theme-color metadata. | automated |

@@ -1,9 +1,10 @@
 # Engine HTTP API journeys
 
-516 journeys, 166 automated. Generated from `qa/journeys/catalog.json`.
+517 journeys, 167 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
+| [desktop-http-repeat-content-retains-independent-inbox-items-with-shared-file](desktop-http-repeat-content-retains-independent-inbox-items-with-shared-file.md) | Recollect an identical document after discarding its earlier collection | automated |
 | [api-caller-and-operator-agree-on-fractional-timezone-budget-reset](api-caller-and-operator-agree-on-fractional-timezone-budget-reset.md) | Use local midnight for the caller budget calendar | spec only |
 | [api-caller-can-distinguish-budget-refund-before-dispatch-from-charge-after-dispatch](api-caller-can-distinguish-budget-refund-before-dispatch-from-charge-after-dispatch.md) | Keep a charge for a dispatched failure and refund a failure before dispatch | spec only |
 | [api-caller-gets-byte-limit-refusal-before-budget-or-dispatch](api-caller-gets-byte-limit-refusal-before-budget-or-dispatch.md) | Refuse oversized UTF-8 input before allocating caller budget | spec only |

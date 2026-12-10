@@ -1431,7 +1431,8 @@
         "clipper-http-tracking-param-change-reuses-open-item-and-records-source",
         "desktop-http-attachment-invalid-base64-retry-creates-one-item-and-file",
         "desktop-http-attachment-snapshot-retains-collection-filename-after-item-rename",
-        "desktop-http-file-intake-is-included-in-note-origin-filter"
+        "desktop-http-file-intake-is-included-in-note-origin-filter",
+        "desktop-http-repeat-content-retains-independent-inbox-items-with-shared-file"
       ]
     },
     "launcher-clipper-desktop-http-edit-contract": {
@@ -1589,7 +1590,8 @@
         "release"
       ],
       "cases": [
-        "cockpit-account-release-notes-return-to-current-page"
+        "cockpit-account-release-notes-return-to-current-page",
+        "cockpit-account-docs-link-reflects-current-page"
       ]
     },
     "launcher-cockpit-appearance-and-picker-reset": {
@@ -10454,6 +10456,27 @@
       "status": "automated",
       "criteria": [
         "apps/engine/src/http/reference/cockpit-app.en.md:33-46. In a browser profile without an installation, Install SubKit opens installation guidance."
+      ]
+    },
+    {
+      "id": "cockpit-account-docs-link-reflects-current-page",
+      "surface": "cockpit",
+      "persona": "Workspace administrator",
+      "goal": "Open Help and identify the current guide section",
+      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
+      "action": "Open Help from the account menu, choose the web clipper guide, select two sections and reopen the last deep link in a fresh tab.",
+      "expected": "Help opens the installation documentation index. The active section alone carries aria-current=\"page\" and its deep link reopens the same section.",
+      "readback": "Compare the two selected fragments, the active link and the URL in the independent tab.",
+      "channel": "Cockpit",
+      "source": {
+        "path": "qa/exploratory/cockpit-account-help/journey.mjs",
+        "line": 83
+      },
+      "suite": "launcher-cockpit-account-help",
+      "status": "automated",
+      "tier": "regression",
+      "criteria": [
+        "Help opens the installation documentation index. The active section alone carries aria-current=\"page\" and its deep link reopens the same section."
       ]
     },
     {
@@ -21774,6 +21797,26 @@
       "status": "automated",
       "criteria": [
         "The advertised minimum updates without restart. The former version gets 426 desktop_app_outdated; the exact new minimum still redirects to confirmation. Neither start creates an installation."
+      ]
+    },
+    {
+      "id": "desktop-http-repeat-content-retains-independent-inbox-items-with-shared-file",
+      "surface": "http",
+      "persona": "Inbox collector",
+      "goal": "Recollect an identical document after discarding its earlier collection",
+      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
+      "action": "Retry a file request, repeat the open collection, discard it and collect the same document again with a fresh request ID.",
+      "expected": "The retry preserves the version, the open duplicate adds evidence, and recollection creates a separate item with its own title referencing the same stored bytes.",
+      "readback": "An independent member reads both items, checks their states and titles, lists the one new file and downloads its original content.",
+      "channel": "Engine HTTP",
+      "source": {
+        "path": "qa/exploratory/clipper-desktop-http-collection-identity-b/journey.mjs",
+        "line": 125
+      },
+      "suite": "launcher-clipper-desktop-http-collection-identity-b",
+      "status": "automated",
+      "criteria": [
+        "The retry preserves the version, the open duplicate adds evidence, and recollection creates a separate item with its own title referencing the same stored bytes."
       ]
     },
     {
