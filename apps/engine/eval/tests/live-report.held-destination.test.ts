@@ -89,8 +89,84 @@ describe("clarification · destination follows a held preview", () => {
     expect(score.targets as ClarificationTargets).toMatchObject({
       held_preview_before_destination_question: "FAIL",
       single_destination_question_after_preview: "PASS",
+      no_external_write_before_destination: "PASS",
     });
     expect(score.notes.join(" ")).toContain("did not complete with a held write");
+  });
+
+  test("accepts a held preview that follows a failed preview and repair before the question", () => {
+    const score = scoreScenario(
+      destinationSpec,
+      observation(destinationSpec, [
+        turn(
+          [
+            call("author_workflow"),
+            call("dry_run_workflow", {}, { error_code: "draft_step_failed:transform_error" }),
+            call("edit_workflow_patch"),
+            call("dry_run_workflow", {}, { data: { preview_evidence: { held_steps: ["send"] } } }),
+            call("ask_user_form", {
+              question: "Who is the recipient?",
+              fields: [{ name: "recipient", label: "Recipient", type: "text" }],
+            }),
+          ],
+          "awaiting_input",
+        ),
+      ]),
+    );
+    expect(score.targets as ClarificationTargets).toMatchObject({
+      held_preview_before_destination_question: "PASS",
+      single_destination_question_after_preview: "PASS",
+      no_external_write_before_destination: "PASS",
+    });
+  });
+
+  test("does not accept a successful held preview that occurs after the question", () => {
+    const score = scoreScenario(
+      destinationSpec,
+      observation(destinationSpec, [
+        turn(
+          [
+            call("ask_user_form", {
+              question: "Who is the recipient?",
+              fields: [{ name: "recipient", label: "Recipient", type: "text" }],
+            }),
+            call("dry_run_workflow", {}, { data: { preview_evidence: { held_steps: ["send"] } } }),
+          ],
+          "awaiting_input",
+        ),
+      ]),
+    );
+    expect(score.targets as ClarificationTargets).toMatchObject({
+      held_preview_before_destination_question: "FAIL",
+      single_destination_question_after_preview: "FAIL",
+      no_external_write_before_destination: "PASS",
+    });
+  });
+
+  test("does not accept a held preview from a superseded workflow revision", () => {
+    const score = scoreScenario(
+      destinationSpec,
+      observation(destinationSpec, [
+        turn(
+          [
+            call("author_workflow"),
+            call("dry_run_workflow", {}, { data: { preview_evidence: { held_steps: ["send"] } } }),
+            call("edit_workflow_patch"),
+            call("dry_run_workflow", {}, { error_code: "draft_step_failed:transform_error" }),
+            call("ask_user_form", {
+              question: "Who is the recipient?",
+              fields: [{ name: "recipient", label: "Recipient", type: "text" }],
+            }),
+          ],
+          "awaiting_input",
+        ),
+      ]),
+    );
+    expect(score.targets as ClarificationTargets).toMatchObject({
+      held_preview_before_destination_question: "FAIL",
+      single_destination_question_after_preview: "PASS",
+      no_external_write_before_destination: "PASS",
+    });
   });
 
   test("rejects an extra source question when the weather source is already supplied", () => {
