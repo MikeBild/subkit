@@ -2503,6 +2503,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cross-knowledge-curator-publishes-manual-description-to-tool-catalog",
         "cross-knowledge-inactive-source-visible-to-catalog-maintainer",
@@ -3214,6 +3221,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "http-operating-figures-explicit-offset-window",
         "http-personal-setup-note-learning-toggle-readback",
@@ -3485,6 +3499,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-connector-summary-preserves-full-detail",
         "mcp-workflow-offset-without-limit-returns-remainder"
@@ -3502,6 +3523,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-connector-detail-unknown-id-recovery",
         "mcp-workflow-detail-id-wins-over-slug"
@@ -3519,6 +3547,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-connector-uncategorized-block-discovery",
         "mcp-workflow-draft-list-excludes-active-peer"
@@ -3652,6 +3687,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-knowledge-detail-reconciles-persisted-workflow-binding",
         "mcp-knowledge-list-missing-category-discloses-neighboring-options",
@@ -3673,6 +3715,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-connector-config-placeholder-refresh-after-edit",
         "mcp-workflow-reports-paused-schedule-without-reverting-trigger"
@@ -3707,6 +3756,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-prompts-literal-template-markers-b",
         "mcp-prompts-newest-active-order-b",
@@ -3728,6 +3784,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-knowledge-resource-index-displays-updated-category-and-description",
         "mcp-prompt-expands-localized-skill-body-and-ordered-example-turns",
@@ -3783,6 +3846,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-connector-resource-reopens-exact-saved-connection-metadata",
         "mcp-file-resource-picker-drops-deleted-uri-keeps-sibling",
@@ -3804,6 +3874,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-execution-detail-keeps-output-contract-verdict",
         "mcp-execution-detail-reopens-persisted-localized-report",
@@ -3825,6 +3902,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-workflow-removing-schedule-restores-request-trigger",
         "mcp-workflow-slug-rename-updates-existing-session-lookup"
@@ -3860,6 +3944,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-task-archived-inventory-is-explicit-and-omits-the-active-sibling",
         "mcp-task-detail-keeps-full-localized-plan-and-cockpit-link",
