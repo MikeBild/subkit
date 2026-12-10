@@ -29,7 +29,7 @@
 | [branding-reset-restores-defaults-and-can-reapply](branding-reset-restores-defaults-and-can-reapply.md) | Branding zurücksetzen und erneut anwenden | automated |
 | [branding-single-logo-remains-visible-across-themes](branding-single-logo-remains-visible-across-themes.md) | Ein einzelnes Workspace-Logo mit den dokumentierten CLI-Befehlen für beide Themes abrufen | spec only |
 | [branding-stale-editor-protects-newer-revision](branding-stale-editor-protects-newer-revision.md) | Neuere Branding-Änderung bei veraltetem Editor schützen | automated |
-| [branding-wordmark-name-visible](branding-wordmark-name-visible.md) | Workspace-Namen als Wortmarke im hellen und dunklen Cockpit sehen | automated |
+| [branding-wordmark-name-visible](branding-wordmark-name-visible.md) | See the workspace name as the wordmark in light and dark mode | automated |
 | [browserless-coordinator-suppresses-digest-for-missing-feed-and-recovers](browserless-coordinator-suppresses-digest-for-missing-feed-and-recovers.md) | Suppress delivery when the selected feed is missing and send exactly one digest after the feed is restored. | spec only |
 | [browserless-shift-coordinator-receives-one-digest-after-delayed-render](browserless-shift-coordinator-receives-one-digest-after-delayed-render.md) | Read two matching delayed shift rows with normalized times and deliver one digest to the intended receiver. | spec only |
 | [chat-branch-from-earlier-turn-preserves-original-and-file](chat-branch-from-earlier-turn-preserves-original-and-file.md) | Früheres Gespräch mit Anhang abzweigen und Original erhalten | automated |

@@ -9919,13 +9919,13 @@
       "id": "branding-wordmark-name-visible",
       "surface": "cockpit",
       "persona": "Workspace-Administrator",
-      "goal": "Workspace-Namen als Wortmarke im hellen und dunklen Cockpit sehen",
+      "goal": "See the workspace name as the wordmark in light and dark mode",
       "channel": "Cockpit",
       "suite": "launcher-branding-wordmark-name-visible",
       "status": "automated",
       "criteria": [
-        "Der gespeicherte frühere Branding-Anzeigename lässt sich über CLI und HTTP zurücklesen.",
-        "In einer frischen Sitzung zeigt die sichtbare Wortmarke im hellen und im dunklen Design den Workspace-Namen."
+        "Read the stored legacy branding display name through both the CLI and HTTP.",
+        "In a fresh session the visible wordmark shows the workspace name in both light and dark mode."
       ],
       "issue": 523
     },

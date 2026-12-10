@@ -2,12 +2,12 @@
 
 Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
 
-**Goal:** Workspace-Namen als Wortmarke im hellen und dunklen Cockpit sehen  
+**Goal:** See the workspace name as the wordmark in light and dark mode  
 **Who:** Workspace-Administrator  
 **Read back through:** Cockpit  
 **Status:** automated · suite `launcher-branding-wordmark-name-visible` · [#523](https://github.com/MikeBild/subkit/issues/523)
 
 **Then (acceptance criteria):**
 
-1. Der gespeicherte frühere Branding-Anzeigename lässt sich über CLI und HTTP zurücklesen.
-2. In einer frischen Sitzung zeigt die sichtbare Wortmarke im hellen und im dunklen Design den Workspace-Namen.
+1. Read the stored legacy branding display name through both the CLI and HTTP.
+2. In a fresh session the visible wordmark shows the workspace name in both light and dark mode.
