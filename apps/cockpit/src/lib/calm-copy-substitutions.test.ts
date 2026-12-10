@@ -504,6 +504,8 @@ for (const scalar of [false, true])
           "...empty()",
           "...mixed()",
           "select()",
+          "bareSelect()",
+          "alternateSpread.value",
           "selected",
           "selectedAlias",
           "selectedObject.value",
@@ -532,6 +534,11 @@ for (const scalar of [false, true])
         const select = (): "workspace.mcpChanges.loadFailed" | undefined =>
           tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined;
         const selected = tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined;
+        const bareSelect = (): "workspace.mcpChanges.loadFailed" | undefined => {
+          if (tenant !== "other") return;
+          return "workspace.mcpChanges.loadFailed";
+        };
+        const alternateSpread = { value: selected, ...{ value: "workspace.mcpChanges.loadFailed" as const } };
         const selectedAlias = selected;
         const selectedObject = { value: selected } as const;
         const alternateObject = { value: "workspace.mcpChanges.loadFailed" } as const;
@@ -561,6 +568,7 @@ for (const scalar of [false, true])
         if (
           argument === "...mixed()" ||
           argument === "select()" ||
+          argument === "bareSelect()" ||
           argument.startsWith("selected") ||
           argument.includes("tenant")
         )

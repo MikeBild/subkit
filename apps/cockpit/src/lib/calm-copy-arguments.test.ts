@@ -69,6 +69,7 @@ for (const invocation of [
   "message(...args())",
   "message(select())",
   "message(blockSelect())",
+  "message(bareSelect())",
   "message(forwardSelect())",
   "message(selected)",
   "message(object.value)",
@@ -84,6 +85,7 @@ for (const invocation of [
     function message(key = "default") { t(key); t(key, {origin: "value"}); }
     const select = (): "other" | undefined => choose ? "other" : undefined;
     function blockSelect(): "other" | undefined { if (choose) return "other"; return undefined; }
+    function bareSelect(): "other" | undefined { if (!choose) return; return "other"; }
     const forwardSelect = () => select();
     const selected = choose ? "other" : undefined;
     const alias = selected;
@@ -157,3 +159,36 @@ test("R8 nested defaults preserve supplied alternatives and undefined aliases", 
     ["other", [{}, { origin: " " }]],
   ]);
 });
+
+for (const object of [
+  '{ value: choose ? "other" : undefined, ...{ value: "other" } }',
+  '{ ...{ value: undefined }, value: "other" }',
+  '{ value: "other", ...{ value: undefined } }',
+  '{ value: "default", ...(choose ? { value: "other" } : {}) }',
+  '{ value: "default", ...{}, ...{ value: "other" } }',
+])
+  test(`R8 object assignment order matches runtime: ${object}`, () => {
+    const declarations = `
+      const selected = ${object};
+      function message(key = "default") { t(key); t(key, {origin: "value"}); }
+      message(selected.value);
+    `;
+    const expected = new Map<string, Record<string, string>[]>();
+    for (const choose of [false, true])
+      new Function("choose", "t", ts.transpile(declarations))(choose, (key: string, values = {}) =>
+        expected.set(key, [
+          ...(expected.get(key) ?? []).filter(
+            (entry) =>
+              JSON.stringify(entry) !==
+              JSON.stringify(Object.fromEntries(Object.keys(values).map((name) => [name, " "]))),
+          ),
+          Object.fromEntries(Object.keys(values).map((name) => [name, " "])),
+        ]),
+      );
+    const uses = substitutionUses(`
+      import { useI18n } from "@/lib/i18n-context";
+      const { t } = useI18n(); declare const choose: boolean;
+      ${declarations}
+    `);
+    expect(uses).toEqual(expected);
+  });

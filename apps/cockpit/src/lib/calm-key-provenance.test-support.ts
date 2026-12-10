@@ -153,11 +153,61 @@ export function keyProvenance(program: ts.Program) {
     if (!ts.isBlock(body)) return [body];
     const values: ts.Expression[] = [];
     const visit = (child: ts.Node) => {
-      if (ts.isReturnStatement(child) && child.expression) values.push(child.expression);
-      else if (!ts.isFunctionLike(child)) ts.forEachChild(child, visit);
+      if (ts.isReturnStatement(child)) {
+        const value = child.expression ?? ts.factory.createIdentifier("returnedUndefined");
+        if (!child.expression) projectedTypes.set(value, checker.getUndefinedType());
+        values.push(value);
+      } else if (!ts.isFunctionLike(child)) ts.forEachChild(child, visit);
     };
     visit(body);
     return values;
+  };
+  const propertyValues = (
+    node: ts.Node,
+    name: string,
+    seen = new Set<ts.Node>(),
+  ): (ts.Node | undefined)[] => {
+    if (seen.has(node)) return [];
+    seen = new Set(seen).add(node);
+    if (
+      ts.isParenthesizedExpression(node) ||
+      ts.isAsExpression(node) ||
+      ts.isTypeAssertionExpression(node) ||
+      ts.isSatisfiesExpression(node) ||
+      ts.isNonNullExpression(node)
+    )
+      return propertyValues(node.expression, name, seen);
+    if (ts.isConditionalExpression(node))
+      return [
+        ...propertyValues(node.whenTrue, name, seen),
+        ...propertyValues(node.whenFalse, name, seen),
+      ];
+    const declaration = symbolAt(node)?.valueDeclaration;
+    if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer)
+      return propertyValues(declaration.initializer, name, seen);
+    if (ts.isObjectLiteralExpression(node)) {
+      const values: (ts.Node | undefined)[] = [];
+      for (const property of [...node.properties].reverse()) {
+        if (ts.isSpreadAssignment(property)) {
+          const spread = propertyValues(property.expression, name, seen);
+          values.push(...spread.filter((value) => value !== undefined));
+          if (!spread.includes(undefined)) return values;
+        } else if (property.name?.getText().replace(/["']/g, "") === name) {
+          if (ts.isPropertyAssignment(property)) values.push(property.initializer);
+          else if (ts.isShorthandPropertyAssignment(property)) {
+            const target = checker.getShorthandAssignmentValueSymbol(property)?.valueDeclaration;
+            if (target && ts.isVariableDeclaration(target)) values.push(target.initializer);
+          }
+          return values;
+        }
+      }
+      return [...values, undefined];
+    }
+    const property = checker.getPropertyOfType(typeAt(node), name);
+    if (!property) return [undefined];
+    const value = ts.factory.createIdentifier("propertyValue");
+    projectedTypes.set(value, checker.getTypeOfSymbolAtLocation(property, node));
+    return property.flags & ts.SymbolFlags.Optional ? [value, undefined] : [value];
   };
   const resolve = (node: ts.Node, path: string[] = [], seen = new Set<ts.Node>()): string[] => {
     if (seen.has(node) || ts.isSpreadElement(node)) return [];
@@ -217,25 +267,9 @@ export function keyProvenance(program: ts.Program) {
       if (!keys.length) return next(value, []);
       if (ts.isObjectLiteralExpression(value)) {
         const [name, ...rest] = keys;
-        const matching = value.properties.filter(
-          (property) =>
-            ts.isSpreadAssignment(property) ||
-            (property.name && property.name.getText().replace(/["']/g, "") === name),
+        return propertyValues(value, name!).flatMap((property) =>
+          project(property, rest, defaults, visited),
         );
-        if (!matching.length) return project(undefined, rest, defaults, visited);
-        return matching.flatMap((property) => {
-          if (ts.isSpreadAssignment(property))
-            return project(property.expression, keys, defaults, visited);
-          if (!property.name || property.name.getText().replace(/["']/g, "") !== name) return [];
-          if (ts.isPropertyAssignment(property))
-            return project(property.initializer, rest, defaults, visited);
-          if (ts.isShorthandPropertyAssignment(property)) {
-            const target = checker.getShorthandAssignmentValueSymbol(property)?.valueDeclaration;
-            if (target && ts.isVariableDeclaration(target) && target.initializer)
-              return project(target.initializer, rest, defaults, visited);
-          }
-          return [];
-        });
       }
       return next(value, keys);
     };
@@ -259,6 +293,8 @@ export function keyProvenance(program: ts.Program) {
       );
     if (ts.isObjectLiteralExpression(node) && path.length) {
       const [name, ...rest] = path;
+      if (name !== "*")
+        return propertyValues(node, name!).flatMap((value) => (value ? next(value, rest) : []));
       return node.properties.flatMap((property) => {
         if (ts.isSpreadAssignment(property)) return next(property.expression);
         if (
