@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-677 journeys, 294 automated. Generated from `qa/journeys/catalog.json`.
+678 journeys, 295 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -76,6 +76,7 @@
 | [cockpit-branding-preserves-logo-at-byte-size-limit](cockpit-branding-preserves-logo-at-byte-size-limit.md) | Preserve the logo at the 2 MiB file-size boundary | automated |
 | [cockpit-branding-preview-shows-three-distinct-device-frames](cockpit-branding-preview-shows-three-distinct-device-frames.md) | apps/engine/src/http/reference/cockpit-branding.en.md:16-20 | spec only |
 | [cockpit-branding-refuses-animated-webp-and-keeps-still-logo](cockpit-branding-refuses-animated-webp-and-keeps-still-logo.md) | Reject an animated WebP and keep the published still logo | automated |
+| [cockpit-branding-clear-optional-subtitle-without-reset](cockpit-branding-clear-optional-subtitle-without-reset.md) | Clear the optional branding subtitle | automated |
 | [cockpit-branding-subtitle-field-stops-at-160](cockpit-branding-subtitle-field-stops-at-160.md) | apps/cockpit/src/features/settings/ui/branding-form.tsx:52-68 | spec only |
 | [cockpit-browser-language-survives-reload](cockpit-browser-language-survives-reload.md) | apps/engine/src/api/workspace-schemas.ts:23-27 | automated |
 | [cockpit-catalog-disable-and-reenable-original](cockpit-catalog-disable-and-reenable-original.md) | Workflow aus dem aktiven Katalog nehmen und zurückholen | automated |

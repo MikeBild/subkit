@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-513 journeys, 163 automated. Generated from `qa/journeys/catalog.json`.
+516 journeys, 166 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -174,6 +174,7 @@
 | [desktop-http-proposal-reopens-rejected-note-in-new-draft](desktop-http-proposal-reopens-rejected-note-in-new-draft.md) | Start a new proposal from the same Desktop note after rejection | automated |
 | [desktop-http-proposal-retains-knowledge-destination-metadata](desktop-http-proposal-retains-knowledge-destination-metadata.md) | Reopening a desktop proposal retains the selected knowledge destination name, category and tags separately from its review title. | spec only |
 | [desktop-http-proposal-retargets-existing-knowledge-version](desktop-http-proposal-retargets-existing-knowledge-version.md) | Retarget a draft from new knowledge to a versioned existing bundle without changing it | automated |
+| [clipper-http-proposal-deduplicates-selected-source](clipper-http-proposal-deduplicates-selected-source.md) | Deduplicate selected clips in a proposal | automated |
 | [desktop-http-quick-note-move-updates-mention-category](desktop-http-quick-note-move-updates-mention-category.md) | A moved quick note leaves its old category, appears in the new category, and reports the new category in mention metadata. | spec only |
 | [desktop-http-quick-note-reset-default-applies-inbox](desktop-http-quick-note-reset-default-applies-inbox.md) | Returning a personal default to Inbox makes the next uncategorized quick note land there and leaves the earlier note in its category. | spec only |
 | [desktop-http-rename-at-title-limit-preserves-original](desktop-http-rename-at-title-limit-preserves-original.md) | Renaming an existing quick note to exactly 1000 characters preserves its original title. | spec only |
@@ -251,6 +252,7 @@
 | [engine-http-report-unannotated-alias-not-published](engine-http-report-unannotated-alias-not-published.md) | Leave an undeclared text field named markdown in output without treating it as a report | automated |
 | [engine-http-rule-sets-source-selector-on-existing-rule](engine-http-rule-sets-source-selector-on-existing-rule.md) | An existing unrestricted rule can be limited to two sources without replacing its routing or changing an unrestricted sibling. | spec only |
 | [engine-http-scraper-information-negotiates-readable-representations](engine-http-scraper-information-negotiates-readable-representations.md) | Read the same crawler information in browser HTML and terminal Markdown via HTTP content negotiation. | automated |
+| [engine-http-status-probes-distinguish-liveness-and-readiness](engine-http-status-probes-distinguish-liveness-and-readiness.md) | Distinguish liveness and readiness | automated |
 | [engine-installer-powershell-retains-windows-binary-and-destination](engine-installer-powershell-retains-windows-binary-and-destination.md) | Receive the Windows-native installer with its executable and user-local destination intact. | spec only |
 | [files-category-edit-retains-existing-description](files-category-edit-retains-existing-description.md) | Update file category without losing the previously stored description. | automated |
 | [files-clear-category-removes-filter-match](files-clear-category-removes-filter-match.md) | Remove a file category while retaining the file and excluding it from its previous category filter. | spec only |
@@ -323,6 +325,7 @@
 | [http-reference-well-known-index-mirrors-canonical-index](http-reference-well-known-index-mirrors-canonical-index.md) | Discover the documented well-known text index and obtain the same bytes as the canonical address. | automated |
 | [http-remove-retired-subscription-from-inventory](http-remove-retired-subscription-from-inventory.md) | Deleting a retired subscription removes its detail and list entry while retaining an independent control entry. | automated |
 | [http-result-markdown-selects-first-of-two-declared-fields](http-result-markdown-selects-first-of-two-declared-fields.md) | Choose the first declared Markdown output when two fields qualify. | automated |
+| [http-result-markdown-marks-ascii-one-byte-over-limit](http-result-markdown-marks-ascii-one-byte-over-limit.md) | Check the Markdown byte limit | automated |
 | [http-setup-clear-connector-suggestions](http-setup-clear-connector-suggestions.md) | An empty service selection clears all connector suggestions while retaining the first-job suggestion and delivery schedule. | spec only |
 | [http-setup-clear-first-job-preserves-other-preferences](http-setup-clear-first-job-preserves-other-preferences.md) | Explicit null clears the first-job suggestion while the selected services and delivery schedule remain intact. | spec only |
 | [http-setup-connector-suggestions-boundary](http-setup-connector-suggestions-boundary.md) | A 50-slug service selection round-trips | spec only |

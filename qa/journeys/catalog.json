@@ -1503,6 +1503,7 @@
         "release"
       ],
       "cases": [
+        "clipper-http-proposal-deduplicates-selected-source",
         "clipper-http-proposal-freshens-after-source-edit",
         "clipper-http-proposal-replaces-unselected-citation",
         "desktop-http-proposal-rejects-parallel-stale-revision",
@@ -1684,6 +1685,7 @@
         "release"
       ],
       "cases": [
+        "cockpit-branding-clear-optional-subtitle-without-reset",
         "cockpit-branding-refuses-animated-webp-and-keeps-still-logo"
       ]
     },
@@ -2457,6 +2459,7 @@
       ],
       "cases": [
         "cross-cli-file-cursor-reopens-http-page",
+        "cross-cli-file-linked-list-excludes-unrelated-files",
         "cross-cli-file-patch-saves-metadata-without-replacing-content",
         "cross-cli-file-restore-publishes-historical-bytes-with-provenance",
         "cross-cli-file-upload-streams-above-inline-threshold",
@@ -2777,7 +2780,8 @@
         "engine-http-doc-image-missing-address-recovers-with-current-image",
         "engine-http-doc-image-version-selects-immutable-cache",
         "engine-http-embedded-compose-matches-signed-release-bytes",
-        "engine-http-scraper-information-negotiates-readable-representations"
+        "engine-http-scraper-information-negotiates-readable-representations",
+        "engine-http-status-probes-distinguish-liveness-and-readiness"
       ]
     },
     "launcher-engine-http-reference-b": {
@@ -2898,7 +2902,8 @@
         "release"
       ],
       "cases": [
-        "http-execution-stats-group-counts-match-signed-cli-runs"
+        "http-execution-stats-group-counts-match-signed-cli-runs",
+        "http-execution-stats-local-day-shifts-bucket-not-count"
       ]
     },
     "launcher-execution-status-duration": {
@@ -3177,6 +3182,7 @@
         "release"
       ],
       "cases": [
+        "http-result-markdown-marks-ascii-one-byte-over-limit",
         "http-result-markdown-selects-first-of-two-declared-fields"
       ]
     },
@@ -6635,6 +6641,26 @@
       ]
     },
     {
+      "surface": "cli",
+      "persona": "File catalog operator",
+      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
+      "channel": "CLI and Engine HTTP",
+      "id": "cross-cli-file-linked-list-excludes-unrelated-files",
+      "goal": "Filter the file list by linked source",
+      "action": "Compare the filtered CLI file inventory with the selected source and an unrelated file.",
+      "expected": "The linked file is included and the unrelated file is excluded.",
+      "readback": "The linked file is included and the unrelated file is excluded.",
+      "source": {
+        "path": "qa/exploratory/cross-cli-file-catalog-b/journey.mjs",
+        "line": 174
+      },
+      "suite": "launcher-cross-cli-file-catalog-b",
+      "status": "automated",
+      "criteria": [
+        "The linked file is included and the unrelated file is excluded."
+      ]
+    },
+    {
       "id": "cross-cli-knowledge-import-keeps-workflow-binding",
       "surface": "cli",
       "persona": "Knowledge curator",
@@ -7697,6 +7723,26 @@
       "status": "automated",
       "criteria": [
         "The group totals by workflow and status and the workflow-filtered grand total reconcile with independent CLI run receipts."
+      ]
+    },
+    {
+      "surface": "cli",
+      "persona": "Workflow operator",
+      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
+      "channel": "HTTP + CLI",
+      "id": "http-execution-stats-local-day-shifts-bucket-not-count",
+      "goal": "Compare local calendar days in execution statistics",
+      "action": "Compare UTC, Kathmandu and a zone across midnight for one CLI-confirmed execution.",
+      "expected": "Each bucket identifies the calendar day in the requested zone and contains exactly one execution.",
+      "readback": "Each bucket identifies the calendar day in the requested zone and contains exactly one execution.",
+      "source": {
+        "path": "qa/exploratory/execution-statistics-reconciliation/journey.mjs",
+        "line": 120
+      },
+      "suite": "launcher-execution-statistics-reconciliation",
+      "status": "automated",
+      "criteria": [
+        "Each bucket identifies the calendar day in the requested zone and contains exactly one execution."
       ]
     },
     {
@@ -10739,6 +10785,26 @@
       "status": "automated",
       "criteria": [
         "Branding reference line 24: still WebP is supported and animation is refused."
+      ]
+    },
+    {
+      "surface": "cockpit",
+      "persona": "Workspace owner",
+      "given": "Managed Cloud, signed Linux Engine in local workspace mode, authenticated HTTP, isolated PostgreSQL and synthetic data.",
+      "channel": "Cockpit in Chromium and independent member HTTP",
+      "id": "cockpit-branding-clear-optional-subtitle-without-reset",
+      "goal": "Clear the optional branding subtitle",
+      "action": "Save a subtitle, clear it in the editor and reopen the saved configuration.",
+      "expected": "The subtitle clears while the configured display name and palette remain intact.",
+      "readback": "The subtitle clears while the configured display name and palette remain intact.",
+      "source": {
+        "path": "qa/exploratory/cockpit-branding-optional-fields/journey.mjs",
+        "line": 83
+      },
+      "suite": "launcher-cockpit-branding-optional-fields",
+      "status": "automated",
+      "criteria": [
+        "The subtitle clears while the configured display name and palette remain intact."
       ]
     },
     {
@@ -25717,6 +25783,26 @@
       ]
     },
     {
+      "surface": "http",
+      "persona": "Inbox collector",
+      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
+      "channel": "Engine HTTP",
+      "id": "clipper-http-proposal-deduplicates-selected-source",
+      "goal": "Deduplicate selected clips in a proposal",
+      "action": "Select one clip twice and another once, then reopen the proposal as a second member.",
+      "expected": "Exactly two distinct IDs appear in canonical ID order, each paired with its own original source URL.",
+      "readback": "Exactly two distinct IDs appear in canonical ID order, each paired with its own original source URL.",
+      "source": {
+        "path": "qa/exploratory/clipper-desktop-http-proposal-revision-b/journey.mjs",
+        "line": 84
+      },
+      "suite": "launcher-clipper-desktop-http-proposal-revision-b",
+      "status": "automated",
+      "criteria": [
+        "Exactly two distinct IDs appear in canonical ID order, each paired with its own original source URL."
+      ]
+    },
+    {
       "id": "desktop-http-quick-note-move-updates-mention-category",
       "surface": "http",
       "persona": "Workspace member",
@@ -27186,6 +27272,26 @@
       ]
     },
     {
+      "surface": "http",
+      "persona": "Engine operator",
+      "given": "Signed standalone Engine, isolated synthetic Managed Cloud fixture.",
+      "channel": "Engine HTTP",
+      "id": "engine-http-status-probes-distinguish-liveness-and-readiness",
+      "goal": "Distinguish liveness and readiness",
+      "action": "Read both probe endpoints on the same running engine.",
+      "expected": "Liveness is minimal and readiness reports each dependency check.",
+      "readback": "Liveness is minimal and readiness reports each dependency check.",
+      "source": {
+        "path": "qa/exploratory/engine-http-probe-artifacts-b/journey.mjs",
+        "line": 74
+      },
+      "suite": "launcher-engine-http-probe-artifacts-b",
+      "status": "automated",
+      "criteria": [
+        "Liveness is minimal and readiness reports each dependency check."
+      ]
+    },
+    {
       "id": "engine-installer-powershell-retains-windows-binary-and-destination",
       "surface": "http",
       "persona": "Release operator",
@@ -28584,6 +28690,26 @@
       "tier": "regression",
       "criteria": [
         "When two fields are marked as Markdown, the first declared field becomes the stored report."
+      ]
+    },
+    {
+      "surface": "http",
+      "persona": "Workspace member reopening run reports",
+      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
+      "channel": "HTTP",
+      "id": "http-result-markdown-marks-ascii-one-byte-over-limit",
+      "goal": "Check the Markdown byte limit",
+      "action": "Submit ASCII Markdown at the byte limit and one byte over.",
+      "expected": "The 65536-byte value is intact. One excess byte is removed and the truncation flag is set.",
+      "readback": "The 65536-byte value is intact. One excess byte is removed and the truncation flag is set.",
+      "source": {
+        "path": "qa/exploratory/http-result-markdown-contract/journey.mjs",
+        "line": 72
+      },
+      "suite": "launcher-http-result-markdown-contract",
+      "status": "automated",
+      "criteria": [
+        "The 65536-byte value is intact. One excess byte is removed and the truncation flag is set."
       ]
     },
     {

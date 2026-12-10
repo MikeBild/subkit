@@ -1,6 +1,6 @@
 # CLI journeys
 
-187 journeys, 78 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 80 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -74,6 +74,7 @@
 | [cross-cli-file-restore-publishes-historical-bytes-with-provenance](cross-cli-file-restore-publishes-historical-bytes-with-provenance.md) | Restore a previous revision with the CLI and read its provenance and bytes over HTTP | automated |
 | [cross-cli-file-upload-streams-above-inline-threshold](cross-cli-file-upload-streams-above-inline-threshold.md) | Upload a file just above the inline threshold with the signed CLI and verify the whole payload over HTTP | automated |
 | [cross-cli-file-versions-text-reports-current-http-version](cross-cli-file-versions-text-reports-current-http-version.md) | Identify the current version in CLI text after an independent HTTP replacement | automated |
+| [cross-cli-file-linked-list-excludes-unrelated-files](cross-cli-file-linked-list-excludes-unrelated-files.md) | Filter the file list by linked source | automated |
 | [cross-cli-knowledge-import-keeps-workflow-binding](cross-cli-knowledge-import-keeps-workflow-binding.md) | Reopen a workflow-scoped import and verify the selected workflow reference. | automated |
 | [cross-cli-knowledge-import-merges-frontmatter-and-command-tags](cross-cli-knowledge-import-merges-frontmatter-and-command-tags.md) | Verify frontmatter tags and CLI-supplied tags merge into the same saved source. | automated |
 | [cross-cli-knowledge-import-skips-sidecar-files](cross-cli-knowledge-import-skips-sidecar-files.md) | Import only the Markdown content and verify a colocated text sidecar is not ingested. | automated |
@@ -128,6 +129,7 @@
 | [filing-reader-cancel-stale-download-and-reopen-fresh-revision](filing-reader-cancel-stale-download-and-reopen-fresh-revision.md) | Abort an in-flight synthetic SEC filing conversion from the signed CLI, rerun the same recipe, and reopen only the fresh filing revision. | spec only |
 | [http-execution-stats-duration-reconciles-run-timestamps](http-execution-stats-duration-reconciles-run-timestamps.md) | Reconcile reported execution duration totals and extrema with persisted run timestamps. | automated |
 | [http-execution-stats-group-counts-match-signed-cli-runs](http-execution-stats-group-counts-match-signed-cli-runs.md) | Reconcile grouped workflow run counts against individual signed CLI receipts. | automated |
+| [http-execution-stats-local-day-shifts-bucket-not-count](http-execution-stats-local-day-shifts-bucket-not-count.md) | Compare local calendar days in execution statistics | automated |
 | [http-execution-stats-isolate-known-runs-by-window](http-execution-stats-isolate-known-runs-by-window.md) | Exclude actual executions outside either edge of a selected report window. | spec only |
 | [http-execution-stats-local-calendar-date-crosses-utc-midnight](http-execution-stats-local-calendar-date-crosses-utc-midnight.md) | Place a run under its correct local calendar date when that date differs from UTC. | spec only |
 | [http-execution-stats-status-selector-reconciles-terminal-runs](http-execution-stats-status-selector-reconciles-terminal-runs.md) | Isolate a terminal outcome in execution statistics without counting runs with the opposite outcome. | automated |
