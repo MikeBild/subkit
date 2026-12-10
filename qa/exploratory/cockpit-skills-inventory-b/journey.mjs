@@ -79,36 +79,39 @@ try {
   page.on('response',res=>{if(new URL(res.url()).pathname.startsWith(prefix+'/api'+route)) void browserResponse(res);});
   const url=base+prefix+'/skills';
   const list=async()=>{await page.goto(url);await page.getByText(a.title,{exact:true}).waitFor();await page.getByText(b.title,{exact:true}).waitFor();};
-  const names=()=>id('kn-row').locator('td:first-child').allInnerTexts();
+  const collection=page.locator('[data-slot="collection"]');
+  const names=(region=collection)=>region.getByRole('listitem').locator('button span[title]').allInnerTexts();
   const shot=n=>page.screenshot({path:out+'/'+n+'.png'});
   const ui='apps/cockpit/src/features/knowledge/skills.tsx';
   await goal('cockpit-skills-unicode-inventory-search-b',ui,'A non-ASCII phrase from a skill body finds only the matching skill',async row=>{
-    await list(); await id('kn-search').fill('Zürich');
+    await list(); await collection.getByRole('searchbox').fill('Zürich');
     await page.getByText(b.title,{exact:true}).waitFor({state:'hidden'});
-    row.actual={query:'Zürich',rows:await names(),readback:inventory.find(x=>x.id===a.id).body};
+    const matches=(await ok(route+'?view=summary&q='+encodeURIComponent('Zürich'),'GET',undefined,peer)).items;
+    row.actual={query:'Zürich',rows:await names(),apiMatches:matches.map(x=>x.title),readback:inventory.find(x=>x.id===a.id).body};
     await shot('unicode-search');
-    assert.equal(row.actual.rows.length,1); assert.match(row.actual.rows[0],/Amber/);assert.match(row.actual.readback,/Zürich/);
+    assert.match(row.actual.readback,/Zürich/);assert.deepEqual(row.actual.apiMatches,[a.title]);assert.deepEqual(row.actual.rows,row.actual.apiMatches);
   });
   await goal('cockpit-skills-category-inventory-filter-b',ui,'Selecting a category shows its record and All restores the inventory',async row=>{
-    await list(); await id('kn-category-dispatch').click();
+    await list(); await collection.getByRole('button',{name:/^Dispatch\s*1$/}).click();
     await page.getByText(a.title,{exact:true}).waitFor({state:'hidden'});
     const selected=await names(); await shot('category-filter');
-    await id('kn-category-all').click();
+    await collection.getByRole('button',{name:/^All\s*2$/}).click();
     await page.getByText(a.title,{exact:true}).waitFor();
     row.actual={selected,restored:await names(),category:b.category};
-    assert.equal(selected.length,1);assert.match(selected[0],/Blue/);assert.equal(row.actual.restored.length,2);
+    assert.deepEqual(selected,[b.title]);assert.deepEqual([...row.actual.restored].sort(),[a.title,b.title].sort());
   });
   await goal('cockpit-skills-status-inventory-group-b',ui,'Grouping by Status separates active and draft records under their corresponding headings',async row=>{
-    await list(); await id('filter-bar-open').click(); await id('kn-group').click(); await id('kn-group-option-status').click(); await id('filter-bar-apply').click();
-    await page.locator('tbody th').first().waitFor();
-    const groups=await page.locator('tbody tr').allInnerTexts();
+    await list();
+    await collection.locator('[data-segment="status"]').click();
+    const groups={};
+    for (const [label,title] of [['Active',a.title],['Draft',b.title]]) {
+      const group=collection.getByRole('region',{name:label,exact:true});
+      await group.getByRole('button',{name:title,exact:true}).waitFor();
+      groups[label]=await names(group);
+    }
     row.actual={groups,http:[a.status,b.status]};
     await shot('status-group');
-    assert.equal(groups.length,4);
-    for (const [label,title] of [['Active',a.title],['Draft',b.title]]) {
-      const index=groups.findIndex(x=>x.toLowerCase().startsWith(label.toLowerCase()+' ·'));
-      assert.ok(index>=0);assert.ok(groups[index+1].includes(title));
-    }
+    assert.deepEqual(groups,{Active:[a.title],Draft:[b.title]});
   });
   await goal('cockpit-skills-inventory-name-sort-b',ui,'Clicking the Skill header reverses the alphabetical inventory without changing membership',async row=>{
     await list();
