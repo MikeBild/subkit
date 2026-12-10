@@ -181,6 +181,7 @@ test("binds columns by header in a tabular report and rejects extra machines", (
   const table =
     "| Machine | Disk (GB) | Project | RAM (MB) | vCPUs |\n|---|---:|---|---:|---:|\n| Aurora | 160 | Orbit | 8192 | 4 |\n| Bay | 80 | Harbor | 4096 | 2 |";
   expect(projectReportMatches(table)).toBe(true);
+  expect(projectReportMatches(table.replace("\n|---", "\n\n|---"))).toBe(true);
   expect(
     projectReportMatches(
       table.replace("Disk (GB)", "Disk (gigabytes)").replace("RAM (MB)", "RAM (megabytes)"),
@@ -195,6 +196,23 @@ test("binds columns by header in a tabular report and rejects extra machines", (
   ]) {
     expect(projectReportMatches(invalid)).toBe(false);
   }
+});
+
+test("treats a short pipe-delimited prose report as prose, not a malformed table", () => {
+  const prose =
+    "Orbit | Aurora: 4 vCPUs, memory: 8192 MB, disk: 160 GB\n" +
+    "Harbor | Bay: 2 vCPUs, memory: 4096 MB, disk: 80 GB";
+  expect(projectReportMatches(prose)).toBe(true);
+  expect(projectReportMatches(prose.replace("8192 MB", "8192 GB"))).toBe(false);
+  expect(
+    projectReportMatches("Orbit | Aurora: 4 vCPUs, memory: 8192 MB, disk: 160 GB\n| incomplete"),
+  ).toBe(false);
+
+  const malformedTable =
+    "| Machine | vCPUs | Memory (MB) | Disk (GB) |\n" +
+    "| Aurora | 4 | 8192 | 160 |\n" +
+    "| Bay | 2 | 4096 | 80 |";
+  expect(projectReportMatches(malformedTable)).toBe(false);
 });
 
 test("keeps a visible project heading associated with its HTML table", () => {
