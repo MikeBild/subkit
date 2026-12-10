@@ -135,9 +135,44 @@ function resolveConnectorKey(step: RequestLike): string | null {
   return m ? (m[1] as string) : null;
 }
 
+interface NamedConnector {
+  id: string;
+  slug: string;
+  display_name?: string;
+}
+
+function explicitlyNamedConnectorIds(
+  goal: string,
+  connectors: readonly NamedConnector[],
+): Set<string> {
+  const normalize = (text: string) =>
+    text
+      .normalize("NFC")
+      .toLowerCase()
+      .replace(/[-\s]+/gu, " ")
+      .trim();
+  const labels = connectors.map(({ id, display_name }) => ({
+    id,
+    label: normalize(display_name ?? ""),
+  }));
+  const ids = new Set<string>();
+  for (const mention of goal.matchAll(
+    /(?<![\p{L}\p{N}_])(?:connector|konnektor)(?![\p{L}\p{N}_-])/giu,
+  )) {
+    const prefix = normalize(goal.slice(0, mention.index));
+    const matches = labels.filter(
+      ({ label }) => label && (prefix === label || prefix.endsWith(" " + label)),
+    );
+    matches.sort((a, b) => b.label.length - a.label.length);
+    const [first, second] = matches;
+    if (first && first.label !== second?.label) ids.add(first.id);
+  }
+  return ids;
+}
+
 export function missingNamedRequestConnectors(
   goal: string,
-  connectors: ReadonlyArray<{ id: string; slug: string }>,
+  connectors: ReadonlyArray<NamedConnector>,
   steps: ReadonlyArray<Record<string, unknown>>,
 ): string[] {
   const used = new Set<string>();
@@ -149,17 +184,20 @@ export function missingNamedRequestConnectors(
     used.add(key);
   }
   const names = new Set(goal.toLowerCase().split(/[^a-z0-9_-]+/));
+  const namedIds = explicitlyNamedConnectorIds(goal, connectors);
   return connectors
     .filter(
       (connector) =>
-        names.has(connector.slug) && !used.has(connector.id) && !used.has(connector.slug),
+        (names.has(connector.slug) || namedIds.has(connector.id)) &&
+        !used.has(connector.id) &&
+        !used.has(connector.slug),
     )
     .map((connector) => connector.slug);
 }
 
 export function namedConnectorFindings(
   goal: string,
-  connectors: ReadonlyArray<{ id: string; slug: string }>,
+  connectors: ReadonlyArray<NamedConnector>,
   steps: ReadonlyArray<Record<string, unknown>>,
 ): Array<{ path: string; message: string }> {
   return missingNamedRequestConnectors(goal, connectors, steps).map((slug) => ({

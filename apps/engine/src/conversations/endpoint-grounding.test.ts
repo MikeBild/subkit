@@ -228,6 +228,27 @@ describe("named connector coverage in generated request workflows", () => {
       missingNamedRequestConnectors("Use reader with the writer-archive report", sources, [read]),
     ).toEqual([]);
   });
+  test("requires delivery through the connector named by its display name", () => {
+    const source = { id: "reader-id", slug: "forecast" };
+    const delivery = { id: "writer-id", slug: "outgoing-23", display_name: "Local report sink" };
+    const request = "Read the forecast and send it through the local report-sink connector.";
+    expect(missingNamedRequestConnectors(request, [source, delivery], [read])).toEqual([
+      delivery.slug,
+    ]);
+    expect(missingNamedRequestConnectors(request, [source, delivery], [read, write])).toEqual([]);
+    const shorter = { id: "other", slug: "other-sink", display_name: "Report Sink" };
+    expect(missingNamedRequestConnectors(request, [delivery, shorter], [read])).toEqual([
+      delivery.slug,
+    ]);
+    const duplicate = { ...delivery, id: "other", slug: "another-route" };
+    expect(missingNamedRequestConnectors(request, [delivery, duplicate, shorter], [read])).toEqual(
+      [],
+    );
+    expect(
+      missingNamedRequestConnectors("Summarize local report sink statistics.", [delivery], [read]),
+    ).toEqual([]);
+  });
+
   test("connector placeholders and delegated workflows keep their existing resolution", () => {
     expect(
       missingNamedRequestConnectors(goal, sources, [
