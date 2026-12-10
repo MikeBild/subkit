@@ -183,7 +183,7 @@ try {
     row.actual={actual,independent};
     await shot(page,'numbered-reading-path');
     assert.deepEqual(actual,{
-      entries:['intro','subkit-cloud','run-the-engine','first-run-setup','first-workflow','self-host-hostinger'].map(slug=>'/docs/'+slug),
+      entries:['intro','subkit-cloud','run-the-engine','first-run-setup','first-workflow','self-host-hostinger'].map(slug=>prefix+'/docs/'+slug),
       steps:['1','2','3','4','5'],groups:1,branchStep:'2',setup:'3'
     });
     assert.deepEqual(independent,actual);
