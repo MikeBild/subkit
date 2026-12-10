@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "2e124c2789806db50cf066b5514547a7dce21366",
+  "source": "133b96055e172c4cd79dec4a4c651a8f93ee49ed",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2728,6 +2728,19 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "When a provider refuses a sign-in, the audit log names the provider’s reason.",
         "Creating an account from the sign-in page continues on the public address of your SubKit."
       ]
+    },
+    {
+      "version": "v14.11.0",
+      "notes": [],
+      "highlights": [
+        "One card finishes a new workflow: after the trial run, “Save and run now” saves it, turns it on in production and runs it once, and the chat carries on with the result. “Save only” and “Not now” sit on the same card, a typed “yes” does the same as the click, and an approval rule that covers every effect confirms it for you and names the rule.",
+        "Changed: “Ask before writing” now asks before a write that isn’t confirmed yet. A workflow version you confirmed runs without asking, scheduled runs included, until you revoke it. Reading never asks.",
+        "Workspace approval rules now take effect in the chat and in saved workflows. Settings shows what each rule covers, lists resources created before your first rule so you can add them, and accepts a path on a connector, such as POST /notes.",
+        "Confirmed workflows run from the workflow page and the run page, not only from the chat. A run whose writes were held shows as held, never as successful, stays out of the success rate and offers “Send now” once your approval covers it.",
+        "Run results are easy to read: the run page shows the result first as tiles, a list, a table or a chart. Public connectors without a sign-in move to production with the workflow approval, and other workflows on them keep their trial runs.",
+        "Fewer dead ends in the chat: expired requests reopen the card with “Ask again”, a run request runs the workflow it names, Stop works from the first turn and shows the stopped step, and the chat continues on its own after you sign in.",
+        "New Open-Meteo templates for weather forecasts and place search, no sign-in needed. The chat shows message times in your time zone, recalls earlier messages with the arrow keys, and new workspaces can try SubKit with sample data from the empty chat."
+      ]
     }
   ],
   "unpublished": {
@@ -3041,6 +3054,15 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Run results are easy to read: the run page shows the result first as tiles, a list, a table or a chart. Public connectors without a sign-in move to production with the workflow approval, and other workflows on them keep their trial runs.",
       "Fewer dead ends in the chat: expired requests reopen the card with “Ask again”, a run request runs the workflow it names, Stop works from the first turn and shows the stopped step, and the chat continues on its own after you sign in.",
       "New Open-Meteo templates for weather forecasts and place search, no sign-in needed. The chat shows message times in your time zone, recalls earlier messages with the arrow keys, and new workspaces can try SubKit with sample data from the empty chat."
+    ],
+    "14.11.1": [
+      "Review a workflow change in chat, try it and confirm the updated version on one card. The normal approval opens in Production.",
+      "Open that card from Slack, Google Chat or Telegram using the channel’s own link button. The signed-in owner confirms it in the Cockpit.",
+      "Planned agents have their own group, so you can find scheduled work without searching through run history.",
+      "Ask about a task run in chat to see its steps. When SubKit can’t answer, the conversation tells you what information is missing.",
+      "After a service refuses a write, SubKit tells you the request was sent once and lets you check the result before you try again.",
+      "Audit entries identify the run and who initiated it. When a workflow needs a desktop device, its approval card tells you which permission to grant.",
+      "SubKit Desktop uses a smaller local database profile on computers with 8 GB of memory or less."
     ]
   }
 };
