@@ -235,36 +235,36 @@
   },
   "live": {
     "berlin-weather-summary": {
-      "hash": "cc69965c5d712ca4256d60d608cb42e383751e69868f1f22459c47c7784a947f",
-      "proven_at": "2026-12-09"
+      "hash": "dc629d99b4e70fdea37d7f39bc04d2676831578828c302a3b077423e18b46189",
+      "proven_at": "2026-12-10"
     },
     "gh-org-top-repos-table": {
-      "hash": "36a230dc989a1da0ff3d04e3e66480ee690014c6b95933a88a5088b29a403348",
-      "proven_at": "2026-12-09"
+      "hash": "41d992b461ad116b5b919887c10780d8a1f73f44986fdbc92816e1ce6ee7d827",
+      "proven_at": "2026-12-10"
     },
     "mcp-oauth-connect-in-one-go": {
-      "hash": "f4b93c8aa9c7f42e86ef8dca1e514758acef94b8724b250ce323955a5939d21e",
-      "proven_at": "2026-12-09"
+      "hash": "d18a7201ebf66005cc970e364bdb2f3737bf37e2112208d45215104d02cb6b5d",
+      "proven_at": "2026-12-10"
     },
     "ta-js-transform-input-scope": {
-      "hash": "1e7d3efb61feca817fd75a22af5e71bbf54a72997a75cbd7a71976121187724f",
-      "proven_at": "2026-12-09"
+      "hash": "7fbd5de01cafc3cb4e19e899f3addb9a9bb5625e4a1af8ab041660dfae66e79f",
+      "proven_at": "2026-12-10"
     },
     "ta-jsonata-variable-block": {
-      "hash": "e24d5c43496d185d7ef1b87c84ce39dd7afee9727b7fcbd502e9cae5b1a3bb3a",
-      "proven_at": "2026-12-09"
+      "hash": "f871f1eee8d657dfe5242ea79d22513f5b84c80e4301cf6f2bebbf8c5050aa40",
+      "proven_at": "2026-12-10"
     },
     "underspecified-asks-first": {
-      "hash": "1c4c97f5e7ce7a430577b02ec30a1f0ba31602f1f02cfe6b805e5481adeb39b0",
-      "proven_at": "2026-11-30"
+      "hash": "f14d46a5ac802b9d1008b569c804e535ff1b50fc22cceaa3627ea40ac9eca66d",
+      "proven_at": "2026-12-10"
     },
     "underspecified-placeholder-rejected": {
-      "hash": "94aa98be62eb1b7c8fd08c7f031163fcfcc2ab1ffba94db8919a6aef0e437109",
-      "proven_at": "2026-11-30"
+      "hash": "3e26b20572ca77623f901dbf67afd2a00154daea1df71685c5e9ba98c2aa5020",
+      "proven_at": "2026-12-10"
     },
     "weather-ranking-table": {
-      "hash": "b3250d99f3728fefe17afa83f38b9326a47ca11c58597d046851f9ce7125ad1e",
-      "proven_at": "2026-12-09"
+      "hash": "209221855a5c5fd684f01a41d9a0d945c07de87ba6aad0af9f6f8ecf1fe8a682",
+      "proven_at": "2026-12-10"
     }
   }
 }
