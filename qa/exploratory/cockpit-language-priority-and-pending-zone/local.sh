@@ -8,8 +8,9 @@ reservation=${2:-${1:?Supply a reserved evidence directory}/reservation.json}
 qa_launcher_begin "$root/qa/exploratory/cockpit-language-priority-and-pending-zone" "$1" "$reservation"
 verifier=qa/exploratory/mcp-integration-inventory/verify-log.py
 client=qa/exploratory/mcp-member-task/client.mjs
-git diff --exit-code HEAD -- "$verifier" "$client"
-sha256sum "$verifier" "$client" >> "$QA_RESULTS/harness.sha256"
+startup=qa/lib/browser-readiness.mjs
+git diff --exit-code HEAD -- "$startup" "$verifier" "$client"
+sha256sum "$startup" "$verifier" "$client" >> "$QA_RESULTS/harness.sha256"
 
 python3 qa/release.py resolve-tag "$QA_PIN_TAG"
 qa_launcher_assert_release "$QA_PIN_COMMIT"

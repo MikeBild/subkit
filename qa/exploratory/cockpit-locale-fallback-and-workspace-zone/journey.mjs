@@ -1,3 +1,4 @@
+import { observeBrowserStartup } from '../../lib/browser-readiness.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import {createRequire} from 'node:module';
@@ -63,21 +64,24 @@ try {
   await editor.waitFor();
   page.setDefaultTimeout(10000);
   const getTenant=async()=>(await ok(prefix+'/api/v1/cockpit/bootstrap','GET',undefined,session)).tenant;
-  async function separatePage(options, check) {
+  async function separatePage(row, options, check) {
     const context=await browser.newContext(options);
     try {
       await context.addCookies([{name,value:value.join('='),url:base}]);
       const fresh=await context.newPage();
+      const profile = {locale:options.locale,timezone:options.timezoneId};
+      (row.profiles ??= []).push(profile);
+      const waitForStartup=observeBrowserStartup(fresh,base);
       await browserResponse(await fresh.goto(base+prefix+'/settings?area=workspace'));
-      await fresh.getByTestId('branding-settings').waitFor();
+      await waitForStartup(p=>p.getByTestId('branding-settings').waitFor({timeout:10000}),profile);
       return await check(fresh);
     } finally {await context.close();}
   }
   await goal('cockpit-automatic-language-falls-back-for-unsupported-browser',
     'apps/cockpit/src/lib/locale-store.ts:21-41. Automatic language uses English when no supported browser language is available.',async row=>{
-    const inspect=async (locale,screenshot)=>separatePage({locale},async fresh=>{
+    const inspect=async (locale,screenshot)=>separatePage(row,{locale},async fresh=>{
       const nav=fresh.getByTestId('nav-settings');
-      const info=await nav.evaluate(el=>({nav:el.innerText,lang:document.documentElement.lang,
+      const info=await nav.evaluate(el=>({nav:el.getAttribute('aria-label'),lang:document.documentElement.lang,
         languages:navigator.languages,stored:localStorage.getItem('sk-cockpit-locale')}));
       await nav.screenshot({path:out+'/'+screenshot});
       return info;
@@ -107,7 +111,7 @@ try {
     await browserResponse(reply);
     const rows=[];
     for(const timezoneId of ['Asia/Tokyo','America/New_York']){
-      rows.push(await separatePage({locale:'en-US',timezoneId},async fresh=>{
+      rows.push(await separatePage(row,{locale:'en-US',timezoneId},async fresh=>{
         const field=fresh.getByTestId('settings-workspace-timezone');
         await field.screenshot({path:out+'/'+timezoneId.split('/')[1]+'.png'});
         return {browser:await fresh.evaluate(()=>Intl.DateTimeFormat().resolvedOptions().timeZone),shown:await field.innerText()};
