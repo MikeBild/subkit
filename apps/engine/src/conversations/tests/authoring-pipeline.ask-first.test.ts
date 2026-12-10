@@ -15,6 +15,16 @@ import { createEmptyDraftDocument } from "../authoring-state/index.ts";
 import { authorWorkflowTool } from "../tools/author-workflow.ts";
 import { dryRunWorkflowTool } from "../tools/dry-run-workflow.ts";
 import {
+  MIXED_READ_WRITE_DESTINATION_DEF,
+  PARAMETERIZED_DEF,
+  PARAMETERIZED_TRANSFORM_DELIVERY_DEF,
+  PLACEHOLDER_BODY_DEF,
+  PLACEHOLDER_TRANSFORM_DEF,
+  READ_ONLY_RECIPIENT_DEF,
+  READ_URL_AND_WRITE_DEF,
+  REQUIRED_READ_DEF,
+} from "./authoring-destination-fixtures.ts";
+import {
   ctx,
   fetchCalls,
   makeCtx,
@@ -27,92 +37,6 @@ import {
 useAuthoringPipelineSetup();
 
 describe("runAuthoringPipeline — ask-first: placeholder destinations are refused, not regenerated", () => {
-  const PLACEHOLDER_BODY_DEF = {
-    name: "Droplet report",
-    slug: "droplet-report",
-    steps: [
-      {
-        id: "send",
-        kind: "request",
-        method: "POST",
-        url: "https://api.acme.com/send",
-        body: { to: "user@example.com", subject: "Droplets" },
-      },
-    ],
-  };
-  const PLACEHOLDER_TRANSFORM_DEF = {
-    name: "Droplet report",
-    slug: "droplet-report",
-    steps: [
-      {
-        id: "compose",
-        kind: "transform",
-        language: "javascript",
-        expression: 'return { to: "recipient@example.com", body: "report" };',
-      },
-    ],
-  };
-  const PARAMETERIZED_DEF = {
-    name: "Droplet report",
-    slug: "droplet-report",
-    input_schema: {
-      type: "object",
-      properties: { recipient: { type: "string" } },
-      required: ["recipient"],
-    },
-    steps: [
-      {
-        id: "send",
-        kind: "request",
-        method: "POST",
-        url: "https://api.acme.com/send",
-        body: { to: "${input.recipient}", subject: "Droplets" },
-      },
-    ],
-  };
-  const REQUIRED_READ_DEF = {
-    name: "Droplet report",
-    slug: "droplet-report",
-    input_schema: {
-      type: "object",
-      properties: { project: { type: "string" } },
-      required: ["project"],
-    },
-    steps: [
-      {
-        id: "fetch",
-        kind: "request",
-        method: "GET",
-        url: "https://api.acme.com/projects/${input.project}/droplets",
-      },
-    ],
-  };
-  const MIXED_READ_WRITE_DESTINATION_DEF = {
-    name: "Droplet report",
-    slug: "droplet-report",
-    input_schema: {
-      type: "object",
-      properties: { recipient: { type: "string" } },
-      required: ["recipient"],
-    },
-    steps: [
-      {
-        id: "lookup",
-        kind: "request",
-        method: "GET",
-        url: "${connector.delivery.base_url}/droplets",
-        query: { recipient: "${input.recipient}" },
-      },
-      {
-        id: "send",
-        kind: "request",
-        method: "POST",
-        url: "${connector.delivery.base_url}/send",
-        body: { to: "${input.recipient}", subject: "Droplets" },
-      },
-    ],
-  };
-
   for (const [label, def, path] of [
     ["request body.to", PLACEHOLDER_BODY_DEF, "steps.send.body.to"],
     ["JS transform expression", PLACEHOLDER_TRANSFORM_DEF, "steps.compose.expression"],
@@ -268,6 +192,64 @@ describe("runAuthoringPipeline — ask-first: placeholder destinations are refus
       expect(data.preview_evidence?.held_steps).toEqual(["send"]);
     },
   );
+
+  tw(
+    "an inferred destination sample flowing through a transform is omitted before dry run",
+    async () => {
+      getMockProvider().generateOverrides.generate = () => PARAMETERIZED_TRANSFORM_DELIVERY_DEF;
+      const toolCtx = makeCtx();
+      const authored = await authorWorkflowTool.execute(toolCtx, {
+        goal: "Email the droplet report to a recipient supplied later.",
+        input_example: { recipient: "weather-recipient@example.invalid" },
+      });
+      expect(authored.ok).toBe(true);
+      expect(toolCtx._draft.value?.workflow.input_schema_sample).toEqual({});
+      const preview = await dryRunWorkflowTool.execute(toolCtx, { input: {} });
+      expect((preview.data as { error_code?: string }).error_code).not.toBe(
+        "workflow_placeholder_destination",
+      );
+    },
+  );
+
+  tw("a destination sample quoted by the user survives a transform-backed write", async () => {
+    getMockProvider().generateOverrides.generate = () => PARAMETERIZED_TRANSFORM_DELIVERY_DEF;
+    const toolCtx = makeCtx();
+    const authored = await authorWorkflowTool.execute(toolCtx, {
+      goal: "Email the droplet report to weather-recipient@example.invalid.",
+      input_example: { recipient: "weather-recipient@example.invalid", report_kind: "daily" },
+    });
+    expect(authored.ok).toBe(true);
+    expect(toolCtx._draft.value?.workflow.input_schema_sample).toEqual({
+      recipient: "weather-recipient@example.invalid",
+      report_kind: "daily",
+    });
+  });
+
+  tw("a read-only workflow keeps its destination-shaped model sample", async () => {
+    getMockProvider().generateOverrides.generate = () => READ_ONLY_RECIPIENT_DEF;
+    const toolCtx = makeCtx();
+    const authored = await authorWorkflowTool.execute(toolCtx, {
+      goal: "Look up a report for a recipient supplied later.",
+      input_example: { recipient: "weather-recipient@example.invalid" },
+    });
+    expect(authored.ok).toBe(true);
+    expect(toolCtx._draft.value?.workflow.input_schema_sample).toEqual({
+      recipient: "weather-recipient@example.invalid",
+    });
+  });
+
+  tw("a read URL sample remains when an independent step writes", async () => {
+    getMockProvider().generateOverrides.generate = () => READ_URL_AND_WRITE_DEF;
+    const toolCtx = makeCtx();
+    const authored = await authorWorkflowTool.execute(toolCtx, {
+      goal: "Look up a report URL supplied later, then send a report.",
+      input_example: { url: "https://example.invalid/report" },
+    });
+    expect(authored.ok).toBe(true);
+    expect(toolCtx._draft.value?.workflow.input_schema_sample).toEqual({
+      url: "https://example.invalid/report",
+    });
+  });
 
   tw("a placeholder in a message field of the same write is preserved", async () => {
     getMockProvider().generateOverrides.generate = () => ({
