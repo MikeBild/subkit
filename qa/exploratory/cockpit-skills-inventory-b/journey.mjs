@@ -71,7 +71,8 @@ try {
   const route='/v1/skills', owner={key:author}, peer={key:reader};
   const id=x=>page.getByTestId(x);
   const seed=(title,category,status,body)=>ok(route,'POST',{scope:'global',title,category,status,body},owner,201);
-  const a=await seed('Amber inventory notes','field-notes','active','Check the Zürich welcome list for José.');
+  const query='Zürich';
+  const a=await seed('Amber inventory notes','field-notes','active',`Check the ${query} welcome list for José.`);
   const b=await seed('Blue inventory notes','dispatch','draft','Review the northern lamp ticket.');
   const inventory=(await ok(route,'GET',undefined,peer)).items;
   const ids=inventory.map(x=>x.id);
@@ -84,12 +85,12 @@ try {
   const shot=n=>page.screenshot({path:out+'/'+n+'.png'});
   const ui='apps/cockpit/src/features/knowledge/skills.tsx';
   await goal('cockpit-skills-unicode-inventory-search-b',ui,'A non-ASCII phrase from a skill body finds only the matching skill',async row=>{
-    await list(); await collection.getByRole('searchbox').fill('Zürich');
+    await list(); await collection.getByRole('searchbox').fill(query);
     await page.getByText(b.title,{exact:true}).waitFor({state:'hidden'});
-    const matches=(await ok(route+'?view=summary&q='+encodeURIComponent('Zürich'),'GET',undefined,peer)).items;
-    row.actual={query:'Zürich',rows:await names(),apiMatches:matches.map(x=>x.title),readback:inventory.find(x=>x.id===a.id).body};
+    const matches=(await ok(route+'?view=summary&q='+encodeURIComponent(query),'GET',undefined,peer)).items;
+    row.actual={query,rows:await names(),apiMatches:matches.map(x=>x.title),readback:inventory.find(x=>x.id===a.id).body};
     await shot('unicode-search');
-    assert.match(row.actual.readback,/Zürich/);assert.deepEqual(row.actual.apiMatches,[a.title]);assert.deepEqual(row.actual.rows,row.actual.apiMatches);
+    assert.ok(row.actual.readback.includes(query));assert.deepEqual(row.actual.apiMatches,[a.title]);assert.deepEqual(row.actual.rows,row.actual.apiMatches);
   });
   await goal('cockpit-skills-category-inventory-filter-b',ui,'Selecting a category shows its record and All restores the inventory',async row=>{
     await list(); await collection.getByRole('button',{name:/^Dispatch\s*1$/}).click();
