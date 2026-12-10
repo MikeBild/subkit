@@ -77,7 +77,11 @@ qa_launcher_assert_release() {
   local commit="${1:?pinned commit is required}"
   cp "$QA_RUNTIME/evidence/release.json" "$QA_RESULTS/release.json"
   [[ $(jq -er .product_commit "$QA_RESULTS/release.json") == "$commit" ]]
-  [[ $(jq -er .release.commit "$QA_LAUNCHER_RESERVATION") == "$commit" ]]
+  if [[ ${2:-} == --legacy-bulk-reservation ]] && jq -e 'type == "object" and (has("release") | not)' "$QA_LAUNCHER_RESERVATION" >/dev/null; then
+    [[ $(jq -er .producer "$QA_LAUNCHER_RESERVATION") == "Bulk retest" ]]
+  else
+    [[ $(jq -er .release.commit "$QA_LAUNCHER_RESERVATION") == "$commit" ]]
+  fi
 }
 
 qa_launcher_prepare_cli() {
