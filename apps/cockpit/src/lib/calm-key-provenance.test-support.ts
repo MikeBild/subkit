@@ -151,21 +151,60 @@ export function keyProvenance(program: ts.Program) {
     if (!target || !("body" in target) || !target.body) return undefined;
     const body = target.body as ts.ConciseBody;
     if (!ts.isBlock(body)) return [body];
-    const values: ts.Expression[] = [];
-    const visit = (child: ts.Node) => {
-      if (ts.isReturnStatement(child)) {
-        const value = child.expression ?? ts.factory.createIdentifier("returnedUndefined");
-        if (!child.expression) projectedTypes.set(value, checker.getUndefinedType());
-        values.push(value);
-      } else if (!ts.isFunctionLike(child)) ts.forEachChild(child, visit);
-    };
-    visit(body);
-    if (target.flags & ts.NodeFlags.HasImplicitReturn) {
-      const value = ts.factory.createIdentifier("implicitUndefined");
+    type Completion = { normal: boolean; values: ts.Expression[] };
+    const undefinedValue = () => {
+      const value = ts.factory.createIdentifier("returnedUndefined");
       projectedTypes.set(value, checker.getUndefinedType());
-      values.push(value);
-    }
-    return values;
+      return value;
+    };
+    const completion = (node: ts.Node): Completion => {
+      if (ts.isReturnStatement(node))
+        return { normal: false, values: [node.expression ?? undefinedValue()] };
+      if (ts.isThrowStatement(node)) return { normal: false, values: [] };
+      if (ts.isBlock(node)) {
+        const result: Completion = { normal: true, values: [] };
+        for (const statement of node.statements) {
+          if (!result.normal) break;
+          const next = completion(statement);
+          result.values.push(...next.values);
+          result.normal = next.normal;
+        }
+        return result;
+      }
+      if (ts.isIfStatement(node)) {
+        const yes = completion(node.thenStatement);
+        const no = node.elseStatement
+          ? completion(node.elseStatement)
+          : { normal: true, values: [] };
+        return { normal: yes.normal || no.normal, values: [...yes.values, ...no.values] };
+      }
+      if (ts.isTryStatement(node)) {
+        const tried = completion(node.tryBlock);
+        const caught = node.catchClause
+          ? completion(node.catchClause.block)
+          : { normal: false, values: [] };
+        const prior = {
+          normal: tried.normal || caught.normal,
+          values: [...tried.values, ...caught.values],
+        };
+        if (!node.finallyBlock) return prior;
+        const final = completion(node.finallyBlock);
+        return {
+          normal: prior.normal && final.normal,
+          values: [...(final.normal ? prior.values : []), ...final.values],
+        };
+      }
+      const values: ts.Expression[] = [];
+      const visit = (child: ts.Node) => {
+        if (ts.isReturnStatement(child)) values.push(child.expression ?? undefinedValue());
+        else if (!ts.isFunctionLike(child)) ts.forEachChild(child, visit);
+      };
+      visit(node);
+      return { normal: true, values };
+    };
+    const result = completion(body);
+    if (target.flags & ts.NodeFlags.HasImplicitReturn) result.values.push(undefinedValue());
+    return result.values;
   };
   const propertyValues = (
     node: ts.Node,
@@ -245,6 +284,20 @@ export function keyProvenance(program: ts.Program) {
           projectedTypes.set(alternative, part);
           return project(alternative, keys, defaults, visited);
         });
+      if (
+        ts.isBinaryExpression(value) &&
+        value.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
+      ) {
+        const left = typeAt(value.left);
+        const parts = left.isUnion() ? left.types : [left];
+        return parts.flatMap((part) => {
+          if (part.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined))
+            return project(value.right, keys, defaults, visited);
+          const alternative = ts.factory.createIdentifier("nonNullishArgument");
+          projectedTypes.set(alternative, part);
+          return project(alternative, keys, defaults, visited);
+        });
+      }
       const state = argumentValue(valueType);
       if (state.kind === "undefined")
         return fallback ? project(fallback, keys, defaults, visited) : [];

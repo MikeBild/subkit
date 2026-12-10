@@ -42,7 +42,6 @@ function sourceSubstitutionUses(
   source: ts.SourceFile,
   checker: ts.TypeChecker,
   literalKeys: (node: ts.Node) => string[],
-  executedSites?: ReadonlySet<number>,
 ) {
   const callerPath = source.fileName;
   const supplied = new Map<string, Record<string, string>[]>();
@@ -135,7 +134,6 @@ function sourceSubstitutionUses(
   const visit = (node: ts.Node) => {
     if (
       ts.isCallExpression(node) &&
-      !executedSites?.has(node.getStart()) &&
       (binding(node.expression) === "translator" ||
         (ts.isIdentifier(node.expression) && node.expression.text === "t"))
     )
@@ -167,7 +165,6 @@ export function productionSubstitutionUses(
       program.getSourceFile(path)!,
       checker,
       literalKeys,
-      path === resolve(import.meta.dir, settingsCaller) ? settings.sites : undefined,
     ))
       supplied.set(key, [...(supplied.get(key) ?? []), ...uses]);
   for (const [key, uses] of settings.uses)

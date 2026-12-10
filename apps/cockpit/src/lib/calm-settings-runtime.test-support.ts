@@ -19,36 +19,8 @@ export const settingsCaller = "../features/settings/mcp-change-approvals.tsx";
 export function settingsRuntimeRender(source: string, tenants = ["fixture", "other"]) {
   const renders: { locale: "de" | "en"; tenant: string; html: string }[] = [];
   const uses = new Map<string, Record<string, string>[]>();
-  const sites = new Set<number>();
-  const active: number[] = [];
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
-    transformers: {
-      before: [
-        (context) => (file) => {
-          const visit: ts.Visitor = (node) => {
-            const visited = ts.visitEachChild(node, visit, context);
-            if (!ts.isCallExpression(visited)) return visited;
-            return ts.factory.createCallExpression(
-              ts.factory.createIdentifier("__calmTranslationCall"),
-              undefined,
-              [
-                ts.factory.createNumericLiteral(node.getStart()),
-                ts.factory.createArrowFunction(
-                  undefined,
-                  undefined,
-                  [],
-                  undefined,
-                  ts.factory.createToken(ts.SyntaxKind.EqualsGreaterThanToken),
-                  visited,
-                ),
-              ],
-            );
-          };
-          return ts.visitEachChild(file, visit, context);
-        },
-      ],
-    },
   }).outputText;
   const exports: { McpChangeApprovals?: ComponentType<{ tenant: string }> } = {};
   const require = createRequire(resolve(import.meta.dir, settingsCaller));
@@ -78,25 +50,11 @@ export function settingsRuntimeRender(source: string, tenants = ["fixture", "oth
       },
     );
   };
-  const invoke = (site: number, call: () => unknown) => {
-    active.push(site);
-    try {
-      return call();
-    } finally {
-      active.pop();
-    }
-  };
-  new Function("require", "exports", "__calmTranslationCall", compiled)(
-    dependency,
-    exports,
-    invoke,
-  );
+  new Function("require", "exports", compiled)(dependency, exports);
   if (!exports.McpChangeApprovals) throw new Error("Missing settings component");
   for (const locale of ["de", "en"] as const)
     for (const tenant of tenants) {
       const t = (key: TranslationKey, values: Record<string, string | number> = {}) => {
-        const site = active.at(-1);
-        if (site !== undefined) sites.add(site);
         const normalized = Object.fromEntries(Object.keys(values).map((name) => [name, " "]));
         const prior = uses.get(key) ?? [];
         if (!prior.some((use) => JSON.stringify(use) === JSON.stringify(normalized)))
@@ -121,7 +79,7 @@ export function settingsRuntimeRender(source: string, tenants = ["fixture", "oth
       );
       renders.push({ locale, tenant, html });
     }
-  return { uses, renders, sites };
+  return { uses, renders };
 }
 
 export function settingsRuntimeUses(source: string, tenants?: string[]) {

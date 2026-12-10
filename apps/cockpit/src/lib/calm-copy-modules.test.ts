@@ -7,13 +7,22 @@ import {
   renderedGlossaryText,
   substitutionUses,
 } from "./calm-copy-substitutions.test-support";
+import { settingsRuntimeUses } from "./calm-settings-runtime.test-support";
 
 const caller = "../features/settings/mcp-change-approvals.tsx";
 const original = readFileSync(new URL(caller, import.meta.url), "utf8");
 const baseline = productionSubstitutionUses();
-const originalUses = substitutionUses(original, resolve(import.meta.dir, caller));
-const combined = (source: string) => {
-  const local = substitutionUses(source, resolve(import.meta.dir, caller));
+const callerUses = (source: string) => {
+  const uses = substitutionUses(source, resolve(import.meta.dir, caller));
+  for (const [key, values] of settingsRuntimeUses(source))
+    uses.set(key, [...(uses.get(key) ?? []), ...values]);
+  return uses;
+};
+const originalUses = callerUses(original);
+const combined = (source: string, runtime = false) => {
+  const local = runtime
+    ? callerUses(source)
+    : substitutionUses(source, resolve(import.meta.dir, caller));
   const result = new Map(baseline);
   for (const key of new Set([...originalUses.keys(), ...local.keys()])) {
     const remaining = [...(baseline.get(key) ?? [])];
@@ -44,7 +53,7 @@ test("caller-rooted analysis equals full production scans for missing and suppli
     const full = productionSubstitutionUses((path) =>
       path === caller ? source : readFileSync(new URL(path, import.meta.url), "utf8"),
     );
-    expect(canonical(combined(source))).toEqual(canonical(full));
+    expect(canonical(combined(source, true))).toEqual(canonical(full));
   }
 });
 

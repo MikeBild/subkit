@@ -201,6 +201,9 @@ for (const body of [
   'if (choose) return "other"; throw new Error("stop");',
   'try { if (choose) return "other"; } finally {}',
   'try { return "other"; } finally {}',
+  'try { if (choose) return; } finally { return "other"; }',
+  'try { return; } finally { if (choose) return "other"; }',
+  'try { return; } finally { throw new Error("stop"); }',
 ])
   test(`R8 function completion matches runtime: ${body}`, () => {
     const declarations = `
