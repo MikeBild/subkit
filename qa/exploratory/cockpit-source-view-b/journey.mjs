@@ -108,28 +108,26 @@ try {
   ]},owner,200)).knowledge_source;
   const mainDoc='apps/cockpit/src/features/knowledge/ui/sources-list.tsx';
   const shellDoc='apps/cockpit/src/features/knowledge/shell.tsx';
-  const rows=()=>id('kn-row');
-  const rowOf=name=>page.getByRole('row',{name,exact:true});
-  const names=()=>rows().evaluateAll(xs=>xs.map(x=>x.getAttribute('aria-label')));
+  const collection=page.locator('[data-slot="collection"]');
+  const titles=scope=>scope.locator('li button span[title]');
+  const names=scope=>titles(scope ?? collection).allInnerTexts();
+  const rowOf=name=>collection.getByRole('button',{name,exact:true});
+  const search=collection.getByRole('searchbox');
   const index=async()=>{await page.goto(shell('/knowledge'));await rowOf(raw.name).waitFor();};
-  const attr=control=>control.locator('..').getAttribute('aria-sort');
   const {goals,doc_proof}=JSON.parse(readFileSync(out+'/reservation.json','utf8'));
   const check=(tail,fn)=>{const i='cockpit-source-view-'+tail;return goal(i,doc_proof[i],goals[i],fn);};
   const readNames=async()=>(await inventory()).map(x=>x.name).sort();
-  const groups=()=>page.locator('tbody th').allTextContents();
-  const group=async value=>{
-    await id('filter-bar-open').click();await id('kn-group').click();await id('kn-group-option-'+value).click();
-    await id('filter-bar-apply').click();
-  };
+  const sections=collection.locator('section[aria-label]');
+  const groups=()=>sections.evaluateAll(items=>items.map(item=>item.getAttribute('aria-label')));
+  const group=value=>collection.locator('[data-segment="'+value+'"]').click();
   await check('kind-groups-retain-exact-source-membership',async row=>{
     await index();await group('kind');
     await page.waitForURL(u=>u.searchParams.get('group')==='kind');
     const expected=await readNames();
-    const grouped=await page.locator('tbody tr').evaluateAll(trs=>{
-      const out={}; let group='';
-      for(const tr of trs){const title=tr.querySelector('th'); if(title){group=title.textContent.split(' · ')[0].trim();out[group]=[];}else out[group]?.push(tr.getAttribute('aria-label'));}
-      return out;
-    });
+    const grouped={};
+    for (const section of await sections.all()) {
+      grouped[await section.getAttribute('aria-label')]=await names(section);
+    }
     row.actual={groups:await groups(),grouped,shown:(await names()).sort(),expected};
     await shot('group-by-source-kind');
     assert.equal(row.actual.groups.length,2);
@@ -153,8 +151,8 @@ try {
     await ok(route+'/'+raw.id,'PATCH',{category:'local-catalog'},owner);
     await ok(route+'/'+due.id,'PATCH',{category:'local-catalog'},owner);
     await index();
-    await id('kn-category-local-catalog').click();
-    await id('kn-search').fill('fixture');
+    await collection.getByRole('button',{name:/^Local Catalog\b/}).click();
+    await search.fill('fixture');
     const http=await inventory();
     const expected=http.filter(x=>x.category==='local-catalog'&&x.name.toLowerCase().includes('fixture')).map(x=>x.name).sort();
     row.actual={shown:(await names()).sort(),expected,categoryOnly:http.filter(x=>x.category==='local-catalog').length,
@@ -165,10 +163,10 @@ try {
   });
   await check('query-link-opens-filtered-inventory-after-reload',async row=>{
     await index();
-    await id('kn-search').fill('Raw source');
+    await search.fill('Raw source');
     await page.waitForURL(u=>u.searchParams.get('q')==='Raw source');
     await page.reload();await rowOf(raw.name).waitFor();
-    row.actual={query:await id('kn-search').inputValue(),shown:await names(),independent:(await detail(raw.id)).name};
+    row.actual={query:await search.inputValue(),shown:await names(),independent:(await detail(raw.id)).name};
     await shot('source-query-after-reload');
     assert.deepEqual(row.actual,{query:'Raw source',shown:[raw.name],independent:raw.name});
   });
@@ -185,8 +183,8 @@ try {
     await index();await group('kind');
     await page.waitForURL(u=>u.searchParams.get('group')==='kind');
     const before=await groups(), expected=await readNames();
-    await id('kn-reset').click();
-    await page.waitForURL(u=>!u.searchParams.has('group')||u.searchParams.get('group')==='all');
+    await group('none');
+    await page.waitForURL(u=>!u.searchParams.has('group')||u.searchParams.get('group')==='none');
     row.actual={before,after:await groups(),shown:(await names()).sort()};
     await shot('source-group-reset');
     assert.equal(before.length,2);assert.deepEqual(row.actual,{before,after:[],shown:expected});
