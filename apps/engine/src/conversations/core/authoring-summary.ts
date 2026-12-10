@@ -124,15 +124,22 @@ function savedDraftPreviewed(
   state: AuthoringState,
   latest_preview: DraftDocument["latest_preview"],
 ): boolean {
-  return checkpointStatus(state, "workflow_previewed") === "fresh" && latest_preview?.ok === true;
+  return (
+    checkpointStatus(state, "workflow_previewed") === "fresh" &&
+    state.checkpoints.workflow_previewed?.ok === true &&
+    latest_preview?.ok === true
+  );
 }
 
-export function hasCurrentWorkflowPreview(draft: DraftDocument): boolean {
+export function hasCurrentWorkflowPreview(
+  draft: Pick<DraftDocument, "state" | "latest_preview">,
+): boolean {
   const state = draft.state;
   return (
     !!state &&
     state.checkpoints.workflow_previewed?.verified_by_tool === "dry_run_workflow" &&
     savedDraftPreviewed(state, draft.latest_preview) &&
+    draft.latest_preview?.redacted !== true &&
     draft.latest_preview?.mode !== "schema_only" &&
     !draft.latest_preview?.requires_repair
   );
@@ -308,16 +315,30 @@ export function computeBlockedBy(
       blocked.push(`missing:${field}`);
     }
     if (active.lifecycle_state === "draft_only") {
-      if (checkpointStatus(state, "workflow_inspected") !== "fresh") {
+      const previewStatus = checkpointStatus(state, "workflow_previewed");
+      const currentPreview =
+        workflow.execution_privacy === "sensitive"
+          ? previewStatus === "fresh" && latest_preview?.ok === true
+          : hasCurrentWorkflowPreview(
+              latest_preview === undefined ? { state } : { state, latest_preview },
+            );
+      const previewFailed = latest_preview?.ok === false;
+      const needsFreshPreflight =
+        workflow.execution_privacy === "sensitive" || previewStatus === "stale" || previewFailed;
+      const validationFailed =
+        checkpointStatus(state, "workflow_validated") === "fresh" &&
+        state.checkpoints.workflow_validated?.ok !== true;
+
+      if (needsFreshPreflight && checkpointStatus(state, "workflow_inspected") !== "fresh") {
         blocked.push("inspect_workflow_draft");
       }
-      if (checkpointStatus(state, "workflow_validated") !== "fresh") {
+      if (
+        (needsFreshPreflight && checkpointStatus(state, "workflow_validated") !== "fresh") ||
+        validationFailed
+      ) {
         blocked.push("validate_draft");
       }
-      if (
-        checkpointStatus(state, "workflow_previewed") !== "fresh" ||
-        latest_preview?.ok !== true
-      ) {
+      if (!currentPreview) {
         blocked.push("dry_run_workflow");
       }
     }
@@ -520,6 +541,9 @@ export function computeNextSuggestedTool(
 ): string | null {
   const blockedTool = nextSuggestedToolForBlocked(blocked_by);
   if (blockedTool) return blockedTool;
+  if (active.kind === "workflow" && blocked_by.some((item) => item.startsWith("missing:"))) {
+    return null;
+  }
   if (active.kind === "connector" && active.lifecycle_state === "draft_only") {
     return "save_connector_draft";
   }
