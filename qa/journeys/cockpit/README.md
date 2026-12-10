@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-682 journeys, 297 automated. Generated from `qa/journeys/catalog.json`.
+678 journeys, 293 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -194,9 +194,6 @@
 | [cockpit-settings-narrow-picker-opens-workspace-without-sidebar](cockpit-settings-narrow-picker-opens-workspace-without-sidebar.md) | Switch settings area from the narrow-screen picker and reopen the correct workspace panel. | automated |
 | [cockpit-settings-wide-navigation-marks-only-current-area](cockpit-settings-wide-navigation-marks-only-current-area.md) | Navigate between profile and workspace and expose exactly one current section in the wide settings sidebar. | automated |
 | [cockpit-settings-workspace-link-reopens-in-independent-context](cockpit-settings-workspace-link-reopens-in-independent-context.md) | Reopen a saved Workspace settings link in a separate browser context and see the same saved workspace name. | automated |
-| [cockpit-side-chat-persist-current-connector-context](cockpit-side-chat-persist-current-connector-context.md) | Im Seitenchat zum richtigen gleichnamigen Objekt fragen | automated |
-| [cockpit-side-details-identify-current-same-title-connector](cockpit-side-details-identify-current-same-title-connector.md) | Gleichnamigen Connector über Details eindeutig identifizieren | automated |
-| [cockpit-side-history-open-exact-audit-and-return-to-object](cockpit-side-history-open-exact-audit-and-return-to-object.md) | Objektverlauf zur passenden Audit-Zeile öffnen und zum selben Objekt zurückkehren | automated |
 | [cockpit-skills-category-inventory-filter-b](cockpit-skills-category-inventory-filter-b.md) | Isolate skills by category | automated |
 | [cockpit-skills-inventory-column-toggle-b](cockpit-skills-inventory-column-toggle-b.md) | Hide and restore the scope table column | automated |
 | [cockpit-skills-inventory-name-sort-b](cockpit-skills-inventory-name-sort-b.md) | Reverse the skill listing by name | automated |
@@ -339,7 +336,6 @@
 | [intake-withdraw-source-before-confirm](intake-withdraw-source-before-confirm.md) | Zurückgezogene Quelle vor Veröffentlichung schützen | spec only |
 | [intercom-support-reply-to-correct-same-name-contact](intercom-support-reply-to-correct-same-name-contact.md) | Richtigem gleichnamigen Intercom-Kontakt im bestehenden Thread antworten | spec only |
 | [intercom-trial-nurture-rerun-persists-returning-cohort-state](intercom-trial-nurture-rerun-persists-returning-cohort-state.md) | Wiederkehrende Trial-Kohorte zweimal mit persistiertem Status prüfen | automated |
-| [keyboard-close-side-panel-restores-trigger](keyboard-close-side-panel-restores-trigger.md) | Details-Seitenleiste mit Tastatur schließen | automated |
 | [keyboard-create-inbox-note](keyboard-create-inbox-note.md) | Inbox-Notiz per Tastatur speichern | automated |
 | [keyboard-dismiss-destructive-dialog-restores-focus](keyboard-dismiss-destructive-dialog-restores-focus.md) | Löschdialog verlassen und Fokus zurückerhalten | automated |
 | [keyboard-find-existing-inbox-note](keyboard-find-existing-inbox-note.md) | Vorhandene Inbox-Notiz per Tastatur öffnen | automated |

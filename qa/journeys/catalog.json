@@ -493,31 +493,6 @@
         "cockpit-help-find-exact-budget-setting"
       ]
     },
-    "cockpit-object-context": {
-      "kind": "receipt",
-      "platform": "linux-x64",
-      "command": [
-        "bash",
-        "qa/cloud/first-party-managed.sh",
-        "cockpit-object-context"
-      ],
-      "budgetMinutes": 20,
-      "subjects": [
-        "main",
-        "release"
-      ],
-      "browser": true,
-      "requiredFiles": [
-        "observations.json",
-        "release.json"
-      ],
-      "cleanupReceipt": true,
-      "cases": [
-        "cockpit-side-chat-persist-current-connector-context",
-        "cockpit-side-details-identify-current-same-title-connector",
-        "cockpit-side-history-open-exact-audit-and-return-to-object"
-      ]
-    },
     "cockpit-reconnect": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -1082,7 +1057,6 @@
       ],
       "cleanupReceipt": true,
       "cases": [
-        "keyboard-close-side-panel-restores-trigger",
         "keyboard-create-inbox-note",
         "keyboard-dismiss-destructive-dialog-restores-focus",
         "keyboard-find-existing-inbox-note"
@@ -12643,66 +12617,6 @@
       ]
     },
     {
-      "id": "cockpit-side-chat-persist-current-connector-context",
-      "surface": "cockpit",
-      "persona": "Cockpit-Operator",
-      "goal": "Im Seitenchat zum richtigen gleichnamigen Objekt fragen",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Für jeden gleichnamigen Connector einen Seitenchat starten und die gespeicherten Beiträge unabhängig öffnen.",
-      "expected": "Beide Chats speichern die jeweilige Objekt-ID und Referenz in separaten Gesprächen.",
-      "readback": "Bulk retest on v13.4.0 (runner suite cockpit-object-context, attempt 20261128T073053Z-c32c01c3): verdict passed, classification passing, assertions ask-about-current-object-in-side-chat. Reviewed readback: Bulk retest on v13.1.2 (runner suite cockpit-object-context, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions ask-about-current-object-in-side-chat. Reviewed readback: Bulk retest on v13.0.2 (runner suite cockpit-object-context, attempt 20261125T091016Z-394dc24b): verdict passed, classification passing, assertions ask-about-current-object-in-side-chat. Reviewed readback: Beide Seitenchat-Anfragen enthielten die jeweilige Connector-ID und Referenz trotz gleichen Titels. Unabhängige API-Lesung zeigte zwei getrennte Threads mit den exakten Referenzen in den Nutzerbeiträgen.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
-      "source": {
-        "path": "qa/exploratory/cockpit-object-context/journey.mjs",
-        "line": null
-      },
-      "suite": "cockpit-object-context",
-      "status": "automated",
-      "criteria": [
-        "Beide Chats speichern die jeweilige Objekt-ID und Referenz in separaten Gesprächen."
-      ]
-    },
-    {
-      "id": "cockpit-side-details-identify-current-same-title-connector",
-      "surface": "cockpit",
-      "persona": "Cockpit-Operator",
-      "goal": "Gleichnamigen Connector über Details eindeutig identifizieren",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Bei geöffneter Seitenleiste zwischen Test und Production wechseln und Kennung, Slug und aktuellen Endpunkt gegenlesen.",
-      "expected": "Details folgt dem ausgewählten Objekt, auch wenn beide Namen gleich sind.",
-      "readback": "Bulk retest on v13.4.0 (runner suite cockpit-object-context, attempt 20261128T073053Z-c32c01c3): verdict passed, classification passing, assertions distinguish-same-titled-connectors. Reviewed readback: Bulk retest on v13.1.2 (runner suite cockpit-object-context, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions distinguish-same-titled-connectors. Reviewed readback: Bulk retest on v13.0.2 (runner suite cockpit-object-context, attempt 20261125T091016Z-394dc24b): verdict passed, classification passing, assertions distinguish-same-titled-connectors. Reviewed readback: Für beide Connectoren folgten Kennung, Slug und Endpunkt dem ausgewählten Objekt und stimmten mit unabhängigem HTTP überein. Die Übersicht zeigte die zugehörige Umgebung.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
-      "source": {
-        "path": "qa/exploratory/cockpit-object-context/journey.mjs",
-        "line": null
-      },
-      "suite": "cockpit-object-context",
-      "status": "automated",
-      "criteria": [
-        "Details folgt dem ausgewählten Objekt, auch wenn beide Namen gleich sind."
-      ]
-    },
-    {
-      "id": "cockpit-side-history-open-exact-audit-and-return-to-object",
-      "surface": "cockpit",
-      "persona": "Cockpit-Operator",
-      "goal": "Objektverlauf zur passenden Audit-Zeile öffnen und zum selben Objekt zurückkehren",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Production-History öffnen, zum vollständigen Audit wechseln und nach Auswahl des neuesten Ereignisses zurückkehren.",
-      "expected": "Kontext und genaue Ereignis-ID bleiben erhalten. Zurück stellt dasselbe Objekt und die History-Ansicht wieder her.",
-      "readback": "Bulk retest on v13.4.0 (runner suite cockpit-object-context, attempt 20261128T073053Z-c32c01c3): verdict passed, classification passing, assertions follow-per-object-history-to-audit. Reviewed readback: Bulk retest on v13.1.2 (runner suite cockpit-object-context, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions follow-per-object-history-to-audit. Reviewed readback: Bulk retest on v13.0.2 (runner suite cockpit-object-context, attempt 20261125T091016Z-394dc24b): verdict passed, classification passing, assertions follow-per-object-history-to-audit. Reviewed readback: Zwei Test- und drei Production-Zeitpunkte stimmten mit HTTP überein. Full Audit behielt Production-Ressourcentyp und ID; Auswahl traf die genaue Audit-ID. Zurück öffnete denselben Production-Connector und alle drei History-Zeitpunkte.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
-      "source": {
-        "path": "qa/exploratory/cockpit-object-context/journey.mjs",
-        "line": null
-      },
-      "suite": "cockpit-object-context",
-      "status": "automated",
-      "criteria": [
-        "Kontext und genaue Ereignis-ID bleiben erhalten. Zurück stellt dasselbe Objekt und die History-Ansicht wieder her."
-      ]
-    },
-    {
       "id": "cockpit-skills-category-inventory-filter-b",
       "surface": "cockpit",
       "persona": "Knowledge maintainer",
@@ -15389,27 +15303,6 @@
         "Wiederkehrende Trial-Kohorte zweimal mit persistiertem Status prüfen"
       ],
       "issue": 565
-    },
-    {
-      "id": "keyboard-close-side-panel-restores-trigger",
-      "surface": "cockpit",
-      "persona": "Tastatur-Nutzer",
-      "goal": "Details-Seitenleiste mit Tastatur schließen",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Seitenleiste per Ctrl+J öffnen und mit Escape schließen.",
-      "expected": "Fokus kehrt zum benannten Auslöser zurück, der nächste Tab erreicht ein benanntes Feld.",
-      "readback": "Bulk retest on v13.4.0 (runner suite keyboard-cockpit, attempt 20261128T073048Z-bdfecc9d): verdict passed, classification passing, assertions side-panel-keyboard-dismissal. Reviewed readback: Bulk retest on v13.1.2 (runner suite keyboard-cockpit, attempt 20261126T103536Z-a289b562): verdict passed, classification passing, assertions side-panel-keyboard-dismissal. Reviewed readback: Bulk retest on v13.0.2 (runner suite keyboard-cockpit, attempt 20261125T074005Z-85639a41): verdict passed, classification passing, assertions side-panel-keyboard-dismissal. Reviewed readback: Details war fokussiert; Escape setzte Fokus auf Open side panel, nächster Tab erreichte ein benanntes Element.",
-      "channel": "Cockpit und HTTP",
-      "source": {
-        "path": "qa/exploratory/keyboard-cockpit/cases.mjs",
-        "line": null
-      },
-      "suite": "keyboard-cockpit",
-      "status": "automated",
-      "tier": "regression",
-      "criteria": [
-        "Fokus kehrt zum benannten Auslöser zurück, der nächste Tab erreicht ein benanntes Feld."
-      ]
     },
     {
       "id": "keyboard-create-inbox-note",

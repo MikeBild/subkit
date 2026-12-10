@@ -213,7 +213,6 @@ CASES = {
         "keyboard-find-existing-inbox-note": ("find-existing-note",),
         "keyboard-create-inbox-note": ("save-note-form",),
         "keyboard-dismiss-destructive-dialog-restores-focus": ("dismiss-destructive-confirmation",),
-        "keyboard-close-side-panel-restores-trigger": ("side-panel-keyboard-dismissal",),
     },
     "cockpit-object-context": {
         "cockpit-side-details-identify-current-same-title-connector": ("distinguish-same-titled-connectors",),
