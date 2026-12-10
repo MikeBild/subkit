@@ -98,7 +98,7 @@ try {
   const original='## Raw formatting\n\nSynthetic *italic* and **bold** for 東京 and Zürich.';
   const raw=await seed('raw-source-fixture','Raw source fixture',original);
   const cancelled=await seed('review-cancel-fixture','Review cancellation fixture','A separate review control.');
-  const due=await seed('review-overview-fixture','Overview due source','A synthetic document for review.');
+  const due=await seed('review-inbox-fixture','Inbox due source','A synthetic document for review.');
   const bundle=(await ok(route+'/bundle','POST',{name:'Navigation bundle fixture',slug:'navigation-bundle-fixture',files:[
     {path:'/north.md',content:'# North depot\n\nInspect the north warehouse doors.'},
     {path:'/south.md',content:'# South depot\n\nInspect the south delivery lamps.'},
@@ -164,18 +164,21 @@ try {
     assert.deepEqual(row.actual,{before:'2028-01-13',reopened:'2028-01-13',persisted:initial});
   });
   await goal('cockpit-source-due-review-links-overview-to-exact-source',doc+':56-64',
-    'A saved overdue review appears on Overview and the Review action opens the corresponding source.',async row=>{
+    'A saved overdue review appears in the Inbox and the Review action opens the corresponding source.',async row=>{
     await open(due);await review();
     await id('kn-sources-review-dialog').locator('input[type=date]').fill('2026-10-15');
     const pending=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith(route+'/'+due.id)&&r.request().method()==='PATCH');
     await id('kn-sources-review-save').click();const response=await pending;
     await id('kn-sources-review-dialog').waitFor({state:'hidden'});
-    await page.goto(shell('/'));
+    await page.getByTestId('nav-intake').click();
+    const inbox=page.getByTestId('inbox-page');
+    await inbox.waitFor();
     const attention=await ok('/v1/attention','GET',undefined,peer);
     const expectedItem=attention.items.find(x=>x.subject?.id===due.id&&x.reason==='knowledge_review_due');
     assert.ok(expectedItem,'Independent HTTP must name the due source');
-    const action=page.locator('[data-attention-id="'+expectedItem.id+'"] [data-attention-verb="review"]');
-    await action.waitFor();const href=expectedItem.actions.find(a=>a.verb==='review').href;await shot('due-review-overview');
+    const sourceRow=inbox.getByRole('listitem').filter({has:page.getByRole('button',{name:due.name,exact:true})});
+    const action=sourceRow.getByRole('button',{name:'Review',exact:true});
+    await action.waitFor();const href=expectedItem.actions.find(a=>a.verb==='review').href;await shot('due-review-inbox');
     await action.click();await heading(due.name).waitFor();
     const persisted=(await detail(due.id)).review_due_at;
     row.actual={http:response.status(),href,page:new URL(page.url()).pathname,persisted};

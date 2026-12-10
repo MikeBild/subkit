@@ -204,7 +204,7 @@
 | [cockpit-source-cancel-text-edit-keeps-original](cockpit-source-cancel-text-edit-keeps-original.md) | Cancelling a modified body clears the draft without changing the independent stored source. | spec only |
 | [cockpit-source-clear-review-removes-stored-date](cockpit-source-clear-review-removes-stored-date.md) | Clearing an existing date and saving removes the review date on independent readback. | spec only |
 | [cockpit-source-create-inline-preserves-localized-heading-and-text](cockpit-source-create-inline-preserves-localized-heading-and-text.md) | Create a localized text source through the browser and reopen the persisted content. | automated |
-| [cockpit-source-due-review-links-overview-to-exact-source](cockpit-source-due-review-links-overview-to-exact-source.md) | Plan a review and follow the due reminder from Overview to that source. | automated |
+| [cockpit-source-due-review-links-overview-to-exact-source](cockpit-source-due-review-links-overview-to-exact-source.md) | Plan a review and follow the due reminder from the Inbox to that source. | automated |
 | [cockpit-source-edit-text-keeps-identity](cockpit-source-edit-text-keeps-identity.md) | Saving a new text revision preserves the source identity and independently reopens the updated document. | spec only |
 | [cockpit-source-facts-expose-stable-reference](cockpit-source-facts-expose-stable-reference.md) | The source facts include a reusable source reference derived from the stored slug and the same record ID. | spec only |
 | [cockpit-source-list-category-filter-excludes-other-block](cockpit-source-list-category-filter-excludes-other-block.md) | The category chip filters out sources from the other block while leaving the selected records in their stored category. | spec only |

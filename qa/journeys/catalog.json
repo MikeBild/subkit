@@ -1857,6 +1857,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-upload-queue-clear-keeps-completed-files",
         "cockpit-upload-queue-completes-multiple-distinct-files",
@@ -1990,6 +1997,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-inbox-clearing-bulk-selection-keeps-items",
         "cockpit-inbox-filter-sheet-dismissal-does-not-apply",
@@ -2124,6 +2138,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-notification-channel-search-finds-platform",
         "cockpit-notification-rule-cancel-keeps-server-state",
@@ -2173,6 +2194,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-skills-category-inventory-filter-b",
         "cockpit-skills-inventory-column-toggle-b",
@@ -2194,6 +2222,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-source-cancel-add-leaves-inventory-unchanged",
         "cockpit-source-create-inline-preserves-localized-heading-and-text",
@@ -13164,10 +13199,10 @@
       "id": "cockpit-source-due-review-links-overview-to-exact-source",
       "surface": "cockpit",
       "persona": "Knowledge maintainer",
-      "goal": "Plan a review and follow the due reminder from Overview to that source.",
+      "goal": "Plan a review and follow the due reminder from the Inbox to that source.",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Plan a review and follow the due reminder from Overview to that source.",
-      "expected": "A saved overdue review appears on Overview and the Review action opens the corresponding source.",
+      "action": "Plan a review and follow the due reminder from the Inbox to that source.",
+      "expected": "A saved overdue review appears in the Inbox and the Review action opens the corresponding source.",
       "readback": "Bulk retest on v14.2.2 (runner suite launcher-cockpit-source-controls-b, attempt shard-2/launcher-cockpit-source-controls-b): verdict passed, classification engine_log_verified, assertions apps/engine/src/http/reference/maintain-sources-skills-and-files.en.md:56-64. Reviewed readback: Bulk retest on v14.0.0 (runner suite launcher-cockpit-source-controls-b, attempt shard-2/launcher-cockpit-source-controls-b): verdict passed, classification engine_log_verified, assertions apps/engine/src/http/reference/maintain-sources-skills-and-files.en.md:56-64. Reviewed readback: Bulk retest on v13.4.0 (runner suite launcher-cockpit-source-controls-b, attempt shard-8/launcher-cockpit-source-controls-b): verdict passed, classification engine_log_verified, assertions apps/engine/src/http/reference/maintain-sources-skills-and-files.en.md:56-64. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-cockpit-source-controls-b, attempt shard-3/launcher-cockpit-source-controls-b): verdict passed, classification engine_log_verified, assertions apps/engine/src/http/reference/maintain-sources-skills-and-files.en.md:56-64. Reviewed readback: {\"http\": 200, \"href\": \"/cockpit/knowledge/83eab7bb-5b36-4435-9638-a244f9d4ed88\", \"page\": \"/cockpit/i/6424c090-0007-4002-9fa9-acc03e4ce0c5/knowledge/83eab7bb-5b36-4435-9638-a244f9d4ed88\", \"persisted\": \"2026-10-15T00:00:00.000Z\"}",
       "channel": "Cockpit",
       "source": {
@@ -13177,7 +13212,7 @@
       "suite": "launcher-cockpit-source-controls-b",
       "status": "automated",
       "criteria": [
-        "A saved overdue review appears on Overview and the Review action opens the corresponding source."
+        "A saved overdue review appears in the Inbox and the Review action opens the corresponding source."
       ]
     },
     {
