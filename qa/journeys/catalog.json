@@ -1363,6 +1363,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "clipper-http-explicit-original-url-selects-source-group",
         "clipper-http-invalid-origin-recovers-with-capture-filter",
@@ -1384,6 +1391,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "clipper-http-new-personal-default-does-not-reclassify-existing-capture",
         "clipper-http-offset-capture-keeps-absolute-instant-on-reopen",
@@ -1405,6 +1419,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "clipper-http-nondefault-ports-disambiguate-source-articles",
         "clipper-http-tracking-param-change-reuses-open-item-and-records-source",
@@ -1425,6 +1446,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "clipper-http-clear-annotation-without-replacing-source-or-body",
         "clipper-http-ordinary-update-cannot-admit-capture",
@@ -1446,6 +1474,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "clipper-http-edited-inbox-item-moves-to-top-without-changing-capture-date",
         "clipper-http-evidence-returns-newest-capture-not-last-received",
@@ -1508,6 +1543,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "clipper-http-meaningful-query-parameter-keeps-distinct-source-articles",
         "clipper-http-two-section-links-coalesce-as-one-open-article",
