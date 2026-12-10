@@ -128,7 +128,7 @@ const summary = request => {
     files: (body.attachments ?? []).map(file => file.filename) };
 };
 async function compose(page, kind, message, file) {
-  await page.getByTestId('feedback-open').click();
+  await page.getByTestId('settings-help-report-open').click();
   const title = await page.getByTestId('feedback').getByRole('heading').first().innerText();
   await page.getByTestId('feedback-kind-' + kind).click();
   await page.getByTestId('feedback-message').fill(message);
@@ -206,6 +206,8 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN ?? '/usr/bin/chromium' });
   report.chromium = browser.version();
   const writer = await openCockpit(authorKey, 'de-DE');
+  await writer.goto(base + '/cockpit/settings?area=help');
+  await writer.getByTestId('settings-help-report-open').waitFor();
   const freshReader = async action => {
     const page = await openCockpit(readerKey);
     try { await action(page); } finally { await page.context().close(); }
@@ -254,7 +256,7 @@ try {
       assert.equal(initial.body.replayed, false);
       row.inboxAfterFirstCommit = await inbox(title);
       assert.deepEqual(row.inboxAfterFirstCommit, [initial.body.intake_item_id]);
-      await writer.getByTestId('feedback-open').click();
+      await writer.getByTestId('settings-help-report-open').click();
       row.waitingNotice = await writer.getByTestId('feedback-waiting').innerText();
       await capture(writer, 'offline-awaiting-retry');
       await writer.keyboard.press('Escape');
@@ -325,7 +327,7 @@ try {
       assert.deepEqual(row.retryWithoutReselection.payload.files, [refused.name]);
     }
     await writer.reload();
-    await writer.getByTestId('feedback-open').click();
+    await writer.getByTestId('settings-help-report-open').click();
     const diagnostics = writer.getByTestId('feedback-diagnostics');
     row.reopened = { text: await writer.getByTestId('feedback-message').inputValue(),
       kind: await writer.getByTestId('feedback-kind-bug').getAttribute('aria-pressed'),

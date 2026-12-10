@@ -75,9 +75,9 @@ try {
       const writes=[];
       tab.on('request',req=>{if(req.method()==='POST'&&/\/v1\/feedback(?:\/|$)/.test(new URL(req.url()).pathname)) writes.push(req.method());});
       try {
-        await browserResponse(await tab.goto(base+prefix+'/'));
+        await browserResponse(await tab.goto(base+prefix+'/settings?area=help'));
         await ready(tab);
-        await tab.getByTestId('feedback-open').click();
+        await tab.getByTestId('settings-help-report-open').click();
         const dialog=tab.getByTestId('feedback');
         await dialog.waitFor();
         await fn({tab,dialog,shot:()=>dialog.screenshot({path:out+'/'+id+'.png'}),row});
