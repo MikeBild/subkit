@@ -208,9 +208,18 @@ try {
   const writer = await openCockpit(authorKey, 'de-DE');
   await writer.goto(base + '/cockpit/settings?area=help');
   await writer.getByTestId('settings-help-report-open').waitFor();
+  const readerLogin = await openCockpit(readerKey);
+  const readerCookies = await readerLogin.context().cookies(base);
+  await readerLogin.context().close();
   const freshReader = async action => {
-    const page = await openCockpit(readerKey);
-    try { await action(page); } finally { await page.context().close(); }
+    const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 960 } });
+    try {
+      await context.addCookies(readerCookies);
+      const identity = await context.request.get(base + '/v1/identity/whoami');
+      assert.equal(identity.status(), 200);
+      assert.equal((await identity.json()).id, reader.id);
+      await action(await context.newPage());
+    } finally { await context.close(); }
   };
 
   await goal('feedback-offline-queue-authored-time-attachment-exactly-once',
@@ -333,7 +342,12 @@ try {
       kind: await writer.getByTestId('feedback-kind-bug').getAttribute('aria-pressed'),
       consent: await diagnostics.getAttribute('data-state'),
       files: await writer.getByTestId('feedback-file-0').count() };
-    assert.deepEqual(row.reopened, { text: message, kind: 'true', consent: 'unchecked', files: 0 });
+    try {
+      assert.deepEqual(row.reopened, { text: message, kind: 'true', consent: 'unchecked', files: 0 });
+    } catch (error) {
+      row.status = 'failed';
+      throw error;
+    }
     await capture(writer, 'rejected-draft-reopened');
     const content = 'Manually reselected after rejection.\nGrün.';
     const fixed = plainFile('replacement.txt', content);
