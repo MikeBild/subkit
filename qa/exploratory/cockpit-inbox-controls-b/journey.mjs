@@ -77,14 +77,15 @@ try {
   const original='https://station.example.test/reference?q=Z%C3%BCrich#platform';
   const a=await seed('Depot note A','Local marker Zürich stored in this note only.');
   const b=await seed('Station article B','Browser record for the station.',original);
-  const clipReview=await seed('Station reviewing C','Browser record waiting for review.','https://station.example.test/other');
+  const clipReview=await seed('Station reviewing C','Browser record waiting for review.','https://review.example.test/other');
   await ok(route+'/'+clipReview.id,'PATCH',{expected_version:clipReview.version,state:'reviewing'},owner);
   const saved=x=>ok(route+'/'+x.id,'GET',undefined,peer);
   page.on('response',res=>{if(new URL(res.url()).pathname.startsWith(prefix+'/api/v1/intake'))void browserResponse(res);});
   const visible=name=>page.getByText(name,{exact:true});
-  const row=name=>page.getByRole('row',{name,exact:true});
-  const titles=()=>id('kn-row').evaluateAll(rows=>rows.map(x=>x.getAttribute('aria-label')).sort());
-  const home=async()=>{await page.goto(base+prefix+'/intake?category=all');await visible(a.title).waitFor();await visible(b.title).waitFor();await visible(clipReview.title).waitFor();};
+  const inbox=id('inbox-page');
+  const selectEntry=name=>inbox.getByRole('checkbox',{name:'Select '+name,exact:true});
+  const titles=async()=>(await inbox.getByRole('listitem').locator('button span[title]').allInnerTexts()).sort();
+  const home=async()=>{await page.goto(base+prefix+'/intake');await visible(a.title).waitFor();await visible(b.title).waitFor();await visible(clipReview.title).waitFor();};
   const select=async (name,value)=>{await id(name).click();await id(name+'-option-'+value).click();};
   await goal('cockpit-inbox-filter-sheet-dismissal-does-not-apply',doc+':215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110','Closing the filter sheet without applying keeps the current Inbox rows',async r=>{
     await home();const before=await titles();
@@ -105,7 +106,7 @@ try {
     assert.deepEqual(r.actual.http,r.actual.visible);
   });
   await goal('cockpit-inbox-search-matches-localized-body',doc+':226-237','Inbox search matches localized body text and excludes similarly unrelated titles',async r=>{
-    await home();await id('kn-search').fill('Zürich');await visible(b.title).waitFor({state:'hidden'});
+    await home();await inbox.getByRole('searchbox').fill('Zürich');await visible(b.title).waitFor({state:'hidden'});
     r.actual={visible:await titles(),body:(await saved(a)).body};await shot('localized-body-search');
     assert.deepEqual(r.actual.visible,[a.title]);
     assert.match(r.actual.body,/Zürich/);
@@ -124,20 +125,24 @@ try {
   });
   await goal('cockpit-inbox-clearing-bulk-selection-keeps-items',doc+':465-492; apps/cockpit/src/features/knowledge/ui/inbox-bulk-bar.tsx:22-31','Clear two bulk selections without changing either persisted entry',async r=>{
     await home();const before=await Promise.all([saved(a),saved(b)]);
-    await row(a.title).getByTestId('kn-inbox-select').click();await row(b.title).getByTestId('kn-inbox-select').click();
-    const selected=await id('kn-inbox-bulk').innerText();
-    await id('kn-inbox-bulk-clear').click();await id('kn-inbox-bulk').waitFor({state:'hidden'});
+    await selectEntry(a.title).click();await selectEntry(b.title).click();
+    const toolbar=inbox.getByRole('toolbar',{name:'Selection'});
+    const selected=await toolbar.getByText('2 selected',{exact:true}).innerText();
+    assert.equal(await selectEntry(a.title).isChecked(),true);
+    assert.equal(await selectEntry(b.title).isChecked(),true);
+    await toolbar.getByRole('button',{name:'Clear selection',exact:true}).click();
+    await toolbar.waitFor({state:'hidden'});
     const after=await Promise.all([saved(a),saved(b)]);
-    r.actual={selected,checked:await id('kn-inbox-select').and(page.locator('[aria-checked="true"]')).count(),versions:after.map(x=>x.version),states:after.map(x=>x.state)};await shot('selection-cleared');
-    assert.match(selected,/2/);
+    r.actual={selected,checked:await inbox.getByRole('checkbox',{checked:true}).count(),versions:after.map(x=>x.version),states:after.map(x=>x.state)};await shot('selection-cleared');
+    assert.equal(selected,'2 selected');
     assert.equal(r.actual.checked,0);
     assert.deepEqual(after.map(x=>[x.id,x.version,x.state]),before.map(x=>[x.id,x.version,x.state]));
   });
   await goal('cockpit-inbox-original-page-link-retains-source-address',doc+':840-851','The capture detail offers the exact persisted source link without navigating to it',async r=>{
-    await home();await row(b.title).click();
+    await home();await inbox.getByRole('button',{name:b.title,exact:true}).click();
     const heading=page.getByRole('heading',{name:b.title,exact:true}).first();
     await heading.waitFor();
-    await id('kn-menu').click();
+    await page.getByRole('button',{name:'More actions',exact:true}).click();
     const link=id('kn-inbox-openOriginal');await link.waitFor();
     const savedEntry=await saved(b);
     r.actual={web:await link.getAttribute('href'),target:await link.getAttribute('target'),http:savedEntry.original_snapshot.source_url};await shot('source-link');
