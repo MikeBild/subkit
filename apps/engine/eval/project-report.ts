@@ -101,6 +101,10 @@ function tableReport(text: string): string | null {
     }
     const rows = [line];
     while (i < lines.length && lines[i]!.includes("|")) rows.push(lines[i++]!);
+    if (rows.length < 3) {
+      output.push(...rows);
+      continue;
+    }
     const heading = output
       .at(-1)
       ?.match(/^(?:#{1,6}\s*)?(?:(?:project|projekt)\s*:?\s*)?(orbit|harbor)\s*:?$/)?.[1];
