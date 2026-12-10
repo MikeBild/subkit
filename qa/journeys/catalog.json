@@ -1585,6 +1585,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-auto-language-restores-browser-locale",
         "cockpit-timezone-empty-search-recovers-in-place"
@@ -2006,6 +2013,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-auto-language-uses-first-supported-browser-language",
         "cockpit-timezone-dismissing-search-keeps-pending-selection"
@@ -2023,6 +2037,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-automatic-language-falls-back-for-unsupported-browser",
         "cockpit-workspace-zone-shared-across-browser-timezones"
@@ -2188,6 +2209,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-appearance-updates-browser-theme-color",
         "cockpit-workspace-name-trims-outer-spaces-on-save"
@@ -2894,6 +2922,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "http-notifications-clear-personal-timezone",
         "http-notifications-reject-duplicate-working-days"
@@ -3101,6 +3136,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "http-workflow-clear-category-removes-filter-match",
         "http-workflow-clear-description-preserves-category"
@@ -3354,6 +3396,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-connector-address-edit-retains-placeholder-name",
         "mcp-workflow-draft-replacement-refreshes-existing-session"
@@ -3757,6 +3806,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-workflow-draft-opt-in-with-no-draft",
         "mcp-workflow-unicode-description-refresh"
