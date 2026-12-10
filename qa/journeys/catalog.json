@@ -17589,8 +17589,8 @@
       "persona": "First-time workspace administrator",
       "goal": "Orient in Cockpit in English on desktop and German on mobile",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Sign in, choose locale, skip optional setup, and open Overview in fresh desktop and mobile browser contexts.",
-      "expected": "Overview has the expected translated navigation and heading. Overview has no horizontal document overflow.",
+      "action": "Sign in, choose locale, skip optional setup, and open Inbox in fresh desktop and mobile browser contexts.",
+      "expected": "Inbox has the expected translated navigation and heading. Inbox has no horizontal document overflow.",
       "readback": "Bulk retest on v13.4.0 (runner suite personas, attempt 20261128T073055Z-a8668b54): verdict passed, classification passing, assertions en-authenticate, en-navigation, de-authenticate, de-navigation. Reviewed readback: Bulk retest on v13.1.2 (runner suite personas, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions en-authenticate, en-navigation, de-authenticate, de-navigation. Reviewed readback: Bulk retest on v13.0.2 (runner suite personas, attempt 20261125T074005Z-85639a41): verdict passed, classification passing, assertions en-authenticate, en-navigation, de-authenticate, de-navigation. Reviewed readback: Both locales authenticated; translated Overview navigation was visible with no horizontal overflow and retained screenshots.",
       "channel": "Released Cockpit browser UI",
       "source": {
@@ -17600,7 +17600,7 @@
       "suite": "personas",
       "status": "automated",
       "criteria": [
-        "Overview has the expected translated navigation and heading. Overview has no horizontal document overflow."
+        "Inbox has the expected translated navigation and heading. Inbox has no horizontal document overflow."
       ]
     },
     {

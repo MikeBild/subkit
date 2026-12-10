@@ -138,21 +138,21 @@ const journeys = {
         const { page } = await signIn(context, adminKey, async page => {
           assert.equal(await page.locator('html').getAttribute('lang'), locale);
           assert.equal(await page.getByTestId('auth-provider-api-key').innerText(),
-            locale === 'en' ? 'Sign in with API key' : 'Mit API-Schlüssel anmelden');
+            locale === 'en' ? 'Sign in with API key' : 'Mit API-Key anmelden');
           await screenshot(page, locale + '-sign-in');
         });
         at(locale + '-navigation');
         await showWorkflows(page);
-        if (locale === 'de') await page.getByTestId('sidebar-trigger').click();
-        const overview = page.getByTestId('nav-overview').filter({ visible: true });
-        await overview.waitFor();
-        assert.equal((await overview.innerText()).trim(), locale === 'en' ? 'Overview' : 'Übersicht');
-        await overview.click();
-        await page.waitForURL(/\/cockpit\/?$/);
-        await page.getByRole('heading', { name: locale === 'en' ? 'Overview' : 'Übersicht', exact: true }).first().waitFor();
+        const label = locale === 'en' ? 'Inbox' : 'Eingang';
+        const inbox = page.getByTestId('nav-intake');
+        await inbox.waitFor();
+        assert.equal((await inbox.innerText()).trim(), label);
+        await inbox.click();
+        await page.waitForURL(/\/cockpit\/intake\/?$/);
+        await page.getByTestId('inbox-page').getByRole('heading', { name: label, exact: true }).waitFor();
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-        prove({ locale, viewport, navigation: 'overview', horizontalOverflow: false });
-        await screenshot(page, locale + '-overview');
+        prove({ locale, viewport, navigation: 'inbox', horizontalOverflow: false });
+        await screenshot(page, locale + '-inbox');
       } finally {
         await context.close();
       }

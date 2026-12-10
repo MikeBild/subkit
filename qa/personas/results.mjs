@@ -7,9 +7,9 @@ export const personas = JSON.parse(readFileSync(new URL('./personas.json', impor
 const contracts = {
   'first-cockpit': [
     ['en-authenticate', 'Authenticate a new English desktop session', 'English sign-in control and document language are displayed.'],
-    ['en-navigation', 'Open the English overview without horizontal overflow', 'Overview navigation and heading are visible and viewport fits.'],
+    ['en-navigation', 'Open the English Inbox without horizontal overflow', 'Inbox navigation and heading are visible and viewport fits.'],
     ['de-authenticate', 'Authenticate a new German mobile session', 'German sign-in control and document language are displayed.'],
-    ['de-navigation', 'Open the German overview without horizontal overflow', 'Overview navigation and heading are visible and viewport fits.'],
+    ['de-navigation', 'Open the German Inbox without horizontal overflow', 'Inbox navigation and heading are visible and viewport fits.'],
   ],
   'draft-author': [
     ['create', 'Create a synthetic draft as a member', 'Draft has version 1 and no active version.'],
