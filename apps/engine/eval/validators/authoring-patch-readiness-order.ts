@@ -15,7 +15,11 @@ import { makeOfflineToolCtx } from "./shared/offline-tool-ctx.ts";
 interface Input {
   workflow: Record<string, unknown>;
   patches: Array<Record<string, unknown>>;
-  expect: { readiness: Record<string, string>; save_order: string[] };
+  expect: {
+    readiness: Record<string, string>;
+    ready_order: string[];
+    engine_named_checks: string[];
+  };
 }
 
 function checkedDraft(workflow: Record<string, unknown>): DraftDocument {
@@ -57,9 +61,15 @@ export async function validate(fixture: FixtureRecord): Promise<ValidationResult
   );
   c.check(notes.length > 0, "save_workflow_draft notes never mention readiness");
   c.check(
-    notes.some((note) => inOrder(note, input.expect.save_order)),
-    `save_workflow_draft notes do not state the order ${input.expect.save_order.join(" -> ")}`,
+    notes.some((note) => inOrder(note, input.expect.ready_order)),
+    `save_workflow_draft notes do not state the ready-draft order ${input.expect.ready_order.join(" -> ")}`,
   );
+  for (const check of input.expect.engine_named_checks) {
+    c.check(
+      notes.some((note) => note.includes(check)),
+      `save_workflow_draft notes omit the engine-named check ${check}`,
+    );
+  }
   c.check(toolCtx.dbAccesses() === 0, "an auto-mode patch touched the database");
   if (c.failed) return { pass: false, reason: c.failed };
   return { pass: true };
