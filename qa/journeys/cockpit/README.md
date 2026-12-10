@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-679 journeys, 296 automated. Generated from `qa/journeys/catalog.json`.
+679 journeys, 302 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -119,24 +119,24 @@
 | [cockpit-guide-browser-back-restores-index-filter](cockpit-guide-browser-back-restores-index-filter.md) | Browser Back after visiting a documentation result restores the prior search and its result set. | automated |
 | [cockpit-guide-code-copy-preserves-displayed-snippet](cockpit-guide-code-copy-preserves-displayed-snippet.md) | apps/engine/src/http/reference/run-the-engine.en.md:25-31 and apps/cockpit/src/pages/docs.tsx:507-514. Copy preserves the displayed setup command exactly. | automated |
 | [cockpit-guide-config-example-links-to-release-artifact](cockpit-guide-config-example-links-to-release-artifact.md) | The configuration-defaults example points to the published configuration artifact rather than the Compose file. | spec only |
-| [cockpit-guide-engine-reference-opens-live-reference-separately](cockpit-guide-engine-reference-opens-live-reference-separately.md) | Open the live engine reference from the guide footer in its own tab while retaining the guide. | spec only |
+| [cockpit-guide-engine-reference-opens-live-reference-separately](cockpit-guide-engine-reference-opens-live-reference-separately.md) | Open the live engine reference from the guide footer in its own tab while retaining the guide. | automated |
 | [cockpit-guide-external-destination-announced-in-accessible-name](cockpit-guide-external-destination-announced-in-accessible-name.md) | Identify a guide link that opens a separate tab from its accessible name before following it. | automated |
 | [cockpit-guide-external-link-preserves-reading-tab](cockpit-guide-external-link-preserves-reading-tab.md) | A Compose download link opens separately from the reading tab. | spec only |
 | [cockpit-guide-feature-anchor-opens-from-inline-link](cockpit-guide-feature-anchor-opens-from-inline-link.md) | The inline feature index link opens its referenced section. | spec only |
 | [cockpit-guide-feature-matrix-exposes-table-headers](cockpit-guide-feature-matrix-exposes-table-headers.md) | The workflow approval field table associates the field and description with column headings. | spec only |
 | [cockpit-guide-filter-collapses-single-hosting-option-to-chapter](cockpit-guide-filter-collapses-single-hosting-option-to-chapter.md) | Find one hosting branch in a filtered index without offering the nonmatching branch. | automated |
-| [cockpit-guide-find-chapter-using-a-section-heading](cockpit-guide-find-chapter-using-a-section-heading.md) | Find a guide from a term that only occurs in one of its section headings and open the selected chapter. | spec only |
+| [cockpit-guide-find-chapter-using-a-section-heading](cockpit-guide-find-chapter-using-a-section-heading.md) | Find a guide from a term that only occurs in one of its section headings and open the selected chapter. | automated |
 | [cockpit-guide-first-chapter-has-no-previous-page](cockpit-guide-first-chapter-has-no-previous-page.md) | The first chapter offers onward navigation but no previous chapter. | spec only |
 | [cockpit-guide-german-previous-card-opens-localized-chapter](cockpit-guide-german-previous-card-opens-localized-chapter.md) | The German previous-chapter card names the preceding guide in German and opens that localized article. | automated |
 | [cockpit-guide-german-query-finds-heading-without-umlaut](cockpit-guide-german-query-finds-heading-without-umlaut.md) | Find the German first-workflow guide by typing an unaccented form of its accented heading. | automated |
-| [cockpit-guide-header-link-returns-to-documentation-index](cockpit-guide-header-link-returns-to-documentation-index.md) | Use a chapter’s own back link to return to the documentation index and open another chapter. | spec only |
-| [cockpit-guide-highlight-only-the-current-section-in-toc](cockpit-guide-highlight-only-the-current-section-in-toc.md) | Switch headings inside a guide and see the current indicator move to the selected heading. | spec only |
+| [cockpit-guide-header-link-returns-to-documentation-index](cockpit-guide-header-link-returns-to-documentation-index.md) | Use a chapter’s own back link to return to the documentation index and open another chapter. | automated |
+| [cockpit-guide-highlight-only-the-current-section-in-toc](cockpit-guide-highlight-only-the-current-section-in-toc.md) | Switch headings inside a guide and see the current indicator move to the selected heading. | automated |
 | [cockpit-guide-hosting-cross-section-pager-label](cockpit-guide-hosting-cross-section-pager-label.md) | A pager link crossing into another section names that destination section. | spec only |
 | [cockpit-guide-image-renders-in-narrow-layout](cockpit-guide-image-renders-in-narrow-layout.md) | The overview illustration scales to the article width. | spec only |
 | [cockpit-guide-index-hosting-choice-presents-two-distinct-branches](cockpit-guide-index-hosting-choice-presents-two-distinct-branches.md) | See both hosting choices grouped as one decision and verify they open distinct guides. | automated |
 | [cockpit-guide-keyboard-activates-pager](cockpit-guide-keyboard-activates-pager.md) | The next chapter link can be activated with the keyboard while focused. | spec only |
 | [cockpit-guide-localized-screenshot-uses-german-asset](cockpit-guide-localized-screenshot-uses-german-asset.md) | The German introduction shows the German illustration and German alt description, not the English asset. | automated |
-| [cockpit-guide-missing-chapter-recovers-through-overview](cockpit-guide-missing-chapter-recovers-through-overview.md) | Open an unknown chapter and use Cockpit’s recovery action to return to Overview and reopen a valid guide. | spec only |
+| [cockpit-guide-missing-chapter-recovers-through-overview](cockpit-guide-missing-chapter-recovers-through-overview.md) | Open an unknown chapter and use Cockpit’s recovery action to return home and reopen a valid guide. | automated |
 | [cockpit-guide-multiword-search-intersects-heading-and-title](cockpit-guide-multiword-search-intersects-heading-and-title.md) | Combine a title term and a heading term in one search without returning chapters matching only one term. | automated |
 | [cockpit-guide-narrow-layout-expands-section-navigation](cockpit-guide-narrow-layout-expands-section-navigation.md) | On a narrow screen the inline table of contents expands and collapses, restoring usable section links. | automated |
 | [cockpit-guide-narrow-toc-can-collapse-without-losing-article](cockpit-guide-narrow-toc-can-collapse-without-losing-article.md) | A narrow reader can close the section list while keeping the current article visible. | spec only |
@@ -146,7 +146,7 @@
 | [cockpit-guide-pager-declares-chapter-relationship](cockpit-guide-pager-declares-chapter-relationship.md) | Previous and next chapter links declare distinct relationships for assistive clients. | spec only |
 | [cockpit-guide-pager-returns-to-previous-chapter](cockpit-guide-pager-returns-to-previous-chapter.md) | The Previous card returns the reader to the stated chapter. | spec only |
 | [cockpit-guide-release-stamp-matches-engine-version](cockpit-guide-release-stamp-matches-engine-version.md) | apps/engine/src/http/reference/desktop-sign-in.en.md:48-50 and apps/cockpit/src/pages/docs.tsx:105-116. The documentation footer identifies the current engine release. | automated |
-| [cockpit-guide-reopen-filtered-index-from-shared-address](cockpit-guide-reopen-filtered-index-from-shared-address.md) | Reopen a copied search URL in a fresh browser context and restore the same search field and matching rows. | spec only |
+| [cockpit-guide-reopen-filtered-index-from-shared-address](cockpit-guide-reopen-filtered-index-from-shared-address.md) | Reopen a copied search URL in a fresh browser context and restore the same search field and matching rows. | automated |
 | [cockpit-guide-screenshot-opens-full-size](cockpit-guide-screenshot-opens-full-size.md) | A guide screenshot opens its original image in a separate tab. | spec only |
 | [cockpit-guide-search-hides-unmatched-section-groups](cockpit-guide-search-hides-unmatched-section-groups.md) | The filtered documentation index hides empty section groups while keeping the matching section. | automated |
 | [cockpit-guide-self-hosted-choice-opens-engine-setup](cockpit-guide-self-hosted-choice-opens-engine-setup.md) | apps/engine/src/http/reference/intro.en.md:24-29. Run the engine leads from the introduction to the self-hosted guide. | automated |

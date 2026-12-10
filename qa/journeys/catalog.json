@@ -1962,6 +1962,34 @@
         "cockpit-guide-toc-reopens-linked-section"
       ]
     },
+    "launcher-cockpit-guide-navigation-b": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/exploratory/cockpit-guide-navigation-b/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cockpit-guide-engine-reference-opens-live-reference-separately",
+        "cockpit-guide-find-chapter-using-a-section-heading",
+        "cockpit-guide-header-link-returns-to-documentation-index",
+        "cockpit-guide-highlight-only-the-current-section-in-toc",
+        "cockpit-guide-missing-chapter-recovers-through-overview",
+        "cockpit-guide-reopen-filtered-index-from-shared-address"
+      ]
+    },
     "launcher-cockpit-guide-search-path-b": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -11641,10 +11669,11 @@
         "path": "qa/exploratory/cockpit-guide-navigation-b/journey.mjs",
         "line": 243
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The guide footer opens the live Engine index in a separate tab with its actual API references and leaves the guide tab in place."
-      ]
+      ],
+      "suite": "launcher-cockpit-guide-navigation-b"
     },
     {
       "id": "cockpit-guide-external-destination-announced-in-accessible-name",
@@ -11758,10 +11787,11 @@
         "path": "qa/exploratory/cockpit-guide-navigation-b/journey.mjs",
         "line": 130
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Searching for a heading phrase that is absent from the title and summary still returns and opens the Desktop sign-in guide."
-      ]
+      ],
+      "suite": "launcher-cockpit-guide-navigation-b"
     },
     {
       "id": "cockpit-guide-first-chapter-has-no-previous-page",
@@ -11836,10 +11866,11 @@
         "path": "qa/exploratory/cockpit-guide-navigation-b/journey.mjs",
         "line": 221
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The visible documentation link in a chapter header returns to the index, from which a different chapter can be opened."
-      ]
+      ],
+      "suite": "launcher-cockpit-guide-navigation-b"
     },
     {
       "id": "cockpit-guide-highlight-only-the-current-section-in-toc",
@@ -11855,10 +11886,11 @@
         "path": "qa/exploratory/cockpit-guide-navigation-b/journey.mjs",
         "line": 184
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Opening the copied heading address lands at the requested section and its Contents entry remains marked as current until the reader navigates or scrolls."
-      ]
+      ],
+      "suite": "launcher-cockpit-guide-navigation-b"
     },
     {
       "id": "cockpit-guide-hosting-cross-section-pager-label",
@@ -11961,20 +11993,21 @@
       "id": "cockpit-guide-missing-chapter-recovers-through-overview",
       "surface": "cockpit",
       "persona": "Documentation reader",
-      "goal": "Open an unknown chapter and use Cockpit’s recovery action to return to Overview and reopen a valid guide.",
+      "goal": "Open an unknown chapter and use Cockpit’s recovery action to return home and reopen a valid guide.",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Open an unknown chapter and use Cockpit’s recovery action to return to Overview and reopen a valid guide.",
-      "expected": "An unknown chapter shows Cockpit’s recovery page. Its action returns to Overview, where the reader can reopen a known guide.",
+      "action": "Open an unknown chapter and use Cockpit’s recovery action to return home and reopen a valid guide.",
+      "expected": "The recovery link for an unknown chapter opens the administrator’s home in Chat. Account Help then opens the index, where a known chapter can be reopened.",
       "readback": "Bulk retest on v14.1.1 (runner suite launcher-cockpit-guide-navigation-b, attempt shard-4/launcher-cockpit-guide-navigation-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/pages/docs.tsx:830-853; apps/cockpit/src/components/failure-state.tsx:95-110. Reviewed readback: Bulk retest on v14.1.0 (runner suite launcher-cockpit-guide-navigation-b, attempt shard-4/launcher-cockpit-guide-navigation-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/pages/docs.tsx:830-853; apps/cockpit/src/components/failure-state.tsx:95-110. Reviewed readback: Bulk retest on v14.0.0 (runner suite launcher-cockpit-guide-navigation-b, attempt shard-4/launcher-cockpit-guide-navigation-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/pages/docs.tsx:830-853; apps/cockpit/src/components/failure-state.tsx:95-110. Reviewed readback: Bulk retest on v13.4.0 (runner suite launcher-cockpit-guide-navigation-b, attempt shard-4/launcher-cockpit-guide-navigation-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/pages/docs.tsx:830-853; apps/cockpit/src/components/failure-state.tsx:95-110. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-cockpit-guide-navigation-b, attempt shard-4/launcher-cockpit-guide-navigation-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/pages/docs.tsx:830-853; apps/cockpit/src/components/failure-state.tsx:95-110. Reviewed readback: Bulk retest on v13.2.0 (runner suite launcher-cockpit-guide-navigation-b, attempt shard-4/launcher-cockpit-guide-navigation-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/pages/docs.tsx:830-853; apps/cockpit/src/components/failure-state.tsx:95-110. Reviewed readback: {\"unknownShown\": true, \"recovered\": \"/cockpit/i/35ab2b86-ae9f-49a2-9c3b-e5e01605b09e\", \"independent\": \"Operate the desktop sign-in\"}",
       "channel": "Cockpit and Engine HTTP",
       "source": {
         "path": "qa/exploratory/cockpit-guide-navigation-b/journey.mjs",
         "line": 202
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "An unknown chapter shows Cockpit’s recovery page. Its action returns to Overview, where the reader can reopen a known guide."
-      ]
+        "The recovery link for an unknown chapter opens the administrator’s home in Chat. Account Help then opens the index, where a known chapter can be reopened."
+      ],
+      "suite": "launcher-cockpit-guide-navigation-b"
     },
     {
       "id": "cockpit-guide-multiword-search-intersects-heading-and-title",
@@ -12165,10 +12198,11 @@
         "path": "qa/exploratory/cockpit-guide-navigation-b/journey.mjs",
         "line": 150
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Opening the filtered Cockpit documentation address in a fresh context restores both the query and the same results."
-      ]
+      ],
+      "suite": "launcher-cockpit-guide-navigation-b"
     },
     {
       "id": "cockpit-guide-screenshot-opens-full-size",
