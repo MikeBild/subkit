@@ -370,6 +370,13 @@ try {
     template_slug: spec.template, template_source: 'builtin',
     ...(spec.auth === 'aws_sigv4' ? { config: { aws_region: 'us-east-1', aws_service: 'logs' } } : {}),
   } });
+  // Current published recipes reserve the connector ID until installation.
+  // Keep the published paths, headers, pagination and output transforms intact.
+  for (const step of recipe.steps) {
+    if (step.connector_id === '00000000-0000-0000-0000-000000000000') {
+      step.connector_id = connector.id;
+    }
+  }
   if (spec.recipe === 'sec-filing-to-markdown') {
     await filingRetry(recipe);
   } else if (spec.auth === 'aws_sigv4') {
@@ -394,7 +401,7 @@ try {
       report.controls.alternate_scope = neighbor.body;
     }
     const { url, ...step } = recipe.steps[0];
-    const path = url.slice(url.indexOf('}') + 1);
+    const path = step.path ?? url.slice(url.indexOf('}') + 1);
     recipe.steps = [{ ...step, connector_id: connector.id, path,
       ...(spec.recipe === 'list-dns-records' ? { pagination: { ...step.pagination, items_path: 'result' } } : {}),
     }];
