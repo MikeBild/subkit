@@ -230,6 +230,21 @@ export function keyProvenance(program: ts.Program) {
     const declaration = symbolAt(node)?.valueDeclaration;
     if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer)
       return propertyValues(declaration.initializer, name, seen);
+    if (ts.isCallExpression(node)) {
+      const returns = returnValues(node);
+      if (returns) return returns.flatMap((value) => propertyValues(value, name, seen));
+    }
+    const keys = ts.isPropertyAccessExpression(node)
+      ? [node.name.text]
+      : ts.isElementAccessExpression(node)
+        ? typeKeys(node.argumentExpression)
+        : [];
+    if (keys.length && (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)))
+      return keys.flatMap((key) =>
+        propertyValues(node.expression, key, seen).flatMap((value) =>
+          value ? propertyValues(value, name, seen) : [undefined],
+        ),
+      );
     if (ts.isObjectLiteralExpression(node)) {
       const values: (ts.Node | undefined)[] = [];
       for (const property of [...node.properties].reverse()) {
@@ -254,11 +269,17 @@ export function keyProvenance(program: ts.Program) {
       }
       return [...values, undefined];
     }
-    const property = checker.getPropertyOfType(typeAt(node), name);
-    if (!property) return [undefined];
+    const type = typeAt(node);
+    const property = checker.getPropertyOfType(type, name);
+    const valueType = property
+      ? checker.getTypeOfSymbolAtLocation(property, node)
+      : (checker.getIndexTypeOfType(type, ts.IndexKind.String) ??
+        (/^\d+$/.test(name) ? checker.getIndexTypeOfType(type, ts.IndexKind.Number) : undefined) ??
+        (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown) ? type : undefined));
+    if (!valueType) return [undefined];
     const value = ts.factory.createIdentifier("propertyValue");
-    projectedTypes.set(value, checker.getTypeOfSymbolAtLocation(property, node));
-    return property.flags & ts.SymbolFlags.Optional ? [value, undefined] : [value];
+    projectedTypes.set(value, valueType);
+    return property && property.flags & ts.SymbolFlags.Optional ? [value, undefined] : [value];
   };
   const resolve = (node: ts.Node, path: string[] = [], seen = new Set<ts.Node>()): string[] => {
     if (seen.has(node) || ts.isSpreadElement(node)) return [];
@@ -471,6 +492,13 @@ export function keyProvenance(program: ts.Program) {
   };
   return Object.assign(
     (node: ts.Node) => [...new Set(resolve(node))],
-    translatorArguments(checker, { tupleElements, typeAt, symbolAt, returnValues }),
+    translatorArguments(checker, {
+      tupleElements,
+      typeAt,
+      symbolAt,
+      returnValues,
+      propertyValues,
+      typeKeys,
+    }),
   );
 }

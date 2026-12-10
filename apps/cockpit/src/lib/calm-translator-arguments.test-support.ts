@@ -1,6 +1,8 @@
 import ts from "typescript";
 
 type Analysis = {
+  propertyValues: (node: ts.Node, name: string) => (ts.Node | undefined)[];
+  typeKeys: (node: ts.Node) => string[];
   returnValues: (call: ts.CallExpression) => ts.Expression[] | undefined;
   tupleElements: (node: ts.Expression) => ts.Expression[] | undefined;
   typeAt: (node: ts.Node) => ts.Type;
@@ -63,6 +65,17 @@ export function translatorArguments(checker: ts.TypeChecker, analysis: Analysis)
       return [...values(node.whenTrue, seen), ...values(node.whenFalse, seen)];
     const value = initializer(node);
     if (value) return values(value, seen);
+    if (ts.isPropertyAccessExpression(node))
+      return analysis
+        .propertyValues(node.expression, node.name.text)
+        .flatMap((value) => values(value, seen));
+    if (ts.isElementAccessExpression(node)) {
+      const keys = analysis.typeKeys(node.argumentExpression);
+      if (keys.length)
+        return keys.flatMap((key) =>
+          analysis.propertyValues(node.expression, key).flatMap((value) => values(value, seen)),
+        );
+    }
     if (ts.isObjectLiteralExpression(node)) {
       let alternatives: Names[] = [[]];
       for (const property of node.properties) {
