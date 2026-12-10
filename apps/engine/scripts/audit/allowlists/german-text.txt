@@ -643,7 +643,6 @@ qa/journeys/cockpit/airtable-inventory-find-all-reorder-pages.md                
 qa/journeys/cockpit/airtable-inventory-select-destination-and-create.md                                                3
 qa/journeys/cockpit/airtable-inventory-update-quantity-preserve-fields.md                                              4
 qa/journeys/cockpit/airtable-inventory-use-unchanged-published-recipes.md                                              2
-qa/journeys/cockpit/analyst-resume-side-panel-investigation-in-same-browser.md                                         4
 qa/journeys/cockpit/anonymous-feedback-retry-after-lost-acceptance.md                                                  4
 qa/journeys/cockpit/app-operator-inspects-separate-deployments.md                                                      5
 qa/journeys/cockpit/app-operator-restores-target-deployment-with-preview-continuity.md                                 5

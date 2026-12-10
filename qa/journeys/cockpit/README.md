@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-678 journeys, 294 automated. Generated from `qa/journeys/catalog.json`.
+677 journeys, 294 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -10,7 +10,6 @@
 | [airtable-inventory-select-destination-and-create](airtable-inventory-select-destination-and-create.md) | Bestandsartikel in der richtigen Airtable-Tabelle anlegen | automated |
 | [airtable-inventory-update-quantity-preserve-fields](airtable-inventory-update-quantity-preserve-fields.md) | Bestandsmenge ändern und übrige Artikelwerte erhalten | automated |
 | [airtable-inventory-use-unchanged-published-recipes](airtable-inventory-use-unchanged-published-recipes.md) | Veröffentlichte Airtable-Rezepte unverändert mit aktivem Connector verwenden | automated |
-| [analyst-resume-side-panel-investigation-in-same-browser](analyst-resume-side-panel-investigation-in-same-browser.md) | Eine Workflow-Untersuchung mit derselben Seitenleiste fortsetzen | spec only |
 | [anonymous-feedback-retry-after-lost-acceptance](anonymous-feedback-retry-after-lost-acceptance.md) | Anonyme Meldung nach verlorener Annahme genau einmal behalten | spec only |
 | [api-caller-sees-product-health-turn-false-when-authority-is-consumed](api-caller-sees-product-health-turn-false-when-authority-is-consumed.md) | Observe product health when a live authority runs out | spec only |
 | [app-operator-inspects-separate-deployments](app-operator-inspects-separate-deployments.md) | Zwei App-Deployments vor einer Änderung eindeutig zuordnen | spec only |

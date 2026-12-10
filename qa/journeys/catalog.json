@@ -9160,25 +9160,6 @@
       "issue": 544
     },
     {
-      "id": "analyst-resume-side-panel-investigation-in-same-browser",
-      "surface": "cockpit",
-      "persona": "Workflow analyst",
-      "goal": "Eine Workflow-Untersuchung mit derselben Seitenleiste fortsetzen",
-      "given": "Signierte v12.1.6. Chromium-Neustart desselben Profils, echter Workflow und Audit-API. Die Workflow-Adresse wird bewusst erneut geöffnet.",
-      "action": "Workflow öffnen, Seitenleiste per Pfeiltasten vergrößern, History wählen, Browser neu öffnen und Overlay schließen.",
-      "expected": "Der Browser merkt sich geöffnete Seitenleiste, Breite und gewählten Tab. In schmaler Ansicht liegt die Seitenleiste über der Seite und beim Schließen bleibt das gewählte Objekt erhalten.",
-      "readback": "Zwei Pfeiltasten änderten die sichtbare Breite. Nach vollständigem Browser-Neustart zeigte derselbe Profilordner am explizit erneut aufgerufenen Workflow History und dieselbe Breite. Details und Overlay blieben objektbezogen.",
-      "channel": "Cockpit und HTTP",
-      "source": {
-        "path": "qa/exploratory/cockpit-support-resume/journey.mjs",
-        "line": null
-      },
-      "status": "spec-only",
-      "criteria": [
-        "Der Browser merkt sich geöffnete Seitenleiste, Breite und gewählten Tab. In schmaler Ansicht liegt die Seitenleiste über der Seite und beim Schließen bleibt das gewählte Objekt erhalten."
-      ]
-    },
-    {
       "id": "anonymous-feedback-retry-after-lost-acceptance",
       "surface": "cockpit",
       "persona": "Anonymer Melder und Support-Operator",

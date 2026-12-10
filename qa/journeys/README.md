@@ -11,5 +11,5 @@ A failure becomes an issue labelled `found-by-qa` with the evidence attached.
 | [Web Clipper](clipper/README.md) | 26 | 26 | 0 |
 | [MCP](mcp/README.md) | 181 | 100 | 81 |
 | [Engine HTTP API](http/README.md) | 513 | 163 | 350 |
-| [Cockpit](cockpit/README.md) | 678 | 294 | 384 |
+| [Cockpit](cockpit/README.md) | 677 | 294 | 383 |
 | [Messaging channels](channels/README.md) | 2 | 0 | 2 |
