@@ -177,3 +177,7 @@ Move the unchanged nested-default control into the argument suite to retain the 
 ## Review of 28403dcd9
 
 Return discovery preserves bare return statements as proven undefined values, so effective argument projection applies the same default as explicit undefined. Object projection now resolves assignments from last to first: a definite property stops earlier values, while a possibly absent spread retains the earlier assignment. Both ordinary key resolution and default-aware projection share this lookup. Runtime-oracle controls compare both branches, and the real settings matrix includes bare returns and the definite spread override with supplied and missing origin in DE/EN. Copy, exception identities and process limits stay unchanged.
+
+## Review v886
+
+Use the TypeScript binder's HasImplicitReturn completion flag to retain normal block completion as undefined alongside explicit return values. Guaranteed return/throw paths do not add a default. Resolve computed object property names through their single literal type before applying the existing reverse assignment-order projection. Keep optional spreads as alternatives. Runtime-oracle and real settings matrices cover both reproductions, supplied origin and alternate keys; copy and exception identities remain unchanged.

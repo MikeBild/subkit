@@ -160,6 +160,11 @@ export function keyProvenance(program: ts.Program) {
       } else if (!ts.isFunctionLike(child)) ts.forEachChild(child, visit);
     };
     visit(body);
+    if (target.flags & ts.NodeFlags.HasImplicitReturn) {
+      const value = ts.factory.createIdentifier("implicitUndefined");
+      projectedTypes.set(value, checker.getUndefinedType());
+      values.push(value);
+    }
     return values;
   };
   const propertyValues = (
@@ -192,7 +197,13 @@ export function keyProvenance(program: ts.Program) {
           const spread = propertyValues(property.expression, name, seen);
           values.push(...spread.filter((value) => value !== undefined));
           if (!spread.includes(undefined)) return values;
-        } else if (property.name?.getText().replace(/["']/g, "") === name) {
+        } else if (
+          property.name &&
+          (ts.isComputedPropertyName(property.name)
+            ? typeKeys(property.name.expression).length === 1 &&
+              typeKeys(property.name.expression)[0] === name
+            : property.name.getText().replace(/["']/g, "") === name)
+        ) {
           if (ts.isPropertyAssignment(property)) values.push(property.initializer);
           else if (ts.isShorthandPropertyAssignment(property)) {
             const target = checker.getShorthandAssignmentValueSymbol(property)?.valueDeclaration;

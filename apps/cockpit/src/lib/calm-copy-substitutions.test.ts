@@ -505,6 +505,8 @@ for (const scalar of [false, true])
           "...mixed()",
           "select()",
           "bareSelect()",
+          "implicitSelect()",
+          "alternateComputed.value",
           "alternateSpread.value",
           "selected",
           "selectedAlias",
@@ -538,6 +540,11 @@ for (const scalar of [false, true])
           if (tenant !== "other") return;
           return "workspace.mcpChanges.loadFailed";
         };
+        const implicitSelect = (): "workspace.mcpChanges.loadFailed" | undefined => {
+          if (tenant === "other") return "workspace.mcpChanges.loadFailed";
+        };
+        const field = "value";
+        const alternateComputed = { value: selected, ...{ [field]: "workspace.mcpChanges.loadFailed" as const } };
         const alternateSpread = { value: selected, ...{ value: "workspace.mcpChanges.loadFailed" as const } };
         const selectedAlias = selected;
         const selectedObject = { value: selected } as const;
@@ -569,6 +576,7 @@ for (const scalar of [false, true])
           argument === "...mixed()" ||
           argument === "select()" ||
           argument === "bareSelect()" ||
+          argument === "implicitSelect()" ||
           argument.startsWith("selected") ||
           argument.includes("tenant")
         )

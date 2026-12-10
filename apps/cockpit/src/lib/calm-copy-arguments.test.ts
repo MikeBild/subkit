@@ -163,13 +163,15 @@ test("R8 nested defaults preserve supplied alternatives and undefined aliases", 
 for (const object of [
   '{ value: choose ? "other" : undefined, ...{ value: "other" } }',
   '{ ...{ value: undefined }, value: "other" }',
+  '{ value: choose ? "other" : undefined, ...{ [field]: "other" } }',
+  '{ value: "default", ...(choose ? { [field]: "other" } : {}) }',
   '{ value: "other", ...{ value: undefined } }',
   '{ value: "default", ...(choose ? { value: "other" } : {}) }',
   '{ value: "default", ...{}, ...{ value: "other" } }',
 ])
   test(`R8 object assignment order matches runtime: ${object}`, () => {
     const declarations = `
-      const selected = ${object};
+      const field = "value"; const selected = ${object};
       function message(key = "default") { t(key); t(key, {origin: "value"}); }
       message(selected.value);
     `;
@@ -190,5 +192,34 @@ for (const object of [
       const { t } = useI18n(); declare const choose: boolean;
       ${declarations}
     `);
+    expect(uses).toEqual(expected);
+  });
+
+for (const body of [
+  'if (choose) return "other";',
+  'if (choose) return "other"; else return "other";',
+  'if (choose) return "other"; throw new Error("stop");',
+  'try { if (choose) return "other"; } finally {}',
+  'try { return "other"; } finally {}',
+])
+  test(`R8 function completion matches runtime: ${body}`, () => {
+    const declarations = `
+    function select(): "other" | undefined { ${body} }
+    function message(key = "default") { t(key); t(key, {origin: "value"}); }
+    message(select());
+  `;
+    const expected = new Map<string, Record<string, string>[]>();
+    for (const choose of [false, true]) {
+      try {
+        new Function("choose", "t", ts.transpile(declarations))(choose, (key: string) =>
+          expected.set(key, [{}, { origin: " " }]),
+        );
+      } catch {}
+    }
+    const uses = substitutionUses(`
+    import { useI18n } from "@/lib/i18n-context";
+    const { t } = useI18n(); declare const choose: boolean;
+    ${declarations}
+  `);
     expect(uses).toEqual(expected);
   });
