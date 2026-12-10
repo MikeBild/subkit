@@ -503,6 +503,7 @@ for (const scalar of [false, true])
           "...([] as const)",
           "...empty()",
           "...mixed()",
+          "select()",
           "selected",
           "selectedAlias",
           'tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined',
@@ -525,6 +526,8 @@ for (const scalar of [false, true])
           .replace(
             "const { t } = useI18n();",
             `const { t } = useI18n();
+        const select = (): "workspace.mcpChanges.loadFailed" | undefined =>
+          tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined;
         const selected = tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined;
         const selectedAlias = selected;
         const mixed = (): readonly ["workspace.mcpChanges.loadFailed" | undefined] =>
@@ -550,6 +553,7 @@ for (const scalar of [false, true])
         );
         if (
           argument === "...mixed()" ||
+          argument === "select()" ||
           argument.startsWith("selected") ||
           argument.includes("tenant")
         )
@@ -586,14 +590,4 @@ test("R8 nested defaults preserve supplied alternatives and undefined aliases", 
     ["default", [{}, { origin: " " }]],
     ["other", [{}, { origin: " " }]],
   ]);
-});
-
-test("R8 an undefined initializer does not invent a key or recurse", () => {
-  const uses = substitutionUses(`
-    import { useI18n } from "@/lib/i18n-context";
-    const { t } = useI18n();
-    function message({ key = undefined }: {key?: string}) { t(key); }
-    message({});
-  `);
-  expect([...uses]).toEqual([]);
 });

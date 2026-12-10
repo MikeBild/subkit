@@ -163,3 +163,7 @@ Split a type-projected fixed tuple argument's union containing undefined at the 
 ## Aliased effective arguments
 
 Follow resolved variable initializers and type-only expression wrappers inside the shared argument projector before delegating scalar key resolution. Retain the default map and cycle guard while following source provenance, so conditional undefined branches behind aliases select the same default as direct expressions. Do not expand arbitrary source types. Extend the runtime two-branch oracle and actual settings DE/EN matrix for direct conditionals, local/chained aliases and retained returned tuples; preserve baseline and process limits.
+
+## Review of 56adeeabf: finite scalar returns
+
+Reuse resolved-signature return discovery in both key resolution and effective-argument projection. Project each returned expression with the existing default map and cycle guard before scalar delegation, so expression bodies, block returns and forwarding calls preserve undefined until defaults apply. Keep source provenance, unknown-string behavior and all caller limits unchanged. Extend the existing settings matrix with select(), alongside direct conditionals, aliases and tuple returns, and compare both runtime branches for expression/block/chained returns. Move the unchanged undefined-initializer cycle control into the argument suite to retain the source-file size limit.

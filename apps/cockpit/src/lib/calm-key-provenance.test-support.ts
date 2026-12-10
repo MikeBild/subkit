@@ -139,6 +139,19 @@ export function keyProvenance(program: ts.Program) {
     }
     return undefined;
   };
+  const returnValues = (call: ts.CallExpression): ts.Expression[] | undefined => {
+    const target = checker.getResolvedSignature(call)?.declaration;
+    if (!target || !("body" in target) || !target.body) return undefined;
+    const body = target.body as ts.ConciseBody;
+    if (!ts.isBlock(body)) return [body];
+    const values: ts.Expression[] = [];
+    const visit = (child: ts.Node) => {
+      if (ts.isReturnStatement(child) && child.expression) values.push(child.expression);
+      else if (!ts.isFunctionLike(child)) ts.forEachChild(child, visit);
+    };
+    visit(body);
+    return values;
+  };
   const resolve = (node: ts.Node, path: string[] = [], seen = new Set<ts.Node>()): string[] => {
     if (seen.has(node) || ts.isSpreadElement(node)) return [];
     seen = new Set(seen).add(node);
@@ -182,6 +195,10 @@ export function keyProvenance(program: ts.Program) {
       const target = symbolAt(value)?.valueDeclaration;
       if (target && ts.isVariableDeclaration(target) && target.initializer)
         return project(target.initializer, keys, defaults, visited);
+      if (defaults.size && ts.isCallExpression(value)) {
+        const returns = returnValues(value);
+        if (returns) return returns.flatMap((result) => project(result, keys, defaults, visited));
+      }
       if (!keys.length) return next(value, []);
       if (ts.isObjectLiteralExpression(value)) {
         const [name, ...rest] = keys;
@@ -253,19 +270,8 @@ export function keyProvenance(program: ts.Program) {
         ["find", "filter"].includes(node.expression.name.text)
       )
         return next(node.expression.expression);
-      const target = checker.getResolvedSignature(node)?.declaration;
-      if (target && "body" in target && target.body) {
-        const body = target.body as ts.ConciseBody;
-        if (!ts.isBlock(body)) return next(body);
-        const results: string[] = [];
-        const returns = (child: ts.Node) => {
-          if (ts.isReturnStatement(child) && child.expression)
-            results.push(...next(child.expression));
-          else if (!ts.isFunctionLike(child)) ts.forEachChild(child, returns);
-        };
-        returns(body);
-        return results;
-      }
+      const returns = returnValues(node);
+      if (returns) return returns.flatMap((value) => next(value));
     }
     const symbol = symbolAt(node);
     const declaration = symbol?.valueDeclaration;

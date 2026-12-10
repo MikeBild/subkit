@@ -67,6 +67,9 @@ for (const shape of ["string[]", "readonly [string?]", "readonly [string, ...str
 
 for (const invocation of [
   "message(...args())",
+  "message(select())",
+  "message(blockSelect())",
+  "message(forwardSelect())",
   "message(selected)",
   "message(alias)",
   "message((alias as typeof selected))",
@@ -76,6 +79,9 @@ for (const invocation of [
     const declarations = `
     const args = (): readonly ["other" | undefined] => [choose ? "other" : undefined];
     function message(key = "default") { t(key); t(key, {origin: "value"}); }
+    const select = (): "other" | undefined => choose ? "other" : undefined;
+    function blockSelect(): "other" | undefined { if (choose) return "other"; return undefined; }
+    const forwardSelect = () => select();
     const selected = choose ? "other" : undefined;
     const alias = selected;
     ${invocation};
@@ -96,3 +102,24 @@ for (const invocation of [
   `);
     expect(uses).toEqual(expected);
   });
+
+test("R8 unknown scalar returns do not invent key alternatives", () => {
+  const uses = substitutionUses(`
+    import { useI18n } from "@/lib/i18n-context";
+    const { t } = useI18n();
+    declare function select(): string;
+    function message(key = "default") { t(key); }
+    message(select());
+  `);
+  expect([...uses]).toEqual([]);
+});
+
+test("R8 an undefined initializer does not invent a key or recurse", () => {
+  const uses = substitutionUses(`
+    import { useI18n } from "@/lib/i18n-context";
+    const { t } = useI18n();
+    function message({ key = undefined }: {key?: string}) { t(key); }
+    message({});
+  `);
+  expect([...uses]).toEqual([]);
+});
