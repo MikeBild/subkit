@@ -442,6 +442,11 @@ describe("probe path issues", () => {
     expect(check(rooted("/items"))).toEqual([]);
   });
 
+  test("a repeated segment in a nested base path is reported", () => {
+    const candidate = { ...rooted("/v1/items"), base_url: "https://api.example.test/service/v1" };
+    expect(codes(check(candidate))).toContain("probe_path_repeats_base");
+  });
+
   test("a root probe has no base path segment to repeat", () => {
     expect(check(rooted("/"))).toEqual([]);
     expect(check(rooted("/?version=v1"))).toEqual([]);
