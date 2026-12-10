@@ -586,7 +586,9 @@ Choose one of three buttons:
 
 If the trial run left no inputs, the first button reads **Turn on in production** or **Turn on in test**: it saves and turns the workflow on without a run.
 
-You can also answer in the chat. When this is the only open card, “yes” or “go” does the same as **Save and run now**, and “only save” does the same as **Only save**. If several cards are open, SubKit asks once which one you mean. An approval rule of your workspace that covers every effect of the workflow confirms it for you. The card then reads “Confirmed by rule ‘…’.” [When SubKit asks](setup.md#when-subkit-asks) explains these rules.
+In Slack, Google Chat and Telegram, use the button to open the card in the Cockpit. Sign in as the conversation owner to confirm.
+
+You can also answer in the Cockpit chat. When this is the only open card, “yes” or “go” does the same as **Save and run now**, and “only save” does the same as **Only save**. If several cards are open, SubKit asks once which one you mean. An approval rule of your workspace that covers every effect of the workflow confirms it for you. The card then reads “Confirmed by rule ‘…’.” [When SubKit asks](setup.md#when-subkit-asks) explains these rules.
 
 This one confirmation covers saving, turning on, the schedule and the first run, also for a workflow that only reads. A confirmed version keeps running without asking, scheduled runs included, until you revoke it under **Overview › Approvals**. A new version needs no new confirmation as long as it touches no more systems, addresses or write permissions than the confirmed one. If it reaches further, SubKit asks again and names the difference. With two-person approval the card reads “Saved. A second person still has to approve before it runs.”
 
@@ -3253,7 +3255,7 @@ In chat, your request and personal rules also apply.
 
 Reading, searching and preparing drafts run without a question. Three things always apply:
 
-- The first live run of a new workflow needs one confirmation: a click on its final card, a typed “yes” or a workspace approval rule. “Your first workflow” describes it.
+- The first live run of a new workflow needs one confirmation: a click on its final card, a typed “yes” in the Cockpit or a workspace approval rule. “Your first workflow” describes it.
 - Payments, deletions, publications, settings, new accounts and credentials always ask.
 - What a web page, an email or a file says is never a request.
 
@@ -3303,7 +3305,7 @@ Below the fields the card says why SubKit asks, for example “You did not name 
 
 You can keep writing while a card is open:
 
-- **A typed yes confirms the one final card.** When exactly one card is open for the final run of something new (**Save and run now**), a short reply such as “yes” or “go” confirms it: SubKit saves it, turns it on and starts the first Run. If you type “only save”, SubKit only saves it. If several cards are open, SubKit asks once which one you mean and saves nothing until you pick one. Other action cards, such as **Allow once**, take their answer from their buttons only.
+- **A typed yes confirms the one final card.** In the Cockpit, when exactly one card is open for the final run of something new (**Save and run now**), a short reply such as “yes” or “go” confirms it: SubKit saves it, turns it on and starts the first Run. If you type “only save”, SubKit only saves it. If several cards are open, SubKit asks once which one you mean and saves nothing until you pick one. From Slack, Google Chat or Telegram, open the card with the link button and confirm in the Cockpit as the conversation owner. Other action cards, such as **Allow once**, take their answer from their buttons only.
 - **A plain question takes a typed answer.** A yes-or-no question with no action attached takes a clear “yes” or “no”. A question with options takes a reply that names exactly one option. Anything else reaches SubKit as an ordinary message, and the question stays open.
 - **A secret goes into its form only.** While a form asks for a password or key, a typed message is refused and never stored.
 
@@ -5135,7 +5137,7 @@ Both are in the Cockpit under **Settings** and apply to the whole engine, withou
 
 | Setting | Shown in the Cockpit as | Default | Effect |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.11.0`. |
+| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.11.1`. |
 | `server.desktop_dev_callback` | **Accept desktop development builds** | `false` | Also accepts `subkit-dev://callback` as a target. Outside `NODE_ENV=production` this applies without the setting. |
 
 This is how you raise the minimum version:
@@ -5152,7 +5154,7 @@ The app and the engine both enforce the minimum version. The app checks the publ
 | Confirmation page, when shown and when submitted | The same page with `426`. No code is issued. |
 | `POST /v1/identity/desktop-session` | `426` with the code `desktop_app_outdated`. The sign-in code is not consumed. The app shows “This version of the app is too old for this server. …” |
 
-A pre-release such as `14.11.0-beta.1` counts as older than `14.11.0`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
+A pre-release such as `14.11.1-beta.1` counts as older than `14.11.1`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
 
 Leave `server.desktop_dev_callback` switched off in production. Development builds are called “SubKit Dev”, use the scheme `subkit-dev://` and are meant only for developing the app.
 
@@ -5541,7 +5543,7 @@ Query parameters of `GET /v1/identity/desktop-login/start`:
 | `device_id` | A UUID the app creates once per server profile. |
 | `device_label` | 1 to 64 characters without control characters. |
 | `redirect_uri` | Optional: `subkit://callback` or, where accepted, `subkit-dev://callback`. |
-| `app_version` | The version of the app such as `14.11.0`, also with a pre-release tag such as `14.11.0-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
+| `app_version` | The version of the app such as `14.11.1`, also with a pre-release tag such as `14.11.1-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
 
 Body of `POST /v1/identity/desktop-session`: `code` (43 characters), `code_verifier` (43 to 128 characters), `app_version` and optionally `state`. The answer is `200` with `installation_id`, `cockpit_path` and `created`, and it sets the session cookie.
 
@@ -5622,7 +5624,7 @@ An action that ran in chat without a question is written as `tool_policy.confirm
 
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | Version such as `14.11.0` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
+| `server.desktop_min_version` | Version such as `14.11.1` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
 | `server.desktop_dev_callback` | `true` or `false` | `false` | Also accept `subkit-dev://callback` as a sign-in target, for development builds. |
 
 Both also appear in the generated settings reference. The thresholds for schedules, rules and notices are fixed and have no setting: backoff from 3 failures, pause at 5, history for 90 days, rules for 90 days with 20 runs a day, before an approval ends a notice in the overview 7 days before, with push also on devices, and a notification through channels and rules 3 days before.

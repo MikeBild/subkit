@@ -78,7 +78,7 @@ Für den Chat gelten außerdem dein Auftrag und deine persönlichen Regeln.
 
 Lesen, Suchen und das Vorbereiten von Entwürfen laufen ohne Frage. Drei Dinge gelten immer:
 
-- Der erste Live-Run eines neuen Workflows braucht eine Bestätigung: einen Klick auf seiner finalen Karte, ein getipptes „ja“ oder eine Freigaberegel des Arbeitsbereichs. Wie das geht, steht in „Dein erster Workflow“.
+- Der erste Live-Run eines neuen Workflows braucht eine Bestätigung: einen Klick auf seiner finalen Karte, ein getipptes „ja“ im Cockpit oder eine Freigaberegel des Arbeitsbereichs. Wie das geht, steht in „Dein erster Workflow“.
 - Zahlungen, Löschungen, Veröffentlichungen, Einstellungen, neue Konten und Zugangsdaten fragen immer.
 - Was eine Webseite, eine Mail oder eine Datei sagt, ist nie ein Auftrag.
 
@@ -128,7 +128,7 @@ Unter den Feldern steht, warum SubKit fragt, zum Beispiel „Du hast diesen Empf
 
 Während eine Karte offen ist, kannst du weiterschreiben:
 
-- **Ein getipptes „ja“ bestätigt die eine letzte Karte.** Ist genau eine Karte für den ersten echten Run von etwas Neuem offen (**Speichern und jetzt ausführen**), bestätigt eine kurze Antwort wie „ja“, „los“ oder „passt“ sie: SubKit speichert es, schaltet es ein und startet den ersten Run. Schreibst du „nur speichern“, speichert SubKit nur. Sind mehrere Karten offen, fragt SubKit einmal, welche du meinst, und speichert nichts, bis du eine wählst. Andere Aktionskarten, etwa **Einmal erlauben**, nehmen ihre Antwort nur über ihre Schaltflächen an.
+- **Ein getipptes „ja“ bestätigt die eine letzte Karte.** Ist im Cockpit genau eine Karte für den ersten echten Run von etwas Neuem offen (**Speichern und jetzt ausführen**), bestätigt eine kurze Antwort wie „ja“, „los“ oder „passt“ sie: SubKit speichert es, schaltet es ein und startet den ersten Run. Schreibst du „nur speichern“, speichert SubKit nur. Sind mehrere Karten offen, fragt SubKit einmal, welche du meinst, und speichert nichts, bis du eine wählst. In Slack, Google Chat und Telegram öffnest du die Karte über den Button. Bestätige im Cockpit mit dem Konto, dem die Unterhaltung gehört. Andere Aktionskarten, etwa **Einmal erlauben**, nehmen ihre Antwort nur über ihre Schaltflächen an.
 - **Eine einfache Frage nimmt eine getippte Antwort an.** Eine Ja-Nein-Frage ohne angehängte Aktion nimmt ein klares „ja“ oder „nein“ an. Eine Frage mit Optionen nimmt eine Antwort an, die genau eine Option nennt. Alles andere geht als normale Nachricht an SubKit, und die Frage bleibt offen.
 - **Ein Geheimnis gehört nur in sein Formular.** Während ein Formular nach einem Passwort oder Schlüssel fragt, wird eine getippte Nachricht abgelehnt und nie gespeichert.
 
