@@ -1725,6 +1725,27 @@
         "cockpit-docs-reset-recovers-empty-search"
       ]
     },
+    "launcher-cockpit-feedback-composer": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/exploratory/cockpit-feedback-composer/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "cases": [
+        "cockpit-feedback-browser-composer-omits-desktop-screenshot",
+        "cockpit-feedback-diagnostics-preview-does-not-toggle-consent",
+        "cockpit-feedback-fourth-file-does-not-replace-first-three",
+        "cockpit-feedback-kind-selection-keeps-draft-text",
+        "cockpit-feedback-removes-only-selected-attachment",
+        "cockpit-feedback-whitespace-does-not-enable-send"
+      ]
+    },
     "launcher-cockpit-feedback-preferences": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -10621,10 +10642,11 @@
         "path": "qa/exploratory/cockpit-feedback-composer/journey.mjs",
         "line": 159
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/http/reference/send-feedback.en.md:59-65 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:243,330-349. The browser composer exposes file attachments without offering native Desktop screenshot capture."
-      ]
+      ],
+      "suite": "launcher-cockpit-feedback-composer"
     },
     {
       "id": "cockpit-feedback-diagnostics-preview-does-not-toggle-consent",
@@ -10640,10 +10662,11 @@
         "path": "qa/exploratory/cockpit-feedback-composer/journey.mjs",
         "line": 147
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/http/reference/send-feedback.en.md:25-26,35-44 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:359-383. Viewing diagnostics while opt-out is selected does not opt the user back in."
-      ]
+      ],
+      "suite": "launcher-cockpit-feedback-composer"
     },
     {
       "id": "cockpit-feedback-form-follows-explicit-language",
@@ -10699,10 +10722,11 @@
         "path": "qa/exploratory/cockpit-feedback-composer/journey.mjs",
         "line": 133
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/http/reference/send-feedback.en.md:23-26 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:184-202. The three-file client limit leaves the first three files intact and reports the rejected fourth."
-      ]
+      ],
+      "suite": "launcher-cockpit-feedback-composer"
     },
     {
       "id": "cockpit-feedback-kind-selection-keeps-draft-text",
@@ -10718,10 +10742,11 @@
         "path": "qa/exploratory/cockpit-feedback-composer/journey.mjs",
         "line": 93
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/http/reference/send-feedback.en.md:20-27 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:257-286. Switching feedback type retains the typed message and changes the prompt."
-      ]
+      ],
+      "suite": "launcher-cockpit-feedback-composer"
     },
     {
       "id": "cockpit-feedback-removes-only-selected-attachment",
@@ -10737,10 +10762,11 @@
         "path": "qa/exploratory/cockpit-feedback-composer/journey.mjs",
         "line": 121
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/http/reference/send-feedback.en.md:24-27 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:309-329. Removing one file keeps the other selected file and the message."
-      ]
+      ],
+      "suite": "launcher-cockpit-feedback-composer"
     },
     {
       "id": "cockpit-feedback-whitespace-does-not-enable-send",
@@ -10756,10 +10782,11 @@
         "path": "qa/exploratory/cockpit-feedback-composer/journey.mjs",
         "line": 109
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/http/reference/send-feedback.en.md:22-27 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:429-439. Blank feedback cannot be sent, but a substantive message enables Send."
-      ]
+      ],
+      "suite": "launcher-cockpit-feedback-composer"
     },
     {
       "id": "cockpit-file-cancel-replacement-keeps-content-and-history",
