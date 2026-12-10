@@ -2068,6 +2068,195 @@
       "reason": "alignFromEnd begins with the same parsed(raw) and returns null when the address does not parse. So whenever target is null the second disjunct is true and the function returns false before target.searchParams is read.",
       "independent_review": "Independently reviewed by a separate reviewer agent on 2026-11-20 that was given only the mutant text and asked to disprove equivalence. It compared 14 addresses (including unparseable ones) across 7 part shapes and 3 query shapes with zero differences and no throws.",
       "status": "Survived"
+    },
+    {
+      "file": "apps/engine/src/connectors/core/sftp-auth.ts",
+      "source_sha256": "ecc76f8f1d4539a187b563b88c16636b392530c4558c75e128817a6017ae036a",
+      "location": {
+        "start": {
+          "line": 216,
+          "column": 32
+        },
+        "end": {
+          "line": 216,
+          "column": 34
+        }
+      },
+      "mutatorName": "StringLiteral",
+      "replacement": "\"Stryker was here!\"",
+      "original": "\"\"",
+      "status": "Survived",
+      "statusReason": "",
+      "reason": "EQ-SFTP-ED25519-JWK-D: This exact fallback is reachable only after privateKeyFormat accepted PKCS#8, createPrivateKey returned a private KeyObject, and asymmetricKeyType selected the Ed25519 branch. Exporting that private Ed25519 KeyObject as JWK yields an OKP private-key representation. RFC 8037 section 2 requires d and x for that representation; the runtime construction was separately checked by importing 32 generated Ed25519 PKCS#8 PEM private keys and exporting each as JWK, with non-empty d and x in every result. Thus the fallback is not selected on the program's actual construction path.",
+      "independent_review": "RFC 8037 section 2 requires d on a private OKP JWK. The Ed25519 branch exports the private KeyObject returned by createPrivateKey. Independent Bun verification reimported eight encrypted and eight unencrypted generated PKCS#8 keys; all sixteen private exports had a 32-byte d after decoding."
+    },
+    {
+      "file": "apps/engine/src/connectors/core/sftp-auth.ts",
+      "source_sha256": "ecc76f8f1d4539a187b563b88c16636b392530c4558c75e128817a6017ae036a",
+      "location": {
+        "start": {
+          "line": 217,
+          "column": 32
+        },
+        "end": {
+          "line": 217,
+          "column": 34
+        }
+      },
+      "mutatorName": "StringLiteral",
+      "replacement": "\"Stryker was here!\"",
+      "original": "\"\"",
+      "status": "Survived",
+      "statusReason": "",
+      "reason": "EQ-SFTP-ED25519-JWK-X: This exact fallback is reachable only after privateKeyFormat accepted PKCS#8, createPrivateKey returned a private KeyObject, and asymmetricKeyType selected the Ed25519 branch. Exporting that private Ed25519 KeyObject as JWK yields an OKP private-key representation. RFC 8037 section 2 requires d and x for that representation; the runtime construction was separately checked by importing 32 generated Ed25519 PKCS#8 PEM private keys and exporting each as JWK, with non-empty d and x in every result. Thus the fallback is not selected on the program's actual construction path.",
+      "independent_review": "RFC 8037 section 2 requires x on an OKP JWK. The Ed25519 branch exports the private KeyObject returned by createPrivateKey. Independent Bun verification reimported eight encrypted and eight unencrypted generated PKCS#8 keys; all sixteen private exports had a 32-byte x after decoding."
+    },
+    {
+      "file": "apps/engine/src/connectors/core/sftp-auth.ts",
+      "source_sha256": "ecc76f8f1d4539a187b563b88c16636b392530c4558c75e128817a6017ae036a",
+      "location": {
+        "start": {
+          "line": 187,
+          "column": 51
+        },
+        "end": {
+          "line": 187,
+          "column": 53
+        }
+      },
+      "mutatorName": "StringLiteral",
+      "replacement": "\"Stryker was here!\"",
+      "original": "\"\"",
+      "status": "Survived",
+      "statusReason": "",
+      "reason": "EQ-SFTP-EC-MISSING-CURVE-FALLBACK: The exact literal is used only as the nullish fallback for namedCurve in SSH_EC_CURVES.has. SSH_EC_CURVES is a private module-local Set constructed with exactly prime256v1, secp384r1 and secp521r1; it has no mutation site. If namedCurve is present, both programs use that unchanged value. If it is nullish, both the original empty string and the exact replacement are absent from that fixed Set, so has returns false in both programs. Therefore this exact replacement cannot change the branch result.",
+      "independent_review": "Review found exactly two references to the private SSH_EC_CURVES set, its initialization and this lookup. Both literal alternatives are absent from the set. This holds even when namedCurve is undefined."
+    },
+    {
+      "file": "apps/engine/src/connectors/core/sftp-auth.ts",
+      "source_sha256": "ecc76f8f1d4539a187b563b88c16636b392530c4558c75e128817a6017ae036a",
+      "location": {
+        "start": {
+          "line": 194,
+          "column": 79
+        },
+        "end": {
+          "line": 194,
+          "column": 81
+        }
+      },
+      "mutatorName": "StringLiteral",
+      "replacement": "\"Stryker was here!\"",
+      "original": "\"\"",
+      "status": "Survived",
+      "statusReason": "",
+      "reason": "EQ-SFTP-PASSPHRASE-FALLBACK: The exact fallback is evaluated only in the encrypted branch. When passphrase is null, the preceding encrypted && passphrase === null guard returns before the createPrivateKey expression. When passphrase is non-null, nullish coalescing selects passphrase and does not evaluate the fallback. For unencrypted input, the ternary selects pem and does not evaluate its encrypted branch. Therefore replacing this exact literal cannot affect any control-flow or value result.",
+      "independent_review": "Review on d24fbd8e1 traced both branches of openPkcs8: encrypted input with null passphrase has already returned, and the unencrypted path evaluates only pem. This review covers the literal fallback alone."
+    },
+    {
+      "file": "apps/engine/src/connectors/core/sftp.ts",
+      "source_sha256": "bea193b9e468d80b19d58e14398d75f0446d0bd261a348eceb91f4d3b32cf53c",
+      "location": {
+        "start": {
+          "line": 34,
+          "column": 30
+        },
+        "end": {
+          "line": 34,
+          "column": 32
+        }
+      },
+      "mutatorName": "StringLiteral",
+      "replacement": "\"Stryker was here!\"",
+      "original": "\"\"",
+      "status": "Survived",
+      "statusReason": "",
+      "reason": "EQ-SFTP-NULLISH-URL-FALLBACK: The exact fallback is reached only for null or undefined baseUrl. Both the original empty string and the exact replacement are relative references without a base and make URL throw. The enclosing catch maps every such URL-constructor failure to the same SftpRefusal with code sftp_address_invalid and the same fixed message. Non-nullish baseUrl values bypass the literal.",
+      "independent_review": "Review confirmed the one-argument URL constructor rejects both exact fallback strings for nullish input; the catch maps them to the same fixed refusal. Non-nullish addresses do not use this fallback."
+    },
+    {
+      "file": "apps/engine/src/connectors/core/contract.ts",
+      "source_sha256": "753e768cdc89cde77355ada84eea98e11732ccfc65a7361209935e1912dcf6d0",
+      "location": {
+        "end": {
+          "column": 45,
+          "line": 330
+        },
+        "start": {
+          "column": 43,
+          "line": 330
+        }
+      },
+      "mutatorName": "StringLiteral",
+      "replacement": "\"Stryker was here!\"",
+      "original": "\"\"",
+      "status": "Survived",
+      "statusReason": "",
+      "reason": "EQ-CONTRACT-SYNTHETIC-TEXT: Both fallback strings contain no email address and produce zero matches. For every non-nullish serialization the original text is used. A serialization exception propagates identically.",
+      "independent_review": "Independent review checked the exact regex and public fixture schema. Even for a missing serialization, neither replacement text can produce an issue."
+    },
+    {
+      "file": "apps/engine/src/connectors/core/contract.ts",
+      "source_sha256": "753e768cdc89cde77355ada84eea98e11732ccfc65a7361209935e1912dcf6d0",
+      "location": {
+        "end": {
+          "column": 33,
+          "line": 333
+        },
+        "start": {
+          "column": 31,
+          "line": 333
+        }
+      },
+      "mutatorName": "StringLiteral",
+      "replacement": "\"Stryker was here!\"",
+      "original": "\"\"",
+      "status": "Survived",
+      "statusReason": "",
+      "reason": "EQ-CONTRACT-EMAIL-CAPTURE: EMAIL_RE requires a nonempty domain capture for every match. Each value read here comes directly from matchAll for that regex, so the nullish fallback cannot run.",
+      "independent_review": "Independent source review traced the only producer to the required group following the at sign in EMAIL_RE. This finding applies only to its fallback literal."
+    },
+    {
+      "file": "apps/engine/src/connectors/core/contract.ts",
+      "source_sha256": "753e768cdc89cde77355ada84eea98e11732ccfc65a7361209935e1912dcf6d0",
+      "location": {
+        "end": {
+          "column": 20,
+          "line": 405
+        },
+        "start": {
+          "column": 7,
+          "line": 405
+        }
+      },
+      "mutatorName": "ConditionalExpression",
+      "replacement": "true",
+      "original": "base !== null",
+      "status": "Survived",
+      "statusReason": "",
+      "reason": "EQ-CONTRACT-ABSENT-BASE: A null contract base requires both a missing fixed base and an absent request base. baseUrlIssues always adds base_url_missing for that combination before this check. Issues are never removed, so the unchanged second operand is false.",
+      "independent_review": "Independent review verified that this exact mutation preserves the issues.length check and that an exchange fixture containing an explicit null request base cannot pass schema validation."
+    },
+    {
+      "file": "apps/engine/src/connectors/core/contract.ts",
+      "source_sha256": "753e768cdc89cde77355ada84eea98e11732ccfc65a7361209935e1912dcf6d0",
+      "location": {
+        "end": {
+          "column": 20,
+          "line": 500
+        },
+        "start": {
+          "column": 7,
+          "line": 500
+        }
+      },
+      "mutatorName": "ConditionalExpression",
+      "replacement": "false",
+      "original": "body === null",
+      "status": "Survived",
+      "statusReason": "",
+      "reason": "EQ-CONTRACT-PARSE-NULL: Strings already follow the parsing path. For null, the native JSON parser coerces the argument to the text null and returns the same null as the early return.",
+      "independent_review": "Independent review verified the string-or-null input type, native JSON.parse call, and identical return value for null. No other branch replacement or catch behavior is covered."
     }
   ]
 }
