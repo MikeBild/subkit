@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import ts from "typescript";
 import { keyProvenance } from "./calm-key-provenance.test-support";
+import { settingsCaller, settingsRuntimeRender } from "./calm-settings-runtime.test-support";
 import { interpolate } from "./i18n";
 
 const sourceRoot = resolve(import.meta.dir, "..");
@@ -41,6 +42,7 @@ function sourceSubstitutionUses(
   source: ts.SourceFile,
   checker: ts.TypeChecker,
   literalKeys: (node: ts.Node) => string[],
+  executedSites?: ReadonlySet<number>,
 ) {
   const callerPath = source.fileName;
   const supplied = new Map<string, Record<string, string>[]>();
@@ -133,6 +135,7 @@ function sourceSubstitutionUses(
   const visit = (node: ts.Node) => {
     if (
       ts.isCallExpression(node) &&
+      !executedSites?.has(node.getStart()) &&
       (binding(node.expression) === "translator" ||
         (ts.isIdentifier(node.expression) && node.expression.text === "t"))
     )
@@ -158,13 +161,17 @@ export function productionSubstitutionUses(
   const program = analysisProgram(inputs);
   const checker = program.getTypeChecker();
   const literalKeys = keyProvenance(program);
+  const settings = settingsRuntimeRender(inputs.get(resolve(import.meta.dir, settingsCaller))!);
   for (const path of inputs.keys())
     for (const [key, uses] of sourceSubstitutionUses(
       program.getSourceFile(path)!,
       checker,
       literalKeys,
+      path === resolve(import.meta.dir, settingsCaller) ? settings.sites : undefined,
     ))
       supplied.set(key, [...(supplied.get(key) ?? []), ...uses]);
+  for (const [key, uses] of settings.uses)
+    supplied.set(key, [...(supplied.get(key) ?? []), ...uses]);
   return supplied;
 }
 const supplied = productionSubstitutionUses();
