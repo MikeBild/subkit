@@ -48,7 +48,23 @@ async function screenshot(page, name) {
 async function signIn(context, key, beforeLogin) {
   const page = await context.newPage();
   async function submit(showBeforeLogin) {
-    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    async function openChooser() {
+      const response = await page.goto(base + '/v1/identity/login/start?redirect_to=/cockpit', {
+        waitUntil: 'domcontentloaded',
+      });
+      recordEvidence(response?.status() ?? null, 'chooserHttpStatus');
+      return response;
+    }
+    let chooser = await openChooser();
+    if (chooser?.status() === 429) {
+      const seconds = Number(chooser.headers()['retry-after']);
+      if (Number.isInteger(seconds) && seconds > 0 && seconds <= 120) {
+        recordEvidence(seconds, 'chooserRetryAfterSeconds');
+        await delay(seconds * 1000);
+        chooser = await openChooser();
+      }
+    }
+    nativeAssert.equal(chooser?.status(), 200, 'the browser sign-in chooser loads');
     const signIn = page.getByTestId('auth-provider-api-key');
     await signIn.waitFor();
     if (showBeforeLogin && beforeLogin) await beforeLogin(page);

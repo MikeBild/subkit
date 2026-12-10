@@ -99,10 +99,10 @@ export function recordComparison(operator, expected, actual, passed) {
   }
   persist(result);
 }
-export function recordEvidence(data) {
+export function recordEvidence(data, observation) {
   if (!active?.stepId) return;
   const result = load(active.caseId);
-  stepFor(result, active.stepId).evidence.push({ observed_at: now(), value: safe(data) });
+  stepFor(result, active.stepId).evidence.push({ observed_at: now(), observation, value: safe(data) });
   persist(result);
 }
 export function finishCase(caseId, status, diagnostic) {
