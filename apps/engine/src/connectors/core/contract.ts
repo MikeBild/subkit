@@ -204,6 +204,13 @@ function basicValue(): string {
   return `Basic ${Buffer.from(raw, "utf8").toString("base64")}`;
 }
 
+function contractHeaderName(
+  template: ConnectorTemplate,
+  declared: ContractAuthHeader | null,
+): string {
+  return declaredAuthParam(template) ?? declared?.name ?? DEFAULT_HEADER_NAME;
+}
+
 export function expectedAuthHeader(
   template: ConnectorTemplate,
   declared: ContractAuthHeader | null,
@@ -223,7 +230,7 @@ export function expectedAuthHeader(
       return { name: "Authorization", value: basicValue(), match: "exact" };
     case "header":
       return {
-        name: declaredAuthParam(template) ?? declared?.name ?? DEFAULT_HEADER_NAME,
+        name: contractHeaderName(template, declared),
         value: CONTRACT_SECRETS.token,
         match: "exact",
       };
@@ -263,8 +270,7 @@ export function contractCredential(
         password: CONTRACT_SECRETS.password,
       };
     case "header": {
-      const name =
-        expectedAuthHeader(template, fixture.expect.auth_header)?.name ?? DEFAULT_HEADER_NAME;
+      const name = contractHeaderName(template, fixture.expect.auth_header);
       return { mode: "header", headers: { [name]: CONTRACT_SECRETS.token } };
     }
     case "query":
@@ -283,8 +289,7 @@ export function contractCredential(
   }
 }
 
-function contractSecretValues(credential: DecryptedCredential | null): string[] {
-  if (!credential) return [];
+function contractSecretValues(credential: DecryptedCredential): string[] {
   switch (credential.mode) {
     case "bearer":
       return [credential.token];
@@ -310,8 +315,8 @@ function canonical(value: unknown): string {
   if (value && typeof value === "object") {
     const entries = Object.entries(value as Record<string, unknown>)
       .filter(([, entry]) => entry !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([key, entry]) => `${JSON.stringify(key)}:${canonical(entry)}`);
+      .map(([key, entry]) => `${JSON.stringify(key)}:${canonical(entry)}`)
+      .sort();
     return `{${entries.join(",")}}`;
   }
   return JSON.stringify(value ?? null);
@@ -348,23 +353,21 @@ function onConnectorHost(template: ConnectorTemplate, fixture: ExchangeContract)
 }
 
 function pathSegments(path: string): string[] {
-  return (
-    path
-      .split("?")[0]
-      ?.split("/")
-      .filter((segment) => segment !== "") ?? []
-  );
+  const [pathname = ""] = path.split("?");
+  return pathname.split("/").filter((segment) => segment !== "");
 }
 
 function probeIssues(template: ConnectorTemplate): ContractIssue[] {
-  const first = pathSegments(template.probe_endpoint?.path ?? "")[0];
-  if (!template.base_url || first === undefined) return [];
+  const probe = template.probe_endpoint;
+  if (!template.base_url || !probe) return [];
+  const first = pathSegments(probe.path)[0];
+  if (first === undefined) return [];
   const basePath = template.base_url.replace(/^[a-z]+:\/\/[^/]+/i, "");
   return pathSegments(basePath).includes(first)
     ? [
         issue(
           "probe_path_repeats_base",
-          `probe_endpoint.path ${template.probe_endpoint?.path} repeats "${first}" from the base_url ${template.base_url}`,
+          `probe_endpoint.path ${probe.path} repeats "${first}" from the base_url ${template.base_url}`,
         ),
       ]
     : [];
@@ -533,12 +536,13 @@ export function checkContractExchange(
     Object.entries(sent.headers).map(([name, value]) => [name.toLowerCase(), value]),
   );
   const auth = fixture.expect.auth_header;
-  const authName = auth?.name.toLowerCase() ?? null;
-  if (auth === null || authName === null) {
+  let authName: string | null = null;
+  if (auth === null) {
     if (headers.authorization !== undefined) {
       issues.push(issue("auth_misplaced", "an Authorization header was sent but none is expected"));
     }
   } else {
+    authName = auth.name.toLowerCase();
     const value = headers[authName];
     const placed =
       value !== undefined &&
@@ -549,16 +553,18 @@ export function checkContractExchange(
       );
     }
   }
-  for (const secret of contractSecretValues(credential)) {
-    if (credential?.mode !== "query" && sent.url.includes(secret)) {
-      issues.push(issue("secret_leak", "the credential appears in the request URL"));
-    }
-    if (sent.body?.includes(secret)) {
-      issues.push(issue("secret_leak", "the credential appears in the request body"));
-    }
-    for (const [name, value] of Object.entries(headers)) {
-      if (name !== authName && value.includes(secret)) {
-        issues.push(issue("secret_leak", `the credential appears in the ${name} header`));
+  if (credential) {
+    for (const secret of contractSecretValues(credential)) {
+      if (credential.mode !== "query" && sent.url.includes(secret)) {
+        issues.push(issue("secret_leak", "the credential appears in the request URL"));
+      }
+      if (sent.body?.includes(secret)) {
+        issues.push(issue("secret_leak", "the credential appears in the request body"));
+      }
+      for (const [name, value] of Object.entries(headers)) {
+        if (name !== authName && value.includes(secret)) {
+          issues.push(issue("secret_leak", `the credential appears in the ${name} header`));
+        }
       }
     }
   }
