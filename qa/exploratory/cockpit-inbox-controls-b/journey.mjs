@@ -125,15 +125,32 @@ try {
   });
   await goal('cockpit-inbox-clearing-bulk-selection-keeps-items',doc+':465-492; apps/cockpit/src/features/knowledge/ui/inbox-bulk-bar.tsx:22-31','Clear two bulk selections without changing either persisted entry',async r=>{
     await home();const before=await Promise.all([saved(a),saved(b)]);
-    await selectEntry(a.title).click();await selectEntry(b.title).click();
     const toolbar=inbox.getByRole('toolbar',{name:'Selection'});
+    const checkboxState=locator=>locator.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-checked')));
+    r.actual={};
+    const selectAndRecord=async(entry,step)=>{
+      await selectEntry(entry.title).click();
+      try {
+        await inbox.getByRole('checkbox',{name:'Select '+entry.title,exact:true,checked:true}).waitFor();
+      } finally {
+        r.actual[step]={
+          first:await checkboxState(selectEntry(a.title)),
+          second:await checkboxState(selectEntry(b.title)),
+          checked:await inbox.getByRole('checkbox',{checked:true}).count(),
+          toolbar:await toolbar.isVisible()
+        };
+      }
+    };
+    await selectAndRecord(a,'firstClick');
+    assert.deepEqual(r.actual.firstClick.second,['false']);
+    await selectAndRecord(b,'secondClick');
+    assert.deepEqual(r.actual.secondClick.first,['true']);
+    assert.equal(r.actual.secondClick.checked,2);
     const selected=await toolbar.getByText('2 selected',{exact:true}).innerText();
-    assert.equal(await selectEntry(a.title).isChecked(),true);
-    assert.equal(await selectEntry(b.title).isChecked(),true);
     await toolbar.getByRole('button',{name:'Clear selection',exact:true}).click();
     await toolbar.waitFor({state:'hidden'});
     const after=await Promise.all([saved(a),saved(b)]);
-    r.actual={selected,checked:await inbox.getByRole('checkbox',{checked:true}).count(),versions:after.map(x=>x.version),states:after.map(x=>x.state)};await shot('selection-cleared');
+    r.actual={...r.actual,selected,checked:await inbox.getByRole('checkbox',{checked:true}).count(),versions:after.map(x=>x.version),states:after.map(x=>x.state)};await shot('selection-cleared');
     assert.equal(selected,'2 selected');
     assert.equal(r.actual.checked,0);
     assert.deepEqual(after.map(x=>[x.id,x.version,x.state]),before.map(x=>[x.id,x.version,x.state]));
