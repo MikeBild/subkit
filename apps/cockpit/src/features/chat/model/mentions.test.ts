@@ -281,7 +281,7 @@ describe("Enter while the mention search is still running", () => {
       kind: "wait",
     });
     expect(
-      mentionEnter({ loading: true, candidates: [notizJa], highlighted: `workflow:${notizJa.id}` }),
+      mentionEnter({ loading: true, candidates: [notizJa], highlighted: "workflow:" + notizJa.id }),
     ).toEqual({ kind: "wait" });
   });
 

@@ -25,23 +25,28 @@ export function createInvalidationBatcher(
   const pending = new Map<string, QueryKey>();
   const dirty = new Set<Query>();
   let quietTimer: ReturnType<typeof setTimeout> | null = null;
-  let maxTimer: ReturnType<typeof setTimeout> | null = null;
+  const maxTimers = new Map<string, ReturnType<typeof setTimeout>>();
   let unsubscribe: (() => void) | null = null;
 
   const clearTimers = () => {
     if (quietTimer !== null) clearTimeout(quietTimer);
-    if (maxTimer !== null) clearTimeout(maxTimer);
+    for (const timer of maxTimers.values()) clearTimeout(timer);
     quietTimer = null;
-    maxTimer = null;
+    maxTimers.clear();
   };
 
   const settleDirty = () => {
     for (const query of [...dirty]) {
       if (query.state.fetchStatus === "fetching") continue;
       dirty.delete(query);
-      if (maxTimer !== null) {
-        clearTimeout(maxTimer);
-        maxTimer = setTimeout(flush, maxWaitMs);
+      for (const [id, key] of pending) {
+        if (!client.getQueryCache().findAll({ queryKey: key }).includes(query)) continue;
+        const timer = maxTimers.get(id);
+        if (timer !== undefined) clearTimeout(timer);
+        maxTimers.set(
+          id,
+          setTimeout(() => flushKey(id), maxWaitMs),
+        );
       }
       void client.invalidateQueries(
         { queryKey: query.queryKey, exact: true },
@@ -71,6 +76,14 @@ export function createInvalidationBatcher(
     return client.invalidateQueries(key ? { queryKey: key } : undefined, { cancelRefetch: false });
   };
 
+  const flushKey = (id: string) => {
+    const key = pending.get(id);
+    pending.delete(id);
+    maxTimers.delete(id);
+    if (pending.size === 0) clearTimers();
+    if (key) void refresh(key);
+  };
+
   const flush = () => {
     clearTimers();
     const keys = [...pending.values()];
@@ -81,14 +94,25 @@ export function createInvalidationBatcher(
   return {
     schedule(keys) {
       if (keys.length === 0) return;
-      for (const key of keys) pending.set(keyId(key), key);
+      for (const key of keys) {
+        const id = keyId(key);
+        pending.set(id, key);
+        if (!maxTimers.has(id))
+          maxTimers.set(
+            id,
+            setTimeout(() => flushKey(id), maxWaitMs),
+          );
+      }
       if (quietTimer !== null) clearTimeout(quietTimer);
       quietTimer = setTimeout(flush, quietMs);
-      if (maxTimer === null) maxTimer = setTimeout(flush, maxWaitMs);
     },
     async now(keys) {
       for (const key of keys) {
-        pending.delete(keyId(key));
+        const id = keyId(key);
+        pending.delete(id);
+        const timer = maxTimers.get(id);
+        if (timer !== undefined) clearTimeout(timer);
+        maxTimers.delete(id);
         for (const query of client.getQueryCache().findAll({ queryKey: key })) dirty.delete(query);
       }
       if (pending.size === 0) clearTimers();
