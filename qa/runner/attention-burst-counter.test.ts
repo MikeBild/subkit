@@ -47,3 +47,46 @@ test("bug #1353: a total-attention rail count remains a failure", () => {
   const [, expected, actual] = rows(value).find(([id]: [string]) => id.startsWith("AC-4 R-1"));
   expect(actual).not.toEqual(expected);
 });
+
+const { renderedOverviewCount, overviewRows, inboxPath } = await import(
+  new URL(
+    "../exploratory/workspace-admin-sees-one-overview-refresh-per-event-burst/inbox.mjs",
+    import.meta.url,
+  ).href
+);
+const { JSDOM } = await import("jsdom");
+const { runInNewContext } = await import("node:vm");
+
+for (const count of [0, 3]) {
+  test(`burst reader reads the visible Inbox rail at ${count} and every attention row`, async () => {
+    const dom =
+      new JSDOM(`<nav data-testid="nav-intake">Inbox${count ? `<span data-testid="nav-intake-count">${count}</span>` : ""}</nav>
+      <main data-testid="inbox-page"><div data-slot="collection"><ul>
+      <li id="search-attention:connector:c"><span title="Connector">Connector</span></li>
+      <li id="search-attention:intake:i"><span title="Collected">Collected</span></li>
+      </ul></div></main>`);
+    Object.defineProperty(dom.window.HTMLElement.prototype, "checkVisibility", {
+      value() {
+        return true;
+      },
+    });
+    Object.defineProperty(dom.window.HTMLElement.prototype, "innerText", {
+      get() {
+        return this.textContent;
+      },
+    });
+    const evaluate = (fn: () => unknown) =>
+      runInNewContext(`(${fn.toString()})()`, { document: dom.window.document });
+    expect(evaluate(renderedOverviewCount)).toBe(count);
+    expect(await overviewRows({ evaluate })).toEqual([
+      { name: "Connector" },
+      { name: "Collected" },
+    ]);
+    dom.window.close();
+  });
+}
+
+test("burst reader opens Inbox within the signed-in instance", () => {
+  expect(inboxPath("/cockpit/i/local/chat")).toBe("/cockpit/i/local/intake");
+  expect(inboxPath("/cockpit/chat")).toBe("/cockpit/intake");
+});
