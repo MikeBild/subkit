@@ -90,15 +90,24 @@ try {
     await id('kn-sources-review').click();
     await id('kn-sources-review-dialog').waitFor();
   };
+  let watchedSourceId;
+  const attentionReads=[];
   const monitor=res=>{
     const pathname=new URL(res.url()).pathname;
+    if(watchedSourceId&&pathname===prefix+'/api/v1/attention'){
+      const sourceId=watchedSourceId;
+      attentionReads.push(res.json().then(data=>({
+        status:res.status(),
+        hasSource:data.items?.some(item=>item.subject?.id===sourceId&&item.reason==='knowledge_review_due') ?? false
+      }),()=>({status:res.status(),unreadable:true})));
+    }
     if(pathname.includes('/api/v1/knowledge-sources')||pathname.endsWith('/api/v1/attention'))void browserResponse(res);
   };
   page.on('response',monitor);
   const original='## Raw formatting\n\nSynthetic *italic* and **bold** for 東京 and Zürich.';
   const raw=await seed('raw-source-fixture','Raw source fixture',original);
   const cancelled=await seed('review-cancel-fixture','Review cancellation fixture','A separate review control.');
-  const due=await seed('review-overview-fixture','Overview due source','A synthetic document for review.');
+  const due=await seed('review-inbox-fixture','Inbox due source','A synthetic document for review.');
   const bundle=(await ok(route+'/bundle','POST',{name:'Navigation bundle fixture',slug:'navigation-bundle-fixture',files:[
     {path:'/north.md',content:'# North depot\n\nInspect the north warehouse doors.'},
     {path:'/south.md',content:'# South depot\n\nInspect the south delivery lamps.'},
@@ -164,18 +173,51 @@ try {
     assert.deepEqual(row.actual,{before:'2028-01-13',reopened:'2028-01-13',persisted:initial});
   });
   await goal('cockpit-source-due-review-links-overview-to-exact-source',doc+':56-64',
-    'A saved overdue review appears on Overview and the Review action opens the corresponding source.',async row=>{
+    'A saved overdue review appears in the Inbox and the Review action opens the corresponding source.',async row=>{
+    watchedSourceId=due.id;
     await open(due);await review();
     await id('kn-sources-review-dialog').locator('input[type=date]').fill('2026-10-15');
     const pending=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith(route+'/'+due.id)&&r.request().method()==='PATCH');
     await id('kn-sources-review-save').click();const response=await pending;
     await id('kn-sources-review-dialog').waitFor({state:'hidden'});
-    await page.goto(shell('/'));
+    await page.getByTestId('nav-intake').click();
+    const inbox=page.getByTestId('inbox-page');
+    await inbox.waitFor();
     const attention=await ok('/v1/attention','GET',undefined,peer);
     const expectedItem=attention.items.find(x=>x.subject?.id===due.id&&x.reason==='knowledge_review_due');
     assert.ok(expectedItem,'Independent HTTP must name the due source');
-    const action=page.locator('[data-attention-id="'+expectedItem.id+'"] [data-attention-verb="review"]');
-    await action.waitFor();const href=expectedItem.actions.find(a=>a.verb==='review').href;await shot('due-review-overview');
+    const sourceRow=inbox.getByRole('listitem').filter({has:page.getByRole('button',{name:due.name,exact:true})});
+    const action=sourceRow.getByRole('button',{name:'Review',exact:true});
+    const href=expectedItem.actions.find(a=>a.verb==='review').href;
+    try {
+      await action.waitFor();
+    } catch (error) {
+      const sessionAttention=await ok(prefix+'/api/v1/attention','GET',undefined,session);
+      const sessionItem=sessionAttention.items.find(item=>item.reason==='knowledge_review_due');
+      row.actual={
+        savedStatus:response.status(),readerFoundSource:true,
+        sessionFoundSource:sessionItem?.subject?.id===due.id,
+        sessionDueCount:sessionItem?.counts?.knowledge_reviews ?? 0,
+        sessionHasReview:sessionItem?.actions.some(a=>a.verb==='review'&&a.href===href) ?? false,
+        visibleRows:await inbox.getByRole('listitem').count(),
+        sourceButtons:await inbox.getByRole('button',{name:due.name,exact:true}).count(),
+        reviewButtons:await inbox.getByRole('button',{name:'Review',exact:true}).count(),
+        matchingRows:await sourceRow.count(),
+        browserReads:await Promise.all(attentionReads)
+      };
+      const received=attentionReads.length;
+      try {
+        await page.reload();
+        await inbox.waitFor();
+        await action.waitFor();
+        row.actual.afterReload={reviewVisible:true};
+      } catch {
+        row.actual.afterReload={reviewVisible:await action.isVisible(),inboxVisible:await inbox.isVisible()};
+      }
+      row.actual.afterReload.browserReads=await Promise.all(attentionReads.slice(received));
+      throw error;
+    }
+    await shot('due-review-inbox');
     await action.click();await heading(due.name).waitFor();
     const persisted=(await detail(due.id)).review_due_at;
     row.actual={http:response.status(),href,page:new URL(page.url()).pathname,persisted};

@@ -4,9 +4,9 @@
     "goal": "Orient in Cockpit in English on desktop and German on mobile",
     "permissions": "Bootstrap-issued user browser session",
     "starting_state": "Synthetic workspace and fresh browser contexts",
-    "steps": ["Open Cockpit", "Select language and sign in", "Skip optional setup and open Overview"],
-    "positive": "Overview has the expected translated navigation and heading",
-    "negative": "Overview has no horizontal document overflow",
+    "steps": ["Open Cockpit", "Select language and sign in", "Skip optional setup and open Inbox"],
+    "positive": "Inbox has the expected translated navigation and heading",
+    "negative": "Inbox has no horizontal document overflow",
     "evidence": "Language and viewport facts, pre-login and authenticated screenshots"
   },
   "draft-author": {

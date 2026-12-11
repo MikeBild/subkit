@@ -119,19 +119,24 @@ try {
 
   await goal('http-execution-stats-local-day-shifts-bucket-not-count',
     'packages/cli-core/src/engine-api/openapi.json:52665-52691,52710-52725',
-    'Changing UTC to Asia/Kathmandu shifts the calendar-day bucket for one known run to the correct instant without changing the count.', async row => {
+    'Each timezone labels the bucket with its local calendar day. Crossing midnight changes the day label and preserves the execution count.', async row => {
       const sample=receipts.find(x=>x.workflow_id===bravo.id);
       const params={from,to,bucket:'day',workflow_id:bravo.id};
       const utc=await ok(reportPath({...params,tz:'UTC'}),author);
       const nepal=await ok(reportPath({...params,tz:'Asia/Kathmandu'}),author);
       const check = data => ({tz:data.tz,count:data.totals.executions.count,
         buckets:data.groups.flatMap(g=>g.buckets.map(b=>[b.ts,b.executions]))});
-      const offset=(5*60+45)*60000, day=86400000, started=Date.parse(sample.started_at);
-      const start = delta => new Date(Math.floor((started+delta)/day)*day-delta).toISOString();
-      row.actual={sample,utc:check(utc),nepal:check(nepal)};
-      assert.notEqual(start(0),start(offset));
-      assert.deepEqual(row.actual.utc,{tz:'UTC',count:1,buckets:[[start(0),1]]});
-      assert.deepEqual(row.actual.nepal,{tz:'Asia/Kathmandu',count:1,buckets:[[start(offset),1]]});
+      const started=new Date(sample.started_at);
+      const boundaryZone=started.getUTCHours()<12?'Etc/GMT+12':'Pacific/Kiritimati';
+      const boundary=await ok(reportPath({...params,tz:boundaryZone}),author);
+      const expectedDay=tz=>new Intl.DateTimeFormat('sv-SE',{
+        timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',
+      }).format(started)+'T00:00:00.000Z';
+      assert.notEqual(expectedDay('UTC'),expectedDay(boundaryZone));
+      row.actual={sample,utc:check(utc),nepal:check(nepal),boundary:check(boundary)};
+      for (const [tz,actual] of [['UTC',row.actual.utc],['Asia/Kathmandu',row.actual.nepal],[boundaryZone,row.actual.boundary]]) {
+        assert.deepEqual(actual,{tz,count:1,buckets:[[expectedDay(tz),1]]});
+      }
     });
 } catch(error) { report.setup_error=String(error.message).slice(0,500); }
 finally {

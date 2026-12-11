@@ -227,6 +227,12 @@ jobs:
           retry sudo apt-get install -y -qq python3-pexpect jq >/dev/null
           echo "QA_CHROMIUM_EXECUTABLE=$(node -e "console.log(require('./qa/node_modules/playwright').chromium.executablePath())")" >> "$GITHUB_ENV"
           echo "QA_PLAYWRIGHT_MODULE=$PWD/qa/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Install branding image fixture tools
+        if: ${{ contains(matrix.suites, 'launcher-cockpit-branding-') }}
+        run: |
+          sudo apt-get -o Acquire::Retries=3 install -y -qq python3-pil
+          /usr/bin/python3 -c 'from PIL import features; assert features.check("webp_anim")'
+          echo "QA_IMAGE_PYTHON=/usr/bin/python3" >> "$GITHUB_ENV"
       - name: Install Playwright Test for the chat-first journeys
         if: ${{ contains(matrix.suites, 'chat-first') }}
         timeout-minutes: 10
@@ -358,6 +364,7 @@ jobs:
         env:
           TARGET: ${{ needs.prepare.outputs.target }}
           TRIGGER: ${{ needs.prepare.outputs.trigger }}
+          RETEST: ${{ needs.prepare.outputs.retest }}
           DESKTOP_TARGET: ${{ needs.prepare.outputs.desktop_target }}
           LINUX_PLANNED: ${{ fromJSON(needs.prepare.outputs.linux).include[0] != null }}
           LINUX_RESULT: ${{ needs.linux.result }}
@@ -379,6 +386,14 @@ jobs:
           reports=()
           if [[ -d "$REPORT_DIR/reports" ]]; then
             while IFS= read -r report; do reports+=("$report"); done < <(find "$REPORT_DIR/reports" -name reports.json)
+          fi
+          if [[ -n "$RETEST" ]]; then
+            journey=${RETEST#*:}
+            if (( ${#reports[@]} == 0 )) || ! jq -es --arg id "$journey" 'any(.[][] | .cases[]?; .id == $id)' "${reports[@]}" >/dev/null; then
+              echo "::error title=journeys-retest-missing::No shard reported the requested journey $journey ($RETEST)"
+              echo "No shard reported the requested journey $journey ($RETEST)." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
           fi
           if (( ${#reports[@]} == 0 )); then
             if [[ -n "$missing" ]]; then exit 1; fi

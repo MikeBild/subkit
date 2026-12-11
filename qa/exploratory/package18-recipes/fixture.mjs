@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { events, filingPath, freshFiling, group } from './round-four.mjs';
 import { providerResponse, roundThree } from './round-three.mjs';
@@ -8,7 +9,7 @@ const dns = {
   'qa-zone-munich': [{ id: 'record-de-1', type: 'TXT', name: 'xn--mnchen-3ya.example.test', content: 'Grüße 東京 + &?' }],
   'qa-zone-tokyo': [{ id: 'record-jp-1', type: 'TXT', name: 'tokyo.example.test', content: '東京' }],
 };
-createServer(async (request, response) => {
+const server = createServer(async (request, response) => {
   const url = new URL(request.url, 'http://fixture.invalid');
   const reply = (status, body) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
   if (url.pathname === '/state') return reply(200, { calls });
@@ -85,4 +86,9 @@ createServer(async (request, response) => {
   if (entry.status !== 200) return reply(entry.status, { success: false, errors: [{ code: entry.status === 403 ? 9109 : 7003 }] });
   return reply(200, { result: dns[zone], success: true, errors: [], messages: [],
     result_info: { count: 1, total_count: 1, total_pages: 1, page: 1, per_page: 100 } });
-}).listen(Number(process.env.QA_FIXTURE_PORT ?? 8081), process.env.QA_FIXTURE_HOST ?? '0.0.0.0');
+});
+server.listen(Number(process.env.QA_FIXTURE_PORT ?? 8081), process.env.QA_FIXTURE_HOST ?? '0.0.0.0', () => {
+  if (process.env.QA_FIXTURE_PORT_FILE) {
+    writeFileSync(process.env.QA_FIXTURE_PORT_FILE, String(server.address().port) + '\n', { mode: 0o600 });
+  }
+});

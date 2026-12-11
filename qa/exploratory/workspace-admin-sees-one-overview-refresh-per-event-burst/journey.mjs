@@ -11,7 +11,7 @@
 // network stream at /v1/cockpit/events/stream (the burst was real), the Engine access log (count of the
 // session's /v1/attention requests) and a readback with a second administrator's key.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createConnector, engineClient, openOverviewNavigation, overviewPage, renderedOverviewCount, engineLogLines, overviewLoaded, overviewRows, runApprovedRequest,
+import { createConnector, engineClient, openAttentionSurface, openOverviewNavigation, overviewPage, renderedOverviewCount, engineLogLines, runApprovedRequest,
   workspaceAdmin } from '../../lib/attention-journey.mjs';
 import { EXPECTATION, FLIPPED, liveDecision } from './decide.mjs';
 import { attentionRequests, watchOverviewNetwork } from './timeline.mjs';
@@ -73,27 +73,37 @@ try {
   const snooze = await http('/v1/attention/snooze', { method: 'POST', key: admin.key,
     body: { attention_key: attentionKey, until: new Date(Date.now() + 3600000).toISOString() } });
   check('F-19 snooze initial entry', 200, snooze.status);
-  const beforeCount = initial.result.items.length - 1;
+  const intakeCount = items => items.filter(item => item.reason === 'intake_collected')
+    .reduce((count, item) => count + Math.max(1, item.counts.intake ?? 1), 0);
   const { context, page } = await overviewPage({ browser, base, admin, recordStream: true });
   const { events, fetches, statuses, errors } = await watchOverviewNetwork(await context.newCDPSession(page));
   await page.goto(base + admin.cockpit);
   const skip = page.getByTestId('setup-skip');
   if (await skip.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) await skip.click();
-  for (let attempt = 0; attempt < 20 && !(await overviewLoaded(page)); attempt++) await pause(500);
-  check('F-20 overview loaded', true, await overviewLoaded(page));
+  const { surface, readRows, isLoaded } = await openAttentionSurface(page);
+  report.attention_surface = surface;
+  const beforeCount = surface === 'inbox' ? intakeCount(initial.result.items) : initial.result.items.length - 1;
+  for (let attempt = 0; attempt < 20 && !(await isLoaded()); attempt++) await pause(500);
+  check('F-20 overview loaded', true, await isLoaded());
 
   for (let i = 0; i < 40 && !events.some(e => e.event === 'hello'); i++) await pause(100);
   check('F-21 Cockpit received the event stream hello', true, events.some(e => e.event === 'hello'));
-  const restoreNav = await openOverviewNavigation(page);
-  await page.evaluate(renderedOverviewCount, true);
+  const restoreNav = await openOverviewNavigation(page, surface);
+  await page.evaluate(renderedOverviewCount, { sample: true, surface });
   await pause(3000);
 
   const patch = (id, n) => http('/v1/connectors/' + id, { method: 'PATCH', key: admin.key, body: { base_url: `${env.QA_VENDOR}/v${n}` } });
   const burst = { start: Date.now() };
-  const [restored, ...burstAnswers] = await Promise.all([
+  // The Inbox rail counts intake clips. The restored connector exercises the row update.
+  const clipRequest = surface === 'inbox' ? {
+    title: 'Burst capture', body: 'Synthetic attention sample', captured_at: now(), client_request_id: crypto.randomUUID(),
+  } : null;
+  const [restored, captured, ...burstAnswers] = await Promise.all([
     http('/v1/attention/unsnooze', { method: 'POST', key: admin.key, body: { attention_key: attentionKey } }),
+    clipRequest ? http('/v1/intake/items', { method: 'POST', key: admin.key, body: clipRequest }) : null,
     ...connectors.map((id, i) => patch(id, i)),
   ]);
+  if (captured) check('F-22 create one counted intake clip during the burst', 201, captured.status);
   check('F-22 restore entry during burst', 200, restored.status);
   report.burst_sent_ms = Date.now() - burst.start;
   check('F-22 burst: every PATCH /v1/connectors/{id} answered 200', true, burstAnswers.every(a => a.status === 200));
@@ -108,14 +118,17 @@ try {
   }
   await pause(3000);
   continuous.end = Date.now();
-  const finalBadge = await page.evaluate(renderedOverviewCount);
+  const finalBadge = await page.evaluate(renderedOverviewCount, { surface });
   const badge = await page.evaluate(() => {
     clearInterval(window.__qaBadgeTimer);
     return window.__qaBadge;
   });
   await page.screenshot({ path: `${env.QA_RESULTS}/AC-4-badge.jpg`, type: 'jpeg', quality: 70 });
   await restoreNav();
-  const finalRows = await overviewRows(page);
+  const visibleList = surface === 'inbox'
+    ? await page.locator('[data-testid="inbox-page"] [data-slot="collection"] li[id]').evaluateAll(rows =>
+      rows.filter(row => row.checkVisibility()).map(row => row.id.replace(/^.*?-(?=(?:attention|clips?):)/, '')))
+    : (await readRows()).map(row => row.name);
   await page.screenshot({ path: `${env.QA_RESULTS}/AC-4-after.jpg`, type: 'jpeg', quality: 70 });
   await context.close();
   check('F-24 captured the live stream', [], errors);
@@ -123,6 +136,18 @@ try {
   check('F-25 read back final attention with the reader key', true,
     independent.status === 200 && Array.isArray(independent.result?.items));
   const readback = independent.result;
+  let readerCount = readback.items.length;
+  let readerRows = readback.items.map(item => item.subject?.name ?? item.id);
+  if (surface === 'inbox') {
+    const clips = await http('/v1/intake/items', { key: admin.readerKey });
+    check('F-25 independently read the captured clip', [201, 200, [captured.result.id]],
+      [captured.status, clips.status, clips.result?.items?.map(item => item.id)]);
+    readerCount = intakeCount(readback.items);
+    readerRows = [
+      ...readback.items.filter(item => item.reason !== 'intake_collected').map(item => 'attention:' + item.id),
+      ...clips.result.items.map(item => 'clip:' + item.id),
+    ];
+  }
   const phases = { burst, stream: continuous };
   const inPhases = t => t >= burst.start && t < continuous.end;
   const live = events.filter(e => e.event && !['hello', 'ping', 'shutdown'].includes(e.event));
@@ -134,8 +159,8 @@ try {
     fetches: fetches.filter(inPhases),
     fetch_statuses: statuses.filter((_, i) => inPhases(fetches[i])),
     badge: badge.filter(s => s.t >= burst.start && s.t <= continuous.end),
-    final: { badge: finalBadge, list: finalRows.map(r => r.name) },
-    readback: { count: (readback?.items ?? []).length, names: (readback?.items ?? []).map(item => item.subject?.name ?? item.id) },
+    final: { badge: finalBadge, list: visibleList },
+    readback: { count: readerCount, names: readerRows },
     engine_log_fetches: logged.length,
     engine_log_statuses: logged.map(event => event.status ?? event.status_code ?? null),
   };

@@ -1,6 +1,6 @@
 # MCP journeys
 
-181 journeys, 100 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 119 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -25,7 +25,7 @@
 | [integration-description-source-human-filters-authored-connector](integration-description-source-human-filters-authored-connector.md) | An authored description is discoverable under human provenance and can be read in MCP detail. | spec only |
 | [integration-disabled-connectors-excluded-from-unhealthy-inventory](integration-disabled-connectors-excluded-from-unhealthy-inventory.md) | The combined disabled and operational-health filters return an empty list while preserving the connector in inventory. | spec only |
 | [integration-environment-filter-selects-independent-mcp-detail](integration-environment-filter-selects-independent-mcp-detail.md) | The production filter selects only the production integration, and MCP detail reports the same environment. | spec only |
-| [integration-http-pages-filtered-connector-catalog](integration-http-pages-filtered-connector-catalog.md) | Page a connector category without mixing in other categories | spec only |
+| [integration-http-pages-filtered-connector-catalog](integration-http-pages-filtered-connector-catalog.md) | Page a connector category without mixing in other categories | automated |
 | [integration-inventory-enabled-filters-partition-mcp-catalog](integration-inventory-enabled-filters-partition-mcp-catalog.md) | The HTTP active and inactive views isolate the expected connector, while the unfiltered MCP catalog retains both. | automated |
 | [integration-mcp-driver-precedes-key-classification](integration-mcp-driver-precedes-key-classification.md) | A header-authenticated MCP integration is classified under MCP. Only the header-authenticated HTTP integration appears under keys. | automated |
 | [knowledge-mcp-reader-matches-category-to-http-catalog](knowledge-mcp-reader-matches-category-to-http-catalog.md) | Find the same knowledge category through MCP and HTTP | spec only |
@@ -38,7 +38,7 @@
 | [mcp-app-workflow-catalog-retains-assistant-marker](mcp-app-workflow-catalog-retains-assistant-marker.md) | Find the configured assistant among app workflows without including the neighboring app. | spec only |
 | [mcp-confirmation-report-empty-denominator-remains-null](mcp-confirmation-report-empty-denominator-remains-null.md) | An interval with no turns reports zero asks and a null per-turn rate consistently across MCP and HTTP. | automated |
 | [mcp-connector-address-edit-retains-placeholder-name](mcp-connector-address-edit-retains-placeholder-name.md) | Editing a base URL exposes the new address in an existing MCP session and retains the same connector placeholder. | automated |
-| [mcp-connector-category-move-refreshes-existing-session](mcp-connector-category-move-refreshes-existing-session.md) | Find a relocated connector in an open MCP session | spec only |
+| [mcp-connector-category-move-refreshes-existing-session](mcp-connector-category-move-refreshes-existing-session.md) | Find a relocated connector in an open MCP session | automated |
 | [mcp-connector-clear-description-visible](mcp-connector-clear-description-visible.md) | Clearing a connector description is visible immediately in MCP and HTTP, with the connector identity intact. | automated |
 | [mcp-connector-cleared-config-removes-obsolete-placeholder](mcp-connector-cleared-config-removes-obsolete-placeholder.md) | Clearing a saved connector configuration removes its configuration token while keeping the base URL token. | automated |
 | [mcp-connector-combines-driver-and-category](mcp-connector-combines-driver-and-category.md) | The connector catalog returns the intersection of the selected driver and category. | automated |
@@ -46,12 +46,13 @@
 | [mcp-connector-detail-lists-config-placeholders](mcp-connector-detail-lists-config-placeholders.md) | Connector detail lists the base URL and saved non-secret configuration paths as placeholder tokens usable in workflow authoring. | automated |
 | [mcp-connector-detail-retires-deleted-integration](mcp-connector-detail-retires-deleted-integration.md) | Deleting a connector makes its detail unavailable in the same MCP session and leaves its sibling readable. | automated |
 | [mcp-connector-detail-unknown-id-recovery](mcp-connector-detail-unknown-id-recovery.md) | An unknown connector ID returns connector_not_found, and a subsequent valid ID succeeds in the same session. | automated |
-| [mcp-connector-doc-search-requires-connector-context](mcp-connector-doc-search-requires-connector-context.md) | An unbound connector-doc search asks for a connector, while an explicit product-doc search still works without a connector. | spec only |
+| [mcp-connector-doc-search-requires-connector-context](mcp-connector-doc-search-requires-connector-context.md) | An unbound connector-doc search asks for a connector, while an explicit product-doc search still works without a connector. | automated |
 | [mcp-connector-empty-config-has-no-config-placeholders](mcp-connector-empty-config-has-no-config-placeholders.md) | An unconfigured connector has no config tokens, while a configured control lists its timeout token. | spec only |
 | [mcp-connector-picker-forgets-deleted-destination](mcp-connector-picker-forgets-deleted-destination.md) | A removed integration stops appearing in the resource picker while its sibling remains discoverable. | spec only |
 | [mcp-connector-picker-keeps-category-with-summary](mcp-connector-picker-keeps-category-with-summary.md) | Connector picker entries label the category without replacing the integration’s saved summary. | spec only |
 | [mcp-connector-picker-reflects-display-name-change](mcp-connector-picker-reflects-display-name-change.md) | Changing an integration display name updates its MCP picker title at the same URI. | spec only |
-| [mcp-connector-rename-retains-identity](mcp-connector-rename-retains-identity.md) | Renaming a synthetic connector changes its display name across MCP and HTTP while retaining its connector ID and slug. | spec only |
+| [mcp-workflow-declared-schedule-is-unbound](mcp-workflow-declared-schedule-is-unbound.md) | A declared schedule without a binding is reported as declared_unbound while an ordinary workflow has a request trigger. | automated |
+| [mcp-connector-rename-retains-identity](mcp-connector-rename-retains-identity.md) | Renaming a synthetic connector changes its display name across MCP and HTTP while retaining its connector ID and slug. | automated |
 | [mcp-connector-resource-reopens-exact-saved-connection-metadata](mcp-connector-resource-reopens-exact-saved-connection-metadata.md) | Read the synthetic connector resource and reconcile its saved non-secret metadata with a second HTTP operator. | automated |
 | [mcp-connector-summary-preserves-full-detail](mcp-connector-summary-preserves-full-detail.md) | The catalog limits a long connector description to 300 characters with an ellipsis while detail retains the original. | automated |
 | [mcp-connector-template-resolves-inventory-uri](mcp-connector-template-resolves-inventory-uri.md) | The advertised Connector template resolves a saved integration and exposes its existing identifier. | spec only |
@@ -73,12 +74,12 @@
 | [mcp-file-resource-returns-localized-markdown-as-text](mcp-file-resource-returns-localized-markdown-as-text.md) | Read an uploaded localized Markdown file as text rather than as a binary blob. | automated |
 | [mcp-file-resource-title-reflects-rename-at-stable-uri](mcp-file-resource-title-reflects-rename-at-stable-uri.md) | Observe the renamed file title at its existing resource URI after a separate HTTP metadata edit. | automated |
 | [mcp-filter-schedules-to-selected-workflow](mcp-filter-schedules-to-selected-workflow.md) | Keep the schedule inventory scoped to the selected workflow | automated |
-| [mcp-find-connector-combines-environment-and-category](mcp-find-connector-combines-environment-and-category.md) | Selecting the dev environment inside a category excludes prod and excludes a dev connector from another category. | spec only |
-| [mcp-find-connector-exact-id-overrides-text](mcp-find-connector-exact-id-overrides-text.md) | An explicit connector ID selects its exact record even when the query names a different real connector. | spec only |
-| [mcp-find-connector-explains-description-only-match](mcp-find-connector-explains-description-only-match.md) | A description-only connector match reports its description field and search term as the reason, while excluding an unrelated peer. | spec only |
-| [mcp-find-connector-folds-accented-display-name](mcp-find-connector-folds-accented-display-name.md) | An ASCII case-insensitive search finds the connector whose saved display name includes a diacritic. | spec only |
-| [mcp-find-connector-ranks-identity-before-description](mcp-find-connector-ranks-identity-before-description.md) | A connector matching the search in its name ranks ahead of a connector matching only in its description. | spec only |
-| [mcp-find-connector-wildcard-reports-truncated-total](mcp-find-connector-wildcard-reports-truncated-total.md) | With a wildcard query and a limit of one, the tool reports the full filtered total and marks the response as truncated. | spec only |
+| [mcp-find-connector-combines-environment-and-category](mcp-find-connector-combines-environment-and-category.md) | Selecting the dev environment inside a category excludes prod and excludes a dev connector from another category. | automated |
+| [mcp-find-connector-exact-id-overrides-text](mcp-find-connector-exact-id-overrides-text.md) | An explicit connector ID selects its exact record even when the query names a different real connector. | automated |
+| [mcp-find-connector-explains-description-only-match](mcp-find-connector-explains-description-only-match.md) | A description-only connector match reports its description field and search term as the reason, while excluding an unrelated peer. | automated |
+| [mcp-find-connector-folds-accented-display-name](mcp-find-connector-folds-accented-display-name.md) | An ASCII case-insensitive search finds the connector whose saved display name includes a diacritic. | automated |
+| [mcp-find-connector-ranks-identity-before-description](mcp-find-connector-ranks-identity-before-description.md) | A connector matching the search in its name ranks ahead of a connector matching only in its description. | automated |
+| [mcp-find-connector-wildcard-reports-truncated-total](mcp-find-connector-wildcard-reports-truncated-total.md) | With a wildcard query and a limit of one, the tool reports the full filtered total and marks the response as truncated. | automated |
 | [mcp-health-resource-matches-independent-operator-digest](mcp-health-resource-matches-independent-operator-digest.md) | The advertised operator digest resource provides the same health summary as the independent HTTP API. | spec only |
 | [mcp-identify-development-connector](mcp-identify-development-connector.md) | Entwicklungs-Connector eindeutig identifizieren | automated |
 | [mcp-inbound-inventory-drops-only-deleted-binding](mcp-inbound-inventory-drops-only-deleted-binding.md) | Removing an inbound binding over HTTP removes only that binding from the existing MCP inventory. | automated |
@@ -104,15 +105,16 @@
 | [mcp-operating-figures-default-window-is-one-day](mcp-operating-figures-default-window-is-one-day.md) | The MCP default report covers 24 hours ending at the request and HTTP confirms that explicit interval. | spec only |
 | [mcp-operating-figures-follow-connector-enable-cycle](mcp-operating-figures-follow-connector-enable-cycle.md) | The enabled connector count follows disable and enable operations and matches the HTTP figures. | automated |
 | [mcp-operator-finds-workflow-dependencies-by-connector-id-and-slug](mcp-operator-finds-workflow-dependencies-by-connector-id-and-slug.md) | Find workflow dependencies by connector ID and slug | automated |
+| [mcp-operator-resolves-confluence-page-from-pasted-url](mcp-operator-resolves-confluence-page-from-pasted-url.md) | Identify a pasted page and discover matching API templates. | automated |
 | [mcp-operator-invoke-and-verify-execution](mcp-operator-invoke-and-verify-execution.md) | Run a workflow from MCP and verify the resulting execution across interfaces | spec only |
 | [mcp-operator-ranks-exact-template-recipe-roster-without-workflow-bodies](mcp-operator-ranks-exact-template-recipe-roster-without-workflow-bodies.md) | Rank only the selected connector template recipes from MCP summary metadata, checked against the independent HTTP catalog. | automated |
 | [mcp-operator-recover-unknown-recipe-and-inspect-exact-step-shape](mcp-operator-recover-unknown-recipe-and-inspect-exact-step-shape.md) | Recover from an unknown recipe slug using the returned alternatives, then inspect the selected recipe prerequisites and step shape without creating any workflows. | automated |
 | [mcp-operator-verify-pending-knowledge-change](mcp-operator-verify-pending-knowledge-change.md) | Verify that a proposed MCP knowledge rename has no effect before confirmation | spec only |
-| [mcp-product-doc-search-bounds-snippets-and-result-count](mcp-product-doc-search-bounds-snippets-and-result-count.md) | The MCP result cap is honored and snippets are excerpts of the served chapter, not full chapters. | spec only |
-| [mcp-product-doc-search-recovers-from-empty-results](mcp-product-doc-search-recovers-from-empty-results.md) | A query with no matching words returns an empty list and does not prevent a useful follow-up in the same session. | spec only |
-| [mcp-product-doc-search-reports-released-chapter-digest](mcp-product-doc-search-reports-released-chapter-digest.md) | MCP document hits identify the exact localized release chapter by SHA-256 and bundle path. | spec only |
-| [mcp-product-doc-search-restricts-results-to-requested-language](mcp-product-doc-search-restricts-results-to-requested-language.md) | A German search returns only German hits and an English search only English hits, with titles from the independently served documentation. | spec only |
-| [mcp-product-doc-search-returns-resolvable-section-anchor](mcp-product-doc-search-returns-resolvable-section-anchor.md) | Searching for the Desktop-session duration section yields its section anchor, which also exists in the HTTP documentation bundle. | spec only |
+| [mcp-product-doc-search-bounds-snippets-and-result-count](mcp-product-doc-search-bounds-snippets-and-result-count.md) | The MCP result cap is honored and snippets are excerpts of the served chapter, not full chapters. | automated |
+| [mcp-product-doc-search-recovers-from-empty-results](mcp-product-doc-search-recovers-from-empty-results.md) | A query with no matching words returns an empty list and does not prevent a useful follow-up in the same session. | automated |
+| [mcp-product-doc-search-reports-released-chapter-digest](mcp-product-doc-search-reports-released-chapter-digest.md) | MCP document hits identify the exact localized release chapter by SHA-256 and bundle path. | automated |
+| [mcp-product-doc-search-restricts-results-to-requested-language](mcp-product-doc-search-restricts-results-to-requested-language.md) | A German search returns only German hits and an English search only English hits, with titles from the independently served documentation. | automated |
+| [mcp-product-doc-search-returns-resolvable-section-anchor](mcp-product-doc-search-returns-resolvable-section-anchor.md) | Searching for the Desktop-session duration section yields its section anchor, which also exists in the HTTP documentation bundle. | automated |
 | [mcp-prompt-display-title-is-not-a-protocol-key](mcp-prompt-display-title-is-not-a-protocol-key.md) | Passing the human title as a prompt name is rejected, while the advertised protocol key opens the same skill. | spec only |
 | [mcp-prompt-expands-localized-skill-body-and-ordered-example-turns](mcp-prompt-expands-localized-skill-body-and-ordered-example-turns.md) | Read the selected MCP prompt and verify its localized body and ordered example turns against saved skill content. | automated |
 | [mcp-prompt-picker-distinguishes-identical-display-titles](mcp-prompt-picker-distinguishes-identical-display-titles.md) | Two active skills with the same display title remain separately callable by their distinct prompt names. | spec only |
@@ -180,7 +182,8 @@
 | [mcp-workflow-schedule-timezone-edit-updates-next-fire](mcp-workflow-schedule-timezone-edit-updates-next-fire.md) | Changing an active bound schedule from UTC to Kathmandu shifts its next run while preserving the binding and local cron. | automated |
 | [mcp-workflow-slug-rename-updates-existing-session-lookup](mcp-workflow-slug-rename-updates-existing-session-lookup.md) | After a workflow slug changes, the existing MCP session finds the same workflow by the new slug and reports the old slug absent. | automated |
 | [mcp-workflow-unicode-description-refresh](mcp-workflow-unicode-description-refresh.md) | Replacing a workflow description preserves the exact Unicode text and active version when read through the existing MCP session. | automated |
-| [mcp-workflow-unknown-slug-recovers-to-known-workflow](mcp-workflow-unknown-slug-recovers-to-known-workflow.md) | An unknown workflow slug returns workflow_not_found, then a known slug succeeds in the same session. | spec only |
+| [mcp-template-unknown-vendor-returns-no-suggestion](mcp-template-unknown-vendor-returns-no-suggestion.md) | An unmatched vendor yields an empty suggestion roster, while a known vendor still gives its template. | automated |
+| [mcp-workflow-unknown-slug-recovers-to-known-workflow](mcp-workflow-unknown-slug-recovers-to-known-workflow.md) | An unknown workflow slug returns workflow_not_found, then a known slug succeeds in the same session. | automated |
 | [operator-reaches-local-graphql-and-mcp-servers](operator-reaches-local-graphql-and-mcp-servers.md) | Connect a GraphQL API and an MCP server that run on the same computer, without sign-in, and use them. | automated |
 | [persona-cli-mcp-reader](persona-cli-mcp-reader.md) | Determine whether the terminal and MCP client refer to the same completed work | spec only |
 | [usage-reconcile-effective-cache-savings-across-mcp-http-cli](usage-reconcile-effective-cache-savings-across-mcp-http-cli.md) | Reconcile cached input savings in HTTP, MCP and CLI | spec only |

@@ -1,10 +1,6 @@
-// QA-2: a Workspace-Administrator saves a branding display name and expects it as the visible
-// Cockpit wordmark in fresh light and dark sessions
-// (features/QA-2-branding-wordmark-name-visible/spec.md, design.md next to it).
-// Requests, fixture and expectations come from the reference harness
-// qa/exploratory/branding/journey.mjs (lines 22-31, 34-40, 52-63, 64-80, 117-142). Only the
-// journey 'branding-wordmark-name-visible' is in scope. Every row of the fixed table in design.md
-// is checked in order; the first deviating row decides a failed attempt.
+// The workspace name is the visible Cockpit wordmark. A legacy branding name
+// still round-trips through CLI and HTTP for compatibility.
+import { observeBrowserStartup } from '../../lib/browser-readiness.mjs';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -20,14 +16,14 @@ const now = () => new Date().toISOString();
 const report = { started: now(), surface: 'Cockpit, CLI and HTTP', journey: JOURNEY, http: [], cli: [], attempts: [] };
 const row = {
   id: JOURNEY, status: 'inconclusive',
-  contract: 'features/QA-2-branding-wordmark-name-visible/spec.md; qa/exploratory/branding/journey.mjs#L142',
-  expected: 'Der gespeicherte Branding-Anzeigename erscheint als sichtbare Wortmarke. (The saved branding display name is the visible wordmark in fresh signed-in Cockpit contexts.)',
+  contract: 'apps/engine/src/http/reference/cockpit-branding.en.md#one-workspace-one-name',
+  expected: 'Fresh signed-in light and dark sessions show the workspace name. The legacy branding name remains readable through the API.',
   checks: [],
 };
 report.attempts.push(row);
 
 class Deviation extends Error {}
-// One row of the fixed table in design.md: id, expected value, actual value.
+// Record the expected and observed values for each check.
 function check(id, expected, actual, holds = JSON.stringify(expected) === JSON.stringify(actual)) {
   row.checks.push({ id, expected, actual, holds });
   if (!holds) {
@@ -137,8 +133,9 @@ try {
     { admin: true, reader: true, cli: true },
     { admin: same(readback.result), reader: same(independent.result), cli: same(again) });
 
-  // Harness lines 128-142: fresh light and dark Cockpit sessions show the saved name.
+  // Observe each theme independently before evaluating the visible wordmark.
   const wordmarks = {};
+  row.wordmarks = wordmarks;
   for (const theme of ['light', 'dark']) {
     const { page, context, prefix } = await cockpit(theme);
     const view = await page.evaluate(async path => {
@@ -147,19 +144,25 @@ try {
       return { status: r.status, tenantName: x?.tenant?.display_name ?? null, brandingName: x?.branding?.display_name ?? null };
     }, prefix + '/v1/cockpit/bootstrap');
     check('E-5 ' + theme + ' GET /v1/cockpit/bootstrap', 200, view.status);
+    const observation = { tenantName: view.tenantName, brandingName: view.brandingName };
+    wordmarks[theme] = observation;
+    const startup = observeBrowserStartup(page, new URL(base).origin);
     await page.reload();
     const mark = page.getByTestId('cockpit-wordmark-name');
-    await mark.waitFor();
+    await startup(() => mark.waitFor(), observation);
     const visible = (await mark.innerText()).trim();
     const shown = await mark.isVisible();
-    wordmarks[theme] = { visible, shown, tenantName: view.tenantName, brandingName: view.brandingName };
+    Object.assign(observation, { visible, shown });
     await page.screenshot({ path: env.QA_RESULTS + '/wordmark-' + theme + '.jpg', type: 'jpeg', quality: 70 });
     await context.close();
   }
   // Both themes are observed before the verdict, so the evidence names each theme's wordmark.
-  row.wordmarks = wordmarks;
-  for (const theme of ['light', 'dark']) check('E-6 ' + theme + ' visible cockpit-wordmark-name',
-    { text: saved.display_name, visible: true }, { text: wordmarks[theme].visible, visible: wordmarks[theme].shown });
+  for (const theme of ['light', 'dark']) {
+    const {tenantName, brandingName, visible, shown} = wordmarks[theme];
+    check('E-6 ' + theme + ' workspace wordmark and compatibility readback',
+      {tenantName: TENANT, brandingName: name, visible: TENANT, shown: true},
+      {tenantName, brandingName, visible, shown});
+  }
   row.status = 'passed';
 } catch (error) {
   if (error instanceof Deviation) row.status = row.deviation.row.startsWith('F-') ? 'inconclusive' : 'failed';
