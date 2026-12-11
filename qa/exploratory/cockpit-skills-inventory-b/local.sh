@@ -94,6 +94,6 @@ for attempt in {1..60}; do
   sleep 1
 done
 curl -fsS "$QA_BASE/ready" >/dev/null
-node "$QA_CLOUDFLARE_DIR/journey.mjs"
+node "$QA_CLOUDFLARE_DIR/journey.mjs" "$reservation"
 python3 qa/exploratory/package18-recipes/verify-log.py "$QA_RUNTIME/engine.raw" "$QA_RESULTS"
 rm -- "$QA_RUNTIME/engine.raw"

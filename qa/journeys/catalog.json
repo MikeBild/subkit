@@ -12634,6 +12634,8 @@
     },
     {
       "id": "cockpit-skills-inventory-column-toggle-b",
+      "releaseTarget": { "tag": "v14.9.2", "commit": "8f1eaa8d8caf7671ab16fe754e8074979c65807a" },
+      "reason": "Historical signed v14.9.2-only coverage, excluded from current-product selection by owner decision in #1355. Current Skills design is owned by #1356; historical name sorting by #1354.",
       "surface": "cockpit",
       "persona": "Knowledge maintainer",
       "goal": "Hide and restore the scope table column",
@@ -12654,6 +12656,8 @@
     },
     {
       "id": "cockpit-skills-inventory-name-sort-b",
+      "releaseTarget": { "tag": "v14.9.2", "commit": "8f1eaa8d8caf7671ab16fe754e8074979c65807a" },
+      "reason": "Historical signed v14.9.2-only coverage, excluded from current-product selection by owner decision in #1355. Current Skills design is owned by #1356; historical name sorting by #1354.",
       "surface": "cockpit",
       "persona": "Knowledge maintainer",
       "goal": "Reverse the skill listing by name",

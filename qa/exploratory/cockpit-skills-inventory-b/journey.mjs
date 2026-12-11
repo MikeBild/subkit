@@ -5,6 +5,11 @@ import {createRequire} from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const env = process.env, base = env.QA_BASE, out = env.QA_RESULTS;
 assert.equal(new URL(base).hostname, '127.0.0.1');
+const reservation = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], 'utf8')) : {};
+const selectedCases = reservation.selectedCases === undefined ? null : new Set(reservation.selectedCases);
+if (selectedCases) {
+  assert.ok(Array.isArray(reservation.selectedCases) && selectedCases.size > 0);
+}
 const now = () => new Date().toISOString();
 const report = { started: now(), http: [], attempts: [], surface: 'Cockpit Chromium plus independent HTTP reads' };
 let browser, cookie, csrf, prefix;
@@ -39,6 +44,7 @@ async function ready(page) {
   await nav.waitFor();
 }
 async function goal(id, contract, expected, check) {
+  if (selectedCases && !selectedCases.has(id)) return;
   const row = {id, contract, expected, status: 'inconclusive'};
   report.attempts.push(row);
   try { await check(row); row.status = 'passed'; }
@@ -127,7 +133,10 @@ try {
     const menu=id('kn-columns');
     const item=page.getByRole('menuitemcheckbox',{name:'Used in',exact:true});
     const toggle=async()=>{
-      if(!(await item.isVisible())) await menu.click();
+      if (await menu.getAttribute('aria-expanded') !== 'true') {
+        await item.waitFor({state:'hidden'});
+        await menu.click();
+      }
       await item.click();
     };
     await toggle(); await scope.waitFor({state:'detached'});
@@ -151,6 +160,6 @@ try {
 finally {
   if(browser) await browser.close();
   report.finished=now();
-  report.verdict_before_log_check=report.attempts.some(x=>x.status==='failed')?'failed':report.attempts.length===6&&report.attempts.every(x=>x.status==='passed')?'passed':'inconclusive';
+  report.verdict_before_log_check=report.attempts.some(x=>x.status==='failed')?'failed':report.attempts.length===(selectedCases?.size ?? 6)&&report.attempts.every(x=>x.status==='passed')?'passed':'inconclusive';
   writeFileSync(out+'/attempt.json',JSON.stringify(report,null,2)+'\n');
 }
