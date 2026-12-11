@@ -153,3 +153,33 @@ for (const locale of ["en", "de"] as const) {
     expect(result.source).toEqual({ type: "attention", item: source });
   });
 }
+
+for (const locale of ["en", "de"] as const) {
+  test(`bug #1329: due reason precedes any long source name in ${locale}`, () => {
+    const name = "North depot checklist — ".repeat(10);
+    const source = item({
+      id: "knowledge_review:source-1",
+      kind: "knowledge_review",
+      class: "decide",
+      reason: "knowledge_review_due",
+      subject: { kind: "knowledge", id: "source-1", name },
+      counts: { knowledge_reviews: 1 },
+      actions: [
+        {
+          verb: "review",
+          href: "/cockpit/knowledge/source-1",
+          primary: true,
+          permission: "knowledge:read",
+        },
+      ],
+    });
+    const result = attentionInboxItem(source, (key, values) => translate(locale, key, values), NOW);
+    expect(
+      result.detail?.startsWith(translate(locale, "overview.short.knowledge_review_due")),
+    ).toBe(true);
+    expect(result.detail).not.toContain(name);
+    expect(result.title).toBe(name);
+    expect(result.action?.href).toBe("/cockpit/knowledge/source-1");
+    expect(result.action?.label).toBe(translate(locale, "overview.action.reviewKnowledge"));
+  });
+}
