@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const env = process.env, base = env.QA_BASE, out = env.QA_RESULTS;
 assert.equal(new URL(base).hostname, '127.0.0.1');
-const reservation = JSON.parse(readFileSync(out + '/reservation.json', 'utf8'));
+const reservation = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], 'utf8')) : {};
 const selectedCases = reservation.selectedCases === undefined ? null : new Set(reservation.selectedCases);
 if (selectedCases) {
   assert.ok(Array.isArray(reservation.selectedCases) && selectedCases.size > 0);

@@ -13,6 +13,6 @@ sha256sum "$verifier" >> "$QA_RESULTS/harness.sha256"
 python3 qa/release.py resolve-tag "$QA_PIN_TAG"
 qa_launcher_assert_release "$QA_PIN_COMMIT"
 QA_DEPLOYMENT_MODE=local_workspace qa_launcher_start_engine
-node "$QA_JOURNEY_DIR/journey.mjs"
+node "$QA_JOURNEY_DIR/journey.mjs" "$reservation"
 python3 "$verifier" "$QA_RUNTIME/engine.raw" "$QA_RESULTS"
 rm -- "$QA_RUNTIME/engine.raw"
