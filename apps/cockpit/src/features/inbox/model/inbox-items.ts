@@ -100,7 +100,11 @@ export function attentionInboxItem(
     id: `attention:${item.id}`,
     kind: attentionKind(item),
     title: subject ?? sentence,
-    detail: subject ? sentence : undefined,
+    detail: subject
+      ? item.reason === "knowledge_review_due"
+        ? t("overview.short.knowledge_review_due")
+        : sentence
+      : undefined,
     ...(retirement
       ? {
           status: {
