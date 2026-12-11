@@ -9,6 +9,7 @@ import {
 import type { CollectionModel } from "@ui/hooks/use-collection";
 import type { CollectionConfig } from "@ui/lib/collection";
 import { renderToStaticMarkup } from "react-dom/server";
+import { inboxSearchText } from "@/lib/i18n/inbox-search-test-fixtures";
 import { useUrlCollection } from "./use-url-collection";
 
 const config: CollectionConfig<string> = {
@@ -37,7 +38,14 @@ for (const basepath of ["/cockpit/i/test-installation", "/cockpit"]) {
     await router.load();
     renderToStaticMarkup(<RouterProvider router={router} />);
     expect(model).toBeDefined();
-    for (const query of ["Z", "Zü", "Zürich", "Québec", "Tromsø", ""]) {
+    for (const query of [
+      "Z",
+      inboxSearchText.query.slice(0, 2),
+      inboxSearchText.query,
+      "Québec",
+      "Tromsø",
+      "",
+    ]) {
       model?.setQuery(query);
       expect(history.location.pathname).toBe(`${basepath}/intake`);
       expect(new URLSearchParams(history.location.search).get("q") ?? "").toBe(query);
