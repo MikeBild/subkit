@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
-import { connectors, externalApprovalPolicies } from "../../db/schema/index.ts";
+import { and, eq } from "drizzle-orm";
+import { AuditAction } from "../../audit/index.ts";
+import { auditLog, connectors, externalApprovalPolicies } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
 import { type ConfirmGateInput, runConfirmGate } from "../confirmation.ts";
@@ -133,6 +134,23 @@ test("bug #1366: trusted external Full reads require Egress Allow while browser 
     .set({ rules: [operational, { ...operational, class: "egress" }] })
     .where(eq(externalApprovalPolicies.tenant_id, tenant.id));
   expect((await runConfirmGate(input)).kind).toBe("proceed");
+  const skips = await db
+    .select()
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.tenant_id, tenant.id),
+        eq(auditLog.action, AuditAction.TOOL_POLICY_CONFIRMATION_SKIPPED),
+      ),
+    );
+  expect(
+    skips.some(
+      (event) =>
+        event.actor_id === tenant.id &&
+        (event.metadata as Record<string, unknown>).class === "egress" &&
+        (event.metadata as Record<string, unknown>).rule_id === "egress|workspace|*|*",
+    ),
+  ).toBe(true);
   for (const overrides of [
     { execution_data_transfer: true },
     { overrides: { call_connector: "confirm_before_execution" as const } },
