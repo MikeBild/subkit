@@ -1,5 +1,4 @@
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
-import { keyId } from "./live-invalidation";
 
 export const INVALIDATION_QUIET_MS = 450;
 export const INVALIDATION_MAX_WAIT_MS = 2_000;
@@ -39,8 +38,8 @@ export function createInvalidationBatcher(
     for (const query of [...dirty]) {
       if (query.state.fetchStatus === "fetching") continue;
       dirty.delete(query);
-      for (const [id, key] of pending) {
-        if (!client.getQueryCache().findAll({ queryKey: key }).includes(query)) continue;
+      const id = query.queryHash;
+      if (pending.has(id)) {
         const timer = maxTimers.get(id);
         if (timer !== undefined) clearTimeout(timer);
         maxTimers.set(
@@ -62,7 +61,9 @@ export function createInvalidationBatcher(
   const markInFlight = (key: QueryKey | undefined) => {
     const fetching = client
       .getQueryCache()
-      .findAll(key ? { queryKey: key, fetchStatus: "fetching" } : { fetchStatus: "fetching" });
+      .findAll(
+        key ? { queryKey: key, exact: true, fetchStatus: "fetching" } : { fetchStatus: "fetching" },
+      );
     for (const query of fetching) dirty.add(query);
     if (dirty.size > 0 && !unsubscribe)
       unsubscribe = client.getQueryCache().subscribe((event) => {
@@ -73,7 +74,9 @@ export function createInvalidationBatcher(
 
   const refresh = (key: QueryKey | undefined) => {
     markInFlight(key);
-    return client.invalidateQueries(key ? { queryKey: key } : undefined, { cancelRefetch: false });
+    return client.invalidateQueries(key ? { queryKey: key, exact: true } : undefined, {
+      cancelRefetch: false,
+    });
   };
 
   const flushKey = (id: string) => {
@@ -95,25 +98,30 @@ export function createInvalidationBatcher(
     schedule(keys) {
       if (keys.length === 0) return;
       for (const key of keys) {
-        const id = keyId(key);
-        pending.set(id, key);
-        if (!maxTimers.has(id))
-          maxTimers.set(
-            id,
-            setTimeout(() => flushKey(id), maxWaitMs),
-          );
+        // Events select prefixes; deadlines belong to individual cached queries.
+        for (const query of client.getQueryCache().findAll({ queryKey: key })) {
+          const id = query.queryHash;
+          pending.set(id, query.queryKey);
+          if (!maxTimers.has(id))
+            maxTimers.set(
+              id,
+              setTimeout(() => flushKey(id), maxWaitMs),
+            );
+        }
       }
       if (quietTimer !== null) clearTimeout(quietTimer);
       quietTimer = setTimeout(flush, quietMs);
     },
     async now(keys) {
       for (const key of keys) {
-        const id = keyId(key);
-        pending.delete(id);
-        const timer = maxTimers.get(id);
-        if (timer !== undefined) clearTimeout(timer);
-        maxTimers.delete(id);
-        for (const query of client.getQueryCache().findAll({ queryKey: key })) dirty.delete(query);
+        for (const query of client.getQueryCache().findAll({ queryKey: key })) {
+          const id = query.queryHash;
+          pending.delete(id);
+          const timer = maxTimers.get(id);
+          if (timer !== undefined) clearTimeout(timer);
+          maxTimers.delete(id);
+          dirty.delete(query);
+        }
       }
       if (pending.size === 0) clearTimers();
       await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));

@@ -287,6 +287,39 @@ describe("coalescing live invalidations", () => {
     expect(log).toEqual(['["attention"]']);
   });
 
+  test("an immediate prefix refresh clears both sibling deadlines", async () => {
+    const log: string[] = [];
+    watch(["runs", "active"], log);
+    watch(["runs", "workflow-filter-choices"], log);
+    await settle();
+    log.length = 0;
+
+    batcher.schedule([["runs"], ["runs", "active"]]);
+    await batcher.now([["runs"]]);
+    expect(log).toEqual(['["runs","active"]', '["runs","workflow-filter-choices"]']);
+    jest.advanceTimersByTime(4_000);
+    await settle();
+    expect(log).toHaveLength(2);
+  });
+
+  test("an immediate exact-key refresh preserves its pending sibling", async () => {
+    const log: string[] = [];
+    watch(["runs", "active"], log);
+    watch(["runs", "workflow-filter-choices"], log);
+    await settle();
+    log.length = 0;
+
+    batcher.schedule([["runs"], ["runs", "active"]]);
+    await batcher.now([["runs", "active"]]);
+    expect(log).toEqual(['["runs","active"]']);
+    jest.advanceTimersByTime(450);
+    await settle();
+    expect(log).toEqual(['["runs","active"]', '["runs","workflow-filter-choices"]']);
+    jest.advanceTimersByTime(4_000);
+    await settle();
+    expect(log).toHaveLength(2);
+  });
+
   test("a truncated stream refreshes everything once and drops what was pending", async () => {
     const log: string[] = [];
     watch(["attention"], log);
