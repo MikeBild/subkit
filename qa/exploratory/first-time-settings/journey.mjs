@@ -73,6 +73,7 @@ async function goal(id, expected, action) {
     if (row.status === 'inconclusive') row.status = 'passed';
   } catch (error) {
     row.error = String(error.message).split('\n')[0];
+    row.location = error.stack?.match(/journey\.mjs:\d+:\d+/)?.[0];
     process.exitCode = 1;
   } finally {
     save();
@@ -126,8 +127,8 @@ async function workflow(page, key, env, label) {
   ]);
   assert.equal(response.status(), 200);
   const preview = await response.json();
-  assert.equal(preview.workflow_version_id, draft.version_id);
-  assert.equal(preview.workflow_id, draft.workflow_id);
+  assert.equal(preview.manifest.workflow_version_id, draft.version_id);
+  assert.equal(preview.manifest.workflow_id, draft.workflow_id);
   const requested = new URL(response.url()).searchParams.get('environment');
   assert.ok(previews.dev.eligible && previews.prod.eligible);
   await shown(dialog.getByTestId('authority-version-label'));
@@ -136,7 +137,7 @@ async function workflow(page, key, env, label) {
   await open(page, '/');
   const saved = await api(path, key);
   return { workflowId: draft.workflow_id, draftVersionId: draft.version_id, personalEnvironment: env,
-    requested, selectedEnvironment: preview.execution_environment, digest: preview.digest, offersEnvironmentChoice,
+    requested, selectedEnvironment: preview.manifest.execution_environment, digest: preview.digest, offersEnvironmentChoice,
     previews, activeVersionAfterLeaving: saved.current_version_id, draftAfterLeaving: saved.draft_version_id };
 }
 

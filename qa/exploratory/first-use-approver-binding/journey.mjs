@@ -166,7 +166,7 @@ try{
   browser=await chromium.launch({executablePath:CHROMIUM_BIN??'/usr/bin/chromium'});
   report.chromium=browser.version();
   report.workspace=boot.tenant_id;
-  await goal('fresh-member-recommended-defaults-control','Not now applies persistent Test first, Me and Right away while an untouched member can open Setup with unanswered questions. A new task with no explicit environment uses Test.',async row=>{
+  await goal('fresh-member-recommended-defaults-control','Not now persists the recommended environment, approver and notification schedule while an untouched member can open Setup with unanswered questions. A new task with no explicit environment uses Test.',async row=>{
     let page=await signIn(defer.key);
     await openPersonalSetup(page);
     const skip=page.getByTestId('setup-skip');
@@ -185,9 +185,19 @@ try{
     await pagePrincipal(page,defer.id);
     row.fresh=await noPrompt(page);
     await open(page,'/settings?area=setup');
-    await page.getByText('Right away',{exact:true}).first().waitFor();
-    row.freshNotification=(await api(setupPath,defer.key)).notifications;
-    assert.deepEqual(row.freshNotification,{mode:'immediately'});
+    const notification = page.getByTestId('settings-setup-value-notify');
+    await shown(notification);
+    row.notificationLabel = await notification.innerText();
+    row.freshNotification = (await api(setupPath, defer.key)).notifications;
+    assert.deepEqual(row.freshNotification, before.recommended.notifications);
+    if (row.freshNotification.mode === 'immediately') {
+      assert.equal(row.notificationLabel, 'Right away');
+    } else {
+      assert.deepEqual(row.freshNotification, {
+        mode: 'working_hours', from: '07:00', to: '22:00', days: [1, 2, 3, 4, 5, 6, 7],
+      });
+      assert.ok(row.notificationLabel.includes('Working hours every day 07:00–22:00'));
+    }
     await screenshot(page,'member-recommended-notifications');
     const control=await signIn(untouched.key);
     await openPersonalSetup(control);
@@ -369,8 +379,19 @@ try{
       steps:[{kind:'transform',id:'count',language:'javascript',expression:'return 17;'}]});
     const schedule=await api('/v1/schedules',requester.key,{workflow_id:workflow.id,cron:'0 8 1 1 *',
       timezone:'UTC',execution_mode:'dev',input:{}});
-    row.approval={workflow:workflow.id,schedule:schedule.id,
-      owner:await findAttention(requester.key,workflow.id),nominee:await findAttention(joined.api_key,workflow.id)};
+    const readApproval = async () => {
+      const [owner, nominee] = await Promise.all([
+        findAttention(requester.key, workflow.id), findAttention(joined.api_key, workflow.id),
+      ]);
+      return { owner, nominee };
+    };
+    const initial = await readApproval();
+    row.approval = { workflow: workflow.id, schedule: schedule.id, initial, ...initial };
+    if (!initial.owner || !initial.nominee) {
+      // The released Engine caches tenant attention facts for ten seconds.
+      await delay(11000);
+      Object.assign(row.approval, await readApproval());
+    }
     assert.equal(row.approval.owner?.waiting_on?.user_id,invited.id);
     assert.equal(row.approval.owner?.id,row.approval.nominee?.id);
     row.approval.notificationInbox={};
