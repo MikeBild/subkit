@@ -201,7 +201,7 @@ for (const invalid of ["cross_tenant", "expired", "revoked", "legacy", "used"] a
     if (invalid === "used")
       await server.db
         .update(toolApprovals)
-        .set({ consumed_at: new Date() })
+        .set({ consumed_at: new Date(1_700_000_000_000) })
         .where(eq(toolApprovals.id, input.approval_id));
     if (invalid === "legacy")
       await server.db
@@ -211,7 +211,7 @@ for (const invalid of ["cross_tenant", "expired", "revoked", "legacy", "used"] a
     if (invalid === "revoked")
       await server.db
         .update(sessions)
-        .set({ revoked_at: new Date() })
+        .set({ revoked_at: new Date(1_700_000_000_000) })
         .where(eq(sessions.id, input.egress_session_id));
     const before = await readExternalPolicy(server.db, server.tenantId);
     try {
