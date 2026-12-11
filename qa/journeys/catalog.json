@@ -33866,7 +33866,7 @@
       "persona": "Integration operator",
       "goal": "A declared schedule without a binding is reported as declared_unbound while an ordinary workflow has a request trigger.",
       "given": "Synthetic workflows and independent HTTP reader in an isolated signed Engine.",
-      "action": "Create a workflow with a declared schedule and a request-triggered control. Read both through MCP and reopen the scheduled workflow through HTTP.",
+      "action": "Create a workflow with a schedule declaration and a request-triggered control. Verify the automatic schedule binding, remove it through HTTP, then reopen the workflow through MCP and an independent HTTP reader.",
       "expected": "A declared schedule without a binding is reported as declared_unbound while an ordinary workflow has a request trigger.",
       "readback": "Compare the effective trigger in both reads, the absent binding, and the request trigger of the control workflow.",
       "channel": "MCP",
@@ -33892,7 +33892,7 @@
       "channel": "MCP",
       "source": {
         "path": "qa/exploratory/mcp-integration-detail/journey.mjs",
-        "line": 99
+        "line": 105
       },
       "status": "automated",
       "criteria": [
