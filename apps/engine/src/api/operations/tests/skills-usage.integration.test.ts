@@ -6,7 +6,7 @@ import { now } from "../../../utils/clock.ts";
 
 let ctx: HttpTestServer;
 beforeAll(async () => {
-  ctx = await createHttpTestServer();
+  ctx = await createHttpTestServer("skills_usage_http");
 });
 afterAll(async () => {
   await ctx?.cleanup();
@@ -21,6 +21,7 @@ test("Skills summary HTTP response exposes recorded explicit loads and repeat lo
     await recordConversationSkillLoaded({
       tenant_id: ctx.tenantId,
       actor_type: "system",
+      actor_id: null,
       conversation_id: "usage-test-chat",
       skill_id: skill.id,
       skill_slug: "usage-http",
