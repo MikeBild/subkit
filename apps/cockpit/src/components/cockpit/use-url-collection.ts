@@ -14,7 +14,7 @@ export function useUrlCollection<T>(
   const router = useRouter();
   const search = useRouterState({ select: (state) => state.location.searchStr });
   const url = useCollectionUrl(config, search, (next) =>
-    router.history.replace(`${router.state.location.pathname}${next}`),
+    router.history.replace(`${router.history.location.pathname}${next}`),
   );
   return useCollection(items, config, {
     onStateChange: url.onStateChange,
