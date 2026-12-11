@@ -25,6 +25,16 @@ describe("a rule a person states in their own words", () => {
     expect(ruleFromWords(`Always email ${JANE} the report.`, action)).toEqual(scopeOf(action));
   });
 
+  test.each([
+    `Ab sofort schick den Wochenbericht an ${JANE}.`,
+    `Künftig sende den Wochenbericht an ${JANE}.`,
+    `Going forward, send the weekly report to ${JANE}.`,
+    `Email the report to ${JANE} each time.`,
+  ])("recognizes the standing instruction: %s", (instruction) => {
+    const action = send([JANE]);
+    expect(ruleFromWords(instruction, action)).toEqual(scopeOf(action));
+  });
+
   test("the scope is the action's, with recipients sorted and without duplicates", () => {
     const action = send(["zoe@example.test", JANE, JANE]);
     expect(
