@@ -78,9 +78,9 @@ With both historical IDs, the Skills suite executes exactly those two cases; wit
 `--only`, the whole suite executes its six eligible cases on v14.9.2 (four on main).
 
 Issue #1355 publication is split because the factory App cannot push workflow files.
-Until the owner applies the PR's **Workflow patch for the owner**, only the two
-manual/nightly workflow-step variants in `historical-cli.test.ts` are marked TODO.
-Their full assertions remain intact and automatically run once the old kind-only
-plan calls are replaced. Set `QA_REQUIRE_OWNER_WORKFLOW_PATCH=1` to run them against
-the unpatched workflow and reproduce the failure. CLI selection tests always run.
-Do not treat green checks with these TODOs as proof of hosted historical execution.
+Both manual/nightly workflow-step variants in `historical-cli.test.ts` run
+unconditionally. Until the owner applies the PR's **Workflow patch for the owner**,
+the ordinary `bun test qa/runner/historical-cli.test.ts` command must report seven
+passes and two failures. With the patch it must report nine passes; reverting both
+planning commands must restore the two failures. No environment flag is required.
+Passing these selection tests does not establish signed historical browser evidence.
