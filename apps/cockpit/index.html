@@ -20,7 +20,7 @@
       // a dark-mode reload shows a full white frame first, which at 03:00 is
       // the difference between reading a page and flinching away from it.
       //
-      // This is the console's only inline script; the engine CSP allows its
+      // The engine CSP allows this inline script's
       // exact hash and does not allow arbitrary inline scripts.
       var stored
       var dark
@@ -48,10 +48,77 @@
         }
         document.documentElement.lang = locale
       } catch {}
+
+      // This must run without any fetched assets. Script error events do not
+      // expose response headers: use the engine limiter's advertised 60s window.
+      // No probes or automatic retries: keep the original failure observable.
+      ;(function () {
+        var retryAt = 0
+        var timer
+        function failed() {
+          retryAt = Date.now() + 60000
+          update()
+        }
+        function update() {
+          var panel = document.getElementById('startup')
+          if (!panel) return
+          var remaining = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000))
+          var retry = document.getElementById('startup-retry')
+          document.getElementById('startup-title').textContent = retryAt
+            ? 'Cockpit could not finish loading'
+            : 'Loading Cockpit'
+          document.getElementById('startup-message').textContent = retryAt
+            ? 'A required file could not be loaded. Requests may be temporarily limited. Wait 60 seconds, then try again.'
+            : 'Please wait while the Cockpit starts.'
+          document.getElementById('startup-wait').textContent = remaining
+            ? 'Retry available in ' + remaining + ' seconds.'
+            : 'You can try again now.'
+          retry.textContent = 'Retry loading'
+          retry.disabled = !retryAt || remaining > 0
+        }
+        window.addEventListener('error', function (event) {
+          if (event.target && event.target.tagName === 'SCRIPT') failed()
+        }, true)
+        window.addEventListener('load', function () {
+          if (document.getElementById('startup') && !retryAt) failed()
+        })
+        document.addEventListener('DOMContentLoaded', function () {
+          var retry = document.getElementById('startup-retry')
+          if (!retry) return
+          retry.addEventListener('click', function () {
+            if (retryAt && Date.now() >= retryAt) {
+              retry.disabled = true
+              window.location.reload()
+            }
+          })
+          update()
+          timer = setInterval(function () {
+            if (!document.getElementById('startup')) clearInterval(timer)
+            else update()
+          }, 1000)
+        })
+      })()
     </script>
+    <style>
+      #startup { box-sizing: border-box; max-width: 32rem; margin: 12vh auto; padding: 2rem; font: 16px/1.5 system-ui, sans-serif; color: #020817; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; }
+      #startup h1 { font-size: 1.5rem; line-height: 1.3; }
+      #startup button { font: inherit; padding: .6rem 1rem; border: 1px solid #475569; border-radius: 8px; background: #0f172a; color: #f8fafc; cursor: pointer; }
+      #startup button:disabled { background: #475569; cursor: wait; }
+      #startup button:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+      .dark #startup { color: #f8fafc; background: #0f172a; border-color: #475569; }
+      @media (max-width: 400px) { #startup { margin: 8vh 1rem; padding: 1.5rem; } }
+    </style>
   </head>
   <body class="h-full">
-    <div id="root"></div>
+    <div id="root">
+      <main id="startup" lang="en" aria-labelledby="startup-title">
+        <h1 id="startup-title">Loading Cockpit</h1>
+        <p id="startup-message" role="status">Please wait while the Cockpit starts.</p>
+        <p id="startup-wait">If loading fails, wait 60 seconds before reloading this page.</p>
+        <button id="startup-retry" type="button" disabled>Retry loading</button>
+        <noscript><p>JavaScript is required. Enable JavaScript, then reload this page.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
