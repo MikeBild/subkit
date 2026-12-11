@@ -205,6 +205,7 @@ apps/engine/src/connectors/drivers/tests/graphql.test.ts                        
 apps/engine/src/conversations/agent/skills/content/turn-rhythm-and-language.md                                         1
 apps/engine/src/conversations/approval-rules/core/spoken-rule.ts                                                       3
 apps/engine/src/conversations/approval-rules/tests/scope.test.ts                                                       4
+apps/engine/src/conversations/approval-rules/core/spoken-rule.test.ts                                                  1
 apps/engine/src/conversations/approval-rules/tests/store.int.test.ts                                                   1
 apps/engine/src/conversations/authoring-pipeline.ts                                                                    1
 apps/engine/src/conversations/conversation-run-admission.authority.integration.test.ts                                 1
