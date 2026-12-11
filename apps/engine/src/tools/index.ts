@@ -7,6 +7,7 @@ export {
 export * from "./approval-portal.ts";
 export type { ApprovalSubject } from "./approval-subject.ts";
 export * from "./dispatcher.ts";
+export { isEgressAdministrator } from "./persistence/approval-egress.ts";
 export * from "./policy.ts";
 export { conversationToolProvider } from "./providers/conversation.ts";
 export { staticToolProvider } from "./providers/static.ts";

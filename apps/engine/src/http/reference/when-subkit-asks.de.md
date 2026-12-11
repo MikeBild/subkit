@@ -77,6 +77,8 @@ Ruft ein KI-Client wie Claude oder ChatGPT über MCP ein Tool auf, das eine Ents
 | **Eingaben** | Bis zu acht kennzeichnende Eingaben: IDs, Slugs, Name, Umgebung, Version und Methode. Alles andere, etwa Pfade, SQL, Nachrichtentext und Zugangsdaten, wird nur gezählt. |
 | **Warum eine Entscheidung nötig ist** | Der Grund, mit einem Link auf die Einstellung, die ihn steuert, oder dem Hinweis, dass diese Aktion immer fragt. Bei einer umkehrbaren Änderung aus einem KI-Client öffnet der Link **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben**. |
 
+**Diesen Connector und diese Aktion immer erlauben** steht Administratoren bei einer Egress-Freigabe zur Verfügung. Die Auswahl speichert unter **Einstellungen → Regeln** eine Egress-Regel für genau diese Aktion ohne Ablaufdatum oder Tageslimit und erlaubt den ausstehenden Aufruf. Zum Widerrufen diese Regel entfernen. Haben sich Regeln oder Connector seit dem Öffnen geändert, eine neue Freigabe anfordern. Lese- und Schreibregeln sowie andere Schutzregeln gelten weiterhin.
+
 **Einmal erlauben** erlaubt genau diesen einen Aufruf. Danach ruft der Client `confirm_tool_call` auf, um ihn auszuführen. Der Audit-Trail hält `approval.requested` mit Tool, Grund und der Angabe fest, ob die Aktion immer fragt.
 
 ### So entscheidet SubKit

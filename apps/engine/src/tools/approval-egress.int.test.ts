@@ -244,3 +244,38 @@ test("durable Egress rolls back the grant, policy and audits together on storage
     .where(eq(auditLog.resource_id, input.approval_id));
   expect(audits.map((row) => row.action)).toEqual(["approval.requested"]);
 });
+
+test("a member cannot use a forged durable portal submission", async () => {
+  const input = await pending();
+  await server.db
+    .update(users)
+    .set({ role_id: await builtinRoleId(server.db, "member") })
+    .where(eq(users.id, server.userId));
+  if (!input.approval_url) throw new Error("missing URL");
+  const html = await (
+    await fetch(input.approval_url, { headers: { cookie: browserCookie } })
+  ).text();
+  expect(html).not.toContain('value="always"');
+  const csrf = /name="csrf_token" value="([^"]+)"/.exec(html)?.[1] ?? "";
+  const before = await readExternalPolicy(server.db, server.tenantId);
+  const response = await fetch(`${server.baseUrl}/v1/tool-approvals/decide`, {
+    method: "POST",
+    headers: { cookie: browserCookie, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant: new URL(input.approval_url).searchParams.get("grant")!,
+      decision: "always",
+      csrf_token: csrf,
+    }),
+  });
+  expect(response.status).toBe(400);
+  expect((await approvalRow(input.approval_id))?.granted_at).toBeNull();
+  expect(await readExternalPolicy(server.db, server.tenantId)).toEqual(before);
+});
+
+test("concurrent durable submissions create one decision and one revision", async () => {
+  const input = await pending();
+  const before = await readExternalPolicy(server.db, server.tenantId);
+  const results = await Promise.all([grantApproval(input), grantApproval(input)]);
+  expect(results.filter((result) => result.ok)).toHaveLength(1);
+  expect((await readExternalPolicy(server.db, server.tenantId)).revision).toBe(before.revision + 1);
+});

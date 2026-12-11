@@ -77,6 +77,8 @@ When an AI client such as Claude or ChatGPT calls a tool over MCP that needs a d
 | **Inputs** | Up to eight identifying inputs: IDs, slugs, name, environment, version, and method. Everything else, such as paths, SQL, message text, and credentials, is only counted. |
 | **Why a decision is needed** | The reason, with a link to the setting that controls it, or a note that this action always asks. For a reversible change from an AI client, the link opens **Allow changes to SubKit from AI clients without asking**. |
 
+**Always allow this connector and action** is available to administrators for an Egress approval. It saves an action-scoped Egress Allow row in **Settings → Rules**, without expiry or a daily limit, and approves the pending call. Remove that row to revoke it. If the rules or connector changed while the page was open, request a fresh approval. Read and Write rules and other guards still apply.
+
 **Allow once** permits exactly this one call. The client then calls `confirm_tool_call` to run it. The audit trail records `approval.requested` with the tool, the reason, and whether the action always asks.
 
 ### How SubKit decides

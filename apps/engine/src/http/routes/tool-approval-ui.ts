@@ -43,6 +43,14 @@ export function approvalReason(
 ): { text: string; link: { href: string; label: string } | null } {
   const workspace = { href: WORKSPACE_APPROVALS_HREF, label: copy.openWorkspaceApprovals };
   if (action.always_asks) return { text: copy.reasonAlwaysAsks, link: null };
+  if (action.confirmation_reason?.class === "egress")
+    return {
+      text: copy.reasonEgress,
+      link: {
+        href: `/cockpit/settings?area=rules&rule_id=${encodeURIComponent(action.confirmation_reason.rule_id)}`,
+        label: copy.openWorkspaceApprovals,
+      },
+    };
   if (action.mcp_change_setting)
     return {
       text: copy.reasonChangeOptOut,
@@ -250,7 +258,7 @@ export function decidedResult(
   view: ApprovalPortalView,
   look: PageLook,
   decision: "approve" | "decline",
-  opts: { resumed: boolean; conversationId?: string | null },
+  opts: { resumed: boolean; conversationId?: string | null; durable?: boolean },
 ): DecisionResult {
   const copy = approvalCopy(look.locale);
   const what = decisionSubject(view, copy);
@@ -258,7 +266,10 @@ export function decidedResult(
   return {
     kind: allowed ? "allowed" : "declined",
     title: allowed ? copy.result.allowedTitle : copy.result.declinedTitle,
-    sentence: (allowed ? copy.result.allowed : copy.result.declined).replace("{what}", what),
+    sentence:
+      opts.durable && allowed
+        ? copy.durableSaved
+        : (allowed ? copy.result.allowed : copy.result.declined).replace("{what}", what),
     next: opts.resumed && allowed ? copy.result.continues : copy.result.close,
     conversationId: opts.conversationId ?? null,
   };
@@ -327,7 +338,7 @@ export function problemResult(
 export function buildApprovalDecisionHtml(
   view: ApprovalPortalView,
   grant: string,
-  approver: { email: string; user_id?: string },
+  approver: { email: string; user_id?: string; can_allow_egress?: boolean },
   csrfToken: string,
   look: PageLook,
   actionPath = APPROVAL_PORTAL_PATH,
@@ -341,6 +352,13 @@ export function buildApprovalDecisionHtml(
   }).format(view.expires_at);
   const environment = environmentLabel(view, copy);
   const action = view.preview?.action;
+  const durable =
+    approver.can_allow_egress &&
+    action?.confirmation_reason?.class === "egress" &&
+    action.egress_target;
+  const alwaysButton = durable
+    ? `<button class="button outline" type="submit" name="decision" value="always">${copy.approveAlways}</button>`
+    : "";
   const binding = view.preview?.prepared_workflow;
   const requester = view.requester;
   const requesterLabel = requester
@@ -373,8 +391,9 @@ export function buildApprovalDecisionHtml(
   const boundRequests = direct ? [direct.review] : reviews;
   const firstBound = boundRequests[0];
   const boundTarget = firstBound ? approvalDisplayTarget(firstBound.url) : null;
-  const title =
-    boundRequests.length > 1
+  const title = durable
+    ? copy.egressTitle
+    : boundRequests.length > 1
       ? copy.titleForRequests.replace("{count}", String(boundRequests.length))
       : firstBound && boundTarget
         ? copy.titleForTarget
@@ -439,7 +458,7 @@ ${review ? `<dt>${copy.attempts}</dt><dd>${escapeHtml(copy.attemptsValue.replace
   const language = `<form method="POST" action="${escapeHtml(actionPath)}" aria-label="${copy.language}">${hidden}<button class="button ghost" type="submit" name="language" value="de" lang="de" aria-pressed="${locale === "de"}">Deutsch</button><button class="button ghost" type="submit" name="language" value="en" lang="en" aria-pressed="${locale === "en"}">English</button></form>`;
   return portalPage(
     look,
-    `${pageHead({ title, slot: "auth-heading", line: copy.intro, chip: { tone: "warning", word: copy.pending } })}
+    `${pageHead({ title, slot: "auth-heading", line: durable ? copy.egressIntro : copy.intro, chip: { tone: "warning", word: copy.pending } })}
 <dl class="facts">${glance}</dl>${inputs}${boundRequests.length === 0 && !subject && !action ? `<p class="muted">${copy.unknownEffect}</p>` : ""}${why}
 <details><summary>${copy.details}</summary><div class="stack">
 <p>${copy.contextNote}</p>
@@ -449,7 +468,7 @@ ${action ? "" : `<h2>${copy.why}</h2><p>${copy.whyHelp}</p>`}<h2>${copy.changes}
 <p class="note" role="note"><span class="strong">${copy.outcome}.</span> ${copy.outcomeHelp}</p>
 <p>${copy.attribution}</p></div></details>
 <p>${copy.signed} <strong>${escapeHtml(approver.email)}</strong>.</p>
-<form method="POST" action="${escapeHtml(actionPath)}">${hidden}<input type="hidden" name="language" value="${locale}">${pageActions(`<button class="button outline" type="submit" name="decision" value="decline">${copy.decline}</button><button class="button primary" type="submit" name="decision" value="approve">${copy.approve}</button>`)}</form>`,
+<form method="POST" action="${escapeHtml(actionPath)}">${hidden}<input type="hidden" name="language" value="${locale}">${pageActions(`<button class="button outline" type="submit" name="decision" value="decline">${copy.decline}</button><button class="button primary" type="submit" name="decision" value="approve">${copy.approve}</button>${alwaysButton}`)}</form>`,
     { wide: true, footer: language },
   );
 }

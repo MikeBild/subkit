@@ -1,6 +1,7 @@
 export * from "./adapters/local-passkey.ts";
 export * from "./browser-session.ts";
 export * from "./browser-session-store.ts";
+export { browserSessionDenyReason, sessionSlidingMs } from "./browser-session-validity.ts";
 export * from "./desktop-login.ts";
 export { recordAuthFailure } from "./failed-auth-tracker.ts";
 export * from "./hooks.ts";

@@ -36,6 +36,12 @@ const en = {
     "No “Allow without asking” rule covers this request. Rules only apply to connectors created after the rules were saved, or to existing connectors you applied them to.",
   reasonAskFirst:
     "“Ask before writing” is on for you. It applies to every write, even when the workspace allows requests without asking.",
+  egressTitle: "Review external data access",
+  egressIntro: "Allow this call once, or save a rule for this connector and action.",
+  durableSaved:
+    "The call is approved and an Egress Allow rule is saved in Settings → Rules. It lasts until revoked, without expiry or a daily limit. Other approval rules still apply.",
+  reasonEgress:
+    "Egress asks before full connector data leaves SubKit for an external client. Allow once, or let an administrator allow this connector and action until the rule is revoked.",
   reasonWorkspaceRule: "One of your rules asks before this request.",
   reasonInput:
     "The inputs need a decision, for example a write, a connector’s full response or passing run data on.",
@@ -103,6 +109,7 @@ const en = {
   signed: "Signed in as",
   attribution: "Your decision is recorded against this account.",
   approve: "Allow once",
+  approveAlways: "Always allow this connector and action",
   decline: "Decline",
   language: "Language",
   outcome: "Decision and execution are separate",
@@ -178,6 +185,13 @@ const de: typeof en = {
     "Für diese Anfrage gilt keine Regel „Ohne Rückfrage“. Regeln gelten nur für Connectors, die nach dem Speichern der Regeln angelegt wurden, oder für bestehende Connectors, auf die du sie angewendet hast.",
   reasonAskFirst:
     "Bei dir ist „Vor dem Schreiben fragen“ eingeschaltet. Das gilt für jeden Schreibzugriff, auch wenn der Arbeitsbereich Anfragen ohne Rückfrage erlaubt.",
+  egressTitle: "Externen Datenzugriff prüfen",
+  egressIntro:
+    "Diesen Aufruf einmal erlauben oder eine Regel für diesen Connector und diese Aktion speichern.",
+  durableSaved:
+    "Der Aufruf ist erlaubt und eine Egress-Regel ist unter Einstellungen → Regeln gespeichert. Sie gilt bis zum Widerruf, ohne Ablaufdatum oder Tageslimit. Andere Freigaberegeln gelten weiterhin.",
+  reasonEgress:
+    "Egress fragt, bevor vollständige Connector-Daten SubKit an einen externen Client verlassen. Einmal erlauben oder als Administrator diesen Connector und diese Aktion bis zum Widerruf erlauben.",
   reasonWorkspaceRule: "Eine deiner Regeln verlangt für diese Anfrage eine Rückfrage.",
   reasonInput:
     "Die Eingaben verlangen eine Entscheidung, etwa ein Schreibzugriff, die vollständige Antwort eines Connectors oder die Weitergabe von Run-Daten.",
@@ -246,6 +260,7 @@ const de: typeof en = {
   signed: "Angemeldet als",
   attribution: "Deine Entscheidung wird diesem Konto zugeordnet.",
   approve: "Einmal erlauben",
+  approveAlways: "Diesen Connector und diese Aktion immer erlauben",
   decline: "Ablehnen",
   language: "Sprache",
   outcome: "Entscheidung und Run sind getrennt",
@@ -292,6 +307,10 @@ export function approvalCopy(locale: AuthLocale): typeof en {
 export function approvalDenialCopy(code: ApprovalDecisionDenialCode, locale: AuthLocale): string {
   const result = approvalCopy(locale).result;
   const messages: Record<ApprovalDecisionDenialCode, string> = {
+    approval_rule_refused:
+      locale === "de"
+        ? "Die dauerhafte Freigabe ist nicht mehr verfügbar. Regeln neu laden und eine neue Freigabe von einem Administrator anfordern."
+        : "This durable approval is no longer available. Reload the rules and request a fresh approval from an administrator.",
     approval_not_found: result.expired,
     approval_already_granted: result.answeredGranted,
     approval_already_declined: result.answeredDeclined,
