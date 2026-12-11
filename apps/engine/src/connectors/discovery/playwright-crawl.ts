@@ -1,6 +1,7 @@
 import { envList, readEnv } from "../../env.ts";
 import { log } from "../../logging/index.ts";
 import { scrubUrl } from "../egress.ts";
+import { assertEgressAllowed, resolveTenantEgressContext } from "../egress-guard.ts";
 import { htmlToMarkdown } from "./html-to-markdown.ts";
 import {
   DiscoveryError,
@@ -369,6 +370,8 @@ class PlaywrightCrawlStrategy implements DiscoveryStrategy {
       strategy: this.name,
       url: scrubUrl(url),
     });
+
+    assertEgressAllowed(url, await resolveTenantEgressContext(opts));
 
     const origin = originOf(url);
     if (!origin) {
