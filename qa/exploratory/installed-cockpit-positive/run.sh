@@ -97,6 +97,22 @@ chmod 700 "$cli"
 test "$("$cli" --version)" = "${tag#v}"
 export QA_FIRST_CLI="$cli" QA_FIRST_CLI_SHA="$cli_digest" QA_FIRST_CLI_HOME="$runtime/home"
 cd "$runtime"
+local_model=()
+if [[ "${2:-}" == */first-use-approver-binding/journey.mjs ]]; then
+  node "$root/qa/task-personas/provider.mjs" "$runtime/provider-port" >provider.private.log 2>&1 &
+  fixture_pid=$!
+  for _ in $(seq 1 30); do
+    if [[ -s provider-port ]]; then break; fi
+    kill -0 "$fixture_pid"
+    sleep 1
+  done
+  export QA_OPENAI_URL="http://127.0.0.1:$(cat provider-port)/v1"
+  config="$runtime/config/subkit.config.json"
+  if [[ ! -f "$config" ]]; then echo '{}' > "$config"; fi
+  jq --arg url "$QA_OPENAI_URL" '.llm.providers.openai.base_url = $url' "$config" > "$config.tmp"
+  mv "$config.tmp" "$config"
+  local_model=(LLM_PROVIDER=openai OPENAI_BASE_URL="$QA_OPENAI_URL" OPENAI_API_KEY=synthetic-offline)
+fi
 engine_master_key=$(openssl rand -hex 32)
 start_engine() {
   env -i TZ=UTC PATH="$PATH" HOME="$runtime/home" CONFIGURATION_DIRECTORY="$runtime/config" STATE_DIRECTORY="$runtime/state" \
@@ -106,7 +122,7 @@ start_engine() {
     MASTER_KEY="$engine_master_key" SUBKIT_BOOTSTRAP_KEY="$QA_FIRST_BOOTSTRAP" \
     OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3_port" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit \
     OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
-    "$runtime/engine" >> "$runtime/engine.log" 2>&1 &
+    "${local_model[@]}" "$runtime/engine" >> "$runtime/engine.log" 2>&1 &
   engine_pid=$!
   for _ in $(seq 1 50); do
     if curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null 2>&1; then break; fi

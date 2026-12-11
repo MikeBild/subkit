@@ -180,6 +180,7 @@ stage=local-provider
 llm_provider=openai
 if [[ "$journey" == qa/knowledge-intake/journey.mjs || "$journey" == qa/knowledge-search/journey.mjs ]]; then llm_provider=mock; fi
 provider=qa/task-budget/provider.mjs
+if [[ "$journey" == qa/exploratory/first-time-settings/journey.mjs ]]; then provider=qa/task-personas/provider.mjs; fi
 if [[ "$journey" == qa/usage-investigation/journey.mjs ]]; then provider=qa/usage-investigation/provider.mjs; fi
 export QA_COMPOSE_PROJECT="$project"
 if [[ "$journey" == qa/execution-identity/journey.mjs ]]; then export QA_EXECUTION_IDENTITY_PROVIDER=1; fi

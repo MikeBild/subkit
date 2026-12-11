@@ -1,3 +1,4 @@
+import { createAgentFromChat } from '../../lib/create-agent-from-chat.mjs';
 import { finishPersonalSetup } from '../../lib/personal-setup.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -86,7 +87,21 @@ async function inventory() {
 }
 async function task(page, key, env, label) {
   await page.getByTestId('nav-tasks').click();
-  await page.getByTestId('tasks-new').click();
+  const legacy = page.getByTestId('tasks-new');
+  const modern = page.getByTestId('agents-new');
+  await legacy.or(modern).first().waitFor();
+  if (await modern.isVisible()) {
+    const request = { name: 'QA settings ' + label, goal: 'Count the synthetic harbor queue',
+      done_when: 'Return a two-line synthetic count.' };
+    const created = await createAgentFromChat(page, request);
+    const persisted = await api('/v1/tasks/' + created.id, key);
+    assert.equal(persisted.id, created.id);
+    assert.equal(persisted.goal, request.goal);
+    assert.equal(persisted.done_when, request.done_when);
+    assert.equal(persisted.environment, env);
+    return { entry: 'chat', taskId: created.id, environmentSpecified: false, persistedEnvironment: persisted.environment };
+  }
+  await legacy.click();
   await page.locator('#task-form-goal').fill('QA ' + label + ' synthetic harbor queue');
   await page.locator('#task-form-done-when').fill('Return a two-line synthetic count.');
   const hint = await page.getByTestId('task-form-environment-default').innerText();
@@ -144,6 +159,7 @@ async function workflow(page, key, env, label) {
 let member, memberKey, adminPage, memberPage;
 try {
   const boot = await api('/v1/bootstrap/complete', null, { token, admin_email: 'settings-admin@example.test',
+    ...(process.env.QA_OPENAI_URL && { llm_provider: 'openai', llm_api_key: 'synthetic-offline', llm_model: 'qa-offline' }),
     tenant_name: 'Synthetic harbor workspace' }, 200);
   assert.ok(boot.api_key, 'workspace bootstrap issues the key for member provisioning');
   admin = (await api('/v1/identity/api-keys', boot.api_key, {

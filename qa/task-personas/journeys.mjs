@@ -1,3 +1,4 @@
+import { createAgentFromChat } from '../lib/create-agent-from-chat.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
 const {chromium} = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
@@ -126,43 +127,20 @@ async function action(page, method, pattern, click) {
   return {http: response.status(), data: await response.json().catch(() => null)};
 }
 const submit = page => page.getByRole('dialog').locator('button[type=submit]').filter({visible:true}).first().click();
-async function createFromChat(page, id, row, goalText, workflowId) {
-  const name = 'QA agent ' + id;
-  const request = { name, goal: goalText, done_when: output };
-  if (workflowId) Object.assign(request, { workflow_ids: [workflowId], environment: 'dev' });
-  await test(page, 'agents-new').click();
-  await page.waitForURL(url => url.pathname === '/cockpit/chat/new');
-  const prompt = 'Create this manual agent without running or scheduling it. QA agent request: ' + JSON.stringify(request);
-  await test(page, 'chat-composer-input').fill(prompt);
-  await test(page, 'chat-composer-submit').click();
-  const approval = page.getByTestId(/^chat-message-.*-approval-approve$/).filter({ visible: true });
-  await approval.waitFor({ timeout: 30000 });
-  const matches = async () => page.evaluate(async taskName => {
-    const response = await fetch('/v1/tasks');
-    if (!response.ok) throw new Error('Task inventory HTTP ' + response.status);
-    return (await response.json()).items.filter(item => item.name === taskName);
-  }, name);
-  assert.deepEqual(await matches(), [], 'the card precedes task persistence');
-  await approval.click();
-  let items = [];
-  for (let attempt = 0; attempt < 30; attempt++) {
-    items = await matches();
-    if (items.length) break;
-    await new Promise(resolve => setTimeout(resolve, 500));
-  }
-  assert.equal(items.length, 1, 'one approved agent is stored');
-  const stored = items[0];
-  assert.equal(stored.goal, goalText);
-  row.create = { entry: 'chat', name: stored.name, taskId: stored.id, count: items.length };
-  return { path: '/v1/tasks/' + stored.id, id: stored.id, text: goalText, name };
-}
 async function create(page, id, row, workflowName, taskGoal = goal, workflowId) {
   await test(page, 'nav-tasks').click();
   const legacy = test(page, 'tasks-new');
   const modern = test(page, 'agents-new');
   await legacy.or(modern).first().waitFor();
   const text = 'QA ' + id + ' | ' + taskGoal;
-  if (await modern.isVisible()) return createFromChat(page, id, row, text, workflowId);
+  if (await modern.isVisible()) {
+    const name = 'QA agent ' + id;
+    const request = { name, goal: text, done_when: output };
+    if (workflowId) Object.assign(request, { workflow_ids: [workflowId], environment: 'dev' });
+    const stored = await createAgentFromChat(page, request);
+    row.create = { entry: 'chat', name: stored.name, taskId: stored.id };
+    return { path: '/v1/tasks/' + stored.id, id: stored.id, text, name };
+  }
   await legacy.click();
   await goalField(page).fill(text);
   await outputField(page).fill(output);
