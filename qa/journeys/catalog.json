@@ -2066,10 +2066,10 @@
       "cleanupReceipt": true,
       "cases": [
         "cockpit-inbox-clearing-bulk-selection-keeps-items",
-        "cockpit-inbox-filter-sheet-dismissal-does-not-apply",
-        "cockpit-inbox-filters-intersect-origin-and-review-state",
-        "cockpit-inbox-group-by-origin-keeps-note-and-capture-separate",
+        "cockpit-inbox-kind-filter-intersects-search",
+        "cockpit-inbox-kind-groups-preserve-membership",
         "cockpit-inbox-original-page-link-retains-source-address",
+        "cockpit-inbox-reset-kind-filter-restores-entries",
         "cockpit-inbox-search-matches-localized-body"
       ]
     },
@@ -13057,7 +13057,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 132
+        "line": 141
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
@@ -13066,63 +13066,63 @@
       ]
     },
     {
-      "id": "cockpit-inbox-filter-sheet-dismissal-does-not-apply",
+      "id": "cockpit-inbox-reset-kind-filter-restores-entries",
       "surface": "cockpit",
       "persona": "Inbox curator",
-      "goal": "Dismiss an unapplied inbox filter and retain the visible list",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Dismiss an unapplied inbox filter and retain the visible list",
-      "expected": "Closing the filter sheet without applying keeps the current Inbox rows",
-      "readback": "Bulk retest on v14.3.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110. Reviewed readback: Bulk retest on v14.2.2 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110. Reviewed readback: Bulk retest on v14.1.1 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110. Reviewed readback: Bulk retest on v14.1.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110. Reviewed readback: Bulk retest on v14.0.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110. Reviewed readback: Bulk retest on v13.4.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110. Reviewed readback: Bulk retest on v13.2.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110. Reviewed readback: {\"before\": [\"Depot note A\", \"Station article B\", \"Station reviewing C\"], \"after\": [\"Depot note A\", \"Station article B\", \"Station reviewing C\"], \"http\": \"capture\"}",
+      "goal": "Choosing All after Support restores the complete Inbox membership without editing an item.",
+      "given": "Four entries in the mounted Inbox, one Support item and three Collected items, plus an independent HTTP reader.",
+      "action": "Select Support, then All.",
+      "expected": "Choosing All after Support restores the complete Inbox membership without editing an item.",
+      "readback": "Compare the exact visible titles with the seeded entries and independently reopen the support item.",
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 94
+        "line": 93
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
       "criteria": [
-        "Closing the filter sheet without applying keeps the current Inbox rows"
+        "Choosing All after Support restores the complete Inbox membership without editing an item."
       ]
     },
     {
-      "id": "cockpit-inbox-filters-intersect-origin-and-review-state",
+      "id": "cockpit-inbox-kind-filter-intersects-search",
       "surface": "cockpit",
       "persona": "Inbox curator",
-      "goal": "Filter the Inbox by both capture origin and collected state",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Filter the Inbox by both capture origin and collected state",
-      "expected": "The collected browser filter excludes the collected note and the browser item under review",
-      "readback": "Bulk retest on v14.3.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:214-237,412-437. Reviewed readback: Bulk retest on v14.2.2 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:214-237,412-437. Reviewed readback: Bulk retest on v14.1.1 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:214-237,412-437. Reviewed readback: Bulk retest on v14.1.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:214-237,412-437. Reviewed readback: Bulk retest on v14.0.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:214-237,412-437. Reviewed readback: Bulk retest on v13.4.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:214-237,412-437. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:214-237,412-437. Reviewed readback: Bulk retest on v13.2.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:214-237,412-437. Reviewed readback: {\"visible\": [\"Station article B\"], \"http\": [\"Station article B\"]}",
+      "goal": "Collected and a search together exclude the matching Support item and nonmatching collected items.",
+      "given": "Four entries in the mounted Inbox, one Support item and three Collected items, plus an independent HTTP reader.",
+      "action": "Search for station and select Collected.",
+      "expected": "Collected and a search together exclude the matching Support item and nonmatching collected items.",
+      "readback": "Compare the exact visible titles with the seeded entries and independently reopen the support item.",
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 104
+        "line": 106
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
       "criteria": [
-        "The collected browser filter excludes the collected note and the browser item under review"
+        "Collected and a search together exclude the matching Support item and nonmatching collected items."
       ]
     },
     {
-      "id": "cockpit-inbox-group-by-origin-keeps-note-and-capture-separate",
+      "id": "cockpit-inbox-kind-groups-preserve-membership",
       "surface": "cockpit",
       "persona": "Inbox curator",
-      "goal": "Keep notes and browser captures in their own groups",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Keep notes and browser captures in their own groups",
-      "expected": "Grouping by origin shows distinct note and browser headings and places each entry in its own group",
-      "readback": "Bulk retest on v14.3.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:238-245,414-416. Reviewed readback: Bulk retest on v14.2.2 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:238-245,414-416. Reviewed readback: Bulk retest on v14.1.1 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:238-245,414-416. Reviewed readback: Bulk retest on v14.1.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:238-245,414-416. Reviewed readback: Bulk retest on v14.0.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:238-245,414-416. Reviewed readback: Bulk retest on v13.4.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:238-245,414-416. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:238-245,414-416. Reviewed readback: Bulk retest on v13.2.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:238-245,414-416. Reviewed readback: {\"lines\": [\"BROWSER · 2\", \"\\t\\n\\nStation reviewing C\\n\\nBrowser\\n\\n\\t\\nstation.example.test\\n\\tStation Notes\\t\\nIn review\\tNov 26, 2026, 7:37 PM\", \"\\t\\n\\nStation article B\\n\\nBrowser\\n\\n\\t\\nstation.example.test\\n\\tStation Notes\\t\\nCollected\\tNov 26, 2026, 7:37 PM\", \"NOTE · 1\", \"\\t\\n\\nDepot note A\\n\\nNote\\n\\n\\t\\n\\tStation Notes\\t\\nCollected\\tNov 26, 2026, 7:36 PM\"], \"note\": 3, \"capture\": 0, \"origins\": [\"note\", \"capture\"]}",
+      "goal": "Grouping by Kind separates Support and Collected entries. Removing grouping preserves all entries.",
+      "given": "Four entries in the mounted Inbox, one Support item and three Collected items, plus an independent HTTP reader.",
+      "action": "Select Kind, inspect both groups, then select None.",
+      "expected": "Grouping by Kind separates Support and Collected entries. Removing grouping preserves all entries.",
+      "readback": "Compare the exact visible titles with the seeded entries and independently reopen the support item.",
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 120
+        "line": 126
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
       "criteria": [
-        "Grouping by origin shows distinct note and browser headings and places each entry in its own group"
+        "Grouping by Kind separates Support and Collected entries. Removing grouping preserves all entries."
       ]
     },
     {
@@ -13137,7 +13137,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 144
+        "line": 178
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
@@ -13157,7 +13157,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 110
+        "line": 119
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",

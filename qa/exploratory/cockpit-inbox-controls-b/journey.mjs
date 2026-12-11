@@ -72,13 +72,14 @@ try {
   const id=x=>page.getByTestId(x);
   const shot=n=>page.screenshot({path:out+'/'+n+'.png'});
   const doc='apps/cockpit/src/features/knowledge/inbox.tsx';
-  const seed=(title,body,source_url)=>ok(route,'POST',{title,body,captured_at:now(),client_request_id:randomUUID(),
-    category:'station-notes',...(source_url?{source_url}:{})},owner,201);
+  const seed=(title,body,source_url,category='station-notes')=>ok(route,'POST',{title,body,captured_at:now(),client_request_id:randomUUID(),
+    category,...(source_url?{source_url}:{})},owner,201);
   const original='https://station.example.test/reference?q=Z%C3%BCrich#platform';
   const a=await seed('Depot note A','Local marker Zürich stored in this note only.');
   const b=await seed('Station article B','Browser record for the station.',original);
   const clipReview=await seed('Station reviewing C','Browser record waiting for review.','https://review.example.test/other');
   await ok(route+'/'+clipReview.id,'PATCH',{expected_version:clipReview.version,state:'reviewing'},owner);
+  const support=await seed('Station support D','Separate support-kind control.',undefined,'support');
   const saved=x=>ok(route+'/'+x.id,'GET',undefined,peer);
   page.on('response',res=>{if(new URL(res.url()).pathname.startsWith(prefix+'/api/v1/intake'))void browserResponse(res);});
   const visible=name=>page.getByText(name,{exact:true});
@@ -86,24 +87,34 @@ try {
   const selectEntry=name=>inbox.getByRole('checkbox',{name:'Select '+name,exact:true});
   const titles=async()=>(await inbox.getByRole('listitem').locator('button span[title]').allInnerTexts()).sort();
   const home=async()=>{await page.goto(base+prefix+'/intake');await visible(a.title).waitFor();await visible(b.title).waitFor();await visible(clipReview.title).waitFor();};
-  const select=async (name,value)=>{await id(name).click();await id(name+'-option-'+value).click();};
-  await goal('cockpit-inbox-filter-sheet-dismissal-does-not-apply',doc+':215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110','Closing the filter sheet without applying keeps the current Inbox rows',async r=>{
-    await home();const before=await titles();
-    await id('filter-bar-open').click();await select('kn-inbox-origin','note');await id('filter-bar-sheet').getByRole('button',{name:'Close',exact:true}).click();
-    await id('filter-bar-sheet').waitFor({state:'hidden'});
-    r.actual={before,after:await titles(),http:(await saved(b)).original_snapshot.origin};await shot('dismissed-filter');
-    assert.deepEqual(r.actual.after,before);
-    assert.equal(before.length,3);
-    assert.equal(r.actual.http,'capture');
+  const collection='apps/cockpit/src/features/inbox/model/inbox-items.ts';
+  const chip=name=>inbox.locator('[data-slot="filter-chips"]').getByRole('button',{name:new RegExp('^'+name+'(?:\\s|$)')});
+  const allTitles=[a.title,b.title,clipReview.title,support.title].sort();
+  await goal('cockpit-inbox-reset-kind-filter-restores-entries',collection,'Choosing All after Support restores the complete Inbox membership without editing an item.',async r=>{
+    await home();
+    const before=await saved(support);
+    await chip('Support').click();
+    await visible(a.title).waitFor({state:'hidden'});
+    assert.deepEqual(await titles(),[support.title]);
+    await chip('All').click();
+    await visible(a.title).waitFor();
+    r.actual={visible:await titles(),version:(await saved(support)).version};
+    assert.deepEqual(r.actual.visible,allTitles);
+    assert.equal(r.actual.version,before.version);
+    await shot('reset-kind-filter');
   });
-  await goal('cockpit-inbox-filters-intersect-origin-and-review-state',doc+':214-237,412-437','The collected browser filter excludes the collected note and the browser item under review',async r=>{
-    await home();await id('filter-bar-open').click();
-    await select('kn-inbox-origin','clip');await select('kn-inbox-state','collected');
-    await id('filter-bar-apply').click();await visible(a.title).waitFor({state:'hidden'});await visible(clipReview.title).waitFor({state:'hidden'});
-    const oracle=await ok(route+'?origin=capture&state=collected','GET',undefined,peer);
-    r.actual={visible:await titles(),http:oracle.items.map(x=>x.title)};await shot('intersected-filters');
-    assert.deepEqual(r.actual.visible,[b.title]);
-    assert.deepEqual(r.actual.http,r.actual.visible);
+  await goal('cockpit-inbox-kind-filter-intersects-search',collection,'Collected and a search together exclude the matching Support item and nonmatching collected items.',async r=>{
+    await home();
+    const search=inbox.getByRole('searchbox');
+    await search.fill('station');
+    await visible(a.title).waitFor({state:'hidden'});
+    await visible(support.title).waitFor();
+    await chip('Collected').click();
+    await visible(support.title).waitFor({state:'hidden'});
+    r.actual={visible:await titles(),supportCategory:(await saved(support)).category};
+    assert.deepEqual(r.actual.visible,[b.title,clipReview.title].sort());
+    assert.equal(r.actual.supportCategory,'support');
+    await shot('kind-and-search');
   });
   await goal('cockpit-inbox-search-matches-localized-body',doc+':226-237','Inbox search matches localized body text and excludes similarly unrelated titles',async r=>{
     await home();await inbox.getByRole('searchbox').fill('Zürich');await visible(b.title).waitFor({state:'hidden'});
@@ -112,16 +123,20 @@ try {
     assert.match(r.actual.body,/Zürich/);
     assert.doesNotMatch(a.title,/Zürich/);
   });
-  await goal('cockpit-inbox-group-by-origin-keeps-note-and-capture-separate',doc+':238-245,414-416','Grouping by origin shows distinct note and browser headings and places each entry in its own group',async r=>{
-    await home();await id('filter-bar-open').click();await select('kn-group','origin');await id('filter-bar-apply').click();
-    await page.locator('tbody th').first().waitFor();
-    const lines=await page.locator('tbody tr').allInnerTexts();
-    const note=lines.findIndex(x=>/^note\s+·/i.test(x)),capture=lines.findIndex(x=>/^browser\s+·/i.test(x));
-    r.actual={lines,note,capture,origins:[(await saved(a)).original_snapshot.origin,(await saved(b)).original_snapshot.origin]};await shot('groups-origin');
-    assert.ok(note>=0&&capture>=0&&note!==capture);
-    assert.match(lines[note+1],/Depot note A/);
-    assert.match(lines[capture+1],/Station (article B|reviewing C)/);
-    assert.deepEqual(r.actual.origins,['note','capture']);
+  await goal('cockpit-inbox-kind-groups-preserve-membership',collection,'Grouping by Kind separates Support and Collected entries. Removing grouping preserves all entries.',async r=>{
+    await home();
+    await inbox.locator('[data-segment="kind"]').click();
+    const supportGroup=inbox.getByRole('region',{name:'Support',exact:true});
+    const collectedGroup=inbox.getByRole('region',{name:'Collected',exact:true});
+    await supportGroup.getByText(support.title,{exact:true}).waitFor();
+    for(const entry of [a,b,clipReview]) await collectedGroup.getByText(entry.title,{exact:true}).waitFor();
+    assert.equal(await collectedGroup.getByText(support.title,{exact:true}).count(),0);
+    await inbox.locator('[data-segment="none"]').click();
+    await supportGroup.waitFor({state:'hidden'});
+    r.actual={visible:await titles(),category:(await saved(support)).category};
+    assert.deepEqual(r.actual.visible,allTitles);
+    assert.equal(r.actual.category,'support');
+    await shot('ungrouped-membership');
   });
   await goal('cockpit-inbox-clearing-bulk-selection-keeps-items',doc+':465-492; apps/cockpit/src/features/knowledge/ui/inbox-bulk-bar.tsx:22-31','Clear two bulk selections without changing either persisted entry',async r=>{
     await home();const before=await Promise.all([saved(a),saved(b)]);

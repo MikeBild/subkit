@@ -159,9 +159,9 @@
 | [cockpit-help-feature-index-opens-localized-branding-guide](cockpit-help-feature-index-opens-localized-branding-guide.md) | Lokales Branding-Kapitel aus dem Funktionsverzeichnis öffnen | automated |
 | [cockpit-help-find-exact-budget-setting](cockpit-help-find-exact-budget-setting.md) | Budgetsteuerung über die Hilfe finden | automated |
 | [cockpit-inbox-clearing-bulk-selection-keeps-items](cockpit-inbox-clearing-bulk-selection-keeps-items.md) | Clear multiple selected items without changing their persisted state | automated |
-| [cockpit-inbox-filter-sheet-dismissal-does-not-apply](cockpit-inbox-filter-sheet-dismissal-does-not-apply.md) | Dismiss an unapplied inbox filter and retain the visible list | automated |
-| [cockpit-inbox-filters-intersect-origin-and-review-state](cockpit-inbox-filters-intersect-origin-and-review-state.md) | Filter the Inbox by both capture origin and collected state | automated |
-| [cockpit-inbox-group-by-origin-keeps-note-and-capture-separate](cockpit-inbox-group-by-origin-keeps-note-and-capture-separate.md) | Keep notes and browser captures in their own groups | automated |
+| [cockpit-inbox-reset-kind-filter-restores-entries](cockpit-inbox-reset-kind-filter-restores-entries.md) | Choosing All after Support restores the complete Inbox membership without editing an item. | automated |
+| [cockpit-inbox-kind-filter-intersects-search](cockpit-inbox-kind-filter-intersects-search.md) | Collected and a search together exclude the matching Support item and nonmatching collected items. | automated |
+| [cockpit-inbox-kind-groups-preserve-membership](cockpit-inbox-kind-groups-preserve-membership.md) | Grouping by Kind separates Support and Collected entries. Removing grouping preserves all entries. | automated |
 | [cockpit-inbox-original-page-link-retains-source-address](cockpit-inbox-original-page-link-retains-source-address.md) | Inspect the saved original page link for one distinct capture | automated |
 | [cockpit-inbox-search-matches-localized-body](cockpit-inbox-search-matches-localized-body.md) | Find a localized phrase in an entry body rather than a title | automated |
 | [cockpit-language-override-is-isolated-between-browser-contexts](cockpit-language-override-is-isolated-between-browser-contexts.md) | apps/cockpit/src/lib/locale-store.ts:21-41,64-69. An explicit browser language does not change another browser profile. | automated |
