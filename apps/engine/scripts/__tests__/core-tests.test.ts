@@ -328,3 +328,26 @@ test("target affinity retains every test for survivors and full closure", async 
     expect(seen).toEqual(["witness.test.ts", "fallback.test.ts", "foreign.test.ts"]);
   }
 });
+
+test("target affinity keeps proven target killers first and full closure continues after failure", async () => {
+  const seen: string[] = [];
+  const targetHistory = parseShardTestHistory(
+    formatShardTestObservation({ test: "proven.test.ts", durationMs: 200, failed: true }),
+  );
+  await expect(
+    runShardTests(
+      ["fallback.test.ts", "witness.test.ts", "proven.test.ts"],
+      async (path) => {
+        seen.push(path);
+        if (path === "proven.test.ts") throw new Error("killed");
+      },
+      true,
+      [],
+      new Map(),
+      new Map(),
+      targetHistory,
+      ["witness.test.ts"],
+    ),
+  ).rejects.toThrow("killed");
+  expect(seen).toEqual(["proven.test.ts", "witness.test.ts", "fallback.test.ts"]);
+});

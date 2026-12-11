@@ -218,12 +218,15 @@ export function orderShardTests(
   history: ShardTestHistory = new Map(),
   distances: ShardTestDistances = new Map(),
   targetHistory: ShardTestHistory = new Map(),
+  targetTests: readonly string[] = [],
 ): string[] {
   const direct = new Set(directTests);
+  const related = new Set(targetTests);
   const distance = (path: string) => distances.get(path) ?? UNKNOWN_IMPORT_DISTANCE;
   return [...new Set(paths)].sort(
     (left, right) =>
       killRate(targetHistory.get(right)) - killRate(targetHistory.get(left)) ||
+      Number(related.has(right)) - Number(related.has(left)) ||
       killRate(history.get(right)) - killRate(history.get(left)) ||
       Number(direct.has(right)) - Number(direct.has(left)) ||
       distance(left) - distance(right) ||
@@ -239,9 +242,17 @@ export async function runShardTests(
   history: ShardTestHistory = new Map(),
   distances: ShardTestDistances = new Map(),
   targetHistory: ShardTestHistory = new Map(),
+  targetTests: readonly string[] = [],
 ): Promise<void> {
   let first: Error | undefined;
-  for (const path of orderShardTests(paths, directTests, history, distances, targetHistory)) {
+  for (const path of orderShardTests(
+    paths,
+    directTests,
+    history,
+    distances,
+    targetHistory,
+    targetTests,
+  )) {
     try {
       await run(path);
     } catch (error) {

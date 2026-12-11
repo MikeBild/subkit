@@ -118,6 +118,7 @@ if ("error" in args) {
 let selected: string[];
 let passthrough: string[];
 let directTests: string[] = [];
+let targetTests: string[] = [];
 let mutatedTarget: string | undefined;
 const testDistances = new Map<string, number>();
 let verificationRepo = REPO;
@@ -244,6 +245,12 @@ if (args.mode === "shard") {
     },
     process.env[ACTIVE_MUTANT_ENV],
   );
+  targetTests =
+    mutatedTarget === undefined
+      ? []
+      : shardTests
+          .filter((test) => test.covers_targets.includes(mutatedTarget))
+          .map((test) => test.path);
   directTests = shardTests
     .filter(
       (test) =>
@@ -436,6 +443,7 @@ if (args.mode === "shard") {
       shardHistory,
       testDistances,
       readShardTestHistory(targetHistoryPath),
+      targetTests,
     );
   } catch (error) {
     console.error((error as Error).message);
