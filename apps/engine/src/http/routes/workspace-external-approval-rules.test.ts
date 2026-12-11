@@ -91,3 +91,17 @@ test("a path relative to the chosen connector is saved as its full URL", async (
     rules: [{ operation: "POST https://notes.example.test/api/notes", mode: "allow" }],
   });
 });
+
+test("Egress and operational rows survive administrator round trips independently", async () => {
+  const admin = await login("egress-rules-owner");
+  const endpoint = `${ctx.baseUrl}/v1/workspace/approval-rules`;
+  const rules = [
+    { area: "workspace", connector_id: null, operation: null, mode: "ask" },
+    { class: "egress", area: "workspace", connector_id: null, operation: null, mode: "allow" },
+  ];
+  const response = await fetch(endpoint, { method: "PUT", headers: browserHeaders(admin), body: JSON.stringify({ expected_tenant_id: admin.payload.tenant_id, revision: 0, rules, adopt: [] }) });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ rules });
+  const read = await fetch(endpoint, { headers: browserHeaders(admin) });
+  expect(await read.json()).toMatchObject({ rules });
+});

@@ -104,3 +104,14 @@ describe("workspace approval rules in plain words", () => {
     ).toBe("Writes through SQL run without asking.");
   });
 });
+
+test("Egress coverage has its own identity and includes legacy connectors", () => {
+  const rule = { class: "egress" as const, area: "http", connector_id: CONNECTOR, operation: null, mode: "allow" as const };
+  expect(approvalRuleId(rule)).toBe(`egress|http|${CONNECTOR}|*`);
+  const [line] = ruleCoverageLines([rule], names, {}, en, {
+    legacy: [{ id: CONNECTOR, name: "GitHub QA", kind: "connector" }], areaOf: () => "http",
+  });
+  expect(line?.notYet).toEqual([]);
+  expect(line?.text).toContain("Egress");
+  expect(line?.text).not.toContain("Writes");
+});
