@@ -99,7 +99,7 @@ try {
       row.actual={win:status(win),stale:status(stale),retried:status(retried),firstRead,secondRead,preserved,final};
       assert.equal(firstRead.version,secondRead.version);
       assert.equal(win.status,200);
-      assert.deepEqual(status(stale),{http:409,code:'intake_item_changed'});
+      assert.deepEqual(status(stale),{http:409,code:'conflict'});
       assert.equal(preserved.title,'Erster Entwurf');
       assert.equal(preserved.version,firstRead.version+1);
       assert.equal(retried.status,200);
