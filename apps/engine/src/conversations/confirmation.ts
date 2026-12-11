@@ -511,7 +511,11 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         decision = {
           kind: "needs_confirm",
           mode: "confirm_before_execution",
-          rule: personalAsk ? "ask_before_writing" : workspaceRule.reason,
+          rule: personalAsk
+            ? "ask_before_writing"
+            : protectedCall
+              ? decision.rule
+              : workspaceRule.reason,
         };
       } else if (workspaceRule.mode === "allow") {
         decision = {
@@ -582,26 +586,6 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
     return emitted({ kind: "unavailable", reason: decision.reason, record: record("unavailable") });
   }
   if (decision.kind === "proceed") {
-    if (egressRule?.mode === "allow" && input.principal) {
-      await auditAwait(
-        {
-          tenant_id: input.tenant_id,
-          actor_id: input.principal.id,
-          actor_type: input.principal.kind,
-          action: AuditAction.TOOL_POLICY_CONFIRMATION_SKIPPED,
-          resource_type: "connector",
-          resource_id: egressRule.connector_id,
-          result: "success",
-          metadata: {
-            class: "egress",
-            rule_id: egressRule.rule_id,
-            actor: input.principal.id,
-            tool: input.tool,
-          },
-        },
-        input.db,
-      );
-    }
     if (workspaceRule && decision.rule === "workspace_external_rule" && input.principal) {
       const check = await input.precheck?.();
       if (check && !check.ok)
@@ -639,6 +623,32 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         policy: MCP_CHANGES_POLICY,
         reason: "reversible_change",
       });
+    }
+    for (const skippedRule of [
+      egressRule?.mode === "allow" ? egressRule : null,
+      workspaceRule?.mode === "allow" && decision.rule === "workspace_external_rule"
+        ? workspaceRule
+        : null,
+    ]) {
+      if (!skippedRule || !input.principal) continue;
+      await auditAwait(
+        {
+          tenant_id: input.tenant_id,
+          actor_id: input.principal.id,
+          actor_type: input.principal.kind,
+          action: AuditAction.TOOL_POLICY_CONFIRMATION_SKIPPED,
+          resource_type: "connector",
+          resource_id: skippedRule.connector_id,
+          result: "success",
+          metadata: {
+            class: skippedRule.class ?? (skippedRule.write ? "write" : "read"),
+            rule_id: skippedRule.rule_id,
+            actor: input.principal.id,
+            tool: input.tool,
+          },
+        },
+        input.db,
+      );
     }
     return emitted({
       kind: "proceed",
