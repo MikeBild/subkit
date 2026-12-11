@@ -5929,6 +5929,70 @@
         "mcp-template-unknown-vendor-returns-no-suggestion",
         "mcp-workflow-unknown-slug-recovers-to-known-workflow"
       ]
+    },
+    "launcher-mcp-documentation-discovery": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/lib/staged_engine.py",
+        "qa/exploratory/mcp-documentation-discovery/local.sh",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "mcp-connector-doc-search-requires-connector-context",
+        "mcp-product-doc-search-bounds-snippets-and-result-count",
+        "mcp-product-doc-search-recovers-from-empty-results",
+        "mcp-product-doc-search-reports-released-chapter-digest",
+        "mcp-product-doc-search-restricts-results-to-requested-language",
+        "mcp-product-doc-search-returns-resolvable-section-anchor"
+      ]
+    },
+    "launcher-mcp-connector-ranking": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/lib/staged_engine.py",
+        "qa/exploratory/mcp-connector-ranking/local.sh",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "mcp-find-connector-combines-environment-and-category",
+        "mcp-find-connector-exact-id-overrides-text",
+        "mcp-find-connector-explains-description-only-match",
+        "mcp-find-connector-folds-accented-display-name",
+        "mcp-find-connector-ranks-identity-before-description",
+        "mcp-find-connector-wildcard-reports-truncated-total"
+      ]
     }
   },
   "journeys": [
@@ -33714,10 +33778,11 @@
         "path": "qa/exploratory/mcp-documentation-discovery/journey.mjs",
         "line": 145
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An unbound connector-doc search asks for a connector, while an explicit product-doc search still works without a connector."
-      ]
+      ],
+      "suite": "launcher-mcp-documentation-discovery"
     },
     {
       "id": "mcp-connector-empty-config-has-no-config-placeholders",
@@ -34264,10 +34329,11 @@
         "path": "qa/exploratory/mcp-connector-ranking/journey.mjs",
         "line": 136
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Selecting the dev environment inside a category excludes prod and excludes a dev connector from another category."
-      ]
+      ],
+      "suite": "launcher-mcp-connector-ranking"
     },
     {
       "id": "mcp-find-connector-exact-id-overrides-text",
@@ -34283,10 +34349,11 @@
         "path": "qa/exploratory/mcp-connector-ranking/journey.mjs",
         "line": 151
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An explicit connector ID selects its exact record even when the query names a different real connector."
-      ]
+      ],
+      "suite": "launcher-mcp-connector-ranking"
     },
     {
       "id": "mcp-find-connector-explains-description-only-match",
@@ -34302,10 +34369,11 @@
         "path": "qa/exploratory/mcp-connector-ranking/journey.mjs",
         "line": 96
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A description-only connector match reports its description field and search term as the reason, while excluding an unrelated peer."
-      ]
+      ],
+      "suite": "launcher-mcp-connector-ranking"
     },
     {
       "id": "mcp-find-connector-folds-accented-display-name",
@@ -34321,10 +34389,11 @@
         "path": "qa/exploratory/mcp-connector-ranking/journey.mjs",
         "line": 123
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An ASCII case-insensitive search finds the connector whose saved display name includes a diacritic."
-      ]
+      ],
+      "suite": "launcher-mcp-connector-ranking"
     },
     {
       "id": "mcp-find-connector-ranks-identity-before-description",
@@ -34340,10 +34409,11 @@
         "path": "qa/exploratory/mcp-connector-ranking/journey.mjs",
         "line": 84
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A connector matching the search in its name ranks ahead of a connector matching only in its description."
-      ]
+      ],
+      "suite": "launcher-mcp-connector-ranking"
     },
     {
       "id": "mcp-find-connector-wildcard-reports-truncated-total",
@@ -34359,10 +34429,11 @@
         "path": "qa/exploratory/mcp-connector-ranking/journey.mjs",
         "line": 108
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "With a wildcard query and a limit of one, the tool reports the full filtered total and marks the response as truncated."
-      ]
+      ],
+      "suite": "launcher-mcp-connector-ranking"
     },
     {
       "id": "mcp-health-resource-matches-independent-operator-digest",
@@ -34959,10 +35030,11 @@
         "path": "qa/exploratory/mcp-documentation-discovery/journey.mjs",
         "line": 120
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The MCP result cap is honored and snippets are excerpts of the served chapter, not full chapters."
-      ]
+      ],
+      "suite": "launcher-mcp-documentation-discovery"
     },
     {
       "id": "mcp-product-doc-search-recovers-from-empty-results",
@@ -34978,10 +35050,11 @@
         "path": "qa/exploratory/mcp-documentation-discovery/journey.mjs",
         "line": 133
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A query with no matching words returns an empty list and does not prevent a useful follow-up in the same session."
-      ]
+      ],
+      "suite": "launcher-mcp-documentation-discovery"
     },
     {
       "id": "mcp-product-doc-search-reports-released-chapter-digest",
@@ -34997,10 +35070,11 @@
         "path": "qa/exploratory/mcp-documentation-discovery/journey.mjs",
         "line": 99
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "MCP document hits identify the exact localized release chapter by SHA-256 and bundle path."
-      ]
+      ],
+      "suite": "launcher-mcp-documentation-discovery"
     },
     {
       "id": "mcp-product-doc-search-restricts-results-to-requested-language",
@@ -35016,10 +35090,11 @@
         "path": "qa/exploratory/mcp-documentation-discovery/journey.mjs",
         "line": 85
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A German search returns only German hits and an English search only English hits, with titles from the independently served documentation."
-      ]
+      ],
+      "suite": "launcher-mcp-documentation-discovery"
     },
     {
       "id": "mcp-product-doc-search-returns-resolvable-section-anchor",
@@ -35035,10 +35110,11 @@
         "path": "qa/exploratory/mcp-documentation-discovery/journey.mjs",
         "line": 108
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Searching for the Desktop-session duration section yields its section anchor, which also exists in the HTTP documentation bundle."
-      ]
+      ],
+      "suite": "launcher-mcp-documentation-discovery"
     },
     {
       "id": "mcp-prompt-display-title-is-not-a-protocol-key",

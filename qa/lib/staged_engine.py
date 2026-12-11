@@ -9,10 +9,9 @@ import sys
 import tempfile
 
 
-def stage_engine(launcher, historical_tag):
-    args = sys.argv[1:]
-    tag = historical_tag
-    image = f"mikebild/subkit:{tag.removeprefix('v')}"
+def stage_engine(launcher, historical_tag=None, args=None):
+    if args is None:
+        args = sys.argv[1:]
     local_assets = None
     expected_digest = None
     if args[:1] == ["--subject"]:
@@ -27,6 +26,12 @@ def stage_engine(launcher, historical_tag):
         expected_digest = selected["asset_digests"]["engine_linux_x64"].removeprefix("sha256:")
         if selected["subject"] == "main":
             local_assets = Path(selected["assets_dir"])
+
+    elif historical_tag is not None:
+        tag = historical_tag
+        image = f"mikebild/subkit:{tag.removeprefix('v')}"
+    else:
+        raise ValueError("A runner-selected subject is required")
 
     with tempfile.TemporaryDirectory(prefix="subkit-staged-release-") as directory:
         assets = local_assets or Path(directory)
@@ -54,3 +59,7 @@ def stage_engine(launcher, historical_tag):
             env = dict(os.environ, QA_SIGNED_ASSETS=str(assets), QA_STAGED_ENGINE_IMAGE=image,
                        QA_ENGINE_MEMFD=f"/proc/{os.getpid()}/fd/{engine.fileno()}")
             subprocess.run(["bash", str(launcher), *args], env=env, check=True)
+
+
+if __name__ == "__main__":
+    stage_engine(Path(sys.argv[1]), args=sys.argv[2:])

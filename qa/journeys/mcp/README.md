@@ -1,6 +1,6 @@
 # MCP journeys
 
-184 journeys, 107 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 119 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -46,7 +46,7 @@
 | [mcp-connector-detail-lists-config-placeholders](mcp-connector-detail-lists-config-placeholders.md) | Connector detail lists the base URL and saved non-secret configuration paths as placeholder tokens usable in workflow authoring. | automated |
 | [mcp-connector-detail-retires-deleted-integration](mcp-connector-detail-retires-deleted-integration.md) | Deleting a connector makes its detail unavailable in the same MCP session and leaves its sibling readable. | automated |
 | [mcp-connector-detail-unknown-id-recovery](mcp-connector-detail-unknown-id-recovery.md) | An unknown connector ID returns connector_not_found, and a subsequent valid ID succeeds in the same session. | automated |
-| [mcp-connector-doc-search-requires-connector-context](mcp-connector-doc-search-requires-connector-context.md) | An unbound connector-doc search asks for a connector, while an explicit product-doc search still works without a connector. | spec only |
+| [mcp-connector-doc-search-requires-connector-context](mcp-connector-doc-search-requires-connector-context.md) | An unbound connector-doc search asks for a connector, while an explicit product-doc search still works without a connector. | automated |
 | [mcp-connector-empty-config-has-no-config-placeholders](mcp-connector-empty-config-has-no-config-placeholders.md) | An unconfigured connector has no config tokens, while a configured control lists its timeout token. | spec only |
 | [mcp-connector-picker-forgets-deleted-destination](mcp-connector-picker-forgets-deleted-destination.md) | A removed integration stops appearing in the resource picker while its sibling remains discoverable. | spec only |
 | [mcp-connector-picker-keeps-category-with-summary](mcp-connector-picker-keeps-category-with-summary.md) | Connector picker entries label the category without replacing the integration’s saved summary. | spec only |
@@ -74,12 +74,12 @@
 | [mcp-file-resource-returns-localized-markdown-as-text](mcp-file-resource-returns-localized-markdown-as-text.md) | Read an uploaded localized Markdown file as text rather than as a binary blob. | automated |
 | [mcp-file-resource-title-reflects-rename-at-stable-uri](mcp-file-resource-title-reflects-rename-at-stable-uri.md) | Observe the renamed file title at its existing resource URI after a separate HTTP metadata edit. | automated |
 | [mcp-filter-schedules-to-selected-workflow](mcp-filter-schedules-to-selected-workflow.md) | Keep the schedule inventory scoped to the selected workflow | automated |
-| [mcp-find-connector-combines-environment-and-category](mcp-find-connector-combines-environment-and-category.md) | Selecting the dev environment inside a category excludes prod and excludes a dev connector from another category. | spec only |
-| [mcp-find-connector-exact-id-overrides-text](mcp-find-connector-exact-id-overrides-text.md) | An explicit connector ID selects its exact record even when the query names a different real connector. | spec only |
-| [mcp-find-connector-explains-description-only-match](mcp-find-connector-explains-description-only-match.md) | A description-only connector match reports its description field and search term as the reason, while excluding an unrelated peer. | spec only |
-| [mcp-find-connector-folds-accented-display-name](mcp-find-connector-folds-accented-display-name.md) | An ASCII case-insensitive search finds the connector whose saved display name includes a diacritic. | spec only |
-| [mcp-find-connector-ranks-identity-before-description](mcp-find-connector-ranks-identity-before-description.md) | A connector matching the search in its name ranks ahead of a connector matching only in its description. | spec only |
-| [mcp-find-connector-wildcard-reports-truncated-total](mcp-find-connector-wildcard-reports-truncated-total.md) | With a wildcard query and a limit of one, the tool reports the full filtered total and marks the response as truncated. | spec only |
+| [mcp-find-connector-combines-environment-and-category](mcp-find-connector-combines-environment-and-category.md) | Selecting the dev environment inside a category excludes prod and excludes a dev connector from another category. | automated |
+| [mcp-find-connector-exact-id-overrides-text](mcp-find-connector-exact-id-overrides-text.md) | An explicit connector ID selects its exact record even when the query names a different real connector. | automated |
+| [mcp-find-connector-explains-description-only-match](mcp-find-connector-explains-description-only-match.md) | A description-only connector match reports its description field and search term as the reason, while excluding an unrelated peer. | automated |
+| [mcp-find-connector-folds-accented-display-name](mcp-find-connector-folds-accented-display-name.md) | An ASCII case-insensitive search finds the connector whose saved display name includes a diacritic. | automated |
+| [mcp-find-connector-ranks-identity-before-description](mcp-find-connector-ranks-identity-before-description.md) | A connector matching the search in its name ranks ahead of a connector matching only in its description. | automated |
+| [mcp-find-connector-wildcard-reports-truncated-total](mcp-find-connector-wildcard-reports-truncated-total.md) | With a wildcard query and a limit of one, the tool reports the full filtered total and marks the response as truncated. | automated |
 | [mcp-health-resource-matches-independent-operator-digest](mcp-health-resource-matches-independent-operator-digest.md) | The advertised operator digest resource provides the same health summary as the independent HTTP API. | spec only |
 | [mcp-identify-development-connector](mcp-identify-development-connector.md) | Entwicklungs-Connector eindeutig identifizieren | automated |
 | [mcp-inbound-inventory-drops-only-deleted-binding](mcp-inbound-inventory-drops-only-deleted-binding.md) | Removing an inbound binding over HTTP removes only that binding from the existing MCP inventory. | automated |
@@ -110,11 +110,11 @@
 | [mcp-operator-ranks-exact-template-recipe-roster-without-workflow-bodies](mcp-operator-ranks-exact-template-recipe-roster-without-workflow-bodies.md) | Rank only the selected connector template recipes from MCP summary metadata, checked against the independent HTTP catalog. | automated |
 | [mcp-operator-recover-unknown-recipe-and-inspect-exact-step-shape](mcp-operator-recover-unknown-recipe-and-inspect-exact-step-shape.md) | Recover from an unknown recipe slug using the returned alternatives, then inspect the selected recipe prerequisites and step shape without creating any workflows. | automated |
 | [mcp-operator-verify-pending-knowledge-change](mcp-operator-verify-pending-knowledge-change.md) | Verify that a proposed MCP knowledge rename has no effect before confirmation | spec only |
-| [mcp-product-doc-search-bounds-snippets-and-result-count](mcp-product-doc-search-bounds-snippets-and-result-count.md) | The MCP result cap is honored and snippets are excerpts of the served chapter, not full chapters. | spec only |
-| [mcp-product-doc-search-recovers-from-empty-results](mcp-product-doc-search-recovers-from-empty-results.md) | A query with no matching words returns an empty list and does not prevent a useful follow-up in the same session. | spec only |
-| [mcp-product-doc-search-reports-released-chapter-digest](mcp-product-doc-search-reports-released-chapter-digest.md) | MCP document hits identify the exact localized release chapter by SHA-256 and bundle path. | spec only |
-| [mcp-product-doc-search-restricts-results-to-requested-language](mcp-product-doc-search-restricts-results-to-requested-language.md) | A German search returns only German hits and an English search only English hits, with titles from the independently served documentation. | spec only |
-| [mcp-product-doc-search-returns-resolvable-section-anchor](mcp-product-doc-search-returns-resolvable-section-anchor.md) | Searching for the Desktop-session duration section yields its section anchor, which also exists in the HTTP documentation bundle. | spec only |
+| [mcp-product-doc-search-bounds-snippets-and-result-count](mcp-product-doc-search-bounds-snippets-and-result-count.md) | The MCP result cap is honored and snippets are excerpts of the served chapter, not full chapters. | automated |
+| [mcp-product-doc-search-recovers-from-empty-results](mcp-product-doc-search-recovers-from-empty-results.md) | A query with no matching words returns an empty list and does not prevent a useful follow-up in the same session. | automated |
+| [mcp-product-doc-search-reports-released-chapter-digest](mcp-product-doc-search-reports-released-chapter-digest.md) | MCP document hits identify the exact localized release chapter by SHA-256 and bundle path. | automated |
+| [mcp-product-doc-search-restricts-results-to-requested-language](mcp-product-doc-search-restricts-results-to-requested-language.md) | A German search returns only German hits and an English search only English hits, with titles from the independently served documentation. | automated |
+| [mcp-product-doc-search-returns-resolvable-section-anchor](mcp-product-doc-search-returns-resolvable-section-anchor.md) | Searching for the Desktop-session duration section yields its section anchor, which also exists in the HTTP documentation bundle. | automated |
 | [mcp-prompt-display-title-is-not-a-protocol-key](mcp-prompt-display-title-is-not-a-protocol-key.md) | Passing the human title as a prompt name is rejected, while the advertised protocol key opens the same skill. | spec only |
 | [mcp-prompt-expands-localized-skill-body-and-ordered-example-turns](mcp-prompt-expands-localized-skill-body-and-ordered-example-turns.md) | Read the selected MCP prompt and verify its localized body and ordered example turns against saved skill content. | automated |
 | [mcp-prompt-picker-distinguishes-identical-display-titles](mcp-prompt-picker-distinguishes-identical-display-titles.md) | Two active skills with the same display title remain separately callable by their distinct prompt names. | spec only |
