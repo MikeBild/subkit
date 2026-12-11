@@ -2,7 +2,7 @@
 # Runtime shared by the four QA-12 launchers. Each run owns its Engine, identity
 # provider, vendor, database and logs. The Linux image uses host networking so
 # that the Engine and Chromium see the same loopback issuer and vendor.
-source qa/lib/database.sh
+source qa/lib/launcher.sh
 
 attention_start_image() {
   local -a store_args=()
@@ -46,7 +46,7 @@ attention_prepare() {
   engine_pid= engine_container= vendor_pid= store_pid=
   trap attention_cleanup EXIT
   local sources=("$journey_dir"/*.mjs "$journey_dir/local.sh" "$journey_dir/verify-log.py"
-    qa/lib/{attention-journey.mjs,attention-runtime.sh,attention_log.py,retiring-vendor.mjs,assertion_proof.py,database.sh,reset-database.mjs}
+    qa/lib/{attention-journey.mjs,attention-runtime.sh,attention_log.py,retiring-vendor.mjs,assertion_proof.py,launcher.sh,database.sh,object-store.sh,compose-object-store-secret.sh,reset-database.mjs}
     qa/lib/oidc-issuer.mjs qa/desktop/oidc-server-fixture/oidc-provider.mjs qa/portal-token-scope/s3-fixture.py qa/exploratory/mcp-member-task/client.mjs
     qa/release.py qa/release-public-key.pem qa/release-pin.sh qa/provider-suites/compose-teardown.sh)
   git diff --exit-code HEAD -- "${sources[@]}"
@@ -110,11 +110,6 @@ PORTS
   fi
   jq -n --arg db "$QA_DATABASE_MODE" --arg engine "$engine" \
     '{engine:$engine, database:$db, storage:"loopback S3 fixture", deployment:"server", sign_in:"local OIDC"}' > "$QA_RESULTS/runtime.json"
-  for attempt in {1..60}; do
-    if curl -fsS "$QA_BASE/ready" >/dev/null 2>&1; then break; fi
-    kill -0 "$engine_pid"
-    sleep 1
-  done
-  curl -fsS "$QA_BASE/ready" >/dev/null
+  qa_launcher_wait_ready "$QA_BASE" "$engine_pid"
   grep -q 'vendor ready' "$QA_RUNTIME/vendor.out"
 }

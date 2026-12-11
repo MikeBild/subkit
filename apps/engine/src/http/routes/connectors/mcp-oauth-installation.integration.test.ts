@@ -12,6 +12,7 @@ import {
 import { createOrReuseDesktopInstallation } from "../../../identity/index.ts";
 import { __resetMcpClientPoolForTests } from "../../../mcp/client/pool.ts";
 import { seedMcpConnector } from "../../../mcp/client/test-fixtures.ts";
+import { createDeterministicUuidFactory } from "../../../test-helpers/determinism/ids.ts";
 import { now, setTestNow } from "../../../utils/clock.ts";
 import {
   browserSessionHeaders,
@@ -19,6 +20,7 @@ import {
   type HttpTestServer,
 } from "../../tests/setup.ts";
 
+const nextDeviceId = createDeterministicUuidFactory(1336);
 let server: HttpTestServer;
 beforeAll(async () => {
   server = await createHttpTestServer("oauth-return-1336");
@@ -44,7 +46,7 @@ for (const surface of ["desktop", "hosted"] as const)
         server.db,
         server.tenantId,
         server.userId,
-        { device_id: crypto.randomUUID(), device_label: "OAuth return" },
+        { device_id: nextDeviceId(), device_label: "OAuth return" },
       );
       cockpit = `/cockpit/i/${installation.id}`;
       api = `${server.baseUrl}${cockpit}/api`;

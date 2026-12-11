@@ -7,7 +7,7 @@ CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Managed Cloud with a signed Engine and isolated synthetic fixtures.  
 **When:** Replace an existing examples list through the CLI and verify exact order and untouched body through HTTP.  
 **Read back through:** CLI + HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-cross-cli-skill-readback-b`
 
 **Then (acceptance criteria):**
 

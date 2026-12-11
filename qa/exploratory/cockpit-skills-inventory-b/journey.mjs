@@ -5,6 +5,12 @@ import {createRequire} from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const env = process.env, base = env.QA_BASE, out = env.QA_RESULTS;
 assert.equal(new URL(base).hostname, '127.0.0.1');
+const reservation = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], 'utf8')) : {};
+const selectedCases = reservation.selectedCases === undefined ? null : new Set(reservation.selectedCases);
+if (selectedCases) {
+  assert.ok(Array.isArray(reservation.selectedCases) && selectedCases.size > 0);
+  for (const id of selectedCases) assert.ok(Object.hasOwn(reservation.goals, id), 'Unreserved case: ' + id);
+}
 const now = () => new Date().toISOString();
 const report = { started: now(), http: [], attempts: [], surface: 'Cockpit Chromium plus independent HTTP reads' };
 let browser, cookie, csrf, prefix;
@@ -19,7 +25,8 @@ async function api(path, method = 'GET', body, options = {}) {
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const data = await response.json().catch(() => null);
-  report.http.push({ at: now(), path, method, status: response.status, code: data?.code ?? null });
+  // Engine access events expose the pathname. The search assertion compares the actual query results.
+  report.http.push({ at: now(), path: new URL(path, base).pathname, method, status: response.status, code: data?.code ?? null });
   return { status: response.status, data, response };
 }
 async function ok(path, method, body, options, status = 200) {
@@ -39,6 +46,7 @@ async function ready(page) {
   await nav.waitFor();
 }
 async function goal(id, contract, expected, check) {
+  if (selectedCases && !selectedCases.has(id)) return;
   const row = {id, contract, expected, status: 'inconclusive'};
   report.attempts.push(row);
   try { await check(row); row.status = 'passed'; }
@@ -71,7 +79,8 @@ try {
   const route='/v1/skills', owner={key:author}, peer={key:reader};
   const id=x=>page.getByTestId(x);
   const seed=(title,category,status,body)=>ok(route,'POST',{scope:'global',title,category,status,body},owner,201);
-  const a=await seed('Amber inventory notes','field-notes','active','Check the Zürich welcome list for José.');
+  const query='Zürich';
+  const a=await seed('Amber inventory notes','field-notes','active',`Check the ${query} welcome list for José.`);
   const b=await seed('Blue inventory notes','dispatch','draft','Review the northern lamp ticket.');
   const inventory=(await ok(route,'GET',undefined,peer)).items;
   const ids=inventory.map(x=>x.id);
@@ -79,55 +88,79 @@ try {
   page.on('response',res=>{if(new URL(res.url()).pathname.startsWith(prefix+'/api'+route)) void browserResponse(res);});
   const url=base+prefix+'/skills';
   const list=async()=>{await page.goto(url);await page.getByText(a.title,{exact:true}).waitFor();await page.getByText(b.title,{exact:true}).waitFor();};
-  const names=()=>id('kn-row').locator('td:first-child').allInnerTexts();
+  const collection=page.locator('[data-slot="collection"]');
+  const names=(region=collection)=>region.getByRole('listitem').locator('button span[title]').allInnerTexts();
   const shot=n=>page.screenshot({path:out+'/'+n+'.png'});
   const ui='apps/cockpit/src/features/knowledge/skills.tsx';
   await goal('cockpit-skills-unicode-inventory-search-b',ui,'A non-ASCII phrase from a skill body finds only the matching skill',async row=>{
-    await list(); await id('kn-search').fill('Zürich');
+    await list(); await collection.getByRole('searchbox').fill(query);
     await page.getByText(b.title,{exact:true}).waitFor({state:'hidden'});
-    row.actual={query:'Zürich',rows:await names(),readback:inventory.find(x=>x.id===a.id).body};
+    const matches=(await ok(route+'?view=summary&q='+encodeURIComponent(query),'GET',undefined,peer)).items;
+    row.actual={query,rows:await names(),apiMatches:matches.map(x=>x.title),readback:inventory.find(x=>x.id===a.id).body};
     await shot('unicode-search');
-    assert.equal(row.actual.rows.length,1); assert.match(row.actual.rows[0],/Amber/);assert.match(row.actual.readback,/Zürich/);
+    assert.ok(row.actual.readback.includes(query));assert.deepEqual(row.actual.apiMatches,[a.title]);assert.deepEqual(row.actual.rows,row.actual.apiMatches);
   });
   await goal('cockpit-skills-category-inventory-filter-b',ui,'Selecting a category shows its record and All restores the inventory',async row=>{
-    await list(); await id('kn-category-dispatch').click();
+    await list(); await collection.getByRole('button',{name:/^Dispatch\s*1$/}).click();
     await page.getByText(a.title,{exact:true}).waitFor({state:'hidden'});
     const selected=await names(); await shot('category-filter');
-    await id('kn-category-all').click();
+    await collection.getByRole('button',{name:/^All\s*2$/}).click();
     await page.getByText(a.title,{exact:true}).waitFor();
     row.actual={selected,restored:await names(),category:b.category};
-    assert.equal(selected.length,1);assert.match(selected[0],/Blue/);assert.equal(row.actual.restored.length,2);
+    assert.deepEqual(selected,[b.title]);assert.deepEqual([...row.actual.restored].sort(),[a.title,b.title].sort());
   });
   await goal('cockpit-skills-status-inventory-group-b',ui,'Grouping by Status separates active and draft records under their corresponding headings',async row=>{
-    await list(); await id('filter-bar-open').click(); await id('kn-group').click(); await id('kn-group-option-status').click(); await id('filter-bar-apply').click();
-    await page.locator('tbody th').first().waitFor();
-    const groups=await page.locator('tbody tr').allInnerTexts();
+    await list();
+    await collection.locator('[data-segment="status"]').click();
+    const groups={};
+    for (const [label,title] of [['Active',a.title],['Draft',b.title]]) {
+      const group=collection.getByRole('region',{name:label,exact:true});
+      await group.getByRole('button',{name:title,exact:true}).waitFor();
+      groups[label]=await names(group);
+    }
     row.actual={groups,http:[a.status,b.status]};
     await shot('status-group');
-    assert.equal(groups.length,4);
-    for (const [label,title] of [['Active',a.title],['Draft',b.title]]) {
-      const index=groups.findIndex(x=>x.toLowerCase().startsWith(label.toLowerCase()+' ·'));
-      assert.ok(index>=0);assert.ok(groups[index+1].includes(title));
-    }
+    assert.deepEqual(groups,{Active:[a.title],Draft:[b.title]});
   });
-  await goal('cockpit-skills-inventory-name-sort-b',ui,'Clicking the Skill header reverses the alphabetical inventory without changing membership',async row=>{
+  // Both historical contracts act on column headers of the populated inventory.
+  // Scope the check to the Skills screen so unrelated shell controls cannot satisfy it.
+  async function readInventoryHeaders(row) {
     await list();
-    const sort=id('kn-sort-name');
+    const skills = id('knowledge-skills');
+    const headers = await skills.getByRole('columnheader').allInnerTexts();
+    const visibleFixtures = await Promise.all([a, b].map(skill =>
+      skills.getByText(skill.title, { exact: true }).isVisible()));
+    row.actual = { visibleFixtures, headers };
+    if (!visibleFixtures.every(Boolean)) throw new Error('Skills inventory fixtures are not both visible');
+    assert.ok(headers.length > 0, 'The populated Skills inventory has no visible column headers');
+  }
+  await goal('cockpit-skills-inventory-name-sort-b',ui,'Clicking the Skill header reverses the alphabetical inventory without changing membership',async row=>{
+    await readInventoryHeaders(row);
+    const skills = id('knowledge-skills');
+    const sort = skills.getByTestId('kn-sort-name');
+    const titleCells = skills.getByTestId('kn-row').locator('td:first-child');
+    const tableNames = async () => (await titleCells.allInnerTexts()).map(text => text.split('\n')[0].trim());
     await sort.click();
-    const first=await names();
+    const first = await tableNames();
     await sort.click();
     await shot('name-sort');
-    row.actual={first,second:await names()};
-    assert.equal(first.length,2);assert.deepEqual(row.actual.second,[...first].reverse());
+    const second = await tableNames();
+    row.actual = { first, second };
+    assert.deepEqual([...first].sort(), [a.title, b.title].sort());
+    assert.deepEqual(second, [...first].reverse());
   });
   await goal('cockpit-skills-inventory-column-toggle-b',ui,'Turning Used in off removes its header and cells and turning it on restores them',async row=>{
-    await list();const scope=id('kn-sort-scope');
+    await readInventoryHeaders(row);
+    const scope=id('kn-sort-scope');
     const count=()=>id('kn-row').first().locator('td').count();
     const before=await count();
     const menu=id('kn-columns');
     const item=page.getByRole('menuitemcheckbox',{name:'Used in',exact:true});
     const toggle=async()=>{
-      if(!(await item.isVisible())) await menu.click();
+      if (await menu.getAttribute('aria-expanded') !== 'true') {
+        await item.waitFor({state:'hidden'});
+        await menu.click();
+      }
       await item.click();
     };
     await toggle(); await scope.waitFor({state:'detached'});
@@ -151,6 +184,8 @@ try {
 finally {
   if(browser) await browser.close();
   report.finished=now();
-  report.verdict_before_log_check=report.attempts.some(x=>x.status==='failed')?'failed':report.attempts.length===6&&report.attempts.every(x=>x.status==='passed')?'passed':'inconclusive';
+  const complete = report.attempts.length === (selectedCases?.size ?? 6);
+  report.verdict_before_log_check = report.attempts.some(row => row.status === 'failed') ? 'failed'
+    : complete && report.attempts.every(row => row.status === 'passed') ? 'passed' : 'inconclusive';
   writeFileSync(out+'/attempt.json',JSON.stringify(report,null,2)+'\n');
 }
