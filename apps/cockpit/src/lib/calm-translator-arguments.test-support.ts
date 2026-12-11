@@ -58,14 +58,21 @@ export function translatorArguments(checker: ts.TypeChecker, analysis: Analysis)
     }
     return alternatives;
   };
-  type Names = string[] | undefined;
+  type Names = string[] | undefined | null;
   const values = (input: ts.Node | undefined, seen = new Set<ts.Node>()): Names[] => {
-    if (!input) return [[]];
+    if (!input) return [null];
     const node = unwrap(input);
     if (seen.has(node)) return [undefined];
     seen = new Set(seen).add(node);
     if (ts.isConditionalExpression(node))
       return analysis.conditionalValues(node).flatMap((part) => values(part, seen));
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
+    )
+      return values(node.left, seen).flatMap((left) =>
+        left === null ? values(node.right, seen) : [left],
+      );
     const value = initializer(node);
     if (value) return values(value, seen);
     const bound = analysis.bindingValues(node) ?? analysis.parameterValues(node);
@@ -85,7 +92,8 @@ export function translatorArguments(checker: ts.TypeChecker, analysis: Analysis)
       let alternatives: Names[] = [[]];
       for (const property of node.properties) {
         let parts: Names[];
-        if (ts.isSpreadAssignment(property)) parts = values(property.expression, seen);
+        if (ts.isSpreadAssignment(property))
+          parts = values(property.expression, seen).map((part) => (part === null ? [] : part));
         else {
           const name = property.name;
           const type =
@@ -110,7 +118,7 @@ export function translatorArguments(checker: ts.TypeChecker, analysis: Analysis)
     }
     const type = analysis.typeAt(node);
     return (type.isUnion() ? type.types : [type]).flatMap((part): Names[] => {
-      if (part.flags & ts.TypeFlags.Undefined) return [[]];
+      if (part.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null)) return [null];
       if (!(part.flags & ts.TypeFlags.Object) || checker.getIndexInfosOfType(part).length)
         return [undefined];
       let alternatives: string[][] = [[]];
@@ -123,5 +131,9 @@ export function translatorArguments(checker: ts.TypeChecker, analysis: Analysis)
       return alternatives;
     });
   };
-  return { calls, values };
+  return {
+    calls,
+    values: (input: ts.Node | undefined) =>
+      values(input).map((part) => (part === null ? [] : part)),
+  };
 }

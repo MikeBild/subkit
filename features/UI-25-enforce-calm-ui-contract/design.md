@@ -249,3 +249,9 @@ Compare static pairs against executed JavaScript for numeric index and correlate
 Retain the existing finite-key admission rule before selecting branches. A partially known key widened to string remains unresolved; correlation must not manufacture a newly recordable use from its known branch. The retained widened-key regression verifies this boundary alongside the correlated controls.
 
 On the first CI run, the existing Settings and six-form Settings-values files exceeded their unchanged 150-second per-file deadlines before passing automatic retries. Partition Settings into return, default and unvisited-branch suites. Register the unchanged six values cases in two three-form files through a shared test-support function. Preserve every case, assertion, normal discovery path and deadline; do not rely on retries to pass CI.
+
+## Nullish substitution values
+
+Keep null/undefined alternatives distinct from concrete empty objects during translator values resolution. Resolve concrete initializers, bindings, parameters, properties and returns as before; evaluate `??` by retaining non-nullish left alternatives and substituting the right side only for nullish alternatives. Convert nullish values to the existing empty-substitution representation only at the public values boundary. Object spread continues to treat nullish input as empty. This avoids conflating an empty object with a fallback and preserves unvisited concrete branches under broad Record annotations.
+
+Use a JavaScript execution oracle for null, undefined, non-nullish empty/supplied objects, aliases, properties, returned values and nested fallbacks. Add a separate bilingual real Settings matrix for missing and supplied nullish fallbacks so existing file deadlines remain unchanged. Run ordinary glossary probes and all retained caller and contract checks. Copy, exceptions, draft and original visual comparison hold remain unchanged.
