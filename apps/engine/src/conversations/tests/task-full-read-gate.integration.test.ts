@@ -1,0 +1,63 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { connectors, externalApprovalPolicies } from "../../db/schema/index.ts";
+import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
+import { seedTenant } from "../../test-helpers/seed.ts";
+import { type ConfirmGateInput, runConfirmGate } from "../confirmation.ts";
+
+let fixture: TestDb;
+beforeAll(async () => {
+  fixture = await createTestDb("task_full_read_gate");
+});
+afterAll(async () => {
+  await fixture?.cleanup();
+});
+
+test("bug #1366: task full reads follow Allow while external reads and transfer guards still ask", async () => {
+  const { db } = fixture;
+  const tenant = await seedTenant(db, { slug: "task-full" });
+  const [connector] = await db
+    .insert(connectors)
+    .values({
+      tenant_id: tenant.id,
+      slug: "mail",
+      display_name: "Mail",
+      driver: "http",
+      base_url: "https://mail.example.test",
+    })
+    .returning();
+  if (!connector) throw new Error("missing connector");
+  await db.insert(externalApprovalPolicies).values({
+    tenant_id: tenant.id,
+    revision: 1,
+    rules: [{ area: "workspace", connector_id: null, operation: null, mode: "allow" }],
+  });
+  const input: ConfirmGateInput = {
+    db,
+    tenant_id: tenant.id,
+    principal: { provider: "test", kind: "system", id: tenant.id, tenant_id: tenant.id, roles: [] },
+    tool: "call_connector",
+    approval_tool: "call_connector",
+    category: "tenant_read",
+    surface: "chat",
+    record_surface: "web",
+    via: "chat",
+    task_run: true,
+    args: { connector_id: connector.id, method: "GET", path: "/threads/1", response_mode: "full" },
+    external_call: { connector_id: connector.id, method: "GET", path: "/threads/1" },
+    conversation_id: null,
+    actor_id: null,
+    execution_mode: null,
+    precheck: null,
+    pause_blocked: true,
+    confirmation_kind: "external_write",
+  };
+  expect((await runConfirmGate(input)).kind).toBe("proceed");
+  // Blocking pauses makes an Ask observable without opening an unrelated approval lifecycle.
+  for (const overrides of [
+    { task_run: false, surface: "mcp" as const, via: "mcp" as const },
+    { execution_data_transfer: true },
+    { overrides: { call_connector: "confirm_before_execution" as const } },
+  ]) {
+    expect((await runConfirmGate({ ...input, ...overrides })).kind).toBe("duplicate_pending");
+  }
+});
