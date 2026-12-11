@@ -102,15 +102,20 @@ describe("coalescing live invalidations", () => {
   test("bug #1353: a slow response keeps continuous refresh starts two seconds apart", async () => {
     const starts: number[] = [];
     let version = 0;
+    let elapsed = 0;
+    let releaseSlowResponse: () => void = () => {};
+    const slowResponse = new Promise<void>((resolve) => {
+      releaseSlowResponse = resolve;
+    });
     const seen: number[] = [];
     const observer = new QueryObserver(client, {
       queryKey: ["attention"],
       staleTime: Number.POSITIVE_INFINITY,
       queryFn: async () => {
-        starts.push(Date.now());
+        starts.push(elapsed);
         const snapshot = version;
         if (starts.length === 2) {
-          await new Promise((resolve) => setTimeout(resolve, 2_200));
+          await slowResponse;
         }
         return snapshot;
       },
@@ -126,8 +131,13 @@ describe("coalescing live invalidations", () => {
     for (let tick = 0; tick < 50; tick += 1) {
       version += 1;
       batcher.schedule(keysForEvent("connector.updated"));
+      elapsed += 200;
       jest.advanceTimersByTime(200);
       await settle();
+      if (elapsed === 4_200) {
+        releaseSlowResponse();
+        await settle();
+      }
     }
     const during = starts.slice(1);
     expect(during.length).toBeGreaterThanOrEqual(3);
@@ -136,11 +146,13 @@ describe("coalescing live invalidations", () => {
       expect(during[index]! - during[index - 1]!).toBeGreaterThanOrEqual(2_000);
     }
 
+    elapsed += 450;
     jest.advanceTimersByTime(450);
     await settle();
     expect(client.getQueryData(["attention"])).toBe(50);
     expect(seen.every((value, index) => index === 0 || value >= seen[index - 1]!)).toBe(true);
     const count = starts.length;
+    elapsed += 4_000;
     jest.advanceTimersByTime(4_000);
     await settle();
     expect(starts).toHaveLength(count);
