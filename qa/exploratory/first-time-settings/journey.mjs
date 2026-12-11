@@ -30,7 +30,7 @@ const shown = locator => locator.waitFor({ timeout: 12000 });
 async function signIn(key) {
   const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 960 } });
   page.setDefaultTimeout(12000);
-  await page.goto(base);
+  await page.goto(new URL('/v1/identity/login/start?redirect_to=/cockpit', base).href);
   await page.getByTestId('auth-provider-api-key').click();
   const field = page.locator('input[name=api_key]').filter({ visible: true }).first();
   await field.fill(key);
@@ -147,7 +147,8 @@ async function workflow(page, key, env, label) {
 let member, memberKey, adminPage, memberPage;
 try {
   const boot = await api('/v1/bootstrap/complete', null, { token, admin_email: 'settings-admin@example.test',
-    tenant_name: 'Synthetic harbor workspace', llm_provider: 'mock', llm_api_key: 'mock' }, 200);
+    tenant_name: 'Synthetic harbor workspace' }, 200);
+  assert.ok(boot.api_key, 'workspace bootstrap issues the key for member provisioning');
   admin = (await api('/v1/identity/api-keys', boot.api_key, {
     owner_kind: 'user', owner_id: boot.user_id, name: 'Synthetic admin login',
     expires_at: new Date(Date.now() + 45 * 60000).toISOString(),

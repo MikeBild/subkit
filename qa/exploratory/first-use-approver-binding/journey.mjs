@@ -31,7 +31,7 @@ async function signIn(key) {
   const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 960 } });
   page.setDefaultTimeout(12000);
   async function submit() {
-    await page.goto(base);
+    await page.goto(new URL('/v1/identity/login/start?redirect_to=/cockpit', base).href);
     await page.getByTestId('auth-provider-api-key').click();
     const field = page.locator('input[name=api_key]').filter({ visible: true }).first();
     await field.fill(key);
@@ -139,7 +139,8 @@ async function visibleAttention(page){
 }
 try{
   const boot=await api('/v1/bootstrap/complete',null,{token,admin_email:'binding-admin@example.test',
-    tenant_name:'Synthetic Setup Binding',llm_provider:'mock',llm_api_key:'mock'},200);
+    tenant_name:'Synthetic Setup Binding'},200);
+  assert.ok(boot.api_key, 'workspace bootstrap issues the key for member provisioning');
   admin=boot.api_key;
   const adminKey=await keyFor(boot.user_id,'People operator');
   const requester=await member('Synthetic Nomination Owner','binding-requester@example.test');

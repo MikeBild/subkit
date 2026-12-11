@@ -53,7 +53,7 @@ async function signIn(context, actor) {
       assert.ok(seconds > 0 && seconds <= 120, 'browser login cooldown exceeds the bounded run budget');
       return {status:()=>429, headers:()=>({'retry-after': String(seconds)}), cooldownSurface:'browser'};
     };
-    await page.goto(base.href);
+    await page.goto(new URL('/v1/identity/login/start?redirect_to=/cockpit', base).href);
     await provider.or(limited).first().waitFor();
     if (await limited.isVisible()) return cooldown();
     await provider.click();
