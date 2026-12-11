@@ -139,6 +139,16 @@ test("bug #1366: trusted external Full reads require Egress Allow while browser 
   ];
   for (const caller of callers)
     expect((await runConfirmGate(caller)).kind).toBe("duplicate_pending");
+  const pending = await runConfirmGate({ ...input, pause_blocked: false });
+  expect(pending).toMatchObject({
+    kind: "needs_confirm",
+    reason: {
+      class: "egress",
+      rule_id: "egress|workspace|*|*",
+      scope: "workspace",
+      change_url: "/settings?area=rules&rule_id=egress%7Cworkspace%7C*%7C*",
+    },
+  });
   expect(
     (await runConfirmGate({ ...input, args: { ...input.args, response_mode: "shape" } })).kind,
   ).toBe("proceed");

@@ -300,7 +300,7 @@ describe("tools/policy.confirmEnvelopeFor", () => {
         input_keys: ["a", "b"],
       },
       policy_mode: "confirm_before_execution",
-      reason: "conversation_override",
+      reason: { class: "guard", rule_id: "conversation_override", scope: "builtin", change_url: "/settings?area=rules" },
       tool_call_id: APPROVAL_ID,
       approval_url: "https://engine.example.test/v1/tool-approvals/decide?grant=skag_x",
       resume: envelope.resume,
