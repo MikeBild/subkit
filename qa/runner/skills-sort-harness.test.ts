@@ -1,9 +1,8 @@
 import { expect, test } from "bun:test";
-import {
-  assertNameReversal,
-  casesForRun,
-  verdictFor,
-} from "../exploratory/cockpit-skills-inventory-b/cases.mjs";
+
+const { assertNameReversal, casesForRun, verdictFor } = await import(
+  new URL("../exploratory/cockpit-skills-inventory-b/cases.mjs", import.meta.url).href
+);
 
 const sort = "cockpit-skills-inventory-name-sort-b";
 test("current inventory execution omits sorting, historical execution contains only sorting", () => {
