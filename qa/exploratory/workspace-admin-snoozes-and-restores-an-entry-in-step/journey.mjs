@@ -88,10 +88,20 @@ try {
     report.browser_failures.push({ step: reloadStep, type, status: response.status(),
       retry_after: response.headers()['retry-after'] ?? null });
   });
+  const mount = admin.cockpit.match(/^\/cockpit\/i\/[^/]+/)?.[0] ?? '/cockpit';
+  function routePlacement() {
+    const url = new URL(page.url());
+    return {
+      same_origin: url.origin === base,
+      within_mount: url.pathname === mount || url.pathname.startsWith(mount + '/'),
+      inbox_route: url.pathname === '/intake' || url.pathname === mount + '/intake',
+    };
+  }
   async function reload(step) {
     reloadStep = step;
+    const before = routePlacement();
     const response = await page.reload();
-    report.reloads.push({ step, status: response?.status() ?? null,
+    report.reloads.push({ step, before, after: routePlacement(), status: response?.status() ?? null,
       retry_after: response?.headers()['retry-after'] ?? null });
   }
   await page.goto(base + admin.cockpit);
