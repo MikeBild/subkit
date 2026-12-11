@@ -5875,6 +5875,60 @@
         "clipper-http-invalid-default-preserves-preference",
         "desktop-http-note-snapshot-requires-source-for-capture"
       ]
+    },
+    "launcher-mcp-integration-detail": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/mcp-integration-detail/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "mcp-connector-rename-retains-identity",
+        "mcp-workflow-declared-schedule-is-unbound"
+      ]
+    },
+    "launcher-mcp-discovery-empty-cases": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/mcp-discovery-empty-cases/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "mcp-template-unknown-vendor-returns-no-suggestion",
+        "mcp-workflow-unknown-slug-recovers-to-known-workflow"
+      ]
     }
   },
   "journeys": [
@@ -33742,6 +33796,26 @@
       ]
     },
     {
+      "id": "mcp-workflow-declared-schedule-is-unbound",
+      "surface": "mcp",
+      "persona": "Integration operator",
+      "goal": "A declared schedule without a binding is reported as declared_unbound while an ordinary workflow has a request trigger.",
+      "given": "Synthetic workflows and independent HTTP reader in an isolated signed Engine.",
+      "action": "Create a workflow with a declared schedule and a request-triggered control. Read both through MCP and reopen the scheduled workflow through HTTP.",
+      "expected": "A declared schedule without a binding is reported as declared_unbound while an ordinary workflow has a request trigger.",
+      "readback": "Compare the effective trigger in both reads, the absent binding, and the request trigger of the control workflow.",
+      "channel": "MCP",
+      "source": {
+        "path": "qa/exploratory/mcp-integration-detail/journey.mjs",
+        "line": 83
+      },
+      "status": "automated",
+      "criteria": [
+        "A declared schedule without a binding is reported as declared_unbound while an ordinary workflow has a request trigger."
+      ],
+      "suite": "launcher-mcp-integration-detail"
+    },
+    {
       "id": "mcp-connector-rename-retains-identity",
       "surface": "mcp",
       "persona": "Integration operator",
@@ -33755,10 +33829,11 @@
         "path": "qa/exploratory/mcp-integration-detail/journey.mjs",
         "line": 99
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Renaming a synthetic connector changes its display name across MCP and HTTP while retaining its connector ID and slug."
-      ]
+      ],
+      "suite": "launcher-mcp-integration-detail"
     },
     {
       "id": "mcp-connector-resource-reopens-exact-saved-connection-metadata",
@@ -36286,6 +36361,26 @@
       ]
     },
     {
+      "id": "mcp-template-unknown-vendor-returns-no-suggestion",
+      "surface": "mcp",
+      "persona": "Integration operator",
+      "goal": "An unmatched vendor yields an empty suggestion roster, while a known vendor still gives its template.",
+      "given": "Synthetic workflows and independent HTTP reader in an isolated signed Engine.",
+      "action": "Look up an unmatched vendor and a known vendor in the same MCP session. Read the connector catalog and inventory through HTTP.",
+      "expected": "An unmatched vendor yields an empty suggestion roster, while a known vendor still gives its template.",
+      "readback": "Compare the empty and populated suggestion lists with the independent catalog and check the connector inventory before and after the lookups.",
+      "channel": "MCP",
+      "source": {
+        "path": "qa/exploratory/mcp-discovery-empty-cases/journey.mjs",
+        "line": 83
+      },
+      "status": "automated",
+      "criteria": [
+        "An unmatched vendor yields an empty suggestion roster, while a known vendor still gives its template."
+      ],
+      "suite": "launcher-mcp-discovery-empty-cases"
+    },
+    {
       "id": "mcp-workflow-unknown-slug-recovers-to-known-workflow",
       "surface": "mcp",
       "persona": "Integration operator",
@@ -36299,10 +36394,11 @@
         "path": "qa/exploratory/mcp-discovery-empty-cases/journey.mjs",
         "line": 103
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An unknown workflow slug returns workflow_not_found, then a known slug succeeds in the same session."
-      ]
+      ],
+      "suite": "launcher-mcp-discovery-empty-cases"
     },
     {
       "id": "operator-reaches-local-graphql-and-mcp-servers",

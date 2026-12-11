@@ -1,6 +1,6 @@
 # MCP journeys
 
-182 journeys, 103 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 107 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -51,7 +51,8 @@
 | [mcp-connector-picker-forgets-deleted-destination](mcp-connector-picker-forgets-deleted-destination.md) | A removed integration stops appearing in the resource picker while its sibling remains discoverable. | spec only |
 | [mcp-connector-picker-keeps-category-with-summary](mcp-connector-picker-keeps-category-with-summary.md) | Connector picker entries label the category without replacing the integration’s saved summary. | spec only |
 | [mcp-connector-picker-reflects-display-name-change](mcp-connector-picker-reflects-display-name-change.md) | Changing an integration display name updates its MCP picker title at the same URI. | spec only |
-| [mcp-connector-rename-retains-identity](mcp-connector-rename-retains-identity.md) | Renaming a synthetic connector changes its display name across MCP and HTTP while retaining its connector ID and slug. | spec only |
+| [mcp-workflow-declared-schedule-is-unbound](mcp-workflow-declared-schedule-is-unbound.md) | A declared schedule without a binding is reported as declared_unbound while an ordinary workflow has a request trigger. | automated |
+| [mcp-connector-rename-retains-identity](mcp-connector-rename-retains-identity.md) | Renaming a synthetic connector changes its display name across MCP and HTTP while retaining its connector ID and slug. | automated |
 | [mcp-connector-resource-reopens-exact-saved-connection-metadata](mcp-connector-resource-reopens-exact-saved-connection-metadata.md) | Read the synthetic connector resource and reconcile its saved non-secret metadata with a second HTTP operator. | automated |
 | [mcp-connector-summary-preserves-full-detail](mcp-connector-summary-preserves-full-detail.md) | The catalog limits a long connector description to 300 characters with an ellipsis while detail retains the original. | automated |
 | [mcp-connector-template-resolves-inventory-uri](mcp-connector-template-resolves-inventory-uri.md) | The advertised Connector template resolves a saved integration and exposes its existing identifier. | spec only |
@@ -181,7 +182,8 @@
 | [mcp-workflow-schedule-timezone-edit-updates-next-fire](mcp-workflow-schedule-timezone-edit-updates-next-fire.md) | Changing an active bound schedule from UTC to Kathmandu shifts its next run while preserving the binding and local cron. | automated |
 | [mcp-workflow-slug-rename-updates-existing-session-lookup](mcp-workflow-slug-rename-updates-existing-session-lookup.md) | After a workflow slug changes, the existing MCP session finds the same workflow by the new slug and reports the old slug absent. | automated |
 | [mcp-workflow-unicode-description-refresh](mcp-workflow-unicode-description-refresh.md) | Replacing a workflow description preserves the exact Unicode text and active version when read through the existing MCP session. | automated |
-| [mcp-workflow-unknown-slug-recovers-to-known-workflow](mcp-workflow-unknown-slug-recovers-to-known-workflow.md) | An unknown workflow slug returns workflow_not_found, then a known slug succeeds in the same session. | spec only |
+| [mcp-template-unknown-vendor-returns-no-suggestion](mcp-template-unknown-vendor-returns-no-suggestion.md) | An unmatched vendor yields an empty suggestion roster, while a known vendor still gives its template. | automated |
+| [mcp-workflow-unknown-slug-recovers-to-known-workflow](mcp-workflow-unknown-slug-recovers-to-known-workflow.md) | An unknown workflow slug returns workflow_not_found, then a known slug succeeds in the same session. | automated |
 | [operator-reaches-local-graphql-and-mcp-servers](operator-reaches-local-graphql-and-mcp-servers.md) | Connect a GraphQL API and an MCP server that run on the same computer, without sign-in, and use them. | automated |
 | [persona-cli-mcp-reader](persona-cli-mcp-reader.md) | Determine whether the terminal and MCP client refer to the same completed work | spec only |
 | [usage-reconcile-effective-cache-savings-across-mcp-http-cli](usage-reconcile-effective-cache-savings-across-mcp-http-cli.md) | Reconcile cached input savings in HTTP, MCP and CLI | spec only |
