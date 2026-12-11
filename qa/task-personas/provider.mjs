@@ -77,7 +77,9 @@ createServer(async (req,res) => {
       typeof message.content === 'string' ? [message.content] :
         Array.isArray(message.content) ? message.content.map(part => part.text ?? '') : []);
     const markerText = 'Create this manual agent without running or scheduling it. QA agent request: ';
-    const creationPrompt = userText.findLast(text => text.startsWith(markerText));
+    // The conversation loop prefixes its last user turn with the conversation UUID.
+    const envelope = /^\[conv:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\] /i;
+    const creationPrompt = userText.map(text => text.replace(envelope, '')).findLast(text => text.startsWith(markerText));
     const rework = messages.some(message=>JSON.stringify(message.content ?? '').includes('QA rework |'));
     const rejected = rework && messages.some(message=>JSON.stringify(message.content ?? '').includes('The person rejected the result.'));
     const conversion = messages.some(message=>JSON.stringify(message.content ?? '').includes('QA conversion-same-task |'));
