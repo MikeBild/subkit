@@ -7,6 +7,8 @@ import { runMcpProxy } from "../../../../subkit/src/mcp-proxy.ts";
 import { handleSlash } from "../../../../subkit/src/repl/slash/handler.ts";
 import * as conversationsSvc from "../../conversations/service/index.ts";
 import { skills } from "../../db/schema/index.ts";
+import { createAiConnection } from "../../llm/persistence/connections.ts";
+import { replaceAiRoleRoute } from "../../llm/persistence/role-routes.ts";
 import { createJourneyCtx, JOURNEY_HOOK_TIMEOUT, type JourneyCtx } from "./setup.ts";
 
 describe("the subkit terminal chat proxies MCP and answers slash commands", () => {
@@ -210,14 +212,33 @@ describe("the subkit terminal chat proxies MCP and answers slash commands", () =
       expect(line).toMatch(/collapsed \d+ message/);
     });
 
-    test("AC4: /model <id> patches the conversation and reports the switch", async () => {
+    test("AC4: /model lists the chat models, switches to one and refuses others", async () => {
+      const actor = { tenant_id: ctx.tenantId, actor_type: "user" as const, actor_id: ctx.userId };
+      const anthropic = await createAiConnection(ctx.db, actor, {
+        name: "Anthropic",
+        kind: "anthropic",
+        api_key: "fixture-journey-anthropic-key",
+      });
+      if (!anthropic) throw new Error("AI connection fixture failed");
+      expect(
+        await replaceAiRoleRoute(ctx.db, actor, "chat", [
+          { connection_id: anthropic.id, model: "claude-opus-5-5" },
+          { connection_id: anthropic.id, model: "claude-sonnet-5-5" },
+        ]),
+      ).toBe("saved");
       const outcome = await conversationsSvc.createConversation(
         { tenant_id: ctx.tenantId, actor_id: ctx.userId },
         ctx.db,
       );
       setConversationId(outcome.conversation.id);
-      const line = await handleSlash("model", ["anthropic:claude-opus-4-6"], slashCtx());
-      expect(line).toBe("model switched to anthropic:claude-opus-4-6");
+      const listing = await handleSlash("model", [], slashCtx());
+      expect(listing).toContain("claude-opus-5-5");
+      expect(listing).toContain("claude-sonnet-5-5");
+      const switched = await handleSlash("model", ["claude-sonnet-5-5"], slashCtx());
+      expect(switched).toContain("chat model:");
+      expect(switched).toContain("(claude-sonnet-5-5)");
+      const refused = await handleSlash("model", ["made-up-model"], slashCtx());
+      expect(refused).toContain("is not a chat model of this workspace");
     });
 
     test("AC5: /resume without an active session attaches to the most recent", async () => {

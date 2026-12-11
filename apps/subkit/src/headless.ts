@@ -22,6 +22,7 @@ import {
   serializeDebugError,
 } from "./debug.ts";
 import { EngineClient } from "./engine-client.ts";
+import { chatModelOption } from "./lib/chat-models.ts";
 import { formatCitationsFooter, terminalAssistantCitations } from "./lib/citations-footer.ts";
 import { loadMemory } from "./memory.ts";
 import { resolveMentions } from "./mentions.ts";
@@ -310,7 +311,7 @@ export async function runHeadless(opts: HeadlessRunOptions): Promise<HeadlessRun
           ...(memory.content ? { memory: memory.content } : {}),
           ...(connectorId ? { connector_id: connectorId } : {}),
           ...(workflowId ? { workflow_id: workflowId } : {}),
-          ...(settings.merged.model ? { model: settings.merged.model } : {}),
+          ...(await chatModelOption(client, settings.merged.model)),
           ...(opts.maxTurns !== undefined ? { step_budget: opts.maxTurns } : {}),
         },
         traceContext(),
@@ -346,7 +347,7 @@ export async function runHeadless(opts: HeadlessRunOptions): Promise<HeadlessRun
           ...(memory.content ? { memory: memory.content } : {}),
           ...(connectorId ? { connector_id: connectorId } : {}),
           ...(workflowId ? { workflow_id: workflowId } : {}),
-          ...(settings.merged.model ? { model: settings.merged.model } : {}),
+          ...(await chatModelOption(client, settings.merged.model)),
           ...(opts.maxTurns !== undefined ? { step_budget: opts.maxTurns } : {}),
         },
         traceContext(),

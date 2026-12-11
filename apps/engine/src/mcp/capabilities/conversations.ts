@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Tool } from "@modelcontextprotocol/client";
 import { z } from "zod";
-import { actorOf } from "../../audit/actor.ts";
+import { actorOf, actorType } from "../../audit/actor.ts";
 import { principalOrigin } from "../../auth/origin.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import { appendUserMessage, createConversation } from "../../conversations/public/authoring.ts";
@@ -17,6 +17,7 @@ import {
   assertConversationWriter,
   getConversation,
   isConversationReadable,
+  patchConversation,
   withReservedConversationTurn,
 } from "../../conversations/public/lifecycle.ts";
 import {
@@ -27,6 +28,12 @@ import {
 } from "../../conversations/public/tool-contract.ts";
 import type { Db } from "../../db/client.ts";
 import * as intake from "../../knowledge/index.ts";
+import {
+  CHAT_MODEL_NOT_CONFIGURED,
+  CHAT_MODEL_NOT_CONFIGURED_MESSAGE,
+  chatModelAllowed,
+  chatModelName,
+} from "../../llm/index.ts";
 import { logger } from "../../logging/index.ts";
 import { enqueueConversationRunTurn } from "../../queue/handlers/conversation-run-turn.ts";
 import { getBoss } from "../../queue/index.ts";
@@ -68,10 +75,24 @@ const StartArgs = z.object({
   workflow_id: z.string().optional(),
   message: z.string(),
   intake_item_ids: z.array(z.string().uuid()).min(1).max(100).optional(),
+  model: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Optional chat model for this conversation: one of access.chat_models from ai_connection_status. It runs first; the other chat models stay fallbacks.",
+    ),
 });
 const AppendArgs = z.object({
   conversation_id: z.string(),
   message: z.string(),
+  model: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Optional: switch this conversation to another chat model from access.chat_models before the turn runs.",
+    ),
 });
 const RespondElicitationArgs = z.object({
   conversation_id: z.string(),
@@ -88,6 +109,19 @@ const CommitArgs = z.object({
 const SuggestRelatedArgs = z.object({
   message: z.string().min(1),
 });
+
+async function refusedChatModel(
+  db: Db,
+  tenant_id: string,
+  model: string | undefined,
+): Promise<HandleConversationToolResult | null> {
+  if (model === undefined || (await chatModelAllowed(db, tenant_id, model))) return null;
+  return errorText(`${CHAT_MODEL_NOT_CONFIGURED}: ${CHAT_MODEL_NOT_CONFIGURED_MESSAGE}`);
+}
+
+function conversationModel(model: string | null | undefined) {
+  return model ? { model: { id: model, name: chatModelName(model) } } : {};
+}
 
 function jsonSchema(schema: z.ZodTypeAny): Tool["inputSchema"] {
   return zodToJsonSchema7(schema) as Tool["inputSchema"];
@@ -477,6 +511,8 @@ export async function handleConversationTool(
     if (name === "conversation_start") {
       const parsed = StartArgs.safeParse(args);
       if (!parsed.success) return errorText("message is required");
+      const refused = await refusedChatModel(db, principal.tenant_id, parsed.data.model);
+      if (refused) return refused;
       if (parsed.data.intake_item_ids?.length) {
         const decision = await can(db, {
           tenant_id: principal.tenant_id,
@@ -503,6 +539,7 @@ export async function handleConversationTool(
             ? { intake_item_ids: parsed.data.intake_item_ids }
             : {}),
           initial_message: parsed.data.message,
+          ...(parsed.data.model ? { model: parsed.data.model } : {}),
           ...(playground ? { playground } : {}),
           origin_client: principalOrigin(principal),
           surface: "mcp",
@@ -529,11 +566,25 @@ export async function handleConversationTool(
         actor_id: principal.id,
         principal,
       });
+      const refused = await refusedChatModel(db, principal.tenant_id, parsed.data.model);
+      if (refused) return refused;
       return await withReservedConversationTurn(
         db,
         principal.tenant_id,
         parsed.data.conversation_id,
         async (turn_id) => {
+          if (parsed.data.model)
+            await patchConversation(
+              {
+                tenant_id: principal.tenant_id,
+                conversation_id: parsed.data.conversation_id,
+                actor_id: principal.id,
+                actor_type: actorType(principal),
+                principal,
+                model: parsed.data.model,
+              },
+              db,
+            );
           const appended = await appendUserMessage(
             {
               tenant_id: principal.tenant_id,
@@ -684,19 +735,21 @@ async function conversationGet(
     return errorText("conversation not found");
   const detail = await getConversation(principal.tenant_id, conversation_id, db);
   if (!detail) return errorText("conversation not found");
+  const chosen = conversationModel(detail.conversation.model);
 
   const { latestMcpTaskForConversation } = await import("../tasks/store.ts");
   const latest = await latestMcpTaskForConversation(principal.tenant_id, conversation_id, db);
 
   if (!latest) {
     if (detail.conversation.status === "awaiting_input") {
-      return successText({ status: "input_required", conversation_id });
+      return successText({ status: "input_required", conversation_id, ...chosen });
     }
     return workingHeartbeat(
       db,
       principal.tenant_id,
       conversation_id,
       Date.parse(detail.conversation.updated_at),
+      chosen,
     );
   }
 
@@ -704,6 +757,7 @@ async function conversationGet(
     return successText({
       status: "failed",
       conversation_id,
+      ...chosen,
       failure_reason: latest.failure_reason,
     });
   }
@@ -726,7 +780,7 @@ async function conversationGet(
       : undefined;
 
   if (latest.cancelled_at && !pending) {
-    return successText({ status: "cancelled", conversation_id });
+    return successText({ status: "cancelled", conversation_id, ...chosen });
   }
 
   if (pending && opts.nativeElicitation && !latest.cancelled_at) {
@@ -748,6 +802,7 @@ async function conversationGet(
       return successText({
         status: "input_required",
         conversation_id,
+        ...chosen,
         pending_elicitation_id: pending.id,
         input: elicitationInputForClient(pending.input),
         result: leanResult,
@@ -756,6 +811,7 @@ async function conversationGet(
     return successText({
       status: "completed",
       conversation_id,
+      ...chosen,
       ...(leanResult.committed_workflow_id
         ? { committed_workflow_id: leanResult.committed_workflow_id }
         : {}),
@@ -767,11 +823,18 @@ async function conversationGet(
     return successText({
       status: "input_required",
       conversation_id,
+      ...chosen,
       pending_elicitation_id: pending.id,
       input: elicitationInputForClient(pending.input),
     });
   }
-  return workingHeartbeat(db, principal.tenant_id, conversation_id, latest.created_at.getTime());
+  return workingHeartbeat(
+    db,
+    principal.tenant_id,
+    conversation_id,
+    latest.created_at.getTime(),
+    chosen,
+  );
 }
 
 async function workingHeartbeat(
@@ -779,6 +842,7 @@ async function workingHeartbeat(
   tenant_id: string,
   conversation_id: string,
   since_ms: number,
+  chosen: ReturnType<typeof conversationModel> = {},
 ): Promise<HandleConversationToolResult> {
   const { latestProgressForConversation, parkedStateForConversation } = await import(
     "../tasks/store.ts"
@@ -790,6 +854,7 @@ async function workingHeartbeat(
     return successText({
       status: "working",
       conversation_id,
+      ...chosen,
       phase: "parked",
       elapsed_ms: Math.max(0, Date.now() - anchor),
       last_action: null,
@@ -804,6 +869,7 @@ async function workingHeartbeat(
   return successText({
     status: "working",
     conversation_id,
+    ...chosen,
     phase: progress?.phase ?? "starting",
     elapsed_ms: Math.max(0, Date.now() - anchor),
     last_action: progress?.last_action ?? null,

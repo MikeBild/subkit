@@ -59,7 +59,12 @@ import {
   validateProviderSetup,
   withToolInputExamples,
 } from "./model-init.ts";
-import { namedModelRoute, routeForTargets, withSettingsFallbackAccess } from "./role-route.ts";
+import {
+  namedModelRoute,
+  routeForTargets,
+  routeOffersModel,
+  withSettingsFallbackAccess,
+} from "./role-route.ts";
 import { safeParseJson } from "./safe-json.ts";
 
 export async function resolveLanguageModel(
@@ -254,6 +259,14 @@ export async function resolveModelRoute(
     fallback_provider,
     context_cap: contextCapFor(primary),
   });
+}
+
+export async function chatModelAllowed(
+  db: Executor,
+  tenantId: string,
+  model: string,
+): Promise<boolean> {
+  return routeOffersModel(await resolveModelRoute(tenantId, db, "converse"), model);
 }
 
 function flowEnvKey(flow: LlmFlow): string {

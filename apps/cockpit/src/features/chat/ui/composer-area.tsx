@@ -16,10 +16,12 @@ import {
 } from "../api/attachments";
 import { useComposerTray } from "../hooks/tray";
 import type { ChatTurn } from "../hooks/turn";
+import type { ChatModelSelection } from "../model/chat-models";
 import type { AttachmentPreview, RestoreComposer } from "../model/labels";
 import { type QueuedTurn, queueReducer, readyToSend } from "../model/queue";
 import type { ChatText } from "../model/text";
 import { BudgetPill } from "./budget-pill";
+import { ChatModelPicker } from "./chat-model-picker";
 import { ChatComposer } from "./composer";
 import { ModelCheckLine } from "./model-check-line";
 import { ComposerTrayNotice } from "./tray-view";
@@ -41,7 +43,9 @@ export function ChatComposerArea({
   restoreComposer,
   budget,
   starters,
-  model = null,
+  models,
+  onModelChange,
+  modelChanging = false,
   usage = null,
   autoSend = false,
   sent,
@@ -61,7 +65,9 @@ export function ChatComposerArea({
   restoreComposer: React.RefObject<RestoreComposer | null>;
   budget: "tightening" | "critical" | null;
   starters?: ReactNode;
-  model?: string | null;
+  models: ChatModelSelection;
+  onModelChange?: ((model: string) => void) | undefined;
+  modelChanging?: boolean;
   usage?: ConversationDetail["usage"] | null;
   autoSend?: boolean;
   sent?: readonly HistoryEntry[];
@@ -210,16 +216,11 @@ export function ChatComposerArea({
               <>
                 <BudgetPill budget={budget} />
                 <UsageMeter usage={usage} />
-                {model ? (
-                  <span
-                    className="min-w-0 truncate text-xs text-muted-foreground"
-                    title={model}
-                    data-testid="chat-composer-model"
-                  >
-                    <span className="sr-only">{t("chat.composer.model")} </span>
-                    {model}
-                  </span>
-                ) : null}
+                <ChatModelPicker
+                  selection={models}
+                  onChange={onModelChange}
+                  disabled={busy || modelChanging}
+                />
               </>
             }
           />
