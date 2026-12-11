@@ -1,15 +1,10 @@
 import { beforeAll, describe, expect } from "bun:test";
-import { eq } from "drizzle-orm";
-import {
-  connectors,
-  conversations,
-  conversationToolCalls,
-  tenants,
-} from "../../db/schema/index.ts";
+import { connectors, conversations, conversationToolCalls } from "../../db/schema/index.ts";
 import { countTokens } from "../../llm/accounting/index.ts";
 import { LlmGenerationAborted } from "../../llm/errors.ts";
 import { getMockProvider } from "../../llm/mock-provider.ts";
 import { applySkillSeeds, loadEmbeddedSkillSeeds } from "../../skills/seed.ts";
+import { setWorkspaceModel } from "../../test-helpers/workspace-model.ts";
 import { runAuthoringPipeline } from "../authoring-pipeline.ts";
 import {
   ctx,
@@ -28,10 +23,7 @@ let localMailConnectorId: string;
 
 beforeAll(async () => {
   await applySkillSeeds(loadEmbeddedSkillSeeds().skills, tenant_id, ctx.db);
-  await ctx.db
-    .update(tenants)
-    .set({ llm_primary: "issue-900-unrecognised-model" })
-    .where(eq(tenants.id, tenant_id));
+  await setWorkspaceModel(tenant_id, "issue-900-unrecognised-model");
   const [gmail] = await ctx.db
     .insert(connectors)
     .values({

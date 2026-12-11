@@ -217,7 +217,7 @@ export async function resolveModelRoute(
   const db = exec ?? getDb();
 
   const tenantRows = await db
-    .select()
+    .select({ id: tenants.id })
     .from(tenants)
     .where(and(eq(tenants.id, tenant_id)))
     .limit(1);
@@ -241,15 +241,10 @@ export async function resolveModelRoute(
   } catch {}
   const provider = currentProvider(tenant_id, flow);
   const fallback_provider = currentFallbackProvider(provider, tenant_id);
-  const primary =
-    modelForProvider(provider, tenant?.llm_primary || cfgModel, "primary", tenant_id) ?? "";
+  const primary = modelForProvider(provider, cfgModel, "primary", tenant_id) ?? "";
   const fallback =
-    modelForProvider(
-      fallback_provider,
-      tenant?.llm_fallback || cfgFallback,
-      "fallback",
-      tenant_id,
-    ) ?? (fallback_provider === provider ? primary : "");
+    modelForProvider(fallback_provider, cfgFallback, "fallback", tenant_id) ??
+    (fallback_provider === provider ? primary : "");
 
   return withSettingsFallbackAccess(db, {
     tenant_id,
