@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -71,6 +71,7 @@ describe("journeys workflow wiring", () => {
     expect(needsOf("report")).toEqual(expect.arrayContaining(["prepare", "linux", "desktop"]));
     const summarize = jobs.report?.steps?.find((step) => step.name === "Summarize");
     expect(summarize?.env).toMatchObject({
+      RETEST: `\${{ needs.prepare.outputs.retest }}`,
       LINUX_PLANNED: `\${{ fromJSON(needs.prepare.outputs.linux).include[0] != null }}`,
       LINUX_RESULT: `\${{ needs.linux.result }}`,
       DESKTOP_PLANNED: `\${{ fromJSON(needs.prepare.outputs.desktop).include[0] != null }}`,
@@ -78,17 +79,23 @@ describe("journeys workflow wiring", () => {
     });
   });
 
-  const summarize = (env: Record<string, string>) => {
+  const summarize = (env: Record<string, string>, reports?: unknown) => {
     const script = jobs.report?.steps?.find((step) => step.name === "Summarize")?.run ?? "";
     const dir = mkdtempSync(join(tmpdir(), "journeys-report-"));
     const summary = join(dir, "summary.md");
     writeFileSync(summary, "");
+    if (reports) {
+      mkdirSync(join(dir, "reports"));
+      writeFileSync(join(dir, "reports", "reports.json"), JSON.stringify(reports));
+    }
     const result = spawnSync("bash", ["-c", script], {
       encoding: "utf8",
       env: {
         PATH: process.env.PATH ?? "",
         REPORT_DIR: dir,
         GITHUB_STEP_SUMMARY: summary,
+        RETEST: "",
+        GITHUB_SHA: "fixture",
         TARGET: "v14.11.0",
         TRIGGER: "release",
         DESKTOP_TARGET: "v14.11.0",
@@ -110,6 +117,27 @@ describe("journeys workflow wiring", () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("::notice title=journeys-none-planned::");
     expect(result.summary).not.toContain("No shard wrote a report");
+  });
+
+  test("issue retest requires the selected case in the shard receipts", () => {
+    const env = {
+      RETEST: "1347:requested-case",
+      LINUX_PLANNED: "false",
+      LINUX_RESULT: "skipped",
+      DESKTOP_PLANNED: "false",
+      DESKTOP_RESULT: "skipped",
+    };
+    for (const reports of [undefined, [{ cases: [{ id: "sibling" }] }]]) {
+      const result = summarize(env, reports);
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("::error title=journeys-retest-missing::");
+      expect(result.summary).toContain("requested-case");
+    }
+    const result = summarize({ ...env, LINUX_PLANNED: "true", LINUX_RESULT: "success" }, [
+      { suite: "target", outcome: "passed", cases: [{ id: "requested-case", status: "passed" }] },
+    ]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("::notice title=journeys-digest::");
   });
 
   test("report fails and names the matrix when a planned linux matrix was skipped", () => {

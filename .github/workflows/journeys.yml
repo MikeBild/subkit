@@ -364,6 +364,7 @@ jobs:
         env:
           TARGET: ${{ needs.prepare.outputs.target }}
           TRIGGER: ${{ needs.prepare.outputs.trigger }}
+          RETEST: ${{ needs.prepare.outputs.retest }}
           DESKTOP_TARGET: ${{ needs.prepare.outputs.desktop_target }}
           LINUX_PLANNED: ${{ fromJSON(needs.prepare.outputs.linux).include[0] != null }}
           LINUX_RESULT: ${{ needs.linux.result }}
@@ -385,6 +386,14 @@ jobs:
           reports=()
           if [[ -d "$REPORT_DIR/reports" ]]; then
             while IFS= read -r report; do reports+=("$report"); done < <(find "$REPORT_DIR/reports" -name reports.json)
+          fi
+          if [[ -n "$RETEST" ]]; then
+            journey=${RETEST#*:}
+            if (( ${#reports[@]} == 0 )) || ! jq -es --arg id "$journey" 'any(.[][] | .cases[]?; .id == $id)' "${reports[@]}" >/dev/null; then
+              echo "::error title=journeys-retest-missing::No shard reported the requested journey $journey ($RETEST)"
+              echo "No shard reported the requested journey $journey ($RETEST)." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
           fi
           if (( ${#reports[@]} == 0 )); then
             if [[ -n "$missing" ]]; then exit 1; fi
