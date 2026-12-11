@@ -64,6 +64,162 @@ afterEach(() => {
 });
 
 describe("coalescing live invalidations", () => {
+  type Action = [number, "mount" | "remove" | "schedule" | "now" | "release", string];
+  const interleavings: {
+    name: string;
+    actions: Action[];
+    held?: [string, number];
+    expected: Record<string, number[]>;
+  }[] = [
+    {
+      name: "G-2 cancels while absent",
+      actions: [
+        [0, "mount", "attention"],
+        [0, "schedule", "attention"],
+        [100, "remove", "attention"],
+        [200, "now", "attention"],
+        [300, "mount", "attention"],
+      ],
+      expected: { attention: [0, 300] },
+    },
+    {
+      name: "exact cancellation preserves same-prefix sibling and excludes remount",
+      actions: [
+        [0, "mount", "runs/active"],
+        [0, "mount", "runs/choices"],
+        [0, "schedule", "runs"],
+        [100, "remove", "runs/active"],
+        [200, "now", "runs/active"],
+        [300, "mount", "runs/active"],
+      ],
+      expected: { "runs/active": [0, 300], "runs/choices": [0, 450] },
+    },
+    {
+      name: "broad cancellation cancels absent child and future discovery",
+      actions: [
+        [0, "mount", "runs/active"],
+        [0, "schedule", "runs/active"],
+        [100, "remove", "runs/active"],
+        [200, "now", "runs"],
+        [300, "mount", "runs/active"],
+      ],
+      expected: { "runs/active": [0, 300] },
+    },
+    {
+      name: "G-1 retains the later isolated quiet window",
+      actions: [
+        [0, "mount", "attention"],
+        [0, "schedule", "attention"],
+        [100, "remove", "attention"],
+        [100, "mount", "attention"],
+        [200, "now", "attention"],
+        [1900, "schedule", "attention"],
+      ],
+      expected: { attention: [0, 100, 200, 2350] },
+    },
+    {
+      name: "held late mount receives fresh trailing value",
+      actions: [
+        [0, "schedule", "attention"],
+        [100, "mount", "attention"],
+        [600, "release", "attention"],
+      ],
+      held: ["attention", 1],
+      expected: { attention: [100, 600] },
+    },
+    {
+      name: "new event after cancellation restores late-mount coverage",
+      actions: [
+        [0, "mount", "runs/active"],
+        [0, "schedule", "runs"],
+        [100, "remove", "runs/active"],
+        [200, "now", "runs/active"],
+        [250, "schedule", "runs"],
+        [300, "mount", "runs/active"],
+        [800, "release", "runs/active"],
+      ],
+      held: ["runs/active", 2],
+      expected: { "runs/active": [0, 300, 800] },
+    },
+    {
+      name: "slow deferred refresh retains sibling cap and trailing refresh",
+      actions: [
+        [0, "mount", "runs/active"],
+        [0, "mount", "runs/choices"],
+        ...Array.from({ length: 80 }, (_, i): Action => [i * 100, "schedule", "runs"]),
+        [5500, "release", "runs/active"],
+      ].sort((a, b) => a[0] - b[0]) as Action[],
+      held: ["runs/active", 2],
+      expected: {
+        "runs/active": [0, 2000, 5500, 7500, 8350],
+        "runs/choices": [0, 2000, 4000, 6000, 8000],
+      },
+    },
+  ];
+
+  test.each(interleavings)(
+    "bug #1353 interleavings: $name",
+    async ({ actions, held, expected }) => {
+      let elapsed = 0;
+      const starts: Record<string, number[]> = {};
+      const unmounts = new Map<string, () => void>();
+      const observers = new Map<string, QueryObserver<number>>();
+      let release = () => {};
+      const response = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const advanceTo = async (target: number) => {
+        while (elapsed < target) {
+          elapsed += 1;
+          jest.advanceTimersByTime(1);
+          await settle();
+        }
+      };
+      for (const [at, action, name] of actions) {
+        await advanceTo(at);
+        const key = name.split("/");
+        switch (action) {
+          case "mount": {
+            const log = (starts[name] ??= []);
+            const observer = new QueryObserver(client, {
+              queryKey: key,
+              staleTime: Number.POSITIVE_INFINITY,
+              queryFn: async () => {
+                log.push(elapsed);
+                const snapshot = log.length;
+                if (held?.[0] === name && held[1] === snapshot) await response;
+                return snapshot;
+              },
+            });
+            const stop = observer.subscribe(() => undefined);
+            stops.push(stop);
+            unmounts.set(name, stop);
+            observers.set(name, observer);
+            break;
+          }
+          case "remove":
+            unmounts.get(name)?.();
+            client.removeQueries({ queryKey: key, exact: true });
+            break;
+          case "schedule":
+            batcher.schedule([key]);
+            break;
+          case "now":
+            await batcher.now([key]);
+            break;
+          case "release":
+            release();
+            break;
+        }
+        await settle();
+      }
+      await advanceTo(12_000);
+      expect(starts).toEqual(expected);
+      for (const [name, timeline] of Object.entries(expected))
+        expect(observers.get(name)?.getCurrentResult().data).toBe(timeline.length);
+    },
+  );
+
   test("bug #1353: replacing a query cannot leave a timer that consumes a later burst", async () => {
     const starts: number[] = [];
     let elapsed = 0;
