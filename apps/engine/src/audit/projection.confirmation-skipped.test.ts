@@ -70,6 +70,17 @@ describe("audit projection of a skipped confirmation", () => {
     }
   });
 
+  test("composite rule IDs remain readable without exposing credentials or unbounded text", () => {
+    const projected = projectAuditEntry(entry({ metadata: {
+      class: "egress", rule_id: "egress|http|*|GET https://example.test/mail?token=private-token-canary",
+    } }));
+    expect(projected.details).toMatchObject({ class: "egress" });
+    expect(JSON.stringify(projected.details)).toContain("egress|http|*|GET");
+    expect(JSON.stringify(projected.details)).not.toContain("private-token-canary");
+    const bounded = projectAuditEntry(entry({ metadata: { rule_id: `egress|http|*|${"x".repeat(2000)}` } }));
+    expect(JSON.stringify(bounded.details).length).toBeLessThan(600);
+  });
+
   test("an unknown reason and unlisted metadata stay hidden", () => {
     const projected = projectAuditEntry(
       entry({ reason: "private-reason-canary", metadata: { tool: "run_workflow", note: "x" } }),
