@@ -16,11 +16,26 @@ export interface PlanRequest {
   readonly retestFirst?: ReadonlySet<string>;
 }
 
-const runnableCases = (catalog: Catalog, suite: Suite): readonly string[] => {
-  const status = new Map(catalog.journeys.map((journey) => [journey.id, journey.status]));
+export const selectedCases = (
+  catalog: Catalog,
+  name: string,
+  subject: Subject,
+  only?: readonly string[],
+): readonly string[] => {
+  const suite = catalog.suites[name];
+  if (!suite?.subjects.includes(subject.kind)) return [];
+  const journeys = new Map(catalog.journeys.map((journey) => [journey.id, journey]));
+  const wanted = only?.length && !only.includes(name) ? new Set(only) : null;
   return suite.cases.filter((id) => {
-    const state = status.get(id);
-    return state === "automated" || state === "known-failing";
+    const journey = journeys.get(id);
+    if (!journey || (journey.status !== "automated" && journey.status !== "known-failing"))
+      return false;
+    if (wanted && !wanted.has(id)) return false;
+    const target = journey.releaseTarget;
+    return (
+      !target ||
+      (subject.kind === "release" && subject.tag === target.tag && subject.commit === target.commit)
+    );
   });
 };
 
@@ -79,9 +94,8 @@ export function selectSuites(catalog: Catalog, request: PlanRequest): readonly P
   for (const [name, suite] of Object.entries(catalog.suites)) {
     if (suite.platform !== request.platform) continue;
     if (!suite.subjects.includes(request.subject.kind)) continue;
-    if (suite.releaseTag && suite.releaseTag !== request.subject.tag) continue;
     if (requestedSuites && !requestedSuites.has(name)) continue;
-    if (runnableCases(catalog, suite).length === 0) continue;
+    if (selectedCases(catalog, name, request.subject, request.only).length === 0) continue;
     const retest = suite.cases.some((id) => request.retestFirst?.has(id));
     planned.push({ name, suite, priority: retest ? 0 : 1 });
   }

@@ -2034,6 +2034,7 @@
       "cases": [
         "cockpit-skills-category-inventory-filter-b",
         "cockpit-skills-inventory-column-toggle-b",
+        "cockpit-skills-inventory-name-sort-b",
         "cockpit-skills-inventory-reopen-detail-b",
         "cockpit-skills-status-inventory-group-b",
         "cockpit-skills-unicode-inventory-search-b"
@@ -4893,24 +4894,6 @@
         "chat-first-04-reload-mid-turn-resumes-card",
         "chat-first-13-offline-feedback-queues-and-sends"
       ]
-    },
-    "launcher-cockpit-skills-name-sort-v14-9-2": {
-      "kind": "launcher",
-      "platform": "linux-x64",
-      "command": [
-        "env",
-        "QA_SKILLS_HISTORICAL_SORT=1",
-        "bash",
-        "qa/exploratory/cockpit-skills-inventory-b/local.sh"
-      ],
-      "budgetMinutes": 20,
-      "subjects": [
-        "release"
-      ],
-      "cases": [
-        "cockpit-skills-inventory-name-sort-b"
-      ],
-      "releaseTag": "v14.9.2"
     }
   },
   "journeys": [
@@ -12651,6 +12634,11 @@
     },
     {
       "id": "cockpit-skills-inventory-column-toggle-b",
+      "releaseTarget": {
+        "tag": "v14.9.2",
+        "commit": "8f1eaa8d8caf7671ab16fe754e8074979c65807a"
+      },
+      "reason": "Historical signed v14.9.2-only coverage, excluded from current-product selection by owner decision in #1355. Current Skills design is owned by #1356; historical name sorting by #1354.",
       "surface": "cockpit",
       "persona": "Knowledge maintainer",
       "goal": "Hide and restore the scope table column",
@@ -12671,6 +12659,11 @@
     },
     {
       "id": "cockpit-skills-inventory-name-sort-b",
+      "releaseTarget": {
+        "tag": "v14.9.2",
+        "commit": "8f1eaa8d8caf7671ab16fe754e8074979c65807a"
+      },
+      "reason": "Historical v14.9.2 interaction only. Collection replaced the sortable table in 66e7e17fd (v14.10.0). Owner decision on #1354: published Main.dc.html has a plain-text Skill header; #1356 owns the current table and 14-day usage. This case is not evidence of current-product correctness or visual conformance.",
       "surface": "cockpit",
       "persona": "Knowledge maintainer",
       "goal": "Reverse the skill listing by name",
@@ -12683,12 +12676,11 @@
         "path": "qa/exploratory/cockpit-skills-inventory-b/journey.mjs",
         "line": 121
       },
-      "suite": "launcher-cockpit-skills-name-sort-v14-9-2",
+      "suite": "launcher-cockpit-skills-inventory-b",
       "status": "automated",
       "criteria": [
         "Clicking the Skill header reverses the alphabetical inventory without changing membership"
-      ],
-      "reason": "Historical v14.9.2 interaction only. Collection replaced the sortable table in 66e7e17fd (v14.10.0). Owner decision on #1354: published Main.dc.html has a plain-text Skill header; #1356 owns the current table and 14-day usage. This case is not evidence of current-product correctness or visual conformance."
+      ]
     },
     {
       "id": "cockpit-skills-inventory-reopen-detail-b",

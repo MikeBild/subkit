@@ -43,6 +43,7 @@ export interface Journey {
   readonly tier?: Tier;
   readonly issue?: number;
   readonly reason?: string;
+  readonly releaseTarget?: { readonly tag: string; readonly commit: string };
 }
 
 export interface Suite {
@@ -52,7 +53,6 @@ export interface Suite {
   readonly budgetMinutes: number;
   readonly subjects: readonly SubjectKind[];
   readonly cases: readonly string[];
-  readonly releaseTag?: string;
   readonly browser?: boolean;
   readonly requiredFiles?: readonly string[];
   readonly cleanupReceipt?: boolean;
@@ -98,14 +98,6 @@ export function parseCatalog(raw: unknown): Catalog {
     if (!Array.isArray(suite.subjects) || suite.subjects.length === 0) fail(`${name}.subjects`);
     for (const kind of suite.subjects)
       oneOf(kind, ["main", "release"] as const, `${name}.subjects`);
-    if (
-      suite.releaseTag !== undefined &&
-      (typeof suite.releaseTag !== "string" ||
-        !/^v\d+\.\d+\.\d+$/.test(suite.releaseTag) ||
-        suite.subjects.length !== 1 ||
-        suite.subjects[0] !== "release")
-    )
-      fail(`${name}.releaseTag requires one exact release and release-only subjects`);
     if (!Array.isArray(suite.cases)) fail(`${name}.cases`);
   }
   const seen = new Set<string>();
@@ -124,6 +116,17 @@ export function parseCatalog(raw: unknown): Catalog {
     if (journey.severity)
       oneOf(journey.severity, ["critical", "major", "minor"] as const, `${journey.id}.severity`);
     if (journey.tier !== undefined) oneOf(journey.tier, TIERS, `${journey.id}.tier`);
+    if (journey.releaseTarget !== undefined) {
+      const target = journey.releaseTarget;
+      if (
+        !isRecord(target) ||
+        typeof target.tag !== "string" ||
+        !/^v\d+\.\d+\.\d+$/.test(target.tag) ||
+        typeof target.commit !== "string" ||
+        !/^[a-f0-9]{40}$/.test(target.commit)
+      )
+        fail(`${journey.id}.releaseTarget`);
+    }
     const runnable = journey.status === "automated" || journey.status === "known-failing";
     if (runnable && !(journey.suite && suites[journey.suite]))
       fail(`${journey.id} needs an existing suite`);

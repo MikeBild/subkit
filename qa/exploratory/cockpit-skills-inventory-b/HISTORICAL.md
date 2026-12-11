@@ -6,11 +6,13 @@ The owner-authenticated Main.dc.html (version 1796457429-fa77, SHA-256
 abbc51a461e26cb3f266c8141a0c8c7bc75c5c09363202a2c6a0e37155a1e7b8) has a plain-text
 heading at line 738; #1356 owns the current table and 14-day usage.
 
-The catalog puts only the name-sort case in a release-only suite restricted to
-v14.9.2. The normal inventory suite executes the other five cases unchanged.
-The historical suite runs only sorting, so neighboring failures cannot make its
-receipt inconclusive. The common engine-log verifier still checks every recorded
-HTTP call; a passing case alone is insufficient.
+The shared inventory suite pins name-sort and column-toggle individually to signed
+v14.9.2 at commit 8f1eaa8d8caf7671ab16fe754e8074979c65807a using releaseTarget.
+Current subjects retain the four unversioned cases. The planner and executor use
+one selection function; the driver consumes the reservation's selectedCases.
+Either historical case can run alone, or both can run together. Receipt completeness
+requires exactly one passing attempt per selected case and no extra attempts.
+The common engine-log verifier still checks every recorded HTTP call.
 
 On a Docker-capable runner with access to signed release assets:
 
@@ -28,4 +30,4 @@ Owner-reported run 48724386144 had an inconclusive enclosing receipt.
 The independent replay commits 6e6f2e69c and d02027c2d/5e9d979c0 were inspected.
 This harness uses their table-scoped title extraction and selected-case receipt
 principle, with selection limited by the catalog's historical/current split.
-It does not import their unrelated inventory or column-menu changes.
+The #1363 integration includes its column-menu synchronization fix.

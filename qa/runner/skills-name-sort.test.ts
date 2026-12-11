@@ -1,13 +1,14 @@
 import { expect, test } from "bun:test";
 import rawCatalog from "../journeys/catalog.json";
 import { parseCatalog } from "./core/catalog.ts";
-import { selectSuites } from "./core/plan.ts";
+import { selectedCases, selectSuites } from "./core/plan.ts";
 import type { Subject } from "./core/subject.ts";
 
 const catalog = parseCatalog(rawCatalog);
 const id = "cockpit-skills-inventory-name-sort-b";
-const historicalSuite = "launcher-cockpit-skills-name-sort-v14-9-2";
-const subject = (kind: "main" | "release", tag: string) => ({ kind, tag }) as Subject;
+const historicalSuite = "launcher-cockpit-skills-inventory-b";
+const subject = (kind: "main" | "release", tag: string) =>
+  ({ kind, tag, commit: "8f1eaa8d8caf7671ab16fe754e8074979c65807a" }) as Subject;
 
 for (const target of [
   subject("main", "v14.11.1-main.123456789abc"),
@@ -18,7 +19,9 @@ for (const target of [
   test(`bug #1354: ${target.kind} ${target.tag} cannot schedule historical sorting`, () => {
     for (const only of [undefined, [id], [historicalSuite]]) {
       const planned = selectSuites(catalog, { platform: "linux-x64", subject: target, only });
-      expect(planned.flatMap((entry) => entry.suite.cases)).not.toContain(id);
+      expect(
+        planned.flatMap((entry) => selectedCases(catalog, entry.name, target, only)),
+      ).not.toContain(id);
     }
   });
 }
@@ -30,27 +33,29 @@ test("bug #1354: signed v14.9.2 selects sorting alone without changing neighbori
     only: [id],
   });
   expect(planned.map((entry) => entry.name)).toEqual([historicalSuite]);
-  expect(planned.flatMap((entry) => entry.suite.cases)).toEqual([id]);
-  expect(catalog.suites["launcher-cockpit-skills-inventory-b"]!.cases).toEqual([
+  expect(selectedCases(catalog, historicalSuite, subject("release", "v14.9.2"), [id])).toEqual([
+    id,
+  ]);
+  expect(selectedCases(catalog, historicalSuite, subject("main", "v14.10.0"))).toEqual([
     "cockpit-skills-category-inventory-filter-b",
-    "cockpit-skills-inventory-column-toggle-b",
     "cockpit-skills-inventory-reopen-detail-b",
     "cockpit-skills-status-inventory-group-b",
     "cockpit-skills-unicode-inventory-search-b",
   ]);
 });
 
-test("historical pin rejects catalogs that also target main or use a floating tag", () => {
-  const suite = catalog.suites[historicalSuite]!;
-  for (const change of [
-    { subjects: ["main", "release"] },
-    { releaseTag: "latest" },
-    { releaseTag: 1492 },
+test("historical pin rejects malformed release targets", () => {
+  for (const releaseTarget of [
+    { tag: "latest", commit: "a".repeat(40) },
+    { tag: "v14.9.2", commit: "short" },
+    { tag: 1492, commit: "a".repeat(40) },
   ]) {
     expect(() =>
       parseCatalog({
         ...catalog,
-        suites: { ...catalog.suites, [historicalSuite]: { ...suite, ...change } },
+        journeys: catalog.journeys.map((journey) =>
+          journey.id === id ? { ...journey, releaseTarget } : journey,
+        ),
       }),
     ).toThrow();
   }

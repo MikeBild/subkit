@@ -5,7 +5,8 @@ import {createRequire} from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const env = process.env, base = env.QA_BASE, out = env.QA_RESULTS;
 assert.equal(new URL(base).hostname, '127.0.0.1');
-const selectedCases = casesForRun(env.QA_SKILLS_HISTORICAL_SORT === '1', env.QA_PIN_TAG);
+const reservation = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], 'utf8')) : {};
+const selectedCases = casesForRun(reservation.selectedCases, env.QA_PIN_TAG, env.QA_PIN_COMMIT);
 const now = () => new Date().toISOString();
 const report = { started: now(), http: [], attempts: [], surface: 'Cockpit Chromium plus independent HTTP reads' };
 let browser, cookie, csrf, prefix;
@@ -131,7 +132,10 @@ try {
     const menu=id('kn-columns');
     const item=page.getByRole('menuitemcheckbox',{name:'Used in',exact:true});
     const toggle=async()=>{
-      if(!(await item.isVisible())) await menu.click();
+      if (await menu.getAttribute('aria-expanded') !== 'true') {
+        await item.waitFor({state:'hidden'});
+        await menu.click();
+      }
       await item.click();
     };
     await toggle(); await scope.waitFor({state:'detached'});

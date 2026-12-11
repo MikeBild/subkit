@@ -5,12 +5,21 @@ const { assertNameReversal, casesForRun, verdictFor } = await import(
 );
 
 const sort = "cockpit-skills-inventory-name-sort-b";
-test("current inventory execution omits sorting, historical execution contains only sorting", () => {
-  expect(casesForRun(false, "v14.11.1")).not.toContain(sort);
-  expect(casesForRun(false, "v14.11.1")).toHaveLength(5);
-  expect(casesForRun(true, "v14.9.2")).toEqual([sort]);
-  expect(() => casesForRun(true, "v14.11.1")).toThrow();
-  expect(() => casesForRun(true, "v14.9.2-main.123456789abc")).toThrow();
+test("current inventory omits both historical cases and exact release permits either alone", () => {
+  const commit = "8f1eaa8d8caf7671ab16fe754e8074979c65807a";
+  const toggle = "cockpit-skills-inventory-column-toggle-b";
+  expect(casesForRun(undefined, "v14.11.1")).not.toContain(sort);
+  expect(casesForRun(undefined, "v14.11.1")).not.toContain(toggle);
+  expect(casesForRun(undefined, "v14.11.1")).toHaveLength(4);
+  for (const id of [sort, toggle]) {
+    expect(casesForRun([id], "v14.9.2", commit)).toEqual([id]);
+    expect(() => casesForRun([id], "v14.11.1", commit)).toThrow();
+    expect(() => casesForRun([id], "v14.9.2", "0".repeat(40))).toThrow();
+  }
+  expect(casesForRun([sort, toggle], "v14.9.2", commit)).toEqual([sort, toggle]);
+  for (const ids of [[], [sort, sort], ["unknown"]]) {
+    expect(() => casesForRun(ids, "v14.9.2", commit)).toThrow();
+  }
 });
 test("historical single-case receipt requires its exact passing attempt", () => {
   expect(verdictFor([sort], [{ id: sort, status: "passed" }])).toBe("passed");
