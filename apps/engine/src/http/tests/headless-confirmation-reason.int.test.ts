@@ -2,10 +2,10 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runHeadless } from "../../../../subkit/src/headless.ts";
 import { conversations, externalApprovalPolicies } from "../../db/schema/index.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
 import { type McpTestSuite, startMcpTestSuite } from "../../mcp/tests/setup.ts";
-import { runHeadless } from "../../../../subkit/src/headless.ts";
 
 let suite: McpTestSuite;
 let cwd: string;
