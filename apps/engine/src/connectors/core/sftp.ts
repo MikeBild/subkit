@@ -48,7 +48,7 @@ export function parseSftpAddress(baseUrl: string | null | undefined): SftpAddres
       "sftp_address_invalid",
       "the connector address carries only host, port and folder; credentials belong in the stored credential",
     );
-  const root = normalizeSftpPath(decodeURIComponent(url.pathname || "/"));
+  const root = normalizeSftpPath(decodeURIComponent(url.pathname));
   return {
     host: url.hostname,
     port: url.port === "" ? SFTP_DEFAULT_PORT : Number(url.port),
@@ -83,7 +83,7 @@ export function assertRemovableSftpFile(path: string, body: unknown): void {
       "sftp_delete_body_refused",
       "sftp DELETE does not accept a body — remove one file per request (for_each with sftp.path)",
     );
-  if (path === "" || path === "/" || path.endsWith("/"))
+  if (path === "" || path.endsWith("/"))
     throw new SftpRefusal(
       "sftp_delete_not_a_file",
       `sftp DELETE path "${path}" is a folder, not a file`,
@@ -91,7 +91,8 @@ export function assertRemovableSftpFile(path: string, body: unknown): void {
 }
 
 export function sftpHostKeyFingerprint(key: Uint8Array): string {
-  return `SHA256:${createHash("sha256").update(key).digest("base64").replace(/=+$/, "")}`;
+  const paddedBase64Digest = createHash("sha256").update(key).digest("base64");
+  return `SHA256:${paddedBase64Digest.slice(0, -1)}`;
 }
 
 export function normalizeHostKeyPin(pin: string): string {
@@ -101,7 +102,7 @@ export function normalizeHostKeyPin(pin: string): string {
 }
 
 export function sftpHostKeyMatches(pin: string | null | undefined, key: Uint8Array): boolean {
-  if (!pin || pin.trim() === "") return false;
+  if (!pin) return false;
   return normalizeHostKeyPin(pin) === sftpHostKeyFingerprint(key);
 }
 
