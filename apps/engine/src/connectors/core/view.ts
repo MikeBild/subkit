@@ -1,5 +1,6 @@
+import type { z } from "zod";
 import { catalogMetadataView, UNDESCRIBED_METADATA } from "../../api/catalog-metadata.ts";
-import type { ConnectorView, CreateConnectorInput, DriverName, Environment } from "../types.ts";
+import type { ConnectorView, CreateConnectorSchema, DriverName, Environment } from "../types.ts";
 
 export interface ConnectorViewFacts {
   readonly id: string;
@@ -84,7 +85,10 @@ export function toConnectorView(row: ConnectorViewFacts): ConnectorView {
   };
 }
 
-export function draftConnectorView(input: CreateConnectorInput, observedAt: Date): ConnectorView {
+export function draftConnectorView(
+  input: z.input<typeof CreateConnectorSchema>,
+  observedAt: Date,
+): ConnectorView {
   return {
     id: "unsaved",
     tenant_id: "",
