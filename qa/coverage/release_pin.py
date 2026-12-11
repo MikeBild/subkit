@@ -79,7 +79,10 @@ def env_lines(pin: dict) -> list[str]:
     release = {"release_id": pin["release_id"], "tag": pin["tag"], "product_commit": pin["commit"],
                "published_at": pin["published_at"]}
     previous = (pin.get("previous") or [{}])[-1]
-    values = {"QA_PIN_TAG": pin["tag"], "QA_PIN_VERSION": pin["tag"].removeprefix("v"), "QA_PIN_COMMIT": pin["commit"],
+    version = pin["tag"].removeprefix("v")
+    if pin.get("subject") == "main":
+        version = version.removesuffix(f"-main.{pin['commit'][:12]}")
+    values = {"QA_PIN_TAG": pin["tag"], "QA_PIN_VERSION": version, "QA_PIN_COMMIT": pin["commit"],
               "QA_PIN_RELEASE_ID": str(pin["release_id"]), "QA_PIN_PUBLISHED_AT": pin["published_at"],
               "QA_PIN_RELEASE_JSON": json.dumps(release, separators=(",", ":")),
               "QA_PIN_ENGINE_IMAGE": pin.get("engine_image") or f"mikebild/subkit:{pin['tag'].removeprefix('v')}",

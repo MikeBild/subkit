@@ -101,6 +101,31 @@ describe("subject", () => {
       subject: "main",
     });
   });
+  test.each(["main", "release"] as const)("exports the binary version for a %s pin", (kind) => {
+    const target = {
+      ...subject,
+      publishedAt: "2026-12-01T12:00:00Z",
+      kind,
+      tag: kind === "main" ? subject.tag : "v14.5.0",
+    };
+    const env = Bun.spawnSync(
+      [
+        "python3",
+        "-c",
+        [
+          "import json, runpy, sys",
+          "module = runpy.run_path('qa/coverage/release_pin.py')",
+          "print('\\n'.join(module['env_lines'](json.load(sys.stdin))))",
+        ].join("\n"),
+      ],
+      { stdin: Buffer.from(JSON.stringify(pinFile(target))) },
+    );
+    expect(env.exitCode, env.stderr.toString()).toBe(0);
+    const lines = env.stdout.toString().split("\n");
+    expect(lines).toContain(`export QA_PIN_VERSION='${target.version}'`);
+    expect(lines).toContain(`export QA_PIN_TAG='${target.tag}'`);
+    expect(lines).toContain(`export QA_PIN_COMMIT='${target.commit}'`);
+  });
   test("occurrences are stable per night and release", () => {
     const at = new Date("2026-12-04T21:00:00Z");
     expect(occurrenceOf("nightly", subject, at)).toBe("nightly-2026-12-04-aaaaaaaaaaaa");
