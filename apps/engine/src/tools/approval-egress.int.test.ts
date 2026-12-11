@@ -16,8 +16,8 @@ async function pending() {
   if (!connector) throw new Error("missing connector");
   const policy = await readExternalPolicy(server.db, server.tenantId);
   const approval_id = nextApprovalId();
-  await requestApproval({db: server.db, principal: requester, approval_id, tool: "call_connector", surface: "mcp", via: "mcp", reason: "workspace_external_rule", execution_mode: "prod", args: {connector_id: connector.id, method: "GET", path: "/messages", response_mode: "full"}, confirmation_reason: {class: "egress", rule_id: "egress:workspace:*:*", scope: "workspace", change_url: "/settings?area=rules"}, egress_target: {class: "egress", area: "http", connector_id: connector.id, operation: "GET https://mail.example.test/messages", revision: policy.revision}});
-  return {db: server.db, tenant_id: server.tenantId, approval_id, granted_by_user_id: server.userId, via: "portal" as const, egress_session_id: session.session_id, connector};
+  const {approval_url} = await requestApproval({db: server.db, principal: requester, approval_id, tool: "call_connector", surface: "mcp", via: "mcp", reason: "workspace_external_rule", execution_mode: "prod", args: {connector_id: connector.id, method: "GET", path: "/messages", response_mode: "full"}, confirmation_reason: {class: "egress", rule_id: "egress:workspace:*:*", scope: "workspace", change_url: "/settings?area=rules"}, egress_target: {class: "egress", area: "http", connector_id: connector.id, operation: "GET https://mail.example.test/messages", revision: policy.revision}});
+  return {approval_url, db: server.db, tenant_id: server.tenantId, approval_id, granted_by_user_id: server.userId, via: "portal" as const, egress_session_id: session.session_id, connector};
 }
 
 test("durable Egress approval grants the pending call and an audited exact action without changing other rows", async () => {
@@ -49,4 +49,21 @@ for (const invalid of ["member", "session", "stale", "connector"] as const) test
   expect(await grantApproval(input)).toMatchObject({ok: false});
   expect((await approvalRow(input.approval_id))?.granted_at).toBeNull();
   expect(await readExternalPolicy(server.db, server.tenantId)).toEqual(before);
+});
+
+
+test("portal offers a durable Egress choice and persists it through the CSRF-protected decision", async () => {
+  const input = await pending();
+  if (!input.approval_url) throw new Error("missing URL");
+  const page = await fetch(input.approval_url, {headers: {cookie: browserCookie}});
+  const html = await page.text();
+  expect(html).toContain('value="always"');
+  const csrf = /name="csrf_token" value="([^"]+)"/.exec(html)?.[1] ?? "";
+  const grant = new URL(input.approval_url).searchParams.get("grant")!;
+  const post = (token: string) => fetch(`${server.baseUrl}/v1/tool-approvals/decide`, {method: "POST", headers: {cookie: browserCookie, "content-type": "application/x-www-form-urlencoded"}, body: new URLSearchParams({grant, decision: "always", csrf_token: token})});
+  await post("bad");
+  expect((await approvalRow(input.approval_id))?.granted_at).toBeNull();
+  expect((await post(csrf)).status).toBe(200);
+  expect((await approvalRow(input.approval_id))?.granted_at).not.toBeNull();
+  expect((await readExternalPolicy(server.db, server.tenantId)).rules).toContainEqual({class: "egress", area: "http", connector_id: input.connector.id, operation: "GET https://mail.example.test/messages", mode: "allow"});
 });
