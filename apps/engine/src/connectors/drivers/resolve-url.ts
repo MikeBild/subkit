@@ -16,5 +16,9 @@ export function resolveUrl(base_url: string | null, path_or_url: string): URL {
   if (basePrefix && (effectivePath === basePrefix || effectivePath.startsWith(`${basePrefix}/`))) {
     effectivePath = effectivePath.slice(basePrefix.length).replace(/^\/+/, "");
   }
-  return new URL(effectivePath, normalizedBase);
+  // A slash-prefixed embedded URL is path data, not a new destination.
+  return new URL(
+    isAbsoluteUrl(effectivePath) ? `./${effectivePath}` : effectivePath,
+    normalizedBase,
+  );
 }
