@@ -115,9 +115,11 @@ describe("coalescing live invalidations", () => {
         return snapshot;
       },
     });
-    stops.push(observer.subscribe((result) => {
-      if (result.data !== undefined) seen.push(result.data);
-    }));
+    stops.push(
+      observer.subscribe((result) => {
+        if (result.data !== undefined) seen.push(result.data);
+      }),
+    );
     await settle();
     const initial = starts[0];
 
