@@ -98,6 +98,16 @@ qa_launcher_prepare_cli() {
   sha256sum "$QA_CLI" | cut -d ' ' -f1 > "$QA_RESULTS/cli-binary.sha256"
 }
 
+qa_launcher_wait_ready() {
+  local base="${1:?Engine base URL is required}" pid="${2:?Engine or log follower PID is required}"
+  for _ in {1..60}; do
+    if curl -fsS "$base/ready" >/dev/null 2>&1; then break; fi
+    kill -0 "$pid" || return 1
+    sleep 1
+  done
+  curl -fsS "$base/ready" >/dev/null
+}
+
 qa_launcher_start_engine() {
   export SUBKIT_IMAGE="$QA_PIN_ENGINE_IMAGE"
   local port expected binary="$QA_RUNTIME/engine_linux_x64"
@@ -175,12 +185,7 @@ qa_launcher_start_engine() {
   ) <"$QA_RUNTIME/launcher.stdin" 9>&- > "$QA_RUNTIME/engine.raw" 2>&1 &
   QA_ENGINE_PID=$!
   printf '{"launch_secret":"%s"}\n' "$(cat "$QA_LOCAL_LAUNCH")" >&9
-  for _ in {1..60}; do
-    if curl -fsS "$QA_BASE/ready" >/dev/null 2>&1; then break; fi
-    kill -0 "$QA_ENGINE_PID"
-    sleep 1
-  done
-  curl -fsS "$QA_BASE/ready" >/dev/null
+  qa_launcher_wait_ready "$QA_BASE" "$QA_ENGINE_PID"
 }
 
 # Engine in Docker the way the release ships it (QA-9 J10): the release's own Compose stack (Postgres,
