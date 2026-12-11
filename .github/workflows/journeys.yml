@@ -165,12 +165,12 @@ jobs:
           TRIGGER: ${{ steps.scope.outputs.trigger }}
         run: |
           set -euo pipefail
-          kind=release; [[ "$TARGET" == main ]] && kind=main
           linux='{"include":[]}'
           if [[ "$EVENT" != workflow_run ]]; then
-            linux=$(bun qa/runner/cli.ts plan --kind "$kind" --platform linux-x64 --shards 8 --only "$ONLY")
+            linux=$(bun qa/runner/cli.ts plan --subject "$REPORT_DIR/subject" --platform linux-x64 --shards 8 --only "$ONLY")
           fi
           echo "linux=$linux" >> "$GITHUB_OUTPUT"
+          desktop_subject="$REPORT_DIR/subject"
           desktop_target=$TARGET
           if [[ "$TARGET" == main && "$TRIGGER" == nightly ]]; then
             desktop_target=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)
@@ -181,7 +181,11 @@ jobs:
           if [[ "$desktop_target" != main && "$signed" != true ]]; then
             echo "::notice title=desktop-deferred::$desktop_target has no signed Desktop build yet; desktop-release starts its Desktop journeys"
           elif [[ "$desktop_target" != main ]]; then
-            desktop=$(bun qa/runner/cli.ts plan --kind release --platform macos-arm64 --shards 1 --only "$ONLY")
+            if [[ "$desktop_target" != "$TARGET" ]]; then
+              desktop_subject="$REPORT_DIR/desktop-subject"
+              bun qa/runner/cli.ts subject --target "$desktop_target" --platform macos-arm64 --out "$desktop_subject"
+            fi
+            desktop=$(bun qa/runner/cli.ts plan --subject "$desktop_subject" --platform macos-arm64 --shards 1 --only "$ONLY")
           fi
           echo "desktop=$desktop" >> "$GITHUB_OUTPUT"
           echo "desktop_target=$desktop_target" >> "$GITHUB_OUTPUT"
