@@ -267,3 +267,87 @@ test("OAuth transport preserves a granted local request through the checked fetc
   expect((await fetchLocal(new Request(origin, { method: "POST" }))).status).toBe(201);
   expect(send).toHaveBeenCalledTimes(1);
 });
+
+test.each(["http", "https"])(
+  "Docker refusal diagnostics use the default %s port and omit URL secrets",
+  async (scheme) => {
+    const url = `${scheme}://host.docker.internal/private?token=synthetic#fragment`;
+    const error = Object.assign(new Error(`Unable to connect to ${url}`), { code: "ECONNREFUSED" });
+    const fetchImpl = Object.assign(
+      async () => {
+        throw error;
+      },
+      { preconnect: () => {} },
+    );
+    await expect(
+      fetchWithEgressGuard(
+        url,
+        {},
+        {
+          mode: "strict",
+          local_mcp: { origin: url },
+          local_mcp_granted: true,
+        },
+        { fetchImpl, lookupImpl: async () => [{ address: "172.17.0.1", family: 4 }] },
+      ),
+    ).rejects.toBe(error);
+    expect(error.message).toBe(
+      `connect ECONNREFUSED host.docker.internal:${scheme === "https" ? "443" : "80"}`,
+    );
+  },
+);
+
+test.each([
+  "http://localhost:8931",
+  "https://example.com",
+  "http://host.docker.internal.example.com",
+])("refusals for %s retain their original message", async (url) => {
+  const error = Object.assign(new Error("original refusal"), { code: "ECONNREFUSED" });
+  const fetchImpl = Object.assign(
+    async () => {
+      throw error;
+    },
+    { preconnect: () => {} },
+  );
+  await expect(
+    fetchWithEgressGuard(
+      url,
+      {},
+      {
+        mode: "permissive",
+        local_mcp: { origin: url },
+        local_mcp_granted: true,
+      },
+      { fetchImpl },
+    ),
+  ).rejects.toBe(error);
+  expect(error.message).toBe("original refusal");
+});
+
+test("a refused redirect destination is not misidentified as the configured Docker host", async () => {
+  const url = "http://host.docker.internal:8931";
+  const error = Object.assign(new Error("redirect refusal"), { code: "ECONNREFUSED" });
+  let requests = 0;
+  const fetchImpl = Object.assign(
+    async () => {
+      if (++requests === 1)
+        return new Response(null, { status: 302, headers: { location: "https://93.184.216.34/" } });
+      throw error;
+    },
+    { preconnect: () => {} },
+  );
+  await expect(
+    fetchWithEgressGuard(
+      url,
+      {},
+      {
+        mode: "strict",
+        local_mcp: { origin: url },
+        local_mcp_granted: true,
+      },
+      { fetchImpl, lookupImpl: async () => [{ address: "172.17.0.1", family: 4 }] },
+    ),
+  ).rejects.toBe(error);
+  expect(requests).toBe(2);
+  expect(error.message).toBe("redirect refusal");
+});

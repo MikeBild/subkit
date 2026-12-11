@@ -3,12 +3,32 @@ import {
   EgressBlockedError,
   type EgressGuardContext,
   type EgressLookup,
+  grantedLocalTarget,
   resolveAllowedEgressAddresses,
   resolveEgressGuardMode,
   resolveTenantEgressContext,
 } from "./egress-guard.ts";
 import { type LocalMcpScope, localTlsOptions } from "./local-egress.ts";
 import { fetchPinnedOrigin } from "./pinned-fetch.ts";
+
+function rethrowWithDockerDestination(
+  error: unknown,
+  target: URL,
+  context: EgressGuardContext,
+): never {
+  if (
+    error instanceof Error &&
+    "code" in error &&
+    error.code === "ECONNREFUSED" &&
+    target.hostname === "host.docker.internal" &&
+    grantedLocalTarget(target, context)
+  ) {
+    // Keep the transport error and classification, exposing only the configured destination.
+    const port = target.port || (target.protocol === "https:" ? "443" : "80");
+    error.message = `connect ECONNREFUSED ${target.hostname}:${port}`;
+  }
+  throw error;
+}
 
 function withLocalTls(target: URL, init: RequestInit, context: EgressGuardContext): RequestInit {
   if (context.local_mcp_granted !== true) return init;
@@ -62,7 +82,9 @@ export async function fetchWithEgressGuard(
 ): Promise<Response> {
   context = await resolveTenantEgressContext(context);
   if (allowsDirectEgress(context)) {
-    return dependencies.fetchImpl(url, withLocalTls(new URL(url), init, context));
+    return dependencies
+      .fetchImpl(url, withLocalTls(new URL(url), init, context))
+      .catch((error: unknown) => rethrowWithDockerDestination(error, new URL(url), context));
   }
   let target = new URL(url);
   let pinnedProxy: string | null = null;
@@ -103,7 +125,10 @@ export async function fetchWithEgressGuard(
       dependencies.tls ??
         (context.local_mcp_granted === true ? localTlsOptions(target, context.local_mcp) : null),
       pinnedProxy,
-    );
+    ).catch((error: unknown) => {
+      if (pinnedProxy) throw error;
+      return rethrowWithDockerDestination(error, target, context);
+    });
     if (![301, 302, 303, 307, 308].includes(response.status) || init.redirect === "manual") {
       return response;
     }
