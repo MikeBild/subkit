@@ -158,9 +158,7 @@ describe("GET /v1/tool-approvals/decide?grant=…", () => {
       expect(response.status).toBe(200);
       expectPortalActors(html, locale);
       expect(html).toContain(
-        locale === "de"
-          ? '<h1 data-sk-slot="auth-heading">POST an https://bound-ledger.example.test/entries einmal erlauben?</h1>'
-          : '<h1 data-sk-slot="auth-heading">Allow POST to https://bound-ledger.example.test/entries once?</h1>',
+        `<h1 data-sk-slot="auth-heading">${approvalCopy(locale).titleForWrite.replace("{target}", "Approval title target")}</h1>`,
       );
       expect(html).toContain("bound-ledger.example.test/entries");
       expect(html).not.toContain("caller-text");

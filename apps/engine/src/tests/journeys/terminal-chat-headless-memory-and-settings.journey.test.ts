@@ -8,6 +8,8 @@ import { runHeadless } from "../../../../subkit/src/headless.ts";
 import { loadMemory } from "../../../../subkit/src/memory.ts";
 import { loadSettings } from "../../../../subkit/src/settings.ts";
 import { auditLog, conversations } from "../../db/schema/index.ts";
+import { createAiConnection } from "../../llm/persistence/connections.ts";
+import { replaceAiRoleRoute } from "../../llm/persistence/role-routes.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { createJourneyCtx, JOURNEY_HOOK_TIMEOUT, type JourneyCtx, journeyFetch } from "./setup.ts";
 
@@ -416,20 +418,36 @@ describe("the subkit terminal chat runs headless, remembers and layers settings"
       expect(row?.memory ?? null).toBeNull();
     });
 
-    test("AC5: settings.model attaches to new conversations", async () => {
-      clearLayers();
-      writeProject({ model: "anthropic:claude-opus-4-6" });
-      const result = await runHeadless({
-        profile: profile(),
-        prompt: "pick my model",
-        output: "text",
-        noMemory: true,
-        cwd: tmpWorkspace,
-        stdout: makeBuf(),
-        stderr: makeBuf(),
+    test("AC5: settings.model attaches to new conversations when the workspace offers it", async () => {
+      const actor = { tenant_id: ctx.tenantId, actor_type: "user" as const, actor_id: ctx.userId };
+      const anthropic = await createAiConnection(ctx.db, actor, {
+        name: "Anthropic",
+        kind: "anthropic",
+        api_key: "fixture-journey-anthropic-key",
       });
-      const id = result.conversation_id as string;
-      expect(await loadConversationModel(id)).toBe("anthropic:claude-opus-4-6");
+      if (!anthropic) throw new Error("AI connection fixture failed");
+      expect(
+        await replaceAiRoleRoute(ctx.db, actor, "chat", [
+          { connection_id: anthropic.id, model: "claude-opus-5-5" },
+          { connection_id: anthropic.id, model: "claude-sonnet-5-5" },
+        ]),
+      ).toBe("saved");
+      const startWith = async (model: string) => {
+        clearLayers();
+        writeProject({ model });
+        const result = await runHeadless({
+          profile: profile(),
+          prompt: "pick my model",
+          output: "text",
+          noMemory: true,
+          cwd: tmpWorkspace,
+          stdout: makeBuf(),
+          stderr: makeBuf(),
+        });
+        return loadConversationModel(result.conversation_id as string);
+      };
+      expect(await startWith("claude-sonnet-5-5")).toBe("claude-sonnet-5-5");
+      expect(await startWith("made-up-model")).toBeNull();
     });
 
     test("AC6: missing files are tolerated", () => {

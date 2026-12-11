@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "33e9c6df18306bd2a7359d345d9ebb06c48a5cb5",
+  "source": "0e810af8e0a236e2a2a48c44399aeeabab72ccd5",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2741,20 +2741,25 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Fewer dead ends in the chat: expired requests reopen the card with “Ask again”, a run request runs the workflow it names, Stop works from the first turn and shows the stopped step, and the chat continues on its own after you sign in.",
         "New Open-Meteo templates for weather forecasts and place search, no sign-in needed. The chat shows message times in your time zone, recalls earlier messages with the arrow keys, and new workspaces can try SubKit with sample data from the empty chat."
       ]
+    },
+    {
+      "version": "v14.11.1",
+      "notes": [],
+      "highlights": [
+        "Review a workflow change in chat, try it and confirm the updated version on one card. The normal approval opens in Production.",
+        "Open that card from Slack, Google Chat or Telegram using the channel’s own link button. The signed-in owner confirms it in the Cockpit.",
+        "Planned agents have their own group, so you can find scheduled work without searching through run history.",
+        "Ask about a task run in chat to see its steps. When SubKit can’t answer, the conversation tells you what information is missing.",
+        "After a service refuses a write, SubKit tells you the request was sent once and lets you check the result before you try again.",
+        "Audit entries identify the run and who initiated it. When a workflow needs a desktop device, its approval card tells you which permission to grant.",
+        "SubKit Desktop uses a smaller local database profile on computers with 8 GB of memory or less."
+      ]
     }
   ],
   "unpublished": {
-    "version": "14.11.1",
+    "version": null,
     "notes": [],
-    "highlights": [
-      "Review a workflow change in chat, try it and confirm the updated version on one card. The normal approval opens in Production.",
-      "Open that card from Slack, Google Chat or Telegram using the channel’s own link button. The signed-in owner confirms it in the Cockpit.",
-      "Planned agents have their own group, so you can find scheduled work without searching through run history.",
-      "Ask about a task run in chat to see its steps. When SubKit can’t answer, the conversation tells you what information is missing.",
-      "After a service refuses a write, SubKit tells you the request was sent once and lets you check the result before you try again.",
-      "Audit entries identify the run and who initiated it. When a workflow needs a desktop device, its approval card tells you which permission to grant.",
-      "SubKit Desktop uses a smaller local database profile on computers with 8 GB of memory or less."
-    ]
+    "highlights": null
   },
   "highlights": {
     "12.1.0": [
@@ -3071,6 +3076,15 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "After a service refuses a write, SubKit tells you the request was sent once and lets you check the result before you try again.",
       "Audit entries identify the run and who initiated it. When a workflow needs a desktop device, its approval card tells you which permission to grant.",
       "SubKit Desktop uses a smaller local database profile on computers with 8 GB of memory or less."
+    ],
+    "14.11.2": [
+      "Chat works with the newest OpenAI and Azure models. SubKit talks to each provider over the interface that provider expects.",
+      "A conversation, the terminal `/model` command and the Cockpit picker offer only the chat models your workspace has set up. Any other model is refused with a clear message.",
+      "The tool approval page names the connector and what it does, for example “Read from Gmail, once”. The address stays in the details.",
+      "Signing in to a connector from SubKit Desktop returns you to the right installation, and links in Skills and Sources keep it as well.",
+      "Inbox search finds text inside saved web clips, and Skills search finds matches in a skill’s body.",
+      "When the Cockpit can’t start because of too many requests, it shows a retry button instead of a blank page. Review reasons in the Inbox stay readable on a phone.",
+      "Connector discovery from a local OpenAPI file stays within the address you saved for the connector."
     ]
   }
 };

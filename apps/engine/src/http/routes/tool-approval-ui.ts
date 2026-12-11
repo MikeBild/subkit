@@ -32,6 +32,40 @@ export function approvalDisplayTarget(value: string | null): string | null {
 
 type ApprovalCopy = ReturnType<typeof approvalCopy>;
 
+type RequestKind = "read" | "write" | "delete";
+
+function requestKind(method: string | null): RequestKind | null {
+  const verb = method?.toUpperCase();
+  if (verb === "GET" || verb === "HEAD") return "read";
+  if (verb === "POST" || verb === "PUT" || verb === "PATCH") return "write";
+  if (verb === "DELETE") return "delete";
+  return null;
+}
+
+function requestHost(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    return scrubString(new URL(url).host) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function requestPlace(view: ApprovalPortalView, url: string | null): string | null {
+  const target = view.preview?.action?.target;
+  const name = target?.kind === "connector" ? (target.name ?? target.slug) : null;
+  return name ? scrubString(name) : requestHost(url);
+}
+
+function plainRequest(
+  method: string | null,
+  place: string | null,
+  phrases: Record<RequestKind, string>,
+): string | null {
+  const kind = requestKind(method);
+  return kind && place ? phrases[kind].replace("{target}", place) : null;
+}
+
 export const WORKSPACE_APPROVALS_HREF = "/cockpit/settings?area=rules";
 export const ASK_FIRST_HREF = "/cockpit/settings?area=rules";
 export const MCP_CHANGES_HREF = "/cockpit/settings?area=rules#mcp-change-approvals";
@@ -184,6 +218,9 @@ function shortLabel(value: string): string {
   return value.length > MAX_LABEL ? `${value.slice(0, MAX_LABEL - 1)}…` : value;
 }
 
+const shortLabelOrNull = (value: string | null): string | null =>
+  value ? shortLabel(value) : null;
+
 export function decisionSubject(view: ApprovalPortalView, copy: ApprovalCopy): string {
   const result = copy.result;
   const direct = view.preview?.direct_connector;
@@ -193,6 +230,14 @@ export function decisionSubject(view: ApprovalPortalView, copy: ApprovalCopy): s
   const bound = reviews.length > 0 ? reviews : (view.preview?.would_write ?? []);
   if (bound.length > 1) return result.whatRequests.replace("{count}", String(bound.length));
   const first = bound[0];
+  const plain = first
+    ? plainRequest(first.method, shortLabelOrNull(requestPlace(view, first.url)), {
+        read: result.whatRead,
+        write: result.whatWrite,
+        delete: result.whatDelete,
+      })
+    : null;
+  if (plain) return plain;
   const target = first ? approvalDisplayTarget(first.url) : null;
   if (first && target)
     return result.whatTarget
@@ -373,18 +418,27 @@ export function buildApprovalDecisionHtml(
   const boundRequests = direct ? [direct.review] : reviews;
   const firstBound = boundRequests[0];
   const boundTarget = firstBound ? approvalDisplayTarget(firstBound.url) : null;
+  const plainTitle = firstBound
+    ? plainRequest(firstBound.method, requestPlace(view, firstBound.url), {
+        read: copy.titleForRead,
+        write: copy.titleForWrite,
+        delete: copy.titleForDelete,
+      })
+    : null;
   const title =
     boundRequests.length > 1
       ? copy.titleForRequests.replace("{count}", String(boundRequests.length))
-      : firstBound && boundTarget
-        ? copy.titleForTarget
-            .replace("{operation}", scrubString(firstBound.method ?? copy.unspecified))
-            .replace("{target}", boundTarget)
-        : subject
-          ? subjectTitle(subject, copy)
-          : action
-            ? actionTitle(view.tool, action, copy)
-            : copy.title;
+      : plainTitle
+        ? plainTitle
+        : firstBound && boundTarget
+          ? copy.titleForTarget
+              .replace("{operation}", scrubString(firstBound.method ?? copy.unspecified))
+              .replace("{target}", boundTarget)
+          : subject
+            ? subjectTitle(subject, copy)
+            : action
+              ? actionTitle(view.tool, action, copy)
+              : copy.title;
   const actionRows = action
     ? [
         [copy.action, scrubString(view.tool)] as const,

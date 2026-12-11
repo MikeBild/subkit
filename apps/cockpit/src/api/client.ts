@@ -331,6 +331,10 @@ export function renameConversation(id: string, title: string): Promise<Conversat
   return apiCall("patch", "/v1/conversations/{id}", { path: { id }, body: { title } });
 }
 
+export function setConversationModel(id: string, model: string): Promise<Conversation> {
+  return apiCall("patch", "/v1/conversations/{id}", { path: { id }, body: { model } });
+}
+
 export function cancelConversation(id: string): Promise<unknown> {
   return apiCall("post", "/v1/conversations/{id}/cancel", { path: { id } });
 }

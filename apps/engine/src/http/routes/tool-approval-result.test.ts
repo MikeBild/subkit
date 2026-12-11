@@ -44,12 +44,7 @@ const EXPECTED: Record<
     allowed: {
       title: DE.allowedTitle,
       kind: "allowed",
-      sentence: DE.allowed.replace(
-        "{what}",
-        DE.whatTarget
-          .replace("{operation}", "POST")
-          .replace("{target}", "https://mail.example.test/v1/send"),
-      ),
+      sentence: DE.allowed.replace("{what}", DE.whatWrite.replace("{target}", "mail.example.test")),
       next: DE.continues,
     },
     allowedQuiet: {
@@ -62,9 +57,7 @@ const EXPECTED: Record<
       kind: "declined",
       sentence: DE.declined.replace(
         "{what}",
-        DE.whatTarget
-          .replace("{operation}", "POST")
-          .replace("{target}", "https://mail.example.test/v1/send"),
+        DE.whatWrite.replace("{target}", "mail.example.test"),
       ),
       next: DE.close,
     },
@@ -83,14 +76,14 @@ const EXPECTED: Record<
     allowed: {
       title: "Allowed",
       kind: "allowed",
-      sentence: "POST to https://mail.example.test/v1/send, once.",
+      sentence: "Write to mail.example.test, once.",
       next: "The assistant continues now.",
     },
     allowedQuiet: { title: "Allowed", kind: "allowed", next: "You can close this window." },
     declined: {
       title: "Declined",
       kind: "declined",
-      sentence: "POST to https://mail.example.test/v1/send, not allowed.",
+      sentence: "Write to mail.example.test, not allowed.",
       next: "You can close this window.",
     },
     expired: { title: "Expired", kind: "expired", next: "Ask the assistant for a new link." },

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { llmUsage, tenants } from "../../db/schema/index.ts";
+import { llmUsage } from "../../db/schema/index.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
 import { logger } from "../../logging/index.ts";
 import {
@@ -8,6 +8,7 @@ import {
   METRIC_NAMES,
   resetMetricsRegistryForTests,
 } from "../../observability/metrics.ts";
+import { setWorkspaceModel } from "../../test-helpers/workspace-model.ts";
 import {
   _setConverseChunkTimeoutMsForTests,
   _setConverseFirstChunkTimeoutMsForTests,
@@ -49,10 +50,7 @@ async function turnError(initial_message: string): Promise<unknown> {
 }
 
 async function useModels(primary: string, fallback: string): Promise<void> {
-  await ctx.testDb.db
-    .update(tenants)
-    .set({ llm_primary: primary, llm_fallback: fallback })
-    .where(eq(tenants.id, ctx.tenant_id));
+  await setWorkspaceModel(ctx.tenant_id, primary, fallback);
 }
 
 function timeoutSamples() {
@@ -174,10 +172,7 @@ describe("conversations/loop — a provider that never sends its first chunk", (
   test("the turn ends as llm_timeout with the first-chunk phase, counts once and tries no fallback", async () => {
     resetMockProvider();
     resetMetricsRegistryForTests();
-    await ctx.testDb.db
-      .update(tenants)
-      .set({ llm_primary: "silent-primary", llm_fallback: "silent-fallback" })
-      .where(eq(tenants.id, ctx.tenant_id));
+    await setWorkspaceModel(ctx.tenant_id, "silent-primary", "silent-fallback");
     getMockProvider().setFailure("silent-primary", "stream_never_answers");
     _setConverseFirstChunkTimeoutMsForTests(200);
 
@@ -237,10 +232,7 @@ describe("conversations/loop — a provider that never sends its first chunk", (
   test("a provider that accepts the request but never answers it ends as llm_timeout with the response budget and counts once", async () => {
     resetMockProvider();
     resetMetricsRegistryForTests();
-    await ctx.testDb.db
-      .update(tenants)
-      .set({ llm_primary: "mute-primary", llm_fallback: "mute-fallback" })
-      .where(eq(tenants.id, ctx.tenant_id));
+    await setWorkspaceModel(ctx.tenant_id, "mute-primary", "mute-fallback");
     getMockProvider().setFailure("mute-primary", "response_never_arrives");
 
     let caught: unknown;

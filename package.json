@@ -1,6 +1,6 @@
 {
   "name": "subkit",
-  "version": "14.11.1",
+  "version": "14.11.2",
   "private": true,
   "workspaces": [
     "apps/cockpit"
@@ -47,6 +47,7 @@
     "@ai-sdk/google": "4.0.128",
     "@ai-sdk/google-vertex": "5.0.149",
     "@ai-sdk/openai": "4.0.125",
+    "@ai-sdk/openai-compatible": "3.0.96",
     "@ai-sdk/otel": "1.0.184",
     "@ai-sdk/provider": "^4.0.39",
     "@bradenmacdonald/s3-lite-client": "^1.0.1",

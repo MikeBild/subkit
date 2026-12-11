@@ -13783,6 +13783,11 @@
     },
     {
       "id": "cockpit-skills-inventory-column-toggle-b",
+      "releaseTarget": {
+        "tag": "v14.9.2",
+        "commit": "8f1eaa8d8caf7671ab16fe754e8074979c65807a"
+      },
+      "reason": "Historical signed v14.9.2-only coverage, excluded from current-product selection by owner decision in #1355. Current Skills design is owned by #1356; historical name sorting by #1354.",
       "surface": "cockpit",
       "persona": "Knowledge maintainer",
       "goal": "Hide and restore the scope table column",
@@ -13803,13 +13808,18 @@
     },
     {
       "id": "cockpit-skills-inventory-name-sort-b",
+      "releaseTarget": {
+        "tag": "v14.9.2",
+        "commit": "8f1eaa8d8caf7671ab16fe754e8074979c65807a"
+      },
+      "reason": "Historical v14.9.2 interaction only. Collection replaced the sortable table in 66e7e17fd (v14.10.0). Owner decision on #1354: published Main.dc.html has a plain-text Skill header; #1356 owns the current table and 14-day usage. This case is not evidence of current-product correctness or visual conformance.",
       "surface": "cockpit",
       "persona": "Knowledge maintainer",
       "goal": "Reverse the skill listing by name",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
+      "given": "Signed release v14.9.2 only, verified by qa/release.py, with an isolated Docker Compose database. Historical coverage, excluded from current main and current release QA.",
       "action": "Reverse the skill listing by name",
       "expected": "Clicking the Skill header reverses the alphabetical inventory without changing membership",
-      "readback": "Bulk retest on v13.4.0 (runner suite launcher-cockpit-skills-inventory-b, attempt shard-7/launcher-cockpit-skills-inventory-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/skills.tsx. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-cockpit-skills-inventory-b, attempt shard-2/launcher-cockpit-skills-inventory-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/skills.tsx. Reviewed readback: {\"first\": [\"Amber inventory notes\\n\\nField Notes · v1\", \"Blue inventory notes\\n\\nDispatch · v1\"], \"second\": [\"Blue inventory notes\\n\\nDispatch · v1\", \"Amber inventory notes\\n\\nField Notes · v1\"]}",
+      "readback": "Owner-reported run 48724386144 showed both orders with unchanged membership, but its enclosing receipt was inconclusive. A signed v14.9.2 replay must verify both the case and complete receipt independently.",
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-skills-inventory-b/journey.mjs",
@@ -32946,11 +32956,11 @@
       "surface": "http",
       "suite": "launcher-workspace-admin-sees-one-overview-refresh-per-event-burst",
       "status": "automated",
-      "goal": "The administrator sees the Inbox update after a burst of connector events.",
+      "goal": "The Inbox refreshes once per event burst while its rail counts only collected items (UI-16 shell contract; owner decision on #1353).",
       "criteria": [
-        "A short burst of at least 20 connector updates produces one successful attention refresh after the burst settles. Sustained updates respect the refresh window.",
-        "The sampled badge advances once. In the Inbox it counts a newly captured item, while restoring the connector makes its row visible. The historical Overview counts attention entries.",
-        "The final badge and visible entries agree with independent API reads. The browser requests match the Engine access log."
+        "One successful GET /v1/attention per burst, at least 450 ms after its last event; at most one per 2 seconds during a continuous stream, with at most one trailing refresh.",
+        "The visible nav-intake-count counts only intake_collected items (hidden at zero), never revisits an older value, and equals the collected-item count in the independent reader readback.",
+        "The complete settled Inbox list, including connector entries, individual clips and source groups, equals independent GET /v1/attention and GET /v1/intake/items readbacks; restoring a connector changes the list without increasing the collected-item rail count."
       ]
     },
     {
@@ -37643,6 +37653,75 @@
         "Saving, switching on in production and the scheduled starts are confirmed once on the final-run card; nothing is active without that confirmation"
       ],
       "reason": "Needs #1170 (final-run card)"
+    },
+    {
+      "id": "chat-openai-reasoning-model-uses-tools",
+      "surface": "http",
+      "persona": "Workspace admin",
+      "goal": "Chat on an OpenAI reasoning model that calls a tool",
+      "given": "A workspace with an OpenAI connection whose chat route uses gpt-6.2-astra, a model that serves function tools only on the OpenAI Responses API. Provider HTTP is a contract-faithful Responses fixture.",
+      "action": "Start a conversation whose first turn calls a tool, then lets the model answer.",
+      "expected": "The turn completes with the model's answer. Every model request goes to the Responses API with store=false and the tool palette, and the second request carries the tool output and the encrypted reasoning of the first step without item references.",
+      "readback": "Engine journey test apps/engine/src/tests/journeys/openai-reasoning-chat-tools.journey.test.ts: two Responses requests, persisted assistant answer for gpt-6.2-astra.",
+      "channel": "Engine HTTP conversation API and provider HTTP fixture",
+      "source": {
+        "path": "apps/engine/src/tests/journeys/openai-reasoning-chat-tools.journey.test.ts",
+        "line": null
+      },
+      "status": "spec-only",
+      "tier": "regression",
+      "reason": "Regression for the subkit-cloud chat failure after switching to gpt-6.2-astra: Chat Completions refused function tools for the model.",
+      "criteria": [
+        "A chat turn on gpt-6.2-astra that calls a tool completes with the model's answer.",
+        "Every OpenAI request uses the Responses API with store=false.",
+        "The follow-up request carries the tool output and the encrypted reasoning of the previous step, with no item references."
+      ]
+    },
+    {
+      "id": "chat-choose-configured-model",
+      "surface": "http",
+      "persona": "Workspace member",
+      "goal": "Switch the open conversation to another of the workspace's chat models from any surface",
+      "given": "A workspace whose chat route lists gpt-6.2-astra on an OpenAI connection and claude-opus-5-5 on an Anthropic connection. Provider HTTP is a contract-faithful fixture.",
+      "action": "Start a conversation, try to set a model that is not in the chat route, then pick claude-opus-5-5 and send the next message.",
+      "expected": "The model outside the chat route is refused with conversation_model_not_configured. The chosen model is stored, and the next turn runs on it first while the other route model stays the fallback.",
+      "readback": "Engine journey test apps/engine/src/tests/journeys/openai-reasoning-chat-tools.journey.test.ts: 422 for gpt-5.6-sol, 200 for claude-opus-5-5, the next streaming request goes to the Anthropic Messages API. Cockpit journey test apps/cockpit/src/app/chat-page-journey.test.tsx: the composer lists GPT-6.2 Astra and Claude Opus 5.5 by display name, marks the unchecked and the failed model, and sends PATCH with the chosen model. MCP test apps/engine/src/mcp/capabilities/conversations.model.test.ts: conversation_start and conversation_append refuse a made-up model, store a route model, and conversation_get reports it as {id, name}. CLI test apps/subkit/src/lib/chat-models.test.ts: /model lists display names with check state and sends a locally preferred model only when the workspace offers it. Unit test apps/engine/src/llm/runtime/tests/route-model-choice.test.ts: without a named chat route only the configured primary and fallback models are accepted.",
+      "channel": "Engine HTTP conversation API, MCP conversation tools, the CLI /model command and the Cockpit composer (also in SubKit Desktop), with a provider HTTP fixture",
+      "source": {
+        "path": "apps/engine/src/tests/journeys/openai-reasoning-chat-tools.journey.test.ts",
+        "line": null
+      },
+      "status": "spec-only",
+      "tier": "regression",
+      "reason": "The composer showed the raw model id and offered no choice, and the engine ignored a conversation's model once a chat route existed.",
+      "criteria": [
+        "Only a model of the workspace's chat route can be stored for a conversation, over HTTP, MCP and the CLI alike.",
+        "The next turn runs on the chosen model; the other route models stay fallbacks.",
+        "Every surface names each model by its display name, for example GPT-6.2 Astra."
+      ]
+    },
+    {
+      "id": "chat-tools-on-every-connection-kind",
+      "surface": "http",
+      "persona": "Workspace admin",
+      "goal": "Chat with tools on any kind of AI connection, not only OpenAI",
+      "given": "One workspace whose chat route uses gpt-6.2-astra behind an OpenAI-compatible server, and one whose chat route uses gemini-4-carbon on a Gemini connection. Provider HTTP is a contract-faithful fixture.",
+      "action": "Start a conversation whose first turn calls a tool, then lets the model answer.",
+      "expected": "Both turns complete with the model's answer. The compatible server gets standard Chat Completions requests with the tool palette, the tool result in the follow-up, and no OpenAI-only options such as store, prompt_cache_key or a disabled reasoning level. The Gemini follow-up carries the function response.",
+      "readback": "Engine journey test apps/engine/src/tests/journeys/chat-tools-across-providers.journey.test.ts: two streamed requests per provider, persisted assistant answers for gpt-6.2-astra and gemini-4-carbon. Unit test apps/engine/src/llm/runtime/tests/openai-language-model.test.ts covers Ollama, vLLM and Azure requests.",
+      "channel": "Engine HTTP conversation API, a local OpenAI-compatible server and the Gemini HTTP fixture",
+      "source": {
+        "path": "apps/engine/src/tests/journeys/chat-tools-across-providers.journey.test.ts",
+        "line": null
+      },
+      "status": "spec-only",
+      "tier": "regression",
+      "reason": "The OpenAI client applied OpenAI's model rules by name to every OpenAI-protocol server, so an OpenAI model name behind a compatible server failed the same way as on subkit-cloud.",
+      "criteria": [
+        "A chat turn with a tool completes on an OpenAI-compatible server, also for an OpenAI model name.",
+        "A chat turn with a tool completes on a Gemini connection.",
+        "Compatible servers receive no OpenAI-only request options."
+      ]
     }
   ]
 }

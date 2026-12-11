@@ -72,6 +72,7 @@ import {
   useConversation,
   useConversationDialogs,
   useConversationList,
+  useConversationModel,
   usePinnedConversations,
   useRunOfConversation,
   useSavedWorkflowBadgeKey,
@@ -274,6 +275,7 @@ export function ChatPage() {
     });
   };
   const session = useSession();
+  const conversationModel = useConversationModel(current);
   const runState = useRunOfConversation(run?.taskRunId ?? "", session.permissions).data?.state;
   const playbook =
     storedPlaybook && run ? runPlaybook(storedPlaybook, t, runState) : storedPlaybook;
@@ -704,7 +706,9 @@ export function ChatPage() {
             setPreview={setPreview}
             restoreComposer={restoreComposer}
             budget={budget}
-            model={current?.model ?? session.ai_access?.model ?? null}
+            models={conversationModel.selection}
+            onModelChange={conversationModel.onChange}
+            modelChanging={conversationModel.changing}
             usage={detail.data?.usage ?? null}
             sent={sent}
             keepHistory={!historyPaused(pendingForm)}

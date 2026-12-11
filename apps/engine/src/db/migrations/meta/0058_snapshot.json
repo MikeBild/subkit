@@ -1,6 +1,6 @@
 {
-  "id": "98dce97f-51e1-4957-ac3a-c39824d3fab7",
-  "prevId": "8855e347-a531-4da0-8ecd-4925931da831",
+  "id": "bc9b4e9a-7976-4654-a563-e7b5de359a59",
+  "prevId": "98dce97f-51e1-4957-ac3a-c39824d3fab7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13067,18 +13067,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "llm_primary": {
-          "name": "llm_primary",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "llm_fallback": {
-          "name": "llm_fallback",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "egress_guard_mode": {
           "name": "egress_guard_mode",

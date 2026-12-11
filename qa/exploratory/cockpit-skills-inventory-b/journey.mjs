@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { assertNameReversal, casesForRun, verdictFor } from './cases.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import {createRequire} from 'node:module';
@@ -6,9 +6,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const env = process.env, base = env.QA_BASE, out = env.QA_RESULTS;
 assert.equal(new URL(base).hostname, '127.0.0.1');
 const reservation = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], 'utf8')) : {};
-const selectedCases = reservation.selectedCases === undefined ? null : new Set(reservation.selectedCases);
-if (selectedCases) {
-  assert.ok(Array.isArray(reservation.selectedCases) && selectedCases.size > 0);
+const selectedCases = casesForRun(reservation.selectedCases, env.QA_PIN_TAG, env.QA_PIN_COMMIT);
+if (reservation.selectedCases && reservation.goals) {
   for (const id of selectedCases) assert.ok(Object.hasOwn(reservation.goals, id), 'Unreserved case: ' + id);
 }
 const now = () => new Date().toISOString();
@@ -46,7 +45,7 @@ async function ready(page) {
   await nav.waitFor();
 }
 async function goal(id, contract, expected, check) {
-  if (selectedCases && !selectedCases.has(id)) return;
+  if (!selectedCases.includes(id)) return;
   const row = {id, contract, expected, status: 'inconclusive'};
   report.attempts.push(row);
   try { await check(row); row.status = 'passed'; }
@@ -146,8 +145,7 @@ try {
     await shot('name-sort');
     const second = await tableNames();
     row.actual = { first, second };
-    assert.deepEqual([...first].sort(), [a.title, b.title].sort());
-    assert.deepEqual(second, [...first].reverse());
+    assertNameReversal(first, second, [a.title, b.title]);
   });
   await goal('cockpit-skills-inventory-column-toggle-b',ui,'Turning Used in off removes its header and cells and turning it on restores them',async row=>{
     await readInventoryHeaders(row);
@@ -184,8 +182,6 @@ try {
 finally {
   if(browser) await browser.close();
   report.finished=now();
-  const complete = report.attempts.length === (selectedCases?.size ?? 6);
-  report.verdict_before_log_check = report.attempts.some(row => row.status === 'failed') ? 'failed'
-    : complete && report.attempts.every(row => row.status === 'passed') ? 'passed' : 'inconclusive';
+  report.verdict_before_log_check=verdictFor(selectedCases, report.attempts);
   writeFileSync(out+'/attempt.json',JSON.stringify(report,null,2)+'\n');
 }

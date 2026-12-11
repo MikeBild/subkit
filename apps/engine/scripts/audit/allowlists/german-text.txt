@@ -294,7 +294,6 @@ apps/engine/src/conversations/tools/tests/get-raw-result.test.ts                
 apps/engine/src/conversations/tools/tests/intake-review-note.test.ts                                                   2
 apps/engine/src/conversations/tools/tests/package-portability.test.ts                                                  1
 apps/engine/src/conversations/turn-failure.test.ts                                                                     1
-apps/engine/src/conversations/turn-failure.ts                                                                          4
 apps/engine/src/conversations/turn-helpers.ts                                                                          3
 apps/engine/src/credentials/connections/tests/connections-flow.integration.test.ts                                     1
 apps/engine/src/devices/core/local-confirmation.test.ts                                                                1

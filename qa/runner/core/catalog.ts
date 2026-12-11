@@ -43,6 +43,7 @@ export interface Journey {
   readonly tier?: Tier;
   readonly issue?: number;
   readonly reason?: string;
+  readonly releaseTarget?: { readonly tag: string; readonly commit: string };
 }
 
 export interface Suite {
@@ -115,6 +116,17 @@ export function parseCatalog(raw: unknown): Catalog {
     if (journey.severity)
       oneOf(journey.severity, ["critical", "major", "minor"] as const, `${journey.id}.severity`);
     if (journey.tier !== undefined) oneOf(journey.tier, TIERS, `${journey.id}.tier`);
+    if (journey.releaseTarget !== undefined) {
+      const target = journey.releaseTarget;
+      if (
+        !isRecord(target) ||
+        typeof target.tag !== "string" ||
+        !/^v\d+\.\d+\.\d+$/.test(target.tag) ||
+        typeof target.commit !== "string" ||
+        !/^[a-f0-9]{40}$/.test(target.commit)
+      )
+        fail(`${journey.id}.releaseTarget`);
+    }
     const runnable = journey.status === "automated" || journey.status === "known-failing";
     if (runnable && !(journey.suite && suites[journey.suite]))
       fail(`${journey.id} needs an existing suite`);

@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-518 journeys, 203 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 203 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -515,10 +515,13 @@
 | [workflow-readiness-paused-schedule-has-no-verdict](workflow-readiness-paused-schedule-has-no-verdict.md) | Suppress the readiness verdict on a paused schedule and restore it on resumption. | spec only |
 | [workflow-readiness-schedule-evaluates-configured-environment](workflow-readiness-schedule-evaluates-configured-environment.md) | Return the schedule review verdict for the configured environment. | spec only |
 | [workspace-admin-rejects-invalid-zone-without-changing-language](workspace-admin-rejects-invalid-zone-without-changing-language.md) | Reject an invalid workspace zone without changing the language | spec only |
-| [workspace-admin-sees-one-overview-refresh-per-event-burst](workspace-admin-sees-one-overview-refresh-per-event-burst.md) | The administrator sees the Inbox update after a burst of connector events. | automated |
+| [workspace-admin-sees-one-overview-refresh-per-event-burst](workspace-admin-sees-one-overview-refresh-per-event-burst.md) | The Inbox refreshes once per event burst while its rail counts only collected items (UI-16 shell contract; owner decision on #1353). | automated |
 | [workspace-admin-sees-retirement-boundaries-in-cockpit](workspace-admin-sees-retirement-boundaries-in-cockpit.md) | Declared by launcher-workspace-admin-sees-retirement-boundaries-in-cockpit | automated |
 | [workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit](workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit.md) | The administrator sees retirement and removal in the Cockpit Inbox. | automated |
 | [workspace-admin-snoozes-and-restores-an-entry-in-step](workspace-admin-snoozes-and-restores-an-entry-in-step.md) | The administrator can defer and restore connector incidents and verify each action. | automated |
 | [workspace-scoped-setting-write-requires-explicit-tenant](workspace-scoped-setting-write-requires-explicit-tenant.md) | Require the workspace target for a scoped overlay write | spec only |
 | [chat-first-09-role-without-capability-refused](chat-first-09-role-without-capability-refused.md) | A role assignment without the capability is refused | spec only |
 | [connector-oauth-refused-exchange-names-provider-reason](connector-oauth-refused-exchange-names-provider-reason.md) | Find out why a provider refused the sign-in | spec only |
+| [chat-openai-reasoning-model-uses-tools](chat-openai-reasoning-model-uses-tools.md) | Chat on an OpenAI reasoning model that calls a tool | spec only |
+| [chat-choose-configured-model](chat-choose-configured-model.md) | Switch the open conversation to another of the workspace's chat models from any surface | spec only |
+| [chat-tools-on-every-connection-kind](chat-tools-on-every-connection-kind.md) | Chat with tools on any kind of AI connection, not only OpenAI | spec only |

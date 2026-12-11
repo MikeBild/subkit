@@ -43,6 +43,7 @@ interface InkReplOptions {
   noMemory?: boolean;
 }
 
+import { chatModelOption } from "./lib/chat-models.ts";
 import { fetchPendingIntake, type PendingIntake } from "./lib/intake-review.ts";
 import { digestAsContext, fetchOperatorDigest } from "./lib/operator-digest.ts";
 
@@ -266,7 +267,7 @@ export async function runInkRepl(opts: InkReplOptions): Promise<number> {
               initial_message: resolved.prompt,
               ...(resolved.references.length > 0 ? { references: resolved.references } : {}),
               ...(turnMemory ? { memory: turnMemory } : {}),
-              ...(settings.merged.model ? { model: settings.merged.model } : {}),
+              ...(await chatModelOption(currentClient, settings.merged.model)),
             },
             baseCtx(),
           )

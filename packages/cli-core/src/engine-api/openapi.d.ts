@@ -23943,6 +23943,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description conversation_model_not_configured — the model is not one of the workspace's chat models */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -24074,6 +24083,15 @@ export interface paths {
                 };
                 /** @description Not found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description conversation_model_not_configured — the model is not one of the workspace's chat models */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -34488,6 +34506,17 @@ export interface components {
              * @enum {string}
              */
             test_responses?: "enabled" | "blocked";
+            /** @description The chat route's models in order. A conversation can pick one of them; the others stay fallbacks. */
+            chat_models?: {
+                /** @description Model id, the value a conversation stores as its model */
+                model: string;
+                /** @description Display name, for example GPT-6.2 Astra */
+                name: string;
+                /** @description Kind of the AI connection that serves the model */
+                provider: string;
+                /** @description Last capability check for this model; null when it was never checked */
+                checked: boolean | null;
+            }[];
         };
         WorkspaceAiAccessBody: {
             /**
@@ -35306,6 +35335,7 @@ export interface components {
                 /** @description TTL in minutes for portal tokens minted by /session. */
                 portalTokenTtlMin: number;
             };
+            ai_access: (components["schemas"]["AiAccess"] & unknown) | null;
             /** @description Server-side ISO timestamp; lets the CLI sync clocks. */
             server_time: string;
         };
