@@ -79,6 +79,7 @@ export function selectSuites(catalog: Catalog, request: PlanRequest): readonly P
   for (const [name, suite] of Object.entries(catalog.suites)) {
     if (suite.platform !== request.platform) continue;
     if (!suite.subjects.includes(request.subject.kind)) continue;
+    if (suite.releaseTag && suite.releaseTag !== request.subject.tag) continue;
     if (requestedSuites && !requestedSuites.has(name)) continue;
     if (runnableCases(catalog, suite).length === 0) continue;
     const retest = suite.cases.some((id) => request.retestFirst?.has(id));

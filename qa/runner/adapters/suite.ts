@@ -59,6 +59,11 @@ export async function executeSuite(
   suite: Suite,
   context: SuiteContext,
 ): Promise<SuiteExecution> {
+  if (
+    suite.releaseTag &&
+    (context.subject.kind !== "release" || context.subject.tag !== suite.releaseTag)
+  )
+    throw new Error(`${name} requires signed release ${suite.releaseTag}`);
   const runtime = join(context.workDir, name);
   const evidenceDir = join(runtime, "evidence");
   const logPath = join(runtime, "suite.log");

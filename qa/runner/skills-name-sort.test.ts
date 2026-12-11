@@ -39,3 +39,19 @@ test("bug #1354: signed v14.9.2 selects sorting alone without changing neighbori
     "cockpit-skills-unicode-inventory-search-b",
   ]);
 });
+
+test("historical pin rejects catalogs that also target main or use a floating tag", () => {
+  const suite = catalog.suites[historicalSuite]!;
+  for (const change of [
+    { subjects: ["main", "release"] },
+    { releaseTag: "latest" },
+    { releaseTag: 1492 },
+  ]) {
+    expect(() =>
+      parseCatalog({
+        ...catalog,
+        suites: { ...catalog.suites, [historicalSuite]: { ...suite, ...change } },
+      }),
+    ).toThrow();
+  }
+});

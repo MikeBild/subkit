@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/release-pin.sh"
+if [[ ${QA_SKILLS_HISTORICAL_SORT:-0} == 1 && $QA_PIN_TAG != v14.9.2 ]]; then
+  echo 'Historical skill sorting requires signed v14.9.2' >&2
+  exit 77
+fi
 umask 077
 cd "$(git rev-parse --show-toplevel)"
 source qa/provider-suites/compose-teardown.sh
@@ -16,7 +20,7 @@ export QA_RELEASE_CACHE="$QA_RUNTIME/assets"
 mkdir -p "$QA_RELEASE_CACHE"
 git diff --exit-code HEAD -- "$QA_CLOUDFLARE_DIR" qa/release.py
 git rev-parse HEAD > "$QA_RESULTS/qa-commit.txt"
-sha256sum qa/exploratory/cockpit-skills-inventory-b/{local.sh,journey.mjs} qa/exploratory/package18-recipes/verify-log.py qa/release.py qa/release-public-key.pem qa/release-pin.sh qa/provider-suites/compose-teardown.sh > "$QA_RESULTS/harness.sha256"
+sha256sum qa/exploratory/cockpit-skills-inventory-b/{local.sh,journey.mjs,cases.mjs} qa/exploratory/package18-recipes/verify-log.py qa/release.py qa/release-public-key.pem qa/release-pin.sh qa/provider-suites/compose-teardown.sh > "$QA_RESULTS/harness.sha256"
 export QA_ZONE_TOKEN
 QA_ZONE_TOKEN=$(openssl rand -hex 32)
 export SUBKIT_BOOTSTRAP_KEY SUBKIT_DB_PASSWORD MASTER_KEY

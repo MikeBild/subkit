@@ -52,6 +52,7 @@ export interface Suite {
   readonly budgetMinutes: number;
   readonly subjects: readonly SubjectKind[];
   readonly cases: readonly string[];
+  readonly releaseTag?: string;
   readonly browser?: boolean;
   readonly requiredFiles?: readonly string[];
   readonly cleanupReceipt?: boolean;
@@ -97,6 +98,14 @@ export function parseCatalog(raw: unknown): Catalog {
     if (!Array.isArray(suite.subjects) || suite.subjects.length === 0) fail(`${name}.subjects`);
     for (const kind of suite.subjects)
       oneOf(kind, ["main", "release"] as const, `${name}.subjects`);
+    if (
+      suite.releaseTag !== undefined &&
+      (typeof suite.releaseTag !== "string" ||
+        !/^v\d+\.\d+\.\d+$/.test(suite.releaseTag) ||
+        suite.subjects.length !== 1 ||
+        suite.subjects[0] !== "release")
+    )
+      fail(`${name}.releaseTag requires one exact release and release-only subjects`);
     if (!Array.isArray(suite.cases)) fail(`${name}.cases`);
   }
   const seen = new Set<string>();
