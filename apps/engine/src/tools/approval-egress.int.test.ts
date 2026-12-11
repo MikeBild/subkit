@@ -1,0 +1,52 @@
+import { expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
+import { browserSessionFromRequest } from "../auth/browser-session.ts";
+import { auditLog, connectors, externalApprovalPolicies, sessions, users } from "../db/schema/index.ts";
+import { builtinRoleId } from "../rbac/roles.ts";
+import { readExternalPolicy, resolveExternalPolicy } from "../identity/index.ts";
+import { approvalRow, browserCookie, nextApprovalId, requester, server, setupToolApprovals } from "../http/tests/tool-approvals-fixtures.ts";
+import { grantApproval, requestApproval } from "./approval.ts";
+
+setupToolApprovals();
+async function pending() {
+  await server.db.update(users).set({role_id: await builtinRoleId(server.db, "admin")}).where(eq(users.id, server.userId));
+  const session = await browserSessionFromRequest(new Request(server.baseUrl, {headers: {cookie: browserCookie}}));
+  if (!session) throw new Error("missing session");
+  const [connector] = await server.db.insert(connectors).values({tenant_id: server.tenantId, slug: `egress-${nextApprovalId()}`, display_name: "Mail", driver: "http", base_url: "https://mail.example.test"}).returning();
+  if (!connector) throw new Error("missing connector");
+  const policy = await readExternalPolicy(server.db, server.tenantId);
+  const approval_id = nextApprovalId();
+  await requestApproval({db: server.db, principal: requester, approval_id, tool: "call_connector", surface: "mcp", via: "mcp", reason: "workspace_external_rule", execution_mode: "prod", args: {connector_id: connector.id, method: "GET", path: "/messages", response_mode: "full"}, confirmation_reason: {class: "egress", rule_id: "egress:workspace:*:*", scope: "workspace", change_url: "/settings?area=rules"}, egress_target: {class: "egress", area: "http", connector_id: connector.id, operation: "GET https://mail.example.test/messages", revision: policy.revision}});
+  return {db: server.db, tenant_id: server.tenantId, approval_id, granted_by_user_id: server.userId, via: "portal" as const, egress_session_id: session.session_id, connector};
+}
+
+test("durable Egress approval grants the pending call and an audited exact action without changing other rows", async () => {
+  const input = await pending();
+  const before = await readExternalPolicy(server.db, server.tenantId);
+  expect(await grantApproval(input)).toMatchObject({ok: true});
+  const policy = await readExternalPolicy(server.db, server.tenantId);
+  expect(policy.rules).toEqual([...before.rules, {class: "egress", area: "http", connector_id: input.connector.id, operation: "GET https://mail.example.test/messages", mode: "allow"}]);
+  expect(policy.revision).toBe(before.revision + 1);
+  expect((await approvalRow(input.approval_id))?.granted_at).not.toBeNull();
+  const call = {class: "egress" as const, connector_id: input.connector.id, method: "GET", path: "/messages"};
+  expect(await resolveExternalPolicy(server.db, server.tenantId, call)).toMatchObject({mode: "allow", scope: "action"});
+  expect(await resolveExternalPolicy(server.db, server.tenantId, {...call, path: "/other"})).toMatchObject({mode: "ask"});
+  const audits = await server.db.select().from(auditLog).where(eq(auditLog.action, "workspace.external_approvals_changed"));
+  expect(audits.some(row => row.actor_id === server.userId && row.metadata?.approval_id === input.approval_id)).toBe(true);
+  expect(await grantApproval(input)).toMatchObject({ok: false});
+  expect((await readExternalPolicy(server.db, server.tenantId)).revision).toBe(policy.revision);
+  await server.db.update(externalApprovalPolicies).set({rules: before.rules, revision: policy.revision + 1}).where(eq(externalApprovalPolicies.tenant_id, server.tenantId));
+  expect(await resolveExternalPolicy(server.db, server.tenantId, call)).toMatchObject({mode: "ask"});
+});
+
+for (const invalid of ["member", "session", "stale", "connector"] as const) test(`durable Egress refuses ${invalid} without deciding or changing rules`, async () => {
+  const input = await pending();
+  if (invalid === "member") await server.db.update(users).set({role_id: await builtinRoleId(server.db, "member")}).where(eq(users.id, server.userId));
+  if (invalid === "session") input.egress_session_id = nextApprovalId();
+  if (invalid === "stale") await server.db.update(externalApprovalPolicies).set({revision: 999}).where(eq(externalApprovalPolicies.tenant_id, server.tenantId));
+  if (invalid === "connector") await server.db.update(connectors).set({base_url: "https://changed.example.test"}).where(eq(connectors.id, input.connector.id));
+  const before = await readExternalPolicy(server.db, server.tenantId);
+  expect(await grantApproval(input)).toMatchObject({ok: false});
+  expect((await approvalRow(input.approval_id))?.granted_at).toBeNull();
+  expect(await readExternalPolicy(server.db, server.tenantId)).toEqual(before);
+});
