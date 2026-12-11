@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 import { connectors, externalApprovalPolicies } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
@@ -60,6 +61,79 @@ test("bug #1366: task full reads follow Allow while external reads and transfer 
   expect((await runConfirmGate(input)).kind).toBe("proceed");
   for (const overrides of [
     { task_run: false, surface: "mcp" as const, via: "mcp" as const },
+    { execution_data_transfer: true },
+    { overrides: { call_connector: "confirm_before_execution" as const } },
+  ]) {
+    expect((await runConfirmGate({ ...input, ...overrides })).kind).toBe("duplicate_pending");
+  }
+});
+
+test("bug #1366: trusted external Full reads require Egress Allow while browser conversations do not", async () => {
+  const { db } = fixture;
+  const tenant = await seedTenant(db, { slug: "egress-full" });
+  const [connector] = await db
+    .insert(connectors)
+    .values({
+      tenant_id: tenant.id,
+      slug: "mail",
+      display_name: "Mail",
+      driver: "http",
+      base_url: "https://mail.example.test",
+    })
+    .returning();
+  if (!connector) throw new Error("missing connector");
+  const operational = {
+    area: "workspace" as const,
+    connector_id: null,
+    operation: null,
+    mode: "allow" as const,
+  };
+  await db
+    .insert(externalApprovalPolicies)
+    .values({ tenant_id: tenant.id, revision: 1, rules: [operational] });
+  const input: ConfirmGateInput = {
+    db,
+    tenant_id: tenant.id,
+    principal: {
+      provider: "test",
+      kind: "system_account",
+      id: tenant.id,
+      tenant_id: tenant.id,
+      roles: [],
+      auth_source: { kind: "api_key", api_key_id: tenant.id, credential_version: "1" },
+    },
+    tool: "call_connector",
+    approval_tool: "call_connector",
+    category: "tenant_read",
+    surface: "mcp",
+    record_surface: "mcp",
+    via: "mcp",
+    args: { connector_id: connector.id, method: "GET", path: "/threads/1", response_mode: "full" },
+    external_call: { connector_id: connector.id, method: "GET", path: "/threads/1" },
+    conversation_id: null,
+    actor_id: null,
+    execution_mode: null,
+    precheck: null,
+    pause_blocked: true,
+    confirmation_kind: "external_write",
+  };
+  expect((await runConfirmGate(input)).kind).toBe("duplicate_pending");
+  const browser = {
+    ...input,
+    via: "chat" as const,
+    surface: "chat" as const,
+    principal: {
+      ...input.principal!,
+      auth_source: { kind: "browser_session" as const, session_id: tenant.id },
+    },
+  };
+  expect((await runConfirmGate(browser)).kind).toBe("proceed");
+  await db
+    .update(externalApprovalPolicies)
+    .set({ rules: [operational, { ...operational, class: "egress" }] })
+    .where(eq(externalApprovalPolicies.tenant_id, tenant.id));
+  expect((await runConfirmGate(input)).kind).toBe("proceed");
+  for (const overrides of [
     { execution_data_transfer: true },
     { overrides: { call_connector: "confirm_before_execution" as const } },
   ]) {
