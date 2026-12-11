@@ -133,7 +133,8 @@ function lifecycleMetadata(p: {
   };
 }
 
-interface RequestApprovalInput {
+interface RequestApprovalInput
+  extends Pick<ApprovalAction, "confirmation_reason" | "egress_target"> {
   readonly prepared_execution_id?: string;
   readonly db: Db;
   readonly principal: ResolvedPrincipal;
@@ -142,8 +143,6 @@ interface RequestApprovalInput {
   readonly surface: ToolSurface;
   readonly via: ApprovalVia;
   readonly reason: ConfirmReason;
-  readonly confirmation_reason?: ApprovalAction["confirmation_reason"];
-  readonly egress_target?: ApprovalAction["egress_target"];
   readonly execution_mode: ApprovalExecutionMode | null;
   readonly args: Record<string, unknown>;
   readonly preview?: { readonly would_write?: unknown } | undefined;
@@ -183,17 +182,15 @@ export async function requestApproval(input: RequestApprovalInput): Promise<Requ
     reason,
     always_asks: input.always_asks === true,
     mcp_change_setting: input.mcp_change_setting === true,
+    confirmation_reason: input.confirmation_reason,
+    egress_target: input.egress_target,
   });
   const preview: ApprovalPreview = {
     would_write: visiblePreview?.would_write ?? (direct ? [direct.review] : []),
     ...(prepared ? { prepared_workflow: prepared } : {}),
     ...(direct ? { direct_connector: direct } : {}),
     ...(subject ? { subject } : {}),
-    action: {
-      ...action,
-      ...(input.confirmation_reason ? { confirmation_reason: input.confirmation_reason } : {}),
-      ...(input.egress_target ? { egress_target: input.egress_target } : {}),
-    },
+    action,
   };
   const encPreview = encryptApprovalPreview(principal.tenant_id, approval_id, preview);
 

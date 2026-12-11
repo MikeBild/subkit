@@ -181,12 +181,16 @@ export async function captureApprovalAction(input: {
   readonly tool: string;
   readonly args: Record<string, unknown>;
   readonly reason: ConfirmReason;
+  readonly confirmation_reason?: ApprovalAction["confirmation_reason"];
+  readonly egress_target?: ApprovalAction["egress_target"];
   readonly always_asks: boolean;
   readonly mcp_change_setting?: boolean;
 }): Promise<ApprovalAction> {
   const { db, tenant_id, tool, args, reason } = input;
   return {
     reason,
+    ...(input.confirmation_reason ? { confirmation_reason: input.confirmation_reason } : {}),
+    ...(input.egress_target ? { egress_target: input.egress_target } : {}),
     always_asks: input.always_asks,
     ...(input.mcp_change_setting ? { mcp_change_setting: true } : {}),
     environment_bound: isEnvironmentBoundTool(tool),
