@@ -24,8 +24,6 @@ function campaignFixture(mode: "timeout" | "infrastructure" | "interrupt") {
     };
   });
   writeFileSync(f.manifestPath, JSON.stringify(f.wave));
-  // Substitute only the expensive mutation engine; the coordinator, watchdog,
-  // immutable receipts, runtime snapshot and union validation remain real.
   f.put(
     "node_modules/@stryker-mutator/core/bin/stryker.js",
     `

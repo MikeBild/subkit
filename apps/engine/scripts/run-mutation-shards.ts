@@ -604,8 +604,6 @@ export async function executeMutationWave(options: {
       results.push(
         ...outcomes.flatMap((outcome) => (outcome.status === "fulfilled" ? [outcome.value] : [])),
       );
-      // A shard-local failure must not discard independent work. Shared runtime
-      // corruption still stops the campaign before another batch can use it.
       try {
         if (interrupted) throw new Error("Mutation wave interrupted by parent signal");
         assertNoMutationInfrastructureSentinel(prepared.ticket.path);
