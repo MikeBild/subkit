@@ -87,3 +87,16 @@ describe("suggestConnectorTemplatesHybrid — fusion", () => {
     ).toBe("github");
   });
 });
+
+test("bug #1343: weak semantic candidates do not replace lexical fallback", async () => {
+  const query = "github repositories";
+  const out = await suggestConnectorTemplatesHybrid(
+    { query, limit: 1, templates },
+    stub({
+      [query]: [1, 0, 0],
+      [templateEmbeddingText(stripe)]: [0.2, 0.98, 0],
+      [templateEmbeddingText(github)]: [0, 1, 0],
+    }),
+  );
+  expect(out.map((r) => r.template.slug)).toEqual(["github"]);
+});

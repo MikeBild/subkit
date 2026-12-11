@@ -1,6 +1,6 @@
 {
-  "id": "8855e347-a531-4da0-8ecd-4925931da831",
-  "prevId": "69c55b60-b49e-49ef-ae75-9bb44fbaf74a",
+  "id": "98dce97f-51e1-4957-ac3a-c39824d3fab7",
+  "prevId": "8855e347-a531-4da0-8ecd-4925931da831",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -17500,6 +17500,12 @@
         "origin": {
           "name": "origin",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "installation_id": {
+          "name": "installation_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
