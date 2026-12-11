@@ -189,6 +189,44 @@ describe("coalescing live invalidations", () => {
     expect(attentionLog).toHaveLength(2);
   });
 
+  test("bug #1353: a slow runs query preserves its same-prefix sibling deadline", async () => {
+    let elapsed = 0;
+    let releaseSlowResponse: () => void = () => {};
+    const slowResponse = new Promise<void>((resolve) => {
+      releaseSlowResponse = resolve;
+    });
+    const activeStarts: number[] = [];
+    const siblingStarts: number[] = [];
+    for (const [name, starts] of [
+      ["active", activeStarts],
+      ["workflow-filter-choices", siblingStarts],
+    ] as const) {
+      const observer = new QueryObserver(client, {
+        queryKey: ["runs", name],
+        staleTime: Number.POSITIVE_INFINITY,
+        queryFn: async () => {
+          starts.push(elapsed);
+          if (name === "active" && starts.length === 2) await slowResponse;
+          return elapsed;
+        },
+      });
+      stops.push(observer.subscribe(() => undefined));
+    }
+    await settle();
+    for (let tick = 0; tick < 80; tick += 1) {
+      batcher.schedule(keysForEvent("execution.updated"));
+      elapsed += 100;
+      jest.advanceTimersByTime(100);
+      await settle();
+      if (elapsed === 5_500) {
+        releaseSlowResponse();
+        await settle();
+      }
+    }
+    expect(siblingStarts).toEqual([0, 2_000, 4_000, 6_000, 8_000]);
+    expect(activeStarts).toEqual([0, 2_000, 5_500, 7_500]);
+  });
+
   test("keys are refreshed in the order they first arrived, each once", async () => {
     const log: string[] = [];
     watch(["runs"], log);
