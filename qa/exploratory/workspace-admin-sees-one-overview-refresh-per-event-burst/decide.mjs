@@ -85,7 +85,7 @@ export function rows(observed, expectation = EXPECTATION) {
         initial: Number.isInteger(before) && before >= 0 && samples[0]?.v === before,
         collected_count_at_end_of_burst: burstSamples.at(-1)?.v === after,
         valid_counts: values.every(v => v === before || v === after), stale: revisits(values) }],
-    ['AC-4 R-1 final collected-item badge and complete list equal the reader readback of GET /v1/attention',
+    ['AC-4 R-1 final collected-item badge and complete list equal the reader readbacks of GET /v1/attention and GET /v1/intake/items',
       { badge: Array.isArray(observed.readback.items) ? collectedCount(observed.readback.items) : null, list: sorted(observed.readback.names) }, { badge: observed.final.badge, list: sorted(observed.final.list) }],
     ["AC-4 L-1 the Engine access log counts the Cockpit session's /v1/attention requests", observed.fetches.length, observed.engine_log_fetches],
     // A refresh only counts as one when it succeeded: every counted request answered 200 in the
