@@ -143,12 +143,12 @@ describe("coalescing live invalidations", () => {
     },
     {
       name: "slow deferred refresh retains sibling cap and trailing refresh",
-      actions: [
+      actions: ([
         [0, "mount", "runs/active"],
         [0, "mount", "runs/choices"],
         ...Array.from({ length: 80 }, (_, i): Action => [i * 100, "schedule", "runs"]),
         [5500, "release", "runs/active"],
-      ].sort((a, b) => a[0] - b[0]) as Action[],
+      ] as Action[]).sort((a, b) => a[0] - b[0]),
       held: ["runs/active", 2],
       expected: {
         "runs/active": [0, 2000, 5500, 7500, 8350],
