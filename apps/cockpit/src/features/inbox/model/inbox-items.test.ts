@@ -174,10 +174,12 @@ for (const locale of ["en", "de"] as const) {
       ],
     });
     const result = attentionInboxItem(source, (key, values) => translate(locale, key, values), NOW);
-    expect(result.detail?.startsWith(locale === "en" ? "Review due" : "Prüfung fällig")).toBe(true);
+    expect(
+      result.detail?.startsWith(translate(locale, "overview.short.knowledge_review_due")),
+    ).toBe(true);
     expect(result.detail).not.toContain(name);
     expect(result.title).toBe(name);
     expect(result.action?.href).toBe("/cockpit/knowledge/source-1");
-    expect(result.action?.label).toBe(locale === "en" ? "Review" : "Prüfen");
+    expect(result.action?.label).toBe(translate(locale, "overview.action.reviewKnowledge"));
   });
 }
