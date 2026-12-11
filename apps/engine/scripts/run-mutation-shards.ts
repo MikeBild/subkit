@@ -581,6 +581,7 @@ export async function executeMutationWave(options: {
     runId,
   });
   const results: MutationShardUnionInput["shards"][number][] = [];
+  const failures: string[] = [];
   const batches = planMutationBatches(loaded.wave.shards, loaded.wave.worker_budget);
   for (const batch of batches) {
     const outcomes = await Promise.allSettled(
@@ -588,18 +589,31 @@ export async function executeMutationWave(options: {
         executePreparedMutationShard({ prepared, shardId: id, timeoutMs: options.timeoutMs }),
       ),
     );
-    const failures = outcomes.flatMap((outcome) =>
-      outcome.status === "rejected" ? [String(outcome.reason)] : [],
+    failures.push(
+      ...outcomes.flatMap((outcome, index) =>
+        outcome.status === "rejected" ? [`${batch[index]!.id}: ${String(outcome.reason)}`] : [],
+      ),
     );
     results.push(
       ...outcomes.flatMap((outcome) => (outcome.status === "fulfilled" ? [outcome.value] : [])),
     );
-    if (failures.length) {
-      writeFileSync(join(prepared.root, "failed.json"), json({ failures }), { flag: "wx" });
-      throw new Error(
-        `Mutation wave failed; retained evidence at ${prepared.root}: ${failures.join("; ")}`,
-      );
+    // A shard-local failure must not discard independent work. Shared runtime
+    // corruption still stops the campaign before another batch can use it.
+    try {
+      assertNoMutationInfrastructureSentinel(prepared.ticket.path);
+      assertRuntimeSnapshotUnchanged(prepared);
+    } catch (error) {
+      writeFileSync(join(prepared.root, "failed.json"), json({ failures, error: String(error) }), {
+        flag: "wx",
+      });
+      throw error;
     }
+  }
+  if (failures.length) {
+    writeFileSync(join(prepared.root, "failed.json"), json({ failures }), { flag: "wx" });
+    throw new Error(
+      `Mutation wave failed; retained evidence at ${prepared.root}: ${failures.join("; ")}`,
+    );
   }
   let unionPath: string;
   try {

@@ -9,7 +9,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-test("bug #1352: a watchdog timeout retains earlier receipts and collects all later groups", async () => {
+function campaignFixture(mode: "timeout" | "infrastructure") {
   const f = frozenWaveFixture();
   roots.push(f.root);
   const original = f.wave.shards[0]!;
@@ -33,10 +33,20 @@ test("bug #1352: a watchdog timeout retains earlier receipts and collects all la
     const path = require('node:path');
     const directory = path.dirname(process.argv[3]);
     fs.appendFileSync('executed.jsonl', JSON.stringify(path.basename(directory)) + '\\n');
+    if (path.basename(directory) === 'group-03' && ${JSON.stringify(mode)} === 'infrastructure') {
+      fs.writeFileSync(path.join(path.dirname(process.env.SUBKIT_MUTATION_PARENT_TICKET_PATH),
+        'core-test-runner-infrastructure-failure.json'), JSON.stringify({status:'failed', reason:'fixture shared infrastructure failure'}));
+      process.exit(1);
+    }
     if (path.basename(directory) === 'group-03') setInterval(() => {}, 1000);
     else fs.writeFileSync(path.join(directory, 'mutation.json'), JSON.stringify({ files: {} }));
   `,
   );
+  return f;
+}
+
+test("bug #1352: a watchdog timeout retains earlier receipts and collects all later groups", async () => {
+  const f = campaignFixture("timeout");
   await expect(
     executeMutationWave({
       repo: f.root,
@@ -55,6 +65,25 @@ test("bug #1352: a watchdog timeout retains earlier receipts and collects all la
   expect(executed).toHaveLength(25);
   expect(executed.at(-1)).toBe("group-24");
   expect(existsSync(join(runRoot, "group-24/receipt.json"))).toBe(true);
+  expect(existsSync(join(runRoot, "union.json"))).toBe(false);
+  expect(JSON.parse(readFileSync(join(runRoot, "failed.json"), "utf8")).failures).toHaveLength(1);
+  const verificationRoot = join(f.root, ".artifacts/goal-verification/runs");
+  const outcomes = readdirSync(verificationRoot).map((id) =>
+    JSON.parse(readFileSync(join(verificationRoot, id, "result.json"), "utf8")),
+  );
+  expect(outcomes.filter((result) => result.timedOut)).toEqual([
+    expect.objectContaining({ status: "failed", timedOut: true, parentInterrupted: false }),
+  ]);
+}, 30_000);
+
+test("shared infrastructure failure still stops subsequent mutation batches", async () => {
+  const f = campaignFixture("infrastructure");
+  await expect(
+    executeMutationWave({ repo: f.root, manifestPath: f.manifestPath, timeoutMs: 2000 }),
+  ).rejects.toThrow("mutation runner infrastructure failed");
+  expect(readFileSync(join(f.root, "executed.jsonl"), "utf8").trim().split("\n")).toHaveLength(4);
+  const waveRoot = join(f.root, ".reports/mutation/runs", f.wave.wave_id);
+  const runRoot = join(waveRoot, readdirSync(waveRoot)[0]!);
   expect(existsSync(join(runRoot, "union.json"))).toBe(false);
   expect(existsSync(join(runRoot, "failed.json"))).toBe(true);
 }, 30_000);
