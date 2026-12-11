@@ -1,7 +1,7 @@
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { MarkdownRefs } from "@ui/organisms/markdown-editor";
 import { BookOpen, FileText, Sparkles } from "lucide-react";
-import { apiCall } from "@/api/call";
+import { type ApiResponse, apiCall } from "@/api/call";
 import { listIntakeClips, listIntakeProposals } from "@/api/intake";
 import { useI18n } from "@/lib/i18n-context";
 
@@ -55,7 +55,7 @@ export function useSkills(search = "") {
   return useQuery({
     queryKey: search ? [...KEYS.skills, search] : KEYS.skills,
     queryFn: () =>
-      allPages((offset) =>
+      allPages<ApiResponse<"/v1/skills", "get">["items"][number]>((offset) =>
         apiCall("get", "/v1/skills", {
           query: {
             view: "summary",
