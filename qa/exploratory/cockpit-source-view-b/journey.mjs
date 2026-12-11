@@ -141,17 +141,35 @@ try {
     assert.deepEqual(grouped.Text.sort(),expected.filter(name=>name!==bundle.name));
     assert.deepEqual(row.actual.shown,expected);
   });
-  await check('column-toggle-keeps-source-membership',async row=>{
+  await check('status-labels-preserve-inventory', async row => {
+    const expected = await readNames();
+    const statusOf = async source => (await inventory()).find(item => item.id === source.id)?.status;
+    const labelOf = (source, label) => collection.getByRole('listitem')
+      .filter({ has: page.getByRole('button', { name: source.name, exact: true }) })
+      .getByText(label, { exact: true });
+    assert.equal(await statusOf(bundle), 'active');
+    assert.equal(await statusOf(raw), 'active');
+    try {
+      await ok(route + '/' + bundle.id, 'PATCH', { status: 'inactive' }, owner);
+      await index();
+      row.actual = {
+        stored: await statusOf(bundle),
+        offVisible: await labelOf(bundle, 'Off').isVisible(),
+        controlActive: await labelOf(raw, 'Active').isVisible(),
+        shown: (await names()).sort(),
+      };
+      assert.deepEqual(row.actual, { stored: 'inactive', offVisible: true, controlActive: true, shown: expected });
+      await shot('source-off-and-active-status');
+    } finally {
+      await ok(route + '/' + bundle.id, 'PATCH', { status: 'active' }, owner);
+    }
     await index();
-    const expected=await readNames(), status=id('kn-sort-status');
-    await status.waitFor();
-    await id('kn-columns').click();await id('kn-column-status').click();
-    await status.waitFor({state:'hidden'});
-    row.actual={hidden:await status.count(),shown:(await names()).sort(),expected};
-    await shot('status-column-hidden');
-    await id('kn-columns').click();await id('kn-column-status').click();await status.waitFor();
-    row.actual.restored=await status.count();
-    assert.deepEqual(row.actual,{hidden:0,shown:expected,expected,restored:1});
+    row.actual.restored = {
+      stored: await statusOf(bundle),
+      activeVisible: await labelOf(bundle, 'Active').isVisible(), controlActive: await labelOf(raw, 'Active').isVisible(),
+      shown: (await names()).sort(),
+    };
+    assert.deepEqual(row.actual.restored, { stored: 'active', activeVisible: true, controlActive: true, shown: expected });
   });
   await check('category-and-query-intersection',async row=>{
     await ok(route+'/'+raw.id,'PATCH',{category:'local-catalog'},owner);

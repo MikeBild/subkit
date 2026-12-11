@@ -1983,7 +1983,7 @@
       "cleanupReceipt": true,
       "cases": [
         "cockpit-source-view-category-and-query-intersection",
-        "cockpit-source-view-column-toggle-keeps-source-membership",
+        "cockpit-source-view-status-labels-preserve-inventory",
         "cockpit-source-view-group-link-retains-mode-after-reload",
         "cockpit-source-view-group-reset-restores-ungrouped-inventory",
         "cockpit-source-view-kind-groups-retain-exact-source-membership",
@@ -14355,7 +14355,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
-        "line": 160
+        "line": 174
       },
       "status": "automated",
       "criteria": [
@@ -14364,22 +14364,22 @@
       "suite": "launcher-cockpit-source-view-b"
     },
     {
-      "id": "cockpit-source-view-column-toggle-keeps-source-membership",
+      "id": "cockpit-source-view-status-labels-preserve-inventory",
       "surface": "cockpit",
       "persona": "Workspace knowledge curator",
-      "goal": "Hide and restore the source status column without hiding any source.",
+      "goal": "Read active and inactive source labels while retaining the complete Sources inventory.",
       "given": "Managed Cloud with a signed Engine and isolated synthetic fixtures.",
-      "action": "Hide and restore the source status column without hiding any source.",
-      "expected": "Hide and restore the source status column without hiding any source.",
-      "readback": "{\"hidden\": 0, \"shown\": [\"Navigation bundle fixture\", \"Overview due source\", \"Raw source fixture\", \"Review cancellation fixture\"], \"expected\": [\"Navigation bundle fixture\", \"Overview due source\", \"Raw source fixture\", \"Review cancellation fixture\"], \"restored\": 1}",
+      "action": "Deactivate one source, open Sources, restore it, and reopen the collection.",
+      "expected": "The changed source shows Off, then Active. The control stays active and both views retain the independently read inventory.",
+      "readback": "An independent member reads the stored source status and inventory before and after restoring the source.",
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
-        "line": 147
+        "line": 144
       },
       "status": "automated",
       "criteria": [
-        "Hide and restore the source status column without hiding any source."
+        "Read active and inactive source labels while retaining the complete Sources inventory."
       ],
       "suite": "launcher-cockpit-source-view-b"
     },
@@ -14395,7 +14395,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
-        "line": 179
+        "line": 200
       },
       "status": "automated",
       "criteria": [
@@ -14415,7 +14415,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
-        "line": 189
+        "line": 210
       },
       "status": "automated",
       "criteria": [
@@ -14435,7 +14435,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
-        "line": 132
+        "line": 129
       },
       "status": "automated",
       "criteria": [
@@ -14455,7 +14455,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
-        "line": 170
+        "line": 190
       },
       "status": "automated",
       "criteria": [

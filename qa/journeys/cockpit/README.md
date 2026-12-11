@@ -226,7 +226,7 @@
 | [cockpit-source-usage-identifies-unlinked-source](cockpit-source-usage-identifies-unlinked-source.md) | A fresh global source with no named workflow uses shows the global availability message instead of an empty unlabeled panel. | spec only |
 | [cockpit-source-version-history-shows-initial-version](cockpit-source-version-history-shows-initial-version.md) | The Versions tab lists the initial version and marks it current before any revision. | spec only |
 | [cockpit-source-view-category-and-query-intersection](cockpit-source-view-category-and-query-intersection.md) | Combine a category selection with a text query and exclude both single-filter controls. | automated |
-| [cockpit-source-view-column-toggle-keeps-source-membership](cockpit-source-view-column-toggle-keeps-source-membership.md) | Hide and restore the source status column without hiding any source. | automated |
+| [cockpit-source-view-status-labels-preserve-inventory](cockpit-source-view-status-labels-preserve-inventory.md) | Read active and inactive source labels while retaining the complete Sources inventory. | automated |
 | [cockpit-source-view-group-link-retains-mode-after-reload](cockpit-source-view-group-link-retains-mode-after-reload.md) | Reopen the generated grouping URL and retain its grouping and inventory. | automated |
 | [cockpit-source-view-group-reset-restores-ungrouped-inventory](cockpit-source-view-group-reset-restores-ungrouped-inventory.md) | Reset grouping without dropping or duplicating any source. | automated |
 | [cockpit-source-view-kind-groups-retain-exact-source-membership](cockpit-source-view-kind-groups-retain-exact-source-membership.md) | Group by source kind and compare each group with the independent source inventory. | automated |
