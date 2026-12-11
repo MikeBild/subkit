@@ -10,6 +10,7 @@ export type ModelFailureKind =
   | "provider_rate_limited"
   | "provider_overloaded"
   | "provider_unreachable"
+  | "model_unsupported"
   | "tool_schema_invalid"
   | "provider_context_too_large"
   | "spend_limit_reached"
@@ -33,6 +34,7 @@ const SENTENCE: Record<ModelFailureKind, TranslationKey> = {
   provider_rate_limited: "chat.cause.provider_rate_limited",
   provider_overloaded: "chat.cause.provider_overloaded",
   provider_unreachable: "chat.cause.provider_unreachable",
+  model_unsupported: "chat.cause.model_unsupported",
   tool_schema_invalid: "chat.cause.tool_schema_invalid",
   provider_context_too_large: "chat.cause.provider_context_too_large",
   spend_limit_reached: "chat.cause.spend_limit_reached",
@@ -46,6 +48,7 @@ const NEXT: Record<ModelFailureKind, TranslationKey> = {
   provider_rate_limited: "modelFailure.next.retrySoon",
   provider_overloaded: "modelFailure.next.retrySoon",
   provider_unreachable: "modelFailure.next.retrySoon",
+  model_unsupported: "modelFailure.next.otherModel",
   tool_schema_invalid: "modelFailure.next.toolSchema",
   provider_context_too_large: "modelFailure.next.newConversation",
   spend_limit_reached: "modelFailure.next.spendLimit",
@@ -65,6 +68,7 @@ export function modelFailureKind(code: string, kind?: unknown): ModelFailureKind
     case "llm_tool_schema_invalid":
       return "tool_schema_invalid";
     case "llm_provider_unavailable":
+      if (kind === "model_unsupported") return "model_unsupported";
       return kind === "overloaded" ? "provider_overloaded" : "provider_unreachable";
     case "llm_provider_unreachable":
       return "provider_unreachable";

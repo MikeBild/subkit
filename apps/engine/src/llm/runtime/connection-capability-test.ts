@@ -10,6 +10,7 @@ import {
   type LanguageModelUsage,
   NoObjectGeneratedError,
   Output,
+  UnsupportedFunctionalityError,
 } from "ai";
 import { z } from "zod";
 import type { Executor } from "../../db/index.ts";
@@ -172,6 +173,7 @@ export async function testConnectionCapabilities(
       const usage = NoObjectGeneratedError.isInstance(error) ? error.usage : undefined;
       const rejected =
         NoObjectGeneratedError.isInstance(error) ||
+        UnsupportedFunctionalityError.isInstance(error) ||
         (APICallError.isInstance(error) && (error.statusCode === 400 || error.statusCode === 422));
       result = {
         passed: rejected ? false : null,

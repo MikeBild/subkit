@@ -1,10 +1,12 @@
-import { createHash } from 'node:crypto';
+import { assertNameReversal, casesForRun, verdictFor } from './cases.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import {createRequire} from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const env = process.env, base = env.QA_BASE, out = env.QA_RESULTS;
 assert.equal(new URL(base).hostname, '127.0.0.1');
+const reservation = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], 'utf8')) : {};
+const selectedCases = casesForRun(reservation.selectedCases, env.QA_PIN_TAG, env.QA_PIN_COMMIT);
 const now = () => new Date().toISOString();
 const report = { started: now(), http: [], attempts: [], surface: 'Cockpit Chromium plus independent HTTP reads' };
 let browser, cookie, csrf, prefix;
@@ -39,6 +41,7 @@ async function ready(page) {
   await nav.waitFor();
 }
 async function goal(id, contract, expected, check) {
+  if (!selectedCases.includes(id)) return;
   const row = {id, contract, expected, status: 'inconclusive'};
   report.attempts.push(row);
   try { await check(row); row.status = 'passed'; }
@@ -112,13 +115,15 @@ try {
   });
   await goal('cockpit-skills-inventory-name-sort-b',ui,'Clicking the Skill header reverses the alphabetical inventory without changing membership',async row=>{
     await list();
-    const sort=id('kn-sort-name');
+    const skills = id('knowledge-skills');
+    const sort = skills.getByTestId('kn-sort-name');
+    const tableNames = async () => (await skills.getByTestId('kn-row').locator('td:first-child').allInnerTexts()).map(text => text.split('\n')[0].trim());
     await sort.click();
-    const first=await names();
+    const first=await tableNames();
     await sort.click();
     await shot('name-sort');
-    row.actual={first,second:await names()};
-    assert.equal(first.length,2);assert.deepEqual(row.actual.second,[...first].reverse());
+    row.actual={first,second:await tableNames()};
+    assertNameReversal(first, row.actual.second, [a.title, b.title]);
   });
   await goal('cockpit-skills-inventory-column-toggle-b',ui,'Turning Used in off removes its header and cells and turning it on restores them',async row=>{
     await list();const scope=id('kn-sort-scope');
@@ -127,7 +132,10 @@ try {
     const menu=id('kn-columns');
     const item=page.getByRole('menuitemcheckbox',{name:'Used in',exact:true});
     const toggle=async()=>{
-      if(!(await item.isVisible())) await menu.click();
+      if (await menu.getAttribute('aria-expanded') !== 'true') {
+        await item.waitFor({state:'hidden'});
+        await menu.click();
+      }
       await item.click();
     };
     await toggle(); await scope.waitFor({state:'detached'});
@@ -151,6 +159,6 @@ try {
 finally {
   if(browser) await browser.close();
   report.finished=now();
-  report.verdict_before_log_check=report.attempts.some(x=>x.status==='failed')?'failed':report.attempts.length===6&&report.attempts.every(x=>x.status==='passed')?'passed':'inconclusive';
+  report.verdict_before_log_check=verdictFor(selectedCases, report.attempts);
   writeFileSync(out+'/attempt.json',JSON.stringify(report,null,2)+'\n');
 }

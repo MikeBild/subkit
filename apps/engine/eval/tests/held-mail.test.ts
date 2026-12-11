@@ -249,7 +249,7 @@ test("keeps a visible project heading associated with its HTML table", () => {
   const matches = (body: string) =>
     inspectHeldMail([htmlFixture(body)], recipient).project_specs_match;
   expect(matches(html)).toBe(true);
-  const titled = "<h1>Inventory</h1><p>Resources by project</p>" + html;
+  const titled = `<h1>Inventory</h1><p>Resources by project</p>${html}`;
   expect(matches(titled)).toBe(true);
   expect(matches(titled.replace("Project: Orbit", "Project: Harbor"))).toBe(false);
   expect(matches(titled.replace("8192", "4096"))).toBe(false);

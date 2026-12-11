@@ -55,6 +55,7 @@ export class LlmProviderError extends LlmError {
     | "overloaded"
     | "context_length_exceeded"
     | "key_rejected"
+    | "model_unsupported"
     | "other";
   constructor(kind: LlmProviderError["kind"], message: string, details?: Record<string, unknown>) {
     super("llm_provider_error", message, details);

@@ -358,7 +358,7 @@ async function streamAttempt(
     taskRunAllowsWebSearch(taskRunMarkerOf(env.ctx)) &&
     anthropicWebSearchApplies(provider, modelId, webSearchSetting);
   const unscopedTurnTools: ToolSet = webSearchEnabled
-    ? { ...env.tools, web_search: buildAnthropicWebSearchTool(5, p.tenant_id) }
+    ? { ...env.tools, web_search: buildAnthropicWebSearchTool(5) }
     : { ...env.tools };
   const turnTools = target.funded_trial ? fundedInitialTools(unscopedTurnTools) : unscopedTurnTools;
   attempt.turnTools = turnTools;
