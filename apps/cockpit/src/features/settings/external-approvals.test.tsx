@@ -57,3 +57,25 @@ describe("the rule line after its connector was adopted and saved", () => {
     expect(render("en", { [RULE_ID]: 2 })).toContain("Used 2 times");
   });
 });
+
+test("the editor separates operational Allow from default Egress Ask", async () => {
+  const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
+  const { ExternalApprovals } = await import("./external-approvals");
+  const client = new QueryClient();
+  client.setQueryData(["external-approvals", "tenant"], {
+    tenant_id: "tenant", revision: 1, areas: ["http"], catalog: [], legacy: [], uses: {},
+    rules: [{ area: "workspace", connector_id: null, operation: null, mode: "allow" }],
+  });
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <I18nContext.Provider value={{ locale: "en", t: (key, values) => translate("en", key, values) } as I18nValue}>
+        <ExternalApprovals tenant="tenant" />
+      </I18nContext.Provider>
+    </QueryClientProvider>,
+  );
+  expect(html).toContain('id="approval-rule-egress%7Cworkspace%7C*%7C*"');
+  expect(html).toContain('aria-label="Egress · Workspace default"');
+  expect(html).toContain('value="default" selected="">Default · ask before disclosure');
+  expect(html).toContain('value="allow" selected="">');
+  client.clear();
+});
