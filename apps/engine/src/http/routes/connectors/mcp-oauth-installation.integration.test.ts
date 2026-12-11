@@ -168,7 +168,6 @@ for (const surface of ["desktop", "hosted"] as const)
       back.searchParams.set("code", "synthetic-code");
       back.searchParams.set("iss", issuer.url.origin);
       const callback = await fetch(back, { redirect: "manual" });
-      // Read storage independently before checking browser navigation.
       const saved = await fetch(`${server.baseUrl}/v1/connectors/${connector.id}`, {
         headers: { authorization: `Bearer ${server.apiKey}` },
       });
