@@ -19,7 +19,8 @@ async function api(path, method = 'GET', body, options = {}) {
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const data = await response.json().catch(() => null);
-  report.http.push({ at: now(), path, method, status: response.status, code: data?.code ?? null });
+  // Engine access events expose the pathname. The search assertion compares the actual query results.
+  report.http.push({ at: now(), path: new URL(path, base).pathname, method, status: response.status, code: data?.code ?? null });
   return { status: response.status, data, response };
 }
 async function ok(path, method, body, options, status = 200) {
