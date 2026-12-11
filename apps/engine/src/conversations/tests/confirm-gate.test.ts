@@ -102,7 +102,11 @@ describe("runConfirmGate — one decision, one side-effect sequence", () => {
       decision: { skip_reason: "prior_approval_present" },
       record: { outcome: "proceed", mode: "confirm_before_execution" },
     });
-    expect(capture.inserts).toHaveLength(0);
+    expect(capture.inserts).toContainEqual(expect.objectContaining({
+      action: AuditAction.TOOL_POLICY_CONFIRMATION_SKIPPED,
+      actor_id: PRINCIPAL.id,
+      metadata: expect.objectContaining({ class: "guard", rule_id: "write_gate", actor: PRINCIPAL.id }),
+    }));
   });
 
   test("a confirm with a conversation records confirmation_required, one approval row and APPROVAL_REQUESTED", async () => {
