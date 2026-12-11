@@ -52,6 +52,10 @@ export function createInvalidationBatcher(
     for (const query of [...dirty]) {
       if (query.state.fetchStatus === "fetching") continue;
       dirty.delete(query);
+      void client.invalidateQueries(
+        { queryKey: query.queryKey, exact: true },
+        { cancelRefetch: false },
+      );
       const id = query.queryHash;
       if (pending.has(id)) {
         const timer = maxTimers.get(id);
@@ -61,10 +65,6 @@ export function createInvalidationBatcher(
           setTimeout(() => flushKey(id), maxWaitMs),
         );
       }
-      void client.invalidateQueries(
-        { queryKey: query.queryKey, exact: true },
-        { cancelRefetch: false },
-      );
     }
     if (dirty.size === 0 && unsubscribe) {
       unsubscribe();

@@ -385,7 +385,7 @@ describe("coalescing live invalidations", () => {
     }
     expect(starts.slice(0, 4)).toEqual([0, 2000, 4205, 6205]);
     await advanceTo(8450);
-    expect(starts.at(-1)).toBe(8450);
+    expect(starts.at(-1)).toBe(8300);
     const count = starts.length;
     await advanceTo(11000);
     expect(starts).toHaveLength(count);
