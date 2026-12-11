@@ -1,4 +1,5 @@
 import { test, expect } from 'bun:test';
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const modulePath = '../exploratory/cockpit-source-view-b/isolated.mjs';
@@ -10,12 +11,13 @@ for (const variant of ['success', 'throttle', 'wrong-query', 'extra-row', 'redir
     const server = Bun.serve({ port: 0, fetch(request) {
       const url = new URL(request.url);
       if (url.pathname === '/entry.js') return new Response('', { status: 429, headers: { 'Retry-After': '60' } });
+      if (url.pathname === '/favicon.ico') return new Response('', { status: 204 });
       documents++;
       if (variant === 'redirect' && url.search) return Response.redirect(url.origin + url.pathname);
       return new Response(variant === 'throttle' ? '<script src="/entry.js"></script>' :
         `<div data-slot="collection"><input type="search" value="${variant === 'wrong-query' ? '' : 'Raw source'}"><ul><li><button><span title="Raw source fixture">Raw source fixture</span></button></li>${variant === 'extra-row' ? '<li><button><span title="Control">Control</span></button></li>' : ''}</ul></div>`, { headers: { 'content-type': 'text/html' } });
     }});
-    const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+    const browser = await chromium.launch({ executablePath: existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : chromium.executablePath(), args: ['--no-sandbox'] });
     try {
       const context = await browser.newContext();
       const page = await context.newPage();

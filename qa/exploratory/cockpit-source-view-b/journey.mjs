@@ -1,3 +1,4 @@
+import { isolatedCase, runIsolated } from './isolated.mjs';
 import { observeBrowserStartup } from '../../lib/browser-readiness.mjs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -47,7 +48,9 @@ async function goal(id, contract, expected, check) {
   try { await check(row); row.status = 'passed'; }
   catch (error) { row.error = String(error.message); row.status = error.name === 'AssertionError' ? 'failed' : 'inconclusive'; }
 }
-try {
+if (JSON.parse(readFileSync(out + '/reservation.json', 'utf8')).selectedCases?.includes(isolatedCase)) {
+  await runIsolated(env);
+} else try {
   const local = await api('/v1/identity/local-session','POST',{
     device_id:'02ad9a28-b97c-49f2-a54f-8aae4ebd9fed', device_label:'Synthetic knowledge audit', owner:{name:'Fixture owner'},
   },{headers:{'x-subkit-launch-secret':readFileSync(env.QA_LOCAL_LAUNCH,'utf8').trim()}});
