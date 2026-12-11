@@ -407,6 +407,13 @@
       "when": 1796957521985,
       "tag": "0057_dusty_robin_chapel",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796992957098,
+      "tag": "0058_drop_tenant_llm_columns",
+      "breakpoints": true
     }
   ]
 }

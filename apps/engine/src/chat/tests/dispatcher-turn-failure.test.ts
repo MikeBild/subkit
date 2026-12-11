@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
 import { _setConverseFirstChunkTimeoutMsForTests } from "../../conversations/loop/index.ts";
 import {
   type ConversationTestCtx,
   createConversationTestCtx,
 } from "../../conversations/tests/setup.ts";
-import { chatIdentities, chatWorkspaces, tenants } from "../../db/schema/index.ts";
+import { chatIdentities, chatWorkspaces } from "../../db/schema/index.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
 import { FakeGateway } from "../../test-helpers/chat/fake-gateway.ts";
 import { createDeterministicHexFactory } from "../../test-helpers/determinism/ids.ts";
+import { setWorkspaceModel } from "../../test-helpers/workspace-model.ts";
 import { handleChatEvent } from "../dispatcher.ts";
 import { formatChatText } from "../format/outbound-format.ts";
 import { runChatTurnSync } from "../sync-turn.ts";
@@ -46,10 +46,7 @@ let ctx: ConversationTestCtx;
 beforeAll(async () => {
   ctx = await createConversationTestCtx("dispatcher_turn_failure");
   resetMockProvider();
-  await ctx.testDb.db
-    .update(tenants)
-    .set({ llm_primary: "silent-primary", llm_fallback: "silent-fallback" })
-    .where(eq(tenants.id, ctx.tenant_id));
+  await setWorkspaceModel(ctx.tenant_id, "silent-primary", "silent-fallback");
   _setConverseFirstChunkTimeoutMsForTests(200);
   await ctx.testDb.db.insert(chatWorkspaces).values({
     tenant_id: ctx.tenant_id,
