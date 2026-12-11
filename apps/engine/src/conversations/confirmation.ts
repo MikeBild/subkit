@@ -463,7 +463,6 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
     (input.task_run === true || source === "task_run" || source === "browser_session");
   const classifiedFull =
     !!input.principal && !!input.external_call && (externalFull || internalFull);
-  // Disclosure is decided separately; retain every operational input and guard.
   let decision = policyDecide(
     classifiedFull ? { ...input, args: { ...input.args, response_mode: "sample" } } : input,
   );
