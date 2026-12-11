@@ -93,6 +93,22 @@ describe("coalescing live invalidations", () => {
     expect(calls).toBe(2);
   });
 
+  test("bug #1353: immediate sibling refresh preserves the empty prefix quiet deadline", async () => {
+    watch(["runs"], []);
+    await settle();
+    batcher.schedule([["attention"], ["runs"]]);
+    await batcher.now([["runs"]]);
+    jest.advanceTimersByTime(100);
+    const log: string[] = [];
+    const attention = watch(["attention"], log);
+    await settle();
+    jest.advanceTimersByTime(350);
+    await settle();
+    attention.release();
+    await settle();
+    expect(log).toHaveLength(2);
+  });
+
   test("a burst of 20 events fetches the attention list exactly once", async () => {
     const log: string[] = [];
     watch(["attention"], log);
