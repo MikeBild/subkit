@@ -165,14 +165,12 @@ test("bug #1366: Egress rules resolve independently for legacy connectors withou
     mode: "allow" as const,
     class: "egress" as const,
   };
-  await db
-    .insert(externalApprovalPolicies)
-    .values({
-      tenant_id: tenant.id,
-      revision: 1,
-      legacy_before: connector.created_at,
-      rules: [workspace],
-    });
+  await db.insert(externalApprovalPolicies).values({
+    tenant_id: tenant.id,
+    revision: 1,
+    legacy_before: connector.created_at,
+    rules: [workspace],
+  });
   expect((await resolveExternalPolicy(db, tenant.id, call))?.mode).toBe("allow");
   expect(
     await storedAskBeforeWriting(db, {
@@ -199,5 +197,15 @@ test("bug #1366: Egress rules resolve independently for legacy connectors withou
       rules: [workspace, target, { ...target, operation: `GET ${base}/responses`, mode: "allow" }],
     })
     .where(eq(externalApprovalPolicies.tenant_id, tenant.id));
-  expect((await resolveExternalPolicy(db, tenant.id, call))?.mode).toBe("allow");
+  const receipt = await resolveExternalPolicy(db, tenant.id, call);
+  expect(receipt?.mode).toBe("allow");
+  if (!receipt) throw new Error("missing receipt");
+  expect(await verifyExternalReceipt(db, tenant.id, call, receipt)).toEqual({ redirect: "manual" });
+  await db
+    .update(externalApprovalPolicies)
+    .set({ adopted: [connector.id], rules: [workspace, { ...workspace, class: undefined }] })
+    .where(eq(externalApprovalPolicies.tenant_id, tenant.id));
+  await expect(
+    verifyExternalReceipt(db, tenant.id, { ...call, class: undefined }, receipt),
+  ).rejects.toThrow();
 });
