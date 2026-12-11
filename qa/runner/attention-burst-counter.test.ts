@@ -90,3 +90,19 @@ test("burst reader opens Inbox within the signed-in instance", () => {
   expect(inboxPath("/cockpit/i/local/chat")).toBe("/cockpit/i/local/intake");
   expect(inboxPath("/cockpit/chat")).toBe("/cockpit/intake");
 });
+
+test("burst reader observes the shipped always-visible rail without a retired sidebar toggle", async () => {
+  const { openOverviewNavigation } = await import(
+    new URL(
+      "../exploratory/workspace-admin-sees-one-overview-refresh-per-event-burst/inbox.mjs",
+      import.meta.url,
+    ).href
+  );
+  const restore = await openOverviewNavigation({
+    getByTestId: (id: string) => {
+      expect(id).toBe("nav-intake");
+      return { waitFor: async () => {} };
+    },
+  });
+  await restore();
+});
