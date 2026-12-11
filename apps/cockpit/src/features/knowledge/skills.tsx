@@ -23,7 +23,7 @@ import { dialogWidthClass } from "@ui/organisms/dialog-frame";
 import { MarkdownDocument } from "@ui/organisms/markdown-document";
 import { MarkdownEditor } from "@ui/organisms/markdown-editor";
 import { ArrowLeft, Check, FileText, Pencil, Plus, Power, Sparkles, Trash2, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
 import { ApiError } from "@/api/client";
@@ -196,11 +196,25 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
   });
   const [editing, setEditing] = useState(creating || templateKey !== null);
   const query = useSkills();
+  const searchText = new URLSearchParams(search).get("q")?.trim() ?? "";
+  const matches = useSkills(searchText);
   const candidates = useCandidates(session.permissions.includes("skill:read"));
   const open = (candidates.data?.items ?? []).filter(isDetectedPattern).length;
-  const views = useMemo(() => (query.data?.items ?? []).map(skillView), [query.data]);
+  const views = useMemo(() => {
+    const items = new Map((query.data?.items ?? []).map((item) => [item.id, item]));
+    for (const item of matches.data?.items ?? []) items.set(item.id, item);
+    return [...items.values()].map(skillView);
+  }, [query.data, matches.data]);
+  const matchedIds = useMemo(
+    () => new Set((matches.data?.items ?? []).map((item) => item.id)),
+    [matches.data],
+  );
+  const searchWords = useCallback(
+    (_t: unknown, item: SkillView) => (matchedIds.has(item.id) ? [searchText] : []),
+    [matchedIds, searchText],
+  );
   const other = t("catalog.categoryOther");
-  const model = useKnowledgeCollection(views, SKILL_GROUPS);
+  const model = useKnowledgeCollection(views, SKILL_GROUPS, searchWords);
   const menu = usePageMenu({
     pkg: "skill",
     categories: "skill",
@@ -223,10 +237,13 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
   });
   const failure = usePageFailure(
     listPageFailure({
-      failed: query.isError,
-      loaded: query.data !== undefined,
-      onRetry: () => void query.refetch(),
-      error: query.error,
+      failed: query.isError || matches.isError,
+      loaded: query.data !== undefined && matches.data !== undefined,
+      onRetry: () => {
+        void query.refetch();
+        void matches.refetch();
+      },
+      error: query.error ?? matches.error,
       collectionId: "kn",
     }),
   );
