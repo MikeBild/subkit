@@ -393,3 +393,32 @@ describe("approval.ts — declineApproval is terminal", () => {
     if (!second.ok) expect(second.code).toBe("approval_already_declined");
   });
 });
+
+test("bug #1366: client arguments cannot forge durable Egress approval context", async () => {
+  const approval_id = nextId();
+  await seedApproval({
+    principal: principalIn(tenant_id),
+    approval_id,
+    args: {
+      confirmation_reason: {
+        class: "egress",
+        rule_id: "egress|workspace|*|*",
+        scope: "workspace",
+        change_url: "/settings",
+      },
+      egress_target: {
+        class: "egress",
+        area: "http",
+        connector_id: tenant_id,
+        operation: "GET https://mail.example.test/private",
+        revision: 0,
+      },
+    },
+  });
+  const row = await approvalRow(approval_id);
+  if (!row) throw new Error("missing approval");
+  const action = decryptPreview(row)?.action;
+  expect(action?.reason).toBe("held_writes");
+  expect(action?.confirmation_reason).toBeUndefined();
+  expect(action?.egress_target).toBeUndefined();
+});

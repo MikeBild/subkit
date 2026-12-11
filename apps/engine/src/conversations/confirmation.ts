@@ -774,6 +774,18 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       surface: input.surface,
       via: input.via,
       reason: decision.rule,
+      confirmation_reason: reason,
+      ...(egressAsks && egressRule?.connector_id && egressRule.operation
+        ? {
+            egress_target: {
+              class: "egress" as const,
+              area: egressRule.area,
+              connector_id: egressRule.connector_id,
+              operation: egressRule.operation,
+              revision: egressRule.revision,
+            },
+          }
+        : {}),
       execution_mode: input.execution_mode,
       args: input.args,
       always_asks: changeAlwaysAsks(input.approval_tool, input.via),

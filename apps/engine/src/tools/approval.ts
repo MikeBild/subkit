@@ -11,7 +11,7 @@ import { authorizationContextFromPrincipal } from "../execution/authorization-co
 import { callerFromPrincipal } from "../execution/caller-context.ts";
 import { logger } from "../logging/index.ts";
 import { isUuid } from "../utils/index.ts";
-import { captureApprovalAction } from "./approval-action.ts";
+import { type ApprovalAction, captureApprovalAction } from "./approval-action.ts";
 import { approvalOwnerFilter } from "./approval-owner.ts";
 import {
   type ApprovalPreview,
@@ -142,6 +142,8 @@ interface RequestApprovalInput {
   readonly surface: ToolSurface;
   readonly via: ApprovalVia;
   readonly reason: ConfirmReason;
+  readonly confirmation_reason?: ApprovalAction["confirmation_reason"];
+  readonly egress_target?: ApprovalAction["egress_target"];
   readonly execution_mode: ApprovalExecutionMode | null;
   readonly args: Record<string, unknown>;
   readonly preview?: { readonly would_write?: unknown } | undefined;
@@ -187,7 +189,11 @@ export async function requestApproval(input: RequestApprovalInput): Promise<Requ
     ...(prepared ? { prepared_workflow: prepared } : {}),
     ...(direct ? { direct_connector: direct } : {}),
     ...(subject ? { subject } : {}),
-    action,
+    action: {
+      ...action,
+      ...(input.confirmation_reason ? { confirmation_reason: input.confirmation_reason } : {}),
+      ...(input.egress_target ? { egress_target: input.egress_target } : {}),
+    },
   };
   const encPreview = encryptApprovalPreview(principal.tenant_id, approval_id, preview);
 

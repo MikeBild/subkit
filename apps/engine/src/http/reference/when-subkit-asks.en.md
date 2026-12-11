@@ -20,11 +20,21 @@ Select **Save rules**. You write a rule once; it applies in chat and to saved wo
 
 When you run a saved workflow from chat, SubKit compares its declared requests with these rules. If an **Allow without asking** rule covers every write and no request falls under **Always ask**, the run starts without a question. This holds for a first run, a run of the workflow’s own tool, and a rerun, and also for people who chose to be asked before writing: a rule an administrator set is a standing human confirmation. The audit trail records `workspace.external_approval_used` with `approval_kind: rule`, the ids of the rules that applied, and the rule revision. Under **What your rules cover** the list says in plain words what each rule allows and how often it applied. It also names the existing connectors, workflows and tasks a rule doesn’t reach yet. **Apply rules here too** selects them, and **Save rules** applies your rules to them.
 
-These rules only cover requests to external systems (connector calls, external MCP tools, workflow and task steps) and desktop actions. Three things stay outside them:
+These rules only cover requests to external systems (connector calls, external MCP tools, workflow and task steps) and desktop actions. For operational rules, three things stay outside them:
 
 - **Existing resources you did not adopt.** A connector, workflow, or task created before you saved the rules keeps asking until you select it under **Apply to existing resources**.
 - **“Ask before writing”.** If this personal rule is on, a single connector call or external MCP tool asks before it writes, even when the workspace allows it without asking. A saved workflow run from chat whose writes a rule fully covers still starts without a question.
 - **Changes to SubKit itself.** Saving a task, changing a workflow, or restoring a version from an AI client over MCP is not a request to an external system, so it asks. The next section shows how an administrator lets reversible changes run without asking. Deleting, revoking, and accepting proposals always ask and cannot be switched off.
+
+### Full connector responses to external clients (Egress)
+
+**Egress** means full connector data leaving SubKit for an MCP client or an API-key caller. A `call_connector` read with `response_mode: "full"` follows both its Read rule and its Egress rule. Both must allow the call for it to return data without a question. `shape` and `sample` do not release full values.
+
+Egress defaults to **Ask** in every workspace, including existing workspaces and connectors that have not been adopted into operational rules. An administrator changes it under **Settings → Team & costs → Rules**, at workspace, driver, connector or action level. The most specific matching Egress row wins; an operational Allow does not override Egress Ask. Changes are audited.
+
+A full read in a Cockpit conversation or a task run follows Read, independently of Egress. The **Allow changes to SubKit from AI clients without asking** switch does not cover connector reads. Workflow version confirmation and revocation, **Ask before writing**, inline credentials and the execution-data transfer guard keep their own checks.
+
+When Egress asks, `needs_confirm` includes `reason` with `class: "egress"`, `rule_id`, `scope` and `change_url`. Open `change_url` to find the deciding row in Rules. A rule-based skip records `tool_policy.confirmation_skipped` with the class, rule ID and actor. To revoke an Egress Allow, change or remove its row and check the inherited state; the next call uses the resulting rule.
 
 ### Changes to SubKit from AI clients
 
@@ -76,7 +86,7 @@ In chat, your request and personal rules also apply.
 1. **Your request.** SubKit checks every step against what you asked for. When your request covers the step, it runs without a question. Otherwise the question card appears.
 2. **Your rules.** A saved rule lets one recurring action run without a question. The rule **Ask before writing** makes every write that isn’t confirmed yet ask, even when your request covers it.
 
-Reading, searching and preparing drafts run without a question. Three things always apply:
+Internal reading, searching and preparing drafts run without a question when their rules allow it. Full connector responses to external clients also follow Egress. Three things always apply:
 
 - The first live run of a new workflow needs one confirmation: a click on its final card, a typed “yes” in the Cockpit or a workspace approval rule. “Your first workflow” describes it.
 - Payments, deletions, publications, settings, new accounts and credentials always ask.
@@ -162,7 +172,7 @@ If you want to confirm every write that isn’t confirmed yet yourself, turn on 
 1. Open **Settings** and, in it, **Rules**.
 2. Turn on **Ask before writing**.
 
-From then on SubKit asks before a step that saves, sends, creates or changes something and isn’t confirmed yet, even when your request covers it. Reading still runs without a question. Your saved rules keep applying, and so does an approval for live runs: a workflow version you confirmed keeps running without a question until you revoke it, and asks again only when its effects grow. The setting applies only to you: in every conversation, to tools an AI client calls on your behalf over MCP, and to direct tool calls, also with your own API key. It does not apply to a system account and its keys, because no person stands behind them. Task runs started by their schedule follow their request and their standing permission.
+From then on SubKit asks before a step that saves, sends, creates or changes something and isn’t confirmed yet, even when your request covers it. Reading still follows Read rules; full connector responses to external clients also follow Egress. Your saved rules keep applying, and so does an approval for live runs: a workflow version you confirmed keeps running without a question until you revoke it, and asks again only when its effects grow. The setting applies only to you: in every conversation, to tools an AI client calls on your behalf over MCP, and to direct tool calls, also with your own API key. It does not apply to a system account and its keys, because no person stands behind them. Task runs started by their schedule follow their request and their standing permission.
 
 Until you choose yourself, the switch follows the workspace. If an administrator turned on **Allow changes to SubKit from AI clients without asking**, **Rules** shows “Follows the workspace – changes from AI clients without asking” with a link to that setting, and the switch is off. Other writes still ask. Switch it on if changes from AI clients should ask you first too; your own choice always wins.
 

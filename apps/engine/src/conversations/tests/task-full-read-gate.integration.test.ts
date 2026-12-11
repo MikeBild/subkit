@@ -1,7 +1,12 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { AuditAction } from "../../audit/index.ts";
-import { auditLog, connectors, externalApprovalPolicies, toolApprovals } from "../../db/schema/index.ts";
+import {
+  auditLog,
+  connectors,
+  externalApprovalPolicies,
+  toolApprovals,
+} from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { envelopeToMcpResponse } from "../../mcp/adapter.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
@@ -188,7 +193,10 @@ test("bug #1366: trusted external Full reads require Egress Allow while browser 
     },
   });
   if (pending.kind !== "needs_confirm" || !pending.approval_id) throw new Error("missing approval");
-  const [approval] = await db.select().from(toolApprovals).where(eq(toolApprovals.id, pending.approval_id));
+  const [approval] = await db
+    .select()
+    .from(toolApprovals)
+    .where(eq(toolApprovals.id, pending.approval_id));
   if (!approval) throw new Error("missing approval row");
   expect(decryptPreview(approval)?.action).toMatchObject({
     confirmation_reason: pending.reason,
@@ -232,6 +240,24 @@ test("bug #1366: trusted external Full reads require Egress Allow while browser 
       },
     });
   }
+  const guarded = await runConfirmGate({
+    ...input,
+    pause_blocked: false,
+    args: { ...input.args, response_mode: "sample", egress_target: { class: "egress" } },
+    overrides: { call_connector: "confirm_before_execution" },
+  });
+  if (guarded.kind !== "needs_confirm" || !guarded.approval_id)
+    throw new Error("missing guarded approval");
+  const [guardRow] = await db
+    .select()
+    .from(toolApprovals)
+    .where(eq(toolApprovals.id, guarded.approval_id));
+  if (!guardRow) throw new Error("missing guard row");
+  expect(decryptPreview(guardRow)?.action?.confirmation_reason).toMatchObject({
+    class: "guard",
+    scope: "builtin",
+  });
+  expect(decryptPreview(guardRow)?.action?.egress_target).toBeUndefined();
   await db
     .update(externalApprovalPolicies)
     .set({ rules: [operational] })

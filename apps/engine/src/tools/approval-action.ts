@@ -49,6 +49,25 @@ const ActionTargetSchema = z
 export const ApprovalActionSchema = z
   .object({
     reason: z.enum(APPROVAL_REASONS),
+    confirmation_reason: z
+      .object({
+        class: z.string(),
+        rule_id: z.string(),
+        scope: z.enum(["workspace", "driver", "connector", "action", "builtin"]),
+        change_url: z.string(),
+      })
+      .strict()
+      .optional(),
+    egress_target: z
+      .object({
+        class: z.literal("egress"),
+        area: z.string(),
+        connector_id: z.string().uuid(),
+        operation: z.string().min(1),
+        revision: z.number().int().nonnegative(),
+      })
+      .strict()
+      .optional(),
     always_asks: z.boolean(),
     mcp_change_setting: z.boolean().optional(),
     environment_bound: z.boolean(),
