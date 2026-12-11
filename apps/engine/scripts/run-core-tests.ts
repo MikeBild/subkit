@@ -245,12 +245,9 @@ if (args.mode === "shard") {
     },
     process.env[ACTIVE_MUTANT_ENV],
   );
-  targetTests =
-    mutatedTarget === undefined
-      ? []
-      : shardTests
-          .filter((test) => test.covers_targets.includes(mutatedTarget))
-          .map((test) => test.path);
+  targetTests = shardTests
+    .filter((test) => mutatedTarget !== undefined && test.covers_targets.includes(mutatedTarget))
+    .map((test) => test.path);
   directTests = shardTests
     .filter(
       (test) =>
