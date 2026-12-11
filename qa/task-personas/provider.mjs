@@ -167,7 +167,12 @@ createServer(async (req,res) => {
     const stockKey='stock:'+sku;
     const checkpointTool=names.find(name=>/^wf_qa[-_]stop[-_]checkpoint$/.test(name));
     if (creationPrompt) {
-      if (names.includes('save_task') && !requested.has(creationPrompt)) {
+      const searchKey = 'search-save:' + creationPrompt;
+      if (!names.includes('save_task') && names.includes('search_available_tools') && !requested.has(searchKey)) {
+        requested.add(searchKey);
+        tool = 'search_available_tools';
+        args = { query: 'save_task' };
+      } else if (names.includes('save_task') && !requested.has(creationPrompt)) {
         const { name, goal, done_when, workflow_ids, environment } = JSON.parse(creationPrompt.slice(markerText.length));
         requested.add(creationPrompt);
         tool = 'save_task';

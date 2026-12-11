@@ -65,7 +65,7 @@ export async function createAgentFromChat(page, request) {
     throw new Error('Agent creation timed out ' + JSON.stringify({
       conversation: exchanges.get('conversation') ?? null, message: exchanges.get('message') ?? null,
       errorVisible, cause, codes: [...errors], hasDraft, calls: calls.length, creation: calls.some(call => call.creation),
-      offered: calls.some(call => call.offeredSaveTask), save: calls.some(call => call.tool === 'save_task'),
+      searched: calls.some(call => call.tool === 'search_available_tools'), offered: calls.some(call => call.offeredSaveTask), save: calls.some(call => call.tool === 'save_task'),
     }), { cause: error });
   } finally {
     page.off('response', observe);
