@@ -30,8 +30,13 @@ import {
   unregisterConversationAbort,
 } from "../../../conversations/public/lifecycle.ts";
 import * as intake from "../../../knowledge/index.ts";
+import {
+  CHAT_MODEL_NOT_CONFIGURED,
+  CHAT_MODEL_NOT_CONFIGURED_MESSAGE,
+  chatModelAllowed,
+} from "../../../llm/index.ts";
 import { setupSampleActions } from "../../../onboarding/index.ts";
-import { BadRequestError, NotFoundError } from "../../errors.ts";
+import { BadRequestError, HttpError, NotFoundError } from "../../errors.ts";
 import { requireAuth } from "../../middleware/auth.ts";
 import { ensurePermission } from "../../middleware/require-permission.ts";
 import type { AppEnv } from "../../openapi.ts";
@@ -61,6 +66,11 @@ const createRouteSpec = createRoute({
     404: { description: "Not found", content: { "application/json": { schema: ErrorSchema } } },
     409: {
       description: "AI access requires setup or provider selection",
+      content: { "application/json": { schema: ErrorSchema } },
+    },
+    422: {
+      description:
+        "conversation_model_not_configured — the model is not one of the workspace's chat models",
       content: { "application/json": { schema: ErrorSchema } },
     },
   },
@@ -109,6 +119,8 @@ export function registerCollectionRoutes(app: OpenAPIHono<AppEnv>): void {
         workflow_id: body.workflow_id,
       });
     }
+    if (body.model && !(await chatModelAllowed(db, principal.tenant_id, body.model)))
+      throw new HttpError(422, CHAT_MODEL_NOT_CONFIGURED, CHAT_MODEL_NOT_CONFIGURED_MESSAGE);
     const createParams = {
       tenant_id: principal.tenant_id,
       actor_id: principal.id,
