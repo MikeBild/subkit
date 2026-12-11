@@ -14,6 +14,7 @@ function makeCtx(): { ctx: ToolContext; recorded: RecordedFilters[] } {
           recorded.push(filters);
           return { items: [], next_cursor: null };
         },
+        runs: async () => new Map(),
       },
     },
   } as unknown as ToolContext;
@@ -153,6 +154,7 @@ test("MCP list and detail expose the same redacted audit evidence", async () => 
       audit: {
         query: async () => ({ items: [entry], next_cursor: null }),
         get: async () => entry,
+        runs: async () => new Map(),
       },
     },
   } as unknown as ToolContext;

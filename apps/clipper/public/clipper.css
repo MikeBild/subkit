@@ -4,7 +4,7 @@
   --surface: #ffffff;
   --card: #ffffff;
   --muted: #f1f5f9;
-  --muted-foreground: #64748b;
+  --muted-foreground: #475569;
   --primary: #0f172a;
   --primary-foreground: #f8fafc;
   --accent: #2563eb;
@@ -215,7 +215,7 @@ textarea {
   resize: vertical;
 }
 
-textarea:not(#note) {
+textarea:not(:where(#note)) {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   font-size: 12px;
   line-height: 18px;
@@ -233,16 +233,6 @@ textarea::placeholder {
   opacity: 1;
 }
 
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-button:focus-visible,
-a:focus-visible,
-summary:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--ring) 30%, transparent);
-  outline-offset: 2px;
-}
-
 button {
   min-height: 36px;
   border: 1px solid transparent;
@@ -255,6 +245,25 @@ button {
   font-weight: 600;
   line-height: 20px;
   cursor: pointer;
+}
+
+summary {
+  padding: 9px 10px;
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--ring) 30%, transparent);
+  outline-offset: 2px;
 }
 
 button:disabled,
@@ -280,7 +289,7 @@ textarea:disabled {
   color: var(--foreground);
 }
 
-.quiet:hover:not(:disabled) {
+.quiet:hover:where(:not(:disabled)) {
   background: var(--muted);
 }
 
@@ -399,15 +408,6 @@ details {
   background: var(--background);
 }
 
-summary {
-  padding: 9px 10px;
-  color: var(--foreground);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-}
-
 details[open] summary {
   border-bottom: 1px solid var(--border);
 }
@@ -480,11 +480,9 @@ details[open] summary {
   background: var(--background);
 }
 
-.status[data-error="true"] {
-  color: var(--destructive);
-}
-.status:not([data-error="true"]):not(:empty) {
-  color: var(--success);
+.status-row .status {
+  flex: 1;
+  min-width: 0;
 }
 
 .status:empty {
@@ -495,6 +493,13 @@ details[open] summary {
   max-height: 36px;
   overflow-y: auto;
   padding-right: 4px;
+}
+
+.status[data-error="true"] {
+  color: var(--destructive);
+}
+.status:not([data-error="true"]):not(:empty) {
+  color: var(--success);
 }
 
 .status[data-error="true"]:not(:empty) {
@@ -509,11 +514,6 @@ details[open] summary {
 
 .status-row:has(#status:empty):has(#check-connection[hidden]) {
   display: none;
-}
-
-.status-row .status {
-  flex: 1;
-  min-width: 0;
 }
 
 .status-action {

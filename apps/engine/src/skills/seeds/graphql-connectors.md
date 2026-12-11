@@ -1,7 +1,7 @@
 ---
 slug: graphql-connectors
 scope: global
-title: GraphQL Connectors
+title: GraphQL connectors
 description: Driver specifics for the GraphQL connector — queries, mutations, variables, batching.
 activates_when: [{"kind":"connector_driver","driver":"graphql"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [driver:graphql]
 version: 10
 ---
 
-# GraphQL Connectors
+# GraphQL connectors
 
 The `graphql` driver posts to a single GraphQL endpoint and unwraps the
 GraphQL transport envelope. What the server sends as

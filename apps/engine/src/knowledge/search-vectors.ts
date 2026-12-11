@@ -2,7 +2,9 @@ import { type SQL, sql } from "drizzle-orm";
 import type { Executor } from "../db/client.ts";
 import {
   cosineSimilarity,
+  EMBEDDING_MODEL,
   embedQuery,
+  localQueryReady,
   type QueryEmbedder,
   queryEmbedder,
   VECTOR_MIN_COSINE,
@@ -137,6 +139,7 @@ export async function fuseKnowledgeWithVectors(
   opts: { embedder?: QueryEmbedder; batch?: number; ceiling?: number } = {},
 ): Promise<KnowledgeSearchHit[]> {
   const workspace = opts.embedder ? null : await workspaceEmbedder(db, p.tenant_id);
+  if (workspace?.model === EMBEDDING_MODEL && !(await localQueryReady())) return hits;
   const queryVector = await embedQuery(
     p.query,
     workspace ? queryEmbedder(workspace) : opts.embedder,

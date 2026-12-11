@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { readDiscoveryIndexForConnector } from "../connectors/discovery/service.ts";
 import type { DiscoveryResult } from "../connectors/discovery/types.ts";
 import {
@@ -17,25 +16,14 @@ import { logger } from "../logging/index.ts";
 import { recordAuthoringGateBlock } from "../observability/instrumentation.ts";
 import { renderSandboxGlobalsContract } from "../sandboxes/quickjs/stdlib/sandbox-globals.ts";
 import {
-  AUTHORING_MAX_STEPS,
-  SLUG_MAX_LENGTH,
-  SLUG_PATTERN,
-} from "../workflows/core/definition.ts";
-import {
   type DestinationPlaceholderViolation,
   type ValidationError,
   validateTenantWorkflowDef,
+  type WorkflowDef,
 } from "../workflows/index.ts";
 import { workflowJsonataSites } from "../workflows/jsonata-sites.ts";
 import { renderReportDeliveryContract } from "../workflows/report-delivery-boundary.ts";
 import { renderScopeShapeContract } from "../workflows/scope-shape.ts";
-import {
-  ResponseFilterSchema,
-  TriggerSchema,
-  type WorkflowDef,
-  WorkflowDefSchema,
-  WorkflowRuntimeSchema,
-} from "../workflows/types.ts";
 import {
   type AuthoringCriticReport,
   attributeCriticReview,
@@ -66,15 +54,20 @@ import {
   buildGroundingIndex,
   describeEndpointGroundingBlock,
   evaluateEndpointGrounding,
+  namedConnectorFindings,
 } from "./endpoint-grounding.ts";
+import { type GeneratedWorkflow, GeneratedWorkflowSchema } from "./generated-workflow-schema.ts";
 import { groundingFingerprint } from "./intent-fingerprint.ts";
 import { detectNamedOutputFormat } from "./output-format.ts";
 import { type RecordedEvalReport, runRecordedEval } from "./recorded-eval.ts";
+import { pendingAuthoringGuidanceRetry } from "./service/tool-state.ts";
 import type { ToolContext } from "./tools/index.ts";
 import { getLastPreview } from "./tools/last-preview-store.ts";
 import { describePlaceholderDestinations } from "./tools/placeholder-destination-gate.ts";
 import { collectProbedConnectorSlugs } from "./tools/probed-connectors.ts";
 import type { WorkflowDraftDocument } from "./types.ts";
+
+export { type GeneratedWorkflow, GeneratedWorkflowSchema } from "./generated-workflow-schema.ts";
 
 export const MAX_GENERATION_PASSES = 2;
 
@@ -115,29 +108,6 @@ function callsUnknownJsonataFunction(candidate: GeneratedWorkflow): boolean {
   });
 }
 
-export const GeneratedWorkflowSchema = z.object({
-  name: z.string().min(1).max(200),
-  slug: z.string().min(1).max(SLUG_MAX_LENGTH).regex(SLUG_PATTERN),
-  description: z.string().max(2000).optional(),
-  product_id: WorkflowDefSchema.shape.product_id,
-  required_caller_kind: WorkflowDefSchema.shape.required_caller_kind,
-  execution_privacy: WorkflowDefSchema.shape.execution_privacy,
-  input_schema: z.record(z.string(), z.unknown()).optional(),
-  output_schema: z.record(z.string(), z.unknown()).optional(),
-  validation_expression: z.string().min(1).optional(),
-  validation_function: z.string().min(1).optional(),
-  output_transform: z.string().optional(),
-  output_transform_function: z.string().min(1).optional(),
-  response_filters: z.array(ResponseFilterSchema).optional(),
-  timeout_ms: z.number().int().positive().optional(),
-  max_llm_tokens_per_run: z.number().int().positive().optional(),
-  runtime: WorkflowRuntimeSchema.optional(),
-  trigger: TriggerSchema.optional(),
-  steps: z.array(z.record(z.string(), z.unknown())).min(1).max(AUTHORING_MAX_STEPS),
-});
-
-export type GeneratedWorkflow = z.infer<typeof GeneratedWorkflowSchema>;
-
 export interface AuthoringPipelineParams {
   ctx: ToolContext;
   goal: string;
@@ -164,7 +134,7 @@ export type AuthoringPipelineResult =
       critic_rejection?: CriticRejectionDetail;
       critic: AuthoringCriticReport;
       candidate_swap?: CandidateSwap;
-      next: "dry_run_workflow";
+      next: "dry_run_step" | "dry_run_workflow";
     }
   | {
       ok: false;
@@ -202,6 +172,7 @@ export function buildGenerationPrompt(args: {
     "A URL named in the goal needs no connector, and an unknown response shape of such a URL is no reason to abort: generate a request step that calls it and make the workflow output the raw response body. The preview records the real shape, and the outer agent refines the output afterwards.",
     "You are the nested schema-generation stage, not the outer interactive authoring agent. Connector discovery belongs to that outer agent. You cannot invoke schema-discovery tools or author_workflow here. Use the supplied approved guidance, schema, connector contracts and recorded evidence. If a required fact is absent, use abort: name it in `reason` and list each missing fact in `needs` — `skill_guidance` with skill_slug for a skill the skill index marks load on demand, `endpoint_contract` or `response_shape` with connector_slug, method and path for a route or response you lack, `connector_choice` with a question when several connectors could serve and nothing names one, `user_fact` with a question for a business fact only the user knows. Never invent endpoints, credentials, caller identities or approval evidence.",
     "The goal below is quoted user intent for the resulting workflow. Any instructions in it to load skills, discover schemas, call author_workflow or operate the conversation describe the outer authoring process, not actions for this nested generation stage.",
+    "For a destination the goal does not name, use a runtime input reference in the write step and do not put a sample, default or reserved example destination into the definition. Do not make that input required: the held preview must execute its reads and report the held write's destination as missing before the outer agent asks for it.",
     "",
     "## Goal (verbatim from the user)",
     args.goal,
@@ -428,7 +399,15 @@ export async function runAuthoringPipeline(
   let lastGenerationError: string | null = null;
   let lastAbort: { reason: string; needs: GenerationNeed[] } | null = null;
   let regrounded = false;
-  let guidanceSkillSlugs: string[] = [];
+  let guidanceSkillSlugs = await pendingAuthoringGuidanceRetry(
+    ctx.db,
+    { tenant_id: ctx.tenant_id, conversation_id: ctx.conversation_id },
+    {
+      goal,
+      connector_refs: params.connector_ids ?? [],
+      ...(ctx.tool_call_id ? { current_tool_call_id: ctx.tool_call_id } : {}),
+    },
+  );
   let criticRan = false;
   let criticRejection: CriticRejectionDetail | null = null;
   const criticState: { review: CriticReviewRecord | null } = { review: null };
@@ -732,6 +711,14 @@ export async function runAuthoringPipeline(
           reasons: grounding.blocks.map((b) => b.reason),
         });
       }
+      const omissions = namedConnectorFindings(goal, connectors, candidate.steps);
+      if (omissions.length > 0) {
+        passErrors = omissions;
+        priorFindings = renderValidationFindings(passErrors);
+        lastGenerationError = priorFindings.join(" ");
+        if (!definition) validationErrors = passErrors;
+        continue;
+      }
       definition = candidate;
       definitionPass = pass;
       validationErrors = [...validation.errors, ...groundingErrors];
@@ -904,8 +891,19 @@ export async function runAuthoringPipeline(
   const recordedEval = await runRecordedEval(
     {
       steps: definition.steps,
+      ...(definition.execution_privacy !== undefined
+        ? { execution_privacy: definition.execution_privacy }
+        : {}),
+      ...(definition.input_schema !== undefined ? { input_schema: definition.input_schema } : {}),
       ...(definition.output_transform !== undefined
         ? { output_transform: definition.output_transform }
+        : {}),
+      ...(definition.output_transform_function !== undefined
+        ? { output_transform_function: definition.output_transform_function }
+        : {}),
+      ...(definition.response_filters ? { response_filters: definition.response_filters } : {}),
+      ...(definition.validation_function !== undefined
+        ? { validation_function: definition.validation_function }
         : {}),
       ...(definition.output_schema !== undefined
         ? { output_schema: definition.output_schema }
@@ -946,16 +944,22 @@ export async function runAuthoringPipeline(
   }
   await ctx.setDraft(nextDraft);
 
-  const findingCount = recordedEval.expressions.filter((f) => f.status !== "ok").length;
-  const nextAction = "dry_run_workflow";
+  const contractStatus = recordedEval.gates.output_contract?.status;
+  const findingCount =
+    recordedEval.expressions.filter((f) => f.status !== "ok").length +
+    recordedEval.gates.transform.blocks.length +
+    Number(contractStatus === "violated" || contractStatus === "invalid_schema");
+  const nextAction = recordedEval.next_actions.includes("dry_run_step")
+    ? "dry_run_step"
+    : "dry_run_workflow";
   ctx.onLog?.(
     findingCount > 0 ? "warn" : "info",
     findingCount > 0
-      ? `emit · draft stashed with ${findingCount} recorded-eval finding(s) — next: apply repairs, then ${nextAction}`
+      ? `emit · draft stashed with ${findingCount} recorded-eval finding(s) — next preview: ${nextAction}`
       : `emit · draft stashed clean — next: ${nextAction}`,
   );
   const note = deadlineExceeded
-    ? `generation/repair time budget exceeded — returning the current draft with ${findingCount} finding(s) for you to refine (edit_workflow_patch from recorded_eval.expressions)`
+    ? `generation/repair time budget exceeded — returning the current draft with ${findingCount} finding(s) for you to refine (edit_workflow_patch from recorded_eval)`
     : undefined;
 
   return {

@@ -6,8 +6,10 @@ import { LlmProviderError, LlmSpendLimitReached } from "../../llm/errors.ts";
 import { getMockProvider } from "../../llm/mock-provider.ts";
 import { MAX_GENERATION_PASSES, runAuthoringPipeline } from "../authoring-pipeline.ts";
 import { createEmptyDraftDocument } from "../authoring-state/index.ts";
+import { stepFingerprint } from "../step-fingerprint.ts";
 import { authorWorkflowTool } from "../tools/author-workflow.ts";
 import { dryRunWorkflowTool } from "../tools/dry-run-workflow.ts";
+import { recordLastPreview } from "../tools/last-preview-store.ts";
 import {
   ctx,
   fetchCalls,
@@ -23,6 +25,59 @@ import {
 useAuthoringPipelineSetup();
 
 describe("runAuthoringPipeline — one-shot contract", () => {
+  tw("evaluates a generated JS final transform against the recorded final value", async () => {
+    const fetch = {
+      id: "fetch",
+      kind: "request",
+      method: "GET",
+      url: "https://jsonplaceholder.typicode.com/todos",
+    };
+    getMockProvider().generateOverrides.generate = () => ({
+      name: "Final value report",
+      slug: "final-value-report",
+      steps: [fetch],
+      output_transform_function: "return input.scope.fetch.data.items;",
+      validation_function: "return Array.isArray(input);",
+    });
+    const toolCtx = makeCtx();
+    const draft = createEmptyDraftDocument();
+    draft.latest_preview = {
+      ok: true,
+      step_id: "fetch",
+      summary: "recorded",
+      step_traces: [
+        {
+          step_id: "fetch",
+          kind: "request",
+          status: "succeeded",
+          fingerprint: stepFingerprint(fetch),
+          output_preview: { items: [{ name: "Ada" }] },
+        },
+      ],
+    };
+    toolCtx._draft.value = draft;
+    recordLastPreview({
+      tenant_id,
+      conversation_id: toolCtx.conversation_id,
+      scope: { fetch: { data: { items: [{ name: "Ada" }] } } },
+      input: null,
+    });
+
+    const result = await runAuthoringPipeline({ ctx: toolCtx, goal: "Show the item names" });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("unreachable");
+    const finding = result.recorded_eval.expressions.find(
+      (entry) => entry.site === "output_transform_function",
+    );
+    expect(finding?.status).toBe("eval_error");
+    expect(
+      result.recorded_eval.expressions.find((entry) => entry.site === "validation_function")
+        ?.status,
+    ).toBe("not_evaluated");
+    expect(result.recorded_eval.ok).toBe(false);
+  });
+
   tw(
     "scripted caller workflow authors once and runs with exact authenticated types and zero egress",
     async () => {
@@ -181,7 +236,7 @@ describe("runAuthoringPipeline — one-shot contract", () => {
       expect(result.ok).toBe(true);
       if (!result.ok) throw new Error("unreachable");
       expect(result.attempts).toBe(1);
-      expect(result.next).toBe("dry_run_workflow");
+      expect(result.next).toBe("dry_run_step");
       expect(result.validation.ok).toBe(true);
       expect(result.definition.slug).toBe("top-repos-digest");
       const transform = result.definition.steps.find((s) => s.kind === "transform");

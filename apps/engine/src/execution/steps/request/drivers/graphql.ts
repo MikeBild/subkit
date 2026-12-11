@@ -6,7 +6,7 @@ import {
   resolveStringPlaceholders,
 } from "../../../../llm/substitution/resolver.ts";
 import { buildStepErrorDetail } from "../../error-detail.ts";
-import { evidenceFromThrow, graphqlEvidence } from "../circuit-evidence.ts";
+import { evidenceFromThrow, graphqlEvidence, graphqlRateLimit } from "../circuit-evidence.ts";
 import { runGraphqlCursorPages } from "../graphql-pagination.ts";
 import { runGraphqlWithRetry } from "../graphql-retry.ts";
 import { resolveGraphqlDispatchTarget } from "../graphql-target.ts";
@@ -14,6 +14,7 @@ import { sleep } from "../http-attempt.ts";
 import { rateLimitSleepOverride } from "../rate-limit.ts";
 import { backoffMs, resolveRetryPolicy } from "../retry.ts";
 import { classifyRequestStepSideEffects, heldStepResult } from "../side-effects.ts";
+import { graphqlOperationOf } from "../write-retry.ts";
 import {
   egressScope,
   failedStep,
@@ -123,6 +124,8 @@ async function executeGraphql(d: RequestDispatch) {
         connectorResolution: graphqlConnectorResolution as NonNullable<
           typeof graphqlConnectorResolution
         >,
+        mutation: graphqlOperationOf(queryRes.value) === "mutation",
+        run_writes: p.ctx.run_writes,
       });
     const graphqlResult = cursorPagination
       ? await runGraphqlCursorPages({
@@ -137,7 +140,11 @@ async function executeGraphql(d: RequestDispatch) {
             ),
         })
       : await executeGraphqlPage(args.variables ?? {});
-    await recordDriverOutcome(p.ctx.db, connector, graphqlEvidence(graphqlResult));
+    await recordDriverOutcome(p.ctx.db, connector, graphqlEvidence(graphqlResult), {
+      started_at_ms: d.start,
+      now_ms: d.clock.now(),
+      rate_limit: graphqlRateLimit(graphqlResult),
+    });
     return graphqlResult;
   } catch (err) {
     await recordDriverOutcome(p.ctx.db, connector, evidenceFromThrow(err));

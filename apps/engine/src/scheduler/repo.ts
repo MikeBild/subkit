@@ -13,7 +13,11 @@ import { chooseEnvironment } from "../identity/core/default-environment.ts";
 import { personalDefaultEnvironment } from "../identity/setup-preferences.ts";
 import { emitResourceChange } from "../pubsub/resource-changes.ts";
 import { isRecord } from "../utils/index.ts";
-import { normalizeWorkflowRunInput } from "../workflows/run-input.ts";
+import {
+  describeUnsetWriteInputs,
+  normalizeWorkflowRunInput,
+  unsetWriteInputs,
+} from "../workflows/run-input.ts";
 import type { ScheduleTrigger } from "../workflows/types.ts";
 import { isIanaTimeZone, WorkflowDefSchema } from "../workflows/types.ts";
 import { stripCalendarGates } from "./calendar-gates.ts";
@@ -129,6 +133,15 @@ export async function validateScheduleInput(
   const row = rows[0];
   if (!row?.version_id || !row.dag) return null;
   const definition = WorkflowDefSchema.parse(row.dag);
+  const unset = unsetWriteInputs(definition, stripCalendarGates(input));
+  if (unset.length > 0)
+    return {
+      checked_version_id: row.version_id,
+      issues: unset.map((entry) => ({
+        path: `$input.${entry.input}`,
+        message: describeUnsetWriteInputs([entry]),
+      })),
+    };
   if (!definition.input_schema) return null;
   const check = validateAgainstJsonSchema(
     normalizeWorkflowRunInput(stripCalendarGates(input), definition.input_schema),

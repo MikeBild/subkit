@@ -1,83 +1,58 @@
-import { IconTile } from "@ui/atoms/icon-tile";
-import { SOURCE_TONE, type SourceView } from "@/features/knowledge/model/knowledge";
+import type { CollectionModel } from "@ui/hooks/use-collection";
+import type { EntityKind } from "@ui/lib/flow-vocabulary";
+import { Collection, type CollectionEntry } from "@ui/organisms/collection";
+import {
+  SOURCE_TONE,
+  type SourceKindView,
+  type SourceView,
+} from "@/features/knowledge/model/knowledge";
 import { SOURCE_KIND_KEY, SOURCE_STATUS_KEY } from "@/features/knowledge/model/source-list-model";
 import { humanizeCategory } from "@/features/workflows/model";
 import { useI18n } from "@/lib/i18n-context";
 import { plural } from "@/lib/plural";
-import { categoryCounts } from "../list-model";
-import {
-  type ColumnChoice,
-  GroupedTable,
-  type Head,
-  type ListState,
-  NameCell,
-  NoMatch,
-  Row,
-  StatusCell,
-  Toolbar,
-  useRel,
-} from "../shell";
-import { SOURCE_KIND_ICON } from "./source-kind-icon";
+import { KNOWLEDGE_LIST_SKELETON, useRel } from "../shell";
+
+const SOURCE_ENTITY = {
+  url: "web",
+  file: "doc",
+  text: "doc",
+  collection: "library",
+  api: "code",
+} as const satisfies Record<SourceKindView, EntityKind>;
 
 export function SourcesList({
-  st,
-  head,
-  columns,
-  views,
-  items,
-  groups,
+  model,
   onOpen,
+  loading = false,
 }: {
-  st: ListState;
-  head: Head[];
-  columns: ColumnChoice;
-  views: SourceView[];
-  items: SourceView[];
-  groups: [string, SourceView[]][];
+  model: CollectionModel<SourceView>;
   onOpen: (id: string) => void;
+  loading?: boolean;
 }) {
   const { t } = useI18n();
   const rel = useRel();
   const other = t("catalog.categoryOther");
+  const entry = (x: SourceView): CollectionEntry => ({
+    title: x.name,
+    sub: [
+      x.url ?? humanizeCategory(x.category, other),
+      t(SOURCE_KIND_KEY[x.kind]),
+      x.status === "ingesting" ? null : plural(t, "kn.sources.sections", x.sections),
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    lead: SOURCE_ENTITY[x.kind],
+    status: { label: t(SOURCE_STATUS_KEY[x.status]), tone: SOURCE_TONE[x.status] },
+    meta: rel(x.ingested),
+    onOpen: () => onOpen(x.id),
+  });
   return (
-    <>
-      <Toolbar
-        st={st}
-        groups={["category", "status", "kind"]}
-        categories={categoryCounts(views)}
-        createdBy
-        columns={columns}
-      />
-      {items.length ? (
-        <GroupedTable
-          head={head}
-          hidden={columns.hidden}
-          sort={st.sort}
-          onSort={st.sortBy}
-          groups={groups}
-          row={(x) => (
-            <Row key={x.id} onOpen={() => onOpen(x.id)} label={x.name}>
-              <td>
-                <NameCell
-                  icon={<IconTile icon={SOURCE_KIND_ICON[x.kind]} size="sm" />}
-                  title={x.name}
-                  sub={x.url ?? humanizeCategory(x.category, other)}
-                />
-              </td>
-              <td>
-                <StatusCell tone={SOURCE_TONE[x.status]} label={t(SOURCE_STATUS_KEY[x.status])} />
-              </td>
-              <td>{t(SOURCE_KIND_KEY[x.kind])}</td>
-              <td className="whitespace-nowrap">
-                {x.status === "ingesting" ? "—" : plural(t, "kn.sources.sections", x.sections)}
-              </td>
-              <td className="whitespace-nowrap text-muted-foreground">{rel(x.ingested)}</td>
-            </Row>
-          )}
-        />
-      ) : views.length ? (
-        <NoMatch onReset={st.reset} />
-      ) : null}
-    </>
+    <Collection
+      model={model}
+      entry={entry}
+      views={false}
+      loading={loading}
+      skeleton={KNOWLEDGE_LIST_SKELETON}
+    />
   );
 }

@@ -128,6 +128,39 @@ describe("persisted playbook evidence and lifecycle", () => {
       expect(history?.output).toMatchObject({ status: "resolved", elicitation_id: decision.id });
     });
 
+    test("records the picked option's details so two options with the same label differ", async () => {
+      const reasons: string[] = [];
+      for (const value of ["mon", "tue"]) {
+        const context = await scope();
+        await prepared(context);
+        const toolCallId = await call(context, "ask_user_choice", {}, "pending");
+        const decision = await createElicitation(
+          {
+            tenant_id: tenantId,
+            conversation_id: context.conversation_id,
+            tool_call_id: toolCallId,
+            tool_name: "ask_user_choice",
+            summary: question,
+            input: {
+              question,
+              playbook_step_id: "target",
+              options: [
+                { value: "mon", label: "Team sync", description: "Mon 10:00" },
+                { value: "tue", label: "Team sync", description: "Tue 14:00" },
+              ],
+            },
+            actor_id: actorId,
+            expires_at: timestamp(60_000),
+          },
+          fixture.db,
+        ).then(openedElicitation);
+        await answer(decision.id, { value });
+        reasons.push((await readPlaybook(fixture.db, context))?.steps[0]?.reason ?? "");
+      }
+      expect(reasons[0]).toContain("Team sync · Mon 10:00");
+      expect(reasons[1]).toContain("Team sync · Tue 14:00");
+    });
+
     test("an unknown step leaves the playbook unchanged", async () => {
       const context = await scope();
       await prepared(context);
@@ -243,7 +276,7 @@ describe("an answered multi-select question", () => {
     expect(answered?.output).toEqual({ status: "resolved", elicitation_id: decision.id });
     const reply = messages.find((message) => message.id === decision.id);
     expect(reply?.role).toBe("user");
-    expect(reply?.content).toEqual({ text: "E-Mail, SMS" });
+    expect(reply?.content).toEqual({ text: "E-Mail; SMS" });
   });
 
   test("an empty selection still reads as answered, without an empty reply", async () => {

@@ -177,7 +177,6 @@ interface FormField {
 }
 
 interface FormCopy {
-  context: string;
   heading: Record<"connect" | "reconnect", (name: string) => string>;
   intro: (name: string) => string;
   submit: string;
@@ -193,7 +192,6 @@ const field = (
 
 const FORM_COPY: Record<AuthLocale, FormCopy> = {
   en: {
-    context: "Connector sign-in",
     heading: { connect: (n) => `Connect ${n}`, reconnect: (n) => `Reconnect ${n}` },
     intro: (n) =>
       `Paste the credential issued by ${n} below — the secret from that service, not a sign-in for this page. No login is needed here: opening this single-use link from your chat already authorized it. The secret is stored encrypted and never shared with the assistant.`,
@@ -221,7 +219,6 @@ const FORM_COPY: Record<AuthLocale, FormCopy> = {
     },
   },
   de: {
-    context: "Konnektor-Anmeldung",
     heading: { connect: (n) => `${n} verbinden`, reconnect: (n) => `${n} neu verbinden` },
     intro: (n) =>
       `Füge unten die Zugangsdaten ein, die ${n} ausgestellt hat – das Geheimnis dieses Dienstes, keine Anmeldung für diese Seite. Hier ist keine Anmeldung nötig: Dieser einmalige Link aus deiner Unterhaltung berechtigt bereits dazu. Das Geheimnis wird verschlüsselt gespeichert und nie an den Assistenten weitergegeben.`,
@@ -250,7 +247,7 @@ const FORM_COPY: Record<AuthLocale, FormCopy> = {
   },
 };
 
-function buildCredentialSetupFormHtml(opts: {
+export function buildCredentialSetupFormHtml(opts: {
   action: string;
   label: string;
   auth_type: string;
@@ -269,7 +266,6 @@ function buildCredentialSetupFormHtml(opts: {
   return renderSinglePage({
     look: opts.look,
     surface: "auth",
-    context: copy.context,
     body: `${pageHead({ title: heading, slot: "auth-heading", line: copy.intro(opts.label) })}<form method="POST" action="${escapeHtml(opts.action)}"><input type="hidden" name="grant" value="${escapeHtml(opts.grant)}">${fields}${pageActions(`<button class="button primary" type="submit">${copy.submit}</button>`)}</form>`,
   });
 }

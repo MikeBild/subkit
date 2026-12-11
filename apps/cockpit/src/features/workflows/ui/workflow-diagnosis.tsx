@@ -144,14 +144,12 @@ export function WorkflowGateDiagnosis({
   const columns = [
     column.custom(
       "step",
-      (entry) => entry.subject.step_id,
       t("diagnosis.column.step"),
       (entry) => <span className="font-mono text-sm">{entry.subject.step_id}</span>,
       { width: "w-[30%]" },
     ),
     column.custom(
       "reason",
-      (entry) => entry.code,
       t("diagnosis.column.reason"),
       (entry) => {
         const index = entries.indexOf(entry);

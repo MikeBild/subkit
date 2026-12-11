@@ -60,6 +60,7 @@ import { previewAttachmentTool } from "./preview-attachment.ts";
 import { probeConnectorTool } from "./probe-connector.ts";
 import { probeConnectorDraftTool } from "./probe-connector-draft.ts";
 import { proposeSchemaMigrationTool } from "./propose-schema-migration.ts";
+import { reportProblemTool } from "./report-problem.ts";
 import { requestConnectorReauthTool } from "./request-connector-reauth.ts";
 import { reviewWorkflowAutomationTool } from "./review-workflow-automation.ts";
 import { saveConnectorDraftTool } from "./save-connector-draft.ts";
@@ -113,6 +114,7 @@ export interface ToolContext {
     before: string;
     after: string;
   }) => void;
+  emitSecretOnce?: (secret: { label: string; value: string }) => void;
   elicitationBridge?: ElicitationBridge;
 }
 
@@ -123,7 +125,7 @@ export interface ToolResultPause {
     | "ask_user_text"
     | "ask_user_form"
     | "ask_user_confirm";
-  kind?: "save_workflow_draft" | "external_write" | "generic";
+  kind?: "save_workflow_draft" | "external_write" | "authorization" | "generic";
   summary: string;
   elicitation_id: string;
   input?: unknown;
@@ -272,6 +274,7 @@ register(askUserTextTool);
 register(askUserFormTool);
 register(askUserConfirmTool);
 register(cannotHelpTool);
+register(reportProblemTool);
 register(scheduleTaskCheckTool);
 
 import { loadSkillTool } from "./load-skill.ts";

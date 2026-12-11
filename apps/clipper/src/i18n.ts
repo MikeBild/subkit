@@ -129,11 +129,11 @@ export const copy: Record<"de" | "en", Copy> = {
     error: "Der Entwurf bleibt lokal erhalten.",
     connection: "Verbindung",
     engine: "Engine-Adresse",
-    key: "API-Schlüssel",
+    key: "API-Key",
     browserLogin: "Im Browser anmelden",
     advanced: "Erweiterte Einstellungen",
     signInFailed:
-      "Anmeldung nicht abgeschlossen. Prüfe die Engine-Adresse und versuche es erneut. Bei einer älteren Engine kannst du unter „Erweiterte Einstellungen“ einen API-Schlüssel verwenden.",
+      "Anmeldung nicht abgeschlossen. Prüfe die Engine-Adresse und versuche es erneut. Bei einer älteren Engine kannst du unter „Erweiterte Einstellungen“ einen API-Key verwenden.",
     signingIn: "Bestätige den Zugriff im Anmeldefenster.",
     revocationFailed:
       "Die Anmeldung wurde lokal entfernt. Der Server konnte den Zugang nicht widerrufen.",
@@ -178,7 +178,7 @@ export const copy: Record<"de" | "en", Copy> = {
       "Der vorige Speicherversuch ist unklar. Prüfe den Entwurf und starte einen neuen Versuch.",
     permissionDenied: "Erlaube den Zugriff auf diese Engine, um die Verbindung zu speichern.",
     invalidEngine: "Nutze eine HTTP- oder HTTPS-Adresse.",
-    keyRequired: "Gib einen API-Schlüssel für die neue Engine ein.",
+    keyRequired: "Gib einen API-Key für die neue Engine ein.",
     savedConnection: "Einstellungen gespeichert. Verbindung noch nicht geprüft.",
     keyCleared: "Du bist abgemeldet.",
     retryAttempt: "Neuen Speicherversuch starten",

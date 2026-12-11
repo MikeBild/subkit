@@ -184,6 +184,7 @@ describe("signed_jwt request-step transport", () => {
       tenant_id: ctx.tenantId,
       method: "GET",
       url: new URL(`${mock.baseUrl}/echo`),
+      local_scope: { origin: mock.baseUrl },
       headers: { Accept: "application/json" },
       signal: new AbortController().signal,
       signed_jwt: {
@@ -261,6 +262,7 @@ describe("signed_jwt request-step transport", () => {
         tenant_id: ctx.tenantId,
         method: "GET",
         url: new URL(`${mock.baseUrl}/redirect`),
+        local_scope: { origin: mock.baseUrl },
         headers: {},
         signal: new AbortController().signal,
         signed_jwt: {

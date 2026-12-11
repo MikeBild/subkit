@@ -4,7 +4,12 @@ import {
   WORKSPACE_AI_PRESETS,
 } from "@shared/llm-providers.ts";
 import { applyGatewayHeaders, connectionPolicyRefusal, getConfig } from "../../config/index.ts";
-import { fetchWithEgressGuard, ownTargetScope } from "../../connectors/index.ts";
+import {
+  classifyLocalTarget,
+  fetchWithEgressGuard,
+  isPrivateOrLoopback,
+  ownTargetScope,
+} from "../../connectors/index.ts";
 import type { Executor } from "../../db/index.ts";
 import { readEnv } from "../../env.ts";
 import { getContext } from "../../logging/index.ts";
@@ -139,6 +144,13 @@ export function fetchAiConnection(
       ...(proxyScope ? { proxy_scope: proxyScope } : {}),
     },
   );
+}
+
+export function isLocalModelServer(kind: AiConnectionKind | null, baseUrl: string | null): boolean {
+  if (kind === "ollama") return true;
+  if (!baseUrl || !URL.canParse(baseUrl)) return false;
+  const url = new URL(baseUrl);
+  return classifyLocalTarget(url) !== null || isPrivateOrLoopback(url.hostname);
 }
 
 export function connectionProvider(kind: AiConnectionKind): LlmProviderKind {

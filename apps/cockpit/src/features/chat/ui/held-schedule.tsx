@@ -24,7 +24,6 @@ export function HeldScheduleAction({
   testId,
   busy,
   onRepair,
-  onPrepareSingleRun,
 }: {
   schedule: HeldSchedule;
   conversationId?: string;
@@ -32,7 +31,6 @@ export function HeldScheduleAction({
   testId: string;
   busy: boolean;
   onRepair: () => void;
-  onPrepareSingleRun: () => void;
 }) {
   const { t } = useI18n();
   if (heldNeedsRepair(schedule))
@@ -53,7 +51,6 @@ export function HeldScheduleAction({
       workflowId={workflowId}
       environment={schedule.execution_mode}
       testId={testId}
-      onPrepareSingleRun={onPrepareSingleRun}
       onAdjust={onRepair}
     />
   );

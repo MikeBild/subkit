@@ -76,5 +76,6 @@ export {
   unlinkConversationAttachment,
   updateFileDetails,
 } from "./service/index.ts";
+export { openObjectStream } from "./service/shared.ts";
 export { fileReference, parseFileReference, slugifyFilename } from "./slug.ts";
 export { listFileVersions } from "./versions.ts";

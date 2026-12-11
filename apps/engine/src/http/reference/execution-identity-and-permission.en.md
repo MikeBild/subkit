@@ -51,6 +51,6 @@ In the audit trail, background work of a run is recorded as the system with the 
 
 ### In chat: draft, run and cost
 
-If a saved draft changes while you work on it in chat, chat keeps your local edits. Saving, activating and running are separate steps with their own outcome. After you apply a draft in DEV, a single run with the recorded test inputs starts only when you tick **Start a run afterwards**. If you ask not to run live, this run does not happen. In PROD a live run needs an explicit request.
+If a saved draft changes while you work on it in chat, chat keeps your local edits. A new workflow ends in one card after its trial run. **Save and run now** saves it, turns it on and starts the first run with the inputs of the trial run; **Only save** saves it without a run. A typed “yes” or a workspace approval rule that covers every effect confirms the card just like a click. If nothing should run live yet, choose **Only save**. Later runs of the confirmed version, scheduled ones included, need no further confirmation until you revoke it.
 
 The recorded run shows what actually happened. The chat's model cost is an estimate from the provider's reported usage and the configured prices, not an invoice. The token count includes context that is sent repeatedly across model calls. Short release notes are under **Changes** in the lower-left account menu; unpublished changes are listed separately there.

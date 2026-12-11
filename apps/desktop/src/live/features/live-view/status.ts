@@ -1,9 +1,9 @@
 import type { Tone } from "@ui/atoms/pill";
 import {
   STATUS_MOTION,
+  STATUS_PILL_TONE,
   STATUS_TONE,
   type StatusState,
-  type StatusTone,
 } from "@ui/lib/status-vocabulary";
 import type { StepState } from "@ui/organisms/step-graph";
 import type { LiveStatus, StepStatus } from "../../../shared/local/live-view-model.ts";
@@ -41,15 +41,6 @@ const RAIL: Record<StepStatus, StepState> = {
   notRun: "pending",
 };
 
-const PILL: Record<StatusTone, Tone> = {
-  info: "info",
-  accent: "info",
-  warn: "warning",
-  ok: "success",
-  error: "danger",
-  neutral: "neutral",
-};
-
 export function sessionState(status: LiveStatus): StatusState {
   return SESSION[status];
 }
@@ -63,7 +54,7 @@ export function railStepState(status: StepStatus): StepState {
 }
 
 export function pillTone(state: StatusState): Tone {
-  return PILL[STATUS_TONE[state]];
+  return STATUS_PILL_TONE[STATUS_TONE[state]];
 }
 
 export function moves(state: StatusState): boolean {

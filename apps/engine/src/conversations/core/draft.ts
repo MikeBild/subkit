@@ -27,6 +27,7 @@ import {
   computeSurfaceMode,
   computeWorkflowMissingFields,
 } from "./authoring-summary.ts";
+import { setupSampleSession } from "./setup-sample.ts";
 
 const INTAKE_ITEM_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -352,6 +353,8 @@ export function normalizeDraftDocument(now: DraftClock, raw: unknown): Refreshed
       if (!isRecord(raw.session)) return {};
       const session: DraftDocument["session"] = {};
       if (raw.session.playground === true) session.playground = true;
+      const setupSample = setupSampleSession(raw.session.setup_sample);
+      if (setupSample) session.setup_sample = setupSample;
       if (Array.isArray(raw.session.intake_item_ids)) {
         const intake_item_ids = [...new Set(raw.session.intake_item_ids)].filter(
           (id): id is string => typeof id === "string" && INTAKE_ITEM_ID_RE.test(id),
@@ -383,7 +386,9 @@ export function normalizeDraftDocument(now: DraftClock, raw: unknown): Refreshed
         UUID_RE.test(raw.session.live_test.workflow_id) &&
         typeof raw.session.live_test.workflow_version_id === "string" &&
         UUID_RE.test(raw.session.live_test.workflow_version_id) &&
-        raw.session.live_test.environment === "dev" &&
+        (raw.session.live_test.environment === undefined ||
+          raw.session.live_test.environment === "dev" ||
+          raw.session.live_test.environment === "prod") &&
         typeof raw.session.live_test.input_digest === "string" &&
         /^[a-f0-9]{64}$/.test(raw.session.live_test.input_digest) &&
         typeof raw.session.live_test.idempotency_key === "string" &&
@@ -398,7 +403,9 @@ export function normalizeDraftDocument(now: DraftClock, raw: unknown): Refreshed
         session.live_test = {
           workflow_id: raw.session.live_test.workflow_id,
           workflow_version_id: raw.session.live_test.workflow_version_id,
-          environment: "dev",
+          ...(raw.session.live_test.environment
+            ? { environment: raw.session.live_test.environment }
+            : {}),
           input: raw.session.live_test.input,
           input_digest: raw.session.live_test.input_digest,
           idempotency_key: raw.session.live_test.idempotency_key,
@@ -884,7 +891,9 @@ export function bindPersistedWorkflow(
 ): RefreshedDraft {
   const normalized = normalizeDraftDocument(now, draft);
   let state = cloneState(normalized.state);
-  state.judge_breaker = null;
+  state.judge_breaker = state.judge_breaker
+    ? { ...state.judge_breaker, blocks_since_commit: 0 }
+    : null;
   state.latest_workflow_save_error = null;
   state = addPersistedResource(state, resource);
   state = recordCheckpoint(

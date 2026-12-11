@@ -5,6 +5,7 @@ import {
   assertReportDelivery,
   GMAIL_SEND_TARGET,
   inspectReportMessage,
+  ReportDeliveryBoundarySchema,
 } from "../report-delivery-boundary.ts";
 
 const mime = (headers = "", to = "recipient@example.test", text = "Report") => ({
@@ -22,6 +23,19 @@ const boundary = {
   from: "sender@example.test",
   content_type: "text/html" as const,
 };
+test("a declared mailbox cannot be a runtime expression and points to held preparation", () => {
+  for (const field of ["from", "to"] as const) {
+    const result = ReportDeliveryBoundarySchema.safeParse({
+      ...boundary,
+      [field]: "${scope.profile.data.emailAddress}",
+    });
+    expect(result.success).toBe(false);
+    if (result.success) throw new Error("Expected a mailbox validation issue");
+    expect(result.error.issues[0]?.path).toEqual([field]);
+    expect(result.error.issues[0]?.message).toContain("held preview");
+  }
+  expect(ReportDeliveryBoundarySchema.safeParse(boundary).success).toBe(true);
+});
 const request = (body: unknown) => ({
   method: "POST",
   url: GMAIL_SEND_TARGET,

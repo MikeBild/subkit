@@ -37,7 +37,7 @@ export const AI_PROVIDER_SETUP_COPY: Record<"de" | "en", AiProviderSetupCopy> = 
     protocol: "API-Protokoll",
     baseUrl: "Basis-URL",
     model: "Modell-ID",
-    key: "API-Schlüssel",
+    key: "API-Key",
     optional: "optional",
     modelPlaceholder: "Modell-ID",
     baseUrlPlaceholder: "https://gateway.example.test/v1",

@@ -91,6 +91,11 @@ qa_launcher_start_engine() {
   qa_database_up "$QA_LAUNCHER_PROJECT" "$QA_RESULTS" "${QA_LAUNCHER_COMPOSE[@]}"
   local mode="${QA_DEPLOYMENT_MODE:-local_workspace}" storage=filesystem
   # In small factory jobs the signed Engine can fall back to text search without loading WASM embeddings.
+  # A journey must opt in explicitly; never inherit an ambient SUBKIT_ALLOW_MOCK.
+  local -a mock=()
+  if [[ ${1:-} == --allow-mock ]]; then
+    mock=(SUBKIT_ALLOW_MOCK=1)
+  fi
   local -a wasm=()
   if [[ ${QA_ENGINE_DISABLE_WASM_SIMD:-0} == 1 ]]; then
     wasm=(BUN_JSC_useWasmSIMD=0)
@@ -116,7 +121,7 @@ qa_launcher_start_engine() {
       NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" SUBKIT_DEPLOYMENT_MODE="$mode" SUBKIT_LOCAL_PORT="$port" \
       ${BUN_JSC_forceRAMSize:+BUN_JSC_forceRAMSize="$BUN_JSC_forceRAMSize"} \
       DATABASE_URL="$QA_DATABASE_URL" MASTER_KEY="$MASTER_KEY" \
-      SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" "${objects[@]}" "${wasm[@]}" "$binary"
+      SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" "${objects[@]}" "${wasm[@]}" "${mock[@]}" "$binary"
   ) <"$QA_RUNTIME/launcher.stdin" 9>&- > "$QA_RUNTIME/engine.raw" 2>&1 &
   QA_ENGINE_PID=$!
   printf '{"launch_secret":"%s"}\n' "$(cat "$QA_LOCAL_LAUNCH")" >&9
@@ -136,8 +141,12 @@ qa_launcher_start_engine() {
 qa_launcher_start_docker_engine() {
   export SUBKIT_IMAGE="$QA_PIN_ENGINE_IMAGE" QA_DOCKER_HOST_GATEWAY QA_BASE
   QA_DATABASE_MODE=compose
+  local -a mock=(env -u SUBKIT_ALLOW_MOCK)
+  if [[ ${1:-} == --allow-mock ]]; then
+    mock=(env SUBKIT_ALLOW_MOCK=1)
+  fi
   jq -n --arg image "$SUBKIT_IMAGE" '{engine:"pinned Engine image in the release Compose stack",image:$image,storage:"release Compose object store",deployment:"server (Docker)",database:"isolated release Compose Postgres"}' > "$QA_RESULTS/runtime.json"
-  "${QA_LAUNCHER_COMPOSE[@]}" up -d --wait --wait-timeout 240 engine
+  "${mock[@]}" "${QA_LAUNCHER_COMPOSE[@]}" up -d --wait --wait-timeout 240 engine
   QA_BASE="http://$("${QA_LAUNCHER_COMPOSE[@]}" port engine 3000)"
   QA_DOCKER_HOST_GATEWAY=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
   [[ $QA_BASE == http://127.0.0.1:* && $QA_DOCKER_HOST_GATEWAY =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]

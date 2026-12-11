@@ -1,11 +1,12 @@
 import type { components } from "@cli-core/engine-api/openapi";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { DataTableColumn } from "@ui/lib/table";
 import { useMemo } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
 import { useLiveQueryOptions } from "@/app/live-events";
-import { ListTable } from "@/components/cockpit/list-table";
-import { Button, type CockpitColumn, ContextHelp, Section } from "@/components/cockpit/patterns";
+import { Button, ContextHelp, Section } from "@/components/cockpit/patterns";
+import { RecordTable } from "@/components/cockpit/record-table";
 import { tableColumns } from "@/components/cockpit/table-columns";
 import { settingLabel } from "@/features/settings";
 import { reportFailure } from "@/lib/action-failure";
@@ -70,12 +71,11 @@ export function PreparedChanges({ canDecide }: { canDecide: boolean }) {
     onError: (failure) => reportFailure(t("prepared.decisionFailed"), failure),
   });
 
-  const columns = useMemo<CockpitColumn<PreparedChange>[]>(() => {
+  const columns = useMemo<DataTableColumn<PreparedChange>[]>(() => {
     const column = tableColumns<PreparedChange>({ t, dateTime });
     return [
       column.custom(
         "target",
-        (change) => change.name,
         t("prepared.column.setting"),
         (change) => (
           <span className="block truncate font-medium">
@@ -86,7 +86,6 @@ export function PreparedChanges({ canDecide }: { canDecide: boolean }) {
       ),
       column.custom(
         "prepared",
-        (change) => change.pending_since,
         t("prepared.column.prepared"),
         (change) =>
           t("prepared.meta", {
@@ -98,7 +97,6 @@ export function PreparedChanges({ canDecide }: { canDecide: boolean }) {
       ),
       column.custom(
         "bindings",
-        (change) => change.bindings.length,
         t("prepared.column.rebinds"),
         (change) => (
           <span className="block truncate" title={change.bindings.join(", ")}>
@@ -126,15 +124,10 @@ export function PreparedChanges({ canDecide }: { canDecide: boolean }) {
           </ContextHelp>
         }
       >
-        <ListTable<PreparedChange>
-          id="prepared-change"
+        <RecordTable
+          collectionId="prepared-change"
           columns={columns}
-          rows={items}
-          pending={false}
-          failed={false}
-          resource={t("prepared.title")}
-          onRetry={() => void query.refetch()}
-          empty=""
+          data={items}
           rowActions={
             canDecide
               ? (change, index) => (
@@ -161,6 +154,7 @@ export function PreparedChanges({ canDecide }: { canDecide: boolean }) {
                 )
               : undefined
           }
+          framed
         />
       </Section>
     </div>

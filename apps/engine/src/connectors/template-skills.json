@@ -891,5 +891,44 @@
       "The measurement id G-XXXX is not the property id"
     ],
     "doc_refs": ["https://developers.google.com/analytics/devguides/reporting/data/v1"]
+  },
+  "open-meteo-basics": {
+    "title": "Open-Meteo Forecast Basics",
+    "body": "Keyless public API. All requests are GET against https://api.open-meteo.com. The base URL itself answers 400, so never probe it; call /v1/forecast directly with latitude and longitude plus a comma-separated list of variables. Resolve a place name to coordinates first with the open-meteo-geocoding connector.",
+    "examples": [
+      "GET /v1/forecast?latitude=52.52&longitude=13.41&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto \u2014 daily forecast",
+      "GET /v1/forecast?latitude=52.52&longitude=13.41&hourly=temperature_2m,wind_speed_10m&forecast_days=2 \u2014 hourly forecast",
+      "GET /v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m \u2014 current conditions"
+    ],
+    "best_practices": [
+      "Skip discover_connector_endpoints: the template already documents /v1/forecast",
+      "Pass timezone=auto when you request daily variables, otherwise the API answers 400",
+      "Results are column-oriented: hourly.time and hourly.temperature_2m are parallel arrays",
+      "Set forecast_days (1-16) instead of date ranges for simple forecasts"
+    ],
+    "pitfalls": [
+      "A 400 with a reason field means a parameter or variable name is wrong, not that the API is down",
+      "Latitude and longitude are required; a city name is not accepted here",
+      "Free use is limited to non-commercial traffic and fair-use rate limits"
+    ],
+    "doc_refs": ["https://open-meteo.com/en/docs"]
+  },
+  "open-meteo-geocoding-basics": {
+    "title": "Open-Meteo Geocoding Basics",
+    "body": "Keyless public API. GET https://geocoding-api.open-meteo.com/v1/search?name=<place>&count=1 returns results[] with latitude, longitude, timezone, country and population. Use it to turn a city name into the coordinates the forecast connector needs.",
+    "examples": [
+      "GET /v1/search?name=Berlin&count=1 \u2014 best match for Berlin",
+      "GET /v1/search?name=Springfield&count=5&language=en \u2014 disambiguate with several candidates"
+    ],
+    "best_practices": [
+      "Request count=1 when the user named an unambiguous place",
+      "Take latitude, longitude and timezone from results[0] and pass them to /v1/forecast",
+      "Ask the user to pick when several results share the same name"
+    ],
+    "pitfalls": [
+      "An empty result has no results key at all, not an empty array",
+      "The base URL alone answers 400; always call /v1/search"
+    ],
+    "doc_refs": ["https://open-meteo.com/en/docs/geocoding-api"]
   }
 }

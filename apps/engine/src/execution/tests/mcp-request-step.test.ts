@@ -32,7 +32,10 @@ const { fakeClient, remote, resetRemote, run } = mcpRequestStepFixtures({
 });
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: () => fakeClient,
+  });
   ctx = await createEngineCtx("mcp-request-step");
   await closeDb();
   testEnv.DATABASE_URL = ctx.testDb.url;

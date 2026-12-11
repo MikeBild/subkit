@@ -94,10 +94,8 @@ describe("POST /v1/tool-approvals/decide", () => {
       if (result?.status !== "fulfilled") throw new Error("approval HTTP request failed");
       expect(result.value.status).toBe(400);
       const html = await result.value.text();
-      expect(html).toContain(locale === "de" ? "Frist abgelaufen" : "Deadline expired");
-      expect(html).not.toContain(
-        locale === "de" ? "Link abgelaufen oder nicht verfügbar" : "Link expired or unavailable",
-      );
+      expect(html).toContain('data-result-kind="expired"');
+      expect(html).toContain(approvalCopy(locale).result.expiredTitle);
       const row = await approvalRow(approval_id);
       expect(row?.granted_at).toBeNull();
       expect(row?.declined_at).toBeNull();
@@ -148,11 +146,9 @@ describe("POST /v1/tool-approvals/decide", () => {
         }).toString(),
       });
       expect(submitted.status).toBe(400);
-      const expected =
-        locale === "de" ? "Link abgelaufen oder nicht verfügbar" : "Link expired or unavailable";
       const html = await submitted.text();
-      expect(html).toContain(expected);
-      expect(html).not.toContain(locale === "de" ? "Frist abgelaufen" : "Deadline expired");
+      expect(html).toContain('data-result-kind="expired"');
+      expect(html).toContain(approvalCopy(locale).result.expiredTitle);
       const expiredGet = await fetch(approval_url, {
         headers: { "accept-language": locale },
         signal: AbortSignal.timeout(5_000),
@@ -166,10 +162,10 @@ describe("POST /v1/tool-approvals/decide", () => {
       const copy = approvalCopy(locale);
       const expiredHtml = await expiredGet.text();
       const unknownHtml = await unknownGet.text();
-      expect(expiredHtml).toContain(copy.deadTitle);
-      expect(expiredHtml).not.toContain(copy.unknownLinkTitle);
-      expect(unknownHtml).toContain(copy.unknownLinkTitle);
-      expect(unknownHtml).not.toContain(copy.deadTitle);
+      expect(expiredHtml).toContain(copy.result.expiredTitle);
+      expect(expiredHtml).not.toContain(copy.result.linkTitle);
+      expect(unknownHtml).toContain(copy.result.linkTitle);
+      expect(unknownHtml).not.toContain(copy.result.expiredTitle);
       const row = await approvalRow(approval_id);
       expect(row?.granted_at).toBeNull();
       expect(row?.declined_at).toBeNull();
@@ -241,7 +237,7 @@ describe("POST /v1/tool-approvals/decide", () => {
     const res = await decide(grant, "approve");
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain("Allowed once");
+    expect(html).toContain(">Allowed</h1>");
 
     const row = await approvalRow(approval_id);
     expect(row?.granted_at).not.toBeNull();
@@ -307,7 +303,9 @@ describe("POST /v1/tool-approvals/decide", () => {
 
     const res = await decide(grant, "approve", { csrf: "not-a-signed-token" });
     expect(res.status).toBe(400);
-    expect(await res.text()).toContain("verify");
+    const refused = await res.text();
+    expect(refused).toContain('data-result-kind="problem"');
+    expect(refused).toContain(approvalCopy("en").result.check);
 
     const row = await approvalRow(approval_id);
     expect(row?.granted_at).toBeNull();

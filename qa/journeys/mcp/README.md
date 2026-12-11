@@ -1,6 +1,6 @@
 # MCP journeys
 
-180 journeys, 100 automated. Generated from `qa/journeys/catalog.json`.
+181 journeys, 100 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -184,3 +184,4 @@
 | [operator-reaches-local-graphql-and-mcp-servers](operator-reaches-local-graphql-and-mcp-servers.md) | Connect a GraphQL API and an MCP server that run on the same computer, without sign-in, and use them. | automated |
 | [persona-cli-mcp-reader](persona-cli-mcp-reader.md) | Determine whether the terminal and MCP client refer to the same completed work | spec only |
 | [usage-reconcile-effective-cache-savings-across-mcp-http-cli](usage-reconcile-effective-cache-savings-across-mcp-http-cli.md) | Reconcile cached input savings in HTTP, MCP and CLI | spec only |
+| [chat-first-19-standalone-promote-outside-an-approval-asks](chat-first-19-standalone-promote-outside-an-approval-asks.md) | A promote_connector call outside a final run still asks for a confirmation | spec only |

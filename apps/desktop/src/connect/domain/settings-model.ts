@@ -14,6 +14,7 @@ export interface ServerRow {
 export interface SettingsModel {
   servers: ServerRow[];
   launchAtLogin: boolean;
+  liveActive: boolean;
   notifications: boolean;
   shareDiagnostics: boolean;
   quietHours: QuietHours;
@@ -38,6 +39,7 @@ export function settingsFor(state: ConnectState): SettingsModel {
         : { label: "profiles.signIn", command: "sign-in" },
     })),
     launchAtLogin: state.settings.launchAtLogin,
+    liveActive: state.liveActive === true,
     notifications: state.settings.notifications,
     shareDiagnostics: state.settings.shareDiagnostics,
     quietHours: state.settings.quietHours,

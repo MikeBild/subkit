@@ -3,6 +3,7 @@ import {
   ProtocolError,
   SdkError,
   SdkErrorCode,
+  SdkHttpError,
   UnauthorizedError,
 } from "@modelcontextprotocol/client";
 import { RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
@@ -461,12 +462,19 @@ export interface InvokeRemoteToolResult {
   structured_content?: unknown;
   bytes: number;
   failure: "not_connected" | "transport" | "timeout" | "remote_error" | "cancelled" | null;
+  http_status?: number;
   effect: SideEffect;
   task?: {
     task_id: string;
     status: "working" | "input_required" | "completed" | "cancelled" | "failed";
     poll_interval_ms?: number;
   };
+}
+
+export function mcpCallHttpStatus(err: unknown): number | undefined {
+  if (err instanceof SdkHttpError) return err.status;
+  const match = err instanceof Error ? /\(HTTP (\d{3})\)/.exec(err.message) : null;
+  return match ? Number(match[1]) : undefined;
 }
 
 function classifyCallFailure(
@@ -755,6 +763,7 @@ async function invokeRemoteToolWithContext(
   const started = Date.now();
   let outcome: "success" | "error" | "cancelled" = "success";
   let failure: InvokeRemoteToolResult["failure"] = null;
+  let httpStatus: number | undefined;
   let transportFailed = false;
   let unauthorized = false;
   let content: unknown;
@@ -784,6 +793,8 @@ async function invokeRemoteToolWithContext(
     pooled.last_heartbeat_at = Date.now();
   } catch (err) {
     failure = classifyCallFailure(err, args.signal);
+    httpStatus = mcpCallHttpStatus(err);
+    if (httpStatus === 429 && failure === "transport") failure = "remote_error";
     outcome = failure === "cancelled" ? "cancelled" : "error";
     transportFailed = failure === "transport";
     unauthorized = transportFailed && isUnauthorized(err);
@@ -840,6 +851,7 @@ async function invokeRemoteToolWithContext(
     ...(hasStructured ? { structured_content } : {}),
     bytes: rawBytes,
     failure,
+    ...(httpStatus !== undefined ? { http_status: httpStatus } : {}),
     effect: callEffect(pooled, preparedCall),
     ...(task ? { task } : {}),
   };

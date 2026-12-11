@@ -6,6 +6,7 @@ export function SearchInput({
   value,
   onChange,
   label,
+  placeholder,
   id,
   testId,
   className,
@@ -13,6 +14,7 @@ export function SearchInput({
   value: string;
   onChange(value: string): void;
   label: string;
+  placeholder?: string | undefined;
   id?: string | undefined;
   testId?: string | undefined;
   className?: string | undefined;
@@ -27,7 +29,7 @@ export function SearchInput({
         type="search"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        placeholder={label}
+        placeholder={placeholder ?? label}
         aria-label={label}
         data-testid={testId}
       />

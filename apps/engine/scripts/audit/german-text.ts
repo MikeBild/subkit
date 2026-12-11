@@ -5,6 +5,7 @@ export const GERMAN_TEXT_HOMES: readonly RegExp[] = [
   /^packages\/shared\/src\/i18n\//,
   /^packages\/shared\/src\/error-catalog\.ts$/,
   /^apps\/engine\/src\/http\/i18n\//,
+  /^apps\/engine\/src\/chat\/i18n\//,
   /^apps\/clipper\/src\/i18n\.ts$/,
   /^apps\/clipper\/store\/listing\.json$/,
   /^apps\/engine\/src\/http\/reference\/[^/]+\.de\.md$/,

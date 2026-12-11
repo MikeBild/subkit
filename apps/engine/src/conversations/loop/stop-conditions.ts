@@ -2,6 +2,37 @@ interface StepShapeWithToolName {
   toolResults: ReadonlyArray<{ toolName: string; output?: unknown }>;
 }
 
+interface StepShapeWithCalls extends StepShapeWithToolName {
+  toolCalls: ReadonlyArray<{ toolName: string }>;
+}
+
+export const DESTINATION_QUESTION_REFUSED = "destination_question_before_preview";
+
+export const RECOMMENDED_OPTION_APPLIED = "recommended_option_applied";
+
+const NOT_ASKED: ReadonlySet<unknown> = new Set([
+  DESTINATION_QUESTION_REFUSED,
+  RECOMMENDED_OPTION_APPLIED,
+]);
+
+export function refusedAsEarlyDestinationQuestion(output: unknown): boolean {
+  return (
+    output !== null &&
+    typeof output === "object" &&
+    NOT_ASKED.has((output as { error_code?: unknown }).error_code)
+  );
+}
+
+export function askedQuestionStopCondition(toolName: string) {
+  return ({ steps }: { steps: ReadonlyArray<StepShapeWithCalls> }): boolean => {
+    const last = steps.at(-1);
+    if (!last?.toolCalls.some((call) => call.toolName === toolName)) return false;
+    return !last.toolResults.some(
+      (result) => result.toolName === toolName && refusedAsEarlyDestinationQuestion(result.output),
+    );
+  };
+}
+
 interface StepShape {
   toolResults: ReadonlyArray<{ output?: unknown }>;
 }

@@ -1,5 +1,6 @@
 import type { components } from "@cli-core/engine-api/openapi";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { ChevronRight, Hand, RefreshCw, Workflow, Wrench } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { apiCall } from "@/api/call";
@@ -768,7 +769,24 @@ export function ConnectorWorkflows({
             line={t("connectorDetail.usage.workflowsFailed")}
             onRetry={() => void query.refetch()}
           />
-        ) : query.isPending ? null : rows.length > 0 ? (
+        ) : query.isPending ? (
+          <div
+            className="grid gap-2 sm:grid-cols-2"
+            aria-busy="true"
+            data-testid="connector-workflows-loading"
+          >
+            <span className="sr-only">{t("platform.inProgress")}</span>
+            {[0, 1].map((index) => (
+              <div key={index} className="flex min-w-0 items-start gap-3 rounded-lg border p-4">
+                <Skeleton className="size-8 shrink-0 rounded-md" />
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <Skeleton className="h-5 w-2/3" />
+                  <Skeleton className="h-4 w-1/2" />
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : rows.length > 0 ? (
           <div className="grid gap-2 sm:grid-cols-2">
             {rows.map((row, index) => (
               <WorkflowCard key={row.id} row={row} index={index} />

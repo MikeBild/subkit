@@ -288,7 +288,7 @@ test("a German start explains the held preparation in German", async () => {
   const before = remote.callCount();
   const result = await f.run("chat", "starte");
   expect(result?.assistant_text).toContain("Es wurde nichts geschrieben");
-  expect(result?.assistant_text).toContain("Ausführungsfreigabe");
+  expect(result?.assistant_text).toContain("Freigabe");
   expect(result?.assistant_text).not.toContain("Nothing was written");
   expect(remote.callCount()).toBe(before);
 });

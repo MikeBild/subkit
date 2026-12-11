@@ -9,6 +9,7 @@ import { workflowJsonDigest } from "../../workflows/canonical-json.ts";
 import { getWorkflow } from "../../workflows/service.ts";
 import { inspectAutomationReview, savedChangeReviewPath } from "../automation-review.ts";
 import { conversationExecutionSuppression } from "../execution-suppression.ts";
+import { FINAL_RUN_CARD_FOLLOWS, finalRunCardFollows } from "../final-run-draft.ts";
 import type { ConversationTool, ToolContext } from "./index.ts";
 import { resolveConversationPrincipal } from "./permission-gate.ts";
 import { resolvePublicBaseUrl } from "./usage-guidance.ts";
@@ -91,6 +92,20 @@ export const reviewWorkflowAutomationTool: ConversationTool = {
   permission: { action: "schedule:read", resourceType: "schedule" },
   async execute(ctx, raw) {
     const { workflow_id } = Input.parse(raw);
+    const workflow = await getWorkflow(ctx.tenant_id, workflow_id, ctx.db);
+    if (
+      workflow &&
+      (await finalRunCardFollows({
+        db: ctx.db,
+        tenant_id: ctx.tenant_id,
+        surface: ctx.surface,
+        principal: ctx.principal ?? (await resolveConversationPrincipal(ctx)),
+        draft: ctx.getDraft(),
+        workflow_id,
+        active: workflow.current_version_id !== null,
+      }))
+    )
+      return { ok: true, data: { ...FINAL_RUN_CARD_FOLLOWS, workflow_id } };
     const review = await buildAutomationReview(ctx, workflow_id);
     if (!review) return { ok: false, error_code: "workflow_not_found" };
     const saved = review.saved_change;
@@ -103,8 +118,7 @@ export const reviewWorkflowAutomationTool: ConversationTool = {
     const previewCheckpoint = draft.state?.checkpoints.workflow_previewed;
     const inputDigest = preview?.input === undefined ? null : workflowJsonDigest(preview.input);
     if (
-      saved?.environment === "dev" &&
-      saved.workflow_version_id &&
+      saved?.workflow_version_id &&
       persisted?.version_id === saved.workflow_version_id &&
       persistedCheckpoint?.ok === true &&
       persistedCheckpoint.mutation_seq === draft.state?.workflow_mutation_seq &&
@@ -131,7 +145,6 @@ export const reviewWorkflowAutomationTool: ConversationTool = {
             live_test: {
               workflow_id,
               workflow_version_id: saved.workflow_version_id,
-              environment: "dev",
               input: preview.input,
               input_digest: inputDigest,
               idempotency_key: `conversation-live-test:${ctx.conversation_id}:${saved.workflow_version_id}:${inputDigest}`,

@@ -1,4 +1,4 @@
-import { peopleHref, settingsHref } from "./links";
+import { peopleHref } from "./links";
 
 export const PAGE_ROUTES = [
   "/",
@@ -7,6 +7,7 @@ export const PAGE_ROUTES = [
   "/api-access",
   "/settings",
   "/settings/telegram",
+  "/vault",
 ] as const;
 
 export type PageRoute = (typeof PAGE_ROUTES)[number];
@@ -28,13 +29,12 @@ export const STANDALONE_ROUTES = [
 
 export type StandaloneRoute = (typeof STANDALONE_ROUTES)[number];
 
-export const REDIRECT_ROUTES = ["/access", "/vault"] as const;
+export const REDIRECT_ROUTES = ["/access"] as const;
 
 export type RedirectRoute = (typeof REDIRECT_ROUTES)[number];
 
-export function movedTarget(search: string, from: RedirectRoute = "/access"): string {
-  const target = from === "/vault" ? settingsHref(null, { area: "vault" }) : peopleHref("roles");
-  return redirectTarget(target, search);
+export function movedTarget(search: string, _from: RedirectRoute = "/access"): string {
+  return redirectTarget(peopleHref("roles"), search);
 }
 
 function redirectTarget(target: string, incomingSearch: string): string {
@@ -56,6 +56,8 @@ export const TASK_ROUTES = ["/tasks", "/tasks/$resourceId"] as const;
 export const NOTES_ROUTES = ["/notes", "/notes/$resourceId"] as const;
 
 export const RUN_ROUTE = "/runs/$runId";
+
+export const FINAL_RUN_ROUTE = "/final-run";
 
 const INSTALLATION_ROUTES = ["/incoming/files"] as const;
 
@@ -84,6 +86,7 @@ export const ALL_ROUTE_PATHS: readonly string[] = [
   ...TASK_ROUTES,
   ...NOTES_ROUTES,
   RUN_ROUTE,
+  FINAL_RUN_ROUTE,
   ...INSTALLATION_ROUTES,
   ...SKILL_CANDIDATE_ROUTES,
   ...DOCS_ROUTES,

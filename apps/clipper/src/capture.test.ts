@@ -60,6 +60,52 @@ test("capture keeps article content and excludes page navigation", async () => {
   }
 });
 
+test("images and embedded media become clean Markdown without raw tags", async () => {
+  const dom = new JSDOM(
+    '<!doctype html><html><head><title>Media</title></head><body><article><h1>Media</h1><p>A long paragraph of article text that carries the story of this page.</p><figure><picture><source srcset="https://cdn.example.test/a.webp"><img alt="\n" src="https://cdn.example.test/a.jpg"></picture><figcaption>Caption</figcaption></figure><p><img alt="  Two\n  lines " src="https://cdn.example.test/b.jpg"></p><video controls><source src="https://video.example.test/v.mp4" type="video/mp4"></video><p>Another paragraph of article text to keep.</p></article></body></html>',
+    { url: "https://example.test/media" },
+  );
+  const previous = new Map(
+    (
+      [
+        "window",
+        "document",
+        "location",
+        "Node",
+        "Element",
+        "HTMLElement",
+        "HTMLImageElement",
+        "DOMParser",
+        "NodeFilter",
+        "getComputedStyle",
+      ] as const
+    ).map((key) => [key, globalThis[key]]),
+  );
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    location: dom.window.location,
+    Node: dom.window.Node,
+    Element: dom.window.Element,
+    HTMLElement: dom.window.HTMLElement,
+    HTMLImageElement: dom.window.HTMLImageElement,
+    DOMParser: dom.window.DOMParser,
+    NodeFilter: dom.window.NodeFilter,
+    getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+  });
+  try {
+    const clip = await capture("article");
+    expect(clip.body).not.toMatch(/!\[\s+\]/);
+    expect(clip.body).toContain("![Two lines](https://cdn.example.test/b.jpg)");
+    expect(clip.body).not.toContain("<video");
+    expect(clip.body).not.toContain("<source");
+    expect(clip.body).toContain("(https://video.example.test/v.mp4)");
+  } finally {
+    for (const [key, value] of previous) Reflect.set(globalThis, key, value);
+    dom.window.close();
+  }
+});
+
 test("video sections compose without empty headings", () => {
   expect(composeCaptureBody({ description: "Video description" })).toBe(
     "## Description\n\nVideo description",

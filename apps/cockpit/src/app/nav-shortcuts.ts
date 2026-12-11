@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { runsInstalled } from "@/features/pwa";
 import { desktopStatusBridgeOf } from "./desktop-status-model";
 import { absolute } from "./links";
-import { navShortcutTarget } from "./nav-shortcuts-model";
+import { navShortcutTarget, paletteShortcut } from "./nav-shortcuts-model";
 
 export interface NavShortcutWindow {
   appWindow: boolean;
@@ -22,19 +22,35 @@ function readWindow(): NavShortcutWindow {
   return { appWindow: desktop || runsInstalled(), mac: /mac/i.test(platform) };
 }
 
-export function useNavShortcuts(paths: readonly string[]): NavShortcutWindow {
+function editing(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  if (target.closest('[role="dialog"], [role="menu"], [role="listbox"]')) return true;
+  return ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+}
+
+export function useNavShortcuts(
+  paths: readonly string[],
+  onPalette: () => void,
+): NavShortcutWindow {
   const router = useRouter();
   const shell = useMemo(readWindow, []);
-  const current = useRef(paths);
-  current.current = paths;
+  const current = useRef({ paths, onPalette });
+  current.current = { paths, onPalette };
   useEffect(() => {
-    if (!shell.appWindow) return;
     function onKeyDown(event: KeyboardEvent): void {
+      if (event.defaultPrevented || event.isComposing) return;
+      if (paletteShortcut(event, shell.mac)) {
+        event.preventDefault();
+        current.current.onPalette();
+        return;
+      }
       const target = navShortcutTarget({
         event,
         mac: shell.mac,
         appWindow: shell.appWindow,
-        paths: current.current,
+        editing: editing(event.target),
+        paths: current.current.paths,
       });
       if (!target) return;
       event.preventDefault();

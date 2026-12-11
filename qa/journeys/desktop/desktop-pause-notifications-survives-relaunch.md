@@ -5,7 +5,7 @@ Desktop journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Goal:** Pausing notifications for one hour holds across a relaunch  
 **Who:** Desktop user in a meeting  
 **Given:** Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.  
-**When:** Select Pause notifications for 1 hour, quit, relaunch and open the menu.  
+**When:** Select Pause for 1 hour, quit, relaunch and open the menu.  
 **Read back through:** Signed macOS Desktop via native Accessibility on hosted arm64  
 **Status:** automated · suite `desktop-nightly`
 

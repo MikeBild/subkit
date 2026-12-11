@@ -43,6 +43,7 @@ export const OWN_KEY_PROVIDER_COPY: Readonly<
 
 export type AiAccessRefusal =
   | "keyRejected"
+  | "quotaExhausted"
   | "unreachable"
   | "modelUnavailable"
   | "providerUnavailable"
@@ -50,6 +51,7 @@ export type AiAccessRefusal =
 
 const REFUSAL_OF_CODE: Readonly<Record<string, AiAccessRefusal>> = {
   llm_key_rejected: "keyRejected",
+  llm_provider_quota_exhausted: "quotaExhausted",
   llm_provider_unreachable: "unreachable",
   llm_model_unavailable: "modelUnavailable",
   llm_provider_unavailable: "providerUnavailable",
@@ -62,6 +64,7 @@ export function aiAccessRefusal(code: string | null): AiAccessRefusal | null {
 
 export const AI_ACCESS_REFUSAL_KEY: Readonly<Record<AiAccessRefusal, TranslationKey>> = {
   keyRejected: "aiAccess.keyRejected",
+  quotaExhausted: "aiAccess.quotaExhausted",
   unreachable: "aiAccess.unreachable",
   modelUnavailable: "aiAccess.modelUnavailable",
   providerUnavailable: "aiAccess.providerUnavailable",

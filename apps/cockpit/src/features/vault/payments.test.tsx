@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { UiProvider } from "@ui/lib/ui-context";
 import { render } from "@/features/settings/model/settings-fixtures";
 import { translate } from "@/lib/i18n";
-import { groupByKind, type VaultItem } from "./model/vault";
-import { VaultList } from "./page";
+import type { VaultItem } from "./model/vault";
+import { vaultEntries } from "./model/view";
+import { VaultCollection } from "./page";
 import { CvvInput, PaymentFacts } from "./payments";
 import { ValueFields } from "./value-fields";
 
@@ -117,8 +119,18 @@ describe("entry forms", () => {
       rotated_at: null,
       last_used_at: null,
     };
-    const html = render(<VaultList groups={groupByKind([card])} onOpen={() => {}} />, "en");
-    expect(html).toContain("Visa •••• 4242 · expires 12/28");
-    expect(html).toContain('data-testid="vault-group-card"');
+    const html = render(
+      <UiProvider lang="en">
+        <VaultCollection
+          entries={vaultEntries([card], [], (entry) => ({ name: entry.name, description: "" }))}
+          permissions={[]}
+          onOpen={() => {}}
+        />
+      </UiProvider>,
+      "en",
+    );
+    expect(html).toContain("Credit card · •••• •••• •••• 4242");
+    expect(html).toContain('data-kind="card"');
+    expect(html).not.toContain("4242 4242");
   });
 });

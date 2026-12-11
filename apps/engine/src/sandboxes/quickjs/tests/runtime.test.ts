@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { withContext } from "../../../logging/context.ts";
-import { runJs } from "../runtime.ts";
+import { classifySandboxFailure, runJs } from "../runtime.ts";
 import {
   SandboxInterruptError,
   SandboxMemoryError,
   SandboxRuntimeError,
+  SandboxStdlibInitError,
   SandboxTimeoutError,
 } from "../types.ts";
 import { assertBoundedWorkerValue } from "../worker-protocol.ts";
@@ -93,6 +94,16 @@ describe("quickjs runtime", () => {
     ).rejects.toBeInstanceOf(SandboxTimeoutError);
     const healthy = await runJs({ code: "return 'healthy';", input: null, clock: null });
     expect(healthy.output).toBe("healthy");
+  });
+
+  test("reports a timeout when stdlib initialization is interrupted by the wall limit", () => {
+    const error = classifySandboxFailure(
+      new SandboxStdlibInitError("sk-stdlib init failed: interrupted"),
+      true,
+      true,
+      { ticks: 1, duration_ms: 77, peak_memory_bytes: null },
+    );
+    expect(error).toBeInstanceOf(SandboxTimeoutError);
   });
 
   test("rotates tenants while jobs are waiting", async () => {

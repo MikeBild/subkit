@@ -306,9 +306,9 @@ test('remoteAddress takes the first external IPv4 and never a loopback one', () 
 // J6's build run on v13.3.0 is a truthful failure: discovery refuses the local address
 // (private_ip_blocked) even though connectors.local_servers is allow (finding candidate in report.md).
 const discovered = (required, marker = 'm') => ({ status: 200, source: 'fresh', hits: 1, marker,
-  base_url: 'http://localhost:4300/qa/' + marker,
+  base_url: 'http://' + discovery.FIXTURE_HOST + ':4300/qa/' + marker,
   requests: [{ method: 'GET', path: '/qa/' + marker + '/openapi.json' }],
-  result: { strategy: 'openapi-direct', spec_version: 'openapi-3', source_url: 'http://localhost:4300/qa/' + marker + '/openapi.json',
+  result: { strategy: 'openapi-direct', spec_version: 'openapi-3', source_url: 'http://' + discovery.FIXTURE_HOST + ':4300/qa/' + marker + '/openapi.json',
     title: 'QA local inventory ' + marker, endpoints: [{ method: 'GET', path: '/items', operation_id: 'listItems' }],
     auth_schemes: [{ name: 'QaKey', type: 'apiKey', location: 'header', required }] }, asks_for_key: required });
 const discoveryWorked = o => edit(o, c => {
@@ -320,9 +320,28 @@ const discoveryWorked = o => edit(o, c => {
 
 test('J6 recorded run fails on the refused local address, flipped too', () => {
   const o = recorded(discovery.ID);
-  assert.equal(discovery.refusedLocal(o.default_optional), true);
+  assert.equal(discovery.refusedTarget(o.default_optional), true);
   assert.equal(discovery.decide(o), 'failed');
   assert.equal(discovery.decide(o, 'asks_anyway'), 'failed');
+});
+
+test('J6 serves its fixture on an address the strict egress guard permits', () => {
+  assert.match(discovery.FIXTURE_HOST, /^203\.0\.113\.\d{1,3}$/);
+  const o = discoveryWorked(recorded(discovery.ID));
+  assert.equal(discovery.decide(o), 'passed');
+  const moved = edit(o, c => {
+    c.default_optional.base_url = 'http://localhost:4300/qa/default';
+    c.default_optional.result.source_url = 'http://localhost:4300/qa/default/openapi.json';
+  });
+  assert.equal(discovery.decide(moved), 'failed', 'document read from a host other than the fixture');
+  for (const reason of ['private_ip_blocked', 'private_ip_resolved', 'dns_resolution_failed']) {
+    const refused = edit(o, c => {
+      c.required = { status: 503, code: 'discovery_unavailable', hits: 0, requests: [],
+        message: `discovery failed — openapi-direct:fetch_failed: ${reason}: ${discovery.FIXTURE_HOST}` };
+    });
+    assert.equal(discovery.refusedTarget(refused.required), true);
+    assert.equal(discovery.decide(refused), 'failed', reason);
+  }
 });
 
 test('J6 passes when discovery reads the local document and keeps the optional scheme optional, and the flip then fails', () => {
@@ -363,15 +382,20 @@ const mcpSession = () => ['initialize', 'notifications/initialized', 'tools/list
 const oauthWorked = o => edit(o, c => {
   for (const leg of [c.none, c.bearer, c.header, c.wrong_key]) { leg.decisions[0].method = 'GET'; leg.probe_decisions = leg.decisions; }
   Object.assign(c.none, { auth_type_omitted: true, read_status: 200, stored_id: c.none.connector_id });
-  const sessions = [...mcpSession(), ...mcpSession()];
+  // Synthetic success uses the current SDK evidence contract; the historical receipt stays raw.
+  const session = () => [{ method: 'POST', path: '/mcp', rpc: 'server/discover', accepted: true },
+    ...mcpSession().slice(0, 2), { method: 'GET', path: '/mcp', accepted: true }, mcpSession()[2]];
+  const sessions = [...session(), ...session()];
+  const origin = 'http://localhost:41001';
   const metadata = { method: 'GET', path: '/.well-known/oauth-protected-resource' };
   Object.assign(c.oauth, { authorize_status: 200, authorize_code: null, authorize_message: null, redirect_uri_local: true, token_requests: 1,
     callback_status: 200, inspect_status: 200, token_status: 200, token_grants: ['authorization_code'],
     probe: { status: 200, body: { ok: true } }, inspect_tools: ['qa_local_echo'],
     as_count: 4, as_requests: [{ method: 'GET', path: '/.well-known/oauth-authorization-server' }, { method: 'POST', path: '/register' },
       { method: 'GET', path: '/authorize', query: true }, { method: 'POST', path: '/token' }],
-    authorize_end: 1, probe_start: 1, inspect_start: 4, mcp_decisions: [metadata, ...sessions],
-    mcp_requests: [{ ...metadata }, ...sessions.map(({ method, path, rpc }) => ({ method, path, rpc }))],
+    connector: { id: c.oauth.connector_id, environment: 'dev', base_url: origin + '/mcp' }, receiver_origin: origin,
+    authorize_end: 1, probe_start: 1, inspect_start: 6, mcp_decisions: [metadata, ...sessions],
+    mcp_requests: [{ ...metadata, origin }, ...sessions.map(({ method, path, rpc }) => ({ method, path, rpc, origin }))],
   });
 });
 

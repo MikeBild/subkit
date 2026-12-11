@@ -1,0 +1,24 @@
+{
+  "note": "Serious axe findings in the current Cockpit. A journey reports them in its step evidence and fails only on findings that are not listed here. An entry matches on its rule plus the axe target or, when the selector changes with the page, a snippet of the element HTML. Remove an entry once the finding is fixed.",
+  "findings": [
+    {
+      "id": "A11Y-01",
+      "rule": "label-content-name-mismatch",
+      "target": ".h-12",
+      "where": "Sidebar workspace link (cockpit-home-link): aria-label is only the workspace name, the visible text also says “SubKit”"
+    },
+    {
+      "id": "A11Y-02",
+      "rule": "color-contrast",
+      "target": "span[data-testid=\"chat-visibility\"] > .truncate",
+      "where": "Chat header visibility badge “Privat”",
+      "html": "truncate\">Privat</span>"
+    },
+    {
+      "id": "A11Y-03",
+      "rule": "color-contrast",
+      "target": "div[data-title=\"\"]",
+      "where": "Toast text, for example “feedback.queued”"
+    }
+  ]
+}

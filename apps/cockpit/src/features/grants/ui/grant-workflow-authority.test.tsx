@@ -161,12 +161,11 @@ isolated(
     const snapshot = await openedDialog({
       activation: { expected_current_version_id: null },
       onAdjust: () => {},
-      onSingleRun: () => {},
     });
     const present = (id: string) => snapshot.includes(`data-testid="${id}"`);
     expect(present("authority-decision-blocked")).toBe(true);
     expect(present("authority-adjust")).toBe(true);
-    expect(present("authority-single-run")).toBe(true);
+    expect(present("authority-single-run")).toBe(false);
     expect(present("authority-activate-only")).toBe(true);
     expect(present("authority-grant-confirm")).toBe(false);
     expect(present("authority-limit")).toBe(false);
@@ -175,7 +174,7 @@ isolated(
   },
 );
 
-isolated("without a single-run path the adjust link stays", async () => {
+isolated("the adjust link stays and no single run is offered", async () => {
   const snapshot = await openedDialog({});
   expect(snapshot).toContain('data-testid="authority-adjust"');
   expect(snapshot).not.toContain('data-testid="authority-grant-confirm"');

@@ -35,6 +35,7 @@
   "llm": {
     "connection_policy": {},
     "gateway_headers": {},
+    "chunk_timeout_ms": {},
     "cost_center": "",
     "provider": null,
     "allow_mock": false,

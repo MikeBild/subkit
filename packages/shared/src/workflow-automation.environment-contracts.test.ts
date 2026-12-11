@@ -338,7 +338,7 @@ describe("workflow automation boundary contracts", () => {
           ],
         }),
       ),
-    ).toEqual({ environment: "prod", reason: "existing_approval" });
+    ).toEqual({ environment: "prod", reason: "previous_approval" });
     expect(
       automationEnvironmentDecision(
         input({

@@ -17,7 +17,6 @@ import { logger } from "../../../logging/index.ts";
 import {
   buildMcpOAuthRedirectUri,
   getMcpConnector,
-  MCP_CREDENTIAL_ENVIRONMENT,
   makeMcpOAuthProvider,
   mcpLocalScope,
   redactUpstreamDetail,
@@ -91,7 +90,7 @@ export async function startMcpAuthorization(p: {
       db,
       tenant_id,
       connector_id: id,
-      environment: MCP_CREDENTIAL_ENVIRONMENT,
+      environment: connector.environment,
       redirect_uri,
       state,
       auth,

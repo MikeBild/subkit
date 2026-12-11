@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Badge } from "@ui/atoms/badge";
 import { Button } from "@ui/atoms/button";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { Textarea } from "@ui/atoms/textarea";
 import { cn } from "@ui/lib/utils";
 import type { ReactNode } from "react";
@@ -19,6 +20,8 @@ import {
   ActionMenu,
   type ActionMenuItem,
   DataState,
+  measureClass,
+  SectionSubheading,
   StatusBadge,
 } from "@/components/cockpit/patterns";
 import { diagnosisCauseKey } from "@/features/grants/model";
@@ -28,6 +31,7 @@ import {
   ChangeSummary,
   candidateReviewOperations,
   DiffCard,
+  DiffCardSkeleton,
   stepReviewChanges,
   testCandidateChange,
   useChangeReview,
@@ -236,7 +240,7 @@ function DetailList({ items }: { items: string[] }) {
   return (
     <ul className="grid list-disc gap-1 pl-5 text-sm">
       {items.map((entry, index) => (
-        <li key={`${entry}-${index}`} className="max-w-prose break-words">
+        <li key={`${entry}-${index}`} className={cn(measureClass("prose"), "break-words")}>
           {hideTechnicalIdentifiers(entry, t("tool.referenceHiddenInline"))}
         </li>
       ))}
@@ -282,7 +286,7 @@ function DecisionDetailPanel({
       return (
         <div className="mt-3 grid gap-4 border-t pt-3" data-testid={`${testId}-detail`}>
           <DetailBlock heading={t("decisions.detail.reasoning")}>
-            <p className="max-w-prose text-sm" data-testid={`${testId}-reasoning`}>
+            <p className={cn(measureClass("prose"), "text-sm")} data-testid={`${testId}-reasoning`}>
               {cause && evidence.gateStepId
                 ? t("decisions.gate.refused", { step: evidence.gateStepId, reason: cause })
                 : t(fixKey)}
@@ -299,10 +303,10 @@ function DecisionDetailPanel({
       <div className="mt-3 grid gap-4 border-t pt-3" data-testid={`${testId}-detail`}>
         {changeKey && (
           <DetailBlock heading={t("decisions.detail.reasoning")}>
-            <p className="max-w-prose text-sm">{t(changeKey)}</p>
+            <p className={cn(measureClass("prose"), "text-sm")}>{t(changeKey)}</p>
             {evidence.reasoning && (
               <DetailText
-                className="max-w-prose text-sm text-muted-foreground break-words"
+                className={cn(measureClass("prose"), "text-sm text-muted-foreground break-words")}
                 data-testid={`${testId}-reasoning`}
               >
                 {evidence.reasoning}
@@ -313,7 +317,7 @@ function DecisionDetailPanel({
         {!changeKey && evidence.reasoning && (
           <DetailBlock heading={t("decisions.detail.reasoning")}>
             <DetailText
-              className="max-w-prose text-sm text-muted-foreground break-words"
+              className={cn(measureClass("prose"), "text-sm text-muted-foreground break-words")}
               data-testid={`${testId}-reasoning`}
             >
               {evidence.reasoning}
@@ -349,7 +353,9 @@ function DecisionDetailPanel({
     return (
       <div className="mt-3 grid gap-4 border-t pt-3" data-testid={`${testId}-detail`}>
         <DetailBlock heading={t("decisions.detail.skillBody")} testId={`${testId}-body`}>
-          <DetailText className="max-w-prose text-sm wrap-anywhere whitespace-pre-wrap">
+          <DetailText
+            className={cn(measureClass("prose"), "text-sm wrap-anywhere whitespace-pre-wrap")}
+          >
             {detail.body}
           </DetailText>
         </DetailBlock>
@@ -390,6 +396,33 @@ function DecisionDetailPanel({
   }
 }
 
+const EVIDENCE_LIST = "grid gap-1 text-sm";
+const EVIDENCE_ITEM = "flex flex-wrap items-baseline gap-2";
+const CARD_FRAME = "@container flex flex-col";
+const CARD_BOX = "min-h-[162px] gap-1.5 rounded-2xl border border-l-2 p-3";
+const CARD_META = "flex min-w-0 flex-col gap-2 @sm:flex-row @sm:items-start @sm:justify-between";
+const CARD_FOOTER = "mt-auto flex flex-wrap items-center justify-between gap-2";
+
+export function DecisionCardSkeleton({ testId }: { testId?: string }) {
+  return (
+    <div aria-hidden className={cn(CARD_FRAME, CARD_BOX, "border-l-border")} data-testid={testId}>
+      <div className={CARD_META}>
+        <Skeleton className="h-5 w-20 rounded-full" />
+        <Skeleton className="h-4 w-28" />
+      </div>
+      <Skeleton className="h-5 w-2/3" />
+      <Skeleton className="h-5 w-1/2" />
+      <div className={CARD_FOOTER}>
+        <span />
+        <span className="flex items-center gap-2">
+          <Skeleton className="h-10 w-10 rounded-control" />
+          <Skeleton className="h-10 w-24 rounded-control" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function SkillEvidenceList({
   id,
   testId,
@@ -408,7 +441,17 @@ function SkillEvidenceList({
   return (
     <DetailBlock heading={t("decisions.detail.evidence")} testId={`${testId}-evidence`}>
       {evidence.isPending ? (
-        <p className="text-sm text-muted-foreground">{t("decisions.detail.evidenceLoading")}</p>
+        <div role="status" aria-busy="true" data-testid={`${testId}-evidence-loading`}>
+          <span className="sr-only">{t("platform.inProgress")}</span>
+          <ul aria-hidden className={EVIDENCE_LIST}>
+            {["w-1/2", "w-2/5"].map((width, index) => (
+              <li key={index} className={EVIDENCE_ITEM}>
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className={cn("h-5", width)} />
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : evidence.error ? (
         <DataState
           state="error"
@@ -420,11 +463,11 @@ function SkillEvidenceList({
       ) : (evidence.data?.items.length ?? 0) === 0 ? (
         <p className="text-sm text-muted-foreground">{t("decisions.detail.evidenceEmpty")}</p>
       ) : (
-        <ul className="grid gap-1 text-sm">
+        <ul className={EVIDENCE_LIST}>
           {(evidence.data?.items ?? []).map((entry, index) => (
-            <li key={entry.id} className="flex flex-wrap items-baseline gap-2">
+            <li key={entry.id} className={EVIDENCE_ITEM}>
               <span className="text-muted-foreground text-xs">{dateTime(entry.captured_at)}</span>
-              <span className="min-w-0 max-w-prose break-words">
+              <span className={cn(measureClass("prose"), "min-w-0 break-words")}>
                 {hideTechnicalIdentifiers(entry.summary, t("tool.referenceHiddenInline"))}
               </span>
               {entry.execution_id && canReadRuns && (
@@ -650,8 +693,8 @@ export function DecisionCard({
   return (
     <article
       className={cn(
-        "@container flex flex-col",
-        inSheet ? "gap-3" : "min-h-[162px] gap-1.5 rounded-2xl border border-l-2 p-3",
+        CARD_FRAME,
+        inSheet ? "gap-3" : CARD_BOX,
         !inSheet && (priority === "urgent" ? "border-l-warning" : "border-l-border"),
       )}
       data-testid={testId}
@@ -661,10 +704,7 @@ export function DecisionCard({
       data-sk-decision-kind={item.kind}
       data-sk-decision-priority={priority}
     >
-      <div
-        className="flex min-w-0 flex-col gap-2 @sm:flex-row @sm:items-start @sm:justify-between"
-        data-sk-slot="decision-meta"
-      >
+      <div className={CARD_META} data-sk-slot="decision-meta">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Badge variant="outline" data-testid={`${testId}-kind`}>
             {t(KIND_LABEL[item.kind])}
@@ -681,7 +721,12 @@ export function DecisionCard({
             />
           )}
         </div>
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-xs text-muted-foreground @sm:justify-end">
+        <div
+          className={cn(
+            measureClass("fill"),
+            "flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground @sm:justify-end",
+          )}
+        >
           <span data-sk-slot="decision-source">{t(ORIGIN_LABEL[item.origin])}</span>
           <span data-testid={`${testId}-age`}>
             {age === 0
@@ -701,14 +746,14 @@ export function DecisionCard({
         </div>
       </div>
 
-      <h3
+      <SectionSubheading
         className="line-clamp-2 text-sm font-medium"
         title={heading}
         data-testid={`${testId}-title`}
         data-sk-slot="decision-title"
       >
         {hideTechnicalIdentifiers(heading, t("tool.referenceHiddenInline"))}
-      </h3>
+      </SectionSubheading>
 
       <p className="truncate text-sm text-muted-foreground" data-sk-slot="decision-effect">
         {t(KIND_EFFECT[item.kind])}
@@ -728,7 +773,7 @@ export function DecisionCard({
         <ChangeSummary facts={facts} step={step} cause={cause} testId={`${testId}-change`} />
       ) : null}
 
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+      <div className={CARD_FOOTER}>
         <span data-sk-slot="decision-details">
           {hasDetail && !compact ? (
             <Button
@@ -791,7 +836,10 @@ export function DecisionCard({
         <div className="border-t pt-3">
           {item.summary && item.summary !== item.title && (
             <p
-              className="mt-1 max-w-prose text-sm text-muted-foreground break-words"
+              className={cn(
+                measureClass("prose"),
+                "mt-1 text-sm text-muted-foreground break-words",
+              )}
               data-testid={`${testId}-summary`}
             >
               {hideTechnicalIdentifiers(item.summary, t("tool.referenceHiddenInline"))}
@@ -815,9 +863,12 @@ export function DecisionCard({
           {showDiff && (
             <div className="mt-3">
               {preview.isPending ? (
-                <p className="text-sm text-muted-foreground" data-testid={`${testId}-diff-loading`}>
-                  {t("decisions.diffLoading")}
-                </p>
+                <DiffCardSkeleton
+                  embedded
+                  changeShownAbove={inSheet && facts.length > 0}
+                  label={t("platform.inProgress")}
+                  testId={`${testId}-diff-loading`}
+                />
               ) : preview.error || !preview.data ? (
                 <DataState
                   state="error"

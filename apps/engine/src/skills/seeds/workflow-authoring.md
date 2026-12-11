@@ -1,7 +1,7 @@
 ---
 slug: workflow-authoring
 scope: global
-title: Authoring Workflows In A Conversation
+title: Authoring workflows in a conversation
 description: The canonical recipe for turning a user intent into a committed workflow draft: caller contract, grounding, author_workflow vs edit_workflow_patch, build vs run, failure caps and the repair signal.
 activates_when: [{"kind":"tool","tool":"author_workflow"},{"kind":"tool","tool":"edit_workflow_patch"},{"kind":"tool","tool":"approve_discovery_artifact"},{"kind":"tool","tool":"preview_attachment"},{"kind":"tool","tool":"inspect_workflow"},{"kind":"tool","tool":"list_schedules"},{"kind":"tool","tool":"review_workflow_automation"},{"kind":"tool","tool":"run_workflow"},{"kind":"tool","tool":"dry_run_workflow"},{"kind":"tool","tool":"save_workflow_draft"},{"kind":"intent_keyword","word":"create workflow"},{"kind":"intent_keyword","word":"build workflow"},{"kind":"intent_keyword","word":"new workflow"},{"kind":"intent_keyword","word":"workflow erstellen"},{"kind":"intent_keyword","word":"workflow bauen"},{"kind":"intent_keyword","word":"workflow anlegen"},{"kind":"intent_keyword","word":"neuen workflow"},{"kind":"intent_keyword","word":"automatisch"},{"kind":"intent_keyword","word":"automatic"},{"kind":"intent_keyword","word":"recurring"}]
 side_effects: read
@@ -9,10 +9,10 @@ idempotency: none
 maturity: stable
 tags: [authoring, workflow]
 audience: [authoring]
-version: 45
+version: 48
 ---
 
-# Authoring Workflows In A Conversation
+# Authoring workflows in a conversation
 
 This skill describes the happy path for building a workflow when the user is
 talking to you in a conversation. The process is design-once / emit-once:
@@ -55,25 +55,19 @@ All five fields support `${caller.<field>}` placeholders. Never use `${$caller.p
 
 ## The canonical flow
 
-**Proof-before-proposal contract.** Before calling `author_workflow` or
-`edit_workflow_patch`, you MUST have a successful
-`probe_connector` (or `call_connector`) result for EVERY connector the
-workflow will use. A probe verifies that the credential resolves and the
-base URL responds; a `call_connector` call on a primary endpoint records
-the real response shape. Skipping this step is the largest single source
-of authoring-time errors — the pipeline generates against guesses, and
-the session-level failure rate for un-probed connectors is 364 dry-run
-retries in the worst recorded session.
+**Proof-before-proposal contract.** Ground every connector with a successful
+read-only `probe_connector` or `call_connector` when it has a safe read. Never
+use POST, PUT, PATCH or DELETE as discovery. For a write-only connector, use
+its documented request contract and the held preview with declared destination
+input. Skipping available read evidence makes the pipeline generate guesses.
 
-1. **Ground** — `get_engine_status`, then `list_connectors` to see what's
-   already wired. For EVERY connector the workflow will call:
-   (a) `probe_connector` to verify credentials and base URL respond — a
-   successful probe records the real response shape as shape evidence;
-   (b) `call_connector` on the primary endpoint(s) when the probe alone
-   does not cover the response shape you need (e.g. pagination, a
-   collection endpoint, a nested resource); and
-   (c) `search_docs` / `search_knowledge` when the endpoint surface is
-   unclear. Only proceed to step 2 once EVERY connector has a green probe.
+1. **Ground** — Reuse known IDs/slugs; look up identity only when missing or
+   ambiguous. For each connector with a safe read, make one focused initial
+   `probe_connector` against the documented endpoint relevant to the planned
+   step. Add another focused read, `call_connector`, or docs lookup only for a
+   concrete missing identity, field, pagination, or response shape. For a
+   write-only connector, use its documented request contract and never write
+   to manufacture evidence.
 2. **`author_workflow`** (ONE call) — pass the user's goal VERBATIM plus the
    connector ids/slugs (and an `input_example` when the user supplied one).
    Pass an explicitly requested workflow `name` and `slug` in those tool fields.
@@ -85,6 +79,10 @@ retries in the worst recorded session.
    schema, trigger), evaluates it against recorded evidence with bounded
    auto-repair, and stashes it as the draft. Read the returned
    `recorded_eval` — findings carry verified `repair.expression` proposals.
+   When rendering a documented measurement, keep its documented unit next to
+   the value. Do not emit a bare number, infer another unit or convert it
+   unless the goal explicitly requests that conversion; preserve the unit's
+   association with its field in every rendered row.
 3. **`dry_run_workflow`** — previews the draft. Dry-runs HOLD WRITES: read
    steps execute live; write steps (sends, posts, publishes) are fully
    resolved — URL, headers, the materialized body — but NOT dispatched;
@@ -124,9 +122,10 @@ publish steps use real upstream data to produce held request artifacts for
 the judge. A full-live preview requires explicit confirmation to record a
 write's actual response. Use destinations supplied by the user (recipient,
 channel or webhook URL), never fabricate placeholders like `test@example.com`.
-Before drafting, ask for missing source and
-destination on one card. If an answer gives an example destination, name
-that value and ask for the real one. Keep every other supplied input.
+For a missing destination, declare an optional input without a default (for
+example `${input.recipient}`), run the held preview, then ask on that result.
+Never ask before preview or invent a value. If an answer is an example, name it
+and ask for the real one.
 
 ## Build vs run — do not confuse them
 
@@ -186,20 +185,19 @@ shape that fails at runtime. Follow the order:
    protocol skill(s) (`http-connectors`, `postgres-connectors`,
    `s3-connectors`, `graphql-connectors`) and any domain skill the tenant
    has seeded.
-2. **`list_connectors`.** Note `id`, `slug`, `base_url`, stored credentials.
-3. **`probe_connector` (MANDATORY — do not skip).** Verify credential
-   resolves and base URL responds. A green probe records the response
-   shape as evidence that grounds generation. Call this for EVERY
-   connector the workflow will use. Skipping the probe is the primary
-   cause of authoring-time failures — the pipeline generates against
-   guesses instead of real shapes.
-4. **`call_connector` (probe supplement).** Call the primary endpoint(s)
-   and capture the real response shape when the probe alone does not
-   cover the endpoint you need (collection endpoints, nested resources,
-   paginated lists). Prefer `call_connector` over guessing response shape
-   from documentation.
-5. **`search_docs` and `search_knowledge`.** Look up endpoints, auth,
-   pagination, response structure. Do not guess paths from the URL.
+2. **`list_connectors`.** List when the available identities are unknown.
+   Reuse a known connector. Request its details only for missing configuration
+   such as the base URL or the exact environment-specific placeholder.
+3. **Read-only `probe_connector` (MANDATORY when available).** Make one
+   focused safe read relevant to the planned step. Add another probe or detail
+   lookup only for a concrete missing identity, field, pagination, or response
+   shape — never browse endpoint depths just to collect more evidence. For
+   write-only connectors, use docs; never probe a write.
+4. **Read-only `call_connector` (probe supplement).** Capture a needed read
+   shape. For a write-only operation, preserve documented method, URL and body;
+   the held preview is the first resolved request artifact.
+5. **`search_docs` and `search_knowledge`.** Look up missing endpoint, auth,
+   pagination or response details. Do not guess paths from the URL.
    For a POST search/report API, use one request step with
    `pagination.parameter_location: "body"`, the vendor's offset/limit names,
    `items_path`, and a bounded `max_pages`; do not unroll guessed page counts
@@ -209,7 +207,7 @@ shape that fails at runtime. Follow the order:
    grounds generation in the recorded shapes; without them it generates
    against guesses.
 
-When in doubt, load more skills rather than fewer.
+Load a topic only when its guidance is needed.
 
 ## Five consecutive failures → ask the user
 
@@ -260,12 +258,14 @@ Technical diagnosis belongs in tool calls, not in the conversation narrative. Do
 
 Own the preparation: inspect, check, repair and save within the actual permission mode. Never ask the user to invoke a tool or interpret code. “Do not run live” still allows the permitted hold-writes preview; an explicit prohibition of previews does not. Preserve existing schedules and destinations unless the user requests a change. Resolve genuinely missing business input through `ask_user_choice`, `ask_user_text` or `ask_user_form`: one short question, clear effects, and a grounded recommendation. Use the canonical confirmation tool for required authority. Report the verified result in 1–3 sentences; no field tables, code or tool names unless requested.
 
-Absence of a report-delivery boundary is missing evidence, NOT proof of malformed email. First check whether the exact-version held preview reached the email step. If an upstream request was held or failed, diagnose that upstream result; rewriting MIME cannot fix missing input. When the email step was held, its `report_delivery_inspection` names the rule the message broke (`not_utf8`, `header_control_byte`, `extra_recipients`, …); start there. The built-in `sk.buildMimeMessage` produces what the review accepts: one sender and one recipient, each `addr` or `Name <addr>`, a Unicode subject, and a UTF-8 text/plain or text/html body, or both as `multipart/alternative`. Do not replace it merely because it is a helper. Hand-built MIME must be encoded with `sk.base64UrlEncodeUtf8`, never `sk.base64UrlEncode`, which keeps one byte per character. Cc, Bcc, Reply-To, custom headers and attachments stay outside the review. Sender and recipient are checked on the materialized message, not inferred from transform source code. Inspect the actual step shape before applying a patch; never guess a `config` wrapper. A successful run with held prerequisites does not verify skipped downstream steps.
+For a reachable send, omit `report_delivery`. Use the authenticated profile’s runtime address as the MIME `From`; the held preview observes it. Declare literal mailboxes only when preparation cannot reach the send. Check held or failed prerequisites before repairing MIME. When the email step was held, its `report_delivery_inspection` names the rule the message broke (`not_utf8`, `header_control_byte`, `extra_recipients`, …); start there. The built-in `sk.buildMimeMessage` produces what the review accepts: one sender and one recipient, each `addr` or `Name <addr>`, a Unicode subject, and a UTF-8 text/plain or text/html body, or both as `multipart/alternative`. Do not replace it merely because it is a helper. Hand-built MIME must be encoded with `sk.base64UrlEncodeUtf8`, never `sk.base64UrlEncode`, which keeps one byte per character. Cc, Bcc, Reply-To, custom headers and attachments stay outside the review. Sender and recipient are checked on the materialized message, not inferred from transform source code. Inspect the actual step shape before applying a patch; never guess a `config` wrapper. A successful run with held prerequisites does not verify skipped downstream steps.
 
 ## Model steps
 
 To classify, summarize, extract or draft text, use a `model` step: `prompt`, optional `system` and `input` (data, never instructions), required `output_schema`. Its answer is the step's `data`; it counts against the spend limit and `max_llm_tokens_per_run`. Never call a model provider with a raw request step; such calls are capped and accounted too.
 
+Give each workflow `output_schema` property a `title` and `x-title` `{"de","en"}` as Cockpit label.
+
 ## Focused authoring skills
 
-Topic rules live in the `workflow-authoring-*` skills of the skill index. Their tools, step kinds, diagnosis codes or phrases mark them loaded and unlock their tools, but their rules reach you only through `load_skill`. Call `load_skill('workflow-authoring-<topic>')` before acting on its topic: `structures` for loops, `for_each`, branches and parallel steps, `transforms` for transform code, `repair` for patches and diagnoses, `automation` and `schedules` for triggers and activation, `boundaries` for effect and request limits, `product-callers` for product identity, storage scope and Supabase, `transactional-mail`, `output-format` and `loop-examples`.
+For a new draft, pass the goal and resolved connectors to `author_workflow`; its generator selects `workflow-authoring-*` topic guidance. When writing or repairing steps yourself, the topic rules reach you only through `load_skill`. Load the relevant topic then or when the generator reports a need. Use `load_skill('workflow-authoring-<topic>')`: `structures` for loops, branches and parallel steps, `transforms` for code, `repair` for patches, `automation` and `schedules` for activation, `boundaries` for limits, `product-callers` for identity and storage, `transactional-mail` only for signed per-request replies or outbox deliveries, `output-format` and `loop-examples`.

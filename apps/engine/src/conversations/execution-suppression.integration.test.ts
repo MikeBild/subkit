@@ -1,5 +1,10 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { conversationMessages, conversations, tenants } from "../db/schema/index.ts";
+import {
+  conversationElicitations,
+  conversationMessages,
+  conversations,
+  tenants,
+} from "../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../db/tests/setup.ts";
 import {
   conversationExecutionSuppressed,
@@ -262,4 +267,50 @@ test("a no-live preparation after an older run request still holds on an answere
       recent_user_message: "PROD",
     }),
   ).toEqual({ live: true, all: false });
+});
+
+async function resolvedConfirm(conversation_id: string, kind: string, at: string) {
+  await testDb.db.insert(conversationElicitations).values({
+    tenant_id,
+    conversation_id,
+    tool_name: "ask_user_confirm",
+    summary: kind,
+    input: { question: "Run it?", commit_intent: { kind, payload: {}, description: kind } },
+    output: { confirmed: true },
+    status: "resolved",
+    decided_at: new Date(at),
+  });
+}
+
+test("a confirmed run card after a no-run instruction lifts it", async () => {
+  const created = await conversation();
+  await userTurns(created.id, ["Build it, but don't run it yet."]);
+  await resolvedConfirm(created.id, "run_workflow", "2026-01-01T00:00:05.000Z");
+  const input = { db: testDb.db, tenant_id, conversation_id: created.id };
+  expect(await turnExecutionSuppression(input)).toEqual({ live: false, all: false });
+  expect(await conversationExecutionSuppression(input)).toEqual({ live: false, all: false });
+  expect(await executionSuppressionRefusal({ ...input, live_tool: true })).toBeNull();
+});
+
+test("a no-run instruction after a confirmed run card holds again", async () => {
+  const created = await conversation();
+  await resolvedConfirm(created.id, "run_workflow", "2025-12-31T00:00:00.000Z");
+  await userTurns(created.id, ["Build it, but don't run it yet."]);
+  expect(
+    await turnExecutionSuppression({ db: testDb.db, tenant_id, conversation_id: created.id }),
+  ).toEqual({ live: true, all: true });
+});
+
+test("a bare yes or a confirmed save keeps a no-run instruction", async () => {
+  const created = await conversation();
+  await userTurns(created.id, ["Build it, but don't run it yet.", "ja"]);
+  await resolvedConfirm(created.id, "save_workflow_draft", "2026-01-01T00:00:05.000Z");
+  expect(
+    await turnExecutionSuppression({
+      db: testDb.db,
+      tenant_id,
+      conversation_id: created.id,
+      recent_user_message: "ja",
+    }),
+  ).toEqual({ live: true, all: true });
 });

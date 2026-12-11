@@ -12,7 +12,6 @@ export interface ListReturnStore {
 }
 
 export const LIST_RETURN_MAX_AGE_MS = 30 * 60 * 1000;
-export const RETURNED_ROW_MS = 2000;
 
 function key(listPath: string): string {
   return `sk.list-return:${listPath}`;

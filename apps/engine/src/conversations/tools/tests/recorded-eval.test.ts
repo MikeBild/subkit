@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { runRecordedEval } from "../../recorded-eval.ts";
+import { MISSING_EVIDENCE_NEXT_ACTIONS, runRecordedEval } from "../../recorded-eval.ts";
 import { stepFingerprint } from "../../step-fingerprint.ts";
 import type { DraftDocument } from "../../types.ts";
 
@@ -56,6 +56,161 @@ describe("runRecordedEval — compile findings", () => {
 });
 
 describe("runRecordedEval — evaluation against recorded evidence", () => {
+  test("offers a first independent GET step before the full preview when its response shape is missing", async () => {
+    const fetch = fetchStep();
+    const report = await runRecordedEval(
+      {
+        steps: [
+          fetch,
+          {
+            id: "shape",
+            kind: "transform",
+            language: "javascript",
+            expression: "return input.scope.fetch.data.items.map((item) => item.name);",
+          },
+        ],
+      },
+      { latest_preview: null },
+    );
+
+    expect(report.missing_evidence).toContainEqual(
+      expect.objectContaining({
+        step_id: "fetch",
+        next_action: MISSING_EVIDENCE_NEXT_ACTIONS.FIRST_READ_STEP,
+      }),
+    );
+    expect(report.missing_evidence[0]?.reason).toContain("step_id `fetch`");
+    expect(report.summary).toContain("dry_run_step");
+    expect(report.next_actions).toContain("dry_run_step");
+    expect(report.next_actions).not.toContain("dry_run_workflow");
+  });
+
+  test("keeps the full preview recommendation for sensitive, write, and dependent reads", async () => {
+    const cases = [
+      {
+        name: "sensitive",
+        workflow: {
+          execution_privacy: "sensitive" as const,
+          steps: [
+            fetchStep(),
+            {
+              id: "shape",
+              kind: "transform",
+              language: "javascript",
+              expression: "return input.scope.fetch.data.items;",
+            },
+          ],
+        },
+      },
+      {
+        name: "write",
+        workflow: {
+          steps: [
+            { ...fetchStep(), method: "POST" },
+            {
+              id: "shape",
+              kind: "transform",
+              language: "javascript",
+              expression: "return input.scope.fetch.data.items;",
+            },
+          ],
+        },
+      },
+      {
+        name: "declared write",
+        workflow: {
+          steps: [
+            { ...fetchStep(), side_effects: "write" },
+            {
+              id: "shape",
+              kind: "transform",
+              language: "javascript",
+              expression: "return input.scope.fetch.data.items;",
+            },
+          ],
+        },
+      },
+      {
+        name: "dependent",
+        workflow: {
+          steps: [
+            { ...fetchStep(), url: "https://example.com/${input.scope.seed.data.id}" },
+            {
+              id: "shape",
+              kind: "transform",
+              language: "javascript",
+              expression: "return input.scope.fetch.data.items;",
+            },
+          ],
+        },
+      },
+    ];
+
+    for (const { workflow } of cases) {
+      const report = await runRecordedEval(workflow, { latest_preview: null });
+      expect(report.missing_evidence[0]?.next_action).toBe(
+        MISSING_EVIDENCE_NEXT_ACTIONS.PREVIEW_GAP,
+      );
+      expect(report.next_actions).toContain("dry_run_workflow");
+      expect(report.next_actions).not.toContain("dry_run_step");
+    }
+  });
+
+  test("requires supplied nested input for the offered first read", async () => {
+    const workflow = {
+      input_schema: {
+        type: "object",
+        properties: {
+          customer: {
+            type: "object",
+            properties: { id: { type: "string" } },
+            required: ["id"],
+          },
+        },
+        required: ["customer"],
+      },
+      steps: [
+        { ...fetchStep(), url: "https://example.com/items/${input.customer.id}" },
+        {
+          id: "shape",
+          kind: "transform",
+          language: "javascript",
+          expression: "return input.scope.fetch.data.items;",
+        },
+      ],
+    };
+    const missing = await runRecordedEval(workflow, { latest_preview: null, input: null });
+    expect(missing.next_actions).toContain("dry_run_workflow");
+    expect(missing.next_actions).not.toContain("dry_run_step");
+
+    const schemaDefaultOnly = await runRecordedEval(
+      {
+        ...workflow,
+        input_schema: {
+          type: "object",
+          properties: {
+            customer: {
+              type: "object",
+              properties: { id: { type: "string", default: "sample" } },
+              required: ["id"],
+            },
+          },
+          required: ["customer"],
+        },
+      },
+      { latest_preview: null, input: null },
+    );
+    expect(schemaDefaultOnly.next_actions).toContain("dry_run_workflow");
+    expect(schemaDefaultOnly.next_actions).not.toContain("dry_run_step");
+
+    const supplied = await runRecordedEval(workflow, {
+      latest_preview: null,
+      input: { customer: { id: "known" } },
+    });
+    expect(supplied.next_actions).toContain("dry_run_step");
+    expect(supplied.next_actions).not.toContain("dry_run_workflow");
+  });
+
   test("evaluates a transform against fingerprint-valid recorded scope", async () => {
     const fetch = fetchStep();
     const report = await runRecordedEval(

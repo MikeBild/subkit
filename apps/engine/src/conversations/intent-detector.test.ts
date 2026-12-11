@@ -138,6 +138,14 @@ describe("detectUserIntent", () => {
     expect(res.reason).toBe("explicit_no_run_intent");
   });
 
+  test("a scheduling preference is not a ban on running", () => {
+    expect(detectUserIntent("Don't run it automatically").suppressExecution).toBeUndefined();
+    expect(detectUserIntent("Never auto-start this").suppressExecution).toBeUndefined();
+    expect(
+      detectUserIntent("Don't run it automatically and do not run it now").suppressExecution,
+    ).toBe(true);
+  });
+
   test("German and English prefix negations suppress execution", () => {
     expect(detectUserIntent("Den Workflow nicht ausführen, sondern nur validieren.")).toMatchObject(
       { suppressExecution: true, reason: "explicit_no_run_intent" },

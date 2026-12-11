@@ -254,6 +254,23 @@ export async function connectorState({ http }, readerKey, connectorId) {
 
 export const engineLogLines = file => readFileSync(file, 'utf8').split('\n').filter(Boolean);
 
+// InboxPage maps attention subjects to Collection titles and status sentences to subtitles
+// (apps/cockpit/src/features/inbox/model/inbox-items.ts). Opted-in journeys use this reader.
+export async function inboxRows(page) {
+  return page.evaluate(() => [...document.querySelectorAll('[data-testid="inbox-page"] [data-slot="collection"] li[id*="-attention:connector:"]')]
+    .map(e => {
+      const title = e.querySelector('span[title]');
+      const heading = title?.closest('button') ?? title?.parentElement;
+      const sections = [];
+      for (let p = e.parentElement; p; p = p.parentElement) if (p.dataset?.testid) sections.push(p.dataset.testid);
+      return { testid: e.id, name: title?.textContent?.trim() ?? null,
+        hint: heading?.nextElementSibling?.textContent?.trim() ?? null,
+        text: e.innerText ?? [...e.querySelectorAll("span")].filter(part => !part.querySelector("span")).map(part => part.textContent).join("\n"), sections,
+        attributes: Object.fromEntries([...e.attributes].map(a => [a.name, a.value])) };
+
+    }));
+}
+
 // The Cockpit overview rows under "Needs you" (data-testid attention-item-<n>, pages/overview.tsx at
 // the pinned commit): link text, hint and the whole visible row text including the badge.
 export async function overviewRows(page) {
@@ -269,17 +286,20 @@ export async function overviewRows(page) {
     }));
 }
 
-// Opens the overview in a browser context with the session cookie, UI language and UTC clock and
+// Opens the selected surface (Overview by default) in a browser context with the session cookie, UI language and UTC clock and
 // waits until every expected connector name is listed (or the time is up), then returns the rows.
-export async function readOverview({ browser, base, admin, language, names, results, shot }) {
+export async function readOverview({ browser, base, admin, language, names, results, shot, surface = "overview" }) {
   const { page, context } = await overviewPage({ browser, base, admin, language });
   try {
-    await page.goto(base + admin.cockpit);
+    const path = surface === "inbox"
+      ? (admin.cockpit.match(/^\/cockpit\/i\/[^/]+/)?.[0] ?? "/cockpit") + "/intake"
+      : admin.cockpit;
+    await page.goto(base + path);
     const skip = page.getByTestId('setup-skip');
     if (await skip.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) await skip.click();
     let rows = [];
     for (let attempt = 0; attempt < 20; attempt++) {
-      rows = await overviewRows(page);
+      rows = await (surface === "inbox" ? inboxRows(page) : overviewRows(page));
       if (names.every(name => rowByName(rows, name))) break;
       await pause(500);
       if (attempt % 6 === 5) await page.reload();

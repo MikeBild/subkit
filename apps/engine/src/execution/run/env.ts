@@ -17,6 +17,7 @@ import {
   type RequestSource,
   type RunOptions,
   type RunResult,
+  type RunWrites,
   type StepResult,
   type StepRunContext,
 } from "../types.ts";
@@ -58,6 +59,7 @@ export interface RunEnv {
   beforeWriteDispatch: NonNullable<StepRunContext["before_write_dispatch"]>;
   mcpTasksPermitted: (step: StepDef) => Promise<boolean>;
   llmBudget: RunLlmBudget;
+  runWrites: RunWrites;
   abort: AbortController;
   totalTimeout: AbortController;
   totalTimer: ReturnType<typeof setTimeout>;
@@ -156,6 +158,7 @@ export function buildStepContext(
     step_index,
     step_row_id,
     llm_budget: env.llmBudget,
+    run_writes: env.runWrites,
     clock: env.clock,
     ids: env.ids,
     persist_workflow_refs: env.resolved.persist_workflow_refs,

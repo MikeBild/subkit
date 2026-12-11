@@ -15,6 +15,7 @@ import {
 import type { Locale } from "../shared/i18n.ts";
 import { appLog } from "./app-log.ts";
 import { crashCapture } from "./crash-capture.ts";
+import { deviceMemorySource } from "./memory-profile.ts";
 
 export interface DiagnosticsContext {
   locale: Locale;
@@ -69,6 +70,7 @@ export function diagnosticsBundle(context: DiagnosticsContext): DesktopDiagnosti
       crashes: crashCapture.recent(),
       minidumps: crashCapture.minidumps(),
       local: context.local,
+      memory: deviceMemorySource.current(),
       runner: context.runner,
       permissions: context.permissions,
       secrets: appLog.knownSecrets(),

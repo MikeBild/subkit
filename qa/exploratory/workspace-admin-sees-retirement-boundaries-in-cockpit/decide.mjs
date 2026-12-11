@@ -11,12 +11,12 @@ export const CASES = ['soon', 'past', 'undated'];
 // Sunset relative to the run's clock, in days (null = no Sunset header).
 export const OFFSET_DAYS = { soon: 10, past: -1, undated: null };
 
-// overview.ts#L303-L304 (en) and #L687-L689 (de); badges from NeedRow `state` (connector.ts).
+// Owner decision on #1189: Inbox retirement sentences; existing connector badges.
 export const WORDING = {
   en: { expiredBadge: 'Endpoint gone', retiringBadge: 'Retirement announced', gone: 'The endpoint no longer exists',
-    retiring: date => `Endpoint retires on ${date}`, undated: 'The vendor announced the endpoint’s retirement' },
+    retiring: date => `Retires on ${date} – update now.`, past: date => `Unavailable since ${date}.`, undated: 'Retiring soon.' },
   de: { expiredBadge: 'Endpunkt gibt es nicht mehr', retiringBadge: 'Abschaltung angekündigt', gone: 'Den Endpunkt gibt es nicht mehr',
-    retiring: date => `Endpunkt wird am ${date} abgeschaltet`, undated: 'Der Anbieter hat die Abschaltung des Endpunkts angekündigt' },
+    retiring: date => `Läuft am ${date} aus – jetzt aktualisieren.`, past: date => `Seit ${date} nicht mehr verfügbar.`, undated: 'Wird bald eingestellt.' },
 };
 
 export const EXPECTATION = {
@@ -40,7 +40,7 @@ const badge = (row, text) => typeof row?.text === 'string' && row.text.split('\n
 export function caseView(name, row, language, deadline) {
   const w = WORDING[language];
   const listed = Boolean(row);
-  if (name === 'past') return { listed, gone_badge: badge(row, w.expiredBadge), retiring_badge: badge(row, w.retiringBadge) };
+  if (name === 'past') return { listed, wording: has(row, w.past(cockpitDate(language, deadline))), gone_badge: badge(row, w.expiredBadge), retiring_badge: badge(row, w.retiringBadge) };
   const wording = name === 'soon' ? has(row, w.retiring(cockpitDate(language, deadline))) : has(row, w.undated);
   return { listed, wording, retiring_badge: badge(row, w.retiringBadge),
     gone_wording: badge(row, w.expiredBadge) || has(row, w.gone) };
@@ -49,7 +49,7 @@ export function caseView(name, row, language, deadline) {
 export const PROMISED_VIEW = {
   soon: { listed: true, wording: true, retiring_badge: true, gone_wording: false },
   undated: { listed: true, wording: true, retiring_badge: true, gone_wording: false },
-  past: { listed: true, gone_badge: true, retiring_badge: false },
+  past: { listed: true, wording: true, gone_badge: true, retiring_badge: false },
 };
 
 // observed: { cases: { <name>: { connector_id, sunset_ms|null, attention, readback, log, cockpit: {en, de} } } }

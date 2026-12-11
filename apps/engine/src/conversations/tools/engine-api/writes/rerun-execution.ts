@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import type { Db } from "../../../../db/index.ts";
 import { findVisibleExecutionRow, loadRerunSafety } from "../../../../execution/index.ts";
 import {
   authorizeSensitiveResume,
@@ -7,7 +8,10 @@ import {
 } from "../../../../execution/sensitive-payload.ts";
 import { completedRun, createRunWorkflow } from "../../../../execution/use-cases/run-workflow.ts";
 import { sampleWorkflowOutputForLlm } from "../../../../tools/truncate.ts";
-import type { ConversationTool } from "../../index.ts";
+import { openRunResultCard } from "../../../cards/run-result.ts";
+import type { ConversationTool, ToolResult } from "../../index.ts";
+import { releaseHeldRunByRule } from "../../sdk-wrap/invoke/run-coverage.ts";
+import { ruleReleasedOutput } from "./run-workflow.ts";
 
 const RerunInput = z
   .object({
@@ -15,6 +19,12 @@ const RerunInput = z
     input: z.unknown().optional(),
   })
   .openapi("RerunExecutionToolInput");
+
+function recordInput(input: unknown): Record<string, unknown> {
+  return input !== null && typeof input === "object" && !Array.isArray(input)
+    ? (input as Record<string, unknown>)
+    : {};
+}
 
 export const rerunExecutionTool: ConversationTool = {
   name: "rerun_execution",
@@ -73,7 +83,38 @@ export const rerunExecutionTool: ConversationTool = {
       dispatch: { mode: "inline" },
     });
     const { admitted, result } = completedRun(outcome);
+    await openRunResultCard(ctx.db, {
+      tenant_id: ctx.tenant_id,
+      conversation_id: ctx.conversation_id,
+      subject: {
+        execution_id: admitted.execution_id,
+        workflow_id: original.workflow_id,
+        workflow_name: null,
+        environment: execution_environment,
+        status: result.status,
+      },
+    });
 
+    const ruleRelease = admitted.hold_writes
+      ? await releaseHeldRunByRule({
+          db: ctx.db as Db,
+          ctx,
+          principal: ctx.principal,
+          workflow_id: original.workflow_id,
+          workflow_version_id: original.workflow_version_id,
+          environment: execution_environment,
+          input: recordInput(input),
+          execution_id: result.execution_id,
+          warnings: result.warnings,
+        })
+      : null;
+    if (ruleRelease) {
+      const released = ruleReleasedOutput(ruleRelease, result.execution_id);
+      return {
+        ...released,
+        data: { ...(released.data as Record<string, unknown>), rerun_of: original.id },
+      } as ToolResult;
+    }
     return {
       ok: result.status === "succeeded",
       data: {

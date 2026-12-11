@@ -53,19 +53,43 @@ describe("converse base prompt — authoring focus blocks", () => {
     expect(prompt.content).toContain("Editing a description is never a reason to run or preview");
   });
 
-  it("asks for a missing destination before author_workflow and never substitutes a placeholder", async () => {
+  it("builds and previews first and asks for a missing destination on the result, never with a placeholder", async () => {
     const prompt = await basePromptFor("converse", "sk_interactive");
     expect(prompt.content).toContain("BUSINESS DIALOGUE");
+    expect(prompt.content).not.toContain("BEFORE author_workflow");
     expect(prompt.content).toContain(
-      "ask for every missing one in ONE ask_user_text/ask_user_form BEFORE author_workflow",
+      "do not ask before building: model each missing destination as a workflow input without a default",
     );
     expect(prompt.content).toContain(
-      "names the destination (recipient, channel or URL) AND the data source",
+      "ask for every missing destination in ONE ask_user_form on that result",
     );
+    expect(prompt.content).toContain(
+      "Ask before building only for a missing secret or login; ask for a missing destination on the result",
+    );
+    expect(prompt.content).not.toContain("AND the data source");
     expect(prompt.content).toContain(
       "never substitute a placeholder — the engine rejects placeholder destinations",
     );
     expect(prompt.volatile ?? "").not.toContain("the engine rejects placeholder destinations");
+  });
+
+  it("builds and tries every creation request in the same turn on stated assumptions", async () => {
+    const prompt = await basePromptFor("converse", "sk_interactive");
+    expect(prompt.content).toContain("ASSUMPTIONS FIRST");
+    expect(prompt.content).toContain("a workflow, an agent (a task) or a connector");
+    expect(prompt.content).toContain(
+      "store it with goal, done-when, workflows and schedule through save_task",
+    );
+    expect(prompt.content).toContain("probe_connector_draft response");
+    expect(prompt.content).toContain("public source that needs no key");
+    expect(prompt.content).toContain(
+      "author_workflow, then dry_run_workflow, and show its real output",
+    );
+    expect(prompt.content).toContain("After the user answers a question, continue");
+    expect(prompt.content).toContain(
+      "the engine shows the one final card that saves, turns on and runs it; never call review_workflow_automation or run_workflow for it",
+    );
+    expect(prompt.content).not.toContain("End with one review_workflow_automation card");
   });
 
   it("renders the connector focus block when connector authoring is active", async () => {

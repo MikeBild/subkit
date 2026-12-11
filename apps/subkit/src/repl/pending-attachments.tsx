@@ -1,14 +1,12 @@
 import { basename } from "node:path";
+import { formatBytes } from "@shared/file-kinds.ts";
 import { Box, Text } from "ink";
 import type React from "react";
 import { memo } from "react";
 import type { StoredPaste } from "./paste-store.ts";
 
-function formatBytes(bytes: number | undefined): string | null {
-  if (bytes === undefined || !Number.isFinite(bytes)) return null;
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+function sizeLabel(bytes: number | undefined): string | null {
+  return bytes === undefined || !Number.isFinite(bytes) ? null : formatBytes(bytes, "en");
 }
 
 function summarizeText(text: string, max = 42): string {
@@ -23,10 +21,10 @@ function describeItem(item: StoredPaste): string {
     return `${lineCount} line${lineCount === 1 ? "" : "s"} · ${summarizeText(item.text)}`;
   }
   if (item.kind === "image") {
-    const size = formatBytes(item.bytes);
+    const size = sizeLabel(item.bytes);
     return [basename(item.path), item.mediaType, size].filter(Boolean).join(" · ");
   }
-  const size = formatBytes(item.bytes);
+  const size = sizeLabel(item.bytes);
   return [item.filename, size].filter(Boolean).join(" · ");
 }
 

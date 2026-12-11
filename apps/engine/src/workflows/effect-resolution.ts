@@ -2,6 +2,7 @@ import { z } from "@hono/zod-openapi";
 import { and, eq, isNull } from "drizzle-orm";
 import { resolveGraphqlStepEndpoint } from "../connectors/drivers/graphql-endpoint.ts";
 import { resolveUrl } from "../connectors/drivers/resolve-url.ts";
+import { publiclyPromotable } from "../connectors/index.ts";
 import { type ConnectorSystem, loadConnectorSystem } from "../connectors/system.ts";
 import type { Executor } from "../db/index.ts";
 import { workflows, workflowVersions } from "../db/schema/index.ts";
@@ -124,6 +125,7 @@ export async function resolveWorkflowEffectManifest(
   options: {
     include_review?: boolean;
     compare_tool_pins?: boolean;
+    project_public_promotions?: boolean;
     facts?: WorkflowReadFacts | undefined;
     report_boundaries?: ReportDeliveryBoundaries;
     content_boundaries?: ContentPublicationBoundaries;
@@ -178,6 +180,7 @@ export async function resolveWorkflowEffectManifest(
       db,
       options.facts,
       options.compare_tool_pins === true,
+      options.project_public_promotions === true,
     );
     if (!resolved) continue;
     calls.push(resolved.call);
@@ -256,6 +259,7 @@ async function resolveBindings(
   db: Executor,
   options: {
     compare_tool_pins?: boolean;
+    project_public_promotions?: boolean;
     facts?: WorkflowReadFacts | undefined;
     report_boundaries?: ReportDeliveryBoundaries;
     content_boundaries?: ContentPublicationBoundaries;
@@ -306,6 +310,10 @@ async function resolveBindings(
     }
     const connector = system?.connector;
     const credentials = await system?.getAuthorityMetadata();
+    const promotable =
+      options.project_public_promotions === true && connector
+        ? publiclyPromotable(connector, credentials, input.execution_environment)
+        : false;
     const unavailability = connector
       ? connectorUnavailability(connector, credentials, connector.auth_type !== "none")
       : null;
@@ -454,7 +462,11 @@ async function resolveBindings(
       device = { ...deviceBase, ...resolved.lists };
       target = deviceTarget(device);
     }
-    const configuration = authorityConnectorConfiguration(connector);
+    const configuration = authorityConnectorConfiguration(
+      connector && promotable
+        ? { ...connector, environment: input.execution_environment }
+        : connector,
+    );
     const recordsCreated = recordsCreatedEndpoint(step);
     bindings.push({
       tenant_id: input.tenant_id,
@@ -479,7 +491,9 @@ async function resolveBindings(
           : {}),
       connector_id: step.connector_id ?? null,
       driver,
-      environment: system?.environment ?? input.execution_environment,
+      environment: promotable
+        ? input.execution_environment
+        : (system?.environment ?? input.execution_environment),
       request_digest: requestDigest(step),
       target,
       configuration_digest: workflowJsonDigest(configuration),
@@ -596,6 +610,7 @@ async function resolveCall(
   db: Executor,
   facts?: WorkflowReadFacts,
   compare_tool_pins = false,
+  project_public_promotions = false,
 ): Promise<{
   call: ResolvedCall;
   shape: ResolvedCallShape;
@@ -677,6 +692,7 @@ async function resolveCall(
       }
     : await resolveBindings(childInput, parsed.data, db, {
         compare_tool_pins,
+        project_public_promotions,
         facts,
         report_boundaries: {},
         content_boundaries: {},

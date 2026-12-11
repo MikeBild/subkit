@@ -54,7 +54,12 @@ describe("EngineClient — elicitation-respond body never hits debug.log", () =>
       engine_url: "http://engine.local",
       api_key: "wf_live_x",
       tenant: "t1",
-      fetchImpl: async () => jsonResponse(200, outcome),
+      fetchImpl: async () =>
+        jsonResponse(200, {
+          card: { answer: { values: { api_token: secret } } },
+          replayed: false,
+          outcome,
+        }),
     });
 
     await client.respondElicitation("c1", "elicit-1", { values: { api_token: secret } });

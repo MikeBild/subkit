@@ -14,7 +14,9 @@ import {
   useReloadAiSetup,
   useRemoveAiConnection,
 } from "../hooks/use-ai-setup";
+import { modelCheckFailure } from "../model/model-check";
 import { AiConnectionForm, type ConnectionForForm } from "./ai-connection-setup";
+import { ModelCheckNotice } from "./model-check-notice";
 import { ModelCombobox, modelMillionLine } from "./model-combobox";
 import { Question } from "./settings-guided";
 
@@ -184,9 +186,22 @@ function ModelSection({
   const reloadSetup = useReloadAiSetup();
   const save = useAiSelection();
   const [reloading, setReloading] = useState(false);
+  const [attempt, setAttempt] = useState<{ connection_id: string; model: string } | null>(null);
   const primary = setup?.selection.primary ?? null;
   const fallback = setup?.selection.fallback ?? null;
   const models = setup?.models ?? [];
+  const failure = save.isError ? modelCheckFailure(save.error) : null;
+  function choose(
+    next: { connection_id: string; model: string },
+    options: { check?: "skip"; switched_from?: string } = {},
+  ) {
+    setAttempt(next);
+    save.mutate({
+      primary: next,
+      fallback: sameTarget(next, fallback) ? null : fallback,
+      ...options,
+    });
+  }
   const chosen = primary ? models.find((model) => sameTarget(model, primary)) : undefined;
   const million = chosen ? modelMillionLine(chosen, locale, t) : null;
   const waiting = !setup?.connections.length;
@@ -234,12 +249,7 @@ function ModelSection({
           connections={setup?.connections ?? []}
           value={primary}
           disabled={!canWrite || save.isPending}
-          onChange={(next) =>
-            save.mutate({
-              primary: next,
-              fallback: sameTarget(next, fallback) ? null : fallback,
-            })
-          }
+          onChange={(next) => choose(next)}
           testId="ai-setup-primary"
           label={t("aiSetup.model.title")}
         />
@@ -257,17 +267,73 @@ function ModelSection({
           {t("aiSetup.model.overrides")}
         </p>
       ) : null}
-      {save.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t("aiSetup.model.saveFailed")}
-        </p>
-      ) : save.isSuccess ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("aiSetup.model.saved")}
-        </p>
-      ) : null}
+      <ModelSaveState
+        failure={failure}
+        failed={save.isError}
+        pending={save.isSuccess && save.data.check.status === "pending"}
+        saved={save.isSuccess}
+        busy={save.isPending || !canWrite}
+        onSwitch={(model) =>
+          attempt &&
+          choose({ connection_id: attempt.connection_id, model }, { switched_from: attempt.model })
+        }
+        onContinue={() => attempt && choose(attempt, { check: "skip" })}
+      />
     </Question>
   );
+}
+
+export function ModelSaveState({
+  failure,
+  failed,
+  pending,
+  saved,
+  busy,
+  onSwitch,
+  onContinue,
+}: {
+  failure: ReturnType<typeof modelCheckFailure>;
+  failed: boolean;
+  pending: boolean;
+  saved: boolean;
+  busy: boolean;
+  onSwitch(model: string): void;
+  onContinue(): void;
+}) {
+  const { t } = useI18n();
+  if (failure)
+    return (
+      <ModelCheckNotice
+        failure={failure}
+        busy={busy}
+        onSwitch={onSwitch}
+        onContinue={onContinue}
+        testId="ai-setup-model-check"
+      />
+    );
+  if (failed)
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {t("aiSetup.model.saveFailed")}
+      </p>
+    );
+  if (pending)
+    return (
+      <p
+        role="status"
+        className="text-sm text-muted-foreground"
+        data-testid="ai-setup-check-pending"
+      >
+        {t("modelCheck.pending")}
+      </p>
+    );
+  if (saved)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        {t("aiSetup.model.saved")}
+      </p>
+    );
+  return null;
 }
 
 function FallbackSection({ setup, canWrite }: { setup: AiSetup | undefined; canWrite: boolean }) {

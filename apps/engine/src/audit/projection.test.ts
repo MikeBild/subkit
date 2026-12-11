@@ -203,3 +203,29 @@ test("approval requests and decisions show which tool asked and why, never the a
   );
   expect(granted.details).toEqual({ tool: "delete_connector", decided_via: "portal" });
 });
+
+test("confirmation audit exposes safe kinds and held-write reasons only on confirmation events", () => {
+  for (const action of ["approval.requested", "tool_policy.confirmation_required"]) {
+    for (const confirmation_kind of ["authorization", "external_write", "generic"]) {
+      const projected = projectAuditEntry({
+        ...entry,
+        action: action as AuditEntry["action"],
+        metadata: { confirmation_kind, resolver_reason: "held_writes", payload: "private-canary" },
+      });
+      expect(projected.details).toMatchObject({
+        confirmation_kind,
+        resolver_reason: "held_writes",
+      });
+      expect(JSON.stringify(projected)).not.toContain("private-canary");
+    }
+    const invalid = projectAuditEntry({
+      ...entry,
+      action: action as AuditEntry["action"],
+      metadata: { confirmation_kind: "private-canary", resolver_reason: "private-canary" },
+    });
+    expect(invalid.details).not.toHaveProperty("confirmation_kind");
+  }
+  expect(
+    projectAuditEntry({ ...entry, metadata: { confirmation_kind: "authorization" } }).details,
+  ).toEqual({});
+});

@@ -103,7 +103,10 @@ async function seedSession(slug: string, host: string): Promise<{ id: string; ur
 }
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: (row) => makeFakeClient(row.url) });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: (row) => makeFakeClient(row.url),
+  });
   ctx = await createTestDb("mcp-driver-probe");
   await closeDb();
   testEnv.DATABASE_URL = ctx.url;

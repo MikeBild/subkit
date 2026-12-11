@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ServerType, serve } from "@hono/node-server";
 import { and, eq } from "drizzle-orm";
+import { createSlackGateway } from "../../chat/adapters/chat-sdk/slack.ts";
 import { ChatAdapterRegistry } from "../../chat/registry.ts";
-import { SlackAdapter } from "../../chat/slack/adapter.ts";
 import { _resetConfigForTests, loadConfig, setConfigKey } from "../../config/loader.ts";
 import { connectors, conversations, workflows } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
@@ -102,10 +102,14 @@ beforeAll(async () => {
   if (!connector) throw new Error("seed connector");
 
   const chatRegistry = new ChatAdapterRegistry();
-  const slackAdapter = new SlackAdapter({
+  const slackAdapter = createSlackGateway({
+    db: testDb.db,
+    binding: { tenant_id: tenant.id, workspace_row_id: null, locale: "en" },
     signingSecret: SIGNING_SECRET,
     botToken: "xoxb-test-unused",
-    slackApiUrl: "http://127.0.0.1:1/",
+    workspace_id: null,
+    apiUrl: "http://127.0.0.1:1/",
+    retries: 0,
   });
   chatRegistry.registerFallback("slack", slackAdapter);
 

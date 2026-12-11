@@ -23,7 +23,7 @@ export function runRefOf(tool: ToolPart): RunRef | null {
   if (!RUN_TOOLS.has(toolNameOf(tool)) || tool.state !== "output-available") return null;
   const outer = record(tool.output);
   const data = record(outer?.data) ?? outer;
-  const run = record(data?.task_run) ?? data;
+  const run = record(data?.task_run) ?? record(data?.run) ?? data;
   const taskId = uuid(run?.task_id);
   const taskRunId = uuid(run?.task_run_id) ?? uuid(run?.id);
   return taskId && taskRunId ? { taskId, taskRunId } : null;
@@ -39,6 +39,25 @@ export function abstained(tool: ToolPart): boolean {
   const outer = record(tool.output);
   const output = record(outer?.data) ?? outer;
   return outer?.ok !== false && output?.error_code === undefined;
+}
+
+export interface Abstention {
+  reason: string | null;
+  suggestion: string | null;
+}
+
+function sentence(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+export function abstentionOf(tool: ToolPart): Abstention {
+  const outer = record(tool.output);
+  const output = record(outer?.data) ?? outer;
+  const input = record(tool.input);
+  return {
+    reason: sentence(output?.reason) ?? sentence(input?.reason),
+    suggestion: sentence(output?.suggest_alternative) ?? sentence(input?.suggest_alternative),
+  };
 }
 
 export function asksRunApproval(tool: ToolPart): boolean {

@@ -40,3 +40,18 @@ describe("vectorScoreCandidates", () => {
     expect(cosineSimilarity([1, 0], [1, 0, 0])).toBe(0);
   });
 });
+
+test("shared query embedding retains cold local and remote semantic results", async () => {
+  const { queryEmbedder } = await import("../adapters/workspace-provider.ts");
+  const { EMBEDDING_MODEL } = await import("../local-provider.ts");
+  const { embedQuery } = await import("../vector-rerank.ts");
+  for (const model of [EMBEDDING_MODEL, "connection:configured-provider"]) {
+    const workspace = {
+      model,
+      cacheKey: "tenant",
+      available: async () => true,
+      embed: async (texts: string[]) => texts.map(() => [0, 1]),
+    };
+    expect(await embedQuery("payment", queryEmbedder(workspace))).toEqual([0, 1]);
+  }
+});

@@ -5,7 +5,7 @@ import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
 import { useAskFirst } from "./use-ask-first";
 
-export const MCP_CHANGES_SETTING_PATH = "/settings?area=workspace#mcp-change-approvals";
+export const MCP_CHANGES_SETTING_PATH = "/settings?area=rules#mcp-change-approvals";
 
 export function AskFirstSwitch() {
   const { t } = useI18n();

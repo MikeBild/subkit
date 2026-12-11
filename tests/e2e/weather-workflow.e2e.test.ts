@@ -45,6 +45,7 @@ describe("weather workflow (open-meteo, no API key)", () => {
       "get_engine_status",
       "list_connectors",
       "start_connector_from_description",
+      "probe_connector_draft",
     ]) {
       expect(toolNames).toContain(expected);
     }

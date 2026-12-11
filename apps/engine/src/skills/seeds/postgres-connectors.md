@@ -1,7 +1,7 @@
 ---
 slug: postgres-connectors
 scope: global
-title: Postgres Connectors
+title: Postgres connectors
 description: Driver specifics for Postgres — DSN, parametrised queries, and why workflow-level transactions don't exist.
 activates_when: [{"kind":"connector_driver","driver":"postgres"}]
 side_effects: write
@@ -12,7 +12,7 @@ audience: [driver:postgres]
 version: 4
 ---
 
-# Postgres Connectors
+# Postgres connectors
 
 The `postgres` driver runs SQL against a Postgres-compatible database. Each
 step opens a pooled connection, runs one parameterised statement, returns

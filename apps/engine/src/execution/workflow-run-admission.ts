@@ -4,7 +4,7 @@ import { getConnectorForEnvironment } from "../connectors/index.ts";
 import { lockCatalogVocabulary } from "../db/catalog-vocabulary.ts";
 import type { Db } from "../db/client.ts";
 import { workflows } from "../db/schema/index.ts";
-import { readExternalPolicy, workflowRequestNeedsApproval } from "../identity/index.ts";
+import { readExternalPolicy, workflowRequestApproval } from "../identity/index.ts";
 import { RequestSourceSchema } from "../observability/service-metadata.ts";
 import { modelCallLabel, previewWorkflowAuthority } from "../workflows/index.ts";
 import { normalizeWorkflowRunInput } from "../workflows/run-input.ts";
@@ -16,9 +16,11 @@ import { bindCallerBudget, reserveCallerBudget } from "./caller-budget.ts";
 import { assertExecutionPrivacySupported, callerFromPrincipal } from "./caller-context.ts";
 import { type AdmissionDecision, boundaryOfExecution, decideAdmission } from "./core/admission.ts";
 import { resolveDefinition } from "./resolve-definition.ts";
+import { readRunCoverage } from "./run-coverage.ts";
 import { recoverExecutionPayload } from "./sensitive-payload.ts";
 import { createExecution } from "./state.ts";
 import { requestApprovalOperation } from "./steps/request/side-effects.ts";
+import { workflowApprovalDecision } from "./workflow-approval-decision.ts";
 
 const schema = z
   .object({
@@ -69,6 +71,21 @@ async function heldModelSteps(
   };
 }
 
+async function writesConfirmed(
+  db: Db,
+  input: z.infer<typeof schema>,
+  workflow_version_id: string,
+): Promise<boolean> {
+  const subject = {
+    tenant_id: input.tenant_id,
+    workflow_id: input.workflow_id,
+    workflow_version_id,
+    execution_environment: input.execution_environment,
+  };
+  if ((await readRunCoverage(db, subject)).covered) return true;
+  return (await workflowApprovalDecision(db, subject)).reason === "rule";
+}
+
 export async function admitWorkflowRun(
   raw: unknown,
   db: Db,
@@ -100,10 +117,11 @@ export async function admitWorkflowRun(
   assertExecutionPrivacySupported(input.request_source, resolved.def.execution_privacy, principal);
   enforce(decideAdmission(input, { stage: "binding" }));
   if (input.hold_writes !== true && (await readExternalPolicy(db, input.tenant_id)).rules.length) {
+    let confirmed: Promise<boolean> | null = null;
     for (const step of resolved.def.steps) {
       if (step.kind !== "request") continue;
       const mcp = step.protocol === "mcp" ? step.mcp : undefined;
-      const needs = await workflowRequestNeedsApproval(
+      const approval = await workflowRequestApproval(
         db,
         input.tenant_id,
         {
@@ -131,7 +149,11 @@ export async function admitWorkflowRun(
         },
         principal,
       );
-      if (needs) {
+      if (approval === "ask_first") {
+        confirmed ??= writesConfirmed(db, input, resolved.workflow_version_id);
+        if (await confirmed) continue;
+      }
+      if (approval) {
         if (input.execution_authority_id || input.hold_writes === false)
           fail(
             "workspace_approval_required",

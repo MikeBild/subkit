@@ -99,7 +99,9 @@ export const ExecutionsStatsQuery = BucketWindowQuery.extend({
   status: CsvOrArray,
   request_source: CsvOrArray,
   execution_mode: z.enum(["dev", "prod"]).optional(),
-  group_by: CsvOrArray,
+  group_by: CsvOrArray.describe(
+    "Up to two of workflow_id, status, outcome, request_source. outcome is the status, except that a succeeded run whose writes were held reads `held`.",
+  ),
   fill: FillParam,
 }).openapi("StatsExecutionsQuery");
 

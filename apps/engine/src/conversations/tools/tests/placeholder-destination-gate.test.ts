@@ -203,7 +203,7 @@ describe("commit gate · placeholder destinations are never persisted", () => {
   });
 
   test("save_workflow_draft reaches the same gate; the parameterized draft saves", async () => {
-    const blockedCtx = makeCtx(readyDraft([sendStep("someone@acme.com")]), {
+    const blockedCtx = makeCtx(readyDraft([sendStep("someone@acme.test")]), {
       conversation_id: await seedConversation(),
     });
     const blocked = await saveWorkflowDraftTool.execute(blockedCtx, {});

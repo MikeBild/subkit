@@ -8,6 +8,7 @@ import {
   MIN_STARTERS,
   retryStarterQuery,
   type StarterSources,
+  sampleEntryVisible,
   starterChips,
   starterGates,
   startersVisible,
@@ -273,5 +274,61 @@ describe("chat start: what each person's cards may read", () => {
     expect(startersVisible({ ...empty, optimistic: true })).toBe(false);
     expect(startersVisible({ ...empty, failed: true })).toBe(false);
     expect(startersVisible({ ...empty, seeded: true })).toBe(false);
+  });
+});
+
+describe("sampleEntryVisible", () => {
+  const FIRST_RUN = {
+    canWrite: true,
+    ownProvider: false,
+    conversations: 0,
+    workflows: { total: 0, slugs: [] },
+  };
+
+  test("offers sample data while the workspace has no AI provider and no workflow", () => {
+    expect(sampleEntryVisible(FIRST_RUN)).toBe(true);
+  });
+
+  test("stays hidden once the workspace has its own AI provider", () => {
+    expect(sampleEntryVisible({ ...FIRST_RUN, ownProvider: true })).toBe(false);
+  });
+
+  test("stays hidden once the workspace has a workflow of its own", () => {
+    expect(
+      sampleEntryVisible({ ...FIRST_RUN, workflows: { total: 1, slugs: ["weekly-report"] } }),
+    ).toBe(false);
+    expect(
+      sampleEntryVisible({
+        ...FIRST_RUN,
+        workflows: { total: 2, slugs: ["sample-tickets"] },
+      }),
+    ).toBe(false);
+  });
+
+  test("does not count the starter demos seeded at setup as the workspace's own workflows", () => {
+    const demos = {
+      total: 3,
+      slugs: ["demo-httpbin-echo", "demo-github-public-repos", "demo-open-meteo-weather"],
+    };
+    expect(sampleEntryVisible({ ...FIRST_RUN, workflows: demos })).toBe(true);
+    expect(sampleEntryVisible({ ...FIRST_RUN, ownProvider: true, workflows: demos })).toBe(false);
+  });
+
+  test("offers the prepared sample to a person who has not chatted yet", () => {
+    const prepared = { total: 1, slugs: ["sample-tickets"] };
+    expect(sampleEntryVisible({ ...FIRST_RUN, ownProvider: true, workflows: prepared })).toBe(true);
+    expect(
+      sampleEntryVisible({
+        ...FIRST_RUN,
+        ownProvider: true,
+        workflows: prepared,
+        conversations: 1,
+      }),
+    ).toBe(false);
+  });
+
+  test("stays hidden without write access or before the workflows are known", () => {
+    expect(sampleEntryVisible({ ...FIRST_RUN, canWrite: false })).toBe(false);
+    expect(sampleEntryVisible({ ...FIRST_RUN, workflows: null })).toBe(false);
   });
 });

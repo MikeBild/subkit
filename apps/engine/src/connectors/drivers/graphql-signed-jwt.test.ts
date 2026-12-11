@@ -137,6 +137,7 @@ test("signed transports retain the supplied tenant database for egress checks", 
         display_name: "Uncommitted transport fixture",
       });
       const http = await executePlannedHttpRequest({
+        local_scope: { origin: baseUrl },
         exec: tx,
         tenant_id: uncommitted.id,
         method: "GET",
@@ -177,6 +178,7 @@ test("signed transports retain the supplied tenant database for egress checks", 
     ).rejects.toThrow("private_ip_blocked");
     await expect(
       executePlannedHttpRequest({
+        local_scope: { origin: baseUrl },
         exec: database.db,
         tenant_id: hosted.id,
         method: "GET",

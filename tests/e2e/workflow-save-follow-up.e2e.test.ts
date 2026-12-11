@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
+import { finalRunLinkUrl } from "@shared/final-run-link.ts";
+import { and, eq } from "drizzle-orm";
+import { setConfigKey } from "../../apps/engine/src/config/loader.ts";
 import {
   createEmptyDraftDocument,
   withLatestPreview,
@@ -10,6 +12,7 @@ import {
 import {
   conversationDrafts,
   conversations,
+  executions,
   externalApprovalPolicies,
   workflows,
 } from "../../apps/engine/src/db/schema/index.ts";
@@ -31,10 +34,10 @@ afterAll(async () => {
   await shutdown(env);
 }, 30_000);
 
-function readyDraft() {
+function readyDraft(slug: string) {
   let draft = withWorkflowDraft(createEmptyDraftDocument(), {
     name: "GitHub Private Repos by Owner",
-    slug: "github-private-repos-octocat",
+    slug,
     steps: [
       { id: "shape", kind: "transform", language: "javascript", expression: "return input.input;" },
     ],
@@ -51,8 +54,8 @@ function readyDraft() {
   };
 }
 
-async function seedConversation(): Promise<string> {
-  const draft = readyDraft();
+async function seedConversation(slug: string): Promise<string> {
+  const draft = readyDraft(slug);
   const [conversation] = await env.db
     .insert(conversations)
     .values({
@@ -89,8 +92,52 @@ async function getDetail(conversationId: string): Promise<{
 }
 
 describe("ready workflow saves stay deterministic", () => {
-  test("a short yes follow-up saves an inert draft without an extra confirm stall", async () => {
-    const conversationId = await seedConversation();
+  test("a CLI yes saves an inert draft and opens the owner’s final card before activation", async () => {
+    const conversationId = await seedConversation("github-private-repos-linked");
+    getMockProvider().setConversePlan(conversationId, [{ tool: "save_workflow_draft", args: {} }]);
+    const result = await cli(["--r", conversationId, "--p", "yes", "--output", "json"], {
+      env,
+      persona: "admin",
+      timeout: 60_000,
+    });
+    expect(result.exitCode).toBe(0);
+    const body = parseJson<{
+      status: string;
+      committed_workflow_id?: string | null;
+      pending_elicitation?: { input: unknown };
+    }>(result);
+    expect(body.status).toBe("awaiting_input");
+    expect(body.committed_workflow_id).toBeTruthy();
+    const url = new URL(finalRunLinkUrl(body.pending_elicitation?.input) ?? "");
+    expect(url.origin).toBe(env.baseUrl);
+    expect(url.pathname).toBe("/v1/tool-approvals/decide");
+    expect(url.searchParams.get("grant")).toBeTruthy();
+    const target = (await getDetail(conversationId)).conversation.target_workflow_id;
+    expect(target).toBe(body.committed_workflow_id);
+    const saved = await env.db
+      .select()
+      .from(workflows)
+      .where(
+        and(eq(workflows.tenant_id, env.tenantId), eq(workflows.id, body.committed_workflow_id!)),
+      );
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.draft_version_id).toBeTruthy();
+    expect(saved[0]?.current_version_id).toBeNull();
+    const runs = await env.db
+      .select({ id: executions.id })
+      .from(executions)
+      .where(
+        and(
+          eq(executions.tenant_id, env.tenantId),
+          eq(executions.workflow_id, body.committed_workflow_id!),
+        ),
+      );
+    expect(runs).toHaveLength(0);
+  }, 120_000);
+
+  test("without a public link a CLI yes still saves only an inert draft", async () => {
+    await setConfigKey("server.public_base_url", "", { force: true });
+    const conversationId = await seedConversation("github-private-repos-unlinked");
 
     getMockProvider().setConversePlan(conversationId, [{ tool: "save_workflow_draft", args: {} }]);
 

@@ -46,6 +46,7 @@ export function noteTitle(text: string): string {
 
 export interface IntakeNote {
   client_request_id: string;
+  independent_note?: true;
   title: string;
   body: string;
   captured_at: string;
@@ -56,6 +57,7 @@ export function intakeNote(text: string, now: Date, requestId: string): IntakeNo
   if (!body || body.length > NOTE_MAX_CHARS) return null;
   return {
     client_request_id: requestId,
+    independent_note: true,
     title: noteTitle(body),
     body,
     captured_at: now.toISOString(),

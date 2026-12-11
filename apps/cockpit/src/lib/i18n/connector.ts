@@ -391,18 +391,18 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorCredentials.choose": "Verbindung wählen",
   "connectorCredentials.choosePlaceholder": "Wählen…",
   "connectorCredentials.chooseHint":
-    "Der Connector sendet dann den Zugriff der Verbindung; nichts wird eingetippt.",
+    "Der Konnektor sendet dann den Zugriff der Verbindung; nichts wird eingetippt.",
   "connectorCredentials.noConnections": "Es gibt noch keine Verbindung.",
   "connectorCredentials.renew": "Neu anmelden",
   "connectorCredentials.renewViaConnection":
-    "Die Anmeldung läuft über die Verbindung {name}. Dort erneuert, gilt sie für jeden Connector, der sie nutzt.",
+    "Die Anmeldung läuft über die Verbindung {name}. Dort erneuert, gilt sie für jeden Konnektor, der sie nutzt.",
   "connectorCredentials.renewKey":
     "Der gespeicherte Schlüssel wird abgelehnt. „Neu anmelden“ öffnet das Feld für den neuen Schlüssel.",
   "connectorCredentials.renewFailed": "Die Anmeldung konnte nicht gestartet werden.",
   "connectorCredentials.renewAtProvider":
     "Der Anbieter lehnt die gespeicherte Anmeldung ab. „Neu anmelden“ führt zum Anbieter und wieder hierher.",
   "connectorCredentials.lostReadOnly":
-    "Die gespeicherte Anmeldung wird abgelehnt. Neu anmelden darf, wer diesen Connector ändern darf.",
+    "Die gespeicherte Anmeldung wird abgelehnt. Neu anmelden darf, wer diesen Konnektor ändern darf.",
   "connectorCredentials.signIn": "Anmelden",
   "connectorCredentials.openProvider": "Seite des Anbieters öffnen",
   "connectorCredentials.signInAtProvider":
@@ -412,10 +412,10 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorState.off": "Ausgeschaltet",
   "connectorState.signedIn": "Angemeldet",
   "connectorState.signedInOff": "Angemeldet, aber ausgeschaltet",
-  "connectorState.offBody": "SubKit sendet nichts über diesen Connector, bis er eingeschaltet ist.",
+  "connectorState.offBody": "SubKit sendet nichts über diesen Konnektor, bis er eingeschaltet ist.",
   "connectorState.enable": "Einschalten",
-  "connectorState.enabled": "Connector eingeschaltet",
-  "connectorState.enableFailed": "Der Connector ließ sich nicht einschalten.",
+  "connectorState.enabled": "Konnektor eingeschaltet",
+  "connectorState.enableFailed": "Der Konnektor ließ sich nicht einschalten.",
   "connectorCredentials.saveFailed": "Die Zugangsdaten konnten nicht gespeichert werden.",
   "connectorLabel.driver.http": "Web-API (HTTP)",
   "connectorLabel.driver.graphql": "GraphQL-API",
@@ -505,7 +505,7 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorEdit.saved": "Gespeichert",
   "connectorEdit.savedWithKey": "Gespeichert · Zugangsdaten ersetzt",
   "connectorEdit.deleted": "{name} gelöscht",
-  "connectorEdit.deleteUnused": "Kein Workflow nutzt diesen Connector.",
+  "connectorEdit.deleteUnused": "Kein Workflow nutzt diesen Konnektor.",
   "connectorEdit.deleteBreaks.one": "{count} Workflow bricht: {names}.",
   "connectorEdit.deleteBreaks.other": "{count} Workflows brechen: {names}.",
   "connectorEdit.edit": "Bearbeiten",
@@ -513,7 +513,7 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorStrip.state.connected": "Verbunden",
   "connectorStrip.line.expired.one": "{count} Workflow kann nicht laufen",
   "connectorStrip.line.expired.other": "{count} Workflows können nicht laufen",
-  "connectorStrip.line.notSignedIn": "Ohne Anmeldung kann kein Workflow diesen Connector nutzen",
+  "connectorStrip.line.notSignedIn": "Ohne Anmeldung kann kein Workflow diesen Konnektor nutzen",
   "connectorStrip.state.expired": "Anmeldung abgelaufen",
   "connectorStrip.state.off": "Ausgeschaltet",
   "connectorStrip.state.unreachable": "Nicht erreichbar",
@@ -535,7 +535,7 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
     "Die Antwort des Anbieters ließ sich nicht gegen einen Zugang tauschen",
   "connectorStrip.signInFailure.issuerMismatch":
     "Die Antwort kam von einem anderen Autorisierungsserver",
-  "connectorStrip.signInFailure.connectorGone": "Den Connector gibt es nicht mehr",
+  "connectorStrip.signInFailure.connectorGone": "Den Konnektor gibt es nicht mehr",
   "connectorStrip.signInFailure.notStartable": "Die Anmeldung ließ sich nicht starten",
   "connectorStrip.signInFailure.noPublicAddress": "Die Engine hat keine öffentliche Adresse",
   "connectorStrip.signInFailure.unsupportedCredential":
@@ -552,8 +552,8 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorPage.summary.checked": "geprüft {when}",
   "connectorPage.offLine": "Kein Workflow kann ihn nutzen.",
   "connectorPage.disable": "Ausschalten",
-  "connectorPage.disabled": "Connector ausgeschaltet",
-  "connectorPage.disableFailed": "Der Connector ließ sich nicht ausschalten.",
+  "connectorPage.disabled": "Konnektor ausgeschaltet",
+  "connectorPage.disableFailed": "Der Konnektor ließ sich nicht ausschalten.",
   "connectorPage.disableConsequence.one": "1 Workflow kann ihn dann nicht nutzen.",
   "connectorPage.disableConsequence.other": "{count} Workflows können ihn dann nicht nutzen.",
   "connectorPage.latency": "Antwortzeit",
@@ -568,7 +568,7 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorPage.credentials.replaceLine":
     "Die neuen Zugangsdaten ersetzen die alten sofort. Laufende Workflows nutzen sie ab dem nächsten Schritt.",
   "connectorPage.credentials.connectionLine":
-    "Wähle die Kontoverbindung, mit der sich dieser Connector anmeldet.",
+    "Wähle die Kontoverbindung, mit der sich dieser Konnektor anmeldet.",
   "connectorPage.credentials.chooseMissing": "Wähle zuerst eine Verbindung.",
   "connectorPage.credentials.newKey": "Neuer Schlüssel",
   "connectorPage.credentials.storedAt": "Gespeichert",
@@ -580,7 +580,7 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorPage.tools.reading": "Liest die Werkzeuge des Servers …",
   "connectorPage.tools.asks": "Fragt vorher",
   "connectorPage.tools.free": "Frei",
-  "connectorPage.tools.sheetSubtitle": "Werkzeug dieses Connectors",
+  "connectorPage.tools.sheetSubtitle": "Werkzeug dieses Konnektors",
   "connectorPage.tools.askFirst": "Vorher fragen",
   "connectorPage.tools.askFirstLine": "SubKit fragt dich, bevor es dieses Werkzeug nutzt.",
   "connectorPage.tools.inputs": "Eingaben",
@@ -609,7 +609,7 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorWizard.serviceMissing": "Wähle zuerst einen Dienst.",
   "connectorWizard.theService": "dem Dienst",
   "connectorWizard.signIn.accountLine": "Du meldest dich bei {service} an.",
-  "connectorWizard.signIn.keyLine": "Du fügst einen API-Schlüssel von {service} ein.",
+  "connectorWizard.signIn.keyLine": "Du fügst einen API-Key von {service} ein.",
   "connectorWizard.signIn.noneLine": "Nur für öffentliche Dienste.",
   "connectorWizard.review.state": "Noch nicht angemeldet",
   "connectorWizard.review.account":
@@ -619,7 +619,7 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorWizard.review.other":
     "SubKit verbindet sich mit {service}. Workflows senden erst etwas, wenn du sie freigibst.",
   "connectorOnboarding.lead":
-    "Ein Connector verbindet SubKit mit einem Dienst, den du schon nutzt. Die Anmeldung dauert meist unter einer Minute.",
+    "Ein Konnektor verbindet SubKit mit einem Dienst, den du schon nutzt. Die Anmeldung dauert meist unter einer Minute.",
   "connectorOnboarding.search": "Welchen Dienst nutzt du?",
   "connectorOnboarding.popular": "Häufig verbunden",
   "connectorOnboarding.matches": "Passende Dienste",
@@ -680,7 +680,7 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorLocal.error.container":
     "Diese Engine läuft in einem Container und kann keine lokalen Befehle starten. Nutze SubKit Desktop oder eine Engine auf dem Host, oder erreiche den Server über http://host.docker.internal.",
   "connectorLocal.error.selfConfirm":
-    "Du hast diesen Befehl eingetragen oder geändert, deshalb muss ein anderer Administrator ihn erlauben. Bitte ihn, diesen Connector zu öffnen und den Befehl zu erlauben.",
+    "Du hast diesen Befehl eingetragen oder geändert, deshalb muss ein anderer Administrator ihn erlauben. Bitte ihn, diesen Konnektor zu öffnen und den Befehl zu erlauben.",
   "connectorLocal.error.permission":
     "Lokale Befehle zu erlauben braucht ein eigenes Recht. Bitte einen Administrator, diesen Befehl zu erlauben.",
   "connectorLocal.error.failed":
@@ -692,7 +692,7 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorLocal.error.startFailed":
     "Der lokale Befehl ließ sich nicht starten. Prüfe Befehl, Argumente und Arbeitsordner und teste dann erneut.",
   "connectorLocal.error.notStdio":
-    "Dieser Connector startet keinen lokalen Befehl. Lade die Seite neu.",
+    "Dieser Konnektor startet keinen lokalen Befehl. Lade die Seite neu.",
   "connectorLocal.banner.askAdmin":
     "Bitte einen Administrator, diesen Befehl zu prüfen und zu erlauben.",
   "connectorLocal.approval.command": "Lokaler Befehl: {command}",

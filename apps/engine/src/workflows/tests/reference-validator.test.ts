@@ -41,6 +41,33 @@ describe("validateStepReferences", () => {
     expect(errors[0]?.field).toBe("expression");
   });
 
+  test("does not treat JavaScript template expressions as step references", () => {
+    const draft = wf([
+      { id: "repos", kind: "request", method: "GET", url: "https://example.com/repos" },
+      {
+        id: "table",
+        kind: "transform",
+        language: "javascript",
+        expression:
+          "const rows = input.scope.repos.data.map((repo) => `| ${repo.name} | ${repo.stargazers_count} |`); return rows.join('\\n');",
+      },
+    ]);
+    expect(validateStepReferences(draft)).toEqual([]);
+  });
+
+  test("still flags an unknown scope reference inside a JavaScript template expression", () => {
+    const draft = wf([
+      { id: "repos", kind: "request", method: "GET", url: "https://example.com/repos" },
+      {
+        id: "table",
+        kind: "transform",
+        language: "javascript",
+        expression: "return `| ${input.scope.repoz.data.name} |`;",
+      },
+    ]);
+    expect(validateStepReferences(draft).map((error) => error.bad_reference)).toEqual(["repoz"]);
+  });
+
   test("flags unknown step in branch.when", () => {
     const draft = wf([
       { id: "approval", kind: "request", method: "GET", url: "https://x/y" },

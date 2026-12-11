@@ -100,6 +100,7 @@ export async function runConnectorReauthScanForTenant(
       circuit_failure_count: row.circuit_failure_count,
       circuit_threshold: row.circuit_threshold,
       circuit_reset_ms: row.circuit_reset_ms,
+      circuit_open_until: row.circuit_open_until ?? null,
       needs_reauth: row.needs_reauth,
       auth_failed_at: row.auth_failed_at,
       auth_failed_reason: row.auth_failed_reason,

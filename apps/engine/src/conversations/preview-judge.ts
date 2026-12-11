@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
+import { judgeReason } from "@shared/i18n/judge-reasons.ts";
+import { DEFAULT_WORKSPACE_LANGUAGE, type WorkspaceLanguage } from "@shared/workspace-language.ts";
 import { z } from "zod";
 import type { Executor } from "../db/client.ts";
 import { checkJsonSchemaContract } from "../execution/json-schema-contract.ts";
+import { workspaceLanguage } from "../identity/index.ts";
 import { invoke } from "../llm/runtime/invoke.ts";
 import { logger } from "../logging/index.ts";
 import { truncateForLlm, truncateStepPreviewForLlm } from "../tools/truncate.ts";
@@ -12,10 +15,6 @@ import {
   outputMatchesFormat,
 } from "./output-format.ts";
 import { canonicalJson } from "./text-line-diff.ts";
-
-export const JUDGE_BREAKER_MAX_BLOCKS = 2;
-
-export const JUDGE_BREAKER_ESCALATE_AFTER = 2;
 
 const ARTIFACTS_TOTAL_BUDGET_CHARS = 6_000;
 const FINAL_OUTPUT_BUDGET_CHARS = 3_000;
@@ -162,16 +161,21 @@ function hasFinalOutput(params: JudgePreviewParams): boolean {
 function renderFinalOutputSection(params: JudgePreviewParams): string[] {
   if (!hasFinalOutput(params)) return [];
   const bounded = truncateForLlm(params.final_output, FINAL_OUTPUT_BUDGET_CHARS, { store: false });
+  const held = params.final_output_held === true;
   return [
     "",
-    "Final output the caller receives (after output_transform) — THIS is the object to judge. The step outputs above are only evidence of how it was produced:",
+    held
+      ? "Upstream output available during the held preview — evidence of the visible result, but NOT a delivered final output. Do not infer dispatch from it; use a `held_request` for the intended outbound destination and payload."
+      : "Final output the caller receives (after output_transform) — THIS is the object to judge. The step outputs above are only evidence of how it was produced:",
     "```json",
     renderJson(bounded.data),
     "```",
     ...(params.output_schema
       ? [
           "",
-          "Declared output_schema the final output must satisfy:",
+          held
+            ? "Declared output_schema for the intended visible result. In a held preview, use it only to check explicitly requested visible result fields; it neither proves delivery nor makes upstream output a delivered payload:"
+            : "Declared output_schema the final output must satisfy:",
           "```json",
           renderJson(params.output_schema),
           "```",
@@ -197,7 +201,9 @@ function renderJudgeAcceptance(acceptance: JudgeAcceptance | null | undefined): 
   ];
 }
 
-function buildJudgePrompt(params: JudgePreviewParams): string {
+const LANGUAGE_NAMES: Record<WorkspaceLanguage, string> = { de: "German", en: "English" };
+
+function buildJudgePrompt(params: JudgePreviewParams, language: WorkspaceLanguage): string {
   return [
     "Judge whether a workflow's previewed output satisfies the user's goal.",
     "",
@@ -221,6 +227,11 @@ function buildJudgePrompt(params: JudgePreviewParams): string {
     '- "partial": the output mostly satisfies the goal, but something the goal explicitly asks for is missing or empty.',
     '- "failed": the output does not satisfy the goal.',
     '- `missing` lists each concrete item the goal asks for that is absent or empty in the output (e.g. "project names are empty strings", "droplet specs (CPU/memory/disk) absent"). Empty when the verdict is "passes".',
+    ...(params.final_output_held === true
+      ? [
+          "- HELD PREVIEW: outbound writes are intentionally held and must never be described as already sent. A complete `held_request` is evidence of the intended destination and payload: judge those against the delivery and content criteria, and do not list delivery as missing merely because the request was held. Still report missing or empty destination/payload fields.",
+        ]
+      : []),
     "- Judge CONTENT, not cosmetic style. An empty value where the goal requires data is never a pass.",
     '- NAMED-FIELD COMPLETENESS: every field, column, or property the goal EXPLICITLY names must be present in the output. A table missing a column the goal listed, or an object missing a key the goal asked for, is at most "partial", never "passes" — list each absent named field in `missing`. Concretely: if the goal names four columns and the output table\'s header row carries only two of them, that is "partial" (the other two are missing) — do NOT pass it just because the rows present look well-formed. (Only judge fields the goal actually names; do not invent requirements. An EMPTY result set — zero data rows — is exempt: there is no data for the columns to carry.)',
     '- CRITERIA/FILTER CONSISTENCY: if the goal restricts the result to a subset (any "only X" / "where Y" / "by <whom>" / "in <category>" qualifier), the output must not contain items whose own values VISIBLY CONTRADICT that restriction — that means the filter was not applied → "failed". Concretely: if the goal asks only for items in a particular state and an output row plainly shows the OPPOSITE state, the filter was not applied → "failed", even if the table itself is well-formed. Judge only against restrictions the goal states and values visible in the output; an unverifiable count (the goal asks for N and fewer are shown, with no way to know how many exist) is NOT a violation on its own.',
@@ -228,6 +239,7 @@ function buildJudgePrompt(params: JudgePreviewParams): string {
     '- BUILD INSTRUCTIONS ARE NOT OUTPUT: parts of the goal that say HOW to build the workflow (step count or kinds, which expression language or definition field to use, "no separate transform step", "(not output_transform_function)", connector or endpoint choice, "preview it and save it") constrain the definition, not the output. Never list them in `missing` and never lower the verdict because the output does not mention them; judge only what the goal asks the output to contain.',
     '- RAW PAYLOAD IS NOT A RESULT: when the goal asks for a shaped or derived result (one value, a selection, a ranking, a summary, a composed message) and the final output is still the raw upstream payload (the full API response with its unselected arrays and metadata), the shaping never happened → "failed". A final output that only wraps the raw payload in a new key is the same failure.',
     "",
+    `Write \`reason\` and every \`missing\` item in ${LANGUAGE_NAMES[language]}, the language of the person reading the verdict; keep field names, ids and values as they appear in the output.`,
     "Return ONLY the JSON object { reason, missing, verdict }. Write the reason first and derive the verdict from it; a verdict that contradicts its own reason is invalid.",
   ].join("\n");
 }
@@ -294,7 +306,10 @@ async function invokeJudgeOnce(prompt: string, params: JudgePreviewParams): Prom
 
 export async function judgePreview(params: JudgePreviewParams): Promise<PreviewJudgeOutcome> {
   try {
-    const prompt = buildJudgePrompt(params);
+    const language = params.db
+      ? await workspaceLanguage(params.tenant_id, params.db)
+      : DEFAULT_WORKSPACE_LANGUAGE;
+    const prompt = buildJudgePrompt(params, language);
     let verdict = coerceVerdict(await invokeJudgeOnce(prompt, params));
     if (!verdict) {
       logger.info({
@@ -320,7 +335,7 @@ export async function judgePreview(params: JudgePreviewParams): Promise<PreviewJ
       });
       return {
         verdict: "partial",
-        reason: `The final output does not satisfy the declared output_schema: ${schemaMissing.join("; ")}`,
+        reason: judgeReason(language, { kind: "schema", values: schemaMissing }),
         missing: [...new Set([...verdict.missing, ...schemaMissing])].slice(0, 12),
       };
     }
@@ -350,7 +365,7 @@ export async function judgePreview(params: JudgePreviewParams): Promise<PreviewJ
           });
           return {
             verdict: "partial",
-            reason: `The goal asks for output as a ${fmt.replace("_", " ")}, but the previewed output is not rendered in that format.`,
+            reason: judgeReason(language, { kind: "format", format: fmt }),
             missing: check.missing,
           };
         }
@@ -367,7 +382,7 @@ export async function judgePreview(params: JudgePreviewParams): Promise<PreviewJ
         });
         return {
           verdict: "partial",
-          reason: `The goal asks for ${missingFields.join(", ")}, but ${missingFields.length === 1 ? "it is" : "they are"} absent from the previewed output.`,
+          reason: judgeReason(language, { kind: "fields", values: missingFields }),
           missing: missingFields,
         };
       }
@@ -382,7 +397,7 @@ export async function judgePreview(params: JudgePreviewParams): Promise<PreviewJ
         });
         return {
           verdict: "partial",
-          reason: `The goal excludes ${violations.join(", ")}, but ${violations.length === 1 ? "that value appears" : "those values appear"} in the previewed output.`,
+          reason: judgeReason(language, { kind: "excluded", values: violations }),
           missing: violations,
         };
       }

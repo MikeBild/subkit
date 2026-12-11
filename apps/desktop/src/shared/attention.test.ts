@@ -107,16 +107,13 @@ describe("parseAttention", () => {
       count: first?.length ?? 0,
       connection: "online",
       mute: null,
-      update: null,
       quickCapture: null,
-      launchAtLogin: { checked: false, enabled: true },
-      liveView: false,
     });
-    const needsYou = menu.find(
+    const inbox = menu.find(
       (entry): entry is Extract<TrayMenuItem, { kind: "item" }> =>
-        entry.kind === "item" && entry.action === "needsYou",
+        entry.kind === "item" && entry.action === "inbox",
     );
-    expect(needsYou?.label).toBe("Braucht dich (1)");
+    expect(inbox?.label).toBe("Eingang (1)");
 
     const changed = parseAttention({
       items: [
