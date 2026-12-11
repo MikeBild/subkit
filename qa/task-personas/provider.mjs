@@ -6,8 +6,8 @@ const original = 'QA_TOTAL=5. Calculation: 2+3=5.';
 const calls = [];
 const requested = new Set();
 const received = [];
-const tally = (tool, streaming, scenario) => {
-  calls.push({tool, streaming, ...(scenario&&{scenario})});
+const tally = (tool, streaming, scenario, creationContext) => {
+  calls.push({tool, streaming, ...(scenario&&{scenario}), ...creationContext});
   writeFileSync('evidence/provider.json', JSON.stringify(calls,null,2)+'\n');
 };
 createServer(async (req,res) => {
@@ -239,7 +239,9 @@ createServer(async (req,res) => {
         (rejected && !messages.some(message=>JSON.stringify(message).includes('QA_REVISED_TOTAL'))))) {
       tool='inspect_playbook'; args={};
     }
-    tally(slowRound?'slow-round':tool ?? 'text',Boolean(stream),slowRound?stopScenario:null);
+    tally(slowRound?'slow-round':tool ?? 'text',Boolean(stream),slowRound?stopScenario:null, {
+      creation: Boolean(creationPrompt), offeredSaveTask: names.includes('save_task'),
+    });
     if(slowRound&&stream)requested.add('slow-round:'+stopScenario);
     if(slowRound&&stream)await new Promise(resolve=>setTimeout(resolve,15000));
     if (stream && messages.some(message=>JSON.stringify(message.content ?? '').match(/QA (?:retry|withdraw) \|/))) {
