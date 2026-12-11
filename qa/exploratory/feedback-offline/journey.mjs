@@ -196,22 +196,29 @@ async function goal(id, expected, action) {
 
 try {
   mkdirSync(evidence, { recursive: true });
+  report.setupStage = 'workspace-bootstrap';
   const boot = await request('/v1/bootstrap/complete', { key: null, method: 'POST', expected: 200,
     body: { token: bootstrapToken, admin_email: 'offline-owner@example.test', tenant_name: 'Synthetic QA Feedback' } });
   admin = boot.json.api_key;
   assert.ok(admin, 'workspace bootstrap issues the key for creating the two independent members');
+  report.setupStage = 'member-provisioning';
   author = await createUser('offline-author@example.test', 'Synthetic feedback author');
   const reader = await createUser('offline-reader@example.test', 'Synthetic feedback reader');
   const authorKey = await issueKey(author.id, 'Synthetic author');
   readerKey = await issueKey(reader.id, 'Synthetic reader');
+  report.setupStage = 'browser-launch';
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN ?? '/usr/bin/chromium' });
   report.chromium = browser.version();
+  report.setupStage = 'author-sign-in';
   const writer = await openCockpit(authorKey, 'de-DE');
+  report.setupStage = 'feedback-entry';
   await writer.goto(base + '/cockpit/settings?area=help');
   await writer.getByTestId('settings-help-report-open').waitFor();
+  report.setupStage = 'reader-sign-in';
   const readerLogin = await openCockpit(readerKey);
   const readerCookies = await readerLogin.context().cookies(base);
   await readerLogin.context().close();
+  delete report.setupStage;
   const freshReader = async action => {
     const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 960 } });
     try {

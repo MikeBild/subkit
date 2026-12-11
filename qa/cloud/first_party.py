@@ -569,7 +569,13 @@ def receipt(suite, folder, tag):
         statuses = {step["status"] for step in steps}
         status = "failed" if "failed" in statuses else "passed" if statuses == {"passed"} else "inconclusive"
         result.append({"id": id_, "status": status, "steps": steps})
-    return {"release": tag, "cases": result}
+    receipt_data = {"release": tag, "cases": result}
+    if suite == "feedback-offline" and not rows and report.get("setupStage") in (
+        "workspace-bootstrap", "member-provisioning", "browser-launch",
+        "author-sign-in", "feedback-entry", "reader-sign-in",
+    ):
+        receipt_data["setupStage"] = report["setupStage"]
+    return receipt_data
 
 
 if __name__ == "__main__":
