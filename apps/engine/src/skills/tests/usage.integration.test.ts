@@ -81,5 +81,5 @@ test("bug #1356: inventory counts only explicit successful loads by UTC day, Ski
     { tenant_id: tenant.id, sort: "title", order: "asc", limit: 1, offset: 1 },
     ctx.db,
   );
-  expect(page).toEqual([rows[1]]);
+  expect(page).toEqual(rows.slice(1, 2));
 });
