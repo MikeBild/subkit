@@ -666,6 +666,32 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         input.db,
       );
     }
+    if (
+      input.principal &&
+      (changeSkipped ||
+        decision.rule === "connector_trust" ||
+        decision.skip_reason !== "mode_not_confirm_before_execution")
+    ) {
+      await auditAwait(
+        {
+          tenant_id: input.tenant_id,
+          actor_id: input.principal.id,
+          actor_type: input.principal.kind,
+          action: AuditAction.TOOL_POLICY_CONFIRMATION_SKIPPED,
+          resource_type: "tool",
+          resource_id: input.tenant_id,
+          result: "success",
+          metadata: {
+            class: changeSkipped ? "write" : "guard",
+            rule_id: changeSkipped ? MCP_CHANGES_POLICY : decision.rule,
+            actor: input.principal.id,
+            tool: input.tool,
+            skip_reason: decision.skip_reason,
+          },
+        },
+        input.db,
+      );
+    }
     return emitted({
       kind: "proceed",
       decision,

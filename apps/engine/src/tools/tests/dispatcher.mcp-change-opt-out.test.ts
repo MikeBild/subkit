@@ -147,8 +147,25 @@ describe("tools/dispatcher — reversible SubKit changes from AI clients", () =>
     });
     expect(envelope.status).not.toBe("needs_confirm");
     expect(runs).toEqual(["update_workflow"]);
-    const policySkips = await testDb.db.select().from(auditLog).where(and(eq(auditLog.tenant_id, principal.tenant_id), eq(auditLog.action, "tool_policy.confirmation_skipped")));
-    expect(policySkips).toContainEqual(expect.objectContaining({ actor_id: principal.id, metadata: expect.objectContaining({ class: "write", rule_id: MCP_CHANGES_POLICY, actor: principal.id }) }));
+    const policySkips = await testDb.db
+      .select()
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.tenant_id, principal.tenant_id),
+          eq(auditLog.action, "tool_policy.confirmation_skipped"),
+        ),
+      );
+    expect(policySkips).toContainEqual(
+      expect.objectContaining({
+        actor_id: principal.id,
+        metadata: expect.objectContaining({
+          class: "write",
+          rule_id: MCP_CHANGES_POLICY,
+          actor: principal.id,
+        }),
+      }),
+    );
     const [row] = await skippedRows("update_workflow");
     expect(row?.actor_id).toBe(principal.id);
     expect(row?.metadata).toMatchObject({
