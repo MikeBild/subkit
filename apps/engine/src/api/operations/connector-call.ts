@@ -33,13 +33,45 @@ export const callConnectorOperation = defineOperation<CallInput, CallBody>({
       task_id: principal.auth_source?.kind === "task_run" ? principal.auth_source.task_id : null,
     };
     const policy = await resolveExternalPolicy(scope.db, scope.tenant_id, call);
-    if (
-      policy &&
-      (policy.area === "http" || policy.area === "graphql") &&
-      (policy.mode === "ask" ||
-        (policy.write &&
-          (await askBeforeWritingFor(scope.db, { tenant_id: scope.tenant_id, principal }, false))))
-    ) {
+    const source = principal.auth_source?.kind;
+    const external = source === "api_key" || source === "mcp_oauth" || source === "token_exchange";
+    const egress = external
+      ? await resolveExternalPolicy(scope.db, scope.tenant_id, { ...call, class: "egress" })
+      : null;
+    const supported = (rule: typeof policy) =>
+      rule && (rule.area === "http" || rule.area === "graphql");
+    const personalAsk =
+      supported(policy) &&
+      policy?.write &&
+      (await askBeforeWritingFor(scope.db, { tenant_id: scope.tenant_id, principal }, false));
+    const operationalAsk = supported(policy) && (policy?.mode === "ask" || personalAsk);
+    const egressAsk = supported(egress) && egress?.mode === "ask";
+    if (operationalAsk || egressAsk) {
+      const deciding = operationalAsk ? policy : egress;
+      const ruleId = personalAsk
+        ? "ask_before_writing"
+        : (deciding?.rule_id ?? (!operationalAsk ? "egress|workspace|*|*" : "write_gate"));
+      const reasonClass = personalAsk
+        ? ("guard" as const)
+        : !operationalAsk
+          ? ("egress" as const)
+          : deciding?.rule_id
+            ? deciding.write
+              ? ("write" as const)
+              : ("read" as const)
+            : ("guard" as const);
+      const reason = {
+        class: reasonClass,
+        rule_id: ruleId,
+        scope:
+          reasonClass === "guard"
+            ? ("builtin" as const)
+            : (deciding?.scope ?? ("workspace" as const)),
+        change_url:
+          reasonClass === "guard"
+            ? "/settings?area=rules"
+            : `/settings?area=rules&rule_id=${encodeURIComponent(ruleId)}`,
+      };
       const id = crypto.randomUUID();
       const { id: _id, ...args } = body;
       const requested = await requestApproval({
@@ -49,45 +81,86 @@ export const callConnectorOperation = defineOperation<CallInput, CallBody>({
         tool: "call_connector",
         surface: "mcp",
         via: "api",
-        reason: policy.mode === "ask" ? policy.reason : "ask_before_writing",
+        reason: personalAsk ? "ask_before_writing" : (deciding?.reason ?? "write_gate"),
+        confirmation_reason: reason,
+        ...(!operationalAsk && egress?.connector_id && egress.operation
+          ? {
+              egress_target: {
+                class: "egress" as const,
+                area: egress.area,
+                connector_id: egress.connector_id,
+                operation: egress.operation,
+                revision: egress.revision,
+              },
+            }
+          : {}),
         execution_mode: null,
-        args: { ...args, connector_id: body.id },
+        args: { ...args, connector_id: body.id, response_mode: "full" },
       });
       return reject.conflict(
         "A person must approve this external request.",
-        { approval_id: id, approval_url: requested.approval_url },
+        { needs_confirm: true, reason, approval_id: id, approval_url: requested.approval_url },
         "approval_required",
       );
     }
     const result = await callConnector({
-      ...(policy && (policy.area === "http" || policy.area === "graphql")
+      ...(supported(policy) || supported(egress)
         ? {
             before_dispatch: async (_credential, request) => {
-              const guard = await verifyExternalReceipt(
-                scope.db,
-                scope.tenant_id,
-                { ...call, method: request.method, path: request.url },
-                policy,
-              );
-              await auditAwait(
-                {
-                  tenant_id: scope.tenant_id,
-                  actor_id: principal.id,
-                  actor_type: principal.kind,
-                  action: AuditAction.WORKSPACE_EXTERNAL_APPROVAL_USED,
-                  resource_type: "connector",
-                  resource_id: body.id,
-                  result: "success",
-                  metadata: {
-                    ...(policy.mode === "allow"
-                      ? { approval_kind: "rule", rule_ids: policy.rule_id ? [policy.rule_id] : [] }
-                      : {}),
-                    revision: policy.revision,
-                    operation: policy.operation,
+              let guard: { redirect: "manual" } | undefined;
+              for (const receipt of [policy, egress]) {
+                if (!receipt || !supported(receipt)) continue;
+                guard = await verifyExternalReceipt(
+                  scope.db,
+                  scope.tenant_id,
+                  { ...call, class: receipt.class, method: request.method, path: request.url },
+                  receipt,
+                );
+              }
+              for (const receipt of [policy, egress]) {
+                if (!receipt || !supported(receipt) || receipt.mode !== "allow") continue;
+                await auditAwait(
+                  {
+                    tenant_id: scope.tenant_id,
+                    actor_id: principal.id,
+                    actor_type: principal.kind,
+                    action: AuditAction.TOOL_POLICY_CONFIRMATION_SKIPPED,
+                    resource_type: "connector",
+                    resource_id: body.id,
+                    result: "success",
+                    metadata: {
+                      class: receipt.class ?? (receipt.write ? "write" : "read"),
+                      rule_id: receipt.rule_id,
+                      actor: principal.id,
+                    },
                   },
-                },
-                scope.db,
-              );
+                  scope.db,
+                );
+              }
+              if (policy) {
+                await auditAwait(
+                  {
+                    tenant_id: scope.tenant_id,
+                    actor_id: principal.id,
+                    actor_type: principal.kind,
+                    action: AuditAction.WORKSPACE_EXTERNAL_APPROVAL_USED,
+                    resource_type: "connector",
+                    resource_id: body.id,
+                    result: "success",
+                    metadata: {
+                      ...(policy.mode === "allow"
+                        ? {
+                            approval_kind: "rule",
+                            rule_ids: policy.rule_id ? [policy.rule_id] : [],
+                          }
+                        : {}),
+                      revision: policy.revision,
+                      operation: policy.operation,
+                    },
+                  },
+                  scope.db,
+                );
+              }
               return guard;
             },
           }

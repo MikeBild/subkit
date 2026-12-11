@@ -7,7 +7,11 @@ import { upsertCredential } from "../../credentials/service.ts";
 import { apiKeys, auditLog, externalApprovalPolicies, users } from "../../db/schema/index.ts";
 import { createRole } from "../../rbac/roles.ts";
 import { createDeterministicHexFactory } from "../../test-helpers/determinism/ids.ts";
-import { createHttpTestServer, type HttpTestServer } from "../tests/setup.ts";
+import {
+  browserSessionHeaders,
+  createHttpTestServer,
+  type HttpTestServer,
+} from "../tests/setup.ts";
 
 const hex = createDeterministicHexFactory(0xc4112_5e51);
 
@@ -164,8 +168,17 @@ test("bug #1366: API-key disclosure defaults to Ask, allows data with an audited
     },
   });
   expect(captured).toHaveLength(0);
+  const internal = await fetch(`${ctx.baseUrl}/v1/connectors/${connectorId}/call`, {
+    method: "POST",
+    headers: await browserSessionHeaders(ctx, ctx.userId),
+    body: JSON.stringify({ method: "GET", path: "/v1/customers" }),
+  });
+  expect(internal.status).toBe(200);
+  expect(await internal.json()).toMatchObject({ body: { data: { id: "cust_42" } } });
+  captured = [];
   const writeAsk = await fetch(`${ctx.baseUrl}/v1/connectors/${connectorId}/call`, {
-    method: "POST", headers: adminAuth(),
+    method: "POST",
+    headers: adminAuth(),
     body: JSON.stringify({ method: "POST", path: "/v1/customers" }),
   });
   expect(writeAsk.status).toBe(409);
@@ -217,6 +230,60 @@ test("bug #1366: API-key disclosure defaults to Ask, allows data with an audited
       { class: "egress", area: "workspace", connector_id: null, operation: null, mode: "allow" },
     ],
   });
+  await ctx.db
+    .update(externalApprovalPolicies)
+    .set({
+      revision: 2,
+      rules: [
+        { area: "http", connector_id: connectorId, operation: null, mode: "ask" },
+        { class: "egress", area: "workspace", connector_id: null, operation: null, mode: "allow" },
+      ],
+    })
+    .where(eq(externalApprovalPolicies.tenant_id, ctx.tenantId));
+  const operational = await send();
+  expect(operational.status).toBe(409);
+  expect(await operational.json()).toMatchObject({
+    details: { reason: { class: "read", rule_id: `http|${connectorId}|*`, scope: "connector" } },
+  });
+  expect(captured).toHaveLength(1);
+  await ctx.db
+    .update(externalApprovalPolicies)
+    .set({
+      revision: 3,
+      rules: [
+        { area: "workspace", connector_id: null, operation: null, mode: "allow" },
+        { class: "egress", area: "workspace", connector_id: null, operation: null, mode: "ask" },
+        {
+          class: "egress",
+          area: "http",
+          connector_id: connectorId,
+          operation: `GET ${mockBaseUrl}/v1/customers`,
+          mode: "allow",
+        },
+      ],
+      legacy_before: null,
+    })
+    .where(eq(externalApprovalPolicies.tenant_id, ctx.tenantId));
+  expect((await send()).status).toBe(200);
+  const otherAction = await fetch(`${ctx.baseUrl}/v1/connectors/${connectorId}/call`, {
+    method: "POST",
+    headers: adminAuth(),
+    body: JSON.stringify({ method: "GET", path: "/v1/other" }),
+  });
+  expect(otherAction.status).toBe(409);
+  expect(await otherAction.json()).toMatchObject({
+    details: { reason: { class: "egress", rule_id: "egress|workspace|*|*", scope: "workspace" } },
+  });
+  expect(captured).toHaveLength(2);
+  await ctx.db
+    .update(externalApprovalPolicies)
+    .set({
+      revision: 4,
+      rules: [
+        { class: "egress", area: "workspace", connector_id: null, operation: null, mode: "allow" },
+      ],
+    })
+    .where(eq(externalApprovalPolicies.tenant_id, ctx.tenantId));
 });
 
 describe("POST /v1/connectors/{id}/call", () => {
