@@ -1,3 +1,4 @@
+import { finishPersonalSetup } from '../../lib/personal-setup.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { PIN } from '../../release-pin.mjs';
@@ -198,16 +199,11 @@ try {
     await select('job-other');
     await memberPage.getByTestId('setup-job-other-input').fill(job);
     await select('job-apply');
-    await select('service-slack');
-    await select('service-jira');
-    await select('services-apply');
-    await select('approver-self');
-    await select('env-prod');
-    await screenshot(memberPage, 'member-custom-environment');
-    await select('notify-immediately');
-    await screenshot(memberPage, 'member-custom-summary');
-    row.write = await writeSetup(memberPage, () => select('accept'));
-    assert.equal(row.write.http, 200);
+    row.writes = await finishPersonalSetup(memberPage, {
+      openSettings: () => open(memberPage, '/settings?area=setup'),
+      writeSetup, services: ['slack', 'jira'], environment: 'prod',
+    });
+    await screenshot(memberPage, 'member-custom-settings');
     row.memberSetup = await api(setupPath, memberKey);
     assert.equal(row.memberSetup.first_job, job);
     assert.deepEqual(row.memberSetup.services, ['slack', 'jira']);

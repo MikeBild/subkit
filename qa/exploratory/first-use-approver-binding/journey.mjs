@@ -1,3 +1,4 @@
+import { finishPersonalSetup } from '../../lib/personal-setup.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -309,16 +310,12 @@ try{
     await select('job-other');
     await person.getByTestId('setup-job-other-input').fill('Review the synthetic inventory count');
     await select('job-apply');
-    await select('service-slack');
-    await select('services-apply');
-    await select('approver-teammate');
-    await person.getByTestId('setup-approver-email').fill(nomineeEmail);
-    await select('approver-apply');
-    await select('env-dev');
-    await select('notify-immediately');
-    await screenshot(person,'member-nomination-summary');
-    row.nomination=await writeSetup(person,()=>select('accept'));
-    assert.equal(row.nomination.http,200);
+    row.writes = await finishPersonalSetup(person, {
+      openSettings: () => open(person, '/settings?area=setup'),
+      writeSetup, services: ['slack'], nominee: nomineeEmail, environment: 'dev',
+    });
+    row.nomination = row.writes.approver ?? row.writes.summary;
+    await screenshot(person, 'member-nomination-settings');
     const before=await api(setupPath,requester.key);
     row.beforeAdmin={settings:facts(before),users:await users(),
       audit:(await audit()).filter(x=>!baselineIds.has(x.id)&&x.actor_id===requester.id).map(x=>x.action)};
