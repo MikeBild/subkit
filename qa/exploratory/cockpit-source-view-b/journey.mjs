@@ -204,15 +204,24 @@ try {
       assert.equal(identity.status(), 200);
       assert.equal((await identity.json()).id, actor.id);
       const reopened = await fresh.newPage();
-      await reopened.goto(copiedUrl);
+      const startup = observeBrowserStartup(reopened, new URL(base).origin);
       const list = reopened.locator('[data-slot="collection"]');
-      await list.getByRole('button', { name: raw.name, exact: true }).waitFor();
-      row.actual.fresh = {
-        sameUrl: reopened.url() === copiedUrl,
-        query: await list.getByRole('searchbox').inputValue(),
-        shown: await names(list),
-      };
-      assert.deepEqual(row.actual.fresh, { sameUrl: true, query: 'Raw source', shown: [raw.name] });
+      const observation = {};
+      row.actual.fresh = observation;
+      const response = await reopened.goto(copiedUrl);
+      observation.documentStatus = response?.status();
+      observation.sameUrl = reopened.url() === copiedUrl;
+      await startup(() => list.getByRole('button', { name: raw.name, exact: true }).waitFor(), observation);
+      observation.query = await list.getByRole('searchbox').inputValue();
+      observation.shown = await names(list);
+      assert.equal(observation.documentStatus, 200);
+      assert.equal(observation.sameUrl, true);
+      assert.equal(reopened.url(), copiedUrl);
+      assert.equal(observation.query, 'Raw source');
+      assert.deepEqual(observation.shown, [raw.name]);
+      if (observation.startup?.recoveredAfterReload) {
+        throw new Error('The copied query became visible only after a reload in the fresh context');
+      }
     } finally {
       await fresh.close();
     }

@@ -14395,7 +14395,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
-        "line": 220
+        "line": 229
       },
       "status": "automated",
       "criteria": [
@@ -14415,7 +14415,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
-        "line": 230
+        "line": 239
       },
       "status": "automated",
       "criteria": [
