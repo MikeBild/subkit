@@ -60,6 +60,18 @@ describe("cockpitConnectorUrl", () => {
     ).toBe(`https://engine.example.org/cockpit/connectors/${ID}?signed_in=1`);
   });
 
+  test("a successful desktop sign-in returns to the connector in its installation", () => {
+    const installationId = "018f4b4a-6d33-7b3a-9c2d-1234567890c2";
+    expect(
+      cockpitConnectorUrl({
+        connector_id: ID,
+        installation_id: installationId,
+        redirect_uri: "https://example.test/v1/oauth/callback",
+        outcome: { kind: "signed_in" },
+      }),
+    ).toBe(`https://example.test/cockpit/i/${installationId}/connectors/${ID}?signed_in=1`);
+  });
+
   test("a failed sign-in returns with its failure code and nothing else", () => {
     for (const failure of SIGN_IN_FAILURES)
       expect(
