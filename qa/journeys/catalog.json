@@ -5659,6 +5659,60 @@
       "cases": [
         "repository-owner-reopen-only-private-owned-github-repositories"
       ]
+    },
+    "launcher-http-clips-and-notes": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/http-clips-and-notes/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "clipper-http-capture-body-at-limit",
+        "desktop-http-note-keeps-line-breaks-after-edit"
+      ]
+    },
+    "launcher-http-intake-capture-search": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/http-intake-capture-search/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "clipper-http-capture-time-preserves-original",
+        "desktop-http-mention-finds-literal-punctuation"
+      ]
     }
   },
   "journeys": [
@@ -23757,10 +23811,11 @@
         "path": "qa/exploratory/http-clips-and-notes/journey.mjs",
         "line": 67
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 2,000,000-character capture body survives storage. One more character is rejected without creating a clip."
-      ]
+      ],
+      "suite": "launcher-http-clips-and-notes"
     },
     {
       "id": "clipper-http-capture-filter-includes-restored-drafts",
@@ -23795,10 +23850,11 @@
         "path": "qa/exploratory/http-intake-capture-search/journey.mjs",
         "line": 67
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Capture time remains in the immutable original when the clip title is edited later."
-      ]
+      ],
+      "suite": "launcher-http-intake-capture-search"
     },
     {
       "id": "clipper-http-capture-title-max-length",
@@ -25727,10 +25783,11 @@
         "path": "qa/exploratory/http-intake-capture-search/journey.mjs",
         "line": 83
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An encoded title substring with a plus sign and Unicode matches only the exact note title, case-insensitively."
-      ]
+      ],
+      "suite": "launcher-http-intake-capture-search"
     },
     {
       "id": "desktop-http-mention-id-selects-note-despite-conflicting-search",
@@ -25860,10 +25917,11 @@
         "path": "qa/exploratory/http-clips-and-notes/journey.mjs",
         "line": 84
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A multiline body edit round-trips exactly and leaves the original quick-note snapshot intact."
-      ]
+      ],
+      "suite": "launcher-http-clips-and-notes"
     },
     {
       "id": "desktop-http-note-request-conflict-preserves-first-capture",

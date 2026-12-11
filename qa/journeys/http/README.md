@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-517 journeys, 185 automated. Generated from `qa/journeys/catalog.json`.
+517 journeys, 189 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -50,9 +50,9 @@
 | [chat-user-reviews-stdio-command-before-start](chat-user-reviews-stdio-command-before-start.md) | Set up a local MCP server in chat and decide when its command may first run. | automated |
 | [clipper-http-annotation-at-capture-limit](clipper-http-annotation-at-capture-limit.md) | A maximum-length clip annotation stays separate from the captured body, and an oversized annotation is rejected. | spec only |
 | [clipper-http-blank-author-retry-preserves-unicode-attribution](clipper-http-blank-author-retry-preserves-unicode-attribution.md) | An explicitly blank author is rejected. Retrying with a Unicode author saves the original attribution with outer spaces removed. | spec only |
-| [clipper-http-capture-body-at-limit](clipper-http-capture-body-at-limit.md) | A 2,000,000-character capture body survives storage. One more character is rejected without creating a clip. | spec only |
+| [clipper-http-capture-body-at-limit](clipper-http-capture-body-at-limit.md) | A 2,000,000-character capture body survives storage. One more character is rejected without creating a clip. | automated |
 | [clipper-http-capture-filter-includes-restored-drafts](clipper-http-capture-filter-includes-restored-drafts.md) | The capture origin filter includes recovered and fresh source captures, and excludes notes without a source address. | spec only |
-| [clipper-http-capture-time-preserves-original](clipper-http-capture-time-preserves-original.md) | Capture time remains in the immutable original when the clip title is edited later. | spec only |
+| [clipper-http-capture-time-preserves-original](clipper-http-capture-time-preserves-original.md) | Capture time remains in the immutable original when the clip title is edited later. | automated |
 | [clipper-http-capture-title-max-length](clipper-http-capture-title-max-length.md) | A 1000-character Unicode title is saved exactly. A 1001-character title is rejected without creating another clip. | spec only |
 | [clipper-http-category-name-length-boundary](clipper-http-category-name-length-boundary.md) | Collect into a category at the documented length limit | spec only |
 | [clipper-http-changing-category-keeps-existing-source-evidence](clipper-http-changing-category-keeps-existing-source-evidence.md) | Reclassifying a clip preserves previously attached evidence as well as its original source. | spec only |
@@ -153,14 +153,14 @@
 | [desktop-http-malformed-client-request-id-rejects-capture](desktop-http-malformed-client-request-id-rejects-capture.md) | A request without a valid UUID produces no quick note. A corrected request stores exactly one note and its request ID. | spec only |
 | [desktop-http-markdown-attachment-size-is-reported-in-bytes](desktop-http-markdown-attachment-size-is-reported-in-bytes.md) | The attachment badge counts encoded bytes rather than Markdown characters for Unicode content. | spec only |
 | [desktop-http-mention-address-is-null-for-quick-note](desktop-http-mention-address-is-null-for-quick-note.md) | Quick-note references have a null source address, unlike clipped-page references. | spec only |
-| [desktop-http-mention-finds-literal-punctuation](desktop-http-mention-finds-literal-punctuation.md) | An encoded title substring with a plus sign and Unicode matches only the exact note title, case-insensitively. | spec only |
+| [desktop-http-mention-finds-literal-punctuation](desktop-http-mention-finds-literal-punctuation.md) | An encoded title substring with a plus sign and Unicode matches only the exact note title, case-insensitively. | automated |
 | [desktop-http-mention-id-selects-note-despite-conflicting-search](desktop-http-mention-id-selects-note-despite-conflicting-search.md) | Exact note ID lookup returns the selected note even when the accompanying title query would find a different note. | spec only |
 | [desktop-http-mention-index-reflects-note-rename](desktop-http-mention-index-reflects-note-rename.md) | After a quick note is renamed, mention search finds its current title and version and the old title no longer matches. | spec only |
 | [desktop-http-mention-matches-accented-title-regardless-of-case](desktop-http-mention-matches-accented-title-regardless-of-case.md) | An accented quick-note title can be found by case-insensitive search, while its original title is retained. | spec only |
 | [desktop-http-mention-query-length](desktop-http-mention-query-length.md) | A 200-character title query finds exactly the matching note. A 201-character query is refused with the note unchanged. | spec only |
 | [desktop-http-mention-reflects-discard-and-restore-state](desktop-http-mention-reflects-discard-and-restore-state.md) | New mention reads expose the current state and version as a quick note is discarded and restored. | spec only |
 | [desktop-http-multiline-note-preserves-indentation](desktop-http-multiline-note-preserves-indentation.md) | A reopened quick note preserves internal blank lines and indentation. | spec only |
-| [desktop-http-note-keeps-line-breaks-after-edit](desktop-http-note-keeps-line-breaks-after-edit.md) | A multiline body edit round-trips exactly and leaves the original quick-note snapshot intact. | spec only |
+| [desktop-http-note-keeps-line-breaks-after-edit](desktop-http-note-keeps-line-breaks-after-edit.md) | A multiline body edit round-trips exactly and leaves the original quick-note snapshot intact. | automated |
 | [desktop-http-note-request-conflict-preserves-first-capture](desktop-http-note-request-conflict-preserves-first-capture.md) | Keep the first quick note when a request ID is reused with changed content | spec only |
 | [desktop-http-note-snapshot-requires-source-for-capture](desktop-http-note-snapshot-requires-source-for-capture.md) | A quick note with an original title and no source is accepted. Source URL metadata without a capture address is rejected without adding a note. | spec only |
 | [desktop-http-original-and-working-note-titles-stay-distinct](desktop-http-original-and-working-note-titles-stay-distinct.md) | A quick note can carry an explicit original title distinct from its editable title without becoming a source capture. | spec only |
