@@ -89,17 +89,24 @@ try {
   const home=async()=>{await page.goto(base+prefix+'/intake');await visible(a.title).waitFor();await visible(b.title).waitFor();await visible(clipReview.title).waitFor();};
   const collection='apps/cockpit/src/features/inbox/model/inbox-items.ts';
   const chip=name=>inbox.locator('[data-slot="filter-chips"]').getByRole('button',{name:new RegExp('^'+name+'(?:\\s|$)')});
-  const allTitles=[a.title,b.title,clipReview.title,support.title].sort();
+  const currentInventory=async()=>{
+    const initial=await titles();
+    for(const entry of [a,b,clipReview,support]) {
+      assert.equal(initial.filter(title=>title===entry.title).length,1);
+    }
+    return initial;
+  };
   await goal('cockpit-inbox-reset-kind-filter-restores-entries',collection,'Choosing All after Support restores the complete Inbox membership without editing an item.',async r=>{
     await home();
+    const initial=await currentInventory();
     const before=await saved(support);
     await chip('Support').click();
     await visible(a.title).waitFor({state:'hidden'});
     assert.deepEqual(await titles(),[support.title]);
     await chip('All').click();
     await visible(a.title).waitFor();
-    r.actual={visible:await titles(),version:(await saved(support)).version};
-    assert.deepEqual(r.actual.visible,allTitles);
+    r.actual={initial,visible:await titles(),version:(await saved(support)).version};
+    assert.deepEqual(r.actual.visible,initial);
     assert.equal(r.actual.version,before.version);
     await shot('reset-kind-filter');
   });
@@ -125,6 +132,7 @@ try {
   });
   await goal('cockpit-inbox-kind-groups-preserve-membership',collection,'Grouping by Kind separates Support and Collected entries. Removing grouping preserves all entries.',async r=>{
     await home();
+    const initial=await currentInventory();
     await inbox.locator('[data-segment="kind"]').click();
     const supportGroup=inbox.getByRole('region',{name:'Support',exact:true});
     const collectedGroup=inbox.getByRole('region',{name:'Collected',exact:true});
@@ -133,8 +141,8 @@ try {
     assert.equal(await collectedGroup.getByText(support.title,{exact:true}).count(),0);
     await inbox.locator('[data-segment="none"]').click();
     await supportGroup.waitFor({state:'hidden'});
-    r.actual={visible:await titles(),category:(await saved(support)).category};
-    assert.deepEqual(r.actual.visible,allTitles);
+    r.actual={initial,visible:await titles(),category:(await saved(support)).category};
+    assert.deepEqual(r.actual.visible,initial);
     assert.equal(r.actual.category,'support');
     await shot('ungrouped-membership');
   });

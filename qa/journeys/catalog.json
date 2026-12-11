@@ -13057,7 +13057,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 141
+        "line": 149
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
@@ -13073,11 +13073,11 @@
       "given": "Four entries in the mounted Inbox, one Support item and three Collected items, plus an independent HTTP reader.",
       "action": "Select Support, then All.",
       "expected": "Choosing All after Support restores the complete Inbox membership without editing an item.",
-      "readback": "Compare the exact visible titles with the seeded entries and independently reopen the support item.",
+      "readback": "Capture every visible title before the interaction, verify all four seeded items are present exactly once, then compare the complete restored inventory and reopen the support item independently.",
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 93
+        "line": 99
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
@@ -13097,7 +13097,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 106
+        "line": 113
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
@@ -13113,11 +13113,11 @@
       "given": "Four entries in the mounted Inbox, one Support item and three Collected items, plus an independent HTTP reader.",
       "action": "Select Kind, inspect both groups, then select None.",
       "expected": "Grouping by Kind separates Support and Collected entries. Removing grouping preserves all entries.",
-      "readback": "Compare the exact visible titles with the seeded entries and independently reopen the support item.",
+      "readback": "Capture every visible title before the interaction, verify all four seeded items are present exactly once, then compare the complete restored inventory and reopen the support item independently.",
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 126
+        "line": 133
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
@@ -13137,7 +13137,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 178
+        "line": 186
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
@@ -13157,7 +13157,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 119
+        "line": 126
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
