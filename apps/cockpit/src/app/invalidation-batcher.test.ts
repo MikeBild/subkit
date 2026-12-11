@@ -158,6 +158,37 @@ describe("coalescing live invalidations", () => {
     expect(starts).toHaveLength(count);
   });
 
+  test("bug #1353: settling attention preserves the independent runs deadline", async () => {
+    const attentionLog: string[] = [];
+    const runsLog: string[] = [];
+    const attention = watch(["attention"], attentionLog);
+    watch(["runs"], runsLog);
+    await settle();
+    attentionLog.length = 0;
+    runsLog.length = 0;
+
+    hold();
+    batcher.schedule([["attention"]]);
+    jest.advanceTimersByTime(450);
+    await settle();
+    batcher.schedule([["attention"]]);
+    jest.advanceTimersByTime(450);
+    await settle();
+
+    for (let tick = 0; tick < 20; tick += 1) {
+      batcher.schedule([["runs"]]);
+      jest.advanceTimersByTime(100);
+      await settle();
+      if (tick === 16) {
+        attention.release();
+        await settle();
+      }
+      if (tick < 19) expect(runsLog).toEqual([]);
+    }
+    expect(runsLog).toEqual(['["runs"]']);
+    expect(attentionLog).toHaveLength(2);
+  });
+
   test("keys are refreshed in the order they first arrived, each once", async () => {
     const log: string[] = [];
     watch(["runs"], log);
