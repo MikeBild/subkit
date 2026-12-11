@@ -2,7 +2,7 @@ import {
   recordConnectorMcpAuthorizationFailed,
   recordConnectorMcpAuthorizationStarted,
 } from "../../../audit/index.ts";
-import { cockpitInstallationIdFromPath } from "../../../auth/browser-session.ts";
+import { cockpitInstallationIdFromPath } from "../../../auth/index.ts";
 import {
   connectorSignIn,
   discardMcpOAuthState,

@@ -35,7 +35,7 @@ for (const surface of ["desktop", "hosted"] as const)
     let rejectFirstToken = false;
     let api = server.baseUrl;
     let cockpit = "/cockpit";
-    let headers = {
+    let headers: Record<string, string> = {
       ...(await browserSessionHeaders(server, server.userId)),
       "x-subkit-client": "cockpit",
     };
