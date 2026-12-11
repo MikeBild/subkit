@@ -141,14 +141,15 @@ async function findAttention(key,id){
   return row?{id:row.id,reason:row.reason,waiting_on:row.waiting_on??null}:null;
 }
 async function visibleAttention(page, id){
-  const [response] = await Promise.all([
-    page.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname === '/v1/attention'),
-    open(page, '/inbox'),
-  ]);
-  assert.equal(response.status(), 200);
-  const items = (await response.json()).items;
-  const attention = items.find(item => item.id === id);
-  assert.equal(attention?.subject?.name, workflowTitle);
+  await page.getByTestId('nav-intake').click();
+  await shown(page.getByTestId('inbox-page'));
+  const subject = await page.evaluate(async attentionId => {
+    const response = await fetch('/v1/attention');
+    if (!response.ok) throw new Error('Inbox readback HTTP ' + response.status);
+    const data = await response.json();
+    return data.items.find(item => item.id === attentionId)?.subject?.name;
+  }, id);
+  assert.equal(subject, workflowTitle);
   const title = page.getByTestId('inbox-page').getByText(workflowTitle, { exact: true });
   await shown(title);
   return { id, title: await title.innerText() };

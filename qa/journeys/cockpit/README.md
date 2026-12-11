@@ -296,7 +296,7 @@
 | [finance-investigate-failed-call-by-result-and-conversation](finance-investigate-failed-call-by-result-and-conversation.md) | Fehlgeschlagenen KI-Aufruf bis zur richtigen Unterhaltung prüfen | automated |
 | [finance-investigate-largest-person-spend-contributor](finance-investigate-largest-person-spend-contributor.md) | Größten Kostentreiber bis zur richtigen Unterhaltung prüfen | automated |
 | [finance-reconcile-usage-csv-utc](finance-reconcile-usage-csv-utc.md) | Nutzungsdaten nach UTC-Zeitintervall abgleichen | automated |
-| [first-time-job-services-personalize-chat-and-first-steps](first-time-job-services-personalize-chat-and-first-steps.md) | Erste Arbeitsschritte mit eigener Rolle und Diensten vorbereiten | automated |
+| [first-time-job-services-personalize-chat-home-and-new-chat](first-time-job-services-personalize-chat-home-and-new-chat.md) | Prepare the same personal first job from Chat home and a new chat | automated |
 | [first-time-setup-defer-saves-recommended-answers](first-time-setup-defer-saves-recommended-answers.md) | Ersteinrichtung zurückstellen und nach Neuanmeldung direkt einsteigen | automated |
 | [first-time-task-uses-personal-environment-on-create](first-time-task-uses-personal-environment-on-create.md) | Aufgabe in der persönlich gewählten Umgebung anlegen | automated |
 | [first-use-task-test-default-without-connectors](first-use-task-test-default-without-connectors.md) | Aufgabe im neuen Workspace ohne Konnektoren in Test anlegen | automated |

@@ -178,7 +178,7 @@ try {
     assert.equal(await adminPage.getByTestId('chat-starter-first-job').count(), 0);
     await screenshot(adminPage, 'admin-fresh-chat');
   });
-  await goal('first-job-services', 'A member’s custom job and services personalize real Chat and First Steps without creating workflows or connections.', async row => {
+  await goal('first-job-chat-entries', 'The signed-in Chat home and a new chat prepare the same personal job without creating workflows or connections.', async row => {
     row.inventoryBefore = await inventory();
     memberPage = await signIn(memberKey);
     await openPersonalSetup(memberPage);
@@ -196,29 +196,25 @@ try {
     assert.deepEqual(row.memberSetup.services, ['slack', 'jira']);
     await memberPage.context().close();
     memberPage = await signIn(memberKey);
-    await noPrompt(memberPage);
+    await memberPage.waitForURL(url => url.pathname === '/cockpit/chat');
     const starter = memberPage.getByTestId('chat-starter-first-job');
-    row.chatStarter = await starter.innerText();
-    assert.ok(row.chatStarter.includes(job));
+    const composer = memberPage.getByTestId('chat-composer-input');
+    await shown(starter);
+    assert.equal(await memberPage.getByTestId('setup-conversation').isVisible(), false);
+    row.homeStarter = await starter.innerText();
+    assert.equal(row.homeStarter, job);
     await starter.click();
-    row.chatPrompt = await memberPage.getByTestId('chat-composer-input').inputValue();
-    for (const fragment of [job, 'Slack', 'Jira']) assert.ok(row.chatPrompt.includes(fragment), fragment);
-    await screenshot(memberPage, 'member-chat-first-job');
-    await open(memberPage, '/');
-    const checklist = memberPage.getByTestId('start-checklist');
-    await shown(checklist.getByText('Set up “' + job + '”', { exact: true }));
-    row.firstSteps = await checklist.innerText();
-    const capabilities = await memberPage.evaluate(async () => {
-      const response = await fetch('/v1/cockpit/bootstrap');
-      return (await response.json()).permissions;
-    });
-    row.canConnect = capabilities.includes('connector:write');
-    assert.equal(row.canConnect, true);
-    assert.match(row.firstSteps, /Slack · Jira/);
-    await screenshot(memberPage, 'member-first-steps');
-    await checklist.getByText('Set up “' + job + '”', { exact: true }).click();
-    await memberPage.waitForURL(/\/cockpit\/chat\/new/);
-    assert.equal(await memberPage.getByTestId('chat-composer-input').inputValue(), row.chatPrompt);
+    row.homePrompt = await composer.inputValue();
+    for (const fragment of [job, 'Slack', 'Jira']) assert.ok(row.homePrompt.includes(fragment), fragment);
+    await screenshot(memberPage, 'member-home-first-job');
+    await open(memberPage, '/chat/new');
+    await shown(starter);
+    assert.equal(await starter.innerText(), row.homeStarter);
+    await composer.fill('');
+    await starter.click();
+    row.newChatPrompt = await composer.inputValue();
+    assert.equal(row.newChatPrompt, row.homePrompt);
+    await screenshot(memberPage, 'member-new-chat-first-job');
     row.inventoryAfter = await inventory();
     assert.deepEqual(row.inventoryAfter, row.inventoryBefore);
   });

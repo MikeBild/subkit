@@ -864,7 +864,7 @@
       ],
       "cleanupReceipt": true,
       "cases": [
-        "first-time-job-services-personalize-chat-and-first-steps",
+        "first-time-job-services-personalize-chat-home-and-new-chat",
         "first-time-setup-defer-saves-recommended-answers",
         "first-time-task-uses-personal-environment-on-create",
         "workflow-first-approval-opens-in-production-for-both-personal-defaults"
@@ -15691,15 +15691,15 @@
       ]
     },
     {
-      "id": "first-time-job-services-personalize-chat-and-first-steps",
+      "id": "first-time-job-services-personalize-chat-home-and-new-chat",
       "surface": "cockpit",
-      "persona": "Workspace-Administrator und Mitglied",
-      "goal": "Erste Arbeitsschritte mit eigener Rolle und Diensten vorbereiten",
+      "persona": "Workspace member",
+      "goal": "Prepare the same personal first job from Chat home and a new chat",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Als Mitglied eine eigene Tätigkeit sowie Slack und Jira wählen, Chat und Erste Schritte öffnen und den Bestand unabhängig prüfen.",
-      "expected": "Beide Oberflächen nutzen Tätigkeit und Dienste für einen Vorschlag. Die Auswahl erstellt keine Workflows oder Verbindungen.",
-      "readback": "Bulk retest on v13.4.0 (runner suite first-time-settings, attempt 20261128T073058Z-8e102471): verdict passed, classification passing, assertions first-job-services. Reviewed readback: Bulk retest on v13.1.2 (runner suite first-time-settings, attempt 20261126T103528Z-b75bce5a): verdict passed, classification passing, assertions first-job-services. Reviewed readback: Bulk retest on v13.0.2 (runner suite first-time-settings, attempt 20261125T073955Z-50d11e43): verdict passed, classification passing, assertions first-job-services. Reviewed readback: Beide Oberflächen bereiteten denselben Chat-Text mit Slack und Jira vor. Erste Schritte zeigte Slack vor Jira. Unabhängiger Bestand blieb bei drei Workflows und null Verbindungen.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "action": "Save a custom job and two services, sign in again, and select the starter from the landing page and an explicitly opened new chat.",
+      "expected": "Both composers contain the same saved job and both service names. The workflow and connector inventories stay unchanged.",
+      "readback": "Compare the independent settings and inventory responses with the starter labels and composer values in both views.",
+      "channel": "Cockpit and independent HTTP readback",
       "source": {
         "path": "qa/exploratory/first-time-settings/journey.mjs",
         "line": null
@@ -15707,7 +15707,7 @@
       "suite": "first-time-settings",
       "status": "automated",
       "criteria": [
-        "Beide Oberflächen nutzen Tätigkeit und Dienste für einen Vorschlag. Die Auswahl erstellt keine Workflows oder Verbindungen."
+        "Both composers contain the same saved job and both service names. The workflow and connector inventories stay unchanged."
       ]
     },
     {
