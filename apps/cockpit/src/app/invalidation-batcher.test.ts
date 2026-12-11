@@ -64,6 +64,35 @@ afterEach(() => {
 });
 
 describe("coalescing live invalidations", () => {
+  test("bug #1353: a query mounted during the quiet window receives the deferred fresh value", async () => {
+    batcher.schedule([["attention"]]);
+    jest.advanceTimersByTime(100);
+    let release: () => void = () => {};
+    const initial = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let calls = 0;
+    const observer = new QueryObserver(client, {
+      queryKey: ["attention"],
+      staleTime: Number.POSITIVE_INFINITY,
+      queryFn: async () => {
+        calls += 1;
+        if (calls === 1) {
+          await initial;
+          return "old";
+        }
+        return "fresh";
+      },
+    });
+    stops.push(observer.subscribe(() => undefined));
+    jest.advanceTimersByTime(350);
+    await settle();
+    release();
+    await settle();
+    expect(observer.getCurrentResult().data).toBe("fresh");
+    expect(calls).toBe(2);
+  });
+
   test("a burst of 20 events fetches the attention list exactly once", async () => {
     const log: string[] = [];
     watch(["attention"], log);

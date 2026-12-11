@@ -48,7 +48,7 @@ test("bug #1353: a total-attention rail count remains a failure", () => {
   expect(actual).not.toEqual(expected);
 });
 
-const { renderedOverviewCount, overviewRows, inboxPath } = await import(
+const { renderedOverviewCount, overviewRows, overviewLoaded, inboxPath } = await import(
   new URL(
     "../exploratory/workspace-admin-sees-one-overview-refresh-per-event-burst/inbox.mjs",
     import.meta.url,
@@ -63,8 +63,8 @@ for (const count of [0, 3]) {
       new JSDOM(`<nav data-testid="nav-intake">Inbox${count ? `<span data-testid="nav-intake-count">${count}</span>` : ""}</nav>
       <main data-testid="inbox-page"><div data-slot="collection"><ul>
       <li id="search-attention:connector:c"><span title="Connector">Connector</span></li>
-      <li id="search-attention:intake:i"><span title="Collected">Collected</span></li>
-      </ul></div></main>`);
+      <li id="search-clip:i"><span title="Collected">Collected</span></li>
+      <li id="search-clips:group.example.test"><span title="group.example.test · 2 clips">Group</span></li></ul></div></main>`);
     Object.defineProperty(dom.window.HTMLElement.prototype, "checkVisibility", {
       value() {
         return true;
@@ -81,6 +81,7 @@ for (const count of [0, 3]) {
     expect(await overviewRows({ evaluate })).toEqual([
       { name: "Connector" },
       { name: "Collected" },
+      { name: "group.example.test · 2 clips" },
     ]);
     dom.window.close();
   });
@@ -105,4 +106,18 @@ test("burst reader observes the shipped always-visible rail without a retired si
     },
   });
   await restore();
+});
+
+test("burst reader distinguishes initial loading from settled empty", async () => {
+  const dom = new JSDOM(
+    '<main data-testid="inbox-page"><div data-slot="collection"><section data-slot="collection-skeleton" aria-busy="true"><ul><li>Loading</li></ul></section></div></main>',
+  );
+  const evaluate = (fn: () => unknown) =>
+    runInNewContext(`(${fn.toString()})()`, { document: dom.window.document });
+  expect(await overviewLoaded({ evaluate })).toBe(false);
+  expect(await overviewRows({ evaluate })).toEqual([]);
+  dom.window.document.querySelector("section")!.remove();
+  expect(await overviewLoaded({ evaluate })).toBe(true);
+  expect(await overviewRows({ evaluate })).toEqual([]);
+  dom.window.close();
 });
