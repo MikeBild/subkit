@@ -174,6 +174,7 @@ describe("runSuites", () => {
       const reservation = JSON.parse(
         await readFile(join(workDir, name, "evidence", "reservation.json"), "utf8"),
       );
+      expect(reservation.selectedCases).toEqual([suite.cases[0]]);
       expect(Object.keys(reservation.goals).sort()).toEqual([...suite.cases].sort());
       expect(Object.keys(reservation.doc_proof).sort()).toEqual([...suite.cases].sort());
       for (const item of cases) {

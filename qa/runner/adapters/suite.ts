@@ -97,6 +97,7 @@ export async function executeSuite(
       reservation,
       JSON.stringify({
         producer: "Bulk retest",
+        ...(context.only?.length ? { selectedCases: context.only } : {}),
         goals,
         doc_proof: docProof,
         release: { commit: context.subject.commit, tag: context.subject.tag },
