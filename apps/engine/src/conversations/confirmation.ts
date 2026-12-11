@@ -447,7 +447,33 @@ async function askedOnlyByDefault(input: ConfirmGateInput, rule: ToolModeRule): 
 }
 
 export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGateResult> {
-  let decision = policyDecide(input);
+  const source = input.principal?.auth_source?.kind;
+  const fullConnector = input.tool === "call_connector" && input.args.response_mode === "full";
+  const externalFull =
+    fullConnector &&
+    input.task_run !== true &&
+    source !== "task_run" &&
+    (input.via === "mcp" ||
+      source === "api_key" ||
+      source === "mcp_oauth" ||
+      source === "token_exchange");
+  const internalFull =
+    fullConnector &&
+    !externalFull &&
+    (input.task_run === true || source === "task_run" || source === "browser_session");
+  const classifiedFull =
+    !!input.principal && !!input.external_call && (externalFull || internalFull);
+  // Disclosure is decided separately; retain every operational input and guard.
+  let decision = policyDecide(
+    classifiedFull ? { ...input, args: { ...input.args, response_mode: "sample" } } : input,
+  );
+  const egressRule =
+    externalFull && input.external_call && input.principal && !input.verified_claim
+      ? await resolveExternalPolicy(input.db, input.tenant_id, {
+          ...input.external_call,
+          class: "egress",
+        })
+      : null;
   let workspaceRule: Awaited<ReturnType<typeof resolveExternalPolicy>> = null;
   if (
     input.external_call &&
@@ -474,6 +500,7 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         (write && personalAsk) ||
         input.execution_data_transfer ||
         (input.args.response_mode === "full" &&
+          !classifiedFull &&
           !(input.tool === "call_connector" && input.task_run === true)) ||
         decision.rule === "inline_credential" ||
         input.overrides?.[input.tool] === "confirm_before_execution";
@@ -507,6 +534,19 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         rule: "ask_before_writing",
       };
     }
+  }
+  if (
+    externalFull &&
+    !input.verified_claim &&
+    decision.kind !== "not_available_on_surface" &&
+    !input.prior_approval &&
+    egressRule?.mode !== "allow"
+  ) {
+    decision = {
+      kind: "needs_confirm",
+      mode: "confirm_before_execution",
+      rule: "computed_from_input",
+    };
   }
   let changeSkipped = false;
   let changeSettingCovers = false;
@@ -543,6 +583,26 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
     return emitted({ kind: "unavailable", reason: decision.reason, record: record("unavailable") });
   }
   if (decision.kind === "proceed") {
+    if (egressRule?.mode === "allow" && input.principal) {
+      await auditAwait(
+        {
+          tenant_id: input.tenant_id,
+          actor_id: input.principal.id,
+          actor_type: input.principal.kind,
+          action: AuditAction.TOOL_POLICY_CONFIRMATION_SKIPPED,
+          resource_type: "connector",
+          resource_id: egressRule.connector_id,
+          result: "success",
+          metadata: {
+            class: "egress",
+            rule_id: egressRule.rule_id,
+            actor: input.principal.id,
+            tool: input.tool,
+          },
+        },
+        input.db,
+      );
+    }
     if (workspaceRule && decision.rule === "workspace_external_rule" && input.principal) {
       const check = await input.precheck?.();
       if (check && !check.ok)

@@ -27,7 +27,12 @@ type Policy = Pick<
 >;
 export type Action = Omit<ExternalApprovalRule, "mode">;
 export function sameAction(a: Action, b: Action): boolean {
-  return a.area === b.area && a.connector_id === b.connector_id && a.operation === b.operation;
+  return (
+    a.class === b.class &&
+    a.area === b.area &&
+    a.connector_id === b.connector_id &&
+    a.operation === b.operation
+  );
 }
 export function participates(policy: Policy, resource: Participation): boolean {
   return (
@@ -67,6 +72,7 @@ export async function readExternalPolicy(db: Executor, tenant: string) {
   });
 }
 export interface ExternalCall {
+  class?: "egress" | undefined;
   source?: "workflow";
   connector_id: string | null;
   method?: string;
@@ -113,16 +119,17 @@ export async function resolveExternalPolicy(db: Executor, tenant: string, call: 
   const policy = await readExternalPolicy(db, tenant);
   const inWorkflow = call.source === "workflow" || !!call.workflow_id;
   const direct = !inWorkflow && !call.task_id && !call.device_area;
-  if (!policy.rules.length && !direct) return null;
+  if (!policy.rules.length && !direct && call.class !== "egress") return null;
   const described = await describeExternalCall(db, tenant, call, policy);
   if (!described) return null;
   const { effect, base, operation } = described;
   const { area, write } = effect;
-  const implicitAsk = write && direct;
+  const implicitAsk = call.class === "egress" || (write && direct);
   const governing = governingRule(policy.rules, effect);
   const mode = governing?.mode ?? (implicitAsk ? "ask" : null);
   return mode
     ? {
+        class: call.class,
         mode,
         reason: governing ? ("workspace_external_rule" as const) : ("write_gate" as const),
         ...(governing ? { rule_id: approvalRuleId(governing) } : {}),
@@ -165,7 +172,8 @@ export async function describeExternalCall(
     : [];
   if (
     call.connector_id
-      ? !connector || (policy.revision > 0 && !participates(policy, connector))
+      ? !connector ||
+        (call.class !== "egress" && policy.revision > 0 && !participates(policy, connector))
       : !call.device_area && (!inWorkflow || !call.path)
   )
     return null;
@@ -205,7 +213,7 @@ export async function describeExternalCall(
         ? operation !== "read"
         : area === "mcp" || (call.write ?? !["GET", "HEAD", "LIST"].includes(call.method ?? "GET"));
   return {
-    effect: { area, connector_id: call.connector_id, operation, write },
+    effect: { class: call.class, area, connector_id: call.connector_id, operation, write },
     operation,
     base: connector?.base ?? null,
   };
@@ -366,6 +374,7 @@ export async function verifyExternalReceipt(
   });
   if (
     current?.mode !== "allow" ||
+    current.class !== receipt.class ||
     current.area !== receipt.area ||
     current.revision !== receipt.revision ||
     current.base !== receipt.base ||

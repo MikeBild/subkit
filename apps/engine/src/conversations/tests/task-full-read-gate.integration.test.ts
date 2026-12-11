@@ -118,7 +118,28 @@ test("bug #1366: trusted external Full reads require Egress Allow while browser 
     pause_blocked: true,
     confirmation_kind: "external_write",
   };
-  expect((await runConfirmGate(input)).kind).toBe("duplicate_pending");
+  const callers = [
+    input,
+    { ...input, via: "api" as const },
+    {
+      ...input,
+      via: "chat" as const,
+      surface: "chat" as const,
+      principal: {
+        ...input.principal!,
+        auth_source: {
+          kind: "mcp_oauth" as const,
+          access_token_id: tenant.id,
+          client_id: "external-client",
+        },
+      },
+    },
+  ];
+  for (const caller of callers)
+    expect((await runConfirmGate(caller)).kind).toBe("duplicate_pending");
+  expect(
+    (await runConfirmGate({ ...input, args: { ...input.args, response_mode: "shape" } })).kind,
+  ).toBe("proceed");
   const browser = {
     ...input,
     via: "chat" as const,
@@ -133,7 +154,7 @@ test("bug #1366: trusted external Full reads require Egress Allow while browser 
     .update(externalApprovalPolicies)
     .set({ rules: [operational, { ...operational, class: "egress" }] })
     .where(eq(externalApprovalPolicies.tenant_id, tenant.id));
-  expect((await runConfirmGate(input)).kind).toBe("proceed");
+  for (const caller of callers) expect((await runConfirmGate(caller)).kind).toBe("proceed");
   const skips = await db
     .select()
     .from(auditLog)
@@ -157,4 +178,19 @@ test("bug #1366: trusted external Full reads require Egress Allow while browser 
   ]) {
     expect((await runConfirmGate({ ...input, ...overrides })).kind).toBe("duplicate_pending");
   }
+  await db
+    .update(externalApprovalPolicies)
+    .set({
+      rules: [
+        { ...operational, mode: "ask" },
+        { ...operational, class: "egress" },
+      ],
+    })
+    .where(eq(externalApprovalPolicies.tenant_id, tenant.id));
+  expect((await runConfirmGate(input)).kind).toBe("duplicate_pending");
+  await db
+    .update(externalApprovalPolicies)
+    .set({ rules: [operational] })
+    .where(eq(externalApprovalPolicies.tenant_id, tenant.id));
+  expect((await runConfirmGate(input)).kind).toBe("duplicate_pending");
 });

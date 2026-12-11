@@ -14,3 +14,9 @@ Full connector responses are forced to Ask in both `decideToolMode` and `runConf
 4. Documentation and UI proof (AC-9, AC-10): update both languages of when-subkit-asks and mcp-clients. Exercise the Rules and approval pages with qa-runner Playwright at 375/1280, keyboard and labelled controls. Keep the existing table layout; no settings parity or workflow Run-rule redesign.
 
 Each part must pass factory checks before pushing. Until part 2 lands, external Full requests retain their existing Ask protection. Part 1 alone does not complete the issue.
+
+## Part 2 continuation boundary
+
+2a delivers the class-isolated JSON rule representation and governing-rule lookup, legacy connector Egress resolution, class-bound receipts, and confirmation-gate classification for trusted MCP/API-key callers versus browser/task context. Unclassified rows keep their existing operational semantics, including the personal Write default. Egress Allow gets a skipped-confirmation audit. Tests live in identity/core/approval-rule-match.test.ts, identity/external-approval-policy.test.ts and conversations/tests/task-full-read-gate.integration.test.ts.
+
+2b must finish structured reasons across MCP/HTTP/CLI and skipped audits for all other deciding classes, add actual transport dispatch tests, and integrate the administrator mutation with the Rules UI. Do not expose classed rows through the existing API until the UI distinguishes them: its current matching and labels assume all rows are operational. The schema remains JSONB, so adding an optional class needs no database migration. No public administrator API or UI for Egress is delivered by 2a. Gate evaluation replaces the unconditional Full guard only for recognized contexts; unknown contexts and probe tools retain it. Pending: transport-level proof, decision-row links, durable approvals and parts 3–4.

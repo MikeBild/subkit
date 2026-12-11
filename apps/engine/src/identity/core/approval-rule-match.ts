@@ -1,4 +1,5 @@
 export interface ApprovalRuleTarget {
+  readonly class?: "egress" | undefined;
   readonly area: string;
   readonly connector_id: string | null;
   readonly operation: string | null;
@@ -76,11 +77,17 @@ export function boundaryEffectsOf(manifest: unknown): BoundaryEffect[] | null {
 }
 
 export function approvalRuleId(rule: ApprovalRuleTarget): string {
-  return [rule.area, rule.connector_id ?? "*", rule.operation ?? "*"].join("|");
+  const target = [rule.area, rule.connector_id ?? "*", rule.operation ?? "*"].join("|");
+  return rule.class === "egress" ? `egress|${target}` : target;
 }
 
 function sameTarget(a: ApprovalRuleTarget, b: ApprovalRuleTarget): boolean {
-  return a.area === b.area && a.connector_id === b.connector_id && a.operation === b.operation;
+  return (
+    a.class === b.class &&
+    a.area === b.area &&
+    a.connector_id === b.connector_id &&
+    a.operation === b.operation
+  );
 }
 
 export function governingRule<R extends ApprovalRule>(
@@ -91,7 +98,7 @@ export function governingRule<R extends ApprovalRule>(
     target,
     { ...target, operation: null },
     { ...target, connector_id: null, operation: null },
-    { area: "workspace", connector_id: null, operation: null },
+    { class: target.class, area: "workspace", connector_id: null, operation: null },
   ]) {
     const rule = rules.find((candidate) => sameTarget(candidate, scope));
     if (rule) return rule;
