@@ -3,6 +3,13 @@ import ts from "typescript";
 import { substitutionUses } from "./calm-copy-substitutions.test-support";
 
 for (const body of [
+  'const values: readonly [Record<string,string>] = [branch ? {} : {origin:"url"}]; t("missing",values[0]);',
+  'const index = 0 as const; const values: readonly [Record<string,string>] = [branch ? {} : {origin:"url"}]; t("missing",values[index]);',
+  'const values: readonly [Record<string,string>] = [{origin:"url"}]; t("supplied",values[0]);',
+  'const values: readonly [readonly [Record<string,string>]] = [[branch ? {} : {origin:"url"}]]; t("missing",values[0][0]);',
+  'const values: readonly [{values:Record<string,string>}] = [{values:branch ? {} : {origin:"url"}}]; t("missing",values[0].values);',
+  'const values: readonly [Record<string,string>,Record<string,string>] = [{origin:"url"},{}]; const index = branch ? 0 : 1; t("missing",values[index]);',
+
   'const [values]: readonly [Record<string,string>] = [branch ? {} : {origin:"url"}] as const; t("missing",values);',
   'const [,values]: readonly [number,Record<string,string>] = [1,branch ? {} : {origin:"url"}]; const alias=values; t("missing",alias);',
   'const [[values]]: readonly [readonly [Record<string,string>]] = [[branch ? {} : {origin:"url"}]]; t("missing",values);',

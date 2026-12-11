@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { branchContext } from "./calm-branch-context.test-support";
 import { callContexts } from "./calm-call-context.test-support";
 import { translatorArguments } from "./calm-translator-arguments.test-support";
 
@@ -12,6 +13,7 @@ export function keyProvenance(program: ts.Program) {
       ? checker.getAliasedSymbol(symbol)
       : symbol;
   };
+  const branches = branchContext(symbolAt);
   const index = (node: ts.Node) => {
     if (ts.isCallExpression(node)) allCalls.push(node);
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) elements.push(node);
@@ -69,6 +71,15 @@ export function keyProvenance(program: ts.Program) {
     const alternatives = type.isUnion() ? type.types : [type];
     return alternatives.every((part) => part.isStringLiteral())
       ? alternatives.map((part) => (part as ts.StringLiteralType).value)
+      : [];
+  };
+  const propertyKeys = (node: ts.Node): string[] => {
+    const type = typeAt(node);
+    const alternatives = type.isUnion() ? type.types : [type];
+    return alternatives.every((part) => part.isStringLiteral() || part.isNumberLiteral())
+      ? alternatives.map((part) =>
+          String((part as ts.StringLiteralType | ts.NumberLiteralType).value),
+        )
       : [];
   };
   const tupleElements = (
@@ -213,7 +224,7 @@ export function keyProvenance(program: ts.Program) {
     const keys = ts.isArrayBindingPattern(declaration.parent)
       ? [String(declaration.parent.elements.indexOf(declaration))]
       : ts.isComputedPropertyName(name)
-        ? typeKeys(name.expression)
+        ? propertyKeys(name.expression)
         : ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)
           ? [name.text]
           : [];
@@ -226,7 +237,7 @@ export function keyProvenance(program: ts.Program) {
       if (!declaration.initializer || visited.has(value)) return [value];
       visited = new Set(visited).add(value);
       if (ts.isConditionalExpression(value))
-        return [...defaulted(value.whenTrue, visited), ...defaulted(value.whenFalse, visited)];
+        return branches.alternatives(value).flatMap((part) => defaulted(part, visited));
       if (
         ts.isParenthesizedExpression(value) ||
         ts.isAsExpression(value) ||
@@ -262,10 +273,7 @@ export function keyProvenance(program: ts.Program) {
     )
       return propertyValues(node.expression, name, seen);
     if (ts.isConditionalExpression(node))
-      return [
-        ...propertyValues(node.whenTrue, name, seen),
-        ...propertyValues(node.whenFalse, name, seen),
-      ];
+      return branches.alternatives(node).flatMap((part) => propertyValues(part, name, seen));
     const declaration = symbolAt(node)?.valueDeclaration;
     if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer)
       return propertyValues(declaration.initializer, name, seen);
@@ -279,7 +287,7 @@ export function keyProvenance(program: ts.Program) {
     const keys = ts.isPropertyAccessExpression(node)
       ? [node.name.text]
       : ts.isElementAccessExpression(node)
-        ? typeKeys(node.argumentExpression)
+        ? propertyKeys(node.argumentExpression)
         : [];
     if (keys.length && (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)))
       return keys.flatMap((key) =>
@@ -304,8 +312,8 @@ export function keyProvenance(program: ts.Program) {
         } else if (
           property.name &&
           (ts.isComputedPropertyName(property.name)
-            ? typeKeys(property.name.expression).length === 1 &&
-              typeKeys(property.name.expression)[0] === name
+            ? propertyKeys(property.name.expression).length === 1 &&
+              propertyKeys(property.name.expression)[0] === name
             : property.name.getText().replace(/["']/g, "") === name)
         ) {
           if (ts.isPropertyAssignment(property)) values.push(property.initializer);
@@ -376,10 +384,9 @@ export function keyProvenance(program: ts.Program) {
         return fallback ? project(fallback, keys, defaults, visited) : [];
       if (projectedTypes.has(value) && !keys.length && state.kind === "key") return [state.key];
       if (defaults.size && ts.isConditionalExpression(value))
-        return [
-          ...project(value.whenTrue, keys, defaults, visited),
-          ...project(value.whenFalse, keys, defaults, visited),
-        ];
+        return branches
+          .alternatives(value)
+          .flatMap((part) => project(part, keys, defaults, visited));
       if (
         ts.isParenthesizedExpression(value) ||
         ts.isAsExpression(value) ||
@@ -398,7 +405,7 @@ export function keyProvenance(program: ts.Program) {
       if (defaults.size && ts.isPropertyAccessExpression(value))
         return project(value.expression, [value.name.text, ...keys], defaults, visited);
       if (defaults.size && ts.isElementAccessExpression(value))
-        return typeKeys(value.argumentExpression).flatMap((key) =>
+        return propertyKeys(value.argumentExpression).flatMap((key) =>
           project(value.expression, [key, ...keys], defaults, visited),
         );
       if (!keys.length) return next(value, []);
@@ -420,9 +427,8 @@ export function keyProvenance(program: ts.Program) {
     )
       return next(node.expression);
     if (ts.isConditionalExpression(node)) {
-      const yes = next(node.whenTrue);
-      const no = next(node.whenFalse);
-      return yes.length && no.length ? [...yes, ...no] : [];
+      const parts = branches.alternatives(node).map((part) => next(part));
+      return parts.every((part) => part.length) ? parts.flat() : [];
     }
     if (ts.isArrayLiteralExpression(node))
       return node.elements.flatMap((item) =>
@@ -449,7 +455,7 @@ export function keyProvenance(program: ts.Program) {
     if (ts.isPropertyAccessExpression(node))
       return next(node.expression, [node.name.text, ...path]);
     if (ts.isElementAccessExpression(node)) {
-      const keys = typeKeys(node.argumentExpression);
+      const keys = propertyKeys(node.argumentExpression);
       return (keys.length ? keys : ["*"]).flatMap((key) => next(node.expression, [key, ...path]));
     }
     if (ts.isCallExpression(node)) {
@@ -549,9 +555,14 @@ export function keyProvenance(program: ts.Program) {
     propertyValues,
     bindingValues,
     parameterValues,
-    typeKeys,
+    propertyKeys,
+    conditionalValues: branches.alternatives,
   });
   return Object.assign((node: ts.Node) => [...new Set(resolve(node))], translator, {
+    paired: (key: ts.Node, run: (keys: string[]) => void) => {
+      if (!resolve(key).length) return;
+      branches.within(() => [...new Set(resolve(key))], run);
+    },
     usesParameters: (node: ts.Node | undefined) =>
       contexts.observesParameters(() => translator.values(node)),
     within: (node: ts.Node, run: () => void) => contexts.within(node, translator.calls, run),

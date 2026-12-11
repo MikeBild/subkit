@@ -239,3 +239,11 @@ The shared call index and scoped argument bindings live in calm-call-context.tes
 Extend shared binding projection to array patterns using the binding's actual index, including omitted slots, then project concrete array elements before consulting declared tuple types. Reuse tuple spread normalization and existing conditional, return, property, default and parameter traversal. Unknown spreads remain unresolved. Keep each substitution alternative attached to its translation key.
 
 Add an execution-oracle matrix for typed bindings, nested patterns, defaults, spreads and forwarding, plus the exact missing/supplied tuple case in the real bilingual Settings matrix. Run ordinary glossary source probes and all previous caller matrices without changing limits, copy or exceptions. Draft and original-reference hold remain unchanged.
+
+## Indexed values and correlated arguments
+
+Resolve numeric literal property names through the shared tuple projection, including constant indexes and nested containers, before broad Record annotations. Keep translation keys and values under the same conditional decisions: enumerate the key's source conditions, then resolve values with those decisions in scope. Conditions use symbol identity and immutable aliases rather than textual equality; unrelated conditions must retain independent alternatives. Unknown inputs and unvisited branches remain conservative.
+
+Compare static pairs against executed JavaScript for numeric index and correlated positive/negative controls. Extend the real bilingual Settings regression in a separate file to preserve existing per-file runtime bounds, keeping earlier forms unchanged. Run the ordinary glossary on live missing/supplied indexed and correlated cases with the supplied sibling intact. Preserve product copy, exceptions, draft and original-reference hold.
+
+Retain the existing finite-key admission rule before selecting branches. A partially known key widened to string remains unresolved; correlation must not manufacture a newly recordable use from its known branch. The retained widened-key regression verifies this boundary alongside the correlated controls.

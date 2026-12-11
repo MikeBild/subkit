@@ -116,15 +116,16 @@ function sourceSubstitutionUses(
   };
   const record = (key: ts.Node | undefined, values: ts.Node | undefined) => {
     if (!key) return;
-    const alternatives = [...new Set(literalKeys(key))];
-    for (const names of literalKeys.values(values)) {
-      if (!names) continue;
-      for (const alternative of alternatives)
-        supplied.set(alternative, [
-          ...(supplied.get(alternative) ?? []),
-          Object.fromEntries(names.map((name) => [name, " "])),
-        ]);
-    }
+    literalKeys.paired(key, (alternatives) => {
+      for (const names of literalKeys.values(values)) {
+        if (!names) continue;
+        for (const alternative of alternatives)
+          supplied.set(alternative, [
+            ...(supplied.get(alternative) ?? []),
+            Object.fromEntries(names.map((name) => [name, " "])),
+          ]);
+      }
+    });
   };
   const visit = (node: ts.Node) => {
     if (

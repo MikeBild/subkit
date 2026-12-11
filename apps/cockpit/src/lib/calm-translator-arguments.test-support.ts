@@ -4,7 +4,8 @@ type Analysis = {
   parameterValues: (node: ts.Node) => (ts.Node | undefined)[] | undefined;
   bindingValues: (node: ts.Node) => (ts.Node | undefined)[] | undefined;
   propertyValues: (node: ts.Node, name: string) => (ts.Node | undefined)[];
-  typeKeys: (node: ts.Node) => string[];
+  conditionalValues: (node: ts.ConditionalExpression) => ts.Expression[];
+  propertyKeys: (node: ts.Node) => string[];
   returnValues: (call: ts.CallExpression) => ts.Expression[] | undefined;
   tupleElements: (node: ts.Expression) => ts.Expression[] | undefined;
   typeAt: (node: ts.Node) => ts.Type;
@@ -31,7 +32,7 @@ export function translatorArguments(checker: ts.TypeChecker, analysis: Analysis)
     if (seen.has(node)) return [];
     seen = new Set(seen).add(node);
     if (ts.isConditionalExpression(node))
-      return [...tuples(node.whenTrue, seen), ...tuples(node.whenFalse, seen)];
+      return analysis.conditionalValues(node).flatMap((part) => tuples(part, seen));
     const value = initializer(node);
     if (value) return tuples(value, seen);
     if (ts.isArrayLiteralExpression(node)) {
@@ -64,7 +65,7 @@ export function translatorArguments(checker: ts.TypeChecker, analysis: Analysis)
     if (seen.has(node)) return [undefined];
     seen = new Set(seen).add(node);
     if (ts.isConditionalExpression(node))
-      return [...values(node.whenTrue, seen), ...values(node.whenFalse, seen)];
+      return analysis.conditionalValues(node).flatMap((part) => values(part, seen));
     const value = initializer(node);
     if (value) return values(value, seen);
     const bound = analysis.bindingValues(node) ?? analysis.parameterValues(node);
@@ -74,7 +75,7 @@ export function translatorArguments(checker: ts.TypeChecker, analysis: Analysis)
         .propertyValues(node.expression, node.name.text)
         .flatMap((value) => values(value, seen));
     if (ts.isElementAccessExpression(node)) {
-      const keys = analysis.typeKeys(node.argumentExpression);
+      const keys = analysis.propertyKeys(node.argumentExpression);
       if (keys.length)
         return keys.flatMap((key) =>
           analysis.propertyValues(node.expression, key).flatMap((value) => values(value, seen)),
