@@ -100,11 +100,9 @@ describe("coalescing live invalidations", () => {
     await batcher.now([["runs"]]);
     jest.advanceTimersByTime(100);
     const log: string[] = [];
-    const attention = watch(["attention"], log);
+    watch(["attention"], log);
     await settle();
     jest.advanceTimersByTime(350);
-    await settle();
-    attention.release();
     await settle();
     expect(log).toHaveLength(2);
   });

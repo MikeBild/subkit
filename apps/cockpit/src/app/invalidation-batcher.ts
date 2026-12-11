@@ -91,7 +91,7 @@ export function createInvalidationBatcher(
     const key = pending.get(id);
     pending.delete(id);
     maxTimers.delete(id);
-    if (pending.size === 0) clearTimers();
+    if (pending.size === 0 && prefixes.size === 0) clearTimers();
     if (key) void refresh(key);
   };
 
@@ -158,7 +158,7 @@ export function createInvalidationBatcher(
           dirty.delete(query);
         }
       }
-      if (pending.size === 0) clearTimers();
+      if (pending.size === 0 && prefixes.size === 0) clearTimers();
       await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
     },
     everything() {
