@@ -473,7 +473,8 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       const protectedCall =
         (write && personalAsk) ||
         input.execution_data_transfer ||
-        input.args.response_mode === "full" ||
+        (input.args.response_mode === "full" &&
+          !(input.tool === "call_connector" && input.task_run === true)) ||
         decision.rule === "inline_credential" ||
         input.overrides?.[input.tool] === "confirm_before_execution";
       if (
