@@ -1,19 +1,6 @@
 export async function openOverviewNavigation(page) {
-  const toggle = page.getByTestId('sidebar-trigger');
-  const nav = page.getByTestId('nav-intake');
-  const hidden = !await nav.isVisible();
-  const collapsed = await toggle.getAttribute('aria-expanded') === 'false';
-  if (collapsed) await toggle.click();
-  await nav.waitFor({ state: 'visible' });
-  return async () => {
-    if (!collapsed) return;
-    if (hidden) {
-      await page.keyboard.press('Escape');
-      await nav.waitFor({ state: 'hidden' });
-    } else {
-      await toggle.click();
-    }
-  };
+  await page.getByTestId('nav-intake').waitFor({ state: 'visible' });
+  return async () => {};
 }
 
 // Runs inside Chromium. An absent badge means zero only when its navigation
