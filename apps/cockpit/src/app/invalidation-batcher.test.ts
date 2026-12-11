@@ -64,6 +64,49 @@ afterEach(() => {
 });
 
 describe("coalescing live invalidations", () => {
+  test("bug #1353: replacing a query cannot leave a timer that consumes a later burst", async () => {
+    const starts: number[] = [];
+    let elapsed = 0;
+    const mount = () => {
+      const observer = new QueryObserver(client, {
+        queryKey: ["attention"],
+        staleTime: Number.POSITIVE_INFINITY,
+        queryFn: async () => {
+          starts.push(elapsed);
+          return elapsed;
+        },
+      });
+      const stop = observer.subscribe(() => undefined);
+      stops.push(stop);
+      return stop;
+    };
+    const advance = async (ms: number) => {
+      for (let tick = 0; tick < ms; tick += 1) {
+        elapsed += 1;
+        jest.advanceTimersByTime(1);
+        await settle();
+      }
+    };
+    const stop = mount();
+    await settle();
+    batcher.schedule([["attention"]]);
+    await advance(100);
+    stop();
+    client.removeQueries({ queryKey: ["attention"], exact: true });
+    mount();
+    await settle();
+    await advance(100);
+    await batcher.now([["attention"]]);
+    await advance(1_700);
+    batcher.schedule([["attention"]]);
+    await advance(449);
+    expect(starts).toEqual([0, 100, 200]);
+    await advance(1);
+    expect(starts).toEqual([0, 100, 200, 2_350]);
+    await advance(4_000);
+    expect(starts).toEqual([0, 100, 200, 2_350]);
+  });
+
   test("bug #1353: a query mounted during the quiet window receives the deferred fresh value", async () => {
     batcher.schedule([["attention"]]);
     jest.advanceTimersByTime(100);
