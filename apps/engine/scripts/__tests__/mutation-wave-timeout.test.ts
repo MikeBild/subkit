@@ -9,7 +9,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-function campaignFixture(mode: "timeout" | "infrastructure") {
+function campaignFixture(mode: "timeout" | "infrastructure" | "interrupt") {
   const f = frozenWaveFixture();
   roots.push(f.root);
   const original = f.wave.shards[0]!;
@@ -38,6 +38,7 @@ function campaignFixture(mode: "timeout" | "infrastructure") {
         'core-test-runner-infrastructure-failure.json'), JSON.stringify({status:'failed', reason:'fixture shared infrastructure failure'}));
       process.exit(1);
     }
+    if (path.basename(directory) === 'group-03' && ${JSON.stringify(mode)} === 'interrupt') process.kill(process.ppid, 'SIGTERM');
     if (path.basename(directory) === 'group-03') setInterval(() => {}, 1000);
     else fs.writeFileSync(path.join(directory, 'mutation.json'), JSON.stringify({ files: {} }));
   `,
@@ -86,4 +87,12 @@ test("shared infrastructure failure still stops subsequent mutation batches", as
   const runRoot = join(waveRoot, readdirSync(waveRoot)[0]!);
   expect(existsSync(join(runRoot, "union.json"))).toBe(false);
   expect(existsSync(join(runRoot, "failed.json"))).toBe(true);
+}, 30_000);
+
+test("parent interruption stops subsequent mutation batches", async () => {
+  const f = campaignFixture("interrupt");
+  await expect(
+    executeMutationWave({ repo: f.root, manifestPath: f.manifestPath, timeoutMs: 2000 }),
+  ).rejects.toThrow("Mutation wave interrupted");
+  expect(readFileSync(join(f.root, "executed.jsonl"), "utf8").trim().split("\n")).toHaveLength(4);
 }, 30_000);
