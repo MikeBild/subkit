@@ -98,6 +98,7 @@ test "$("$cli" --version)" = "${tag#v}"
 export QA_FIRST_CLI="$cli" QA_FIRST_CLI_SHA="$cli_digest" QA_FIRST_CLI_HOME="$runtime/home"
 cd "$runtime"
 local_model=()
+fixture_proxy=http://127.0.0.1:1
 if [[ "${2:-}" == */first-use-approver-binding/journey.mjs ]]; then
   node "$root/qa/task-personas/provider.mjs" "$runtime/provider-port" >provider.private.log 2>&1 &
   fixture_pid=$!
@@ -107,6 +108,7 @@ if [[ "${2:-}" == */first-use-approver-binding/journey.mjs ]]; then
     sleep 1
   done
   export QA_OPENAI_URL="http://127.0.0.1:$(cat provider-port)/v1"
+  fixture_proxy="${QA_OPENAI_URL%/v1}"
   config="$runtime/config/subkit.config.json"
   if [[ ! -f "$config" ]]; then echo '{}' > "$config"; fi
   jq --arg url "$QA_OPENAI_URL" '.llm.providers.openai.base_url = $url' "$config" > "$config.tmp"
@@ -116,7 +118,7 @@ fi
 engine_master_key=$(openssl rand -hex 32)
 start_engine() {
   env -i TZ=UTC PATH="$PATH" HOME="$runtime/home" CONFIGURATION_DIRECTORY="$runtime/config" STATE_DIRECTORY="$runtime/state" \
-    HTTPS_PROXY=http://127.0.0.1:1 HTTP_PROXY=http://127.0.0.1:1 NO_PROXY=127.0.0.1,localhost \
+    HTTPS_PROXY="$fixture_proxy" HTTP_PROXY="$fixture_proxy" NO_PROXY=127.0.0.1,localhost \
     NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" \
     DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$SUBKIT_DB_PORT/subkit" \
     MASTER_KEY="$engine_master_key" SUBKIT_BOOTSTRAP_KEY="$QA_FIRST_BOOTSTRAP" \

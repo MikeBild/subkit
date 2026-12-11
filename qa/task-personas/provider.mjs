@@ -11,6 +11,17 @@ const tally = (tool, streaming, scenario, creationContext) => {
   writeFileSync('evidence/provider.json', JSON.stringify(calls,null,2)+'\n');
 };
 createServer(async (req,res) => {
+  // The offline Cockpit suite also uses this listener as its HTTP proxy.
+  // Serve only requests addressed to this fixture; never forward a request.
+  if (!req.url.startsWith('/')) {
+    const origin = 'http://127.0.0.1:' + req.socket.localPort;
+    if (!URL.canParse(req.url) || new URL(req.url).origin !== origin) {
+      res.writeHead(403);
+      return res.end();
+    }
+    const local = new URL(req.url);
+    req.url = local.pathname + local.search;
+  }
   if (req.method === 'GET' && ['/qa-environment/test','/qa-environment/live'].includes(req.url)) {
     received.push({method:req.method,path:req.url});
     writeFileSync('evidence/environment-sink.json',JSON.stringify(received,null,2)+'\n');
