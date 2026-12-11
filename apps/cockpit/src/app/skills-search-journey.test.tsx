@@ -27,17 +27,14 @@ for (const installation of [true, false])
   isolated(
     `bug #1327: body search retains ${installation ? "installation" : "plain"} context through collection interactions`,
     async () => {
+      const requests: URL[] = [];
       const app = await mount("/skills", {
         locale: "en",
         installation,
         permissions: ["skill:read"],
         routes: {
           "/v1/skills": (url) => {
-            expect(url.pathname).toBe(
-              installation
-                ? "/cockpit/i/7c1e2a90-3b4d-4f5e-8a6b-0c9d8e7f6a5b/api/v1/skills"
-                : "/v1/skills",
-            );
+            requests.push(url);
             const q = url.searchParams.get("q");
             const records = q === "Montréal" ? [first] : q === "absent" ? [] : [first, second];
             return {
@@ -56,6 +53,7 @@ for (const installation of [true, false])
         await app.fillElement(search, q);
         app.at("/skills");
         expect(new URL(app.dom.window.location.href).searchParams.get("q")).toBe(q);
+        expect(requests.some((url) => url.searchParams.get("q") === q)).toBe(true);
       }
       app.at("/skills");
       expect(app.text()).toContain(first.title);
@@ -88,5 +86,14 @@ for (const installation of [true, false])
       await app.clickText(first.title);
       app.at(`/skills/${first.id}`);
       expect(app.text()).toContain(first.body);
+      expect(
+        requests.every(
+          (url) =>
+            url.pathname ===
+            (installation
+              ? "/cockpit/i/7c1e2a90-3b4d-4f5e-8a6b-0c9d8e7f6a5b/api/v1/skills"
+              : "/v1/skills"),
+        ),
+      ).toBe(true);
     },
   );
