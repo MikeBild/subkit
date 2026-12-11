@@ -18,7 +18,7 @@ let reader: MockServer;
 let connectorId: string;
 let holdNext: ((response: ServerResponse) => void) | undefined;
 const received: { path: string; format: string | undefined }[] = [];
-const markdown = "# Prüfung 東京\n\n[Details](https://example.test/über?x=%26)\n";
+const markdown = "# Reader result 東京\n\n[Details](https://example.test/café?x=%26)\n";
 
 beforeAll(async () => {
   ctx = await createEngineCtx("reader-recipe");
@@ -59,8 +59,8 @@ afterAll(async () => {
 for (const [slug, input, path] of [
   [
     "url-to-markdown",
-    { url: "https://example.test/über/東京?q=a%2Bb%26c" },
-    "/https://example.test/%C3%BCber/%E6%9D%B1%E4%BA%AC?q=a%2Bb%26c",
+    { url: "https://example.test/café/東京?q=a%2Bb%26c" },
+    "/https://example.test/caf%C3%A9/%E6%9D%B1%E4%BA%AC?q=a%2Bb%26c",
   ],
   [
     "sec-filing-to-markdown",
