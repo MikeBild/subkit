@@ -39,6 +39,11 @@ export function createInvalidationBatcher(
     for (const query of [...dirty]) {
       if (query.state.fetchStatus === "fetching") continue;
       dirty.delete(query);
+      // A deferred refresh starts a new interval for the continuous stream.
+      if (maxTimer !== null) {
+        clearTimeout(maxTimer);
+        maxTimer = setTimeout(flush, maxWaitMs);
+      }
       void client.invalidateQueries(
         { queryKey: query.queryKey, exact: true },
         { cancelRefetch: false },
