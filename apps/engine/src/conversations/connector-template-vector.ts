@@ -37,8 +37,6 @@ const localEmbedder: HybridEmbedder = {
   embed: embedTexts,
 };
 
-// Template descriptions give unrelated vendor tokens positive similarity (about 0.34
-// with the pinned MiniLM model). Require relevance before replacing lexical results.
 const TEMPLATE_MIN_COSINE = 0.35;
 
 const templateVectorCache = new Map<string, number[]>();

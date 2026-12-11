@@ -8,7 +8,6 @@ let gateway: ReturnType<typeof Bun.serve>;
 
 beforeAll(async () => {
   suite = await startMcpTestSuite("template-relevance");
-  // Control only the external embedding response; MCP, ranking and storage remain real.
   gateway = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
