@@ -20,12 +20,27 @@ export async function createAgentFromChat(page, request) {
   const firstCall = providerCalls().length;
   const exchanges = new Map();
   const origin = new URL(page.url()).origin;
-  const observe = response => {
+  const errors = new Set();
+  const observe = async response => {
     const url = new URL(response.url());
     if (url.origin !== origin || response.request().method() !== 'POST') return;
     const kind = url.pathname === '/v1/conversations' ? 'conversation' :
       /^\/v1\/conversations\/[^/]+\/messages$/.test(url.pathname) ? 'message' : null;
-    if (kind) exchanges.set(kind, response.status());
+    if (!kind) return;
+    exchanges.set(kind, response.status());
+    // Copy only machine codes from a finished turn. Never retain prompts or error messages.
+    const stream = await response.text().catch(() => '');
+    for (const line of stream.split('\n')) {
+      if (!line.startsWith('data:')) continue;
+      try {
+        const event = JSON.parse(line.slice(5));
+        for (const code of [event.code, event.error_code, event.error?.code]) {
+          if (typeof code === 'string' && /^[a-z][a-z0-9_]{0,60}$/.test(code)) errors.add(code);
+        }
+      } catch {
+        // The stream may end with a non-JSON sentinel.
+      }
+    }
   };
   page.on('response', observe);
   try {
@@ -34,12 +49,14 @@ export async function createAgentFromChat(page, request) {
   } catch (error) {
     if (error.name !== 'TimeoutError') throw error;
     const errorVisible = await page.getByTestId('chat-error').isVisible();
+    const cause = await page.getByTestId('chat-error-cause').evaluateAll(items =>
+      items[0]?.getAttribute('data-model-failure') ?? null);
     const composer = page.getByTestId('chat-composer-input');
     const hasDraft = await composer.evaluate(el => Boolean((el.value ?? el.textContent)?.trim())).catch(() => null);
     const calls = providerCalls().slice(firstCall);
     throw new Error('Agent creation timed out ' + JSON.stringify({
       conversation: exchanges.get('conversation') ?? null, message: exchanges.get('message') ?? null,
-      errorVisible, hasDraft, calls: calls.length, creation: calls.some(call => call.creation),
+      errorVisible, cause, codes: [...errors], hasDraft, calls: calls.length, creation: calls.some(call => call.creation),
       offered: calls.some(call => call.offeredSaveTask), save: calls.some(call => call.tool === 'save_task'),
     }), { cause: error });
   } finally {
