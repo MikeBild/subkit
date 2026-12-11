@@ -52,7 +52,6 @@ test("bug #1366: task full reads follow Allow while external reads and transfer 
     confirmation_kind: "external_write",
   };
   expect((await runConfirmGate(input)).kind).toBe("proceed");
-  // Blocking pauses makes an Ask observable without opening an unrelated approval lifecycle.
   for (const overrides of [
     { task_run: false, surface: "mcp" as const, via: "mcp" as const },
     { execution_data_transfer: true },
