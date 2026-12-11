@@ -317,7 +317,7 @@ describe("confirm gate parity through the real MCP route — delete_workflow", (
     const body = parseEnvelope(pending) as {
       status?: string;
       tool?: string;
-      reason?: string;
+      reason?: { class: string; rule_id: string; scope: string; change_url: string };
       policy_mode?: string;
       tool_call_id?: string;
       approval_url?: string | null;
@@ -325,7 +325,12 @@ describe("confirm gate parity through the real MCP route — delete_workflow", (
     };
     expect(body.status).toBe("needs_confirm");
     expect(body.tool).toBe("delete_workflow");
-    expect(body.reason).toBe("write_gate");
+    expect(body.reason).toEqual({
+      class: "guard",
+      rule_id: "write_gate",
+      scope: "builtin",
+      change_url: "/settings?area=rules",
+    });
     expect(body.policy_mode).toBe("confirm_before_execution");
     const toolCallId = body.tool_call_id;
     if (!toolCallId) throw new Error("needs_confirm envelope carried no tool_call_id");

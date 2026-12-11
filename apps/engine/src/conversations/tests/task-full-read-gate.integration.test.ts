@@ -3,6 +3,9 @@ import { and, eq } from "drizzle-orm";
 import { AuditAction } from "../../audit/index.ts";
 import { auditLog, connectors, externalApprovalPolicies } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
+import { dispatchTool } from "../../tools/dispatcher.ts";
+import { buildRegistry, type ToolProvider } from "../../tools/registry.ts";
+import { envelopeToMcpResponse } from "../../mcp/adapter.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
 import { type ConfirmGateInput, runConfirmGate } from "../confirmation.ts";
 
@@ -139,6 +142,40 @@ test("bug #1366: trusted external Full reads require Egress Allow while browser 
   ];
   for (const caller of callers)
     expect((await runConfirmGate(caller)).kind).toBe("duplicate_pending");
+  let executions = 0;
+  const descriptor = {
+    name: "call_connector",
+    description: "Read mail",
+    category: "tenant_read" as const,
+    inputSchema: { type: "object" },
+  };
+  const provider: ToolProvider = {
+    name: "synthetic-mail",
+    list: () => [descriptor],
+    resolve: () => ({
+      descriptor,
+      executor: {
+        kind: "static",
+        tool: { name: "call_connector", inputSchema: { type: "object" } },
+        toolName: "call_connector",
+        invoke: async () => {
+          executions++;
+          return { status: "ok", data: { subject: "Synthetic mail" } };
+        },
+      },
+    }),
+  };
+  const dispatch = () =>
+    dispatchTool(
+      { db, principal: input.principal!, registry: buildRegistry([provider]), mcpMode: "admin" },
+      { surface: "mcp", name: "call_connector", args: input.args },
+    );
+  const externalPending = envelopeToMcpResponse(await dispatch());
+  expect(JSON.parse(externalPending.content[0]!.text)).toMatchObject({
+    status: "needs_confirm",
+    reason: { class: "egress", rule_id: "egress|workspace|*|*", scope: "workspace" },
+  });
+  expect(executions).toBe(0);
   const pending = await runConfirmGate({ ...input, pause_blocked: false });
   expect(pending).toMatchObject({
     kind: "needs_confirm",
@@ -149,6 +186,42 @@ test("bug #1366: trusted external Full reads require Egress Allow while browser 
       change_url: "/settings?area=rules&rule_id=egress%7Cworkspace%7C*%7C*",
     },
   });
+  for (const [scope, target, ruleId] of [
+    ["driver", { area: "http", connector_id: null, operation: null }, "egress|http|*|*"],
+    [
+      "connector",
+      { area: "http", connector_id: connector.id, operation: null },
+      `egress|http|${connector.id}|*`,
+    ],
+    [
+      "action",
+      {
+        area: "http",
+        connector_id: connector.id,
+        operation: "GET https://mail.example.test/threads/1",
+      },
+      `egress|http|${connector.id}|GET https://mail.example.test/threads/1`,
+    ],
+  ] as const) {
+    await db
+      .update(externalApprovalPolicies)
+      .set({ rules: [operational, { ...target, class: "egress", mode: "ask" }] })
+      .where(eq(externalApprovalPolicies.tenant_id, tenant.id));
+    const result = await runConfirmGate({ ...input, pause_blocked: false });
+    expect(result).toMatchObject({
+      kind: "needs_confirm",
+      reason: {
+        class: "egress",
+        rule_id: ruleId,
+        scope,
+        change_url: `/settings?area=rules&rule_id=${encodeURIComponent(ruleId)}`,
+      },
+    });
+  }
+  await db
+    .update(externalApprovalPolicies)
+    .set({ rules: [operational] })
+    .where(eq(externalApprovalPolicies.tenant_id, tenant.id));
   expect(
     (await runConfirmGate({ ...input, args: { ...input.args, response_mode: "shape" } })).kind,
   ).toBe("proceed");
@@ -167,6 +240,9 @@ test("bug #1366: trusted external Full reads require Egress Allow while browser 
     .set({ rules: [operational, { ...operational, class: "egress" }] })
     .where(eq(externalApprovalPolicies.tenant_id, tenant.id));
   for (const caller of callers) expect((await runConfirmGate(caller)).kind).toBe("proceed");
+  const externalAllowed = envelopeToMcpResponse(await dispatch());
+  expect(JSON.parse(externalAllowed.content[0]!.text)).toEqual({ subject: "Synthetic mail" });
+  expect(executions).toBe(1);
   const skips = await db
     .select()
     .from(auditLog)

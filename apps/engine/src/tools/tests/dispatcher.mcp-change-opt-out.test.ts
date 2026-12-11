@@ -198,7 +198,7 @@ describe("tools/dispatcher — reversible SubKit changes from AI clients", () =>
     const { envelope, runs } = await call(principal, "save_task", { name: "Asks first" });
     expect(envelope.status).toBe("needs_confirm");
     if (envelope.status === "needs_confirm")
-      expect(envelope.confirm.reason).toBe("ask_before_writing");
+      expect(envelope.confirm.reason.rule_id).toBe("ask_before_writing");
     expect(runs).toEqual([]);
   });
 
@@ -212,7 +212,7 @@ describe("tools/dispatcher — reversible SubKit changes from AI clients", () =>
       const { envelope, runs } = await call(principal, "save_task", args);
       expect(envelope.status).toBe("needs_confirm");
       if (envelope.status === "needs_confirm")
-        expect(envelope.confirm.reason).toBe("inline_credential");
+        expect(envelope.confirm.reason.rule_id).toBe("inline_credential");
       expect(runs).toEqual([]);
     }
   });

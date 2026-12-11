@@ -488,6 +488,7 @@ async function dispatchTenantTool(
             tool: entry.descriptor.name,
             pending_output: preparedGate?.pending_output ?? null,
             rule: gate.rule,
+            reason: gate.reason,
             approval_id: gate.approval_id,
             approval_url: gate.approval_url,
             surface: invocation.surface,

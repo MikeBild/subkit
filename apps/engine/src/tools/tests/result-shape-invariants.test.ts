@@ -29,7 +29,12 @@ const ToolEnvelopeSchema = z.discriminatedUnion("status", [
       tool: z.string(),
       pending_output: z.record(z.string(), z.unknown()).nullable(),
       policy_mode: z.literal("confirm_before_execution"),
-      reason: z.string(),
+      reason: z.object({
+        class: z.string(),
+        rule_id: z.string(),
+        scope: z.string(),
+        change_url: z.string(),
+      }),
       tool_call_id: z.string(),
       resume: z.string(),
     }),

@@ -2,6 +2,7 @@ import { MCP_AUTHORING_SCOPE } from "../auth/index.ts";
 import { decideToolMode } from "../conversations/public/policy.ts";
 import type {
   ConfirmEnvelope,
+  ConfirmationReason,
   ConfirmReason,
   ToolCategory,
   ToolModeRule,
@@ -162,9 +163,14 @@ export function policyDecide(input: PolicyDecideInput): PolicyDecision {
   return { kind: "needs_confirm", mode, rule };
 }
 
+export function builtinConfirmationReason(rule: ConfirmReason): ConfirmationReason {
+  return { class: "guard", rule_id: rule, scope: "builtin", change_url: "/settings?area=rules" };
+}
+
 export function confirmEnvelopeFor(p: {
   readonly tool: string;
   readonly pending_output: Record<string, unknown> | null;
+  readonly reason?: ConfirmationReason;
   readonly rule: ConfirmReason;
   readonly approval_id: string;
   readonly approval_url: string | null;
@@ -174,7 +180,7 @@ export function confirmEnvelopeFor(p: {
     tool: p.tool,
     pending_output: p.pending_output,
     policy_mode: "confirm_before_execution",
-    reason: p.rule,
+    reason: p.reason ?? builtinConfirmationReason(p.rule),
     tool_call_id: p.approval_id,
     approval_url: p.approval_url,
     resume:

@@ -131,6 +131,13 @@ export async function resolveExternalPolicy(db: Executor, tenant: string, call: 
     ? {
         class: call.class,
         mode,
+        scope: governing?.operation
+          ? ("action" as const)
+          : governing?.connector_id
+            ? ("connector" as const)
+            : governing && governing.area !== "workspace"
+              ? ("driver" as const)
+              : ("workspace" as const),
         reason: governing ? ("workspace_external_rule" as const) : ("write_gate" as const),
         ...(governing ? { rule_id: approvalRuleId(governing) } : {}),
         area,

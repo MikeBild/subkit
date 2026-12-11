@@ -26,8 +26,19 @@ import {
   recordApprovalSkippedByPolicy,
   requestApproval,
 } from "../tools/approval.ts";
-import { type PolicyDecideInput, type PolicyDecision, policyDecide } from "../tools/policy.ts";
-import type { ConfirmReason, ToolCategory, ToolModeRule, ToolPolicyMode } from "../tools/types.ts";
+import {
+  type PolicyDecideInput,
+  type PolicyDecision,
+  builtinConfirmationReason,
+  policyDecide,
+} from "../tools/policy.ts";
+import type {
+  ConfirmationReason,
+  ConfirmReason,
+  ToolCategory,
+  ToolModeRule,
+  ToolPolicyMode,
+} from "../tools/types.ts";
 import type { ConversationSurface } from "./lifecycle-view.ts";
 import { carriesCredential, changeAlwaysAsks, isReversibleSubkitChange } from "./subkit-changes.ts";
 import type { ToolEffect, ToolPrecheck, ToolResult } from "./tools/index.ts";
@@ -234,6 +245,7 @@ type ConfirmGateResult =
       approval_url: string | null;
       effect: ToolEffect | null;
       rule: ToolModeRule;
+      reason: ConfirmationReason;
       record: GateRecord;
     }
   | { kind: "approval_failed"; error: unknown; record: GateRecord };
@@ -538,6 +550,7 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       };
     }
   }
+  let egressAsks = false;
   if (
     externalFull &&
     !input.verified_claim &&
@@ -545,6 +558,7 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
     !input.prior_approval &&
     egressRule?.mode !== "allow"
   ) {
+    egressAsks = true;
     decision = {
       kind: "needs_confirm",
       mode: "confirm_before_execution",
@@ -686,6 +700,22 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
     });
   }
 
+  const decidingRule = egressAsks
+    ? egressRule
+    : decision.rule === "workspace_external_rule"
+      ? workspaceRule
+      : null;
+  const reasonClass = egressAsks ? "egress" : decidingRule?.write ? "write" : "read";
+  const ruleId = decidingRule?.rule_id ?? (egressAsks ? "egress|workspace|*|*" : null);
+  const reason: ConfirmationReason = ruleId
+    ? {
+        class: reasonClass,
+        rule_id: ruleId,
+        scope: decidingRule?.scope ?? "workspace",
+        change_url: `/settings?area=rules&rule_id=${encodeURIComponent(ruleId)}`,
+      }
+    : builtinConfirmationReason(decision.rule);
+
   if (!input.principal) {
     logger.warn({
       module: "conversation_tool",
@@ -701,6 +731,7 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       approval_url: null,
       effect,
       rule: decision.rule,
+      reason,
       record: record("confirm"),
     });
   }
@@ -726,6 +757,7 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       approval_url: requested.approval_url,
       effect,
       rule: decision.rule,
+      reason,
       record: record("confirm"),
     });
   } catch (error) {

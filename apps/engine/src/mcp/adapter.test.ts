@@ -9,7 +9,12 @@ const confirm: ConfirmEnvelope = {
   tool: "call_connector",
   pending_output: { connector_id: "c1", method: "DELETE" },
   policy_mode: "confirm_before_execution",
-  reason: "computed_from_input",
+  reason: {
+    class: "guard",
+    rule_id: "computed_from_input",
+    scope: "builtin",
+    change_url: "/settings?area=rules",
+  },
   tool_call_id: "tc-123",
   resume: "Approve the delete to continue.",
   approval_url: "https://engine.example.test/v1/tool-approvals/decide?grant=skag_test",
