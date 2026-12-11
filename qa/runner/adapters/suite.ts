@@ -90,6 +90,7 @@ export async function executeSuite(
       reservation,
       JSON.stringify({
         producer: "Bulk retest",
+        ...(context.only?.length ? { selectedCases: context.only } : {}),
         release: { commit: context.subject.commit, tag: context.subject.tag },
       }),
     );
