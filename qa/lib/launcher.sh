@@ -100,24 +100,38 @@ qa_launcher_prepare_cli() {
 
 qa_launcher_start_engine() {
   export SUBKIT_IMAGE="$QA_PIN_ENGINE_IMAGE"
-  local expected binary="$QA_RUNTIME/engine_linux_x64" port
-  expected=$(jq -er '.asset_digests.engine_linux_x64 | sub("^sha256:"; "")' "$QA_RESULTS/release.json")
-  local cached="${QA_RELEASE_CACHE:-}/engine_linux_x64"
-  if [[ ${1:-} == --resolved-cache ]]; then
-    SUBKIT_IMAGE=$(jq -er .engine_image "$QA_RESULTS/release.json")
-    if [[ -f "$cached" ]]; then
-      printf '%s  %s\n' "$expected" "$cached" | sha256sum -c -
-    fi
-    local metadata
-    metadata=$(jq -c . "$QA_RESULTS/release.json")
-    QA_RELEASE="$metadata" python3 qa/release.py download engine_linux_x64
-  elif [[ -n ${QA_RELEASE_CACHE:-} && -f "$cached" ]] && printf '%s  %s\n' "$expected" "$cached" | sha256sum -c - >/dev/null; then
-    cp "$cached" "$binary"
+  local port expected binary="$QA_RUNTIME/engine_linux_x64"
+  if [[ ${1:-} == --signed-memfd ]]; then
+    local assets=${QA_SIGNED_ASSETS:?Supply the signed release assets}
+    binary=${QA_ENGINE_MEMFD:?Supply the staged Engine executable}
+    mkdir -p "$QA_RUNTIME/evidence"
+    openssl pkeyutl -verify -pubin -inkey "${QA_RELEASE_PUBLIC_KEY:-qa/release-public-key.pem}" -rawin \
+      -in "$assets/SHA256SUMS" -sigfile "$assets/SHA256SUMS.sig" > "$QA_RESULTS/signature.txt"
+    (cd "$assets" && sha256sum --ignore-missing -c SHA256SUMS) > "$QA_RESULTS/asset-verification.txt"
+    grep -Fx 'docker-compose.yml: OK' "$QA_RESULTS/asset-verification.txt"
+    cp "$assets/docker-compose.yml" "$QA_RUNTIME/evidence/"
+    expected=$(awk '$2=="engine_linux_x64" {print $1}' "$assets/SHA256SUMS")
+    jq '.release' "$QA_LAUNCHER_RESERVATION" > "$QA_RESULTS/release.json"
+    [[ -x "$binary" ]]
   else
-    curl -fsSL --http1.1 --retry 3 --retry-all-errors "https://github.com/MikeBild/subkit/releases/download/$QA_PIN_TAG/engine_linux_x64" -o "$binary"
+    expected=$(jq -er '.asset_digests.engine_linux_x64 | sub("^sha256:"; "")' "$QA_RESULTS/release.json")
+    local cached="${QA_RELEASE_CACHE:-}/engine_linux_x64"
+    if [[ ${1:-} == --resolved-cache ]]; then
+      SUBKIT_IMAGE=$(jq -er .engine_image "$QA_RESULTS/release.json")
+      if [[ -f "$cached" ]]; then
+        printf '%s  %s\n' "$expected" "$cached" | sha256sum -c -
+      fi
+      local metadata
+      metadata=$(jq -c . "$QA_RESULTS/release.json")
+      QA_RELEASE="$metadata" python3 qa/release.py download engine_linux_x64
+    elif [[ -n ${QA_RELEASE_CACHE:-} && -f "$cached" ]] && printf '%s  %s\n' "$expected" "$cached" | sha256sum -c - >/dev/null; then
+      cp "$cached" "$binary"
+    else
+      curl -fsSL --http1.1 --retry 3 --retry-all-errors "https://github.com/MikeBild/subkit/releases/download/$QA_PIN_TAG/engine_linux_x64" -o "$binary"
+    fi
   fi
   printf '%s  %s\n' "$expected" "$binary" | sha256sum -c -
-  chmod 700 "$binary"
+  if [[ ${1:-} != --signed-memfd ]]; then chmod 700 "$binary"; fi
   printf '%s\n' "$expected" > "$QA_RESULTS/engine-binary.sha256"
   qa_database_up "$QA_LAUNCHER_PROJECT" "$QA_RESULTS" "${QA_LAUNCHER_COMPOSE[@]}"
   local mode="${QA_DEPLOYMENT_MODE:-local_workspace}" storage=filesystem
