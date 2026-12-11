@@ -141,6 +141,47 @@ function adminAuth() {
   } as const;
 }
 
+test("bug #1366: API-key disclosure defaults to Ask, allows data with an audited rule, and revokes", async () => {
+  captured = [];
+  const send = () => fetch(`${ctx.baseUrl}/v1/connectors/${connectorId}/call`, {
+    method: "POST", headers: adminAuth(),
+    body: JSON.stringify({ method: "GET", path: "/v1/customers" }),
+  });
+  const denied = await send();
+  expect(denied.status).toBe(409);
+  expect(await denied.json()).toMatchObject({
+    code: "approval_required",
+    details: { needs_confirm: true, reason: {
+      class: "egress", rule_id: "egress|workspace|*|*", scope: "workspace",
+      change_url: "/settings?area=rules&rule_id=egress%7Cworkspace%7C*%7C*",
+    } },
+  });
+  expect(captured).toHaveLength(0);
+  await ctx.db.insert(externalApprovalPolicies).values({
+    tenant_id: ctx.tenantId, revision: 1,
+    legacy_before: new Date("2099-01-01T00:00:00Z"),
+    rules: [{ class: "egress", area: "workspace", connector_id: null, operation: null, mode: "allow" }],
+  });
+  const allowed = await send();
+  expect(allowed.status).toBe(200);
+  expect(await allowed.json()).toMatchObject({ body: { data: { id: "cust_42" } } });
+  expect(captured).toHaveLength(1);
+  const skips = await ctx.db.select().from(auditLog).where(and(
+    eq(auditLog.tenant_id, ctx.tenantId), eq(auditLog.action, "tool_policy.confirmation_skipped"),
+  ));
+  expect(skips).toEqual(expect.arrayContaining([expect.objectContaining({
+    actor_id: ctx.userId,
+    metadata: expect.objectContaining({ class: "egress", rule_id: "egress|workspace|*|*", actor: ctx.userId }),
+  })]));
+  await ctx.db.delete(externalApprovalPolicies).where(eq(externalApprovalPolicies.tenant_id, ctx.tenantId));
+  expect((await send()).status).toBe(409);
+  expect(captured).toHaveLength(1);
+  await ctx.db.insert(externalApprovalPolicies).values({
+    tenant_id: ctx.tenantId, revision: 1,
+    rules: [{ class: "egress", area: "workspace", connector_id: null, operation: null, mode: "allow" }],
+  });
+});
+
 describe("POST /v1/connectors/{id}/call", () => {
   test("200 — HTTP GET round-trips through the saved connector + credential", async () => {
     captured = [];
@@ -315,10 +356,12 @@ test("a tenant can allow a specific POST and require approval for other HTTP req
     });
   expect((await send("/v1/responses")).status).toBe(409);
   expect(captured).toHaveLength(0);
+  await ctx.db.delete(externalApprovalPolicies).where(eq(externalApprovalPolicies.tenant_id, ctx.tenantId));
   await ctx.db.insert(externalApprovalPolicies).values({
     tenant_id: ctx.tenantId,
     revision: 1,
     rules: [
+      { class: "egress", area: "workspace", connector_id: null, operation: null, mode: "allow" },
       { area: "http", connector_id: null, operation: null, mode: "ask" },
       {
         area: "http",
