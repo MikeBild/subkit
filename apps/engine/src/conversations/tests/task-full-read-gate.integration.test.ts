@@ -34,7 +34,7 @@ test("bug #1366: task full reads follow Allow while external reads and transfer 
   const input: ConfirmGateInput = {
     db,
     tenant_id: tenant.id,
-    principal: { provider: "test", kind: "system", id: tenant.id, tenant_id: tenant.id, roles: [] },
+    principal: { provider: "test", kind: "system_account", id: tenant.id, tenant_id: tenant.id, roles: [] },
     tool: "call_connector",
     approval_tool: "call_connector",
     category: "tenant_read",
