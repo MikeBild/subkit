@@ -18,7 +18,9 @@ beforeAll(async () => {
     res.setHeader("content-type", "application/json");
     res.end('{"ok":true}');
   });
-  const closed = await createMockServer((_req, res) => res.end());
+  const closed = await createMockServer((_req, res) => {
+    res.end();
+  });
   refusedPort = new URL(closed.baseUrl).port;
   await closed.close();
 });
@@ -37,7 +39,6 @@ const { makeConnector } = httpDriverCoreFixtures({
     return ctx;
   },
 });
-// Keep the real socket transport; map only the Docker hostname to this job's local fixture.
 const localFetch = Object.assign(
   (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input);

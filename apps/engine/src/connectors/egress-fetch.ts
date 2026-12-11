@@ -23,7 +23,6 @@ function rethrowWithDockerDestination(
     target.hostname === "host.docker.internal" &&
     grantedLocalTarget(target, context)
   ) {
-    // Keep the transport error and classification, exposing only the configured destination.
     const port = target.port || (target.protocol === "https:" ? "443" : "80");
     error.message = `connect ECONNREFUSED ${target.hostname}:${port}`;
   }
