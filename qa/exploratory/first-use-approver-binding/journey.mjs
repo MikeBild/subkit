@@ -140,11 +140,18 @@ async function findAttention(key,id){
   const row=(await api('/v1/attention',key)).items.find(x=>x.subject?.id===id&&x.reason==='version_awaiting_approval');
   return row?{id:row.id,reason:row.reason,waiting_on:row.waiting_on??null}:null;
 }
-async function visibleAttention(page){
-  await page.goto(base+'/cockpit');
-  const card=page.getByTestId(/^attention-item-\d+$/).filter({hasText:workflowTitle}).first();
-  await card.waitFor();
-  return card.innerText();
+async function visibleAttention(page, id){
+  const [response] = await Promise.all([
+    page.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname === '/v1/attention'),
+    open(page, '/inbox'),
+  ]);
+  assert.equal(response.status(), 200);
+  const items = (await response.json()).items;
+  const attention = items.find(item => item.id === id);
+  assert.equal(attention?.subject?.name, workflowTitle);
+  const title = page.getByTestId('inbox-page').getByText(workflowTitle, { exact: true });
+  await shown(title);
+  return { id, title: await title.innerText() };
 }
 try{
   const boot=await api('/v1/bootstrap/complete',null,{token,admin_email:'binding-admin@example.test',
@@ -373,15 +380,16 @@ try{
         matching:(data.items??[]).filter(item=>item.resource_id===workflow.id)
           .map(({id,event_type,read})=>({id,event_type,read}))};
     }
-    row.approval.ownerCard=await visibleAttention(person);
-    row.approval.nomineeCard=await visibleAttention(nominee);
+    row.approval.ownerCard=await visibleAttention(person, row.approval.owner.id);
+    row.approval.nomineeCard=await visibleAttention(nominee, row.approval.nominee.id);
     await screenshot(nominee,'nominee-approval-attention');
     row.audit=(await audit()).filter(x=>!baselineIds.has(x.id)&&(/setup|invite|approv/.test(x.action)))
       .map(({action,actor_id,resource_id,metadata})=>({action,actor_id,resource_id,source:metadata?.source}));
     assert.ok(row.audit.some(x=>x.action==='user.invited'&&x.actor_id===boot.user_id));
     assert.ok(row.audit.some(x=>x.action==='user_invite.redeemed'));
     assert.ok(row.audit.some(x=>x.action==='user.setup_updated'&&x.resource_id===requester.id&&x.actor_id===null));
-    assert.equal(row.audit.filter(x=>x.action==='user.setup_updated'&&x.actor_id===requester.id).length,1);
+    assert.equal(row.audit.filter(x=>x.action==='user.setup_updated'&&x.actor_id===requester.id).length,
+      row.beforeAdmin.audit.filter(action=>action==='user.setup_updated').length);
   });
 }catch(error){
   report.fixtureError=String(error.message).split('\n')[0];

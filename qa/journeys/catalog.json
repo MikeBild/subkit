@@ -21601,13 +21601,13 @@
     {
       "id": "workflow-first-approval-opens-in-production-for-both-personal-defaults",
       "surface": "cockpit",
-      "persona": "Workspace-Administrator und Mitglied",
-      "goal": "Erste Freigabe eines neuen Entwurfs in Production prüfen",
+      "persona": "Workspace administrator and member",
+      "goal": "Review the first approval of a new draft in Production",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Einen Entwurf je persönlicher Umgebung und einen zweiten Mitgliedsentwurf öffnen. Die erste Vorschau mit der unabhängig gelesenen Version und Umgebung vergleichen.",
-      "expected": "Die erste Freigabe öffnet für beide persönlichen Vorgaben in Production. Beide Umgebungsvorschauen sind zulässig und der Entwurf bleibt nach dem Verlassen inaktiv.",
-      "readback": "Browseranfrage, Versionskennung und Vorschau-Digest werden mit der HTTP-Rücklesung abgeglichen. Der Dialog bietet keine Umgebungsumschaltung.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "action": "Open one draft for each personal environment and a second member draft. Compare the first preview with the independently read version and environment.",
+      "expected": "The first approval opens in Production for both personal defaults. Both previews are eligible and leaving the review keeps the draft inactive.",
+      "readback": "Compare the browser request, version and preview digest with HTTP readback. The dialog offers no environment switch.",
+      "channel": "Cockpit and independent HTTP readback",
       "source": {
         "path": "qa/exploratory/first-time-settings/journey.mjs",
         "line": null
@@ -21615,7 +21615,7 @@
       "suite": "first-time-settings",
       "status": "automated",
       "criteria": [
-        "Die erste Freigabe öffnet für beide persönlichen Vorgaben in Production. Beide Umgebungsvorschauen sind zulässig und der Entwurf bleibt nach dem Verlassen inaktiv."
+        "The first approval opens in Production for both personal defaults. Both previews are eligible and leaving the review keeps the draft inactive."
       ]
     },
     {
