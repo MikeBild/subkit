@@ -98,7 +98,6 @@ export function createInvalidationBatcher(
     schedule(keys) {
       if (keys.length === 0) return;
       for (const key of keys) {
-        // Events select prefixes; deadlines belong to individual cached queries.
         for (const query of client.getQueryCache().findAll({ queryKey: key })) {
           const id = query.queryHash;
           pending.set(id, query.queryKey);
