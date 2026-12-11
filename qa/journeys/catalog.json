@@ -32946,7 +32946,12 @@
       "surface": "http",
       "suite": "launcher-workspace-admin-sees-one-overview-refresh-per-event-burst",
       "status": "automated",
-      "goal": "Declared by launcher-workspace-admin-sees-one-overview-refresh-per-event-burst"
+      "goal": "The administrator sees the Inbox update after a burst of connector events.",
+      "criteria": [
+        "A short burst of at least 20 connector updates produces one successful attention refresh after the burst settles. Sustained updates respect the refresh window.",
+        "The sampled badge advances once. In the Inbox it counts a newly captured item, while restoring the connector makes its row visible. The historical Overview counts attention entries.",
+        "The final badge and visible entries agree with independent API reads. The browser requests match the Engine access log."
+      ]
     },
     {
       "id": "workspace-admin-sees-retirement-boundaries-in-cockpit",
@@ -32972,7 +32977,13 @@
       "surface": "http",
       "suite": "launcher-workspace-admin-snoozes-and-restores-an-entry-in-step",
       "status": "automated",
-      "goal": "Declared by launcher-workspace-admin-snoozes-and-restores-an-entry-in-step"
+      "goal": "The administrator can defer and restore connector incidents and verify each action.",
+      "criteria": [
+        "After each change, the Inbox shows the active connector rows, and MCP lists each incident as active or snoozed. Deferring a connector leaves the intake count unchanged.",
+        "The API defers and restores the first incident. For the second, Show again tomorrow confirms the selection and sets the deadline to 08:00 the following day in the browser’s local time. Restoring it through the API makes it visible again.",
+        "On releases with the historical Overview, the Snoozed section supports Show again and the connector action offers a three-hour snooze.",
+        "A 31-day snooze is refused without changing the state. Four successful audit events must match the two incident keys and the four request traces."
+      ]
     },
     {
       "id": "workspace-scoped-setting-write-requires-explicit-tenant",
