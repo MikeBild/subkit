@@ -132,3 +132,72 @@ test("every driver inherits its own workspace default, supports an exception and
     await expect(verifyExternalReceipt(db, tenant.id, call, receipt)).rejects.toThrow();
   }
 });
+
+test("bug #1366: Egress rules resolve independently for legacy connectors without changing Write defaults", async () => {
+  const { db } = fixture;
+  const [tenant] = await db
+    .insert(tenants)
+    .values({ slug: "egress-isolation", display_name: "Egress" })
+    .returning();
+  if (!tenant) throw new Error("missing tenant");
+  const [connector] = await db
+    .insert(connectors)
+    .values({
+      tenant_id: tenant.id,
+      driver: "http",
+      slug: "mail",
+      display_name: "Mail",
+      base_url: base,
+    })
+    .returning();
+  if (!connector) throw new Error("missing connector");
+  const call = {
+    connector_id: connector.id,
+    method: "GET",
+    path: "responses",
+    class: "egress" as const,
+  };
+  expect((await resolveExternalPolicy(db, tenant.id, call))?.mode).toBe("ask");
+  const workspace = {
+    area: "workspace" as const,
+    connector_id: null,
+    operation: null,
+    mode: "allow" as const,
+    class: "egress" as const,
+  };
+  await db
+    .insert(externalApprovalPolicies)
+    .values({
+      tenant_id: tenant.id,
+      revision: 1,
+      legacy_before: connector.created_at,
+      rules: [workspace],
+    });
+  expect((await resolveExternalPolicy(db, tenant.id, call))?.mode).toBe("allow");
+  expect(
+    await storedAskBeforeWriting(db, {
+      tenant_id: tenant.id,
+      user_id: createDeterministicUuidFactory(4538)(),
+    }),
+  ).toBe(true);
+  expect(await resolveExternalPolicy(db, tenant.id, { ...call, class: undefined })).toBeNull();
+  const target = {
+    area: "http" as const,
+    connector_id: connector.id,
+    operation: null,
+    mode: "ask" as const,
+    class: "egress" as const,
+  };
+  await db
+    .update(externalApprovalPolicies)
+    .set({ rules: [workspace, target] })
+    .where(eq(externalApprovalPolicies.tenant_id, tenant.id));
+  expect((await resolveExternalPolicy(db, tenant.id, call))?.mode).toBe("ask");
+  await db
+    .update(externalApprovalPolicies)
+    .set({
+      rules: [workspace, target, { ...target, operation: `GET ${base}/responses`, mode: "allow" }],
+    })
+    .where(eq(externalApprovalPolicies.tenant_id, tenant.id));
+  expect((await resolveExternalPolicy(db, tenant.id, call))?.mode).toBe("allow");
+});

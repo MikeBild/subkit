@@ -211,3 +211,17 @@ describe("boundaryEffectsOf", () => {
     expect(boundaryEffectsOf({ effects: "none" })).toBeNull();
   });
 });
+
+test("bug #1366: Egress allows never authorize workflow writes", () => {
+  const rule = {
+    area: "workspace",
+    connector_id: null,
+    operation: null,
+    mode: "allow" as const,
+    class: "egress" as const,
+  };
+  expect(matchApprovalRule({ revision: 1, rules: [rule] }, [SEND])).toEqual({
+    covered: false,
+    reason: "uncovered_write",
+  });
+});
