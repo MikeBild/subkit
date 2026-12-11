@@ -9,6 +9,7 @@ assert.equal(new URL(base).hostname, '127.0.0.1');
 const now = () => new Date().toISOString();
 const report = { started: now(), http: [], attempts: [], surface: 'Cockpit Chromium plus independent HTTP reads' };
 let browser, cookie, csrf, prefix;
+let selectedCases;
 const branding = '/v1/tenant/branding';
 async function api(path, method = 'GET', body, options = {}) {
   const response = await fetch(base + path, {
@@ -40,6 +41,7 @@ async function ready(page) {
   await nav.waitFor();
 }
 async function goal(id, contract, expected, check) {
+  if (selectedCases && !selectedCases.has(id)) return;
   const row = {id, contract, expected, status: 'inconclusive'};
   report.attempts.push(row);
   try { await check(row); row.status = 'passed'; }
@@ -120,7 +122,12 @@ try {
     row.location={actual,expected};
     assert.equal(actual,expected,'The source collection URL must retain the current installation');
   };
-  const {goals,doc_proof}=JSON.parse(readFileSync(out+'/reservation.json','utf8'));
+  const { goals, doc_proof, selectedCases: requested } = JSON.parse(readFileSync(out + '/reservation.json', 'utf8'));
+  if (requested !== undefined) {
+    assert.ok(Array.isArray(requested) && requested.length > 0);
+    selectedCases = new Set(requested);
+    for (const id of selectedCases) assert.ok(Object.hasOwn(goals, id), 'Unreserved case: ' + id);
+  }
   const check=(tail,fn)=>{const i='cockpit-source-view-'+tail;return goal(i,doc_proof[i],goals[i],fn);};
   const readNames=async()=>(await inventory()).map(x=>x.name).sort();
   const sections=collection.locator('section[aria-label]');
@@ -251,6 +258,6 @@ try {
 finally {
   if(browser) await browser.close();
   report.finished=now();
-  report.verdict_before_log_check=report.attempts.some(x=>x.status==='failed')?'failed':report.attempts.length===6&&report.attempts.every(x=>x.status==='passed')?'passed':'inconclusive';
+  report.verdict_before_log_check=report.attempts.some(x=>x.status==='failed')?'failed':report.attempts.length===(selectedCases?.size ?? 6)&&report.attempts.every(x=>x.status==='passed')?'passed':'inconclusive';
   writeFileSync(out+'/attempt.json',JSON.stringify(report,null,2)+'\n');
 }
