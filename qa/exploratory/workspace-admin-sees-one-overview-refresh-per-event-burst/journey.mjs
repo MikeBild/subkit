@@ -11,7 +11,7 @@
 // network stream at /v1/cockpit/events/stream (the burst was real), the Engine access log (count of the
 // session's /v1/attention requests) and a readback with a second administrator's key.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createConnector, engineClient, openOverviewNavigation, overviewPage, renderedOverviewCount, engineLogLines, overviewLoaded, overviewRows, runApprovedRequest,
+import { createConnector, engineClient, openAttentionSurface, openOverviewNavigation, overviewPage, renderedOverviewCount, engineLogLines, runApprovedRequest,
   workspaceAdmin } from '../../lib/attention-journey.mjs';
 import { EXPECTATION, FLIPPED, liveDecision } from './decide.mjs';
 import { attentionRequests, watchOverviewNetwork } from './timeline.mjs';
@@ -79,13 +79,15 @@ try {
   await page.goto(base + admin.cockpit);
   const skip = page.getByTestId('setup-skip');
   if (await skip.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) await skip.click();
-  for (let attempt = 0; attempt < 20 && !(await overviewLoaded(page)); attempt++) await pause(500);
-  check('F-20 overview loaded', true, await overviewLoaded(page));
+  const { surface, readRows, isLoaded } = await openAttentionSurface(page);
+  report.attention_surface = surface;
+  for (let attempt = 0; attempt < 20 && !(await isLoaded()); attempt++) await pause(500);
+  check('F-20 overview loaded', true, await isLoaded());
 
   for (let i = 0; i < 40 && !events.some(e => e.event === 'hello'); i++) await pause(100);
   check('F-21 Cockpit received the event stream hello', true, events.some(e => e.event === 'hello'));
-  const restoreNav = await openOverviewNavigation(page);
-  await page.evaluate(renderedOverviewCount, true);
+  const restoreNav = await openOverviewNavigation(page, surface);
+  await page.evaluate(renderedOverviewCount, { sample: true, surface });
   await pause(3000);
 
   const patch = (id, n) => http('/v1/connectors/' + id, { method: 'PATCH', key: admin.key, body: { base_url: `${env.QA_VENDOR}/v${n}` } });
@@ -108,14 +110,14 @@ try {
   }
   await pause(3000);
   continuous.end = Date.now();
-  const finalBadge = await page.evaluate(renderedOverviewCount);
+  const finalBadge = await page.evaluate(renderedOverviewCount, { surface });
   const badge = await page.evaluate(() => {
     clearInterval(window.__qaBadgeTimer);
     return window.__qaBadge;
   });
   await page.screenshot({ path: `${env.QA_RESULTS}/AC-4-badge.jpg`, type: 'jpeg', quality: 70 });
   await restoreNav();
-  const finalRows = await overviewRows(page);
+  const finalRows = await readRows();
   await page.screenshot({ path: `${env.QA_RESULTS}/AC-4-after.jpg`, type: 'jpeg', quality: 70 });
   await context.close();
   check('F-24 captured the live stream', [], errors);

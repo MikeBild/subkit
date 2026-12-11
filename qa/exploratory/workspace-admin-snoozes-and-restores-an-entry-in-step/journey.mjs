@@ -12,7 +12,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Client } from '../mcp-member-task/client.mjs';
-import { createConnector, engineClient, openOverviewNavigation, overviewPage, renderedOverviewCount, overviewLoaded, overviewRows, rowByName, runApprovedRequest, settledReading,
+import { createConnector, engineClient, openAttentionSurface, openOverviewNavigation, overviewPage, renderedOverviewCount, rowByName, runApprovedRequest, settledReading,
   workspaceAdmin } from '../../lib/attention-journey.mjs';
 import { EXPECTATION, FLIPPED, decide } from './decide.mjs';
 
@@ -80,6 +80,8 @@ try {
   await page.goto(base + admin.cockpit);
   const skip = page.getByTestId('setup-skip');
   if (await skip.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) await skip.click();
+  const { surface, readRows, isLoaded } = await openAttentionSurface(page);
+  report.attention_surface = surface;
 
   // One reading of all three channels, taken once the step has settled in the Cockpit
   // (settledReading of qa/lib/attention-journey.mjs), or after 10 s regardless.
@@ -87,10 +89,10 @@ try {
     let previous = null;
     let current = null;
     for (let attempt = 0; attempt < 20; attempt++) {
-      const loaded = await overviewLoaded(page);
-      const rows = await overviewRows(page);
-      const restore = await openOverviewNavigation(page);
-      const badge = await page.evaluate(renderedOverviewCount);
+      const loaded = await isLoaded();
+      const rows = await readRows();
+      const restore = await openOverviewNavigation(page, surface);
+      const badge = await page.evaluate(renderedOverviewCount, { surface });
       await restore();
       const data = await attention();
       current = { loaded, state: { badge, list: rows.map(r => r.name),
@@ -100,7 +102,7 @@ try {
       previous = current;
       await pause(500);
     }
-    report.readings = [...(report.readings ?? []), { step, loaded: current.loaded }];
+    report.readings = [...(report.readings ?? []), { step, loaded: current.loaded, state: current.state }];
     await page.screenshot({ path: `${env.QA_RESULTS}/AC-5-${step}.jpg`, type: 'jpeg', quality: 70 });
     return current.state;
   }
@@ -139,7 +141,7 @@ try {
   await recordCockpitAction('show again', await restored);
   steps.cockpit_restore = await reading('cockpit_restore', listed(names.a));
 
-  const rowB = rowByName(await overviewRows(page), names.b);
+  const rowB = rowByName(await readRows(), names.b);
   check('F-15 B listed in the Cockpit to snooze', true, Boolean(rowB));
   await page.getByTestId(`${rowB.testid}-snooze`).click();
   const snoozedInCockpit = page.waitForResponse(r => r.request().method() === 'POST' && /\/v1\/attention\/snooze$/.test(new URL(r.url()).pathname));
