@@ -163,7 +163,7 @@ describe("coalescing live invalidations", () => {
       let elapsed = 0;
       const starts: Record<string, number[]> = {};
       const unmounts = new Map<string, () => void>();
-      const observers = new Map<string, QueryObserver<number>>();
+      const values = new Map<string, () => number | undefined>();
       let release = () => {};
       const response = new Promise<void>((resolve) => {
         release = resolve;
@@ -195,7 +195,7 @@ describe("coalescing live invalidations", () => {
             const stop = observer.subscribe(() => undefined);
             stops.push(stop);
             unmounts.set(name, stop);
-            observers.set(name, observer);
+            values.set(name, () => observer.getCurrentResult().data);
             break;
           }
           case "remove":
@@ -217,7 +217,7 @@ describe("coalescing live invalidations", () => {
       await advanceTo(12_000);
       expect(starts).toEqual(expected);
       for (const [name, timeline] of Object.entries(expected))
-        expect(observers.get(name)?.getCurrentResult().data).toBe(timeline.length);
+        expect(values.get(name)?.()).toBe(timeline.length);
     },
   );
 
