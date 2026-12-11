@@ -73,6 +73,11 @@ createServer(async (req,res) => {
     const names=tools.map(tool=>tool.function?.name ?? tool.name);
     const latest=messages.at(-1);
     const invoked=messages.findLast(message=>message.tool_calls?.length)?.tool_calls.at(-1).function.name;
+    const userText = messages.filter(message => message.role === 'user').flatMap(message =>
+      typeof message.content === 'string' ? [message.content] :
+        Array.isArray(message.content) ? message.content.map(part => part.text ?? '') : []);
+    const markerText = 'Create this manual agent without running or scheduling it. QA agent request: ';
+    const creationPrompt = userText.findLast(text => text.startsWith(markerText));
     const rework = messages.some(message=>JSON.stringify(message.content ?? '').includes('QA rework |'));
     const rejected = rework && messages.some(message=>JSON.stringify(message.content ?? '').includes('The person rejected the result.'));
     const conversion = messages.some(message=>JSON.stringify(message.content ?? '').includes('QA conversion-same-task |'));
@@ -148,7 +153,19 @@ createServer(async (req,res) => {
     const stockTool=names.find(name=>/^wf_qa[-_]sku[-_]review$/.test(name));
     const stockKey='stock:'+sku;
     const checkpointTool=names.find(name=>/^wf_qa[-_]stop[-_]checkpoint$/.test(name));
-    if(recovery&&checkpointTool&&!post&&(!pre||existsSync('provider-restored'))){
+    if (creationPrompt) {
+      if (names.includes('save_task') && !requested.has(creationPrompt)) {
+        const { name, goal, done_when, workflow_ids, environment } = JSON.parse(creationPrompt.slice(markerText.length));
+        requested.add(creationPrompt);
+        tool = 'save_task';
+        args = { name, goal, done_when, workflow_ids, environment, plan: {
+          title: name, goal, cancelled: false, completion_step_id: null,
+          steps: [{ id: 'check-result', label: 'Check the requested result',
+            criterion: { kind: 'assessment', description: done_when, result: null },
+            depends_on: [], evidence_ids: [], note: null, progress: 'open', next_action: null }],
+        } };
+      }
+    } else if(recovery&&checkpointTool&&!post&&(!pre||existsSync('provider-restored'))){
       const label=pre?'after-restoration':'before-outage';
       const key='recovery-tool:'+label;
       if(!requested.has(key)){requested.add(key);tool=checkpointTool;args={label};}
