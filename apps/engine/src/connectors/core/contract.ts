@@ -289,7 +289,7 @@ export function contractCredential(
   }
 }
 
-function contractSecretValues(credential: DecryptedCredential): string[] {
+export function contractSecretValues(credential: DecryptedCredential): string[] {
   switch (credential.mode) {
     case "bearer":
       return [credential.token];
@@ -317,7 +317,7 @@ function canonical(value: unknown): string {
       .filter(([, entry]) => entry !== undefined)
       .map(([key, entry]) => `${JSON.stringify(key)}:${canonical(entry)}`)
       .sort();
-    return `{${entries.join(",")}}`;
+    return `{${entries.join()}}`;
   }
   return JSON.stringify(value ?? null);
 }
@@ -353,17 +353,19 @@ function onConnectorHost(template: ConnectorTemplate, fixture: ExchangeContract)
 }
 
 function pathSegments(path: string): string[] {
-  const [pathname = ""] = path.split("?");
+  const pathname = path.split("?", 1)[0]!;
   return pathname.split("/").filter((segment) => segment !== "");
+}
+
+export function contractBasePath(baseUrl: string): string {
+  return baseUrl.replace(/^[a-z]+:\/\/[^/]+/i, "");
 }
 
 function probeIssues(template: ConnectorTemplate): ContractIssue[] {
   const probe = template.probe_endpoint;
   if (!template.base_url || !probe) return [];
   const first = pathSegments(probe.path)[0];
-  if (first === undefined) return [];
-  const basePath = template.base_url.replace(/^[a-z]+:\/\/[^/]+/i, "");
-  return pathSegments(basePath).includes(first)
+  return pathSegments(contractBasePath(template.base_url)).some((segment) => segment === first)
     ? [
         issue(
           "probe_path_repeats_base",
@@ -494,7 +496,7 @@ export function checkTemplateContract(
   return [...schemaIssues(template, parsed.data), ...syntheticIssues(fixture)];
 }
 
-function parseBody(body: string | null): unknown {
+export function parseContractBody(body: string | null): unknown {
   if (body === null) return null;
   try {
     return JSON.parse(body);
@@ -573,11 +575,11 @@ export function checkContractExchange(
       template.driver === "graphql"
         ? sameJson(
             { variables: {}, ...(fixture.request.body as Record<string, unknown>) },
-            parseBody(sent.body),
+            parseContractBody(sent.body),
           )
         : typeof fixture.request.body === "string"
           ? fixture.request.body === sent.body
-          : sameJson(fixture.request.body, parseBody(sent.body));
+          : sameJson(fixture.request.body, parseContractBody(sent.body));
     if (!same) issues.push(issue("body_mismatch", "the request body differs from the fixture"));
   } else if (sent.body !== null && sent.body !== "") {
     issues.push(issue("body_mismatch", "a request body was sent but the fixture declares none"));
