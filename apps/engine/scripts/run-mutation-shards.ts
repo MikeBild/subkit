@@ -583,31 +583,47 @@ export async function executeMutationWave(options: {
   const results: MutationShardUnionInput["shards"][number][] = [];
   const failures: string[] = [];
   const batches = planMutationBatches(loaded.wave.shards, loaded.wave.worker_budget);
-  for (const batch of batches) {
-    const outcomes = await Promise.allSettled(
-      batch.map(({ id }) =>
-        executePreparedMutationShard({ prepared, shardId: id, timeoutMs: options.timeoutMs }),
-      ),
-    );
-    failures.push(
-      ...outcomes.flatMap((outcome, index) =>
-        outcome.status === "rejected" ? [`${batch[index]!.id}: ${String(outcome.reason)}`] : [],
-      ),
-    );
-    results.push(
-      ...outcomes.flatMap((outcome) => (outcome.status === "fulfilled" ? [outcome.value] : [])),
-    );
-    // A shard-local failure must not discard independent work. Shared runtime
-    // corruption still stops the campaign before another batch can use it.
-    try {
-      assertNoMutationInfrastructureSentinel(prepared.ticket.path);
-      assertRuntimeSnapshotUnchanged(prepared);
-    } catch (error) {
-      writeFileSync(join(prepared.root, "failed.json"), json({ failures, error: String(error) }), {
-        flag: "wx",
-      });
-      throw error;
+  let interrupted = false;
+  const interrupt = () => {
+    interrupted = true;
+  };
+  process.once("SIGINT", interrupt);
+  process.once("SIGTERM", interrupt);
+  try {
+    for (const batch of batches) {
+      const outcomes = await Promise.allSettled(
+        batch.map(({ id }) =>
+          executePreparedMutationShard({ prepared, shardId: id, timeoutMs: options.timeoutMs }),
+        ),
+      );
+      failures.push(
+        ...outcomes.flatMap((outcome, index) =>
+          outcome.status === "rejected" ? [`${batch[index]!.id}: ${String(outcome.reason)}`] : [],
+        ),
+      );
+      results.push(
+        ...outcomes.flatMap((outcome) => (outcome.status === "fulfilled" ? [outcome.value] : [])),
+      );
+      // A shard-local failure must not discard independent work. Shared runtime
+      // corruption still stops the campaign before another batch can use it.
+      try {
+        if (interrupted) throw new Error("Mutation wave interrupted by parent signal");
+        assertNoMutationInfrastructureSentinel(prepared.ticket.path);
+        assertRuntimeSnapshotUnchanged(prepared);
+      } catch (error) {
+        writeFileSync(
+          join(prepared.root, "failed.json"),
+          json({ failures, error: String(error) }),
+          {
+            flag: "wx",
+          },
+        );
+        throw error;
+      }
     }
+  } finally {
+    process.off("SIGINT", interrupt);
+    process.off("SIGTERM", interrupt);
   }
   if (failures.length) {
     writeFileSync(join(prepared.root, "failed.json"), json({ failures }), { flag: "wx" });
