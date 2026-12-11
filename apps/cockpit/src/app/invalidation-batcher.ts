@@ -114,7 +114,10 @@ export function createInvalidationBatcher(
     if (!maxTimers.has(query.queryHash))
       maxTimers.set(
         query.queryHash,
-        setTimeout(() => flushKey(query.queryHash), Math.max(0, Math.min(...deadlines) - Date.now())),
+        setTimeout(
+          () => flushKey(query.queryHash),
+          Math.max(0, Math.min(...deadlines) - Date.now()),
+        ),
       );
   });
 
