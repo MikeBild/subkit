@@ -16,7 +16,7 @@ export QA_RELEASE_CACHE="$QA_RUNTIME/assets"
 mkdir -p "$QA_RELEASE_CACHE"
 git diff --exit-code HEAD -- "$QA_CLOUDFLARE_DIR" qa/release.py
 git rev-parse HEAD > "$QA_RESULTS/qa-commit.txt"
-sha256sum qa/exploratory/cockpit-skills-inventory-b/{local.sh,journey.mjs} qa/exploratory/package18-recipes/verify-log.py qa/release.py qa/release-public-key.pem qa/release-pin.sh qa/provider-suites/compose-teardown.sh > "$QA_RESULTS/harness.sha256"
+sha256sum qa/exploratory/cockpit-skills-inventory-b/{local.sh,journey.mjs,cases.mjs} qa/exploratory/package18-recipes/verify-log.py qa/release.py qa/release-public-key.pem qa/release-pin.sh qa/provider-suites/compose-teardown.sh > "$QA_RESULTS/harness.sha256"
 export QA_ZONE_TOKEN
 QA_ZONE_TOKEN=$(openssl rand -hex 32)
 export SUBKIT_BOOTSTRAP_KEY SUBKIT_DB_PASSWORD MASTER_KEY
