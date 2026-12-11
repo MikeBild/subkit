@@ -5993,6 +5993,33 @@
         "mcp-find-connector-ranks-identity-before-description",
         "mcp-find-connector-wildcard-reports-truncated-total"
       ]
+    },
+    "launcher-clipper-http-edit-boundaries": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/clipper-http-edit-boundaries/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "clipper-http-category-name-length-boundary",
+        "desktop-http-quick-note-recovers-after-stale-edit"
+      ]
     }
   },
   "journeys": [
@@ -24162,7 +24189,7 @@
       "surface": "http",
       "persona": "Intake user",
       "goal": "Collect into a category at the documented length limit",
-      "given": "Synthetic items, two independent identities and isolated Managed Cloud Engine.",
+      "given": "Two independent identities in one isolated local workspace.",
       "action": "Submit otherwise valid synthetic clips with 40 and 41 character category names.",
       "expected": "A 40-character category is accepted and independently readable. A 41-character category is rejected and creates no clip.",
       "readback": "201 and exact category on independent readback at 40; 400 bad_request and unchanged inventory at 41.",
@@ -24171,10 +24198,11 @@
         "path": "qa/exploratory/clipper-http-edit-boundaries/journey.mjs",
         "line": 67
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 40-character category is accepted and independently readable. A 41-character category is rejected and creates no clip."
-      ]
+      ],
+      "suite": "launcher-clipper-http-edit-boundaries"
     },
     {
       "id": "clipper-http-changing-category-keeps-existing-source-evidence",
@@ -26503,6 +26531,26 @@
       "criteria": [
         "Exactly two distinct IDs appear in canonical ID order, each paired with its own original source URL."
       ]
+    },
+    {
+      "id": "desktop-http-quick-note-recovers-after-stale-edit",
+      "surface": "http",
+      "persona": "Quick note editor",
+      "goal": "Recover a quick note edit after a version conflict.",
+      "given": "Two independent identities in one isolated local workspace.",
+      "action": "Edit the same note from two identities, then retry the stale edit using the refreshed version.",
+      "expected": "The stale edit returns 409 and preserves the winning title. The retry saves the second title and preserves the original snapshot.",
+      "readback": "Both editors read the same initial version. Independent reads confirm the title and version after each accepted change and the unchanged original snapshot.",
+      "channel": "HTTP",
+      "source": {
+        "path": "qa/exploratory/clipper-http-edit-boundaries/journey.mjs",
+        "line": 85
+      },
+      "status": "automated",
+      "criteria": [
+        "The stale edit returns 409 and preserves the winning title. The retry saves the second title and preserves the original snapshot."
+      ],
+      "suite": "launcher-clipper-http-edit-boundaries"
     },
     {
       "id": "desktop-http-quick-note-move-updates-mention-category",

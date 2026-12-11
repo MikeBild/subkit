@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-517 journeys, 201 automated. Generated from `qa/journeys/catalog.json`.
+518 journeys, 203 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -54,7 +54,7 @@
 | [clipper-http-capture-filter-includes-restored-drafts](clipper-http-capture-filter-includes-restored-drafts.md) | The capture origin filter includes recovered and fresh source captures, and excludes notes without a source address. | spec only |
 | [clipper-http-capture-time-preserves-original](clipper-http-capture-time-preserves-original.md) | Capture time remains in the immutable original when the clip title is edited later. | automated |
 | [clipper-http-capture-title-max-length](clipper-http-capture-title-max-length.md) | A 1000-character Unicode title is saved exactly. A 1001-character title is rejected without creating another clip. | automated |
-| [clipper-http-category-name-length-boundary](clipper-http-category-name-length-boundary.md) | Collect into a category at the documented length limit | spec only |
+| [clipper-http-category-name-length-boundary](clipper-http-category-name-length-boundary.md) | Collect into a category at the documented length limit | automated |
 | [clipper-http-changing-category-keeps-existing-source-evidence](clipper-http-changing-category-keeps-existing-source-evidence.md) | Reclassifying a clip preserves previously attached evidence as well as its original source. | spec only |
 | [clipper-http-collected-filter-excludes-discarded-in-same-category](clipper-http-collected-filter-excludes-discarded-in-same-category.md) | Combining a category and collected state returns only matching clips after one peer is discarded. | spec only |
 | [clipper-http-collector-defaults-remain-personal](clipper-http-collector-defaults-remain-personal.md) | Collectors in one workspace can save different personal category defaults, and category-free captures follow each collector’s choice. | spec only |
@@ -176,6 +176,7 @@
 | [desktop-http-proposal-retains-knowledge-destination-metadata](desktop-http-proposal-retains-knowledge-destination-metadata.md) | Reopening a desktop proposal retains the selected knowledge destination name, category and tags separately from its review title. | spec only |
 | [desktop-http-proposal-retargets-existing-knowledge-version](desktop-http-proposal-retargets-existing-knowledge-version.md) | Retarget a draft from new knowledge to a versioned existing bundle without changing it | automated |
 | [clipper-http-proposal-deduplicates-selected-source](clipper-http-proposal-deduplicates-selected-source.md) | Deduplicate selected clips in a proposal | automated |
+| [desktop-http-quick-note-recovers-after-stale-edit](desktop-http-quick-note-recovers-after-stale-edit.md) | Recover a quick note edit after a version conflict. | automated |
 | [desktop-http-quick-note-move-updates-mention-category](desktop-http-quick-note-move-updates-mention-category.md) | A moved quick note leaves its old category, appears in the new category, and reports the new category in mention metadata. | spec only |
 | [desktop-http-quick-note-reset-default-applies-inbox](desktop-http-quick-note-reset-default-applies-inbox.md) | Returning a personal default to Inbox makes the next uncategorized quick note land there and leaves the earlier note in its category. | spec only |
 | [desktop-http-rename-at-title-limit-preserves-original](desktop-http-rename-at-title-limit-preserves-original.md) | Renaming an existing quick note to exactly 1000 characters preserves its original title. | spec only |

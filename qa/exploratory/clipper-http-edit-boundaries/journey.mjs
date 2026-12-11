@@ -78,7 +78,7 @@ try {
       const after=await inventory();
       Object.assign(row.actual,{category:saved.category,rejected:status(rejected),before,after});
       assert.equal(saved.category,category);
-      assert.equal(rejected.status,400);
+      assert.deepEqual(status(rejected),{http:400,code:'bad_request'});
       assert.deepEqual(after,before);
     });
 
