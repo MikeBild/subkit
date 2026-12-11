@@ -67,16 +67,20 @@ try {
   // Hide one existing entry for this user before opening the overview. Restoring
   // it during the burst changes the list but preserves the collected-item badge and leaves the reader and
   // administrator looking at the same final set.
+  const fixtureIds = [];
   for (const [index, title, source] of [
     [0, 'Single note', null],
     [1, 'Grouped first', 'https://group.example.test/first'],
     [2, 'Grouped second', 'https://group.example.test/second'],
   ]) {
     const created = await http('/v1/intake/items', { method: 'POST', key: admin.key,
-      body: { title, body: 'Synthetic mixed Inbox readback fixture', captured_at: now(),
+      body: { title, body: `Synthetic mixed Inbox readback fixture ${index}: ${title}`, captured_at: now(),
         client_request_id: crypto.randomUUID(), ...(source ? { source_url: source } : {}) } });
     check('F-19 mixed intake fixture ' + index, 201, created.status);
+    fixtureIds.push(created.result?.id);
   }
+  check('F-19 three distinct mixed fixture clips', true,
+    fixtureIds.every(id => typeof id === 'string') && new Set(fixtureIds).size === 3);
   const initial = await http('/v1/attention', { key: admin.key });
   const target = initial.result?.items?.find(item => item.id === 'connector:' + connectors[0]);
   check('F-19 initial attention entry', true, initial.status === 200 && Boolean(target));
