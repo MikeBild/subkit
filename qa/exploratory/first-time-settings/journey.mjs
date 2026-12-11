@@ -42,6 +42,14 @@ async function signIn(key) {
   await page.waitForURL(/\/cockpit(?:[/?#]|$)/);
   return page;
 }
+async function openPersonalSetup(page) {
+  const setup = page.getByTestId('setup-page');
+  await shown(setup.or(page.getByTestId('nav-settings')).first());
+  if (await setup.isVisible()) return;
+  await open(page, '/settings?area=setup');
+  await page.getByTestId('settings-setup-open').click();
+  await shown(setup);
+}
 async function noPrompt(page) {
   await shown(page.getByTestId('nav-chat'));
   assert.equal(await page.getByTestId('setup-skip').isVisible(), false);
@@ -163,6 +171,7 @@ try {
   report.chromium = browser.version();
   await goal('recommended-and-fresh-sign-in', 'Not now saves all recommended answers and leaves no setup prompt after fresh sign-in.', async row => {
     adminPage = await signIn(admin);
+    await openPersonalSetup(adminPage);
     const skip = adminPage.getByTestId('setup-skip');
     await shown(skip);
     row.before = await api(setupPath, admin);
@@ -184,6 +193,7 @@ try {
   await goal('first-job-services', 'A member’s custom job and services personalize real Chat and First Steps without creating workflows or connections.', async row => {
     row.inventoryBefore = await inventory();
     memberPage = await signIn(memberKey);
+    await openPersonalSetup(memberPage);
     const select = id => memberPage.getByTestId('setup-' + id).click();
     await select('job-other');
     await memberPage.getByTestId('setup-job-other-input').fill(job);

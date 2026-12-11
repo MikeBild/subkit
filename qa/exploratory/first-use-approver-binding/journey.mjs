@@ -55,6 +55,14 @@ async function signIn(key) {
   await page.waitForURL(/\/cockpit(?:[/?#]|$)/);
   return page;
 }
+async function openPersonalSetup(page) {
+  const setup = page.getByTestId('setup-page');
+  await shown(setup.or(page.getByTestId('nav-settings')).first());
+  if (await setup.isVisible()) return;
+  await open(page, '/settings?area=setup');
+  await page.getByTestId('settings-setup-open').click();
+  await shown(setup);
+}
 async function noPrompt(page) {
   await shown(page.getByTestId('nav-chat'));
   assert.equal(await page.getByTestId('setup-skip').isVisible(), false);
@@ -149,8 +157,9 @@ try{
   browser=await chromium.launch({executablePath:CHROMIUM_BIN??'/usr/bin/chromium'});
   report.chromium=browser.version();
   report.workspace=boot.tenant_id;
-  await goal('fresh-member-recommended-defaults-control','Not now applies persistent Test first, Me and Right away while an untouched member still sees Setup. A new task with no explicit environment uses Test.',async row=>{
+  await goal('fresh-member-recommended-defaults-control','Not now applies persistent Test first, Me and Right away while an untouched member can open Setup with unanswered questions. A new task with no explicit environment uses Test.',async row=>{
     let page=await signIn(defer.key);
+    await openPersonalSetup(page);
     const skip=page.getByTestId('setup-skip');
     await shown(skip);
     const before=await api(setupPath,defer.key);
@@ -172,6 +181,7 @@ try{
     assert.deepEqual(row.freshNotification,{mode:'immediately'});
     await screenshot(page,'member-recommended-notifications');
     const control=await signIn(untouched.key);
+    await openPersonalSetup(control);
     await shown(control.getByTestId('setup-skip'));
     await pagePrincipal(control,untouched.id);
     row.untouched=facts(await api(setupPath,untouched.key));
@@ -290,6 +300,7 @@ try{
     const audit=async()=> (await api('/v1/audit-log?limit=100',admin)).items;
     const person=await signIn(requester.key);
     await pagePrincipal(person,requester.id);
+    await openPersonalSetup(person);
     const select=id=>person.getByTestId('setup-'+id).click();
     const baseline=await audit();
     const baselineIds=new Set(baseline.map(x=>x.id));
@@ -340,6 +351,7 @@ try{
     assert.equal(joined.user_id,invited.id);
     const nominee=await signIn(joined.api_key);
     await pagePrincipal(nominee,invited.id);
+    await openPersonalSetup(nominee);
     await writeSetup(nominee,()=>nominee.getByTestId('setup-skip').click());
     const linked=await api(setupPath,requester.key);
     row.joined={users:await users(),settings:facts(linked)};
