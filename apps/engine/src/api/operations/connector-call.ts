@@ -69,8 +69,8 @@ export const callConnectorOperation = defineOperation<CallInput, CallBody>({
             : (deciding?.scope ?? ("workspace" as const)),
         change_url:
           reasonClass === "guard"
-            ? "/settings?area=rules"
-            : `/settings?area=rules&rule_id=${encodeURIComponent(ruleId)}`,
+            ? "/cockpit/settings?area=rules"
+            : `/cockpit/settings?area=rules&rule_id=${encodeURIComponent(ruleId)}`,
       };
       const id = crypto.randomUUID();
       const { id: _id, ...args } = body;

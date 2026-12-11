@@ -164,7 +164,12 @@ export function policyDecide(input: PolicyDecideInput): PolicyDecision {
 }
 
 export function builtinConfirmationReason(rule: ConfirmReason): ConfirmationReason {
-  return { class: "guard", rule_id: rule, scope: "builtin", change_url: "/settings?area=rules" };
+  return {
+    class: "guard",
+    rule_id: rule,
+    scope: "builtin",
+    change_url: "/cockpit/settings?area=rules",
+  };
 }
 
 export function confirmEnvelopeFor(p: {

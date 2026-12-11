@@ -103,6 +103,7 @@ export async function pauseForConfirmation(
   const hasConnectorDeleteDependents = connectorDeleteDependents.length > 0;
   const elicitationInput: Record<string, unknown> = {
     kind: topLevelKind,
+    reason: gate.reason,
     question:
       inner.name === "run_workflow"
         ? runConfirmQuestion(await runWorkflowName(ctx, rawArgs.workflow), ctx.locale)
@@ -170,6 +171,7 @@ export async function pauseForConfirmation(
     pending: true,
     status: "awaiting_confirmation" as const,
     policy_mode: resolvedMode,
+    reason: gate.reason,
     elicitation_id: elicitation.id,
     ...(approvalUrl ? { approval_url: approvalUrl } : {}),
     note: policyPauseNote(inner.name, Boolean(persistedInput.commit_intent), approvalUrl),

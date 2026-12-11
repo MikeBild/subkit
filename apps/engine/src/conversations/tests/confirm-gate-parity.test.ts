@@ -307,10 +307,29 @@ describe("confirm gate parity — one gate behind every entry point", () => {
       const conversationId = await newConversation();
       const inner = getTool(name)!;
       const signals = freshSignals();
-      const wrapped = wrapOne(inner, toolCtx(conversationId, "sk_headless", true), signals, [], db, {});
-      const result = await wrapped.execute!(args, { toolCallId: `cli-${name}`, messages: [], context: {} });
-      const reason = { class: "guard", rule_id: "ask_before_writing", scope: "builtin", change_url: "/cockpit/settings?area=rules" };
-      expect(result).toMatchObject({ data: { status: "awaiting_confirmation", reason }, pause: { input: { reason } } });
+      const wrapped = wrapOne(
+        inner,
+        toolCtx(conversationId, "sk_headless", true),
+        signals,
+        [],
+        db,
+        {},
+      );
+      const result = await wrapped.execute!(args, {
+        toolCallId: `cli-${name}`,
+        messages: [],
+        context: {},
+      });
+      const reason = {
+        class: "guard",
+        rule_id: "ask_before_writing",
+        scope: "builtin",
+        change_url: "/cockpit/settings?area=rules",
+      };
+      expect(result).toMatchObject({
+        data: { status: "awaiting_confirmation", reason },
+        pause: { input: { reason } },
+      });
       expect(signals.pendingElicitation?.input).toMatchObject({ reason });
     }
   });

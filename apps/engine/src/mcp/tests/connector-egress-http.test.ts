@@ -42,7 +42,12 @@ test("MCP Full discloses actual connector data only with Egress Allow, while Sha
   const pending = envelope(await call("full"));
   expect(pending).toMatchObject({
     status: "needs_confirm",
-    reason: { class: "egress", rule_id: "egress|workspace|*|*", scope: "workspace", change_url: "/cockpit/settings?area=rules&rule_id=egress%7Cworkspace%7C*%7C*" },
+    reason: {
+      class: "egress",
+      rule_id: "egress|workspace|*|*",
+      scope: "workspace",
+      change_url: "/cockpit/settings?area=rules&rule_id=egress%7Cworkspace%7C*%7C*",
+    },
   });
   expect(requests).toBe(0);
   const shape = envelope(await call("shape"));

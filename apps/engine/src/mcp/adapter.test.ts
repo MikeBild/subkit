@@ -13,7 +13,7 @@ const confirm: ConfirmEnvelope = {
     class: "guard",
     rule_id: "computed_from_input",
     scope: "builtin",
-    change_url: "/settings?area=rules",
+    change_url: "/cockpit/settings?area=rules",
   },
   tool_call_id: "tc-123",
   resume: "Approve the delete to continue.",

@@ -329,7 +329,7 @@ describe("confirm gate parity through the real MCP route — delete_workflow", (
       class: "guard",
       rule_id: "write_gate",
       scope: "builtin",
-      change_url: "/settings?area=rules",
+      change_url: "/cockpit/settings?area=rules",
     });
     expect(body.policy_mode).toBe("confirm_before_execution");
     const toolCallId = body.tool_call_id;

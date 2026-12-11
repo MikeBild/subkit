@@ -2,10 +2,10 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { conversations, externalApprovalPolicies } from "../../../engine/src/db/schema/index.ts";
-import { getMockProvider, resetMockProvider } from "../../../engine/src/llm/mock-provider.ts";
-import { type McpTestSuite, startMcpTestSuite } from "../../../engine/src/mcp/tests/setup.ts";
-import { runHeadless } from "../headless.ts";
+import { conversations, externalApprovalPolicies } from "../../db/schema/index.ts";
+import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
+import { type McpTestSuite, startMcpTestSuite } from "../../mcp/tests/setup.ts";
+import { runHeadless } from "../../../../subkit/src/headless.ts";
 
 let suite: McpTestSuite;
 let cwd: string;
@@ -95,13 +95,14 @@ test("bug #1366: user-profile headless JSON preserves guard reasons for connecto
         else collect(child);
       }
     };
-    collect(output);
-    expect(reasons).toContainEqual({
+    collect(output.tool_calls);
+    expect(output.pending_elicitation.input.reason).toEqual({
       class: "guard",
       rule_id: "ask_before_writing",
       scope: "builtin",
       change_url: "/cockpit/settings?area=rules",
     });
+    expect(reasons).toContainEqual(output.pending_elicitation.input.reason);
     expect(writes).toBe(0);
   }
 }, 120_000);

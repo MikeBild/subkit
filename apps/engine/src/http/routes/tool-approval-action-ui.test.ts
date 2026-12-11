@@ -221,7 +221,7 @@ test("Egress approval explains disclosure and links to the deciding rule", () =>
         class: "egress",
         rule_id: "egress:workspace:*:*",
         scope: "workspace",
-        change_url: "/settings?area=rules&rule_id=egress%3Aworkspace%3A*%3A*",
+        change_url: "/cockpit/settings?area=rules&rule_id=egress%3Aworkspace%3A*%3A*",
       },
     },
     approvalCopy("en"),

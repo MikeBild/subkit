@@ -151,7 +151,7 @@ export const callConnectorTool: ConversationTool = {
   name: "call_connector",
   external_output: "connector",
   description:
-    "Invoke an HTTP/GraphQL/Postgres/S3 endpoint against a persisted connector. Read-only calls return a bounded response shape by default; request response_mode:sample for a few short values or response_mode:full for a confirmed full response. Writes and full responses require confirmation. Use this after saving the connector to verify actual field shapes or pagination.",
+    "Invoke an HTTP/GraphQL/Postgres/S3 endpoint against a persisted connector. Read-only calls return a bounded response shape by default; request response_mode:sample for a few short values or response_mode:full for the full response. External full responses follow the Egress rule as well as the Read/Write rule; internal full reads follow Read. Egress defaults to Ask. Writes retain their confirmation protections. Use this after saving the connector to verify actual field shapes or pagination.",
   use_case:
     "Reach for this when the connector is saved and the user (or you) needs to see the actual vendor response shape — for endpoint discovery, pagination probing, sampling rows, or field-name verification — without committing to a workflow draft.",
   important_notes: [

@@ -740,7 +740,7 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         class: reasonClass,
         rule_id: ruleId,
         scope: decidingRule?.scope ?? "workspace",
-        change_url: `/settings?area=rules&rule_id=${encodeURIComponent(ruleId)}`,
+        change_url: `/cockpit/settings?area=rules&rule_id=${encodeURIComponent(ruleId)}`,
       }
     : builtinConfirmationReason(decision.rule);
 

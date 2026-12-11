@@ -58,7 +58,7 @@ async function pending() {
       class: "egress",
       rule_id: "egress:workspace:*:*",
       scope: "workspace",
-      change_url: "/settings?area=rules",
+      change_url: "/cockpit/settings?area=rules",
     },
     egress_target: {
       class: "egress",
