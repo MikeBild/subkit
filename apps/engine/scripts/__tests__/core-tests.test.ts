@@ -287,3 +287,44 @@ test("deadline kills count each mutant once and reject malformed ledgers", () =>
   expect(countDeadlineKills(ledger)).toBe(2);
   expect(() => countDeadlineKills(`${ledger}{"mutant":7}\n`)).toThrow("malformed");
 });
+
+test("bug #1352: another target's killers do not delay the active target's witnesses", async () => {
+  const paths = ["foreign.test.ts", "witness.test.ts", "fallback.test.ts"];
+  const history = parseShardTestHistory(
+    formatShardTestObservation({ test: "foreign.test.ts", durationMs: 200, failed: true }),
+  );
+  const seen: string[] = [];
+  await expect(
+    runShardTests(
+      paths,
+      async (path) => {
+        seen.push(path);
+        if (path === "witness.test.ts") throw new Error("mutant killed");
+      },
+      false,
+      [],
+      history,
+      new Map(),
+      new Map(),
+      ["witness.test.ts"],
+    ),
+  ).rejects.toThrow("mutant killed");
+  expect(seen).toEqual(["witness.test.ts"]);
+});
+
+test("target affinity retains every test for survivors and full closure", async () => {
+  for (const fullClosure of [false, true]) {
+    const seen: string[] = [];
+    await runShardTests(
+      ["foreign.test.ts", "witness.test.ts", "fallback.test.ts"],
+      async (path) => void seen.push(path),
+      fullClosure,
+      [],
+      new Map(),
+      new Map(),
+      new Map(),
+      ["witness.test.ts", "outside.test.ts"],
+    );
+    expect(seen).toEqual(["witness.test.ts", "fallback.test.ts", "foreign.test.ts"]);
+  }
+});
