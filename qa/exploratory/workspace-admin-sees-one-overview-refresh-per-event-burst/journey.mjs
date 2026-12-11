@@ -14,7 +14,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createConnector, engineClient, overviewPage, engineLogLines, runApprovedRequest,
   workspaceAdmin } from '../../lib/attention-journey.mjs';
 import { collectedCount, EXPECTATION, FLIPPED, liveDecision } from './decide.mjs';
-import { openOverviewNavigation, renderedOverviewCount, overviewLoaded, overviewRows, inboxPath } from './inbox.mjs';
+import { expectedInboxNames, openOverviewNavigation, renderedOverviewCount, overviewLoaded, overviewRows, inboxPath } from './inbox.mjs';
 import { attentionRequests, watchOverviewNetwork } from './timeline.mjs';
 
 const env = process.env;
@@ -67,6 +67,16 @@ try {
   // Hide one existing entry for this user before opening the overview. Restoring
   // it during the burst changes the list but preserves the collected-item badge and leaves the reader and
   // administrator looking at the same final set.
+  for (const [index, title, source] of [
+    [0, 'Single note', null],
+    [1, 'Grouped first', 'https://group.example.test/first'],
+    [2, 'Grouped second', 'https://group.example.test/second'],
+  ]) {
+    const created = await http('/v1/intake/items', { method: 'POST', key: admin.key,
+      body: { title, body: 'Synthetic mixed Inbox readback fixture', captured_at: now(),
+        client_request_id: crypto.randomUUID(), ...(source ? { source_url: source } : {}) } });
+    check('F-19 mixed intake fixture ' + index, 201, created.status);
+  }
   const initial = await http('/v1/attention', { key: admin.key });
   const target = initial.result?.items?.find(item => item.id === 'connector:' + connectors[0]);
   check('F-19 initial attention entry', true, initial.status === 200 && Boolean(target));
@@ -123,7 +133,11 @@ try {
   const independent = await http('/v1/attention', { key: admin.readerKey });
   check('F-25 read back final attention with the reader key', true,
     independent.status === 200 && Array.isArray(independent.result?.items));
+  const intakeReadback = await http('/v1/intake/items', { key: admin.readerKey });
+  check('F-25 read back final intake with the reader key', true,
+    intakeReadback.status === 200 && Array.isArray(intakeReadback.result?.items));
   const readback = independent.result;
+  const expectedNames = expectedInboxNames(readback.items, intakeReadback.result.items);
   const phases = { burst, stream: continuous };
   const inPhases = t => t >= burst.start && t < continuous.end;
   const live = events.filter(e => e.event && !['hello', 'ping', 'shutdown'].includes(e.event));
@@ -136,7 +150,7 @@ try {
     fetch_statuses: statuses.filter((_, i) => inPhases(fetches[i])),
     badge: badge.filter(s => s.t >= burst.start && s.t <= continuous.end),
     final: { badge: finalBadge, list: finalRows.map(r => r.name) },
-    readback: { items: readback.items, count: (readback?.items ?? []).length, names: (readback?.items ?? []).map(item => item.subject?.name ?? item.id) },
+    readback: { items: readback.items, intake: intakeReadback.result.items, count: expectedNames.length, names: expectedNames },
     engine_log_fetches: logged.length,
     engine_log_statuses: logged.map(event => event.status ?? event.status_code ?? null),
   };

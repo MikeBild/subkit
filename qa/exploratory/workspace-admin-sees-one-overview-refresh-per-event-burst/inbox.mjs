@@ -26,8 +26,24 @@ export function renderedOverviewCount(sample = false) {
 export const inboxPath = cockpit => `${cockpit.startsWith('/cockpit/i/') ? cockpit.split('/').slice(0, 4).join('/') : '/cockpit'}/intake`;
 
 export const overviewLoaded = page => page.evaluate(() =>
-  Boolean(document.querySelector('[data-testid="inbox-page"] [data-slot="collection"]')));
+  Boolean(document.querySelector('[data-testid="inbox-page"] [data-slot="collection"]')) && !document.querySelector('[data-testid="inbox-page"] [data-slot="collection-skeleton"]'));
 
 export const overviewRows = page => page.evaluate(() =>
-  [...document.querySelectorAll('[data-testid="inbox-page"] [data-slot="collection"] li[id*="-attention:"]')]
+  [...document.querySelectorAll('[data-testid="inbox-page"] [data-slot="collection"] li[id*="-attention:"], [data-testid="inbox-page"] [data-slot="collection"] li[id*="-clip:"], [data-testid="inbox-page"] [data-slot="collection"] li[id*="-clips:"]')]
+    .filter(row => !row.closest('[data-slot="collection-skeleton"], [hidden], [aria-hidden="true"]'))
     .map(row => ({ name: row.querySelector('[title]')?.getAttribute('title') ?? row.innerText.trim() })));
+
+export function expectedInboxNames(attention, intake) {
+  const names = attention.filter(item => item.reason !== 'intake_collected')
+    .map(item => item.subject?.name ?? item.id);
+  const groups = new Map();
+  for (const clip of intake) {
+    if (!['collected', 'reviewing'].includes(clip.state)) continue;
+    let host = null;
+    try { host = new URL(clip.original_snapshot?.source_url).hostname.replace(/^www\./, ''); } catch {}
+    if (!host || clip.category === 'support') names.push(clip.title);
+    else groups.set(host, [...(groups.get(host) ?? []), clip.title]);
+  }
+  for (const [host, titles] of groups) names.push(titles.length === 1 ? titles[0] : `${host} · ${titles.length} clips`);
+  return names.sort();
+}

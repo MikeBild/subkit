@@ -124,18 +124,31 @@ test("burst reader distinguishes initial loading from settled empty", async () =
 
 test("mixed readback derives visible clips and groups independently from both APIs", async () => {
   const { expectedInboxNames } = await import(
-    new URL("../exploratory/workspace-admin-sees-one-overview-refresh-per-event-burst/inbox.mjs", import.meta.url).href
+    new URL(
+      "../exploratory/workspace-admin-sees-one-overview-refresh-per-event-burst/inbox.mjs",
+      import.meta.url,
+    ).href
   );
-  const clip = (id: string, title: string, state: string, url?: string, category = "notes") =>
-    ({ id, title, state, category, original_snapshot: { source_url: url } });
-  expect(expectedInboxNames([
-    { id: "connector:c", subject: { name: "Connector" }, reason: "needs_update" },
-    { id: "intake", reason: "intake_collected" },
-  ], [
-    clip("a", "Single note", "collected"),
-    clip("b", "First", "collected", "https://www.group.example.test/a"),
-    clip("c", "Second", "reviewing", "https://group.example.test/b"),
-    clip("d", "Discarded", "discarded", "https://group.example.test/c"),
-    clip("e", "Support", "collected", "https://group.example.test/d", "support"),
-  ])).toEqual(["Connector", "Single note", "Support", "group.example.test · 2 clips"]);
+  const clip = (id: string, title: string, state: string, url?: string, category = "notes") => ({
+    id,
+    title,
+    state,
+    category,
+    original_snapshot: { source_url: url },
+  });
+  expect(
+    expectedInboxNames(
+      [
+        { id: "connector:c", subject: { name: "Connector" }, reason: "needs_update" },
+        { id: "intake", reason: "intake_collected" },
+      ],
+      [
+        clip("a", "Single note", "collected"),
+        clip("b", "First", "collected", "https://www.group.example.test/a"),
+        clip("c", "Second", "reviewing", "https://group.example.test/b"),
+        clip("d", "Discarded", "discarded", "https://group.example.test/c"),
+        clip("e", "Support", "collected", "https://group.example.test/d", "support"),
+      ],
+    ),
+  ).toEqual(["Connector", "Single note", "Support", "group.example.test · 2 clips"]);
 });

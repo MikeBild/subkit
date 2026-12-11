@@ -1,4 +1,4 @@
-import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
+import { matchQuery, type Query, type QueryClient, type QueryKey } from "@tanstack/react-query";
 
 export const INVALIDATION_QUIET_MS = 450;
 export const INVALIDATION_MAX_WAIT_MS = 2_000;
@@ -22,6 +22,14 @@ export function createInvalidationBatcher(
   const quietMs = options.quietMs ?? INVALIDATION_QUIET_MS;
   const maxWaitMs = options.maxWaitMs ?? INVALIDATION_MAX_WAIT_MS;
   const pending = new Map<string, QueryKey>();
+  const prefixes = new Map<
+    string,
+    { key: QueryKey; deadline: number; timer: ReturnType<typeof setTimeout> }
+  >();
+  const clearPrefixes = () => {
+    for (const entry of prefixes.values()) clearTimeout(entry.timer);
+    prefixes.clear();
+  };
   const dirty = new Set<Query>();
   let quietTimer: ReturnType<typeof setTimeout> | null = null;
   const maxTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -89,15 +97,37 @@ export function createInvalidationBatcher(
 
   const flush = () => {
     clearTimers();
+    clearPrefixes();
     const keys = [...pending.values()];
     pending.clear();
     for (const key of keys) void refresh(key);
   };
 
+  const stopDiscovering = client.getQueryCache().subscribe((event) => {
+    if (event.type !== "added") return;
+    const deadlines = [...prefixes.values()]
+      .filter(({ key }) => matchQuery({ queryKey: key }, event.query))
+      .map(({ deadline }) => deadline);
+    if (deadlines.length === 0) return;
+    const query = event.query;
+    pending.set(query.queryHash, query.queryKey);
+    maxTimers.set(
+      query.queryHash,
+      setTimeout(() => flushKey(query.queryHash), Math.max(0, Math.min(...deadlines) - Date.now())),
+    );
+  });
+
   return {
     schedule(keys) {
       if (keys.length === 0) return;
       for (const key of keys) {
+        const prefixId = JSON.stringify(key);
+        if (!prefixes.has(prefixId))
+          prefixes.set(prefixId, {
+            key,
+            deadline: Date.now() + maxWaitMs,
+            timer: setTimeout(() => prefixes.delete(prefixId), maxWaitMs),
+          });
         for (const query of client.getQueryCache().findAll({ queryKey: key })) {
           const id = query.queryHash;
           pending.set(id, query.queryKey);
@@ -113,6 +143,12 @@ export function createInvalidationBatcher(
     },
     async now(keys) {
       for (const key of keys) {
+        const id = JSON.stringify(key);
+        const entry = prefixes.get(id);
+        if (entry) clearTimeout(entry.timer);
+        prefixes.delete(id);
+      }
+      for (const key of keys) {
         for (const query of client.getQueryCache().findAll({ queryKey: key })) {
           const id = query.queryHash;
           pending.delete(id);
@@ -126,11 +162,14 @@ export function createInvalidationBatcher(
       await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
     },
     everything() {
+      clearPrefixes();
       pending.clear();
       clearTimers();
       void refresh(undefined);
     },
     dispose() {
+      stopDiscovering();
+      clearPrefixes();
       pending.clear();
       clearTimers();
       dirty.clear();
