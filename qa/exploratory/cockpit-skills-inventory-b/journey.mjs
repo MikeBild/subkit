@@ -129,13 +129,18 @@ try {
   }
   await goal('cockpit-skills-inventory-name-sort-b',ui,'Clicking the Skill header reverses the alphabetical inventory without changing membership',async row=>{
     await readInventoryHeaders(row);
-    const sort=id('kn-sort-name');
+    const skills = id('knowledge-skills');
+    const sort = skills.getByTestId('kn-sort-name');
+    const titleCells = skills.getByTestId('kn-row').locator('td:first-child');
+    const tableNames = async () => (await titleCells.allInnerTexts()).map(text => text.split('\n')[0].trim());
     await sort.click();
-    const first=await names();
+    const first = await tableNames();
     await sort.click();
     await shot('name-sort');
-    row.actual={first,second:await names()};
-    assert.equal(first.length,2);assert.deepEqual(row.actual.second,[...first].reverse());
+    const second = await tableNames();
+    row.actual = { first, second };
+    assert.deepEqual([...first].sort(), [a.title, b.title].sort());
+    assert.deepEqual(second, [...first].reverse());
   });
   await goal('cockpit-skills-inventory-column-toggle-b',ui,'Turning Used in off removes its header and cells and turning it on restores them',async row=>{
     await readInventoryHeaders(row);
