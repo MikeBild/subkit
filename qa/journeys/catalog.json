@@ -5794,6 +5794,87 @@
         "clipper-http-encoded-source-link-roundtrips",
         "desktop-http-stale-restore-keeps-note-discarded"
       ]
+    },
+    "launcher-http-capture-text-limits": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/http-capture-text-limits/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "clipper-http-publication-text-length",
+        "desktop-http-mention-query-length"
+      ]
+    },
+    "launcher-http-intake-title-and-delete": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/http-intake-title-and-delete/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "clipper-http-capture-title-max-length",
+        "desktop-http-delete-discards-only"
+      ]
+    },
+    "launcher-http-intake-validation": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/http-intake-validation/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "clipper-http-invalid-default-preserves-preference",
+        "desktop-http-note-snapshot-requires-source-for-capture"
+      ]
     }
   },
   "journeys": [
@@ -23952,10 +24033,11 @@
         "path": "qa/exploratory/http-intake-title-and-delete/journey.mjs",
         "line": 67
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 1000-character Unicode title is saved exactly. A 1001-character title is rejected without creating another clip."
-      ]
+      ],
+      "suite": "launcher-http-intake-title-and-delete"
     },
     {
       "id": "clipper-http-category-name-length-boundary",
@@ -24281,10 +24363,11 @@
         "path": "qa/exploratory/http-intake-validation/journey.mjs",
         "line": 67
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An invalid default category replacement is rejected. The next capture still uses the valid saved default."
-      ]
+      ],
+      "suite": "launcher-http-intake-validation"
     },
     {
       "id": "clipper-http-invalid-origin-recovers-with-capture-filter",
@@ -24686,10 +24769,11 @@
         "path": "qa/exploratory/http-capture-text-limits/journey.mjs",
         "line": 67
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 1000-character publication label survives capture. A 1001-character label is rejected without creating another clip."
-      ]
+      ],
+      "suite": "launcher-http-capture-text-limits"
     },
     {
       "id": "clipper-http-recapture-discarded-page-creates-review-item",
@@ -25194,10 +25278,11 @@
         "path": "qa/exploratory/http-intake-title-and-delete/journey.mjs",
         "line": 83
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Permanent deletion refuses a collected note, then removes it after discard while leaving the other note intact."
-      ]
+      ],
+      "suite": "launcher-http-intake-title-and-delete"
     },
     {
       "id": "desktop-http-descriptor-advertises-feedback-destinations",
@@ -25944,10 +26029,11 @@
         "path": "qa/exploratory/http-capture-text-limits/journey.mjs",
         "line": 82
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 200-character title query finds exactly the matching note. A 201-character query is refused with the note unchanged."
-      ]
+      ],
+      "suite": "launcher-http-capture-text-limits"
     },
     {
       "id": "desktop-http-mention-reflects-discard-and-restore-state",
@@ -26041,10 +26127,11 @@
         "path": "qa/exploratory/http-intake-validation/journey.mjs",
         "line": 82
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A quick note with an original title and no source is accepted. Source URL metadata without a capture address is rejected without adding a note."
-      ]
+      ],
+      "suite": "launcher-http-intake-validation"
     },
     {
       "id": "desktop-http-original-and-working-note-titles-stay-distinct",

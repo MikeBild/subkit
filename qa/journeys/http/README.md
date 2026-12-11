@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-517 journeys, 195 automated. Generated from `qa/journeys/catalog.json`.
+517 journeys, 201 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -53,7 +53,7 @@
 | [clipper-http-capture-body-at-limit](clipper-http-capture-body-at-limit.md) | A 2,000,000-character capture body survives storage. One more character is rejected without creating a clip. | automated |
 | [clipper-http-capture-filter-includes-restored-drafts](clipper-http-capture-filter-includes-restored-drafts.md) | The capture origin filter includes recovered and fresh source captures, and excludes notes without a source address. | spec only |
 | [clipper-http-capture-time-preserves-original](clipper-http-capture-time-preserves-original.md) | Capture time remains in the immutable original when the clip title is edited later. | automated |
-| [clipper-http-capture-title-max-length](clipper-http-capture-title-max-length.md) | A 1000-character Unicode title is saved exactly. A 1001-character title is rejected without creating another clip. | spec only |
+| [clipper-http-capture-title-max-length](clipper-http-capture-title-max-length.md) | A 1000-character Unicode title is saved exactly. A 1001-character title is rejected without creating another clip. | automated |
 | [clipper-http-category-name-length-boundary](clipper-http-category-name-length-boundary.md) | Collect into a category at the documented length limit | spec only |
 | [clipper-http-changing-category-keeps-existing-source-evidence](clipper-http-changing-category-keeps-existing-source-evidence.md) | Reclassifying a clip preserves previously attached evidence as well as its original source. | spec only |
 | [clipper-http-collected-filter-excludes-discarded-in-same-category](clipper-http-collected-filter-excludes-discarded-in-same-category.md) | Combining a category and collected state returns only matching clips after one peer is discarded. | spec only |
@@ -70,7 +70,7 @@
 | [clipper-http-groups-distinct-pages-by-source-host](clipper-http-groups-distinct-pages-by-source-host.md) | Different pages from one host remain separate inbox items with a shared source group, unlike a page from another host. | spec only |
 | [clipper-http-image-link-remains-text-without-inbox-attachment](clipper-http-image-link-remains-text-without-inbox-attachment.md) | A Markdown image reference stays in captured text and does not create an inbox attachment or a file. | automated |
 | [clipper-http-invalid-category-preserves-companion-title](clipper-http-invalid-category-preserves-companion-title.md) | A clip edit with an invalid category is rejected before changing the title, and a corrected edit applies both fields. | spec only |
-| [clipper-http-invalid-default-preserves-preference](clipper-http-invalid-default-preserves-preference.md) | An invalid default category replacement is rejected. The next capture still uses the valid saved default. | spec only |
+| [clipper-http-invalid-default-preserves-preference](clipper-http-invalid-default-preserves-preference.md) | An invalid default category replacement is rejected. The next capture still uses the valid saved default. | automated |
 | [clipper-http-invalid-origin-recovers-with-capture-filter](clipper-http-invalid-origin-recovers-with-capture-filter.md) | Correct an invalid origin filter and reopen only source captures with an independent reader. | automated |
 | [clipper-http-list-total-counts-only-selected-category](clipper-http-list-total-counts-only-selected-category.md) | The inbox list’s reported total counts only the returned category entries, not all captures. | spec only |
 | [clipper-http-mention-displays-saved-discarded-state](clipper-http-mention-displays-saved-discarded-state.md) | An exact mention lookup reflects the current discarded state after a user moves a source out of the active inbox. | spec only |
@@ -91,7 +91,7 @@
 | [clipper-http-proposal-keeps-two-source-citations](clipper-http-proposal-keeps-two-source-citations.md) | A proposal based on two clips reopens with the exact source URLs, author labels and item versions. | spec only |
 | [clipper-http-proposal-replaces-unselected-citation](clipper-http-proposal-replaces-unselected-citation.md) | Replace exactly one cited clip when review selection changes | automated |
 | [clipper-http-proposal-trims-review-title](clipper-http-proposal-trims-review-title.md) | Review title padding is trimmed without changing the selected capture’s own title. | spec only |
-| [clipper-http-publication-text-length](clipper-http-publication-text-length.md) | A 1000-character publication label survives capture. A 1001-character label is rejected without creating another clip. | spec only |
+| [clipper-http-publication-text-length](clipper-http-publication-text-length.md) | A 1000-character publication label survives capture. A 1001-character label is rejected without creating another clip. | automated |
 | [clipper-http-recapture-discarded-page-creates-review-item](clipper-http-recapture-discarded-page-creates-review-item.md) | Collecting a page again after discarding it creates a reviewable item while the original stays discarded. | spec only |
 | [clipper-http-recapture-evidence-attributes-second-collector](clipper-http-recapture-evidence-attributes-second-collector.md) | When a second collector recaptures a shared source, the first collector remains on the item and the evidence names the second collector. | spec only |
 | [clipper-http-recapture-keeps-open-review-state](clipper-http-recapture-keeps-open-review-state.md) | Recapturing a page during an open review adds source evidence without restarting or discarding the review. | spec only |
@@ -118,7 +118,7 @@
 | [desktop-http-capture-time-requires-explicit-zone](desktop-http-capture-time-requires-explicit-zone.md) | A local timestamp without a timezone is rejected without collecting a note. Retrying with UTC records the supplied instant. | spec only |
 | [desktop-http-category-does-not-group-addressless-note](desktop-http-category-does-not-group-addressless-note.md) | An addressless quick note stays ungrouped in the same category as a browser capture with a website group. | spec only |
 | [desktop-http-csv-inbox-keeps-quoted-fields-and-crlf](desktop-http-csv-inbox-keeps-quoted-fields-and-crlf.md) | Reopen an uploaded CSV with quoted separators and localized fields and verify the original download. | automated |
-| [desktop-http-delete-discards-only](desktop-http-delete-discards-only.md) | Permanent deletion refuses a collected note, then removes it after discard while leaving the other note intact. | spec only |
+| [desktop-http-delete-discards-only](desktop-http-delete-discards-only.md) | Permanent deletion refuses a collected note, then removes it after discard while leaving the other note intact. | automated |
 | [desktop-http-descriptor-advertises-feedback-destinations](desktop-http-descriptor-advertises-feedback-destinations.md) | A fresh Desktop client can discover both feedback destinations from the service descriptor. | spec only |
 | [desktop-http-descriptor-discloses-sign-in-request-metadata](desktop-http-descriptor-discloses-sign-in-request-metadata.md) | The service descriptor identifies both Desktop sign-in routes and the sole supported challenge method. | spec only |
 | [desktop-http-discard-keeps-file-attachment-readable](desktop-http-discard-keeps-file-attachment-readable.md) | Discarding a collected file moves its inbox state without deleting or changing the original attachment. | spec only |
@@ -157,12 +157,12 @@
 | [desktop-http-mention-id-selects-note-despite-conflicting-search](desktop-http-mention-id-selects-note-despite-conflicting-search.md) | Exact note ID lookup returns the selected note even when the accompanying title query would find a different note. | spec only |
 | [desktop-http-mention-index-reflects-note-rename](desktop-http-mention-index-reflects-note-rename.md) | After a quick note is renamed, mention search finds its current title and version and the old title no longer matches. | spec only |
 | [desktop-http-mention-matches-accented-title-regardless-of-case](desktop-http-mention-matches-accented-title-regardless-of-case.md) | An accented quick-note title can be found by case-insensitive search, while its original title is retained. | spec only |
-| [desktop-http-mention-query-length](desktop-http-mention-query-length.md) | A 200-character title query finds exactly the matching note. A 201-character query is refused with the note unchanged. | spec only |
+| [desktop-http-mention-query-length](desktop-http-mention-query-length.md) | A 200-character title query finds exactly the matching note. A 201-character query is refused with the note unchanged. | automated |
 | [desktop-http-mention-reflects-discard-and-restore-state](desktop-http-mention-reflects-discard-and-restore-state.md) | New mention reads expose the current state and version as a quick note is discarded and restored. | spec only |
 | [desktop-http-multiline-note-preserves-indentation](desktop-http-multiline-note-preserves-indentation.md) | A reopened quick note preserves internal blank lines and indentation. | spec only |
 | [desktop-http-note-keeps-line-breaks-after-edit](desktop-http-note-keeps-line-breaks-after-edit.md) | A multiline body edit round-trips exactly and leaves the original quick-note snapshot intact. | automated |
 | [desktop-http-note-request-conflict-preserves-first-capture](desktop-http-note-request-conflict-preserves-first-capture.md) | Keep the first quick note when a request ID is reused with changed content | automated |
-| [desktop-http-note-snapshot-requires-source-for-capture](desktop-http-note-snapshot-requires-source-for-capture.md) | A quick note with an original title and no source is accepted. Source URL metadata without a capture address is rejected without adding a note. | spec only |
+| [desktop-http-note-snapshot-requires-source-for-capture](desktop-http-note-snapshot-requires-source-for-capture.md) | A quick note with an original title and no source is accepted. Source URL metadata without a capture address is rejected without adding a note. | automated |
 | [desktop-http-original-and-working-note-titles-stay-distinct](desktop-http-original-and-working-note-titles-stay-distinct.md) | A quick note can carry an explicit original title distinct from its editable title without becoming a source capture. | spec only |
 | [desktop-http-oversized-file-annotation-leaves-no-attachment](desktop-http-oversized-file-annotation-leaves-no-attachment.md) | An over-limit annotation rejects file collection without creating an item or file; the same bytes can be collected after correction. | automated |
 | [desktop-http-pdf-inbox-keeps-binary-original-and-readable-summary](desktop-http-pdf-inbox-keeps-binary-original-and-readable-summary.md) | Read the original PDF collected through the Desktop inbox contract | automated |
