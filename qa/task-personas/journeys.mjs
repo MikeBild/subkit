@@ -498,8 +498,17 @@ try {
       await operator.waitForURL(url => url.pathname === '/cockpit/chat/new');
       const composer = test(operator, 'chat-composer-input');
       await composer.waitFor();
-      const expected = 'Build a workflow from the task “' + before.task.name +
-        '” that carries out the same steps as fixed steps.';
+      const taskTitle = 'Build a workflow from the task “' + before.task.name + '”';
+      const major = Number(/^v(\d+)\./.exec(report.release)?.[1]);
+      assert.ok(Number.isInteger(major), 'release must have a major version');
+      let expected = taskTitle + ' that carries out the same steps as fixed steps.';
+      if (major >= 13) {
+        const createdAt = await operator.evaluate(iso => new Intl.DateTimeFormat('en-US', {
+          timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short',
+        }).format(new Date(iso)), detail.created_at);
+        expected = taskTitle + '. Use its completed run ' + runId + ' from ' + createdAt +
+          ' and carry out the same steps as fixed steps.';
+      }
       observed.prompt = await composer.inputValue();
       assert.equal(observed.prompt, expected);
       const amended = expected + ' Keep the ' + label + ' checkpoint explicit.';
