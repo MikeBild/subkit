@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { AuditAction } from "../../audit/index.ts";
-import { auditLog, connectors, externalApprovalPolicies } from "../../db/schema/index.ts";
+import { auditLog, connectors, externalApprovalPolicies, toolApprovals } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { envelopeToMcpResponse } from "../../mcp/adapter.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
+import { decryptPreview } from "../../tools/approval-portal.ts";
 import { dispatchTool } from "../../tools/dispatcher.ts";
 import { buildRegistry, type ToolProvider } from "../../tools/registry.ts";
 import { type ConfirmGateInput, runConfirmGate } from "../confirmation.ts";
@@ -184,6 +185,19 @@ test("bug #1366: trusted external Full reads require Egress Allow while browser 
       rule_id: "egress|workspace|*|*",
       scope: "workspace",
       change_url: "/settings?area=rules&rule_id=egress%7Cworkspace%7C*%7C*",
+    },
+  });
+  if (pending.kind !== "needs_confirm" || !pending.approval_id) throw new Error("missing approval");
+  const [approval] = await db.select().from(toolApprovals).where(eq(toolApprovals.id, pending.approval_id));
+  if (!approval) throw new Error("missing approval row");
+  expect(decryptPreview(approval)?.action).toMatchObject({
+    confirmation_reason: pending.reason,
+    egress_target: {
+      class: "egress",
+      area: "http",
+      connector_id: connector.id,
+      operation: "GET https://mail.example.test/threads/1",
+      revision: 1,
     },
   });
   for (const [scope, target, ruleId] of [
