@@ -179,5 +179,4 @@ fi
       expect(JSON.parse(planned[1]!.slice("macos-arm64 ".length)).tag).toBe(
         nightly ? "v14.9.3" : "v14.9.2",
       );
-    }),
-  );
+    }));
