@@ -238,7 +238,7 @@ CASES = {
         "first-time-setup-defer-saves-recommended-answers": ("recommended-and-fresh-sign-in",),
         "first-time-job-services-personalize-chat-and-first-steps": ("first-job-services",),
         "first-time-task-uses-personal-environment-on-create": ("task-environment-isolation",),
-        "workflow-review-ignores-personal-production-default": ("workflow-review-environment",),
+        "workflow-first-approval-opens-in-production-for-both-personal-defaults": ("workflow-review-opens-in-production",),
     },
     "categories": {
         "category-cli-default-identify-intake-content": ("intake_visibility",),

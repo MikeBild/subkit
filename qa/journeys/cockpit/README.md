@@ -625,7 +625,7 @@
 | [workflow-operator-control-inbound-webhook-delivery](workflow-operator-control-inbound-webhook-delivery.md) | Webhook-Ereignis einmalig verarbeiten und Zustellung wieder aktivieren | spec only |
 | [workflow-repair-apply-only-selected-change-after-reopen](workflow-repair-apply-only-selected-change-after-reopen.md) | Nach Wiederöffnen nur gewählte Reparaturen in den Workflow-Entwurf übernehmen | spec only |
 | [workflow-restore-prior-definition-as-new-executable-version](workflow-restore-prior-definition-as-new-executable-version.md) | Frühere Workflow-Definition als neue ausführbare Version wiederherstellen | spec only |
-| [workflow-review-ignores-personal-production-default](workflow-review-ignores-personal-production-default.md) | Neue Workflow-Prüfung in der persönlichen Umgebung beginnen | automated |
+| [workflow-first-approval-opens-in-production-for-both-personal-defaults](workflow-first-approval-opens-in-production-for-both-personal-defaults.md) | Erste Freigabe eines neuen Entwurfs in Production prüfen | automated |
 | [workflow-review-retain-approval-after-effect-narrowing](workflow-review-retain-approval-after-effect-narrowing.md) | Workflow-Freigabe nach Entfernen eines externen Effekts weiterverwenden | spec only |
 | [workflow-schedule-history-coalesces-same-held-reason](workflow-schedule-history-coalesces-same-held-reason.md) | Wiederholt gehaltene Termine in einem gezählten Verlaufseintrag lesen | spec only |
 | [workflow-schedule-history-distinguishes-first-approval-from-renewal](workflow-schedule-history-distinguishes-first-approval-from-renewal.md) | Erstfreigabe von der Erneuerung einer alten Freigabe unterscheiden | spec only |

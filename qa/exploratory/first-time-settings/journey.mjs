@@ -117,40 +117,27 @@ async function workflow(page, key, env, label) {
   }
   await open(page, '/workflows/' + draft.workflow_id + '#workflow-automation');
   const dialog = page.getByTestId('authority-grant-dialog');
-  const environmentControls = dialog.getByTestId('authority-environment');
-  const initialPreviews = [];
-  const track = response => {
-    const url = new URL(response.url());
-    if (url.pathname.startsWith(path + '/versions/') && url.pathname.endsWith('/authority-preview')) {
-      initialPreviews.push({ environment: url.searchParams.get('environment'), http: response.status() });
-    }
-  };
-  page.on('response', track);
-  await page.getByTestId('workflow-automation').getByRole('button', { name: /approve/i }).first().click();
-  await shown(environmentControls);
-  const radios = environmentControls.getByRole('radio', { checked: true });
-  const selection = (await radios.getAttribute('data-testid')).split('-').at(-1);
-  page.off('response', track);
-  await screenshot(page, label + '-workflow-initial');
-  const control = dialog.getByTestId('authority-environment-' + (selection === 'dev' ? 'prod' : 'dev'));
-  const [override] = await Promise.all([
-    page.waitForResponse(response => {
-      const url = new URL(response.url());
-      return url.pathname.startsWith(path + '/versions/') && url.pathname.endsWith('/authority-preview') &&
-        url.searchParams.get('environment') !== selection;
-    }),
-    control.click(),
+  const action = page.getByTestId('workflow-automation').locator('[data-opens="workflow-approval"]');
+  await shown(action);
+  const previewPath = path + '/versions/' + draft.version_id + '/authority-preview';
+  const [response] = await Promise.all([
+    page.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname === previewPath),
+    action.click(),
   ]);
-  assert.equal(override.status(), 200);
-  const overrideSelected = (await radios.getAttribute('data-testid')).split('-').at(-1);
-  assert.notEqual(overrideSelected, selection);
-  await screenshot(page, label + '-workflow-override');
+  assert.equal(response.status(), 200);
+  const preview = await response.json();
+  assert.equal(preview.workflow_version_id, draft.version_id);
+  assert.equal(preview.workflow_id, draft.workflow_id);
+  const requested = new URL(response.url()).searchParams.get('environment');
+  assert.ok(previews.dev.eligible && previews.prod.eligible);
+  await shown(dialog.getByTestId('authority-version-label'));
+  const offersEnvironmentChoice = await dialog.getByTestId('authority-environment').isVisible();
+  await screenshot(page, label + '-production-review');
   await open(page, '/');
   const saved = await api(path, key);
-  assert.equal(saved.current_version_id, null);
-  return { workflowId: draft.workflow_id, draftVersionId: draft.version_id, expectedEnvironment: env,
-    selectedEnvironment: selection, previews, initialPreviews, overrideSelected, overrideHttp: override.status(),
-    activeVersionAfterLeaving: saved.current_version_id };
+  return { workflowId: draft.workflow_id, draftVersionId: draft.version_id, personalEnvironment: env,
+    requested, selectedEnvironment: preview.execution_environment, digest: preview.digest, offersEnvironmentChoice,
+    previews, activeVersionAfterLeaving: saved.current_version_id, draftAfterLeaving: saved.draft_version_id };
 }
 
 let member, memberKey, adminPage, memberPage;
@@ -252,29 +239,31 @@ try {
       row.consumers[role] = await task(page, key, env, role);
     }
   });
-  await goal('workflow-review-environment', 'New workflow reviews start in each person’s saved environment when both are eligible.', async row => {
+  await goal('workflow-review-opens-in-production', 'An ordinary first approval opens in Production for both personal defaults. Leaving the review preserves the inactive draft.', async row => {
     row.reviews = [];
-    for (const [label, existingPage, key, env] of [['admin', adminPage, admin, 'dev'],
-      ['member', memberPage, memberKey, 'prod'], ['member-repeat', null, memberKey, 'prod']]) {
-      const page = existingPage ?? await signIn(key);
+    for (const [label, key, env] of [['admin', admin, 'dev'], ['member', memberKey, 'prod'], ['member-repeat', memberKey, 'prod']]) {
+      if ((await api(setupPath, key)).default_environment !== env) {
+        const response = await fetch(base + setupPath, { method: 'PUT',
+          headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
+          body: JSON.stringify({ default_environment: env }), signal: AbortSignal.timeout(15000) });
+        assert.equal(response.status, 200);
+      }
+      assert.equal((await api(setupPath, key)).default_environment, env);
+      const page = await signIn(key);
       try {
-        assert.equal((await api(setupPath, key)).default_environment, env);
-        row.reviews.push({ label, ...await workflow(page, key, env, label) });
+        const review = { label, ...await workflow(page, key, env, label) };
+        row.reviews.push(review);
+        if (review.requested !== 'prod' || review.selectedEnvironment !== 'prod' ||
+          review.digest !== review.previews.prod.digest || review.offersEnvironmentChoice ||
+          review.activeVersionAfterLeaving !== null || review.draftAfterLeaving !== review.draftVersionId) {
+          row.status = 'failed';
+          process.exitCode = 1;
+        }
       } finally {
         await page.context().close();
       }
       save();
     }
-    const [baseline, memberFirst, memberRepeat] = row.reviews;
-    assert.equal(baseline.selectedEnvironment, 'dev');
-    if ([memberFirst, memberRepeat].every(review => review.selectedEnvironment === 'dev' &&
-      review.overrideSelected === 'prod' && review.previews.prod.eligible && review.previews.dev.eligible)) {
-      row.status = 'failed';
-      row.actual = 'Both new member workflow reviews start in Test despite personal Production default and a successful manual Production override.';
-      process.exitCode = 1;
-      return;
-    }
-    assert.ok([memberFirst, memberRepeat].every(review => review.selectedEnvironment === 'prod'));
   });
 } finally {
   save();

@@ -867,7 +867,7 @@
         "first-time-job-services-personalize-chat-and-first-steps",
         "first-time-setup-defer-saves-recommended-answers",
         "first-time-task-uses-personal-environment-on-create",
-        "workflow-review-ignores-personal-production-default"
+        "workflow-first-approval-opens-in-production-for-both-personal-defaults"
       ]
     },
     "first-use-approver": {
@@ -21599,14 +21599,14 @@
       ]
     },
     {
-      "id": "workflow-review-ignores-personal-production-default",
+      "id": "workflow-first-approval-opens-in-production-for-both-personal-defaults",
       "surface": "cockpit",
       "persona": "Workspace-Administrator und Mitglied",
-      "goal": "Neue Workflow-Prüfung in der persönlichen Umgebung beginnen",
+      "goal": "Erste Freigabe eines neuen Entwurfs in Production prüfen",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Als Mitglied mit persönlicher Vorgabe Production zwei neue Entwürfe öffnen und API-Vorschauen für beide Umgebungen prüfen.",
-      "expected": "Bei zwei zulässigen Umgebungen startet die Prüfung in der persönlich gespeicherten Umgebung Production.",
-      "readback": "Bulk retest on v13.4.0 (runner suite first-time-settings, attempt 20261128T073058Z-8e102471): verdict passed, classification recovered, assertions workflow-review-environment. Reviewed readback: Bulk retest on v13.1.2 (runner suite first-time-settings, attempt 20261126T103528Z-b75bce5a): verdict passed, classification recovered, assertions workflow-review-environment. Reviewed readback: Bulk retest on v13.0.2 (runner suite first-time-settings, attempt 20261125T073955Z-50d11e43): verdict passed, classification passing, assertions workflow-review-environment. Reviewed readback: Beide Mitgliedsentwürfe öffneten in Test. Beide API-Vorschauen waren zulässig; manuelle Auswahl von Production gelang. Der Admin-Kontrollfall startete erwartungsgemäß in Test. Jeder Entwurf blieb inaktiv.",
+      "action": "Einen Entwurf je persönlicher Umgebung und einen zweiten Mitgliedsentwurf öffnen. Die erste Vorschau mit der unabhängig gelesenen Version und Umgebung vergleichen.",
+      "expected": "Die erste Freigabe öffnet für beide persönlichen Vorgaben in Production. Beide Umgebungsvorschauen sind zulässig und der Entwurf bleibt nach dem Verlassen inaktiv.",
+      "readback": "Browseranfrage, Versionskennung und Vorschau-Digest werden mit der HTTP-Rücklesung abgeglichen. Der Dialog bietet keine Umgebungsumschaltung.",
       "channel": "Cockpit und unabhängige HTTP-Rücklesung",
       "source": {
         "path": "qa/exploratory/first-time-settings/journey.mjs",
@@ -21615,7 +21615,7 @@
       "suite": "first-time-settings",
       "status": "automated",
       "criteria": [
-        "Bei zwei zulässigen Umgebungen startet die Prüfung in der persönlich gespeicherten Umgebung Production."
+        "Die erste Freigabe öffnet für beide persönlichen Vorgaben in Production. Beide Umgebungsvorschauen sind zulässig und der Entwurf bleibt nach dem Verlassen inaktiv."
       ]
     },
     {
