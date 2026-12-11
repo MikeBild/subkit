@@ -115,8 +115,20 @@ try {
     await shot('status-group');
     assert.deepEqual(groups,{Active:[a.title],Draft:[b.title]});
   });
-  await goal('cockpit-skills-inventory-name-sort-b',ui,'Clicking the Skill header reverses the alphabetical inventory without changing membership',async row=>{
+  // Both historical contracts act on column headers of the populated inventory.
+  // Scope the check to the Skills screen so unrelated shell controls cannot satisfy it.
+  async function readInventoryHeaders(row) {
     await list();
+    const skills = id('knowledge-skills');
+    const headers = await skills.getByRole('columnheader').allInnerTexts();
+    const visibleFixtures = await Promise.all([a, b].map(skill =>
+      skills.getByText(skill.title, { exact: true }).isVisible()));
+    row.actual = { visibleFixtures, headers };
+    if (!visibleFixtures.every(Boolean)) throw new Error('Skills inventory fixtures are not both visible');
+    assert.ok(headers.length > 0, 'The populated Skills inventory has no visible column headers');
+  }
+  await goal('cockpit-skills-inventory-name-sort-b',ui,'Clicking the Skill header reverses the alphabetical inventory without changing membership',async row=>{
+    await readInventoryHeaders(row);
     const sort=id('kn-sort-name');
     await sort.click();
     const first=await names();
@@ -126,7 +138,8 @@ try {
     assert.equal(first.length,2);assert.deepEqual(row.actual.second,[...first].reverse());
   });
   await goal('cockpit-skills-inventory-column-toggle-b',ui,'Turning Used in off removes its header and cells and turning it on restores them',async row=>{
-    await list();const scope=id('kn-sort-scope');
+    await readInventoryHeaders(row);
+    const scope=id('kn-sort-scope');
     const count=()=>id('kn-row').first().locator('td').count();
     const before=await count();
     const menu=id('kn-columns');
