@@ -55,6 +55,14 @@ export const shellEn = {
   "workspace.approvals.covers.adopt": "Apply rules here too",
   "workspace.approvals.covers.adoptSelected": "Selected. Save to apply your rules.",
   "workspace.approvals.covers.unknownConnector": "(removed connector)",
+  "workspace.approvals.egressDefaultAsk": "Default · ask before disclosure",
+  "workspace.approvals.egress": "Egress",
+  "workspace.approvals.egressHelp":
+    "Egress controls full connector data sent to MCP clients and API-key callers. It includes existing connectors. In-app conversations and tasks follow Read rules.",
+  "workspace.approvals.egressAllow":
+    "Egress · {target}: full connector data may leave SubKit without asking.",
+  "workspace.approvals.egressAsk":
+    "Egress · {target}: ask before full connector data leaves SubKit.",
   "workspace.approvals.covers.allowWorkspace": "Every write in this workspace runs without asking.",
   "workspace.approvals.covers.askWorkspace": "Every write in this workspace asks first.",
   "workspace.approvals.covers.allowArea": "Writes through {area} run without asking.",
@@ -279,6 +287,14 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.covers.adoptSelected":
     "Ausgewählt. Speichere, damit deine Regeln hier gelten.",
   "workspace.approvals.covers.unknownConnector": "(entfernter Konnektor)",
+  "workspace.approvals.egressDefaultAsk": "Standard · vor Weitergabe nachfragen",
+  "workspace.approvals.egress": "Egress",
+  "workspace.approvals.egressHelp":
+    "Egress regelt vollständige Connector-Daten an MCP-Clients und API-Schlüssel-Aufrufer, auch für bestehende Connectoren. Gespräche in der App und Aufgaben folgen den Leseregeln.",
+  "workspace.approvals.egressAllow":
+    "Egress · {target}: Vollständige Connector-Daten dürfen SubKit ohne Rückfrage verlassen.",
+  "workspace.approvals.egressAsk":
+    "Egress · {target}: Vor der Weitergabe vollständiger Connector-Daten nachfragen.",
   "workspace.approvals.covers.allowWorkspace":
     "Jeder Schreibzugriff in diesem Arbeitsbereich läuft ohne Rückfrage.",
   "workspace.approvals.covers.askWorkspace":

@@ -175,7 +175,7 @@ export const setupEn = {
   "rules.loadFailed": "Your rules could not be loaded",
   "rules.askFirst.label": "Ask before writing",
   "rules.askFirst.hint":
-    "SubKit asks before a write that isn’t confirmed yet. A workflow version you confirmed runs without asking until you revoke it. Reading never asks.",
+    "SubKit asks before a write that isn’t confirmed yet. A workflow version you confirmed runs without asking until you revoke it. Reading in the app follows Read rules. Full connector data sent to external clients follows Egress rules.",
   "rules.askFirst.failed": "Your choice could not be saved",
   "rules.askFirst.followsWorkspace":
     "Follows the workspace – changes from AI clients without asking. Other writes still ask. Switch it on if changes from AI clients should ask you first too.",
@@ -478,7 +478,7 @@ export const setupDe: Record<keyof typeof setupEn, string> = {
   "rules.loadFailed": "Deine Regeln konnten nicht geladen werden",
   "rules.askFirst.label": "Vor dem Schreiben fragen",
   "rules.askFirst.hint":
-    "SubKit fragt vor einem Schreibzugriff, der noch nicht bestätigt ist. Eine Workflow-Fassung, die du bestätigt hast, läuft ohne Rückfrage, bis du sie widerrufst. Lesen fragt nie.",
+    "SubKit fragt vor einem Schreibzugriff, der noch nicht bestätigt ist. Eine Workflow-Fassung, die du bestätigt hast, läuft ohne Rückfrage, bis du sie widerrufst. Lesen in der App folgt den Leseregeln. Vollständige Connector-Daten an externe Clients folgen den Egress-Regeln.",
   "rules.askFirst.failed": "Deine Auswahl konnte nicht gespeichert werden",
   "rules.askFirst.followsWorkspace":
     "Folgt dem Arbeitsbereich – Änderungen über KI-Clients ohne Rückfrage. Andere Schreibzugriffe fragen weiter. Schalte es ein, wenn auch Änderungen über KI-Clients vorher fragen sollen.",

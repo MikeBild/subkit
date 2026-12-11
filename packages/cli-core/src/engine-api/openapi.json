@@ -53732,6 +53732,12 @@
             "items": {
               "type": "object",
               "properties": {
+                "class": {
+                  "type": "string",
+                  "enum": [
+                    "egress"
+                  ]
+                },
                 "area": {
                   "type": "string",
                   "enum": [
@@ -94618,6 +94624,12 @@
                     "items": {
                       "type": "object",
                       "properties": {
+                        "class": {
+                          "type": "string",
+                          "enum": [
+                            "egress"
+                          ]
+                        },
                         "area": {
                           "type": "string",
                           "enum": [

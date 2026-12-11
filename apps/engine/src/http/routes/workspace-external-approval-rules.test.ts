@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { connectors } from "../../db/schema/index.ts";
+import { eq } from "drizzle-orm";
+import { auditLog, connectors, users } from "../../db/schema/index.ts";
+import { builtinRoleId } from "../../rbac/roles.ts";
 import {
   browserHeaders,
   ctx,
@@ -99,9 +101,44 @@ test("Egress and operational rows survive administrator round trips independentl
     { area: "workspace", connector_id: null, operation: null, mode: "ask" },
     { class: "egress", area: "workspace", connector_id: null, operation: null, mode: "allow" },
   ];
-  const response = await fetch(endpoint, { method: "PUT", headers: browserHeaders(admin), body: JSON.stringify({ expected_tenant_id: admin.payload.tenant_id, revision: 0, rules, adopt: [] }) });
+  const response = await fetch(endpoint, {
+    method: "PUT",
+    headers: browserHeaders(admin),
+    body: JSON.stringify({
+      expected_tenant_id: admin.payload.tenant_id,
+      revision: 0,
+      rules,
+      adopt: [],
+    }),
+  });
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ rules });
   const read = await fetch(endpoint, { headers: browserHeaders(admin) });
   expect(await read.json()).toMatchObject({ rules });
+  const audit = await ctx.db
+    .select()
+    .from(auditLog)
+    .where(eq(auditLog.tenant_id, admin.payload.tenant_id));
+  expect(
+    audit.some(
+      (entry) =>
+        entry.actor_id === admin.payload.user_id &&
+        JSON.stringify(entry.after).includes('"class":"egress"'),
+    ),
+  ).toBe(true);
+  await ctx.db
+    .update(users)
+    .set({ role_id: await builtinRoleId(ctx.db, "member") })
+    .where(eq(users.id, admin.payload.user_id));
+  const denied = await fetch(endpoint, {
+    method: "PUT",
+    headers: browserHeaders(admin),
+    body: JSON.stringify({
+      expected_tenant_id: admin.payload.tenant_id,
+      revision: 1,
+      rules: [],
+      adopt: [],
+    }),
+  });
+  expect(denied.status).toBe(403);
 });

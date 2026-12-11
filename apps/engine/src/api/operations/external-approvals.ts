@@ -55,6 +55,7 @@ async function withConnectorUrls<R extends z.infer<typeof rule>>(
 const path = "/v1/workspace/approval-rules";
 const tags = ["settings"];
 const rule = z.object({
+  class: z.literal("egress").optional(),
   area: z.enum(["workspace", ...DriverEnum.options] as const),
   connector_id: z.string().uuid().nullable(),
   operation: z.string().min(1).max(2048).nullable(),

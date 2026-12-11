@@ -63,12 +63,19 @@ test("the editor separates operational Allow from default Egress Ask", async () 
   const { ExternalApprovals } = await import("./external-approvals");
   const client = new QueryClient();
   client.setQueryData(["external-approvals", "tenant"], {
-    tenant_id: "tenant", revision: 1, areas: ["http"], catalog: [], legacy: [], uses: {},
+    tenant_id: "tenant",
+    revision: 1,
+    areas: ["http"],
+    catalog: [],
+    legacy: [],
+    uses: {},
     rules: [{ area: "workspace", connector_id: null, operation: null, mode: "allow" }],
   });
   const html = renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <I18nContext.Provider value={{ locale: "en", t: (key, values) => translate("en", key, values) } as I18nValue}>
+      <I18nContext.Provider
+        value={{ locale: "en", t: (key, values) => translate("en", key, values) } as I18nValue}
+      >
         <ExternalApprovals tenant="tenant" />
       </I18nContext.Provider>
     </QueryClientProvider>,

@@ -1,9 +1,10 @@
 import { Skeleton } from "@ui/atoms/skeleton";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
 import { Button, Loadable, SectionSubheading } from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
 import {
+  approvalRuleId,
   type ExistingResource,
   type ExistingResources,
   existingOutsideRules,
@@ -170,6 +171,18 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
   const [search, setSearch] = useState("");
   const [invalid, setInvalid] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (!view) return;
+    const ruleId = new URLSearchParams(window.location.search).get("rule_id");
+    if (!ruleId) return;
+    const control = document.getElementById(`approval-rule-${encodeURIComponent(ruleId)}`);
+    if (!control) return;
+    for (let parent = control.parentElement; parent; parent = parent.parentElement) {
+      if (parent instanceof HTMLDetailsElement) parent.open = true;
+    }
+    setEditing(true);
+    control.focus();
+  }, [view]);
   if (!view)
     return query.isError ? (
       <p role="status">{t("workspace.approvals.loadFailed")}</p>
@@ -179,8 +192,9 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
       </Loadable>
     );
   const current = draft ?? { revision: view.revision, rules: view.rules, adopt: [] };
-  const row = (label: string, target: Target) => {
+  const singleRow = (label: string, target: Target) => {
     const matches = (r: Rule) =>
+      r.class === target.class &&
       r.area === target.area &&
       r.connector_id === target.connector_id &&
       r.operation === target.operation;
@@ -188,12 +202,13 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
     const parents = [
       ...(target.operation ? [{ ...target, operation: null }] : []),
       ...(target.connector_id ? [{ ...target, connector_id: null, operation: null }] : []),
-      { area: "workspace", connector_id: null, operation: null },
+      { class: target.class, area: "workspace", connector_id: null, operation: null },
     ];
     const inherited = parents
       .map((parent) =>
         current.rules.find(
           (r) =>
+            r.class === target.class &&
             r.area === parent.area &&
             r.connector_id === parent.connector_id &&
             r.operation === parent.operation,
@@ -203,11 +218,14 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
     const standard =
       inherited?.mode === "allow" && target.area !== "workspace"
         ? t("workspace.approvals.inheritAllow")
-        : t("workspace.approvals.inheritAsk");
+        : target.class === "egress"
+          ? t("workspace.approvals.egressDefaultAsk")
+          : t("workspace.approvals.inheritAsk");
     return (
       <label key={label} className={RULE_ROW}>
         <span className="min-w-0 flex-1 basis-32 break-words">{label}</span>
         <select
+          id={`approval-rule-${encodeURIComponent(approvalRuleId(target))}`}
           className={RULE_SELECT}
           aria-label={label}
           disabled={save.isPending}
@@ -226,10 +244,28 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
       </label>
     );
   };
+  const row = (label: string, target: Target) => (
+    <div key={approvalRuleId(target)}>
+      {singleRow(label, target)}
+      {singleRow(`${t("workspace.approvals.egress")} · ${label}`, { ...target, class: "egress" })}
+    </div>
+  );
+  const displayedRules = view.rules.some((r) => r.class === "egress" && r.area === "workspace")
+    ? view.rules
+    : [
+        ...view.rules,
+        {
+          class: "egress" as const,
+          area: "workspace" as const,
+          connector_id: null,
+          operation: null,
+          mode: "ask" as const,
+        },
+      ];
   return (
     <section className={PANEL} data-testid="external-approvals">
       <RuleCoverage
-        rules={view.rules}
+        rules={displayedRules}
         connectorName={(id) => view.catalog.find((c) => c.id === id)?.name}
         uses={view.uses ?? {}}
         existing={{
@@ -257,6 +293,7 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
         </summary>
         <div className="flex flex-col gap-3 pt-2">
           <p className={HELP}>{t("workspace.approvals.help")}</p>
+          <p className={HELP}>{t("workspace.approvals.egressHelp")}</p>
           <input
             className={SEARCH}
             type="search"
