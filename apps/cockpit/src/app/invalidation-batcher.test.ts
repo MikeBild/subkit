@@ -180,7 +180,8 @@ describe("coalescing live invalidations", () => {
         const key = name.split("/");
         switch (action) {
           case "mount": {
-            const log = (starts[name] ??= []);
+            const log = starts[name] ?? [];
+            starts[name] = log;
             const observer = new QueryObserver(client, {
               queryKey: key,
               staleTime: Number.POSITIVE_INFINITY,
