@@ -168,7 +168,7 @@ describe("a task's stored goal covers the steps of its own run", () => {
           sql`${auditLog.metadata} ->> 'tool_call_id' = ${tool_call_id}`,
         ),
       );
-    expect(audited?.metadata).toMatchObject({ tool_call_id, job_id: run.task_run_id });
+    expect(audited?.metadata).toMatchObject({ tool_call_id, job_id: run.task_run_id, class: "write", rule_id: "user_instruction", actor: user_id });
     const again = await resolvePersonCover(taskInput(run));
     expect(again.record?.ask_reason).toBe("already_used");
   });
