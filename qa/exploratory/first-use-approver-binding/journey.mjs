@@ -1,4 +1,4 @@
-import { createAgentFromChat } from '../../lib/create-agent-from-chat.mjs';
+import { createAgentFromChat, localAgentProvider } from '../../lib/create-agent-from-chat.mjs';
 import { finishPersonalSetup } from '../../lib/personal-setup.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -170,7 +170,7 @@ async function visibleAttention(page, id){
 }
 try{
   const boot=await api('/v1/bootstrap/complete',null,{token,admin_email:'binding-admin@example.test',
-    ...(process.env.QA_OPENAI_URL && { llm_provider: 'openai', llm_api_key: 'synthetic-offline', llm_model: 'qa-offline' }),
+    ...(process.env.QA_OPENAI_URL && localAgentProvider(process.env.QA_OPENAI_URL)),
     tenant_name:'Synthetic Setup Binding'},200);
   assert.ok(boot.api_key, 'workspace bootstrap issues the key for member provisioning');
   admin=boot.api_key;

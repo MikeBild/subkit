@@ -10,6 +10,14 @@ function providerCalls() {
   }
 }
 
+export function localAgentProvider(baseUrl) {
+  const url = new URL(baseUrl);
+  assert.equal(url.origin, 'http://127.0.0.1:' + url.port);
+  assert.equal(url.pathname, '/v1');
+  return { llm_provider: 'openai_compatible', llm_api_key: 'synthetic-offline',
+    llm_model: 'qa-offline', llm_base_url: url.origin + url.pathname };
+}
+
 export async function createAgentFromChat(page, request) {
   const { name, goal } = request;
   await page.getByTestId('agents-new').click();
