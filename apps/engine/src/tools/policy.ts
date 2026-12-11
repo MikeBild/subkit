@@ -1,8 +1,8 @@
 import { MCP_AUTHORING_SCOPE } from "../auth/index.ts";
 import { decideToolMode } from "../conversations/public/policy.ts";
 import type {
-  ConfirmEnvelope,
   ConfirmationReason,
+  ConfirmEnvelope,
   ConfirmReason,
   ToolCategory,
   ToolModeRule,

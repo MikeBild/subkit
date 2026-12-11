@@ -27,9 +27,9 @@ import {
   requestApproval,
 } from "../tools/approval.ts";
 import {
+  builtinConfirmationReason,
   type PolicyDecideInput,
   type PolicyDecision,
-  builtinConfirmationReason,
   policyDecide,
 } from "../tools/policy.ts";
 import type {
@@ -346,6 +346,8 @@ export function confirmationSkippedMetadata(p: ConfirmationSkipped): Record<stri
     environment: p.environment,
     resolver_reason: "authority_covered",
     covering_authority_id: p.covering_authority_id,
+    class: "run",
+    rule_id: p.covering_authority_id,
   };
 }
 
@@ -414,7 +416,7 @@ export async function recordConfirmationSkipped(
         resource_id: p.conversation_id,
         result: "success",
         reason: "authority_covered",
-        metadata,
+        metadata: { ...metadata, actor: p.actor_id },
       },
       p.db,
     );

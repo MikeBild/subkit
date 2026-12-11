@@ -3,10 +3,10 @@ import { and, eq } from "drizzle-orm";
 import { AuditAction } from "../../audit/index.ts";
 import { auditLog, connectors, externalApprovalPolicies } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
-import { dispatchTool } from "../../tools/dispatcher.ts";
-import { buildRegistry, type ToolProvider } from "../../tools/registry.ts";
 import { envelopeToMcpResponse } from "../../mcp/adapter.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
+import { dispatchTool } from "../../tools/dispatcher.ts";
+import { buildRegistry, type ToolProvider } from "../../tools/registry.ts";
 import { type ConfirmGateInput, runConfirmGate } from "../confirmation.ts";
 
 let fixture: TestDb;
