@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-517 journeys, 189 automated. Generated from `qa/journeys/catalog.json`.
+517 journeys, 195 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -48,7 +48,7 @@
 | [chat-member-reopen-explicit-compaction-summary](chat-member-reopen-explicit-compaction-summary.md) | Eine explizit verdichtete Unterhaltung mit Zusammenfassung wieder öffnen | spec only |
 | [chat-member-unlinks-only-selected-same-name-attachment](chat-member-unlinks-only-selected-same-name-attachment.md) | Einen von zwei gleichnamigen Anhängen gezielt aus dem Chat lösen | spec only |
 | [chat-user-reviews-stdio-command-before-start](chat-user-reviews-stdio-command-before-start.md) | Set up a local MCP server in chat and decide when its command may first run. | automated |
-| [clipper-http-annotation-at-capture-limit](clipper-http-annotation-at-capture-limit.md) | A maximum-length clip annotation stays separate from the captured body, and an oversized annotation is rejected. | spec only |
+| [clipper-http-annotation-at-capture-limit](clipper-http-annotation-at-capture-limit.md) | A maximum-length clip annotation stays separate from the captured body, and an oversized annotation is rejected. | automated |
 | [clipper-http-blank-author-retry-preserves-unicode-attribution](clipper-http-blank-author-retry-preserves-unicode-attribution.md) | An explicitly blank author is rejected. Retrying with a Unicode author saves the original attribution with outer spaces removed. | spec only |
 | [clipper-http-capture-body-at-limit](clipper-http-capture-body-at-limit.md) | A 2,000,000-character capture body survives storage. One more character is rejected without creating a clip. | automated |
 | [clipper-http-capture-filter-includes-restored-drafts](clipper-http-capture-filter-includes-restored-drafts.md) | The capture origin filter includes recovered and fresh source captures, and excludes notes without a source address. | spec only |
@@ -62,9 +62,9 @@
 | [clipper-http-download-matches-independent-signed-archive-bytes](clipper-http-download-matches-independent-signed-archive-bytes.md) | The Clipper download header matches its archive bytes, and the bytes match the separate signed release asset. | spec only |
 | [clipper-http-download-suggests-portable-archive-filename](clipper-http-download-suggests-portable-archive-filename.md) | The Engine download is an attachment named clipper.zip and announces the byte length of the received archive. | spec only |
 | [clipper-http-empty-publication-can-be-omitted-on-retry](clipper-http-empty-publication-can-be-omitted-on-retry.md) | An empty publication label is rejected. Omitting the optional field allows capture with the source preserved. | spec only |
-| [clipper-http-encoded-source-link-roundtrips](clipper-http-encoded-source-link-roundtrips.md) | The stored clip and mention both return the exact encoded source address for reopening. | spec only |
+| [clipper-http-encoded-source-link-roundtrips](clipper-http-encoded-source-link-roundtrips.md) | The stored clip and mention both return the exact encoded source address for reopening. | automated |
 | [clipper-http-evidence-time-preserves-fractional-offset-instant](clipper-http-evidence-time-preserves-fractional-offset-instant.md) | Evidence from a recapture preserves the full captured instant including milliseconds when submitted with a UTC offset. | spec only |
-| [clipper-http-explicit-category-preserves-personal-default](clipper-http-explicit-category-preserves-personal-default.md) | Choose a one-off category without changing personal defaults | spec only |
+| [clipper-http-explicit-category-preserves-personal-default](clipper-http-explicit-category-preserves-personal-default.md) | Choose a one-off category without changing personal defaults | automated |
 | [clipper-http-explicit-original-byline-survives-restored-capture](clipper-http-explicit-original-byline-survives-restored-capture.md) | A restored capture with an explicit original author retains that byline rather than the working author. | automated |
 | [clipper-http-explicit-original-url-selects-source-group](clipper-http-explicit-original-url-selects-source-group.md) | Verify a submitted original address controls the stored source snapshot and group, not a separate working address. | automated |
 | [clipper-http-groups-distinct-pages-by-source-host](clipper-http-groups-distinct-pages-by-source-host.md) | Different pages from one host remain separate inbox items with a shared source group, unlike a page from another host. | spec only |
@@ -161,7 +161,7 @@
 | [desktop-http-mention-reflects-discard-and-restore-state](desktop-http-mention-reflects-discard-and-restore-state.md) | New mention reads expose the current state and version as a quick note is discarded and restored. | spec only |
 | [desktop-http-multiline-note-preserves-indentation](desktop-http-multiline-note-preserves-indentation.md) | A reopened quick note preserves internal blank lines and indentation. | spec only |
 | [desktop-http-note-keeps-line-breaks-after-edit](desktop-http-note-keeps-line-breaks-after-edit.md) | A multiline body edit round-trips exactly and leaves the original quick-note snapshot intact. | automated |
-| [desktop-http-note-request-conflict-preserves-first-capture](desktop-http-note-request-conflict-preserves-first-capture.md) | Keep the first quick note when a request ID is reused with changed content | spec only |
+| [desktop-http-note-request-conflict-preserves-first-capture](desktop-http-note-request-conflict-preserves-first-capture.md) | Keep the first quick note when a request ID is reused with changed content | automated |
 | [desktop-http-note-snapshot-requires-source-for-capture](desktop-http-note-snapshot-requires-source-for-capture.md) | A quick note with an original title and no source is accepted. Source URL metadata without a capture address is rejected without adding a note. | spec only |
 | [desktop-http-original-and-working-note-titles-stay-distinct](desktop-http-original-and-working-note-titles-stay-distinct.md) | A quick note can carry an explicit original title distinct from its editable title without becoming a source capture. | spec only |
 | [desktop-http-oversized-file-annotation-leaves-no-attachment](desktop-http-oversized-file-annotation-leaves-no-attachment.md) | An over-limit annotation rejects file collection without creating an item or file; the same bytes can be collected after correction. | automated |
@@ -182,8 +182,8 @@
 | [desktop-http-restoring-file-keeps-same-attachment-link](desktop-http-restoring-file-keeps-same-attachment-link.md) | Restoring a discarded file moves it back to the collected inbox with the exact same attachment reference. | spec only |
 | [desktop-http-same-text-note-and-page-retain-different-origins](desktop-http-same-text-note-and-page-retain-different-origins.md) | Collecting text as a source page after discarding a quick note with the same text creates a capture without relabeling the historical note. | spec only |
 | [desktop-http-stale-attachment-edit-keeps-winner-and-original](desktop-http-stale-attachment-edit-keeps-winner-and-original.md) | A stale edit does not overwrite the winning title or alter the original attachment. | automated |
-| [desktop-http-stale-delete-after-note-edit](desktop-http-stale-delete-after-note-edit.md) | A signed-in stale delete conflicts and preserves a discarded note. The current revision can then be removed. | spec only |
-| [desktop-http-stale-restore-keeps-note-discarded](desktop-http-stale-restore-keeps-note-discarded.md) | A stale restore returns 409 and leaves a note discarded. A fresh version restores the note to collected. | spec only |
+| [desktop-http-stale-delete-after-note-edit](desktop-http-stale-delete-after-note-edit.md) | A signed-in stale delete conflicts and preserves a discarded note. The current revision can then be removed. | automated |
+| [desktop-http-stale-restore-keeps-note-discarded](desktop-http-stale-restore-keeps-note-discarded.md) | A stale restore returns 409 and leaves a note discarded. A fresh version restores the note to collected. | automated |
 | [desktop-http-text-quick-note-does-not-create-attachment](desktop-http-text-quick-note-does-not-create-attachment.md) | A text-only quick note is readable in the inbox but advertises no downloadable file attachment. | spec only |
 | [desktop-http-whitespace-text-stays-readable-as-original](desktop-http-whitespace-text-stays-readable-as-original.md) | Leading tabs and surrounding nonbreaking spaces in a plain-text attachment remain intact in both the note and the original download. | spec only |
 | [desktop-http-zero-expected-version-is-invalid](desktop-http-zero-expected-version-is-invalid.md) | Version zero is rejected by input validation. A corrected request with the initial positive version updates the note once. | spec only |

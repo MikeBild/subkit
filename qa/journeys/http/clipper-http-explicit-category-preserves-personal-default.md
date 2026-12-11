@@ -7,7 +7,7 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Synthetic clips and notes, two independent identities and isolated signed Engine.  
 **When:** Set distinct per-user defaults, collect with and without an explicit category, and reopen the clips through the other identity.  
 **Read back through:** HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-clipper-desktop-capture-consistency`
 
 **Then (acceptance criteria):**
 
