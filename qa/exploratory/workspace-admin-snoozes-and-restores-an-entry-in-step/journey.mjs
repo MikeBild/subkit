@@ -77,6 +77,23 @@ try {
   };
 
   const { context, page } = await overviewPage({ browser, base, admin });
+  // Keep the first failed render observable even if later requests succeed.
+  let reloadStep = 'initial';
+  report.reloads = [];
+  report.browser_failures = [];
+  page.on('response', response => {
+    const url = new URL(response.url());
+    if (url.origin !== base || response.status() < 400) return;
+    const type = response.request().resourceType();
+    report.browser_failures.push({ step: reloadStep, type, status: response.status(),
+      retry_after: response.headers()['retry-after'] ?? null });
+  });
+  async function reload(step) {
+    reloadStep = step;
+    const response = await page.reload();
+    report.reloads.push({ step, status: response?.status() ?? null,
+      retry_after: response?.headers()['retry-after'] ?? null });
+  }
   await page.goto(base + admin.cockpit);
   const skip = page.getByTestId('setup-skip');
   if (await skip.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) await skip.click();
@@ -138,14 +155,14 @@ try {
     body: { attention_key: keyA, until: new Date(Date.now() + 3 * 3600_000).toISOString() } });
   check('F-13 POST /v1/attention/snooze', 200, snoozed.status);
   actions.push({ attention_key: keyA, trace_id: snoozed.response.headers.get('x-trace-id') });
-  await page.reload();
+  await reload('api_snooze');
   steps.api_snooze = await reading('api_snooze', hidden(names.a));
 
   if (inbox) {
     const response = await http('/v1/attention/unsnooze', { method: 'POST', key: admin.key, body: { attention_key: keyA } });
     check('F-14 restore A through the documented API', 200, response.status);
     actions.push({ attention_key: keyA, trace_id: response.response.headers.get('x-trace-id') });
-    await page.reload();
+    await reload('api_restore_a');
     steps.api_restore_a = await reading('api_restore_a', listed(names.a));
   } else {
     const restoreIndex = (await snoozedNames(page)).indexOf(names.a);
@@ -183,13 +200,13 @@ try {
   check('F-16 B listed under snoozed in GET /v1/attention', true, Boolean(keyB));
   const unsnoozed = await http('/v1/attention/unsnooze', { method: 'POST', key: admin.key, body: { attention_key: keyB } });
   check('F-17 POST /v1/attention/unsnooze', 200, unsnoozed.status);
-  await page.reload();
+  await reload('api_unsnooze');
   actions.push({ attention_key: keyB, trace_id: unsnoozed.response.headers.get('x-trace-id') });
   steps.api_unsnooze = await reading('api_unsnooze', listed(names.b));
 
   const tooLong = await http('/v1/attention/snooze', { method: 'POST', key: admin.key,
     body: { attention_key: await snoozeKey('a'), until: new Date(Date.now() + 31 * 86400_000).toISOString() } });
-  await page.reload();
+  await reload('too_long');
   steps.too_long = await reading('too_long', listed(names.a));
   await context.close();
 
