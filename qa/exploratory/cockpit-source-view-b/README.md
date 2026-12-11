@@ -40,7 +40,9 @@ It does not reload, retry, intercept requests, or warm browser assets.
 
 Inspect `result.json` (including `engine_log_missing`), `engine.jsonl`,
 `restart.json`, and `isolated-first-view.jpg`. HTTP records carry preparation or
-measurement phase, timestamp, resource type and Retry-After for browser responses.
+measurement phase, timestamp, resource type and Retry-After. Chromium wire events
+provide the actual HTTP status for Engine correlation (including 304 revalidation);
+`browserHttp` separately retains the browser-visible status and request timing.
 Engine logs retain both process lifetimes; restart timestamps delimit them.
 The screenshot is captured even on timeout or assertion failure. A 200 document
 alone cannot pass, and a 429 cannot be converted into a pass by recovery.

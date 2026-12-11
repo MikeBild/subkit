@@ -7,10 +7,24 @@ const now = () => new Date().toISOString();
 const collection = page => page.locator('[data-slot="collection"]');
 const names = page => collection(page).locator('li button span[title]').allInnerTexts();
 
-function monitor(page, report, phase) {
+async function monitor(page, report, phase, origin) {
+  const network = await page.context().newCDPSession(page);
+  const requests = new Map();
+  network.on('Network.requestWillBeSent', event => requests.set(event.requestId, event));
+  // ExtraInfo carries the wire status (304 on revalidation); Playwright exposes 200.
+  // Cache-only responses have no wire event and must not require an Engine log.
+  network.on('Network.responseReceivedExtraInfo', event => {
+    const request = requests.get(event.requestId);
+    if (!request || new URL(request.request.url).origin !== origin) return;
+    const retry = Object.entries(event.headers).find(([name]) => name.toLowerCase() === 'retry-after');
+    report.http.push({ at: now(), phase, path: new URL(request.request.url).pathname,
+      method: request.request.method, status: event.statusCode, resourceType: request.type,
+      retryAfter: retry?.[1] ?? null, requestId: event.requestId, started: request.wallTime });
+  });
+  await network.send('Network.enable');
   page.on('response', response => {
     const request = response.request();
-    report.http.push({ at: now(), phase, path: new URL(response.url()).pathname,
+    (report.browserHttp ??= []).push({ at: now(), phase, path: new URL(response.url()).pathname,
       method: request.method(), status: response.status(), resourceType: request.resourceType(),
       retryAfter: response.headers()['retry-after'] ?? null, timing: request.timing() });
   });
@@ -25,7 +39,7 @@ export async function measureFirstNavigation({ page, copiedUrl, expectedName, re
   observation.started = now();
   observation.reloads = 0;
   observation.copiedUrl = copiedUrl;
-  monitor(page, report, 'measurement');
+  await monitor(page, report, 'measurement', new URL(copiedUrl).origin);
   try {
     const response = await page.goto(copiedUrl, { waitUntil: 'load', timeout });
     observation.documentStatus = response?.status();
@@ -112,7 +126,7 @@ export async function runIsolated(env) {
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
     if (preparing) {
-      monitor(page, report, phase);
+      await monitor(page, report, phase, new URL(base).origin);
       await page.goto(base + state.prefix + '/knowledge');
       const skip = page.getByTestId('setup-skip');
       await skip.or(collection(page).getByRole('searchbox')).first().waitFor();
