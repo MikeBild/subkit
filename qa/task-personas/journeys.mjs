@@ -159,13 +159,15 @@ async function create(page, id, row, workflowName, taskGoal = goal, workflowId) 
 async function openTask(page, task) {
   await test(page, 'nav-tasks').click();
   await page.getByText(task.name ?? task.text,{exact:true}).filter({visible:true}).first().click();
-  await test(page, 'agent-detail').or(test(page, 'detail-tasks')).first().waitFor();
+  const summary = test(page, 'agent-detail');
+  const workspace = test(page, 'detail-tasks');
+  await summary.or(workspace).first().waitFor();
+  if (await summary.isVisible()) {
+    await test(page, 'agent-edit').click();
+    await workspace.waitFor();
+  }
 }
 async function edit(page) {
-  if (await test(page, 'agent-edit').isVisible()) {
-    await test(page, 'agent-edit').click();
-    return;
-  }
   await test(page, 'task-menu').click();
   await test(page, 'task-menu-edit').click();
 }
