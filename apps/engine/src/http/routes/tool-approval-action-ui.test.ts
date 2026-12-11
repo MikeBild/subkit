@@ -208,10 +208,24 @@ test("input values are escaped and never executed", () => {
 });
 
 test("Egress approval explains disclosure and links to the deciding rule", () => {
-  const reason = approvalReason("call_connector", {
-    reason: "workspace_external_rule", always_asks: false, environment_bound: true, target: null, inputs: [], omitted_inputs: 0,
-    confirmation_reason: {class: "egress", rule_id: "egress:workspace:*:*", scope: "workspace", change_url: "/settings?area=rules&rule_id=egress%3Aworkspace%3A*%3A*"},
-  }, approvalCopy("en"));
+  const reason = approvalReason(
+    "call_connector",
+    {
+      reason: "workspace_external_rule",
+      always_asks: false,
+      environment_bound: true,
+      target: null,
+      inputs: [],
+      omitted_inputs: 0,
+      confirmation_reason: {
+        class: "egress",
+        rule_id: "egress:workspace:*:*",
+        scope: "workspace",
+        change_url: "/settings?area=rules&rule_id=egress%3Aworkspace%3A*%3A*",
+      },
+    },
+    approvalCopy("en"),
+  );
   expect(reason.text).toContain("Egress");
   expect(reason.link?.href).toBe("/cockpit/settings?area=rules&rule_id=egress%3Aworkspace%3A*%3A*");
 });
