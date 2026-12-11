@@ -12,6 +12,7 @@ import {
 import { createOrReuseDesktopInstallation } from "../../../identity/index.ts";
 import { __resetMcpClientPoolForTests } from "../../../mcp/client/pool.ts";
 import { seedMcpConnector } from "../../../mcp/client/test-fixtures.ts";
+import { now, setTestNow } from "../../../utils/clock.ts";
 import {
   browserSessionHeaders,
   createHttpTestServer,
@@ -31,6 +32,7 @@ for (const surface of ["desktop", "hosted"] as const)
   test(`bug #1336: ${surface} sign-in returns to the saved connector with its existing session`, async () => {
     const environment = "dev";
     const grants: string[] = [];
+    let rejectFirstToken = false;
     let api = server.baseUrl;
     let cockpit = "/cockpit";
     let headers = {
@@ -115,7 +117,10 @@ for (const surface of ["desktop", "hosted"] as const)
             resource: `${mcp.url.origin}/mcp`,
             authorization_servers: [issuer.url.origin],
           });
-        if (request.headers.get("authorization") !== "Bearer access-1")
+        if (
+          request.headers.get("authorization") !== `Bearer access-${grants.length}` ||
+          (rejectFirstToken && grants.length === 1)
+        )
           return new Response(null, {
             status: 401,
             headers: {
@@ -209,7 +214,22 @@ for (const surface of ["desktop", "hosted"] as const)
         await getOAuth2ClientCredential(server.tenantId, connector.id, other, server.db),
       ).toBeNull();
       expect(grants).toEqual(["authorization_code"]);
+      rejectFirstToken = true;
+      const expired = now() + 3_601_000;
+      setTestNow(() => expired);
+      await __resetMcpClientPoolForTests();
+      const renewed = await fetch(`${api}/v1/connectors/${connector.id}/mcp/inspect`, {
+        method: "POST",
+        headers,
+      });
+      expect(renewed.status).toBe(200);
+      expect((await renewed.json()).tools.map((t: { name: string }) => t.name)).toEqual(["echo"]);
+      expect(grants).toEqual(["authorization_code", "refresh_token"]);
+      setTestNow(null);
+
+      expect((await fetch(back, { redirect: "manual" })).status).toBe(400);
     } finally {
+      setTestNow(null);
       await __resetMcpClientPoolForTests();
       await mcp.stop(true);
       await issuer.stop(true);

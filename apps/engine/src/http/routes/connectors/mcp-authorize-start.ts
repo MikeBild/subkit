@@ -2,6 +2,7 @@ import {
   recordConnectorMcpAuthorizationFailed,
   recordConnectorMcpAuthorizationStarted,
 } from "../../../audit/index.ts";
+import { cockpitInstallationIdFromPath } from "../../../auth/browser-session.ts";
 import {
   connectorSignIn,
   discardMcpOAuthState,
@@ -79,6 +80,8 @@ export async function startMcpAuthorization(p: {
     started_by_actor_id: actor_id,
     started_by_actor_type: p.actor_type,
     origin: p.origin,
+    installation_id:
+      p.origin === "cockpit" ? cockpitInstallationIdFromPath(new URL(p.req.url).pathname) : null,
     expires_at: new Date(now() + STATE_TTL_MS),
   });
 
