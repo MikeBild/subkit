@@ -14395,7 +14395,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
-        "line": 200
+        "line": 220
       },
       "status": "automated",
       "criteria": [
@@ -14415,7 +14415,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
-        "line": 210
+        "line": 230
       },
       "status": "automated",
       "criteria": [
@@ -14459,6 +14459,7 @@
       },
       "status": "automated",
       "criteria": [
+        "The unchanged copied URL opens in a fresh authenticated browser context with the original query and exactly the matching source.",
         "Reopen the actual generated query URL and retain the filtered result."
       ],
       "suite": "launcher-cockpit-source-view-b"

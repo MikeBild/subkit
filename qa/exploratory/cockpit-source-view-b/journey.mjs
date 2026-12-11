@@ -192,10 +192,30 @@ try {
     await search.fill('Raw source');
     await page.waitForURL(u=>u.searchParams.get('q')==='Raw source');
     checkLocation(row);
+    const copiedUrl = page.url();
     await page.reload();await rowOf(raw.name).waitFor();
     row.actual={query:await search.inputValue(),shown:await names(),independent:(await detail(raw.id)).name};
     await shot('source-query-after-reload');
     assert.deepEqual(row.actual,{query:'Raw source',shown:[raw.name],independent:raw.name});
+    const fresh = await browser.newContext({ locale: 'en-US' });
+    try {
+      await fresh.addCookies(await c.cookies(base));
+      const identity = await fresh.request.get(shell('/api/v1/identity/whoami'));
+      assert.equal(identity.status(), 200);
+      assert.equal((await identity.json()).id, actor.id);
+      const reopened = await fresh.newPage();
+      await reopened.goto(copiedUrl);
+      const list = reopened.locator('[data-slot="collection"]');
+      await list.getByRole('button', { name: raw.name, exact: true }).waitFor();
+      row.actual.fresh = {
+        sameUrl: reopened.url() === copiedUrl,
+        query: await list.getByRole('searchbox').inputValue(),
+        shown: await names(list),
+      };
+      assert.deepEqual(row.actual.fresh, { sameUrl: true, query: 'Raw source', shown: [raw.name] });
+    } finally {
+      await fresh.close();
+    }
   });
   await check('group-link-retains-mode-after-reload',async row=>{
     await index();await group('category');

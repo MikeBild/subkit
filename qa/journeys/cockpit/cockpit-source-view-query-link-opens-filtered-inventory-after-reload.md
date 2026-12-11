@@ -11,6 +11,7 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 
 **Then (acceptance criteria):**
 
-1. Reopen the actual generated query URL and retain the filtered result.
+1. The unchanged copied URL opens in a fresh authenticated browser context with the original query and exactly the matching source.
+2. Reopen the actual generated query URL and retain the filtered result.
 
 Harness: [`qa/exploratory/cockpit-source-view-b/journey.mjs`](../../../qa/exploratory/cockpit-source-view-b/journey.mjs)
