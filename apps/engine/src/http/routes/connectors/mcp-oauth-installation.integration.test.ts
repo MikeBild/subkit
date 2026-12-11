@@ -12,6 +12,7 @@ import {
 import { createOrReuseDesktopInstallation } from "../../../identity/index.ts";
 import { __resetMcpClientPoolForTests } from "../../../mcp/client/pool.ts";
 import { seedMcpConnector } from "../../../mcp/client/test-fixtures.ts";
+import { createDeterministicUuidFactory } from "../../../test-helpers/determinism/ids.ts";
 import { now, setTestNow } from "../../../utils/clock.ts";
 import {
   browserSessionHeaders,
@@ -30,6 +31,7 @@ afterAll(async () => {
 });
 for (const surface of ["desktop", "hosted"] as const)
   test(`bug #1336: ${surface} sign-in returns to the saved connector with its existing session`, async () => {
+    const uuid = createDeterministicUuidFactory(1336);
     const environment = "dev";
     const grants: string[] = [];
     let rejectFirstToken = false;
@@ -44,7 +46,7 @@ for (const surface of ["desktop", "hosted"] as const)
         server.db,
         server.tenantId,
         server.userId,
-        { device_id: crypto.randomUUID(), device_label: "OAuth return" },
+        { device_id: uuid(), device_label: "OAuth return" },
       );
       cockpit = `/cockpit/i/${installation.id}`;
       api = `${server.baseUrl}${cockpit}/api`;

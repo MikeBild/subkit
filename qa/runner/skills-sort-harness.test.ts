@@ -61,13 +61,13 @@ test("failed HTTP log correlation cannot become a passing historical receipt", a
       writeFileSync(
         join(dir, "engine.raw"),
         complete
-          ? JSON.stringify({
+          ? `${JSON.stringify({
               ts: "2026-12-11T00:00:01Z",
               action: "request.completed",
               method: "GET",
               path: "/v1/skills",
               status: 200,
-            }) + "\n"
+            })}\n`
           : "",
       );
       const run = Bun.spawnSync([
