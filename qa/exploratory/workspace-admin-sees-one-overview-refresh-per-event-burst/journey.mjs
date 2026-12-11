@@ -86,7 +86,7 @@ try {
   for (let i = 0; i < 40 && !events.some(e => e.event === 'hello'); i++) await pause(100);
   check('F-21 Cockpit received the event stream hello', true, events.some(e => e.event === 'hello'));
   const restoreNav = await openOverviewNavigation(page);
-  await page.evaluate(true);
+  await page.evaluate(renderedOverviewCount, true);
   await pause(3000);
 
   const patch = (id, n) => http('/v1/connectors/' + id, { method: 'PATCH', key: admin.key, body: { base_url: `${env.QA_VENDOR}/v${n}` } });
