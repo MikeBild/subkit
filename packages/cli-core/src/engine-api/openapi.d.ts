@@ -42404,6 +42404,12 @@ export interface components {
             /** @enum {string} */
             scope: "global" | "connector" | "workflow";
             updated_at: string;
+            /** @description Successful explicit Chat loads per UTC day, today and the preceding 13 days. Missing dates have zero usage; empty history is an empty array. */
+            usage_daily: {
+                /** Format: date */
+                date: string;
+                count: number;
+            }[];
         };
         SkillSummaryListResponse: {
             items: components["schemas"]["SkillSummary"][];

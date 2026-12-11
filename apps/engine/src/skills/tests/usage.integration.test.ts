@@ -1,27 +1,29 @@
-import { afterAll, beforeAll, expect, setSystemTime, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { AuditAction } from "../../audit/types.ts";
 import { auditLog } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
+import { getNowProvider, setTestNow } from "../../utils/clock.ts";
 import { createSkill, listSkillSummaries } from "../service.ts";
 
 let ctx: TestDb;
+const previousClock = getNowProvider();
 beforeAll(async () => {
   ctx = await createTestDb("skill_usage");
 });
 afterAll(async () => {
-  setSystemTime();
+  setTestNow(previousClock);
   await ctx?.cleanup();
 });
 
 test("bug #1356: inventory counts only explicit successful loads by UTC day, Skill and workspace", async () => {
-  setSystemTime(new Date("2026-12-11T12:00:00Z"));
+  setTestNow(() => Date.parse("2026-12-11T12:00:00Z"));
   const tenant = await seedTenant(ctx.db);
   const foreign = await seedTenant(ctx.db);
   const makeSkill = (title: string) =>
     createSkill(
-      { tenant_id: tenant.id, input: { scope: "global", title, body: "Unicode Öl 中文" } },
+      { tenant_id: tenant.id, input: { scope: "global", title, body: "Unicode 中文" } },
       ctx.db,
     );
   const alpha = await makeSkill("Alpha");

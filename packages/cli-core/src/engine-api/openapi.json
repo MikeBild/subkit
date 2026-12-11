@@ -37277,6 +37277,27 @@
           },
           "updated_at": {
             "type": "string"
+          },
+          "usage_daily": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "date",
+                "count"
+              ]
+            },
+            "description": "Successful explicit Chat loads per UTC day, today and the preceding 13 days. Missing dates have zero usage; empty history is an empty array."
           }
         },
         "required": [
@@ -37287,6 +37308,7 @@
           "status",
           "scope",
           "updated_at",
+          "usage_daily",
           "category",
           "applies_to",
           "slug",
