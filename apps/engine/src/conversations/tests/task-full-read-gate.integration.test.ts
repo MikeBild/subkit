@@ -189,7 +189,7 @@ test("bug #1366: trusted external Full reads require Egress Allow while browser 
       class: "egress",
       rule_id: "egress|workspace|*|*",
       scope: "workspace",
-      change_url: "/settings?area=rules&rule_id=egress%7Cworkspace%7C*%7C*",
+      change_url: "/cockpit/settings?area=rules&rule_id=egress%7Cworkspace%7C*%7C*",
     },
   });
   if (pending.kind !== "needs_confirm" || !pending.approval_id) throw new Error("missing approval");
@@ -236,7 +236,7 @@ test("bug #1366: trusted external Full reads require Egress Allow while browser 
         class: "egress",
         rule_id: ruleId,
         scope,
-        change_url: `/settings?area=rules&rule_id=${encodeURIComponent(ruleId)}`,
+        change_url: `/cockpit/settings?area=rules&rule_id=${encodeURIComponent(ruleId)}`,
       },
     });
   }

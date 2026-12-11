@@ -304,7 +304,7 @@ describe("tools/policy.confirmEnvelopeFor", () => {
         class: "guard",
         rule_id: "conversation_override",
         scope: "builtin",
-        change_url: "/settings?area=rules",
+        change_url: "/cockpit/settings?area=rules",
       },
       tool_call_id: APPROVAL_ID,
       approval_url: "https://engine.example.test/v1/tool-approvals/decide?grant=skag_x",

@@ -163,7 +163,7 @@ test("bug #1366: API-key disclosure defaults to Ask, allows data with an audited
         class: "egress",
         rule_id: "egress|workspace|*|*",
         scope: "workspace",
-        change_url: "/settings?area=rules&rule_id=egress%7Cworkspace%7C*%7C*",
+        change_url: "/cockpit/settings?area=rules&rule_id=egress%7Cworkspace%7C*%7C*",
       },
     },
   });

@@ -298,6 +298,23 @@ describe("confirm gate parity — one gate behind every entry point", () => {
     });
   });
 
+  test("bug #1366: CLI write pauses retain the structured reason in results and elicitation input", async () => {
+    const workflow = await seedWorkflow("cli-reason", "GET");
+    for (const [name, args] of [
+      ["update_workflow", { id: workflow.id, description: "Updated description" }],
+      ["create_knowledge_source", KNOWLEDGE_ARGS],
+    ] as const) {
+      const conversationId = await newConversation();
+      const inner = getTool(name)!;
+      const signals = freshSignals();
+      const wrapped = wrapOne(inner, toolCtx(conversationId, "sk_headless", true), signals, [], db, {});
+      const result = await wrapped.execute!(args, { toolCallId: `cli-${name}`, messages: [], context: {} });
+      const reason = { class: "guard", rule_id: "ask_before_writing", scope: "builtin", change_url: "/cockpit/settings?area=rules" };
+      expect(result).toMatchObject({ data: { status: "awaiting_confirmation", reason }, pause: { input: { reason } } });
+      expect(signals.pendingElicitation?.input).toMatchObject({ reason });
+    }
+  });
+
   test("external MCP tool: one approval with the remote args' hash, confirmation_required, one decision log, no remote call", async () => {
     __resetMcpClientPoolForTests();
     const conversationId = await newConversation();

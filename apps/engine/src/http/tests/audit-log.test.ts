@@ -78,6 +78,18 @@ afterAll(async () => {
 });
 
 describe("/v1/audit-log", () => {
+  test("bug #1366: skipped confirmation exposes the deciding class and composite rule", async () => {
+    const rule_id = `egress|http|${srv.userId}|GET https://example.test/mail`;
+    const row = await auditAwait({ tenant_id: srv.tenantId, actor_type: "user", actor_id: srv.userId,
+      action: "tool_policy.confirmation_skipped", resource_type: "connector", resource_id: srv.userId,
+      result: "success", metadata: { class: "egress", rule_id, input: "private-canary" } }, srv.db);
+    const res = await fetch(`${srv.baseUrl}/v1/audit-log?action=tool_policy.confirmation_skipped`, { headers: adminHeaders(srv.apiKey) });
+    expect(res.status).toBe(200);
+    const body = await res.json() as { items: Array<{ id: string; details: unknown }> };
+    expect(body.items.find(item => item.id === row.id)).toMatchObject({ actor_id: srv.userId, details: { class: "egress", rule_id } });
+    expect(JSON.stringify(body)).not.toContain("private-canary");
+  });
+
   test("lists rows for the caller's tenant", async () => {
     const res = await fetch(`${srv.baseUrl}/v1/audit-log?limit=500`, {
       headers: adminHeaders(srv.apiKey),
