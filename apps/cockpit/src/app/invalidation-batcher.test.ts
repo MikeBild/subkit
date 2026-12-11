@@ -121,7 +121,7 @@ describe("coalescing live invalidations", () => {
       }),
     );
     await settle();
-    const initial = starts[0];
+    const initial = starts[0]!;
 
     for (let tick = 0; tick < 50; tick += 1) {
       version += 1;
@@ -131,15 +131,15 @@ describe("coalescing live invalidations", () => {
     }
     const during = starts.slice(1);
     expect(during.length).toBeGreaterThanOrEqual(3);
-    expect(during[0] - initial).toBe(2_000);
+    expect(during[0]! - initial).toBe(2_000);
     for (let index = 1; index < during.length; index += 1) {
-      expect(during[index] - during[index - 1]).toBeGreaterThanOrEqual(2_000);
+      expect(during[index]! - during[index - 1]!).toBeGreaterThanOrEqual(2_000);
     }
 
     jest.advanceTimersByTime(450);
     await settle();
     expect(client.getQueryData(["attention"])).toBe(50);
-    expect(seen.every((value, index) => index === 0 || value >= seen[index - 1])).toBe(true);
+    expect(seen.every((value, index) => index === 0 || value >= seen[index - 1]!)).toBe(true);
     const count = starts.length;
     jest.advanceTimersByTime(4_000);
     await settle();
