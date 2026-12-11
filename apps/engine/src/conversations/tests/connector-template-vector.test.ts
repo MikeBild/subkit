@@ -88,7 +88,6 @@ describe("suggestConnectorTemplatesHybrid — fusion", () => {
   });
 });
 
-
 test("bug #1343: weak semantic candidates do not replace lexical fallback", async () => {
   const query = "github repositories";
   const out = await suggestConnectorTemplatesHybrid(
