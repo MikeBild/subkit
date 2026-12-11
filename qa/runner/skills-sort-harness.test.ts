@@ -94,3 +94,54 @@ test("failed HTTP log correlation cannot become a passing historical receipt", a
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("bug #1354: evidence checksums detect changes to the historical verdict module", async () => {
+  const { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } =
+    await import("node:fs");
+  const { dirname, join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const { createHash } = await import("node:crypto");
+  const suite = "qa/exploratory/cockpit-skills-inventory-b";
+  const dir = mkdtempSync(join(process.env.SOFAKIT_WORK ?? tmpdir(), "sort-checksum-"));
+  try {
+    for (const file of [
+      `${suite}/local.sh`,
+      `${suite}/journey.mjs`,
+      `${suite}/cases.mjs`,
+      "qa/exploratory/package18-recipes/verify-log.py",
+      "qa/release.py",
+      "qa/release-public-key.pem",
+      "qa/release-pin.sh",
+      "qa/provider-suites/compose-teardown.sh",
+    ]) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      copyFileSync(file, join(dir, file));
+    }
+    // Execute the launcher's manifest operation without starting its Docker/release setup.
+    const command = readFileSync(`${suite}/local.sh`, "utf8")
+      .split("\n")
+      .find((line) => line.startsWith("sha256sum "));
+    if (!command) throw new Error("Launcher has no checksum operation");
+    const generated = Bun.spawnSync(["bash", "-eu", "-c", command], {
+      cwd: dir,
+      env: { ...process.env, QA_RESULTS: dir },
+    });
+    expect(generated.exitCode).toBe(0);
+    const verify = () => Bun.spawnSync(["sha256sum", "-c", "harness.sha256"], { cwd: dir });
+    expect(verify().exitCode).toBe(0);
+    const modulePath = join(dir, suite, "cases.mjs");
+    const original = readFileSync(modulePath);
+    writeFileSync(modulePath, Buffer.concat([original, Buffer.from("\n// tampered\n")]));
+    const tampered = verify();
+    expect(tampered.exitCode).not.toBe(0);
+    expect(tampered.stdout.toString()).toContain(`${suite}/cases.mjs: FAILED`);
+    const digest = createHash("sha256").update(original).digest("hex");
+    expect(readFileSync(join(dir, "harness.sha256"), "utf8")).toContain(
+      `${digest}  ${suite}/cases.mjs`,
+    );
+    writeFileSync(modulePath, original);
+    expect(verify().exitCode).toBe(0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
