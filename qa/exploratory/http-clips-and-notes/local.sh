@@ -11,7 +11,7 @@ sha256sum "${dependencies[@]}" >> "$QA_RESULTS/harness.sha256"
 
 # The historical stage.py supplies this release and a private executable descriptor.
 QA_PIN_ENGINE_IMAGE=mikebild/subkit:13.0.2 QA_DEPLOYMENT_MODE=local_workspace \
-  QA_EXTERNAL_DATABASE_URL= qa_launcher_start_engine --signed-memfd
+  qa_launcher_start_engine --signed-memfd
 node "$QA_JOURNEY_DIR/journey.mjs"
 python3 qa/exploratory/package18-recipes/verify-log.py "$QA_RUNTIME/engine.raw" "$QA_RESULTS"
 rm -- "$QA_RUNTIME/engine.raw"
