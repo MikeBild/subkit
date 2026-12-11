@@ -65,7 +65,9 @@ test("bug #1366: task full reads follow Allow while external reads and transfer 
     { execution_data_transfer: true },
     { overrides: { call_connector: "confirm_before_execution" as const } },
   ]) {
-    expect((await runConfirmGate({ ...input, ...overrides })).kind).toBe("duplicate_pending");
+    const result = await runConfirmGate({ ...input, ...overrides });
+    expect(result.kind).toBe("duplicate_pending");
+    expect(result.record.rule).not.toBe("workspace_external_rule");
   }
 });
 
@@ -172,11 +174,22 @@ test("bug #1366: trusted external Full reads require Egress Allow while browser 
         (event.metadata as Record<string, unknown>).rule_id === "egress|workspace|*|*",
     ),
   ).toBe(true);
+  expect(
+    skips.some(
+      (event) =>
+        event.actor_id === tenant.id &&
+        (event.metadata as Record<string, unknown>).class === "read" &&
+        (event.metadata as Record<string, unknown>).rule_id === "workspace|*|*" &&
+        (event.metadata as Record<string, unknown>).actor === tenant.id,
+    ),
+  ).toBe(true);
   for (const overrides of [
     { execution_data_transfer: true },
     { overrides: { call_connector: "confirm_before_execution" as const } },
   ]) {
-    expect((await runConfirmGate({ ...input, ...overrides })).kind).toBe("duplicate_pending");
+    const result = await runConfirmGate({ ...input, ...overrides });
+    expect(result.kind).toBe("duplicate_pending");
+    expect(result.record.rule).not.toBe("workspace_external_rule");
   }
   await db
     .update(externalApprovalPolicies)
