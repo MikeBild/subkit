@@ -111,10 +111,11 @@ export function createInvalidationBatcher(
     if (deadlines.length === 0) return;
     const query = event.query;
     pending.set(query.queryHash, query.queryKey);
-    maxTimers.set(
-      query.queryHash,
-      setTimeout(() => flushKey(query.queryHash), Math.max(0, Math.min(...deadlines) - Date.now())),
-    );
+    if (!maxTimers.has(query.queryHash))
+      maxTimers.set(
+        query.queryHash,
+        setTimeout(() => flushKey(query.queryHash), Math.max(0, Math.min(...deadlines) - Date.now())),
+      );
   });
 
   return {
