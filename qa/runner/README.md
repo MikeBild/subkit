@@ -70,4 +70,17 @@ alone is not signature verification. Inspect both individual attempts and the
 suite receipt, including Engine-log correlation. The toggle must remove its
 header and one cell per row, then restore them. A kind-only `plan --kind release`
 has no resolved version identity and therefore does not select historical-only
-cases. Use the explicit release replay above for these cases.
+cases. The workflow passes `plan --subject <prepared-directory>` so planning reads
+validated tag and commit metadata from `subject-meta.json`. Nightly Desktop planning
+resolves its separate release target instead of borrowing the main subject identity.
+`run --suites` assigns suites to a shard; `--only` independently narrows their cases.
+With both historical IDs, the Skills suite executes exactly those two cases; without
+`--only`, the whole suite executes its six eligible cases on v14.9.2 (four on main).
+
+Issue #1355 publication is split because the factory App cannot push workflow files.
+Until the owner applies the PR's **Workflow patch for the owner**, only the two
+manual/nightly workflow-step variants in `historical-cli.test.ts` are marked TODO.
+Their full assertions remain intact and automatically run once the old kind-only
+plan calls are replaced. Set `QA_REQUIRE_OWNER_WORKFLOW_PATCH=1` to run them against
+the unpatched workflow and reproduce the failure. CLI selection tests always run.
+Do not treat green checks with these TODOs as proof of hosted historical execution.

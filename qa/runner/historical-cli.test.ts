@@ -103,8 +103,17 @@ mock.module(${JSON.stringify(join(root, "qa/runner/adapters/suite.ts"))}, () => 
       if (subject.kind === "main") for (const id of ids) expect(cases).not.toContain(id);
     }));
 
+// Temporary dependency authorized in #1355: the App cannot publish workflow files.
+// Keep the full regression and automatically enable it when the owner applies the patch.
+// Force the unpatched reproduction with QA_REQUIRE_OWNER_WORKFLOW_PATCH=1.
+const workflowSource = await readFile(join(root, ".github/workflows/journeys.yml"), "utf8");
+const ownerPatchPending =
+  workflowSource.includes('plan --kind "$kind" --platform linux-x64') &&
+  workflowSource.includes("plan --kind release --platform macos-arm64") &&
+  process.env.QA_REQUIRE_OWNER_WORKFLOW_PATCH !== "1";
+const workflowTest = ownerPatchPending ? test.todo : test;
 for (const nightly of [false, true])
-  test(`bug #1355: workflow plans prepared identity (nightly=${nightly})`, () =>
+  workflowTest(`bug #1355: workflow plans prepared identity (nightly=${nightly})`, () =>
     fixture(async (dir) => {
       const workflow = Bun.YAML.parse(
         await readFile(join(root, ".github/workflows/journeys.yml"), "utf8"),
@@ -179,4 +188,5 @@ fi
       expect(JSON.parse(planned[1]!.slice("macos-arm64 ".length)).tag).toBe(
         nightly ? "v14.9.3" : "v14.9.2",
       );
-    }));
+    }),
+  );
