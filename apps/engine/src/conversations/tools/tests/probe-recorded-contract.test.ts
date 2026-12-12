@@ -27,7 +27,7 @@ for (const provider of [
       .where(eq(connectors.id, env.connector_id));
     let calls = 0;
     await withSelfHostedDriverFetchForTests(
-      (async () => {
+      (async (_input: RequestInfo | URL, _init?: RequestInit) => {
         calls++;
         return new Response("Unavailable", { status: 421 });
       }) as typeof fetch,

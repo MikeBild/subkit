@@ -101,6 +101,7 @@ export {
 } from "./template-resolver.ts";
 export * from "./template-service.ts";
 export * from "./template-url-match.ts";
+export { matchTemplateByUrl } from "./template-url-match.ts";
 export * from "./templates.ts";
 export { findConnectorRowBySlug } from "./tool-lookups.ts";
 export * from "./types.ts";
