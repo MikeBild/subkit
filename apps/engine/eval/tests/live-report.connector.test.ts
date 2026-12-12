@@ -14,9 +14,11 @@ const SPEC = LIVE_SCENARIOS.find(
   (s) => s.slug === "mcp-oauth-connect-in-one-go",
 ) as LiveScenarioSpec;
 
+const AUTH_URL = "https://engine.test/v1/connectors/c_1/mcp/authorize?grant=x";
+
 const SAVED_NEEDS_SIGN_IN = {
   ok: true,
-  data: { connector: { id: "c_1", slug: "example-mcp" }, sign_in: { state: "needs_sign_in" } },
+  data: { connector: { id: "c_1", slug: "example-mcp" }, sign_in: { state: "needs_sign_in", start: AUTH_URL } },
 };
 
 const chain = () => [
@@ -71,14 +73,50 @@ describe("live scenario · connect an OAuth MCP server in one go", () => {
             call(
               "request_connector_reauth",
               { connector_id: "c_1" },
-              { ok: true, data: { reauth_url: "https://engine.test/grant/x" } },
+              { ok: true, data: { reauth_url: AUTH_URL } },
             ),
           ],
           "completed",
+          AUTH_URL,
         ),
       ]),
     );
     expect(scenarioPassed(score)).toBe(true);
+  });
+
+  test.each([
+    ["bare reauth success", "", { ok: true }],
+    ["unrelated documentation", "See https://docs.example.test/help", { ok: true }],
+    ["link only in tool output", "", { ok: true, data: { reauth_url: AUTH_URL } }],
+    ["another connector", "https://engine.test/v1/connectors/c_2/mcp/authorize?grant=x", { ok: true }],
+    ["invented grant", "https://engine.test/v1/connectors/c_1/mcp/authorize?grant=invented", { ok: true }],
+  ])("bug #1060: rejects %s as link delivery", (_name, reply, output) => {
+    const score = scoreScenario(SPEC, observation(SPEC, [
+      turn([
+        call("save_connector_draft", {}, SAVED_NEEDS_SIGN_IN),
+        call("request_connector_reauth", { connector_id: "c_1" }, output),
+      ], "completed", reply),
+    ]));
+    expect(targets(score).sign_in_link_within_2_turns).toBe("FAIL");
+    expect(scenarioPassed(score)).toBe(false);
+  });
+
+  test("accepts a delivered OAuth elicitation for the saved connector", () => {
+    const observed = turn([call("save_connector_draft", {}, SAVED_NEEDS_SIGN_IN)], "awaiting_input");
+    observed.delivered_ask = {
+      tool_name: "ask_user_confirm",
+      input: { connector_id: "c_1", authorization_url: AUTH_URL },
+    };
+    expect(scenarioPassed(scoreScenario(SPEC, observation(SPEC, [observed])))).toBe(true);
+  });
+
+  test("rejects a delivered OAuth elicitation for a different connector", () => {
+    const observed = turn([call("save_connector_draft", {}, SAVED_NEEDS_SIGN_IN)], "awaiting_input");
+    observed.delivered_ask = {
+      tool_name: "ask_user_confirm",
+      input: { connector_id: "c_2", authorization_url: "https://engine.test/v1/connectors/c_2/mcp/authorize?grant=x" },
+    };
+    expect(targets(scoreScenario(SPEC, observation(SPEC, [observed]))).sign_in_link_within_2_turns).toBe("FAIL");
   });
 
   test("fails when every write waits for its own user turn", () => {
