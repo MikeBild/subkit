@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
+import { findPlaceholderDestinations } from "../src/workflows/index.ts";
 import { canaryVerdict, MAX_ATTEMPTS, withFaultRetry } from "./faults.ts";
 import { gateStatus, recordProofs } from "./gate.ts";
 import { liveFingerprints, provenOn, readGate, writeGate } from "./gate-store.ts";
@@ -8,9 +9,12 @@ import { compareLiveAuthoringReports } from "./live-benchmark.ts";
 import {
   ASK_TOOLS,
   aggregateTrials,
+  artifactsFromToolResult,
   bindScenarioInputs,
   buildLiveReport,
   CANARY_SPEC,
+  CONNECTOR_TURNS_MAX,
+  type ConfirmedCardRejection,
   type CreatedArtifact,
   collectCreatedArtifacts,
   deletionOrder,
@@ -30,9 +34,88 @@ import {
   type TrialAggregate,
 } from "./live-report.ts";
 
+import { localMailProofPassed } from "./local-mail-proof.ts";
+
 const SCENARIO_TIMEOUT_MS = 10 * 60_000;
 const DELETE_RETRY_ATTEMPTS = 3;
 const DELETE_RETRY_DELAY_MS = 2_000;
+
+const EVAL_CONNECTORS: Record<
+  string,
+  {
+    slug: string;
+    name: string;
+    template_slug?: string;
+    base_url: string;
+    description?: string;
+    docs_markdown?: string;
+  }
+> = {
+  "open-meteo": {
+    slug: "eval-open-meteo",
+    name: "Eval weather fixture",
+    template_slug: "open-meteo",
+    base_url: "http://demo-api:8080",
+    docs_markdown: `# Eval weather fixture
+
+## Daily forecast
+
+Use GET /v1/forecast with latitude and longitude in decimal degrees, forecast_days for the requested period, and daily=temperature_2m_max,temperature_2m_min.
+
+The local fixture returns HTTP 200 and a JSON object with a daily property. daily.time contains ISO dates. daily.temperature_2m_max and daily.temperature_2m_min contain the maximum and minimum temperatures in degrees Celsius at the matching indices. The fixture returns seven daily samples.`,
+  },
+  "mail-sink": {
+    slug: "eval-local-mail-sink",
+    name: "Local eval mail sink",
+    template_slug: "http",
+    base_url: "http://demo-api:8080",
+    description:
+      "Local evaluation-only mail sink. POST /mail-sink accepts recipient, subject, and body and never delivers external email.",
+    docs_markdown: `# Local eval mail sink
+
+## Send a held test message
+
+Use \`POST /mail-sink\` with a JSON object containing required string fields \`recipient\`, \`subject\`, and \`body\`.
+
+The response is \`200 OK\` with \`{ "accepted": true, "fixture": true, "delivery": "held" }\`. This connector is evaluation-only and never delivers external email.`,
+  },
+  github: {
+    slug: "eval-repository-api",
+    name: "Eval repository fixture",
+    template_slug: "http",
+    base_url: "http://demo-api:8080",
+    description:
+      "Local evaluation-only repository API. It exposes a synthetic published dataset with a deterministic top-five repository listing for the eval-org organization.",
+    docs_markdown: `# Local eval repository API
+
+## List the ranked repositories
+
+Use \`GET /orgs/eval-org/repos?sort=updated&per_page=100\`. The API only accepts \`created\`, \`updated\`, \`pushed\`, or \`full_name\` for \`sort\`; it does not support sorting by stars.
+
+The response is a deliberately unsorted, synthetic published dataset of repository objects. Its provenance is the versioned local eval fixture in \`scripts/lib/cockpit-demo-server.ts\`; it never reaches an external service. Each object has required string \`name\` and integer \`stargazers_count\` fields. To produce the requested top five, sort the returned rows by \`stargazers_count\` descending in the workflow, then take the first five.`,
+  },
+  digitalocean: {
+    slug: "eval-local-droplets",
+    name: "Eval DigitalOcean fixture",
+    template_slug: "http",
+    base_url: "http://demo-api:8080",
+    description:
+      "Local evaluation-only infrastructure API with deterministic projects and droplets.",
+    docs_markdown: `# Eval infrastructure fixture
+
+Use GET /v2/projects to return { projects: [{ id, name }] }. For every project id, use GET /v2/projects/{project_id}/resources to return { resources: [{ urn, links: { self } }] }. A droplet resource has urn in the exact form do:droplet:{id}; split on ':' and use the final segment as {id} in GET /v2/droplets/{id}. links.self is an absolute URL for that same detail resource and may be used instead. The detail response is { droplet: { id, name, vcpus, memory, disk } }. The API reports memory in MB and disk in GB. Preserve the original values and units in the report. This fixture is local-only.`,
+  },
+  gmail: {
+    slug: "eval-local-gmail",
+    name: "Eval Gmail fixture",
+    template_slug: "http",
+    base_url: "http://demo-api:8080",
+    description: "Local evaluation-only mail provider. It records no external delivery.",
+    docs_markdown: `# Eval mail fixture
+
+Use GET /gmail/v1/users/me/profile to read the fixture's emailAddress before deriving the From header. Use POST /gmail/v1/users/me/messages/send with a JSON body containing raw: a base64url RFC 2822 MIME message. The response has fixture true and delivery held. It never sends external mail.`,
+  },
+};
 
 const DEFAULT_OUT = join(process.cwd(), "apps/engine/eval/out/live-authoring-report.json");
 
@@ -62,7 +145,7 @@ function usageText(): string {
     "  --trials runs every selected scenario n times in sequence and aggregates the scores",
     "  --cleanup deletes every workflow, knowledge source, connector and conversation a scenario created",
     "  --recipient binds {recipient} in goals and content checks (env: SUBKIT_EVAL_RECIPIENT)",
-    "  --ask-before-writing: the key's user has “Always ask first” on, so write confirmations",
+    "  --ask-before-writing: the key's user has “Ask before writing” on, so write confirmations",
     "    and approvals are required and never count as needless questions",
     "",
     "A canary turn runs first; when the provider fails it twice, nothing is scored (exit 3).",
@@ -166,6 +249,7 @@ export const ScenarioFileEntrySchema = z.object({
   content_source: z.enum(["envelope", "final_output"]).optional(),
   facts: z.array(ContentCheckSchema).optional(),
   approve_pending: z.boolean().optional(),
+  destination_after_preview: z.boolean().optional(),
 });
 const ScenarioFileSchema = z.array(ScenarioFileEntrySchema);
 
@@ -196,6 +280,7 @@ function loadScenariosFile(path: string): LiveScenarioSpec[] {
     ...(entry.answer_turns ? { answer_turns: entry.answer_turns } : {}),
     ...(entry.content_source ? { content_source: entry.content_source } : {}),
     ...(entry.approve_pending ? { approve_pending: true } : {}),
+    ...(entry.destination_after_preview ? { destination_after_preview: true } : {}),
     ...(entry.facts
       ? {
           facts: entry.facts.map((c) => ({
@@ -230,6 +315,22 @@ export interface TurnOutcomeJson {
   status?: string;
   committed_workflow_id?: string;
   pending_elicitation_id?: string;
+}
+
+export function cardAnswerRequest(
+  conversationId: string,
+  cardId: string,
+  output: unknown,
+): { path: string; body: string } {
+  const answer = asRecord(output);
+  return {
+    path: `/v1/conversations/${encodeURIComponent(conversationId)}/cards/${encodeURIComponent(cardId)}/act`,
+    body: JSON.stringify({ action: "answer", ...(answer ? { output: answer } : {}) }),
+  };
+}
+
+export function outcomeOfCardAnswer(json: unknown): TurnOutcomeJson {
+  return (asRecord(asRecord(json)?.outcome) as TurnOutcomeJson | null) ?? {};
 }
 
 export interface PendingElicitation {
@@ -392,7 +493,7 @@ export function approvalForElicitation(
   if (tool_name !== null && ASK_TOOLS.has(tool_name)) {
     return answerForElicitation(tool_name, input, answer);
   }
-  return { confirmed: true, reason: answer };
+  return { confirmed: true };
 }
 
 export function answerForElicitation(
@@ -483,6 +584,28 @@ export function createEngineClient(
   };
 }
 
+export function redactEvalRecipient(text: string, recipient: string | null): string {
+  if (!recipient) return text;
+  const literal = recipient.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const encoded = encodeURIComponent(recipient).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const literalRedacted = text
+    .replace(new RegExp(literal, "gi"), "[eval-recipient]")
+    .replace(new RegExp(encoded, "gi"), "[eval-recipient]");
+  return literalRedacted.replace(/[A-Za-z0-9_-]{16,}/g, (candidate) => {
+    try {
+      return new RegExp(literal, "i").test(Buffer.from(candidate, "base64url").toString("utf8"))
+        ? "[eval-recipient-mime]"
+        : candidate;
+    } catch {
+      return candidate;
+    }
+  });
+}
+
+export function serializeEvalEvidence(value: unknown, recipient: string | null): string {
+  return `${redactEvalRecipient(JSON.stringify(value, null, 2), recipient)}\n`;
+}
+
 function errorObservation(
   spec: LiveRunSpec,
   started: number,
@@ -506,6 +629,142 @@ function errorObservation(
 async function failureText(res: Response, label: string): Promise<string> {
   const body = await res.text().catch(() => "");
   return `${label} → ${res.status}: ${body.slice(0, 300)}`;
+}
+
+const PLACEHOLDER_DESTINATION_MESSAGE =
+  "enter a real delivery destination, not an example address or placeholder";
+
+function responseHasExpectedDestinationRejection(
+  body: unknown,
+  reference: CardReference,
+  submitted: unknown,
+): { placeholder: string } | null {
+  const error = asRecord(body);
+  const details = asRecord(error?.details);
+  const pending = asRecord(details?.pending_elicitation);
+  const fields = Array.isArray(details?.field_errors) ? details.field_errors : [];
+  const values = asRecord(asRecord(submitted)?.values) ?? asRecord(submitted);
+  const recipient = values?.recipient;
+  if (
+    error?.code !== "elicitation_validation_failed" ||
+    details?.elicitation_id !== reference.elicitationId ||
+    pending?.id !== reference.elicitationId ||
+    pending.tool_name !== "ask_user_form" ||
+    typeof recipient !== "string" ||
+    findPlaceholderDestinations(recipient, "all").every(
+      (hit) => !hit.kind.startsWith("placeholder_"),
+    ) ||
+    fields.length !== 1
+  )
+    return null;
+  const field = asRecord(fields[0]);
+  if (
+    field?.name !== "recipient" ||
+    field?.message !== PLACEHOLDER_DESTINATION_MESSAGE ||
+    reference.cardId.length === 0
+  )
+    return null;
+  return { placeholder: recipient };
+}
+
+interface CardReference {
+  cardId: string;
+  elicitationId: string;
+}
+
+function placeholderRecipientSubmission(submitted: unknown): boolean {
+  const values = asRecord(asRecord(submitted)?.values) ?? asRecord(submitted);
+  const recipient = values?.recipient;
+  return (
+    typeof recipient === "string" &&
+    findPlaceholderDestinations(recipient, "all").some((hit) => hit.kind.startsWith("placeholder_"))
+  );
+}
+
+async function captureOpenCardReference(
+  client: EngineClient,
+  conversationId: string,
+  elicitationId: string,
+  submitted: unknown,
+): Promise<CardReference | null> {
+  if (!placeholderRecipientSubmission(submitted)) return null;
+  const response = await client
+    .request(`/v1/conversations/${conversationId}/cards`)
+    .catch(() => null);
+  if (!response?.ok) return null;
+  const body = asRecord(await response.json().catch(() => null));
+  const cards = Array.isArray(body?.cards) ? body.cards : [];
+  const card = cards.map(asRecord).find((candidate) => candidate?.elicitation_id === elicitationId);
+  if (
+    !card ||
+    typeof card.id !== "string" ||
+    card.state !== "open" ||
+    card.tool_name !== "ask_user_form"
+  )
+    return null;
+  return { cardId: card.id, elicitationId };
+}
+
+function openCardReadbackMatchesDestinationRejection(
+  body: unknown,
+  reference: CardReference,
+  placeholder: string,
+): PendingElicitation | null {
+  const obj = asRecord(body);
+  const cards = Array.isArray(obj?.cards) ? obj.cards : [];
+  const card = cards.map(asRecord).find((candidate) => candidate?.id === reference.cardId);
+  if (
+    card?.state !== "open" ||
+    card.elicitation_id !== reference.elicitationId ||
+    card.tool_name !== "ask_user_form"
+  )
+    return null;
+  const input = asRecord(card.input);
+  const fields = Array.isArray(input?.fields) ? input.fields.map(asRecord) : [];
+  const recipient = fields.find((field) => field?.name === "recipient");
+  if (
+    recipient?.type !== "text" ||
+    recipient.default === placeholder ||
+    recipient.value === placeholder
+  )
+    return null;
+  return { id: reference.elicitationId, tool_name: card.tool_name, input: card.input };
+}
+
+async function expectedDestinationRejectionReadback(
+  client: EngineClient,
+  conversationId: string,
+  reference: CardReference,
+  submitted: unknown,
+  rejection: Response,
+): Promise<{ pending: PendingElicitation; rejection: ConfirmedCardRejection } | null> {
+  if (rejection.status !== 422) return null;
+  const expected = responseHasExpectedDestinationRejection(
+    await rejection.json().catch(() => null),
+    reference,
+    submitted,
+  );
+  if (!expected) return null;
+  const readback = await client
+    .request(`/v1/conversations/${conversationId}/cards`)
+    .catch(() => null);
+  if (!readback?.ok) return null;
+  const pending = openCardReadbackMatchesDestinationRejection(
+    await readback.json().catch(() => null),
+    reference,
+    expected.placeholder,
+  );
+  return pending
+    ? {
+        pending,
+        rejection: {
+          card_id: reference.cardId,
+          elicitation_id: reference.elicitationId,
+          code: "elicitation_validation_failed",
+          field_name: "recipient",
+        },
+      }
+    : null;
 }
 
 async function fetchCreatedArtifacts(
@@ -570,6 +829,91 @@ async function fetchPersistedConnectors(
   return connectors;
 }
 
+function isPendingToolOutput(output: unknown): boolean {
+  if (!output || typeof output !== "object" || Array.isArray(output)) return false;
+  const value = output as Record<string, unknown>;
+  return value.pending === true || value.status === "awaiting_confirmation";
+}
+
+function hasTerminalToolOutput(output: unknown): boolean {
+  return output !== undefined && output !== null && !isPendingToolOutput(output);
+}
+
+function resolvedElicitationId(output: unknown): string | null {
+  const value = asRecord(output);
+  return value?.status === "resolved" && typeof value.elicitation_id === "string"
+    ? value.elicitation_id
+    : null;
+}
+
+function autoPersistedOAuthSave(call: ObservedToolCall): boolean {
+  const result = asRecord(call.output);
+  const data = asRecord(result?.data);
+  const signIn = asRecord(data?.sign_in);
+  return (
+    result?.ok === true &&
+    artifactsFromToolResult(call).some((artifact) => artifact.kind === "connector") &&
+    typeof signIn?.state === "string"
+  );
+}
+
+function autoPersistIntentKind(call: ObservedToolCall): string | null {
+  const input = asRecord(call.input);
+  return input?._harness_auto_persist === true && typeof input.commit_intent_kind === "string"
+    ? input.commit_intent_kind
+    : null;
+}
+
+export function reconcileDetailToolCalls(
+  turns: ObservedTurn[],
+  detailCalls: ObservedToolCall[],
+): void {
+  const terminalById = new Map(
+    detailCalls
+      .filter((call) => call.call_id !== "" && hasTerminalToolOutput(call.output))
+      .map((call) => [call.call_id, call]),
+  );
+  for (const turn of turns) {
+    for (const call of turn.tool_calls) {
+      if (!isPendingToolOutput(call.output)) continue;
+      const terminal = terminalById.get(call.call_id);
+      if (!terminal || terminal.tool !== call.tool) continue;
+      call.output = terminal.output;
+    }
+  }
+}
+
+export function reconcileCardActionOAuthSave(
+  turns: ObservedTurn[],
+  detailCallsBeforeAction: ObservedToolCall[],
+  detailCallsAfterAction: ObservedToolCall[],
+  elicitation: PendingElicitation,
+): void {
+  const intent = asRecord(elicitation.input)?.commit_intent;
+  const intentKind = typeof asRecord(intent)?.kind === "string" ? asRecord(intent)?.kind : null;
+  if (intentKind !== "save_connector_draft") return;
+
+  const priorCallIds = new Set(detailCallsBeforeAction.map((call) => call.call_id));
+  const saves = detailCallsAfterAction.filter(
+    (call) =>
+      !priorCallIds.has(call.call_id) &&
+      call.tool === intentKind &&
+      autoPersistIntentKind(call) === intentKind &&
+      autoPersistedOAuthSave(call),
+  );
+  if (saves.length !== 1) return;
+  const saved = saves[0]!;
+
+  for (const turn of turns) {
+    for (const call of turn.tool_calls) {
+      if (call.tool !== intentKind || resolvedElicitationId(call.output) !== elicitation.id)
+        continue;
+      call.output = saved.output;
+      return;
+    }
+  }
+}
+
 export async function runScenario(
   client: EngineClient,
   spec: LiveRunSpec,
@@ -580,6 +924,7 @@ export async function runScenario(
   let committed: string | null = null;
   let tokens: number | undefined;
   let pending: PendingElicitation | null = null;
+  const confirmedCardRejections: ConfirmedCardRejection[] = [];
   const absorb = (outcome: TurnOutcomeJson) => {
     const projected = projectTurn(outcome);
     turns.push(projected.turn);
@@ -614,29 +959,59 @@ export async function runScenario(
     const sendTurn = async (message: string): Promise<string | null> => {
       if (!conversationId) return "conversation id missing";
       const current: PendingElicitation | null = pending;
-      const turnRes = current
-        ? await client.request(
-            `/v1/conversations/${conversationId}/elicitations/${current.id}/respond`,
-            {
-              method: "POST",
-              body: JSON.stringify({
-                output: spec.approve_pending
-                  ? approvalForElicitation(current.tool_name, current.input, message)
-                  : answerForElicitation(current.tool_name, current.input, message),
-              }),
-            },
-          )
+      const submitted = current
+        ? spec.approve_pending
+          ? approvalForElicitation(current.tool_name, current.input, message)
+          : answerForElicitation(current.tool_name, current.input, message)
+        : null;
+      const cardReference =
+        current && submitted
+          ? await captureOpenCardReference(client, conversationId, current.id, submitted)
+          : null;
+      const answer = current
+        ? cardAnswerRequest(conversationId, cardReference?.cardId ?? current.id, submitted)
+        : null;
+      const detailBeforeAction =
+        answer && turns.length < CONNECTOR_TURNS_MAX
+          ? await fetchCreatedArtifacts(client, conversationId)
+          : null;
+      const turnRes = answer
+        ? await client.request(answer.path, { method: "POST", body: answer.body })
         : await client.request(`/v1/conversations/${conversationId}/messages`, {
             method: "POST",
             body: JSON.stringify({ message }),
           });
       if (!turnRes.ok) {
-        return failureText(
-          turnRes,
-          current ? "POST …/elicitations/{id}/respond" : "POST …/messages",
-        );
+        if (answer && cardReference) {
+          const stillOpen = await expectedDestinationRejectionReadback(
+            client,
+            conversationId,
+            cardReference,
+            submitted,
+            turnRes.clone(),
+          );
+          if (stillOpen) {
+            pending = stillOpen.pending;
+            confirmedCardRejections.push(stillOpen.rejection);
+            return null;
+          }
+        }
+        return failureText(turnRes, answer ? "POST …/cards/{id}/act" : "POST …/messages");
       }
-      absorb((await turnRes.json()) as TurnOutcomeJson);
+      const json: unknown = await turnRes.json();
+      absorb(answer ? outcomeOfCardAnswer(json) : (json as TurnOutcomeJson));
+      if (answer && turns.length <= CONNECTOR_TURNS_MAX) {
+        const detail = await fetchCreatedArtifacts(client, conversationId);
+        reconcileDetailToolCalls(turns, detail.tool_calls);
+        if (detailBeforeAction && current) {
+          reconcileCardActionOAuthSave(
+            turns,
+            detailBeforeAction.tool_calls,
+            detail.tool_calls,
+            current,
+          );
+        }
+      }
       return null;
     };
 
@@ -672,6 +1047,9 @@ export async function runScenario(
       status: turns[turns.length - 1]?.status ?? "unknown",
       wall_ms,
       ...(tokens !== undefined ? { tokens } : {}),
+      ...(confirmedCardRejections.length > 0
+        ? { confirmed_card_rejections: confirmedCardRejections }
+        : {}),
     };
   } catch (err) {
     return errorObservation(
@@ -681,6 +1059,43 @@ export async function runScenario(
       await artifactsSoFar(),
       err instanceof Error ? err.message : String(err),
     );
+  }
+}
+
+export async function provisionScenarioConnectors(
+  client: EngineClient,
+  spec: LiveRunSpec,
+  created: CreatedArtifact[],
+): Promise<void> {
+  for (const required of spec.connectors) {
+    const fixture = EVAL_CONNECTORS[required];
+    if (!fixture) throw new Error(`live eval connector fixture is not declared: ${required}`);
+    const res = await client.request("/v1/connectors", {
+      method: "POST",
+      body: JSON.stringify({
+        name: fixture.name,
+        slug: `${fixture.slug}-${spec.slug}`,
+        driver: "http",
+        environment: "dev",
+        auth_type: "none",
+        base_url: fixture.base_url,
+        ...(fixture.template_slug ? { template_slug: fixture.template_slug } : {}),
+        ...(fixture.description ? { description: fixture.description } : {}),
+      }),
+    });
+    if (!res.ok) throw new Error(await failureText(res, `POST fixture connector ${required}`));
+    const body = (await res.json()) as { id?: string; slug?: string };
+    if (typeof body.id !== "string")
+      throw new Error(`fixture connector ${required} returned no id`);
+    created.push({ kind: "connector", id: body.id, ...(body.slug ? { slug: body.slug } : {}) });
+    if (fixture.docs_markdown) {
+      const docs = await client.request(`/v1/connectors/${body.id}/docs/ingest`, {
+        method: "POST",
+        body: JSON.stringify({ source_type: "markdown", content: fixture.docs_markdown }),
+      });
+      if (!docs.ok)
+        throw new Error(await failureText(docs, `POST fixture connector docs ${required}`));
+    }
   }
 }
 
@@ -731,7 +1146,7 @@ export async function deleteArtifacts(
   return { deleted, failures };
 }
 
-function printScore(score: LiveScenarioScore): void {
+function printScore(score: LiveScenarioScore, recipient: string | null): void {
   const targetLine = Object.entries(score.targets)
     .map(([k, v]) => `${k}=${v}`)
     .join("  ");
@@ -743,7 +1158,7 @@ function printScore(score: LiveScenarioScore): void {
       (score.tokens !== undefined ? `  tokens=${score.tokens}` : ""),
   );
   console.log(`  ${targetLine}`);
-  for (const note of score.notes) console.log(`  note: ${note}`);
+  for (const note of score.notes) console.log(`  note: ${redactEvalRecipient(note, recipient)}`);
 }
 
 function printAggregate(agg: TrialAggregate): void {
@@ -826,19 +1241,34 @@ async function main(): Promise<void> {
       `  cleanup: deleted ${result.deleted.length}/${artifacts.length}` +
         (result.failures.length > 0 ? `  FAILED ${result.failures.length}` : ""),
     );
-    for (const failure of result.failures) console.log(`  cleanup failure: ${failure}`);
+    for (const failure of result.failures)
+      console.log(`  cleanup failure: ${redactEvalRecipient(failure, args.recipient)}`);
   };
 
   const runWithRetry = (spec: LiveRunSpec, key: string) =>
     withFaultRetry(
       async () => {
-        const obs = await runScenario(client, spec);
-        observations.push(obs);
-        if (args.cleanup) awaitingCleanup.set(key, collectCreatedArtifacts(obs));
-        return { value: obs, error: obs.error };
+        const fixtures: CreatedArtifact[] = [];
+        try {
+          await provisionScenarioConnectors(client, spec, fixtures);
+          const obs = await runScenario(client, spec);
+          observations.push(obs);
+          if (args.cleanup)
+            awaitingCleanup.set(key, [...collectCreatedArtifacts(obs), ...fixtures]);
+          return { value: obs, error: obs.error };
+        } catch (error) {
+          if (args.cleanup) {
+            const result = await deleteArtifacts(client, fixtures);
+            cleanupTotals.deleted += result.deleted.length;
+            cleanupTotals.failures.push(...result.failures);
+          }
+          throw error;
+        }
       },
       async (_obs, fault, error, attempt) => {
-        console.log(`  provider fault (${fault}), attempt ${attempt}/${MAX_ATTEMPTS}: ${error}`);
+        console.log(
+          `  provider fault (${fault}), attempt ${attempt}/${MAX_ATTEMPTS}: ${redactEvalRecipient(error, args.recipient)}`,
+        );
         if (args.cleanup) await cleanupNow(key);
       },
     );
@@ -874,12 +1304,23 @@ async function main(): Promise<void> {
           console.log("");
           continue;
         }
+        const proofDirectory = process.env.SUBKIT_EVAL_LOCAL_MAIL_PROOF_DIR;
+        const useLocalProof =
+          proofDirectory &&
+          new URL(args.engine_url).hostname === "127.0.0.1" &&
+          args.trials === 1 &&
+          specs.length === 1 &&
+          builtIn.has(spec.slug) &&
+          spec.slug === "droplet-specs-email";
         const score = scoreScenario(spec, outcome.value, {
+          ...(useLocalProof
+            ? { firstMailPreviewPassed: (id: unknown) => localMailProofPassed(proofDirectory, id) }
+            : {}),
           ask_before_writing: args.ask_before_writing,
         });
         scores.push(score);
         trialScores.push(score);
-        printScore(score);
+        printScore(score, args.recipient);
         if (args.cleanup) await cleanupNow(key);
         console.log("");
       }
@@ -906,9 +1347,9 @@ async function main(): Promise<void> {
   });
 
   mkdirSync(dirname(args.out), { recursive: true });
-  writeFileSync(args.out, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+  writeFileSync(args.out, serializeEvalEvidence(report, args.recipient), "utf8");
   const resultsOut = `${args.out.replace(/\.json$/, "")}.results.json`;
-  writeFileSync(resultsOut, `${JSON.stringify(observations, null, 2)}\n`, "utf8");
+  writeFileSync(resultsOut, serializeEvalEvidence(observations, args.recipient), "utf8");
   console.log(`Report: ${args.out}`);
   console.log(`Raw observations: ${resultsOut}`);
   console.log(
@@ -916,7 +1357,9 @@ async function main(): Promise<void> {
       `provider faults: ${provider_faults.length}`,
   );
   for (const f of provider_faults) {
-    console.log(`  provider fault ${f.scenario} [trial ${f.trial}] ${f.fault}: ${f.error}`);
+    console.log(
+      `  provider fault ${f.scenario} [trial ${f.trial}] ${f.fault}: ${redactEvalRecipient(f.error, args.recipient)}`,
+    );
   }
   const proven = provenScenarios(
     scores.filter((s) => builtIn.has(s.scenario) && specs.some((spec) => spec.slug === s.scenario)),

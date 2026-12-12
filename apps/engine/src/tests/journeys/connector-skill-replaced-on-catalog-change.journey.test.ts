@@ -48,6 +48,7 @@ let ctx: JourneyCtx;
 beforeAll(async () => {
   ctx = await createJourneyCtx("connector-skill-replaced");
   __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
     makeClient: () => fakeClient(),
     makeTransport: () => ({}) as never,
   });

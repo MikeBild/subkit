@@ -75,6 +75,7 @@ function main(patch: Partial<ConnectState> = {}): ConnectState {
     local: LOCAL_UNAVAILABLE,
     platform: platformCapabilities("darwin", "arm64"),
     defaultServer: null,
+    liveActive: false,
     report: CLOSED_REPORT,
     ...patch,
   };
@@ -358,6 +359,16 @@ describe("sign-in model: settings", () => {
       events: [],
       effects: [],
     });
+  });
+
+  test("the live view opens from the settings only while a live session runs", () => {
+    expect(decide(ready({ view: "settings" }), { type: "OpenLiveView" }, CONTEXT)).toEqual({
+      events: [],
+      effects: [],
+    });
+    expect(
+      run(ready({ view: "settings", liveActive: true }), { type: "OpenLiveView" }).effects,
+    ).toEqual([{ kind: "openLiveView" }]);
   });
 
   test("the toggle on a view opened from outside returns to the setup flow", () => {

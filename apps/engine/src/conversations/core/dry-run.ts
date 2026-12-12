@@ -187,10 +187,7 @@ export function warningsBannerOf<W extends { code: string }>(
 export interface PreviewDecisionInput {
   dryRunGreen: boolean;
   dryRunRequiresRepair: boolean;
-  judgeBlocked: boolean;
   judgeSkipped: boolean;
-  judgeEscalate: boolean;
-  doneGuidance: string | null;
   askBeforeWriting: boolean;
   saveDeclined: boolean;
   wouldReplacePersisted: boolean;
@@ -200,21 +197,13 @@ export interface PreviewDecisionInput {
 export interface PreviewDecision {
   cleanPreview: boolean;
   greenPendingSave: boolean;
-  judgeExhausted: boolean;
   nextActions: string[];
   nextPrompt: string;
 }
 
-function nextActionsOf(
-  input: PreviewDecisionInput,
-  greenOrPending: boolean,
-  judgeExhausted: boolean,
-): string[] {
+function nextActionsOf(input: PreviewDecisionInput): string[] {
   if (input.saveDeclined && input.dryRunGreen) return [];
-  if (greenOrPending || input.judgeEscalate) return ["save_workflow_draft"];
-  if (judgeExhausted) return ["save_workflow_draft", "edit_workflow_patch"];
-  if (input.judgeBlocked)
-    return ["edit_workflow_patch", "inspect_workflow_draft", "dry_run_workflow"];
+  if (input.dryRunGreen) return ["save_workflow_draft"];
   if (input.dryRunRequiresRepair) {
     return ["diagnose_latest_execution", "edit_workflow_patch", "inspect_workflow_draft"];
   }
@@ -240,10 +229,6 @@ function nextPromptOf(
   }
   if (cleanPreview) return "Committing the workflow";
   if (greenPendingSave) return pendingSavePrompt(input);
-  if (input.judgeBlocked && input.doneGuidance !== null) return input.doneGuidance;
-  if (input.judgeBlocked) {
-    return "Revise the workflow so the preview satisfies the goal (edit_workflow_patch), then re-run dry_run_workflow";
-  }
   if (input.dryRunRequiresRepair) return "Open diagnosis to see why the preview needs repair";
   return `Re-run preview after fixing step \`${input.stoppedForDraft}\``;
 }
@@ -251,37 +236,26 @@ function nextPromptOf(
 export function previewDecision(input: PreviewDecisionInput): PreviewDecision {
   const autoCommitAllowed = !input.askBeforeWriting && !input.saveDeclined;
   const autoUnjudgedCommit = autoCommitAllowed && !input.wouldReplacePersisted;
-  const greenUnblocked = input.dryRunGreen && !input.judgeBlocked;
   const cleanPreview =
-    greenUnblocked && autoCommitAllowed && (!input.judgeSkipped || autoUnjudgedCommit);
-  const greenPendingSave = greenUnblocked && !cleanPreview;
-  const judgeExhausted = input.judgeBlocked && input.doneGuidance !== null;
+    input.dryRunGreen && autoCommitAllowed && (!input.judgeSkipped || autoUnjudgedCommit);
+  const greenPendingSave = input.dryRunGreen && !cleanPreview;
   return {
     cleanPreview,
     greenPendingSave,
-    judgeExhausted,
-    nextActions: nextActionsOf(input, greenUnblocked, judgeExhausted),
+    nextActions: nextActionsOf(input),
     nextPrompt: nextPromptOf(input, cleanPreview, greenPendingSave),
   };
 }
 
 export function previewErrorCode(input: {
-  judgeEscalate: boolean;
-  judgeBlocked: boolean;
   runStatus: string;
   steps: readonly DryRunStepSummary[];
 }): string {
-  if (input.judgeEscalate) return "preview_judge_exhausted";
-  if (input.judgeBlocked) return "preview_judge_failed";
   if (input.runStatus === "succeeded") return "preview_needs_repair";
   const failed = input.steps.find((s) => s.status !== "succeeded");
   const code = fieldOf(failed?.error, "code");
   return code ? `draft_step_failed:${String(code)}` : "draft_step_failed";
 }
-
-export type JudgeVerdict =
-  | { verdict: "passes" | "partial" | "failed"; reason: string; missing: string[] }
-  | { verdict: "skipped" };
 
 export interface PreviewSummaryInput {
   runStatus: string;
@@ -290,14 +264,7 @@ export interface PreviewSummaryInput {
   stoppedMessage: string | null;
   lastStepSummary: string | undefined;
   runErrorMessage: string | undefined;
-  judgeOutcome: JudgeVerdict | null;
-  judgeBlocked: boolean;
-  doneAttempts: number | null;
   repairCount: number;
-}
-
-function missingSuffix(missing: readonly string[]): string {
-  return missing.length > 0 ? ` Missing: ${missing.join("; ")}.` : "";
 }
 
 export function previewSummaryOf(input: PreviewSummaryInput): string {
@@ -307,14 +274,6 @@ export function previewSummaryOf(input: PreviewSummaryInput): string {
     return `Run stopped at step \`${input.stoppedForDraft}\`: ${reason}`;
   }
   const ran = `Ran ${input.stepsRan} step${plural(input.stepsRan)}`;
-  const judged = input.judgeOutcome;
-  if (input.judgeBlocked && judged !== null && judged.verdict !== "skipped") {
-    const verdict = `(judge verdict: ${judged.verdict}): ${judged.reason}${missingSuffix(judged.missing)}`;
-    if (input.doneAttempts !== null) {
-      return `${ran} without errors, but after ${input.doneAttempts} attempts the preview still does not satisfy the user's goal ${verdict} It was NOT committed. STOP re-running dry_run_workflow — tell the user what is missing and ask how to proceed, or commit as-is via save_workflow_draft.`;
-    }
-    return `${ran} without errors, but the preview does not satisfy the user's goal ${verdict} Fix via edit_workflow_patch and re-run dry_run_workflow — or, after the user explicitly confirms, commit anyway via save_workflow_draft.`;
-  }
   return `${ran}, but the preview needs repair — ${input.repairCount} blocking warning${plural(input.repairCount)}. Fix the flagged step before committing.`;
 }
 

@@ -6,7 +6,7 @@ import {
 
 function producerOutput(): Record<string, unknown> {
   return {
-    kind: "external_write",
+    kind: "authorization",
     question: "Have you completed the authorization in your browser?",
     summary:
       "Authorize Acme in your browser:\nhttps://issuer.example.com/authorize?x=1\n\n" +
@@ -22,7 +22,7 @@ describe("OAuthApprovalInputSchema — accepts the producer output", () => {
     const r = OAuthApprovalInputSchema.safeParse(producerOutput());
     expect(r.success).toBe(true);
     if (r.success) {
-      expect(r.data.kind).toBe("external_write");
+      expect(r.data.kind).toBe("authorization");
       expect(r.data[OAUTH_AUTHORIZATION_URL_FIELD]).toBe(
         "https://issuer.example.com/authorize?x=1",
       );
@@ -76,7 +76,7 @@ describe("OAuthApprovalInputSchema — rejects a non-OAuth ask_user_confirm shap
 
   test("an external_write confirm with no authorization_url is still rejected", () => {
     const r = OAuthApprovalInputSchema.safeParse({
-      kind: "external_write",
+      kind: "authorization",
       question: "Proceed with the external write?",
       summary: "This will mutate an outside system.",
       redirect_uri: "https://engine.example.com/v1/oauth/callback",

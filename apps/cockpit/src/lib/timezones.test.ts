@@ -1,5 +1,20 @@
 import { expect, test } from "bun:test";
-import { matchingTimeZones, timeZoneLabel, timeZones } from "./timezones";
+import { displayTimeZone, matchingTimeZones, timeZoneLabel, timeZones } from "./timezones";
+
+test("the personal zone wins, then the workspace zone, then the browser zone", () => {
+  expect(displayTimeZone(["America/New_York", "Europe/Berlin"], "Asia/Tokyo")).toBe(
+    "America/New_York",
+  );
+  expect(displayTimeZone([null, "Europe/Berlin"], "Asia/Tokyo")).toBe("Europe/Berlin");
+  expect(displayTimeZone([undefined, null], "Asia/Tokyo")).toBe("Asia/Tokyo");
+});
+
+test("an unknown zone is skipped, and UTC is the last resort", () => {
+  expect(displayTimeZone(["Mars/Olympus_Mons", "Europe/Berlin"], "Asia/Tokyo")).toBe(
+    "Europe/Berlin",
+  );
+  expect(displayTimeZone(["", "Mars/Olympus_Mons"], "Atlantis/Nowhere")).toBe("UTC");
+});
 
 test("the list holds every zone once, the current one and UTC included", () => {
   const zones = timeZones("Europe/Berlin");

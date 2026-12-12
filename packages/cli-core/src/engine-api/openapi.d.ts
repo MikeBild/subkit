@@ -860,6 +860,7 @@ export interface paths {
                     status?: string | string[];
                     request_source?: string | string[];
                     execution_mode?: "dev" | "prod";
+                    /** @description Up to two of workflow_id, status, outcome, request_source. outcome is the status, except that a succeeded run whose writes were held reads `held`. */
                     group_by?: string | string[];
                     /** @description zero (default): every bucket of the window is listed, empty ones with zeros. none: only buckets with data. */
                     fill?: "zero" | "none";
@@ -2365,13 +2366,13 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Unusable endpoint */
+                /** @description The model did not answer the check. The code names why, details.reason carries the provider's reason and details.suggested_model a smaller model of the same connection that answered. */
                 422: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Error"];
+                        "application/json": components["schemas"]["AiConnectionCheckFailed"] | components["schemas"]["Error"];
                     };
                 };
             };
@@ -2452,7 +2453,7 @@ export interface paths {
         get?: never;
         /**
          * Choose the model that answers and its fallback
-         * @description Saves the chat model and its fallback for this workspace. Authoring, background, judging and summaries follow it unless a role has its own assignment.
+         * @description Saves the chat model and its fallback for this workspace. Authoring, background, judging and summaries follow it unless a role has its own assignment. A newly chosen primary model first gets the same short test request as a new connection: when it fails within 20 seconds nothing is saved and the 422 names why, with a smaller model of the same connection that answered when there is one. After 20 seconds the choice is saved and the check finishes in the background; read its result from GET /v1/settings/ai/selection/check.
          */
         put: {
             parameters: {
@@ -2467,13 +2468,13 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Updated AI setup */
+                /** @description Updated AI setup with the result of the model check */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AiSetup"];
+                        "application/json": components["schemas"]["AiSelectionResult"];
                     };
                 };
                 /** @description Invalid input */
@@ -2521,8 +2522,74 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description The model did not answer the check. The code names why, details.reason carries the provider's reason and details.suggested_model a smaller model of the same connection that answered. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiConnectionCheckFailed"] | components["schemas"]["Error"];
+                    };
+                };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/ai/selection/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the result of the check for the chosen chat model
+         * @description The latest check of the chosen chat model: pending while it still runs in the background, then passed or failed with the reason and a suggested smaller model.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Check of the chosen chat model */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiSelectionCheck"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2653,7 +2720,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The hosted trial role takes one target */
+                /** @description The hosted trial role takes one target, or a model lacks the role's capability */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -5228,7 +5295,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description invalid_timezone — not an IANA time zone; llm_key_rejected — the provider refused the key; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine. Nothing is created. */
+                /** @description invalid_timezone — not an IANA time zone; llm_key_rejected — the provider refused the key; llm_provider_quota_exhausted — the provider accepted the key but there is no credit or quota left; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine. Nothing is created. */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -6081,7 +6148,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description llm_key_required — a different provider needs its own key; llm_key_rejected — the provider refused the key; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine. Nothing is saved and the stored key stays active. */
+                /** @description llm_key_required — a different provider needs its own key; llm_key_rejected — the provider refused the key; llm_provider_quota_exhausted — the provider accepted the key but there is no credit or quota left; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine. Nothing is saved and the stored key stays active. */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -9130,7 +9197,7 @@ export interface paths {
         };
         /**
          * List the steps on one of the person's devices that wait for their confirmation
-         * @description Only the device's person sees them. Answer one through the tool-call respond route of its conversation.
+         * @description Only the device's person sees them. Answer one on its card: find the card whose tool_call_id is the confirmation_id in GET /v1/conversations/{conversation_id}/cards, then POST /v1/conversations/{conversation_id}/cards/{card_id}/act with action answer and output {confirmed}.
          */
         get: {
             parameters: {
@@ -11368,7 +11435,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Activate a reviewed saved draft from a human browser without authorizing runs; a run starts only when start_run is set */
+        /** Activate a reviewed saved draft from a human browser without authorizing runs; start_run with conversation_id starts the run that chat prepared, in the chosen execution_environment (dev or prod) */
         post: {
             parameters: {
                 query?: never;
@@ -11395,7 +11462,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Activated without execution authority; no run starts unless start_run is set */
+                /** @description Activated without execution authority; live_test reports the run start_run requested, in the chosen execution_environment, or not_requested */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -11411,6 +11478,8 @@ export interface paths {
                             live_test: {
                                 /** @enum {string} */
                                 state: "not_requested" | "blocked" | "queued" | "running" | "succeeded" | "failed";
+                                /** @enum {string} */
+                                reason?: "queue_unavailable" | "conversation_forbidden" | "execution_suppressed" | "version_not_current" | "run_rejected" | "enqueue_failed" | "run_failed";
                                 /** Format: uuid */
                                 execution_id?: string;
                             };
@@ -11550,7 +11619,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Grant a reviewed finite boundary from an authenticated human browser; no run starts unless start_run is set */
+        /** Grant a reviewed finite boundary from an authenticated human browser; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod) */
         post: {
             parameters: {
                 query?: never;
@@ -11584,7 +11653,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; a run starts only when start_run is set */
+                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod) */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -11752,7 +11821,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; a run starts only when start_run is set */
+                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -11838,7 +11907,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; a run starts only when start_run is set */
+                /** @description Exact local authority; explicit activation promotes the reviewed draft atomically; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -13196,6 +13265,12 @@ export interface paths {
                 query?: {
                     limit?: number;
                     offset?: number | null;
+                    /** @description Opaque `next_cursor` of the previous page, passed back verbatim with the same q, filters, sort and order. When set, offset is ignored. */
+                    cursor?: string;
+                    /** @description Coarse state derived from operating_status and the effective trigger. `needs`: failing, waiting_approval, waiting_connector, repair_required or unapproved. `on`: active with an active schedule or webhook. `off`: stopped, disabled, unknown, or active but only started on demand (request trigger) or with a paused, held or unbound trigger. */
+                    state?: "needs" | "on" | "off";
+                    /** @description Pass `true` to add `facets` with counts per state and per category (and per source where offered). Each facet counts over the q-filtered set and ignores its own filter. */
+                    facets?: "true" | "false";
                     status?: "draft" | "active" | "archived";
                     operating_status?: "active" | "waiting_approval" | "waiting_connector" | "failing" | "stopped" | "repair_required" | "unapproved" | "disabled" | "unknown";
                     name_contains?: string;
@@ -14065,7 +14140,7 @@ export interface paths {
         put?: never;
         /**
          * Rerun an execution with lineage to the original
-         * @description Runs the SAME workflow version as the original execution with the original input (overridable). The new execution's parent_execution_id points at the original, so the chain is queryable via GET /v1/executions?parent_execution_id=.
+         * @description Runs the SAME workflow version as the original execution with the original input (overridable). The new execution's parent_execution_id points at the original, so the chain is queryable via GET /v1/executions?parent_execution_id=. A rerun of a workflow that writes is held, except `hold_writes:false` on a succeeded run whose writes were all held: that sends them once under the version's approval (a repeat replays the same run) or is refused when no approval covers it.
          */
         post: {
             parameters: {
@@ -14229,6 +14304,57 @@ export interface paths {
                     };
                 };
                 /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/executions/{id}/outputs/{file_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a file a run produced as output
+         * @description Streams a file that a step of this run stored as output, with its content type and a Content-Disposition filename. Needs the same access as reading the run; sensitive runs do not serve output files.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    file_id: components["schemas"]["FileId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file bytes */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/octet-stream": string;
+                    };
+                };
+                /** @description Run or output file not found */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -19542,11 +19668,18 @@ export interface paths {
                     source_conversation_id?: string;
                     /** @description Only objects in this catalog block (see `GET /v1/categories`). */
                     category?: components["schemas"]["CatalogCategoryFilter"];
+                    /** @description Matches name, goal or description. */
                     q?: string;
+                    /** @description Coarse state, in this precedence. `paused`: the task is paused. `needs`: the latest run failed, waits for an answer or approval, or has a result to confirm, or the next start is held for a missing or expired permission grant or missing AI access. `on`: every other active task. */
+                    state?: "needs" | "on" | "paused";
                     sort?: "name" | "updated_at" | "created_at";
                     order?: "asc" | "desc";
                     limit?: number;
                     offset?: number | null;
+                    /** @description Opaque `next_cursor` of the previous page, passed back verbatim with the same q, filters, sort and order. When set, offset is ignored. */
+                    cursor?: string;
+                    /** @description Pass `true` to add `facets` with counts per state and per category (and per source where offered). Each facet counts over the q-filtered set and ignores its own filter. */
+                    facets?: "true" | "false";
                 };
                 header?: never;
                 path?: never;
@@ -19561,7 +19694,21 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["TaskListResponse"] & {
+                            /** @description Cursor for the next page; null on the last page. */
+                            next_cursor: string | null;
                             total: number;
+                            /** @description Present only with facets=true. */
+                            facets?: {
+                                state: {
+                                    all: number;
+                                    needs: number;
+                                    on: number;
+                                    paused: number;
+                                };
+                                category: {
+                                    [key: string]: number;
+                                };
+                            };
                         };
                     };
                 };
@@ -20740,9 +20887,19 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    /** @description Matches title, text, note or source address. */
+                    q?: string;
                     /** @description The catalog block this object belongs to. One vocabulary is shared by workflows, connectors, knowledge sources, skills, files and tasks of a tenant; `GET /v1/categories` lists it. */
                     category?: components["schemas"]["CatalogCategory"];
                     state?: "collected" | "reviewing" | "admitted" | "discarded";
+                    /** @description Host of the clip's source address, lowercased and without a leading `www.` (e.g. `heise.de`). Items without a source address have no source. */
+                    source?: string;
+                    /** @description Page size. Without limit and cursor every matching item is returned. */
+                    limit?: number;
+                    /** @description Opaque `next_cursor` of the previous page, passed back verbatim with the same q, filters, sort and order. When set, offset is ignored. */
+                    cursor?: string;
+                    /** @description Pass `true` to add `facets` with counts per state and per category (and per source where offered). Each facet counts over the q-filtered set and ignores its own filter. */
+                    facets?: "true" | "false";
                     /** @description capture: collected from a source address; note: written without an address; session: prepared by an AI agent from a work session. */
                     origin?: "capture" | "note" | "session";
                 };
@@ -20761,6 +20918,25 @@ export interface paths {
                         "application/json": {
                             items: components["schemas"]["IntakeItem"][];
                             total: number;
+                            /** @description Cursor for the next page; null on the last page. */
+                            next_cursor: string | null;
+                            /** @description Present only with facets=true. */
+                            facets?: {
+                                state: {
+                                    all: number;
+                                    collected: number;
+                                    reviewing: number;
+                                    admitted: number;
+                                    discarded: number;
+                                };
+                                category: {
+                                    [key: string]: number;
+                                };
+                                /** @description Items per source host, e.g. `heise.de`. */
+                                source: {
+                                    [key: string]: number;
+                                };
+                            };
                         };
                     };
                 };
@@ -23767,6 +23943,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description conversation_model_not_configured — the model is not one of the workspace's chat models */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -23898,6 +24083,15 @@ export interface paths {
                 };
                 /** @description Not found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description conversation_model_not_configured — the model is not one of the workspace's chat models */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -24392,6 +24586,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/conversations/{id}/setup-sample/final-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save a setup sample and open its final-run card */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Saved draft with final-run card */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            elicitation_id: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/conversations/{id}/elicitations/{elicitation_id}/respond": {
         parameters: {
             query?: never;
@@ -24517,6 +24752,183 @@ export interface paths {
                 };
                 /** @description Answer failed validation against the originating ask_user_* input — the elicitation stays pending; fix the flagged fields (details.field_errors) and re-submit */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/support/requests/{intake_item_id}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer a support request sent from a chat and move its status forward */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    intake_item_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SupportReplyBody"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportReplyResponse"];
+                    };
+                };
+                /** @description No support request from a chat has this intake item */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/conversations/{id}/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the cards of a conversation with their server state */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChatCardList"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/conversations/{id}/cards/{card_id}/act": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Act on an open card; repeating the same action replays the result */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    card_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ActChatCardBody"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActChatCardResponse"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The card is no longer open (card_already_answered, card_superseded, card_expired, card_cancelled), another click on it is still running (card_busy), or a response is already running for this conversation. details.card carries the current card. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The card does not offer this action (card_action_unsupported) or the answer failed validation (elicitation_validation_failed); the card stays open */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The support request could not reach the central support through the installed subkit-support workflows (support_relay_failed, support_relay_refused); the card stays open */
+                502: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -25268,7 +25680,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Stale or unavailable review */
+                /** @description Stale review (workflow_review_stale): prepare it again */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -25277,7 +25689,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Review expired */
+                /** @description Review expired, or the save confirmation was superseded (review_elicitation_unavailable) */
                 410: {
                     headers: {
                         [name: string]: unknown;
@@ -25286,7 +25698,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Review blocked */
+                /** @description Review blocked; the message names the reason */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -25383,6 +25795,13 @@ export interface paths {
                     "application/json": {
                         expected_snapshot_digest: string;
                         save_only?: boolean;
+                        /** @description Start one run with the dry-run input right after the approval. */
+                        start_run?: boolean;
+                        /**
+                         * @description How the person confirmed: a click on the card or a typed short reply.
+                         * @enum {string}
+                         */
+                        approval_source?: "click" | "typed";
                     };
                 };
             };
@@ -25414,7 +25833,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Stale review */
+                /** @description Stale review (workflow_review_stale): prepare it again */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -25432,8 +25851,56 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Review blocked */
+                /** @description Review blocked; the message names the reason */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/final-run-links/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["FinalRunLinkResolve"];
+                };
+            };
+            responses: {
+                /** @description The final-run card this link opens, or why it does not */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FinalRunLink"];
+                    };
+                };
+                /** @description Human session required */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -29646,7 +30113,7 @@ export interface paths {
         };
         /**
          * Allow or stop reversible SubKit changes from AI clients without an approval link
-         * @description Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Always ask first” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.
+         * @description Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Ask before writing” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.
          */
         put: {
             parameters: {
@@ -31662,8 +32129,12 @@ export interface paths {
                     ts_from?: string;
                     /** @description Exclusive UTC upper bound. Events at this instant are excluded. */
                     ts_to?: string;
+                    /** @description Case-insensitive text match on the action, the resource, the reason and the recorded metadata, such as a workflow or task name. */
+                    q?: string;
                     limit?: number;
                     cursor?: string;
+                    /** @description Pass `true` to add `facets.kind`: entries per kind over the whole filtered set. Ignored with a cursor. */
+                    facets?: "true" | "false";
                 };
                 header?: never;
                 path?: never;
@@ -33320,6 +33791,52 @@ export interface components {
             /** @description Whether the caller may raise the limit or continue this month. */
             can_change: boolean;
         };
+        AiSelectionResult: components["schemas"]["AiSetup"] & {
+            check: components["schemas"]["AiSelectionCheck"];
+        };
+        AiSelectionCheck: {
+            /**
+             * @description none — no check for the current model; pending — the check is still running after 20 seconds; passed; failed
+             * @enum {string}
+             */
+            status: "none" | "pending" | "passed" | "failed";
+            /** Format: uuid */
+            connection_id: string | null;
+            model: string | null;
+            /**
+             * @description Why the model did not answer: key_rejected, quota_exhausted (no credit or quota left), model_not_found, timeout or model_refused for every other refusal.
+             * @enum {string}
+             */
+            code?: "ai_connection_key_rejected" | "ai_connection_quota_exhausted" | "ai_connection_model_not_found" | "ai_connection_timeout" | "ai_connection_model_refused";
+            /** @description The provider's own reason, redacted and at most 300 characters. */
+            reason?: string;
+            /** @description A smaller model of the same connection that answered the same check. */
+            suggested_model?: string;
+            /**
+             * Format: uri
+             * @description Terms of the suggested model when they differ, for example for a free variant.
+             */
+            suggested_model_terms_url?: string;
+            checked_at: string | null;
+        };
+        AiConnectionCheckFailed: components["schemas"]["Error"] & {
+            /**
+             * @description Why the model did not answer: key_rejected, quota_exhausted (no credit or quota left), model_not_found, timeout or model_refused for every other refusal.
+             * @enum {string}
+             */
+            code?: "ai_connection_key_rejected" | "ai_connection_quota_exhausted" | "ai_connection_model_not_found" | "ai_connection_timeout" | "ai_connection_model_refused";
+            details: {
+                /** @description The provider's own reason, redacted and at most 300 characters. */
+                reason: string;
+                /** @description A smaller model of the same connection that answered the same check. */
+                suggested_model?: string;
+                /**
+                 * Format: uri
+                 * @description Terms of the suggested model when they differ, for example for a free variant.
+                 */
+                suggested_model_terms_url?: string;
+            };
+        };
         AiSelectionBody: {
             primary: {
                 /** Format: uuid */
@@ -33332,6 +33849,14 @@ export interface components {
                 connection_id: string;
                 model: string;
             } | null;
+            /**
+             * @description run — send a short test request to a newly chosen primary model before saving; skip — save without it (Continue anyway).
+             * @default run
+             * @enum {string}
+             */
+            check?: "run" | "skip";
+            /** @description The model that failed the check when primary is the suggested model taken instead. Recorded in the audit log. */
+            switched_from?: string;
         };
         AiRoleRoutes: {
             items: {
@@ -33392,6 +33917,8 @@ export interface components {
             verify_model?: string;
             /** @description Discover and verify an unambiguous model before saving the connection. */
             discover_model?: boolean;
+            /** @description The model that failed the check when verify_model is the suggested model taken instead. Recorded in the audit log. */
+            switched_from?: string;
             /** Format: uri */
             base_url?: string;
             /** @description The provider preset the connection was set up from, such as litellm or bifrost. Lets SubKit recognize a gateway on any address. */
@@ -33944,7 +34471,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             display_name: string;
-            timezone: string;
+            /** @description IANA time zone of the workspace; null until someone chooses one */
+            timezone: string | null;
             /**
              * @description Language for texts that no person's language decides, such as device connector names and scheduled task runs; a person's own app language still wins
              * @enum {string}
@@ -33956,7 +34484,7 @@ export interface components {
         UpdateWorkspaceBody: {
             /** @description Name of the workspace */
             display_name?: string;
-            /** @description IANA time zone, e.g. Europe/Berlin */
+            /** @description IANA time zone, e.g. Europe/Berlin. Until it is set, the Cockpit shows times in the person's own or the browser's time zone */
             timezone?: string;
             /**
              * @description Language for texts that no person's language decides, such as device connector names and scheduled task runs; a person's own app language still wins
@@ -33978,6 +34506,17 @@ export interface components {
              * @enum {string}
              */
             test_responses?: "enabled" | "blocked";
+            /** @description The chat route's models in order. A conversation can pick one of them; the others stay fallbacks. */
+            chat_models?: {
+                /** @description Model id, the value a conversation stores as its model */
+                model: string;
+                /** @description Display name, for example GPT-6.2 Astra */
+                name: string;
+                /** @description Kind of the AI connection that serves the model */
+                provider: string;
+                /** @description Last capability check for this model; null when it was never checked */
+                checked: boolean | null;
+            }[];
         };
         WorkspaceAiAccessBody: {
             /**
@@ -34413,8 +34952,8 @@ export interface components {
                 id: string;
                 slug: string;
                 display_name: string;
-                /** @description IANA time zone of the workspace */
-                timezone: string;
+                /** @description IANA time zone of the workspace; null until someone chooses one */
+                timezone: string | null;
                 /**
                  * @description Language for texts that no person's language decides, such as device connector names and scheduled task runs; a person's own app language still wins
                  * @enum {string}
@@ -34796,6 +35335,7 @@ export interface components {
                 /** @description TTL in minutes for portal tokens minted by /session. */
                 portalTokenTtlMin: number;
             };
+            ai_access: (components["schemas"]["AiAccess"] & unknown) | null;
             /** @description Server-side ISO timestamp; lets the CLI sync clocks. */
             server_time: string;
         };
@@ -34855,6 +35395,8 @@ export interface components {
             live_test?: {
                 /** @enum {string} */
                 state: "not_requested" | "blocked" | "queued" | "running" | "succeeded" | "failed";
+                /** @enum {string} */
+                reason?: "queue_unavailable" | "conversation_forbidden" | "execution_suppressed" | "version_not_current" | "run_rejected" | "enqueue_failed" | "run_failed";
                 /** Format: uuid */
                 execution_id?: string;
             };
@@ -35207,7 +35749,7 @@ export interface components {
                 /** @enum {string|null} */
                 environment: "dev" | "prod" | null;
                 /** @enum {string} */
-                reason: "only_possible" | "schedule" | "inbound_hook" | "existing_approval" | "started_manually" | "none_possible";
+                reason: "only_possible" | "schedule" | "inbound_hook" | "existing_approval" | "previous_approval" | "started_manually" | "none_possible";
             };
             schedules: {
                 cron: string;
@@ -38799,6 +39341,45 @@ export interface components {
             } & {
                 [key: string]: unknown;
             };
+            /** @description The newest approval per environment, preferring one that admits a new run now. A ready prod approval runs the active version with its writes and asks nothing more. */
+            authority_environments: {
+                dev: {
+                    /** @enum {string} */
+                    state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
+                    ready_for_new_run: boolean;
+                    /** @description The approval to revoke; null when the summary carries no record. */
+                    authority_id: string | null;
+                    /** @description Since when the approval applies. */
+                    valid_from: string | null;
+                    /** @description The workflow version this approval covers. */
+                    workflow_version_id: string | null;
+                    /** @description The version number this approval covers. */
+                    version: number | null;
+                    /** @description End of the approval; null when it applies until revoked. */
+                    valid_until: string | null;
+                    /** @description Run limit; null when there is none. */
+                    max_runs: number | null;
+                    remaining_runs: number | null;
+                } | null;
+                prod: {
+                    /** @enum {string} */
+                    state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
+                    ready_for_new_run: boolean;
+                    /** @description The approval to revoke; null when the summary carries no record. */
+                    authority_id: string | null;
+                    /** @description Since when the approval applies. */
+                    valid_from: string | null;
+                    /** @description The workflow version this approval covers. */
+                    workflow_version_id: string | null;
+                    /** @description The version number this approval covers. */
+                    version: number | null;
+                    /** @description End of the approval; null when it applies until revoked. */
+                    valid_until: string | null;
+                    /** @description Run limit; null when there is none. */
+                    max_runs: number | null;
+                    remaining_runs: number | null;
+                } | null;
+            };
         };
         /** @enum {string} */
         CatalogMetadataSource: "human" | "llm";
@@ -38891,19 +39472,60 @@ export interface components {
                 category: string;
                 count: number;
             }[];
+            /** @description Cursor for the next page; null on the last page. */
+            next_cursor: string | null;
+            /** @description Present only with facets=true. */
+            facets?: {
+                state: {
+                    all: number;
+                    needs: number;
+                    on: number;
+                    off: number;
+                };
+                category: {
+                    [key: string]: number;
+                };
+            };
         };
         WorkflowListItem: components["schemas"]["Workflow"] & {
             connectors: string[];
+            /** @description The newest approval per environment, preferring one that admits a new run now. A ready prod approval runs the active version with its writes and asks nothing more. */
             authority_environments: {
                 dev: {
                     /** @enum {string} */
                     state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
                     ready_for_new_run: boolean;
+                    /** @description The approval to revoke; null when the summary carries no record. */
+                    authority_id: string | null;
+                    /** @description Since when the approval applies. */
+                    valid_from: string | null;
+                    /** @description The workflow version this approval covers. */
+                    workflow_version_id: string | null;
+                    /** @description The version number this approval covers. */
+                    version: number | null;
+                    /** @description End of the approval; null when it applies until revoked. */
+                    valid_until: string | null;
+                    /** @description Run limit; null when there is none. */
+                    max_runs: number | null;
+                    remaining_runs: number | null;
                 } | null;
                 prod: {
                     /** @enum {string} */
                     state: "approved" | "not_yet_valid" | "expired" | "revoked" | "superseded" | "exhausted" | "invalidated" | "unavailable";
                     ready_for_new_run: boolean;
+                    /** @description The approval to revoke; null when the summary carries no record. */
+                    authority_id: string | null;
+                    /** @description Since when the approval applies. */
+                    valid_from: string | null;
+                    /** @description The workflow version this approval covers. */
+                    workflow_version_id: string | null;
+                    /** @description The version number this approval covers. */
+                    version: number | null;
+                    /** @description End of the approval; null when it applies until revoked. */
+                    valid_until: string | null;
+                    /** @description Run limit; null when there is none. */
+                    max_runs: number | null;
+                    remaining_runs: number | null;
                 } | null;
             };
         };
@@ -39720,6 +40342,32 @@ export interface components {
             result_sha256: string | null;
             result_preview: string | null;
             output_preview?: unknown;
+            /** @description The step output as a typed result: mime, inline data, parsed sheets or a file reference. Null when the step has no output. */
+            result?: {
+                /** @description Content type when known. */
+                mime?: string;
+                name?: string;
+                /** @description Inline JSON value, or text for text formats. */
+                data?: unknown;
+                /** @description XLS and XLSX output parsed into at most 32 sheets of at most 200 rows. */
+                sheets?: {
+                    name: string;
+                    rows: {
+                        [key: string]: unknown;
+                    }[];
+                    truncated?: boolean;
+                }[];
+                /** @description Reference for binary output instead of inline data. */
+                file?: {
+                    /** @description Same-origin download path of the output file. */
+                    url: string;
+                    name: string;
+                    mime?: string;
+                    size?: number;
+                };
+                /** @description True when sheets beyond 32 were dropped. */
+                truncated?: boolean;
+            } | null;
             error?: unknown;
             request_meta?: unknown;
             credential_snapshots: {
@@ -40068,6 +40716,8 @@ export interface components {
                 capabilities: components["schemas"]["ConnectorTemplateCapabilitiesOutput"];
                 /** @default [] */
                 example_paths: string[];
+                /** @default [] */
+                documented_endpoints: components["schemas"]["ConnectorTemplateDocumentedEndpointOutput"][];
                 operator_quirks?: components["schemas"]["OperatorQuirks"];
                 /** @default [] */
                 recipes: components["schemas"]["ConnectorTemplateRecipeOutput"][];
@@ -40285,6 +40935,46 @@ export interface components {
             burst_size: number;
             recommended_backoff_ms: number;
         } | null;
+        ConnectorTemplateDocumentedEndpoint: {
+            /** @enum {string} */
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+            path: string;
+            summary: string;
+            /** @default [] */
+            params?: {
+                name: string;
+                /** @enum {string} */
+                in: "path" | "query" | "header" | "cookie" | "body";
+                /** @default false */
+                required?: boolean;
+                /** @default null */
+                type?: string | null;
+            }[];
+            /** @default {} */
+            example_query?: {
+                [key: string]: string;
+            };
+        };
+        ConnectorTemplateDocumentedEndpointOutput: {
+            /** @enum {string} */
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+            path: string;
+            summary: string;
+            /** @default [] */
+            params: {
+                name: string;
+                /** @enum {string} */
+                in: "path" | "query" | "header" | "cookie" | "body";
+                /** @default false */
+                required: boolean;
+                /** @default null */
+                type: string | null;
+            }[];
+            /** @default {} */
+            example_query: {
+                [key: string]: string;
+            };
+        };
         /** @default {} */
         OperatorQuirks: {
             auth?: string;
@@ -40467,6 +41157,8 @@ export interface components {
             capabilities: components["schemas"]["ConnectorTemplateCapabilitiesOutput"];
             /** @default [] */
             example_paths: string[];
+            /** @default [] */
+            documented_endpoints: components["schemas"]["ConnectorTemplateDocumentedEndpointOutput"][];
             operator_quirks?: components["schemas"]["OperatorQuirks"];
             /** @default [] */
             recipes: components["schemas"]["ConnectorTemplateRecipeOutput"][];
@@ -40535,6 +41227,8 @@ export interface components {
             capabilities: components["schemas"]["ConnectorTemplateCapabilities"];
             /** @default [] */
             example_paths?: string[];
+            /** @default [] */
+            documented_endpoints?: components["schemas"]["ConnectorTemplateDocumentedEndpoint"][];
             operator_quirks?: components["schemas"]["OperatorQuirks"];
             /** @default [] */
             recipes?: components["schemas"]["ConnectorTemplateRecipe"][];
@@ -41101,7 +41795,7 @@ export interface components {
             text_corpus?: string | null;
         };
         /** @enum {string} */
-        DiscoveryStrategyName: "openapi-direct" | "graphql-introspect" | "postgres-introspect" | "swagger-ui-scrape" | "llms-txt" | "html-scrape" | "playwright-crawl";
+        DiscoveryStrategyName: "openapi-direct" | "graphql-introspect" | "postgres-introspect" | "swagger-ui-scrape" | "llms-txt" | "html-scrape" | "playwright-crawl" | "template-documented";
         DiscoveredAuthScheme: {
             name: string;
             /** @enum {string} */
@@ -41144,6 +41838,7 @@ export interface components {
             in: "path" | "query" | "header" | "cookie" | "body";
             required: boolean;
             type: string | null;
+            enum?: string[];
         };
         DiscoveredEndpointPaginationHint: {
             /** @enum {string|null} */
@@ -41234,7 +41929,7 @@ export interface components {
         };
         VaultPaymentDecision: {
             payment: components["schemas"]["VaultPayment"];
-            /** @description The paused chat step this payment belongs to. Answer it right away with POST /v1/conversations/{conversation_id}/tool-calls/{tool_call_id}/respond and output {confirmed: true} after an approval or {confirmed: false} after a rejection; the device ticket lives 60 seconds. Null for a workflow run, which continues by itself. */
+            /** @description The paused chat step this payment belongs to. Answer it right away on its card: find the card whose tool_call_id matches in GET /v1/conversations/{conversation_id}/cards, then POST /v1/conversations/{conversation_id}/cards/{card_id}/act with action answer and output {confirmed: true} after an approval or {confirmed: false} after a rejection; the device ticket lives 60 seconds. Null for a workflow run, which continues by itself. */
             resume: {
                 conversation_id: string;
                 tool_call_id: string;
@@ -42264,6 +42959,18 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
             pending_question: string | null;
+            steps: components["schemas"]["TaskRunStep"][];
+        };
+        TaskRunStep: {
+            tool: string;
+            workflow_slug: string | null;
+            input: {
+                [key: string]: unknown;
+            } | null;
+            input_truncated: boolean;
+            outcome: string | null;
+            /** Format: date-time */
+            at: string;
         };
         TaskAuthorityPreview: {
             /** Format: uuid */
@@ -42484,6 +43191,11 @@ export interface components {
             /** @enum {string} */
             origin: "note";
             attachment?: components["schemas"]["IntakeAttachment"];
+            /**
+             * @description Present when the note was collected as an independent note: it is never merged into a similar item and no similar item is merged into it.
+             * @enum {boolean}
+             */
+            independent?: true;
         } | {
             title: string;
             source_author?: string;
@@ -42536,6 +43248,8 @@ export interface components {
             body: string;
             note?: string;
             original_snapshot?: components["schemas"]["IntakeOriginalSnapshot"];
+            /** @description Collect a note on its own: it is never merged into a similar open item and no similar item is merged into it. Only for notes without source_url. */
+            independent_note?: boolean;
         };
         IntakeOriginalSnapshot: {
             title?: string;
@@ -43450,6 +44164,7 @@ export interface components {
                 live_test: {
                     execution_id: string;
                     status: string;
+                    held: boolean;
                 } | null;
                 last_successful_probe: string | null;
                 last_successful_preview: string | null;
@@ -43510,7 +44225,7 @@ export interface components {
                          * @description Confirm kind of an ask_user_confirm question, as in the live prompt; drives the confirm card.
                          * @enum {string}
                          */
-                        kind?: "save_workflow_draft" | "external_write" | "generic" | "partial_diff_approval" | "mcp_local_command" | "local_confirmation";
+                        kind?: "save_workflow_draft" | "external_write" | "generic" | "authorization" | "partial_diff_approval" | "mcp_local_command" | "local_confirmation";
                         /** @description Changes the person approves one by one (kind partial_diff_approval), as in the live prompt. */
                         diffs?: {
                             label: string;
@@ -43771,6 +44486,77 @@ export interface components {
              */
             status?: "cancelled";
         };
+        SupportReplyResponse: {
+            card: components["schemas"]["ChatCard"];
+            /** Format: uuid */
+            message_id: string | null;
+        };
+        ChatCard: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            conversation_id: string;
+            /** @enum {string} */
+            kind: "confirm" | "choice" | "multi" | "text" | "form" | "support" | "status" | "result";
+            /** @enum {string} */
+            state: "open" | "fulfilled" | "superseded" | "expired" | "cancelled";
+            question: string | null;
+            summary: string | null;
+            tool_name: string | null;
+            /** Format: uuid */
+            tool_call_id: string | null;
+            /** Format: uuid */
+            elicitation_id: string | null;
+            /** Format: uuid */
+            parent_message_id: string | null;
+            input: {
+                [key: string]: unknown;
+            } | null;
+            payload: {
+                [key: string]: unknown;
+            };
+            action: string | null;
+            answer?: unknown;
+            reason: string | null;
+            /** Format: uuid */
+            superseded_by: string | null;
+            /** @description True while an accepted click is still being carried out. */
+            acting: boolean;
+            expires_at: string | null;
+            resolved_at: string | null;
+            created_at: string;
+            updated_at: string;
+        };
+        SupportReplyBody: {
+            /**
+             * @description Moves the request forward; a status never moves back.
+             * @enum {string}
+             */
+            status: "in_progress" | "answered";
+            /** @description The reply, delivered as a message in the conversation the request came from. */
+            message?: string;
+        };
+        ChatCardList: {
+            cards: components["schemas"]["ChatCard"][];
+        };
+        ActChatCardResponse: {
+            card: components["schemas"]["ChatCard"];
+            /** @description True when the same action was already accepted; nothing ran a second time. */
+            replayed: boolean;
+            outcome: components["schemas"]["ConversationRunOutcome"] | null;
+        };
+        ActChatCardBody: {
+            /**
+             * @description answer and cancel resolve a question card; send and dismiss decide a support card.
+             * @enum {string}
+             */
+            action: "answer" | "cancel" | "send" | "dismiss";
+            /** @description The answer, shaped like the originating ask_user_* output. */
+            output?: {
+                [key: string]: unknown;
+            };
+            reason?: string;
+        };
         DeleteConversationResponse: {
             /** Format: uuid */
             id: string;
@@ -44029,6 +44815,34 @@ export interface components {
                     paused?: boolean;
                 } | null;
             };
+            /** @description True when the dry run left an input the first real run can reuse. */
+            run_input_available: boolean;
+            /** @description Why an environment cannot run this workflow yet, per connector step. */
+            environment_blocks: {
+                /** @enum {string} */
+                environment: "dev" | "prod";
+                /** @enum {string} */
+                code: "connector_missing" | "connector_without_sign_in" | "connector_needs_sign_in_again" | "connector_switched_off";
+                step_id: string;
+                connector_name: string | null;
+            }[];
+            /**
+             * @description Public connectors that move from test to production when this run is confirmed.
+             * @default []
+             */
+            public_connectors_to_promote: {
+                /** Format: uuid */
+                connector_id: string;
+                slug: string;
+                display_name: string;
+            }[];
+            approval: {
+                required: boolean;
+                /** @enum {string} */
+                reason: "rule" | "confirmed" | "read_only" | "none";
+                rule_ids?: string[];
+                revision?: number;
+            };
             result: {
                 /** Format: uuid */
                 workflow_id: string;
@@ -44041,7 +44855,37 @@ export interface components {
                 granted: boolean;
                 /** Format: uuid */
                 pair_request_id: string | null;
+                /**
+                 * @description How the final run was confirmed: a click, a typed short reply or a rule.
+                 * @enum {string|null}
+                 */
+                approval_source: "click" | "typed" | "rule" | null;
+                /** @description The workspace rule that confirmed the final run instead of the person. */
+                approval_rule?: {
+                    ids: string[];
+                    revision: number;
+                    name: string;
+                } | null;
+                run: {
+                    /** @enum {string} */
+                    state: "not_requested" | "blocked" | "queued" | "running" | "succeeded" | "failed";
+                    /** Format: uuid */
+                    execution_id: string | null;
+                    reason: string | null;
+                } | null;
             } | null;
+        };
+        FinalRunLink: {
+            /** @enum {string} */
+            status: "open" | "unknown" | "expired" | "used" | "forbidden" | "changed" | "session_required";
+            /** Format: uuid */
+            conversation_id?: string;
+            /** Format: uuid */
+            elicitation_id?: string;
+            expires_at?: string;
+        };
+        FinalRunLinkResolve: {
+            grant: string;
         };
         SuggestNextFeedbackResponse: {
             /** @enum {boolean} */
@@ -45444,6 +46288,9 @@ export interface components {
                 name: string;
                 kind: string;
             }[];
+            uses: {
+                [key: string]: number;
+            };
         };
         WorkspaceMcpChangeApprovals: {
             /** @description True when reversible changes to SubKit that an AI client makes over MCP run without an approval link. */
@@ -45777,6 +46624,10 @@ export interface components {
         AuditLogListResponse: {
             items: components["schemas"]["AuditEntry"][];
             next_cursor?: string | null;
+            /** @description Present only with facets=true on the first page: entries per kind over the whole filtered set. */
+            facets?: {
+                kind: components["schemas"]["AuditKindFacet"];
+            };
         };
         AuditEntry: {
             id: string;
@@ -45821,6 +46672,8 @@ export interface components {
                 after: string | boolean;
             }[];
             action: string;
+            /** @enum {string} */
+            kind: "approval" | "run" | "change" | "created" | "error" | "access";
             resource_type: string;
             resource_id: string | null;
             /** @description Resource name recorded in the event snapshot, or null when not recorded. */
@@ -45838,9 +46691,36 @@ export interface components {
             details: {
                 [key: string]: string | number | boolean | null;
             };
+            run: components["schemas"]["AuditRunContext"];
             metadata: {
                 [key: string]: unknown;
             };
+        };
+        /** @description The run this entry belongs to and who it acts for, read from the run record. Null when the entry is not part of a run. */
+        AuditRunContext: {
+            /** Format: uuid */
+            execution_id: string;
+            /** Format: uuid */
+            workflow_id: string | null;
+            workflow_name: string | null;
+            /** Format: uuid */
+            workflow_version_id: string | null;
+            workflow_version: number | null;
+            /** @enum {string} */
+            trigger: "person" | "system_account" | "schedule" | "webhook" | "approval" | "engine" | "unknown";
+            /** @enum {string} */
+            actor_type: "user" | "system_account" | "system" | "unknown";
+            /** Format: uuid */
+            actor_id: string | null;
+        } | null;
+        AuditKindFacet: {
+            all: number;
+            approval: number;
+            run: number;
+            change: number;
+            created: number;
+            error: number;
+            access: number;
         };
         DiagnosticsErrorListResponse: {
             items: components["schemas"]["ErrorRingEntry"][];

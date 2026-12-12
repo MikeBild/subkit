@@ -3,10 +3,10 @@ import type { Db } from "../db/client.ts";
 import { withSystemScope } from "../db/index.ts";
 import { chatWorkspaces } from "../db/schema/index.ts";
 import { logger } from "../logging/index.ts";
-import type { ChatAdapter } from "./adapter.ts";
 import { markChatEventSeen } from "./dedup.ts";
 import { deliverChatReply, handleChatEvent } from "./dispatcher.ts";
 import { formatChatText } from "./format/outbound-format.ts";
+import type { ChannelGateway as ChatAdapter } from "./gateway.ts";
 import type { ChatEvent, ChatPlatform } from "./types.ts";
 
 export type ChatSyncResult =

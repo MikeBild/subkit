@@ -31,6 +31,7 @@ function normalize(value: unknown): string {
     .replaceAll(ctx.tenantId, "<tenant>")
     .replace(/"20(2[4-9]|[3-9]\d)-\d\d-\d\dT[\d:.]+Z"/g, '"<now>"')
     .replace(/"trace_id":"[^"]*"/g, '"trace_id":"<trace>"')
+    .replace(/"next_cursor":"[^"]*"/g, '"next_cursor":"<cursor>"')
     .replace(/"request_id":"[^"]*"/g, '"request_id":"<request>"')
     .replace(/"audit_trace_id":"[^"]*"/g, '"audit_trace_id":"<trace>"')
     .replace(

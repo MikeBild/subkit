@@ -16,9 +16,7 @@ Every run is recorded.
 
 You work in the Cockpit in the browser, as an installed app or in the SubKit Desktop program, with the `subkit` command line, or from AI clients such as Claude Code over MCP; the Web Clipper also collects web pages into your inbox.
 
-![Overview with key figures for runs, success rate, connector health and cost, the "Needs you" list with open decisions and the latest failed runs](images/intro-overview.en.webp)
-
-The **Overview** shows at a glance what ran, what failed and what is waiting for your decision.
+The **Inbox** shows what needs you: approvals, questions, errors and results.
 How to track cost and the AI budget is in "Keep track of usage and costs".
 
 Use it as SubKit Cloud or run your own engine:

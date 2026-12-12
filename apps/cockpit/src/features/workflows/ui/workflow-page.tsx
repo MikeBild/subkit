@@ -19,7 +19,6 @@ import {
   workflowSectionHref,
 } from "@/app/links";
 import { useSession } from "@/app/session";
-import { useShowSideDetails } from "@/app/side-panel";
 import {
   ActionMenu,
   type ActionMenuItem,
@@ -29,16 +28,14 @@ import {
   ConfirmDialog,
   DataState,
   DetailPage,
+  DetailPageLoading,
   type Fact,
   FactList,
   type PageTab,
-  SideDetails,
-  SideSection,
   STATUS_DOT,
   statusTone,
   TabBody,
   useConfirmTarget,
-  useSideDetailsAvailable,
 } from "@/components/cockpit/patterns";
 import { MISSING } from "@/components/cockpit/table-columns";
 import { definitionProductId } from "@/features/admin";
@@ -56,14 +53,12 @@ import {
   CurrentApprovalPanel,
   currentApproval,
   durationBars,
-  isLiveRun,
   openPairs,
   PairApprovalCard,
   PairLinkNotice,
   pairFailure,
   pairLinkId,
   pairLinkTarget,
-  runTone,
   shownPair,
   stepRows,
   usePairApprovals,
@@ -79,29 +74,33 @@ import {
   triggerKindOf,
 } from "@/features/workflows/model/workflow-flow";
 import { workflowPreviewDefinition } from "@/features/workflows/model/workflow-preview";
+import {
+  recordText,
+  workflowDefinition,
+  workflowStepRecords,
+  workflowSummary,
+} from "@/features/workflows/model/workflow-record";
 import { removalConsequenceKeys } from "@/features/workflows/model/workflow-removal";
+import { panelHistoryRun } from "@/features/workflows/model/workflow-run-views";
 import {
   definitionKind,
   type StepKindSource,
   stepWrites,
 } from "@/features/workflows/model/workflow-steps";
-import { deletedConnectorReference } from "@/features/workflows/model/workflow-strip";
 import { workflowVersionAuthor } from "@/features/workflows/model/workflow-versions";
 import { reportFailure } from "@/lib/action-failure";
 import { formatDate, LOCALE_TAGS } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import type { ServiceIdentity } from "@/lib/service-icons";
-import { statusLabel } from "@/lib/status-label";
 import { useOptimisticAction } from "@/lib/use-optimistic-action";
 import { triggerLabelKey, withSection } from "../model/workflows-model";
-import { useWaitingConnector, useWorkflowAutomation, WorkflowStatus } from "./automation-panel";
+import { useWorkflowAutomation, WorkflowStatusBlock } from "./automation-panel";
 import {
   type ConnectorEnvironment,
   EnvironmentChip,
   isConnectorEnvironment,
 } from "./environment-chip";
 import { RunWorkflowDialog } from "./run-workflow-dialog";
-import { ScheduleAutoPauseNotice, workflowSchedulesQuery } from "./schedule-auto-pause";
 import { ScheduleHistory } from "./schedule-history";
 import { WorkflowDraftingContext } from "./workflow-drafting-context";
 import { WorkflowApprovals } from "./workflow-grants";
@@ -127,10 +126,7 @@ type EffectiveTrigger = components["schemas"]["EffectiveTrigger"];
 type ScheduleBinding = components["schemas"]["WorkflowScheduleBinding"];
 type Execution = components["schemas"]["Execution"] & { held_effects?: boolean };
 
-const text = (record: RecordValue, key: string): string | null => {
-  const value = record[key];
-  return typeof value === "string" && value ? value : null;
-};
+const text = recordText;
 
 function useTechnicalFacts(record: RecordValue): Fact[] {
   const { t } = useI18n();
@@ -311,6 +307,19 @@ function connectorEnvironment(
   return isConnectorEnvironment(environment) ? environment : null;
 }
 
+export function WorkflowPageLoading({ testId }: { testId: string }) {
+  const { t } = useI18n();
+  return (
+    <DetailPageLoading
+      testId={testId}
+      back={{ to: "/workflows", label: t("nav.workflows") }}
+      purpose
+      purposeLines={1}
+      tabs
+    />
+  );
+}
+
 export function WorkflowPage({
   id,
   record,
@@ -328,35 +337,21 @@ export function WorkflowPage({
   const [offersApproval, setOffersApproval] = useState(false);
   const navigate = useNavigate();
   const client = useQueryClient();
-  const autoPaused = Boolean(
-    useQuery(workflowSchedulesQuery(id)).data?.schedules.some((entry) => entry.auto_pause),
-  );
   const canWrite = permissions.includes("workflow:write");
   const canRun = permissions.includes("workflow:run");
   const canChat = permissions.includes("conversation:write");
   const versionId = text(record, "current_version_id");
-  const lastExecutedAt = text(record, "last_executed_at");
-  const draftVersionId = text(record, "draft_version_id");
-  const legacy = record.invalid === true;
-  const version = typeof record.current_version === "number" ? record.current_version : null;
+  const workflow = workflowSummary(record);
+  const draftVersionId = workflow.draft_version_id;
+  const legacy = workflow.invalid;
+  const version = workflow.current_version;
   const trigger =
     record.effective_trigger && typeof record.effective_trigger === "object"
       ? ((record.effective_trigger as { kind?: unknown }).kind ?? null)
       : null;
   const effectiveTrigger = typeof trigger === "string" ? trigger : null;
-  const webhooksActive = typeof record.webhooks_active === "number" ? record.webhooks_active : 0;
-  const stepRecords = Array.isArray(record.steps)
-    ? record.steps.filter((step): step is RecordValue => Boolean(step) && typeof step === "object")
-    : [];
-  const workflow = {
-    lifecycle: text(record, "lifecycle"),
-    current_version_id: versionId,
-    draft_version_id: draftVersionId,
-    current_version: version,
-    webhooks_active: webhooksActive,
-    invalid: legacy,
-  };
-  const health = text(record, "health_state");
+  const webhooksActive = workflow.webhooks_active;
+  const stepRecords = workflowStepRecords(record);
   const disabled = record.lifecycle === "archived";
   const versionIds = useMemo(
     () => ({ current: versionId, draft: draftVersionId }),
@@ -367,10 +362,7 @@ export function WorkflowPage({
   const build = useBuildVersion(id, {
     ...workflow,
     steps: stepRecords,
-    definition:
-      record.definition && typeof record.definition === "object"
-        ? (record.definition as RecordValue)
-        : null,
+    definition: workflowDefinition(record),
   });
   const previewDefinition =
     !draftVersionId || draftVersionId === versionId || build.saved ? build.definition : null;
@@ -382,18 +374,9 @@ export function WorkflowPage({
     steps: editor.steps,
   });
   const connectorRecords = useConnectorRecords();
-  const waitingForCredentials = useWaitingConnector(
-    steps.views.map((view) => ({
-      connectorId: view.definition.connectorId,
-      connector: view.definition.connector,
-    })),
-  );
-  const waitingConnector =
-    deletedConnectorReference(record.connector_references) ?? waitingForCredentials;
   const technical = useTechnicalFacts(record);
   const session = useSession();
   const directory = useActorDirectory(true);
-  const sideAvailable = useSideDetailsAvailable();
   const canReadRuns = permissions.includes("execution:read");
   const stepPhrase = useStepPhrase();
   const rows = stepRows(
@@ -451,14 +434,6 @@ export function WorkflowPage({
   useEffect(() => {
     if (requested) reveal(requested);
   }, [requested, reveal]);
-  const showDetails = useShowSideDetails();
-  const revealed = useRef<string | null>(null);
-  const revealId = pairLink.kind === "none" ? null : linkedId;
-  useEffect(() => {
-    if (!revealId || revealed.current === revealId) return;
-    revealed.current = revealId;
-    showDetails?.();
-  }, [revealId, showDetails]);
   const recent = useQuery({
     queryKey: ["workflow", id, "recent-runs"],
     enabled: canReadRuns,
@@ -735,8 +710,8 @@ export function WorkflowPage({
       content: (
         <div className="flex flex-col gap-8" data-testid="workflow-overview">
           <div className="@container">
-            <div className={cn("grid gap-4", !sideAvailable && canReadRuns && "@xl:grid-cols-2")}>
-              {sideAvailable ? null : <CurrentApprovalPanel>{approvalBody}</CurrentApprovalPanel>}
+            <div className={cn("grid gap-4", canReadRuns && "@xl:grid-cols-2")}>
+              <CurrentApprovalPanel>{approvalBody}</CurrentApprovalPanel>
               {canReadRuns ? (
                 <WorkflowHistoryPanel
                   durations={durationBars(recentRuns)}
@@ -751,10 +726,7 @@ export function WorkflowPage({
                     </Button>
                   }
                   runs={recentRuns.map((run) => ({
-                    id: run.id,
-                    tone: runTone(run.status),
-                    pulse: isLiveRun(run.status),
-                    label: statusLabel(t, run.status),
+                    ...panelHistoryRun(run, t),
                     time: dateTime(run.started_at ?? run.created_at),
                     href: absolute(runHref(run.id)),
                   }))}
@@ -960,37 +932,19 @@ export function WorkflowPage({
       tabs={tabs}
       notice={<WorkflowStepGraph rows={rows} />}
       status={
-        <>
-          <ScheduleAutoPauseNotice workflowId={id} canWrite={canWrite} />
-          <WorkflowStatus
-            automation={automation}
-            workflow={workflow}
-            workflowName={title}
-            health={health}
-            disabled={disabled}
-            lastRun={
-              steps.lastRun ??
-              (lastExecutedAt
-                ? { status: "unknown", started_at: lastExecutedAt, created_at: lastExecutedAt }
-                : null)
-            }
-            waitingConnector={waitingConnector}
-            autoPaused={autoPaused}
-            permissions={permissions}
-            noSteps={noSteps}
-            onOffersApproval={setOffersApproval}
-            onAddStep={canWrite && !legacy ? () => reveal("build") : undefined}
-          />
-        </>
+        <WorkflowStatusBlock
+          record={record}
+          title={title}
+          permissions={permissions}
+          automation={automation}
+          lastRun={steps.lastRun}
+          views={steps.views}
+          noSteps={noSteps}
+          onOffersApproval={setOffersApproval}
+          onAddStep={canWrite && !legacy ? () => reveal("build") : undefined}
+        />
       }
     >
-      {sideAvailable ? (
-        <SideDetails>
-          <SideSection first title={t("ops.wf.current")} testId="side-workflow-approval">
-            {approvalBody}
-          </SideSection>
-        </SideDetails>
-      ) : null}
       {canWrite ? (
         <MetadataDialog id={id} record={record} open={editing} onOpenChange={setEditing} />
       ) : null}

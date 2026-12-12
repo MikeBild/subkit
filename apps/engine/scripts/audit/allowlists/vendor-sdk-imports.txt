@@ -42,13 +42,11 @@ apps/engine/src/auth/scheduled/mcp-oauth-cleanup-runner.ts                      
 apps/engine/src/chat/dedup.ts                                                   1
 apps/engine/src/chat/dispatcher.ts                                              1
 apps/engine/src/chat/dm-autoregister.ts                                         1
-apps/engine/src/chat/google/adapter.ts                                          1
 apps/engine/src/chat/hosted-ownership.ts                                        1
 apps/engine/src/chat/identity-links.ts                                          1
 apps/engine/src/chat/pending-spaces.ts                                          1
 apps/engine/src/chat/principal.ts                                               1
 apps/engine/src/chat/scheduled/chat-dedup-cleanup-runner.ts                     1
-apps/engine/src/chat/slack/adapter.ts                                           1
 apps/engine/src/chat/sync-turn.ts                                               1
 apps/engine/src/chat/workspace-admin.ts                                         1
 apps/engine/src/connectors/circuit-breaker.ts                                   1

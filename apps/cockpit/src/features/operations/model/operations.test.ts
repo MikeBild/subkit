@@ -17,7 +17,6 @@ import {
   renewalSource,
   runFailureKind,
   runFailureRows,
-  runGraphSteps,
   runResultMarkdown,
   runTone,
   runTrend,
@@ -293,83 +292,6 @@ describe("workflow status pill", () => {
     expect(operatingTone("repair_required")).toBe("danger");
     expect(operatingTone("disabled")).toBe("neutral");
     expect(operatingTone("unknown")).toBe("neutral");
-  });
-});
-
-describe("run step graph", () => {
-  test("finished steps are done, the live one active, a failed one stays open", () => {
-    expect(
-      runGraphSteps(
-        [
-          { step_key: "read", status: "succeeded" },
-          { step_key: "write", status: "failed" },
-        ],
-        null,
-      ).map((step) => [step.name, step.state]),
-    ).toEqual([
-      ["read", "done"],
-      ["write", "pending"],
-    ]);
-  });
-
-  test("a running run shows the steps still to come", () => {
-    const graph = runGraphSteps(
-      [
-        { step_key: "read", status: "succeeded" },
-        { step_key: "post", status: "running" },
-      ],
-      3,
-    );
-    expect(graph.map((step) => step.state)).toEqual(["done", "active", "pending"]);
-    expect(graph[2]?.name).toBeNull();
-  });
-
-  test("a succeeded run without step records shows its planned steps as done", () => {
-    expect(runGraphSteps([], 2, true).map((step) => step.state)).toEqual(["done", "done"]);
-  });
-
-  test("held write steps stay pending instead of done", () => {
-    expect(
-      runGraphSteps(
-        [
-          { step_key: "a", status: "succeeded", held: true },
-          { step_key: "b", status: "succeeded", held: true },
-          { step_key: "c", status: "succeeded", held: true },
-        ],
-        3,
-        false,
-      ).map((step) => step.state),
-    ).toEqual(["pending", "pending", "pending"]);
-  });
-
-  test("a hold recorded in request_meta extras also stays pending", () => {
-    expect(
-      runGraphSteps(
-        [{ step_key: "a", status: "succeeded", request_meta: { extras: { held: true } } }],
-        null,
-      ).map((step) => step.state),
-    ).toEqual(["pending"]);
-  });
-
-  test("a succeeded step that was not held stays done", () => {
-    expect(
-      runGraphSteps(
-        [
-          {
-            step_key: "a",
-            status: "succeeded",
-            held: false,
-            request_meta: { extras: { held: false } },
-          },
-        ],
-        null,
-      ).map((step) => step.state),
-    ).toEqual(["done"]);
-  });
-
-  test("no planned count adds nothing", () => {
-    expect(runGraphSteps([], null)).toEqual([]);
-    expect(runGraphSteps([{ step_key: "a", status: "succeeded" }], 0)).toHaveLength(1);
   });
 });
 

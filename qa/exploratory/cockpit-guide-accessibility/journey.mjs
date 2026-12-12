@@ -1,3 +1,4 @@
+import { observeBrowserStartup } from '../../lib/browser-readiness.mjs';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -66,13 +67,22 @@ try {
   const docs=root+'/docs';
   const ui='apps/cockpit/src/pages/docs.tsx';
   const model='apps/cockpit/src/features/documentation/model/docs-model.ts';
-  async function open(tab,url) {
+  const opened = new WeakSet();
+  async function open(tab,url,readyId='docs-search') {
+    const startup = opened.has(tab) ? null : observeBrowserStartup(tab,new URL(base).origin);
+    opened.add(tab);
     const response=await tab.goto(url,{waitUntil:'domcontentloaded'});
     await browserResponse(response);
+    if (startup) {
+      const row = report.attempts.at(-1);
+      const document = {};
+      (row.documents ??= []).push(document);
+      await startup(page => page.getByTestId(readyId).waitFor({timeout:10000}),document);
+    }
     return response;
   }
   async function chapter(tab,slug) {
-    await open(tab,docs+'/'+slug);
+    await open(tab,docs+'/'+slug,'docs-article');
     await article(tab).waitFor();
   }
   const heading = tab => article(tab).getByRole('heading',{level:1}).innerText();
@@ -162,10 +172,10 @@ try {
     try{return await action(await ctx.newPage());}finally{await ctx.close();}
   }
   await goal('cockpit-guide-localized-screenshot-uses-german-asset',
-    'apps/engine/src/http/reference/intro.de.md:19; '+ui+':465-487',
-    'The German introduction shows the German illustration and German alt description, not the English asset.',async row=>{
+    'apps/engine/src/http/reference/cockpit-app.de.md:25; '+ui+':465-487',
+    'The German app chapter shows the German illustration and German alt description, not the English asset.',async row=>{
     const details=async tab=>{
-      await chapter(tab,'intro');
+      await chapter(tab,'cockpit-app');
       const img=tab.getByTestId('docs-image').first().locator('img');
       await img.scrollIntoViewIfNeeded();
       await img.evaluate(e=>e.decode());
@@ -174,10 +184,10 @@ try {
     const de=await german(async tab=>{const v=await details(tab);await shot(tab,'german-overview-image');return v;});
     const en=await fresh(details);
     row.actual={de,en};
-    assert.match(de.path,/intro-overview\.de\.webp$/);
-    assert.match(de.alt,/Übersicht/);
+    assert.match(de.path,/cockpit-app-install\.de\.webp$/);
+    assert.match(de.alt,/Arbeitsbereich/);
     assert.ok(de.width>0);
-    assert.match(en.path,/intro-overview\.en\.webp$/);
+    assert.match(en.path,/cockpit-app-install\.en\.webp$/);
     assert.notEqual(en.alt,de.alt);
   });
   await goal('cockpit-guide-narrow-layout-expands-section-navigation',

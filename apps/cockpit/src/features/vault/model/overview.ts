@@ -1,7 +1,7 @@
 import type { OverviewItem } from "@/api/vault";
 import type { TranslationKey } from "@/lib/i18n";
 import type { I18nValue } from "@/lib/i18n-context";
-import { groupByKind, itemsMatching, type VaultItem } from "./vault";
+import { groupByKind, type VaultItem } from "./vault";
 
 export const SOURCE_LABEL = {
   device: "vault.source.device",
@@ -42,9 +42,6 @@ export function overviewList(
   stored: readonly VaultItem[],
   overview: readonly OverviewItem[] | undefined,
   scope: OverviewItem["scope"],
-  source: OverviewItem["source"] | "all",
-  search: string,
-  displayName: (item: OverviewItem) => string = (item) => item.name,
 ) {
   const scoped = overview?.filter((item) => item.scope === scope);
   const storedIds =
@@ -52,23 +49,6 @@ export function overviewList(
   const local = stored.filter(
     (item) => item.scope === scope && (!storedIds || storedIds.has(item.id)),
   );
-  const sources = new Set(
-    scoped?.map((item) => item.source) ?? local.map((item) => storedSource(item.kind)),
-  );
-  const selected = source !== "all" && sources.has(source) ? source : "all";
-  const matches = (value: OverviewItem["source"]) => selected === "all" || selected === value;
-  const groups = groupByKind(
-    itemsMatching(
-      local.filter((item) => matches(storedSource(item.kind))),
-      search,
-    ),
-  );
-  const needle = search.trim().toLowerCase();
-  const managed = (scoped ?? []).filter(
-    (item) =>
-      !isStoredSource(item.source) &&
-      matches(item.source) &&
-      displayName(item).toLowerCase().includes(needle),
-  );
-  return { groups, managed, sources, selected };
+  const managed = (scoped ?? []).filter((item) => !isStoredSource(item.source));
+  return { stored: groupByKind(local).flatMap((group) => group.items), managed };
 }

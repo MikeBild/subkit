@@ -33,7 +33,7 @@ import {
   taskGrantRows,
   taskScheduleLine,
 } from "../model/task-grant-model";
-import { TaskGrantBlocked, TaskGrantRows } from "./task-grant-rows";
+import { TaskGrantBlocked, TaskGrantRows, TaskGrantRowsSkeleton } from "./task-grant-rows";
 
 export const TASK_GRANT_INVALIDATES = [
   taskKeys.details,
@@ -269,7 +269,13 @@ export function GrantTaskAuthority({
         : {})}
     >
       {!reviewed && preview.isPending ? (
-        <DataState state="loading" testId="task-grant-loading" className="py-0" />
+        <DataState
+          state="loading"
+          line={t("platform.inProgress")}
+          testId="task-grant-loading"
+          className="py-0"
+          skeleton={<TaskGrantRowsSkeleton />}
+        />
       ) : null}
       {!reviewed && preview.error && !sessionExpired ? (
         <DataState

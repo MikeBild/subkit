@@ -1,10 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { APICallError, RetryError } from "ai";
+import { APICallError, RetryError, UnsupportedFunctionalityError } from "ai";
 import { LlmProviderError } from "./errors.ts";
 import {
   buildProviderErrorDetails,
   classifyProviderError,
   isFallbackEligible,
+  isToolSchemaError,
   shouldFallBack,
   toLlmProviderError,
 } from "./provider-errors.ts";
@@ -20,6 +21,25 @@ function providerCallError(statusCode: number, message: string): APICallError {
 }
 
 describe("provider-errors", () => {
+  it("a 429 for an exhausted quota or a 402 is no credit left, a per-minute 429 stays a rate limit", () => {
+    expect(
+      classifyProviderError(
+        providerCallError(
+          429,
+          "You exceeded your current quota, please check your plan and billing details.",
+        ),
+      ),
+    ).toBe("quota_exhausted");
+    expect(classifyProviderError(providerCallError(402, "Insufficient credits."))).toBe(
+      "quota_exhausted",
+    );
+    expect(
+      classifyProviderError(
+        providerCallError(429, "Rate limit reached for gpt-4.1-mini on requests per min (RPM)."),
+      ),
+    ).toBe("rate_limit");
+  });
+
   it("a 401 or 403 during a run means the key was rejected, whatever the text says", () => {
     for (const status of [401, 403]) {
       for (const message of [
@@ -127,5 +147,33 @@ describe("provider-errors", () => {
     const typed = new LlmProviderError("context_length_exceeded", "mock: context too large");
     expect(classifyProviderError(typed)).toBe("context_length_exceeded");
     expect(shouldFallBack(typed, "mock", "mock")).toBe(true);
+  });
+});
+
+describe("AC-6 strict provider tool schema rejections", () => {
+  it.each([
+    "Invalid JSON payload received. Unknown name \"const\" at 'tools[0].function_declarations[4].parameters.properties[1].value': Cannot find field.",
+    "GenerateContentRequest.tools[0].function_declarations[12].parameters.properties[mode].enum: only allowed for STRING type",
+    "Invalid JSON payload received. Proto field is not repeating, cannot start list.",
+    'Unknown name "anyOf" at tools.function_declarations',
+  ])("recognises %s", (message) => {
+    expect(isToolSchemaError(providerCallError(400, message))).toBe(true);
+    expect(isToolSchemaError(toLlmProviderError(providerCallError(400, message)))).toBe(true);
+  });
+
+  it("does not mistake an unrelated failure for a schema rejection", () => {
+    expect(isToolSchemaError(new Error("connect ECONNREFUSED 127.0.0.1:443"))).toBe(false);
+    expect(isToolSchemaError(new Error("model overloaded, retry later"))).toBe(false);
+  });
+
+  it("a feature the model cannot serve is model_unsupported and moves on to the fallback", () => {
+    const refused = new UnsupportedFunctionalityError({
+      functionality:
+        "function tools with gpt-6.2-astra in the Chat Completions API; use the Responses API instead",
+    });
+    expect(classifyProviderError(refused)).toBe("model_unsupported");
+    expect(isFallbackEligible(refused)).toBe(true);
+    expect(shouldFallBack(refused, "openai", "anthropic")).toBe(true);
+    expect(toLlmProviderError(refused).kind).toBe("model_unsupported");
   });
 });

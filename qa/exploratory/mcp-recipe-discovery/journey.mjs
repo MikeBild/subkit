@@ -104,7 +104,8 @@ try {
     assert.equal(value.step_count,independent.workflow.steps.length);
     assert.deepEqual(value.step_summary.map(({id,kind})=>({id,kind})),
       independent.workflow.steps.map(({id,kind})=>({id,kind})));
-    assert.equal(value.step_summary[0].notes,'GET '+independent.workflow.steps[0].url+'; paginated');
+    const step=independent.workflow.steps[0];
+    assert.equal(value.step_summary[0].notes,step.method+' '+(step.path??step.url)+'; paginated');
     assert.equal(Object.hasOwn(value,'workflow'),false);
     assert.deepEqual(after,before);
   });

@@ -26,6 +26,15 @@ describe("detectAuthoringIntent — authoring phrases", () => {
     expect(detectAuthoringIntent("baue mir einen workflow der Stripe daten holt")).toBe(true);
   });
 
+  it("matches 'schreibe mir einen workflow' and 'write a workflow'", () => {
+    expect(
+      detectAuthoringIntent(
+        "schreibe mir einen workflow der mir das wetter von morgen in berlin ausgibt",
+      ),
+    ).toBe(true);
+    expect(detectAuthoringIntent("write a workflow that prints tomorrow's weather")).toBe(true);
+  });
+
   it("matches 'generate a workflow'", () => {
     expect(detectAuthoringIntent("generate a workflow that runs every morning")).toBe(true);
   });
@@ -225,5 +234,36 @@ describe("detectAuthoringIntent — negation polarity", () => {
 
   it("a doubled not still negates", () => {
     expect(detectAuthoringIntent("you should not not only build a workflow")).toBe(false);
+  });
+});
+
+describe("detectAuthoringIntent — recurring and watching requests open authoring", () => {
+  it("treats a recurring or watching request as a workflow to build", () => {
+    for (const message of [
+      "Zeig mir jeden Montag die offenen Issues von skorfmann/durableflow",
+      "Show me the open issues of skorfmann/durableflow every Monday",
+      "Leg mir jeden Tag die Rechnungen aus Gmail in Google Drive ab",
+      "File my Gmail invoices to Google Drive daily",
+      "Schick mir jede Woche eine Zusammenfassung der Bestellungen",
+      "Beobachte die Preisseite, benachrichtige mich bei neuen Preisen",
+      "Watch the pricing page and notify me when it changes",
+      "Send me the new sign-ups every morning",
+    ]) {
+      expect(detectAuthoringIntent(message)).toBe(true);
+    }
+  });
+
+  it("keeps questions, one-off runs and negations out", () => {
+    for (const message of [
+      "I want to run the workflow tomorrow",
+      "Warum lief der Bericht jeden Montag schief?",
+      "show me all workflows that run every Monday",
+      "Niemals jeden Montag etwas verschicken",
+      "list my daily workflows",
+      "Leg mir eine Aufgabe an, die mir jeden Morgen die offenen Rechnungen zusammenfasst",
+      "Create a task that summarizes the open invoices every morning",
+    ]) {
+      expect(detectAuthoringIntent(message)).toBe(false);
+    }
   });
 });

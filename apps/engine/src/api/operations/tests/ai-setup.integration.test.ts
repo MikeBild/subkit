@@ -13,6 +13,19 @@ beforeAll(async () => {
     fetch(req) {
       const url = new URL(req.url);
       if (url.pathname.startsWith("/rejected")) return new Response("no", { status: 401 });
+      if (url.pathname.endsWith("/chat/completions"))
+        return new Response(
+          `data: ${JSON.stringify({
+            id: "part",
+            object: "chat.completion.chunk",
+            created: 1,
+            model: "chat-large",
+            choices: [
+              { index: 0, delta: { role: "assistant", content: "OK" }, finish_reason: null },
+            ],
+          })}\n\ndata: [DONE]\n\n`,
+          { headers: { "content-type": "text/event-stream" } },
+        );
       return Response.json({
         data: [
           { id: "chat-large" },

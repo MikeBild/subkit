@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { useState } from "react";
 import { apiCall } from "@/api/call";
 import { absolute, connectorHref } from "@/app/links";
@@ -56,7 +57,15 @@ export function SetupService({
         onRetry={() => void matches.refetch()}
       />
     );
-  if (!matches.data) return <DataState state="loading" />;
+  if (!matches.data)
+    return (
+      <DataState
+        state="loading"
+        line={t("platform.inProgress")}
+        className="mt-3 flex flex-wrap gap-2"
+        skeleton={<Skeleton className="h-10 w-40 rounded-control" />}
+      />
+    );
   const items = matches.data;
   if (items.length)
     return (

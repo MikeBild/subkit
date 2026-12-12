@@ -43,6 +43,32 @@ function RecordAnchor({
   );
 }
 
+export function RunRecordButtons({ detail, testId }: { detail: unknown; testId: string }) {
+  const { t } = useI18n();
+  const links = runRecordLinks(detail);
+  if (links.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-2" data-testid={`${testId}-records`}>
+      <p className="text-sm text-muted-foreground" data-testid={`${testId}-line`}>
+        {t(pluralKey("runs.result.recordsLine", links.length), {
+          count: links.length,
+          systems: recordSystems(links),
+        })}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {recordButtons(links).map((link, index) => (
+          <RecordAnchor
+            key={link.url}
+            link={link}
+            primary={index === 0}
+            testId={`${testId}-open-${index}`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function RunRecordsCard({
   detail,
   title,

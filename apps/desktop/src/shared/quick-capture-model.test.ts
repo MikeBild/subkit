@@ -52,6 +52,7 @@ describe("intake note", () => {
     const now = new Date("2026-11-21T09:30:00.000Z");
     expect(intakeNote("  Idee\nmehr  ", now, "7d1d0c8e-2b6b-4b1a-9b8a-111111111111")).toEqual({
       client_request_id: "7d1d0c8e-2b6b-4b1a-9b8a-111111111111",
+      independent_note: true,
       title: "Idee",
       body: "Idee\nmehr",
       captured_at: "2026-11-21T09:30:00.000Z",

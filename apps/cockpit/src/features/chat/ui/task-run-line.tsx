@@ -79,7 +79,7 @@ export function TaskRunLineView({
             {t("chat.taskRun.unavailable")}
           </p>
         ) : line?.rail ? (
-          <p
+          <div
             className="mt-1 flex min-w-0 items-center text-muted-foreground"
             data-testid="chat-task-run-facts"
           >
@@ -91,7 +91,7 @@ export function TaskRunLineView({
               {...(line.facts.length > 0 ? { title: line.facts.join(" · ") } : {})}
               testId="chat-task-run-state"
             />
-          </p>
+          </div>
         ) : line ? (
           <p
             className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"

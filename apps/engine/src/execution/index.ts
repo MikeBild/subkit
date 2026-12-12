@@ -33,8 +33,24 @@ export * from "./jsonata-engine.ts";
 export * from "./list.ts";
 export { buildLoopChildScope, resolveForEachCollection } from "./loop-scope.ts";
 export * from "./outcome.ts";
+export { checkOutputContract } from "./output-contract.ts";
+export {
+  buildOutputPayload,
+  findOutputFile,
+  type OutputFile,
+  type OutputFileRef,
+  type OutputPayload,
+  type OutputSheet,
+  outputDownloadPath,
+} from "./output-payload.ts";
+export { loadAuditRunContexts } from "./persistence/audit-run-contexts.ts";
 export { finishWaitingMcpSteps, settleExternalMcpStep } from "./persistence/external-mcp-step.ts";
 export * from "./persistence/external-mcp-task-input.ts";
+export {
+  executionOutputPayload,
+  findExecutionOutputFile,
+} from "./persistence/output-files.ts";
+export { RUN_RESULT_SUBJECT, settleRunResultCard } from "./persistence/run-result-card.ts";
 export {
   type ProductContext,
   type ProductHealth,
@@ -54,6 +70,7 @@ export {
   recoverExecutionPayload,
 } from "./sensitive-payload.ts";
 export * from "./state.ts";
+export { requestRequiresPreparationHold } from "./steps/request/side-effects.ts";
 export {
   beginTenantWork,
   tenantWorkBootId,
@@ -69,12 +86,15 @@ export {
 } from "./transactional-mail.ts";
 export * from "./types.ts";
 export {
+  completedRun,
+  createRunWorkflow,
   isBearerProductPrincipal,
   principalExecutionEnvironment,
   type RunRefusal,
   runWorkflow,
 } from "./use-cases/run-workflow.ts";
 export { findVisibleExecution } from "./visible-reads.ts";
+export { draftApprovalDecision, workflowApprovalDecision } from "./workflow-approval-decision.ts";
 export {
   captureWorkflowPermission,
   matchingWorkflowPermission,

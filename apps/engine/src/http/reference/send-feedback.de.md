@@ -19,7 +19,7 @@ Lesen kann ihn jede Person in deinem Arbeitsbereich, die den **Eingang** sehen d
 
 ### Einen Bericht senden
 
-1. Wähle **Fehler melden** im Seitenkopf, neben dem Schalter der Seitenleiste. Denselben Dialog öffnen **Fehler melden …** im **Benutzermenü** und **Fehler melden** in den **Technischen Angaben** eines Fehlerhinweises.
+1. Wähle **Fehler melden** im Seitenkopf, neben dem Schalter der Seitenleiste. Denselben Dialog öffnen **Fehler melden …** im **Benutzermenü** und **Fehler melden** unter **Details** eines Fehlerhinweises.
 2. Wähle unter **Art des Feedbacks** **Fehler**, **Idee** oder **Sonstiges**.
 3. Beschreib, was du tun wolltest und was stattdessen passiert ist.
 4. Hänge bei Bedarf mit **Datei anhängen** bis zu 3 Dateien mit je 2 MB an: PNG, JPG, PDF, TXT oder JSON.

@@ -75,6 +75,7 @@ export function errorSentence(
   const details = errorDetails(error);
   const model = modelFailureCause(facts.code, details.kind, details.retry_at, {
     timeout_ms: details.timeout_ms,
+    phase: details.phase,
   });
   if (model) {
     const text = modelFailureText(model, t, formatTime);

@@ -1,10 +1,8 @@
 import { expect, test } from "bun:test";
 import { Alert, AlertDescription, AlertTitle } from "@ui/molecules/alert";
-import { SidebarProvider } from "@ui/organisms/sidebar";
-import { WorkspaceMenu } from "@/features/settings/ui/workspace-menu";
 import { FormDialog } from "./form-dialog";
 import { StandaloneStatus } from "./standalone-status";
-import { render, renderInRouter } from "./test-utils";
+import { render } from "./test-utils";
 import { WorkspaceConfirmation } from "./workspace-confirmation";
 
 test("centered status preserves the existing main and notice markup", () => {
@@ -55,32 +53,6 @@ test("reading status preserves its column, icon, variant and notice markup", () 
       </main>,
     ),
   );
-});
-
-test("workspace menu retains the sidebar trigger, busy state and visible caller content", async () => {
-  const html = await renderInRouter(
-    <SidebarProvider>
-      <WorkspaceMenu
-        items={[]}
-        tenantId="fixture-tenant"
-        tenantName="Workspace"
-        changing
-        changingTenantId={undefined}
-        loading={false}
-        loadError={null}
-        changeError={null}
-        open={false}
-        onOpenChange={() => {}}
-        onSwitch={() => {}}
-      />
-    </SidebarProvider>,
-  );
-  expect(html).toContain('data-testid="cockpit-wordmark"');
-  expect(html).toContain('aria-label="Arbeitsbereich wechseln"');
-  expect(html).toContain('aria-busy="true"');
-  expect(html).toContain('data-size="lg"');
-  expect(html).toContain("Workspace");
-  expect(html).toContain("data-[state=open]:bg-sidebar-accent");
 });
 
 test("workspace confirmation uses the form pattern and blocks close or confirm while pending or disabled", () => {

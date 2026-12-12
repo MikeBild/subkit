@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../../auth/types.ts";
 import { closeDb, type Db } from "../../../db/client.ts";
-import { conversations } from "../../../db/schema/index.ts";
+import { auditLog, conversationElicitations, conversations } from "../../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../../db/tests/setup.ts";
 import { EngineClient } from "../../../engine-client/index.ts";
 import {
@@ -21,6 +22,7 @@ import { readOnlyPaletteSpecs } from "../sdk-wrap/external-mcp-readonly.ts";
 import { buildExternalMcpTools } from "../sdk-wrap/external-mcp-tools.ts";
 
 let remoteCallToolCalls = 0;
+let remoteReadCalls = 0;
 let declared: ServerCapabilitiesLike = { tools: {} };
 let instructions: string | undefined;
 
@@ -44,9 +46,11 @@ const fakeClient: McpClientLike = {
     return { content: [], isError: false };
   },
   async readResource() {
+    remoteReadCalls += 1;
     return { contents: [] };
   },
   async getPrompt() {
+    remoteReadCalls += 1;
     return { messages: [] };
   },
   getServerCapabilities() {
@@ -65,7 +69,10 @@ let conversation_id: string;
 const _origDatabaseUrl = testEnv.DATABASE_URL;
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: () => fakeClient,
+  });
   ctx = await createTestDb("external-mcp-protocol");
   await closeDb();
   testEnv.DATABASE_URL = ctx.url;
@@ -377,3 +384,37 @@ describe("readOnlyPaletteSpecs", () => {
     expect(next.ok && next.call).toEqual({ operation: "list_resources", cursor: "page2" });
   });
 });
+
+for (const [suffix, input, kind] of [
+  ["wipe_index", { confirm: true }, "external_write"],
+  ["read_resource", { uri: "test://resource" }, "generic"],
+  ["get_prompt", { name: "summary" }, "generic"],
+] as const) {
+  test(`AC-3/AC-5: ${suffix} preserves approval with ${kind} classification`, async () => {
+    declared = { tools: {}, resources: {}, prompts: {} };
+    remoteTools = [WIPE_INDEX];
+    const tools = await buildPalette();
+    const entry = tools[`mcp_protomcp__${suffix}`] as {
+      execute: (
+        input: unknown,
+      ) => Promise<{ pause: { kind: string; elicitation_id: string; input: unknown } }>;
+    };
+    const callsBefore = remoteCallToolCalls + remoteReadCalls;
+    const result = await entry.execute(input);
+    expect(remoteCallToolCalls + remoteReadCalls).toBe(callsBefore);
+    expect(result.pause.kind).toBe(kind);
+    expect(result.pause.input).toMatchObject({ kind });
+    const [hold] = await ctx.db
+      .select()
+      .from(conversationElicitations)
+      .where(eq(conversationElicitations.id, result.pause.elicitation_id));
+    expect(hold?.input).toMatchObject({ kind });
+    const audits = await ctx.db.select().from(auditLog).where(eq(auditLog.tenant_id, tenant_id));
+    expect(
+      audits.some((row) => {
+        const metadata = row.metadata as Record<string, unknown> | null;
+        return metadata?.confirmation_kind === kind && metadata?.tool === `mcp_protomcp__${suffix}`;
+      }),
+    ).toBe(true);
+  });
+}

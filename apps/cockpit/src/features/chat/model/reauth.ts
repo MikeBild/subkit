@@ -44,3 +44,15 @@ export function chatReauth(tool: ToolPart, origin: string): ChatReauth | null {
     return null;
   }
 }
+
+export function reauthToResume(
+  tools: readonly ToolPart[],
+  origin: string,
+  finished: { connectorId: string; outcome: "succeeded" | "failed" },
+): ChatReauth | null {
+  const last = tools.at(-1);
+  const reauth = last ? chatReauth(last, origin) : null;
+  return reauth && finished.outcome === "succeeded" && reauth.connectorId === finished.connectorId
+    ? reauth
+    : null;
+}

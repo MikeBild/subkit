@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { conversationElicitations } from "../db/schema/index.ts";
 import { logger } from "../logging/index.ts";
@@ -128,6 +128,24 @@ export async function markApprovalElicitationsComplete(
   await notifyCompletion(rows, { tenant_id: p.tenant_id });
 
   return rows;
+}
+
+export async function approvalConversationId(
+  p: { tenant_id: string; approval_id: string },
+  db: Db,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ conversation_id: conversationElicitations.conversation_id })
+    .from(conversationElicitations)
+    .where(
+      and(
+        eq(conversationElicitations.tenant_id, p.tenant_id),
+        sql`${conversationElicitations.input}->'commit_intent'->'payload'->>'approval_id' = ${p.approval_id}`,
+      ),
+    )
+    .orderBy(desc(conversationElicitations.created_at))
+    .limit(1);
+  return row?.conversation_id ?? null;
 }
 
 export async function claimDraftCredentialNativeUrlElicitation(

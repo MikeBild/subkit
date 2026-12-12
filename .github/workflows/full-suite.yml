@@ -84,7 +84,7 @@ jobs:
           set -o pipefail
           bun scripts/test-files-isolated.ts --list --shard "$SHARD/8" apps packages scripts | grep -E '\.test\.tsx?$' > shard.txt
           [ -s shard.txt ]
-          if [ "$SHARD" != "1" ] && grep -Fxq 'apps/engine/src/auth/local-passkey.int.test.ts' shard.txt; then
+          if [ "$SHARD" != "1" ] && grep -Eq '^apps/engine/src/auth/local-(passkey|password-browser)\.int\.test\.ts$|^apps/engine/src/http/startup-recovery\.test\.ts$' shard.txt; then
             bunx --no-install playwright install --with-deps chromium
           fi
           echo "$(wc -l < shard.txt) test files in shard $SHARD"

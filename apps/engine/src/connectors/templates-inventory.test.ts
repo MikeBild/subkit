@@ -213,6 +213,22 @@ const EXPECTED_INVENTORY = {
     version: 1,
     capabilities: { webhooks: false, webhook_events: [], rate_limits: null },
   },
+  "open-meteo": {
+    version: 1,
+    capabilities: {
+      webhooks: false,
+      webhook_events: [],
+      rate_limits: { requests_per_second: 5, burst_size: 10, recommended_backoff_ms: 1000 },
+    },
+  },
+  "open-meteo-geocoding": {
+    version: 1,
+    capabilities: {
+      webhooks: false,
+      webhook_events: [],
+      rate_limits: { requests_per_second: 5, burst_size: 10, recommended_backoff_ms: 1000 },
+    },
+  },
   openai: {
     version: 1,
     capabilities: {

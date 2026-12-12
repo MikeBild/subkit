@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
+import { AuditAction } from "../../audit/types.ts";
 import { setConfigKey } from "../../config/loader.ts";
 import { contentHash } from "../../conversations/approval-rules/scope.ts";
 import { decideRule, noteApprovedAction } from "../../conversations/approval-rules/store.ts";
@@ -8,7 +9,7 @@ import { collectContent } from "../../conversations/instruction-cover/content.ts
 import { connectorTemplateSlug } from "../../conversations/instruction-cover/evidence.ts";
 import { describeForCard } from "../../conversations/instruction-cover/gate.ts";
 import { createConversation } from "../../conversations/service/index.ts";
-import { conversationToolCalls, users } from "../../db/schema/index.ts";
+import { auditLog, conversationToolCalls, users } from "../../db/schema/index.ts";
 import { writeSetupPreferences } from "../../identity/setup-preferences.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
@@ -120,7 +121,7 @@ describe("a connector write from a signed-in Cockpit chat", () => {
     }
   }, 180_000);
 
-  test("an active rule the person saved lets the write run as a standing rule", async () => {
+  test("an active rule the person saved lets the write run as a standing rule, also when asking first", async () => {
     const person = await cockpitPerson(false);
     const template = await connectorTemplateSlug(srv.db, srv.tenantId, person.args);
     const action = describeBoundAction(
@@ -141,8 +142,22 @@ describe("a connector write from a signed-in Cockpit chat", () => {
     });
     await writeSetupPreferences(srv.db, person.owner, { ask_before_writing: true });
     expect(await recordedPolicy(await appendFromCockpit(person))).toMatchObject({
-      ran_without_asking: false,
-      ask_reason: "ask_before_writing",
+      ran_without_asking: true,
+      rule: "standing_rule",
+      rule_id: offer.rule_id,
     });
+    const skipped = await srv.db
+      .select({ metadata: auditLog.metadata })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.tenant_id, srv.tenantId),
+          eq(auditLog.action, AuditAction.TOOL_POLICY_CONFIRMATION_SKIPPED),
+          eq(auditLog.actor_id, person.owner.user_id),
+        ),
+      );
+    expect(skipped).toHaveLength(2);
+    for (const entry of skipped)
+      expect(entry.metadata).toMatchObject({ approval_kind: "rule", rule_id: offer.rule_id });
   }, 120_000);
 });

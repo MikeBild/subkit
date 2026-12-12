@@ -7,7 +7,7 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Given:** Managed Cloud with a signed Engine and isolated synthetic fixtures.  
 **When:** Reopen the generated grouping URL and retain its grouping and inventory.  
 **Read back through:** Cockpit  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-cockpit-source-view-b`
 
 **Then (acceptance criteria):**
 

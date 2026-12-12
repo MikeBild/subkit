@@ -3684,6 +3684,137 @@
           "can_change"
         ]
       },
+      "AiSelectionResult": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AiSetup"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "check": {
+                "$ref": "#/components/schemas/AiSelectionCheck"
+              }
+            },
+            "required": [
+              "check"
+            ]
+          }
+        ]
+      },
+      "AiSelectionCheck": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pending",
+              "passed",
+              "failed"
+            ],
+            "description": "none — no check for the current model; pending — the check is still running after 20 seconds; passed; failed"
+          },
+          "connection_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "ai_connection_key_rejected",
+              "ai_connection_quota_exhausted",
+              "ai_connection_model_not_found",
+              "ai_connection_timeout",
+              "ai_connection_model_refused"
+            ],
+            "description": "Why the model did not answer: key_rejected, quota_exhausted (no credit or quota left), model_not_found, timeout or model_refused for every other refusal."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "The provider's own reason, redacted and at most 300 characters."
+          },
+          "suggested_model": {
+            "type": "string",
+            "description": "A smaller model of the same connection that answered the same check."
+          },
+          "suggested_model_terms_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Terms of the suggested model when they differ, for example for a free variant."
+          },
+          "checked_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "connection_id",
+          "model",
+          "checked_at"
+        ]
+      },
+      "AiConnectionCheckFailed": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Error"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "ai_connection_key_rejected",
+                  "ai_connection_quota_exhausted",
+                  "ai_connection_model_not_found",
+                  "ai_connection_timeout",
+                  "ai_connection_model_refused"
+                ],
+                "description": "Why the model did not answer: key_rejected, quota_exhausted (no credit or quota left), model_not_found, timeout or model_refused for every other refusal."
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "The provider's own reason, redacted and at most 300 characters."
+                  },
+                  "suggested_model": {
+                    "type": "string",
+                    "description": "A smaller model of the same connection that answered the same check."
+                  },
+                  "suggested_model_terms_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "Terms of the suggested model when they differ, for example for a free variant."
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            },
+            "required": [
+              "details"
+            ]
+          }
+        ]
+      },
       "AiSelectionBody": {
         "type": "object",
         "properties": {
@@ -3730,6 +3861,22 @@
               "model"
             ],
             "additionalProperties": false
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "run",
+              "skip"
+            ],
+            "default": "run",
+            "description": "run — send a short test request to a newly chosen primary model before saving; skip — save without it (Continue anyway)."
+          },
+          "switched_from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^\\p{Cc}\\p{Cf}]+$/u",
+            "description": "The model that failed the check when primary is the suggested model taken instead. Recorded in the audit log."
           }
         },
         "required": [
@@ -4024,6 +4171,13 @@
           "discover_model": {
             "type": "boolean",
             "description": "Discover and verify an unambiguous model before saving the connection."
+          },
+          "switched_from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[^\\p{Cc}\\p{Cf}]+$/u",
+            "description": "The model that failed the check when verify_model is the suggested model taken instead. Recorded in the audit log."
           },
           "base_url": {
             "type": "string",
@@ -6306,7 +6460,11 @@
             "type": "string"
           },
           "timezone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "IANA time zone of the workspace; null until someone chooses one"
           },
           "language": {
             "type": "string",
@@ -6345,7 +6503,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
-            "description": "IANA time zone, e.g. Europe/Berlin"
+            "description": "IANA time zone, e.g. Europe/Berlin. Until it is set, the Cockpit shows times in the person's own or the browser's time zone"
           },
           "language": {
             "type": "string",
@@ -6390,6 +6548,40 @@
               "blocked"
             ],
             "description": "Present when a production workspace selects AI test mode. Enabled means model calls return test responses."
+          },
+          "chat_models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "description": "Model id, the value a conversation stores as its model"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Display name, for example GPT-6.2 Astra"
+                },
+                "provider": {
+                  "type": "string",
+                  "description": "Kind of the AI connection that serves the model"
+                },
+                "checked": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ],
+                  "description": "Last capability check for this model; null when it was never checked"
+                }
+              },
+              "required": [
+                "model",
+                "name",
+                "provider",
+                "checked"
+              ]
+            },
+            "description": "The chat route's models in order. A conversation can pick one of them; the others stay fallbacks."
           }
         },
         "required": [
@@ -8053,8 +8245,11 @@
                 "type": "string"
               },
               "timezone": {
-                "type": "string",
-                "description": "IANA time zone of the workspace"
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "IANA time zone of the workspace; null until someone chooses one"
               },
               "language": {
                 "type": "string",
@@ -9655,6 +9850,23 @@
             ],
             "description": "REPL + UI preferences resolved for this principal."
           },
+          "ai_access": {
+            "oneOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AiAccess"
+                  },
+                  {
+                    "description": "The workspace's chat access, including chat_models a conversation can choose; null without a workspace row."
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "server_time": {
             "type": "string",
             "description": "Server-side ISO timestamp; lets the CLI sync clocks."
@@ -9668,6 +9880,7 @@
           "recent_sessions",
           "flags",
           "prefs",
+          "ai_access",
           "server_time"
         ]
       },
@@ -9901,6 +10114,18 @@
                   "running",
                   "succeeded",
                   "failed"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "queue_unavailable",
+                  "conversation_forbidden",
+                  "execution_suppressed",
+                  "version_not_current",
+                  "run_rejected",
+                  "enqueue_failed",
+                  "run_failed"
                 ]
               },
               "execution_id": {
@@ -11512,6 +11737,7 @@
                   "schedule",
                   "inbound_hook",
                   "existing_approval",
+                  "previous_approval",
                   "started_manually",
                   "none_possible"
                 ]
@@ -25174,10 +25400,187 @@
                   "steps"
                 ],
                 "additionalProperties": {}
+              },
+              "authority_environments": {
+                "type": "object",
+                "properties": {
+                  "dev": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "approved",
+                          "not_yet_valid",
+                          "expired",
+                          "revoked",
+                          "superseded",
+                          "exhausted",
+                          "invalidated",
+                          "unavailable"
+                        ]
+                      },
+                      "ready_for_new_run": {
+                        "type": "boolean"
+                      },
+                      "authority_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The approval to revoke; null when the summary carries no record."
+                      },
+                      "valid_from": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Since when the approval applies."
+                      },
+                      "workflow_version_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The workflow version this approval covers."
+                      },
+                      "version": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "The version number this approval covers."
+                      },
+                      "valid_until": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "End of the approval; null when it applies until revoked."
+                      },
+                      "max_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "Run limit; null when there is none."
+                      },
+                      "remaining_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "ready_for_new_run",
+                      "authority_id",
+                      "valid_from",
+                      "workflow_version_id",
+                      "version",
+                      "valid_until",
+                      "max_runs",
+                      "remaining_runs"
+                    ]
+                  },
+                  "prod": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "approved",
+                          "not_yet_valid",
+                          "expired",
+                          "revoked",
+                          "superseded",
+                          "exhausted",
+                          "invalidated",
+                          "unavailable"
+                        ]
+                      },
+                      "ready_for_new_run": {
+                        "type": "boolean"
+                      },
+                      "authority_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The approval to revoke; null when the summary carries no record."
+                      },
+                      "valid_from": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Since when the approval applies."
+                      },
+                      "workflow_version_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The workflow version this approval covers."
+                      },
+                      "version": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "The version number this approval covers."
+                      },
+                      "valid_until": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "End of the approval; null when it applies until revoked."
+                      },
+                      "max_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "Run limit; null when there is none."
+                      },
+                      "remaining_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "ready_for_new_run",
+                      "authority_id",
+                      "valid_from",
+                      "workflow_version_id",
+                      "version",
+                      "valid_until",
+                      "max_runs",
+                      "remaining_runs"
+                    ]
+                  }
+                },
+                "required": [
+                  "dev",
+                  "prod"
+                ],
+                "description": "The newest approval per environment, preferring one that admits a new run now. A ready prod approval runs the active version with its writes and asks nothing more."
               }
             },
             "required": [
-              "definition"
+              "definition",
+              "authority_environments"
             ]
           }
         ]
@@ -25624,12 +26027,64 @@
                 "count"
               ]
             }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cursor for the next page; null on the last page."
+          },
+          "facets": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "object",
+                "properties": {
+                  "all": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "needs": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "on": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "off": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "all",
+                  "needs",
+                  "on",
+                  "off"
+                ]
+              },
+              "category": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "required": [
+              "state",
+              "category"
+            ],
+            "description": "Present only with facets=true."
           }
         },
         "required": [
           "items",
           "total",
-          "categories"
+          "categories",
+          "next_cursor"
         ]
       },
       "WorkflowListItem": {
@@ -25670,11 +26125,66 @@
                       },
                       "ready_for_new_run": {
                         "type": "boolean"
+                      },
+                      "authority_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The approval to revoke; null when the summary carries no record."
+                      },
+                      "valid_from": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Since when the approval applies."
+                      },
+                      "workflow_version_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The workflow version this approval covers."
+                      },
+                      "version": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "The version number this approval covers."
+                      },
+                      "valid_until": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "End of the approval; null when it applies until revoked."
+                      },
+                      "max_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "Run limit; null when there is none."
+                      },
+                      "remaining_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
                       "state",
-                      "ready_for_new_run"
+                      "ready_for_new_run",
+                      "authority_id",
+                      "valid_from",
+                      "workflow_version_id",
+                      "version",
+                      "valid_until",
+                      "max_runs",
+                      "remaining_runs"
                     ]
                   },
                   "prod": {
@@ -25698,18 +26208,74 @@
                       },
                       "ready_for_new_run": {
                         "type": "boolean"
+                      },
+                      "authority_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The approval to revoke; null when the summary carries no record."
+                      },
+                      "valid_from": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Since when the approval applies."
+                      },
+                      "workflow_version_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The workflow version this approval covers."
+                      },
+                      "version": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "The version number this approval covers."
+                      },
+                      "valid_until": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "End of the approval; null when it applies until revoked."
+                      },
+                      "max_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "Run limit; null when there is none."
+                      },
+                      "remaining_runs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
                       "state",
-                      "ready_for_new_run"
+                      "ready_for_new_run",
+                      "authority_id",
+                      "valid_from",
+                      "workflow_version_id",
+                      "version",
+                      "valid_until",
+                      "max_runs",
+                      "remaining_runs"
                     ]
                   }
                 },
                 "required": [
                   "dev",
                   "prod"
-                ]
+                ],
+                "description": "The newest approval per environment, preferring one that admits a new run now. A ready prod approval runs the active version with its writes and asks nothing more."
               }
             },
             "required": [
@@ -28619,6 +29185,87 @@
             ]
           },
           "output_preview": {},
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "mime": {
+                "type": "string",
+                "maxLength": 120,
+                "description": "Content type when known."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "data": {
+                "description": "Inline JSON value, or text for text formats."
+              },
+              "sheets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "rows"
+                  ]
+                },
+                "maxItems": 32,
+                "description": "XLS and XLSX output parsed into at most 32 sheets of at most 200 rows."
+              },
+              "file": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "Same-origin download path of the output file."
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "mime": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "url",
+                  "name"
+                ],
+                "description": "Reference for binary output instead of inline data."
+              },
+              "truncated": {
+                "type": "boolean",
+                "description": "True when sheets beyond 32 were dropped."
+              }
+            },
+            "description": "The step output as a typed result: mime, inline data, parsed sheets or a file reference. Null when the step has no output."
+          },
           "error": {},
           "request_meta": {},
           "credential_snapshots": {
@@ -30054,6 +30701,13 @@
                   },
                   "default": []
                 },
+                "documented_endpoints": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectorTemplateDocumentedEndpointOutput"
+                  },
+                  "default": []
+                },
                 "operator_quirks": {
                   "$ref": "#/components/schemas/OperatorQuirks"
                 },
@@ -30153,6 +30807,7 @@
                 "credential_hints",
                 "base_url_options",
                 "example_paths",
+                "documented_endpoints",
                 "recipes",
                 "aws_service",
                 "aws_region",
@@ -30971,6 +31626,156 @@
           "recommended_backoff_ms"
         ]
       },
+      "ConnectorTemplateDocumentedEndpoint": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^\\/"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "params": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "in": {
+                  "type": "string",
+                  "enum": [
+                    "path",
+                    "query",
+                    "header",
+                    "cookie",
+                    "body"
+                  ]
+                },
+                "required": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "name",
+                "in"
+              ]
+            },
+            "default": []
+          },
+          "example_query": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {}
+          }
+        },
+        "required": [
+          "method",
+          "path",
+          "summary"
+        ]
+      },
+      "ConnectorTemplateDocumentedEndpointOutput": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^\\/"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "params": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "in": {
+                  "type": "string",
+                  "enum": [
+                    "path",
+                    "query",
+                    "header",
+                    "cookie",
+                    "body"
+                  ]
+                },
+                "required": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "name",
+                "in",
+                "required",
+                "type"
+              ]
+            },
+            "default": []
+          },
+          "example_query": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {}
+          }
+        },
+        "required": [
+          "method",
+          "path",
+          "summary",
+          "params",
+          "example_query"
+        ]
+      },
       "OperatorQuirks": {
         "type": "object",
         "properties": {
@@ -31610,6 +32415,13 @@
             },
             "default": []
           },
+          "documented_endpoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorTemplateDocumentedEndpointOutput"
+            },
+            "default": []
+          },
           "operator_quirks": {
             "$ref": "#/components/schemas/OperatorQuirks"
           },
@@ -31705,6 +32517,7 @@
           "credential_hints",
           "base_url_options",
           "example_paths",
+          "documented_endpoints",
           "recipes",
           "aws_service",
           "aws_region",
@@ -31903,6 +32716,13 @@
             "type": "array",
             "items": {
               "type": "string"
+            },
+            "default": []
+          },
+          "documented_endpoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorTemplateDocumentedEndpoint"
             },
             "default": []
           },
@@ -34167,7 +34987,8 @@
           "swagger-ui-scrape",
           "llms-txt",
           "html-scrape",
-          "playwright-crawl"
+          "playwright-crawl",
+          "template-documented"
         ]
       },
       "DiscoveredAuthScheme": {
@@ -34332,6 +35153,12 @@
               "string",
               "null"
             ]
+          },
+          "enum": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -34732,7 +35559,7 @@
               "conversation_id",
               "tool_call_id"
             ],
-            "description": "The paused chat step this payment belongs to. Answer it right away with POST /v1/conversations/{conversation_id}/tool-calls/{tool_call_id}/respond and output {confirmed: true} after an approval or {confirmed: false} after a rejection; the device ticket lives 60 seconds. Null for a workflow run, which continues by itself."
+            "description": "The paused chat step this payment belongs to. Answer it right away on its card: find the card whose tool_call_id matches in GET /v1/conversations/{conversation_id}/cards, then POST /v1/conversations/{conversation_id}/cards/{card_id}/act with action answer and output {confirmed: true} after an approval or {confirmed: false} after a rejection; the device ticket lives 60 seconds. Null for a workflow run, which continues by itself."
           }
         },
         "required": [
@@ -38751,6 +39578,12 @@
               "null"
             ],
             "maxLength": 300
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskRunStep"
+            }
           }
         },
         "required": [
@@ -38779,7 +39612,50 @@
           "ended_at",
           "created_at",
           "updated_at",
-          "pending_question"
+          "pending_question",
+          "steps"
+        ]
+      },
+      "TaskRunStep": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string"
+          },
+          "workflow_slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "input": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {}
+          },
+          "input_truncated": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "tool",
+          "workflow_slug",
+          "input",
+          "input_truncated",
+          "outcome",
+          "at"
         ]
       },
       "TaskAuthorityPreview": {
@@ -39770,6 +40646,13 @@
               },
               "attachment": {
                 "$ref": "#/components/schemas/IntakeAttachment"
+              },
+              "independent": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ],
+                "description": "Present when the note was collected as an independent note: it is never merged into a similar item and no similar item is merged into it."
               }
             },
             "required": [
@@ -39957,6 +40840,10 @@
           },
           "original_snapshot": {
             "$ref": "#/components/schemas/IntakeOriginalSnapshot"
+          },
+          "independent_note": {
+            "type": "boolean",
+            "description": "Collect a note on its own: it is never merged into a similar open item and no similar item is merged into it. Only for notes without source_url."
           }
         },
         "required": [
@@ -43771,11 +44658,15 @@
                   },
                   "status": {
                     "type": "string"
+                  },
+                  "held": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
                   "execution_id",
-                  "status"
+                  "status",
+                  "held"
                 ]
               },
               "last_successful_probe": {
@@ -44029,6 +44920,7 @@
                           "save_workflow_draft",
                           "external_write",
                           "generic",
+                          "authorization",
                           "partial_diff_approval",
                           "mcp_local_command",
                           "local_confirmation"
@@ -45133,6 +46025,265 @@
             "description": "Dismisses the question; never approves."
           }
         }
+      },
+      "SupportReplyResponse": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/ChatCard"
+          },
+          "message_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "card",
+          "message_id"
+        ]
+      },
+      "ChatCard": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "confirm",
+              "choice",
+              "multi",
+              "text",
+              "form",
+              "support",
+              "status",
+              "result"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "fulfilled",
+              "superseded",
+              "expired",
+              "cancelled"
+            ]
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tool_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tool_call_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "elicitation_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "parent_message_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "input": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {}
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "action": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "answer": {},
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "superseded_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "acting": {
+            "type": "boolean",
+            "description": "True while an accepted click is still being carried out."
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolved_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "conversation_id",
+          "kind",
+          "state",
+          "question",
+          "summary",
+          "tool_name",
+          "tool_call_id",
+          "elicitation_id",
+          "parent_message_id",
+          "input",
+          "payload",
+          "action",
+          "reason",
+          "superseded_by",
+          "acting",
+          "expires_at",
+          "resolved_at",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "SupportReplyBody": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "in_progress",
+              "answered"
+            ],
+            "description": "Moves the request forward; a status never moves back."
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000,
+            "description": "The reply, delivered as a message in the conversation the request came from."
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "ChatCardList": {
+        "type": "object",
+        "properties": {
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatCard"
+            }
+          }
+        },
+        "required": [
+          "cards"
+        ]
+      },
+      "ActChatCardResponse": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/ChatCard"
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "True when the same action was already accepted; nothing ran a second time."
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ConversationRunOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "card",
+          "replayed",
+          "outcome"
+        ]
+      },
+      "ActChatCardBody": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "answer",
+              "cancel",
+              "send",
+              "dismiss"
+            ],
+            "description": "answer and cancel resolve a question card; send and dismiss decide a support card."
+          },
+          "output": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "The answer, shaped like the originating ask_user_* output."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "action"
+        ]
       },
       "DeleteConversationResponse": {
         "type": "object",
@@ -46329,6 +47480,105 @@
               "schedule"
             ]
           },
+          "run_input_available": {
+            "type": "boolean",
+            "description": "True when the dry run left an input the first real run can reuse."
+          },
+          "environment_blocks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "environment": {
+                  "type": "string",
+                  "enum": [
+                    "dev",
+                    "prod"
+                  ]
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "connector_missing",
+                    "connector_without_sign_in",
+                    "connector_needs_sign_in_again",
+                    "connector_switched_off"
+                  ]
+                },
+                "step_id": {
+                  "type": "string"
+                },
+                "connector_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "environment",
+                "code",
+                "step_id",
+                "connector_name"
+              ]
+            },
+            "description": "Why an environment cannot run this workflow yet, per connector step."
+          },
+          "public_connectors_to_promote": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "connector_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "connector_id",
+                "slug",
+                "display_name"
+              ]
+            },
+            "default": [],
+            "description": "Public connectors that move from test to production when this run is confirmed."
+          },
+          "approval": {
+            "type": "object",
+            "properties": {
+              "required": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "rule",
+                  "confirmed",
+                  "read_only",
+                  "none"
+                ]
+              },
+              "rule_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "revision": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "required",
+              "reason"
+            ]
+          },
           "result": {
             "type": [
               "object",
@@ -46368,6 +47618,82 @@
                   "null"
                 ],
                 "format": "uuid"
+              },
+              "approval_source": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "click",
+                  "typed",
+                  "rule",
+                  null
+                ],
+                "description": "How the final run was confirmed: a click, a typed short reply or a rule."
+              },
+              "approval_rule": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ids",
+                  "revision",
+                  "name"
+                ],
+                "description": "The workspace rule that confirmed the final run instead of the person."
+              },
+              "run": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "not_requested",
+                      "blocked",
+                      "queued",
+                      "running",
+                      "succeeded",
+                      "failed"
+                    ]
+                  },
+                  "execution_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "state",
+                  "execution_id",
+                  "reason"
+                ]
               }
             },
             "required": [
@@ -46377,7 +47703,9 @@
               "saved",
               "activated",
               "granted",
-              "pair_request_id"
+              "pair_request_id",
+              "approval_source",
+              "run"
             ]
           }
         },
@@ -46396,7 +47724,55 @@
           "affected_triggers",
           "actions",
           "suggested_actions",
-          "result"
+          "run_input_available",
+          "environment_blocks",
+          "approval",
+          "result",
+          "public_connectors_to_promote"
+        ]
+      },
+      "FinalRunLink": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "unknown",
+              "expired",
+              "used",
+              "forbidden",
+              "changed",
+              "session_required"
+            ]
+          },
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "elicitation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expires_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "FinalRunLinkResolve": {
+        "type": "object",
+        "properties": {
+          "grant": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "grant"
         ]
       },
       "SuggestNextFeedbackResponse": {
@@ -52538,6 +53914,13 @@
                 "kind"
               ]
             }
+          },
+          "uses": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         },
         "required": [
@@ -52546,7 +53929,8 @@
           "rules",
           "areas",
           "catalog",
-          "legacy"
+          "legacy",
+          "uses"
         ]
       },
       "WorkspaceMcpChangeApprovals": {
@@ -53939,6 +55323,18 @@
               "string",
               "null"
             ]
+          },
+          "facets": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "$ref": "#/components/schemas/AuditKindFacet"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "description": "Present only with facets=true on the first page: entries per kind over the whole filtered set."
           }
         },
         "required": [
@@ -54166,6 +55562,17 @@
           "action": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "approval",
+              "run",
+              "change",
+              "created",
+              "error",
+              "access"
+            ]
+          },
           "resource_type": {
             "type": "string"
           },
@@ -54240,6 +55647,9 @@
             },
             "description": "Safe recorded facts of this action (versions, environment, validity, operation); never contents."
           },
+          "run": {
+            "$ref": "#/components/schemas/AuditRunContext"
+          },
           "metadata": {
             "type": "object",
             "additionalProperties": {}
@@ -54269,6 +55679,7 @@
           "changed_fields",
           "changes",
           "action",
+          "kind",
           "resource_type",
           "resource_id",
           "resource_name",
@@ -54280,7 +55691,127 @@
           "reason",
           "reason_redacted",
           "details",
+          "run",
           "metadata"
+        ]
+      },
+      "AuditRunContext": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "execution_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workflow_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "workflow_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workflow_version_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "workflow_version": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "person",
+              "system_account",
+              "schedule",
+              "webhook",
+              "approval",
+              "engine",
+              "unknown"
+            ]
+          },
+          "actor_type": {
+            "type": "string",
+            "enum": [
+              "user",
+              "system_account",
+              "system",
+              "unknown"
+            ]
+          },
+          "actor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "execution_id",
+          "workflow_id",
+          "workflow_name",
+          "workflow_version_id",
+          "workflow_version",
+          "trigger",
+          "actor_type",
+          "actor_id"
+        ],
+        "description": "The run this entry belongs to and who it acts for, read from the run record. Null when the entry is not part of a run."
+      },
+      "AuditKindFacet": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "approval": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "run": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "change": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "created": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "error": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "access": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "all",
+          "approval",
+          "run",
+          "change",
+          "created",
+          "error",
+          "access"
         ]
       },
       "DiagnosticsErrorListResponse": {
@@ -55844,9 +57375,11 @@
                     "type": "string"
                   }
                 }
-              ]
+              ],
+              "description": "Up to two of workflow_id, status, outcome, request_source. outcome is the status, except that a succeeded run whose writes were held reads `held`."
             },
             "required": false,
+            "description": "Up to two of workflow_id, status, outcome, request_source. outcome is the status, except that a succeeded run whose writes were held reads `held`.",
             "name": "group_by",
             "in": "query"
           },
@@ -58473,11 +60006,18 @@
             }
           },
           "422": {
-            "description": "Unusable endpoint",
+            "description": "The model did not answer the check. The code names why, details.reason carries the provider's reason and details.suggested_model a smaller model of the same connection that answered.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AiConnectionCheckFailed"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
                 }
               }
             }
@@ -58553,7 +60093,7 @@
           "settings"
         ],
         "summary": "Choose the model that answers and its fallback",
-        "description": "Saves the chat model and its fallback for this workspace. Authoring, background, judging and summaries follow it unless a role has its own assignment.",
+        "description": "Saves the chat model and its fallback for this workspace. Authoring, background, judging and summaries follow it unless a role has its own assignment. A newly chosen primary model first gets the same short test request as a new connection: when it fails within 20 seconds nothing is saved and the 422 names why, with a smaller model of the same connection that answered when there is one. After 20 seconds the choice is saved and the check finishes in the background; read its result from GET /v1/settings/ai/selection/check.",
         "security": [
           {
             "bearerAuth": []
@@ -58570,11 +60110,11 @@
         },
         "responses": {
           "200": {
-            "description": "Updated AI setup",
+            "description": "Updated AI setup with the result of the model check",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AiSetup"
+                  "$ref": "#/components/schemas/AiSelectionResult"
                 }
               }
             }
@@ -58621,6 +60161,69 @@
           },
           "409": {
             "description": "Connection refused by workspace policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The model did not answer the check. The code names why, details.reason carries the provider's reason and details.suggested_model a smaller model of the same connection that answered.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AiConnectionCheckFailed"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/settings/ai/selection/check": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Read the result of the check for the chosen chat model",
+        "description": "The latest check of the chosen chat model: pending while it still runs in the background, then passed or failed with the reason and a suggested smaller model.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Check of the chosen chat model",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSelectionCheck"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -58769,7 +60372,7 @@
             }
           },
           "422": {
-            "description": "The hosted trial role takes one target",
+            "description": "The hosted trial role takes one target, or a model lacks the role's capability",
             "content": {
               "application/json": {
                 "schema": {
@@ -61870,7 +63473,7 @@
             }
           },
           "422": {
-            "description": "invalid_timezone — not an IANA time zone; llm_key_rejected — the provider refused the key; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine. Nothing is created.",
+            "description": "invalid_timezone — not an IANA time zone; llm_key_rejected — the provider refused the key; llm_provider_quota_exhausted — the provider accepted the key but there is no credit or quota left; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine. Nothing is created.",
             "content": {
               "application/json": {
                 "schema": {
@@ -62806,7 +64409,7 @@
             }
           },
           "422": {
-            "description": "llm_key_required — a different provider needs its own key; llm_key_rejected — the provider refused the key; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine. Nothing is saved and the stored key stays active.",
+            "description": "llm_key_required — a different provider needs its own key; llm_key_rejected — the provider refused the key; llm_provider_quota_exhausted — the provider accepted the key but there is no credit or quota left; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine. Nothing is saved and the stored key stays active.",
             "content": {
               "application/json": {
                 "schema": {
@@ -66453,7 +68056,7 @@
           "devices"
         ],
         "summary": "List the steps on one of the person's devices that wait for their confirmation",
-        "description": "Only the device's person sees them. Answer one through the tool-call respond route of its conversation.",
+        "description": "Only the device's person sees them. Answer one on its card: find the card whose tool_call_id is the confirmation_id in GET /v1/conversations/{conversation_id}/cards, then POST /v1/conversations/{conversation_id}/cards/{card_id}/act with action answer and output {confirmed}.",
         "parameters": [
           {
             "schema": {
@@ -70006,7 +71609,7 @@
         "tags": [
           "workflows"
         ],
-        "summary": "Activate a reviewed saved draft from a human browser without authorizing runs; a run starts only when start_run is set",
+        "summary": "Activate a reviewed saved draft from a human browser without authorizing runs; start_run with conversation_id starts the run that chat prepared, in the chosen execution_environment (dev or prod)",
         "security": [
           {
             "bearerAuth": []
@@ -70072,7 +71675,7 @@
         },
         "responses": {
           "200": {
-            "description": "Activated without execution authority; no run starts unless start_run is set",
+            "description": "Activated without execution authority; live_test reports the run start_run requested, in the chosen execution_environment, or not_requested",
             "content": {
               "application/json": {
                 "schema": {
@@ -70106,6 +71709,18 @@
                             "running",
                             "succeeded",
                             "failed"
+                          ]
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "queue_unavailable",
+                            "conversation_forbidden",
+                            "execution_suppressed",
+                            "version_not_current",
+                            "run_rejected",
+                            "enqueue_failed",
+                            "run_failed"
                           ]
                         },
                         "execution_id": {
@@ -70302,7 +71917,7 @@
         "tags": [
           "workflows"
         ],
-        "summary": "Grant a reviewed finite boundary from an authenticated human browser; no run starts unless start_run is set",
+        "summary": "Grant a reviewed finite boundary from an authenticated human browser; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod)",
         "security": [
           {
             "bearerAuth": []
@@ -70396,7 +72011,7 @@
         },
         "responses": {
           "201": {
-            "description": "Exact local authority; explicit activation promotes the reviewed draft atomically; a run starts only when start_run is set",
+            "description": "Exact local authority; explicit activation promotes the reviewed draft atomically; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod)",
             "content": {
               "application/json": {
                 "schema": {
@@ -70599,7 +72214,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Exact local authority; explicit activation promotes the reviewed draft atomically; a run starts only when start_run is set",
+            "description": "Exact local authority; explicit activation promotes the reviewed draft atomically; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod)",
             "content": {
               "application/json": {
                 "schema": {
@@ -70694,7 +72309,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Exact local authority; explicit activation promotes the reviewed draft atomically; a run starts only when start_run is set",
+            "description": "Exact local authority; explicit activation promotes the reviewed draft atomically; start_run with conversation_id starts the run that chat prepared, in the granted execution_environment (dev or prod)",
             "content": {
               "application/json": {
                 "schema": {
@@ -72270,6 +73885,47 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque `next_cursor` of the previous page, passed back verbatim with the same q, filters, sort and order. When set, offset is ignored."
+            },
+            "required": false,
+            "description": "Opaque `next_cursor` of the previous page, passed back verbatim with the same q, filters, sort and order. When set, offset is ignored.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "needs",
+                "on",
+                "off"
+              ],
+              "description": "Coarse state derived from operating_status and the effective trigger. `needs`: failing, waiting_approval, waiting_connector, repair_required or unapproved. `on`: active with an active schedule or webhook. `off`: stopped, disabled, unknown, or active but only started on demand (request trigger) or with a paused, held or unbound trigger."
+            },
+            "required": false,
+            "description": "Coarse state derived from operating_status and the effective trigger. `needs`: failing, waiting_approval, waiting_connector, repair_required or unapproved. `on`: active with an active schedule or webhook. `off`: stopped, disabled, unknown, or active but only started on demand (request trigger) or with a paused, held or unbound trigger.",
+            "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Pass `true` to add `facets` with counts per state and per category (and per source where offered). Each facet counts over the q-filtered set and ignores its own filter."
+            },
+            "required": false,
+            "description": "Pass `true` to add `facets` with counts per state and per category (and per source where offered). Each facet counts over the q-filtered set and ignores its own filter.",
+            "name": "facets",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "enum": [
                 "draft",
                 "active",
@@ -73470,7 +75126,7 @@
           "executions"
         ],
         "summary": "Rerun an execution with lineage to the original",
-        "description": "Runs the SAME workflow version as the original execution with the original input (overridable). The new execution's parent_execution_id points at the original, so the chain is queryable via GET /v1/executions?parent_execution_id=.",
+        "description": "Runs the SAME workflow version as the original execution with the original input (overridable). The new execution's parent_execution_id points at the original, so the chain is queryable via GET /v1/executions?parent_execution_id=. A rerun of a workflow that writes is held, except `hold_writes:false` on a succeeded run whose writes were all held: that sends them once under the version's approval (a repeat replays the same run) or is refused when no approval covers it.",
         "security": [
           {
             "bearerAuth": []
@@ -73665,6 +75321,62 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/outputs/{file_id}/download": {
+      "get": {
+        "tags": [
+          "executions"
+        ],
+        "summary": "Download a file a run produced as output",
+        "description": "Streams a file that a step of this run stored as output, with its content type and a Content-Disposition filename. Needs the same access as reading the run; sensitive runs do not serve output files.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/FileId"
+            },
+            "required": true,
+            "name": "file_id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file bytes",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Run or output file not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -80873,10 +82585,27 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 200
+              "maxLength": 200,
+              "description": "Matches name, goal or description."
             },
             "required": false,
+            "description": "Matches name, goal or description.",
             "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "needs",
+                "on",
+                "paused"
+              ],
+              "description": "Coarse state, in this precedence. `paused`: the task is paused. `needs`: the latest run failed, waits for an answer or approval, or has a result to confirm, or the next start is held for a missing or expired permission grant or missing AI access. `on`: every other active task."
+            },
+            "required": false,
+            "description": "Coarse state, in this precedence. `paused`: the task is paused. `needs`: the latest run failed, waits for an answer or approval, or has a result to confirm, or the next start is held for a missing or expired permission grant or missing AI access. `on`: every other active task.",
+            "name": "state",
             "in": "query"
           },
           {
@@ -80925,6 +82654,32 @@
             "required": false,
             "name": "offset",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque `next_cursor` of the previous page, passed back verbatim with the same q, filters, sort and order. When set, offset is ignored."
+            },
+            "required": false,
+            "description": "Opaque `next_cursor` of the previous page, passed back verbatim with the same q, filters, sort and order. When set, offset is ignored.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Pass `true` to add `facets` with counts per state and per category (and per source where offered). Each facet counts over the q-filtered set and ignores its own filter."
+            },
+            "required": false,
+            "description": "Pass `true` to add `facets` with counts per state and per category (and per source where offered). Each facet counts over the q-filtered set and ignores its own filter.",
+            "name": "facets",
+            "in": "query"
           }
         ],
         "responses": {
@@ -80940,12 +82695,64 @@
                     {
                       "type": "object",
                       "properties": {
+                        "next_cursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Cursor for the next page; null on the last page."
+                        },
                         "total": {
                           "type": "integer",
                           "minimum": 0
+                        },
+                        "facets": {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "object",
+                              "properties": {
+                                "all": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "needs": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "on": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "paused": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              },
+                              "required": [
+                                "all",
+                                "needs",
+                                "on",
+                                "paused"
+                              ]
+                            },
+                            "category": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "category"
+                          ],
+                          "description": "Present only with facets=true."
                         }
                       },
                       "required": [
+                        "next_cursor",
                         "total"
                       ]
                     }
@@ -82257,6 +84064,18 @@
         "parameters": [
           {
             "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Matches title, text, note or source address."
+            },
+            "required": false,
+            "description": "Matches title, text, note or source address.",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
               "$ref": "#/components/schemas/CatalogCategory"
             },
             "required": false,
@@ -82276,6 +84095,56 @@
             },
             "required": false,
             "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253,
+              "description": "Host of the clip's source address, lowercased and without a leading `www.` (e.g. `heise.de`). Items without a source address have no source."
+            },
+            "required": false,
+            "description": "Host of the clip's source address, lowercased and without a leading `www.` (e.g. `heise.de`). Items without a source address have no source.",
+            "name": "source",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 200,
+              "description": "Page size. Without limit and cursor every matching item is returned."
+            },
+            "required": false,
+            "description": "Page size. Without limit and cursor every matching item is returned.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque `next_cursor` of the previous page, passed back verbatim with the same q, filters, sort and order. When set, offset is ignored."
+            },
+            "required": false,
+            "description": "Opaque `next_cursor` of the previous page, passed back verbatim with the same q, filters, sort and order. When set, offset is ignored.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Pass `true` to add `facets` with counts per state and per category (and per source where offered). Each facet counts over the q-filtered set and ignores its own filter."
+            },
+            "required": false,
+            "description": "Pass `true` to add `facets` with counts per state and per category (and per source where offered). Each facet counts over the q-filtered set and ignores its own filter.",
+            "name": "facets",
             "in": "query"
           },
           {
@@ -82311,11 +84180,77 @@
                     "total": {
                       "type": "integer",
                       "minimum": 0
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Cursor for the next page; null on the last page."
+                    },
+                    "facets": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "object",
+                          "properties": {
+                            "all": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "collected": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "reviewing": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "admitted": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "discarded": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "all",
+                            "collected",
+                            "reviewing",
+                            "admitted",
+                            "discarded"
+                          ]
+                        },
+                        "category": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "source": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "description": "Items per source host, e.g. `heise.de`."
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "category",
+                        "source"
+                      ],
+                      "description": "Present only with facets=true."
                     }
                   },
                   "required": [
                     "items",
-                    "total"
+                    "total",
+                    "next_cursor"
                   ]
                 }
               }
@@ -86058,6 +87993,16 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "conversation_model_not_configured — the model is not one of the workspace's chat models",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -86150,6 +88095,16 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "conversation_model_not_configured — the model is not one of the workspace's chat models",
             "content": {
               "application/json": {
                 "schema": {
@@ -86780,6 +88735,51 @@
         }
       }
     },
+    "/v1/conversations/{id}/setup-sample/final-run": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Save a setup sample and open its final-run card",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Saved draft with final-run card",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "elicitation_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "elicitation_id"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/conversations/{id}/elicitations/{elicitation_id}/respond": {
       "post": {
         "tags": [
@@ -86937,6 +88937,201 @@
           },
           "422": {
             "description": "Answer failed validation against the originating ask_user_* input — the elicitation stays pending; fix the flagged fields (details.field_errors) and re-submit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/support/requests/{intake_item_id}/replies": {
+      "post": {
+        "tags": [
+          "feedback"
+        ],
+        "summary": "Answer a support request sent from a chat and move its status forward",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "intake_item_id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportReplyBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportReplyResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No support request from a chat has this intake item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}/cards": {
+      "get": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "List the cards of a conversation with their server state",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatCardList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}/cards/{card_id}/act": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Act on an open card; repeating the same action replays the result",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "card_id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActChatCardBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActChatCardResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card is no longer open (card_already_answered, card_superseded, card_expired, card_cancelled), another click on it is still running (card_busy), or a response is already running for this conversation. details.card carries the current card.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The card does not offer this action (card_action_unsupported) or the answer failed validation (elicitation_validation_failed); the card stays open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The support request could not reach the central support through the installed subkit-support workflows (support_relay_failed, support_relay_refused); the card stays open",
             "content": {
               "application/json": {
                 "schema": {
@@ -87801,7 +89996,7 @@
             }
           },
           "409": {
-            "description": "Stale or unavailable review",
+            "description": "Stale review (workflow_review_stale): prepare it again",
             "content": {
               "application/json": {
                 "schema": {
@@ -87811,7 +90006,7 @@
             }
           },
           "410": {
-            "description": "Review expired",
+            "description": "Review expired, or the save confirmation was superseded (review_elicitation_unavailable)",
             "content": {
               "application/json": {
                 "schema": {
@@ -87821,7 +90016,7 @@
             }
           },
           "422": {
-            "description": "Review blocked",
+            "description": "Review blocked; the message names the reason",
             "content": {
               "application/json": {
                 "schema": {
@@ -87939,6 +90134,18 @@
                   },
                   "save_only": {
                     "type": "boolean"
+                  },
+                  "start_run": {
+                    "type": "boolean",
+                    "description": "Start one run with the dry-run input right after the approval."
+                  },
+                  "approval_source": {
+                    "type": "string",
+                    "enum": [
+                      "click",
+                      "typed"
+                    ],
+                    "description": "How the person confirmed: a click on the card or a typed short reply."
                   }
                 },
                 "required": [
@@ -87981,7 +90188,7 @@
             }
           },
           "409": {
-            "description": "Stale review",
+            "description": "Stale review (workflow_review_stale): prepare it again",
             "content": {
               "application/json": {
                 "schema": {
@@ -88001,7 +90208,50 @@
             }
           },
           "422": {
-            "description": "Review blocked",
+            "description": "Review blocked; the message names the reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/final-run-links/resolve": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalRunLinkResolve"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The final-run card this link opens, or why it does not",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinalRunLink"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Human session required",
             "content": {
               "application/json": {
                 "schema": {
@@ -92589,7 +94839,7 @@
           "settings"
         ],
         "summary": "Allow or stop reversible SubKit changes from AI clients without an approval link",
-        "description": "Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Always ask first” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.",
+        "description": "Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Ask before writing” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.",
         "security": [
           {
             "bearerAuth": []
@@ -95067,6 +97317,18 @@
           },
           {
             "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Case-insensitive text match on the action, the resource, the reason and the recorded metadata, such as a workflow or task name."
+            },
+            "required": false,
+            "description": "Case-insensitive text match on the action, the resource, the reason and the recorded metadata, such as a workflow or task name.",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 500
@@ -95084,6 +97346,20 @@
             },
             "required": false,
             "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Pass `true` to add `facets.kind`: entries per kind over the whole filtered set. Ignored with a cursor."
+            },
+            "required": false,
+            "description": "Pass `true` to add `facets.kind`: entries per kind over the whole filtered set. Ignored with a cursor.",
+            "name": "facets",
             "in": "query"
           }
         ],

@@ -1,4 +1,5 @@
 import { AI_SETUP_COCKPIT_PATH } from "@shared/ai-setup.ts";
+import { PROVIDER_FAILURE_NOTICES } from "@shared/i18n/provider-failure-notices.ts";
 import {
   HostedResourceCountError,
   HostedStorageQuotaError,
@@ -39,8 +40,11 @@ export interface TurnFailure {
   timeout?: { phase: TimeoutPhase; timeout_ms: number | null };
 }
 
-function timeoutMessage(timeout_ms: number): string {
-  return `Timed out after ${Math.ceil(timeout_ms / 1000)} s`;
+function timeoutMessage(phase: TimeoutPhase, timeout_ms: number): string {
+  const seconds = Math.ceil(timeout_ms / 1000);
+  return phase === "chunk"
+    ? `The model stopped responding for ${seconds} s`
+    : `Timed out after ${seconds} s`;
 }
 
 export class LlmTimeoutError extends Error {
@@ -49,7 +53,7 @@ export class LlmTimeoutError extends Error {
   readonly timeout_ms: number;
 
   constructor(phase: TimeoutPhase, timeout_ms: number, options?: { cause?: unknown }) {
-    super(timeoutMessage(timeout_ms), options);
+    super(timeoutMessage(phase, timeout_ms), options);
     this.phase = phase;
     this.timeout_ms = timeout_ms;
   }
@@ -143,7 +147,12 @@ export function describeTurnFailure(error: unknown, now: Date = new Date()): Tur
     const timeout_ms = timeoutBudgetOf(error);
     return {
       code: "llm_timeout",
-      message: timeout_ms === null ? "Timed out" : timeoutMessage(timeout_ms),
+      message:
+        timeout_ms !== null
+          ? timeoutMessage(phase, timeout_ms)
+          : phase === "chunk"
+            ? "The model stopped responding"
+            : "Timed out",
       at,
       timeout: { phase, timeout_ms },
     };
@@ -163,25 +172,6 @@ export function describeTurnFailure(error: unknown, now: Date = new Date()): Tur
 const MODEL_UNAVAILABLE_RE =
   /model_not_found|no such (?:language)?model|unknown model|invalid model|model\b[^\n]{0,160}?\b(?:does not exist|not found|is not supported|do(?:es)? not have access)/i;
 
-const PROVIDER_FAILURE_NOTICES = {
-  model: {
-    de: "Das eingestellte KI-Modell ist beim Anbieter nicht verfügbar, deshalb kam keine Antwort. Wähle unter Einstellungen → KI & Modelle ein verfügbares Modell und sende deine Nachricht dann erneut.",
-    en: "The configured AI model is not available at the provider, so no answer was produced. Choose an available model under Settings → AI & models, then send your message again.",
-  },
-  key: {
-    de: "Der KI-Anbieter hat deinen API-Schlüssel abgelehnt, deshalb kam keine Antwort. Ersetze den Schlüssel unter Einstellungen → KI & Modelle und sende deine Nachricht dann erneut.",
-    en: "The AI provider rejected your API key, so no answer was produced. Replace the key under Settings → AI & models, then send your message again.",
-  },
-  access: {
-    de: "Für diesen Arbeitsbereich ist noch kein KI-Zugang eingerichtet, deshalb kam keine Antwort. Verbinde unter Einstellungen → KI & Modelle einen Anbieter und sende deine Nachricht dann erneut.",
-    en: "This workspace has no AI access yet, so no answer was produced. Connect a provider under Settings → AI & models, then send your message again.",
-  },
-  provider: {
-    de: "Der KI-Anbieter hat nicht geantwortet, deshalb kam keine Antwort. Prüfe Anbieter und Modell unter Einstellungen → KI & Modelle und sende deine Nachricht dann erneut.",
-    en: "The AI provider did not answer, so no answer was produced. Check the provider and model under Settings → AI & models, then send your message again.",
-  },
-} as const;
-
 export function providerFailureNotice(
   error: unknown,
   locale: "de" | "en",
@@ -196,6 +186,7 @@ function providerFailureText(error: unknown, locale: "de" | "en"): string | null
   const failure = describeTurnFailure(error);
   if (failure.code === "ai_access_missing") return PROVIDER_FAILURE_NOTICES.access[locale];
   if (failure.code === "llm_key_rejected") return PROVIDER_FAILURE_NOTICES.key[locale];
+  if (failure.kind === "model_unsupported") return PROVIDER_FAILURE_NOTICES.unsupported[locale];
   const message = error instanceof Error ? error.message : String(error ?? "");
   const status = (error as { statusCode?: unknown } | null)?.statusCode;
   const modelUnavailable = MODEL_UNAVAILABLE_RE.test(message) || status === 404;

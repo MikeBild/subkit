@@ -57,7 +57,7 @@ export const createApiKeyTool: ConversationTool = {
   use_case:
     "Use AFTER the user explicitly confirms they want a new API key minted (for an MCP-client integration, an SDK quickstart, or a one-off script). Pair with `revoke_api_key` for rotation.",
   important_notes: [
-    "The plaintext key is returned ONCE. Surface it verbatim in the same turn; the user has no way to retrieve it later.",
+    "In the Cockpit chat the key goes straight to the person in a card shown once, and the result only says `secret_shown_once`; never print or invent a key there. Over MCP the plaintext key is returned once; surface it verbatim in the same turn.",
     "Omitted scopes inherit the signed-in person's own credential limits. A key can never carry a permission the person does not hold. Prefer narrower scopes (e.g. ['workflow:read']) for production integrations.",
     "When the caller is not admin, owner_kind/owner_id are forced to the calling user — admin-only flags are ignored gracefully.",
   ],
@@ -133,6 +133,24 @@ export const createApiKeyTool: ConversationTool = {
         scopes: issued.view.scopes,
       },
     });
+
+    const api_key = {
+      id: issued.view.id,
+      prefix: issued.view.prefix,
+      scopes: issued.view.scopes,
+    };
+    if (ctx.emitSecretOnce && !ctx.direct_mcp_invocation && ctx.surface !== "mcp") {
+      ctx.emitSecretOnce({ label: args.name ?? issued.view.prefix, value: issued.plaintext });
+      return {
+        ok: true,
+        data: {
+          secret_shown_once: true,
+          api_key,
+          audit_log_id,
+          note: "The key is shown to the person once in a card in the chat. You never see it: do not repeat, guess or reprint it. Tell the person it is in the card above and only visible now.",
+        },
+      };
+    }
 
     return {
       ok: true,

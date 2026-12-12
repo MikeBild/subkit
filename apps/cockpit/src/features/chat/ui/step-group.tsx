@@ -1,10 +1,10 @@
 import { cn } from "@ui/lib/utils";
-import { Check, ChevronRight, CircleAlert, LoaderCircle } from "lucide-react";
+import { Ban, Check, ChevronRight, CircleAlert, LoaderCircle } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useI18n } from "@/lib/i18n-context";
 import { CHAT_QUIET_ROW } from "./rhythm";
 
-export type StepState = "ok" | "problem" | "running" | "neutral";
+export type StepState = "ok" | "problem" | "running" | "neutral" | "skipped" | "stopped";
 
 export interface StepLine {
   key: string;
@@ -19,6 +19,8 @@ export interface StepLine {
 export function StepIcon({ state }: { state: StepState }) {
   if (state === "problem")
     return <CircleAlert aria-hidden="true" className="size-3.5 shrink-0 text-warning-ink" />;
+  if (state === "skipped" || state === "stopped")
+    return <Ban aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />;
   if (state === "running")
     return (
       <LoaderCircle aria-hidden="true" className="size-3.5 shrink-0 motion-safe:animate-spin" />
@@ -34,19 +36,22 @@ export function StepIcon({ state }: { state: StepState }) {
 export function StepToggleLabel({
   total,
   problems,
+  stopped = 0,
   open,
 }: {
   total: number;
   problems: number;
+  stopped?: number;
   open: boolean;
 }) {
-  const { tn } = useI18n();
+  const { t, tn } = useI18n();
   return (
     <>
       <span>{tn("chat.steps.count", total)}</span>
       {problems > 0 ? (
         <span className="text-warning-ink">{`· ${tn("chat.steps.problems", problems)}`}</span>
       ) : null}
+      {stopped > 0 ? <span>{`· ${t("chat.steps.stopped")}`}</span> : null}
       <ChevronRight
         aria-hidden="true"
         className={cn(
@@ -70,6 +75,7 @@ export function StepGroup({
   const [open, setOpen] = useState(false);
   const listId = useId();
   const problems = steps.filter((step) => step.state === "problem").length;
+  const stopped = steps.filter((step) => step.state === "stopped").length;
   const running = steps.some((step) => step.state === "running");
   return (
     <div className="min-w-0" data-cockpit-ui="chat-steps" data-testid={testId}>
@@ -85,8 +91,10 @@ export function StepGroup({
         data-testid={`${testId}-toggle`}
         data-problems={problems}
       >
-        <StepIcon state={problems > 0 ? "problem" : running ? "running" : "ok"} />
-        <StepToggleLabel total={steps.length} problems={problems} open={open} />
+        <StepIcon
+          state={problems > 0 ? "problem" : running ? "running" : stopped > 0 ? "stopped" : "ok"}
+        />
+        <StepToggleLabel total={steps.length} problems={problems} stopped={stopped} open={open} />
       </button>
       <StepList id={listId} steps={steps} hidden={!open} testId={`${testId}-list`} />
       {after}

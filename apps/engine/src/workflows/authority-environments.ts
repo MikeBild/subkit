@@ -8,6 +8,7 @@ import {
 } from "@shared/approval-choice.ts";
 import { automationEnvironmentDecision } from "@shared/workflow-automation.ts";
 import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { publiclyPromotable } from "../connectors/index.ts";
 import { connectorEnvironmentKey } from "../connectors/service.ts";
 import { loadConnectorSystems } from "../connectors/system.ts";
 import type { Executor } from "../db/client.ts";
@@ -120,11 +121,22 @@ async function connectorReferences(db: Executor, tenant_id: string, definition: 
   return references;
 }
 
+export interface ProductionConnectorPromotion {
+  connector_id: string;
+  slug: string;
+  display_name: string;
+  step_id: string;
+}
+
 export async function assessAuthorityEnvironments(
   db: Executor,
   tenant_id: string,
   dag: unknown,
 ): Promise<EnvironmentAssessments> {
+  return (await assessEnvironments(db, tenant_id, dag)).assessed;
+}
+
+async function assessEnvironments(db: Executor, tenant_id: string, dag: unknown) {
   const definition = executableDefinition(dag);
   const references = await connectorReferences(db, tenant_id, definition);
   if (references.refusals.some((refusal) => refusal.reason === "too_many_references"))
@@ -191,6 +203,7 @@ export async function assessAuthorityEnvironments(
     return (rows.find((row) => row.id === connector_id) ?? rows[0])?.display_name ?? null;
   };
   const assessed = {} as EnvironmentAssessments;
+  const promotions: ProductionConnectorPromotion[] = [];
   for (const environment of APPROVAL_ENVIRONMENTS) {
     const reasons: EnvironmentBlock[] = [];
     const push = (reason: EnvironmentBlock) => {
@@ -209,8 +222,18 @@ export async function assessAuthorityEnvironments(
       }
       const row = use.slug === null ? undefined : slugRow(use.slug, environment);
       const lookup = use.connector_id ?? row?.id;
-      const system = lookup ? systems.get(connectorEnvironmentKey(lookup, environment)) : undefined;
-      if (!system || system.environment !== environment) {
+      const fallback = use.slug === null || row ? undefined : slugRow(use.slug, "dev");
+      const system = lookup
+        ? systems.get(connectorEnvironmentKey(lookup, environment))
+        : fallback
+          ? systems.get(connectorEnvironmentKey(fallback.id, "dev"))
+          : undefined;
+      const promotable =
+        system &&
+        system.environment !== environment &&
+        use.credential !== true &&
+        publiclyPromotable(system.connector, await system.getAuthorityMetadata(), environment);
+      if (!system || (system.environment !== environment && !promotable)) {
         const other = APPROVAL_ENVIRONMENTS.flatMap((candidate) => {
           const found = use.slug === null ? undefined : slugRow(use.slug, candidate);
           return found ? [found.display_name] : [];
@@ -236,10 +259,20 @@ export async function assessAuthorityEnvironments(
           connector_id: system.connector.id,
           connector_name: system.connector.display_name,
         });
+      else if (
+        promotable &&
+        !promotions.some((entry) => entry.connector_id === system.connector.id)
+      )
+        promotions.push({
+          connector_id: system.connector.id,
+          slug: system.connector.slug,
+          display_name: system.connector.display_name,
+          step_id,
+        });
     }
     assessed[environment] = { possible: reasons.length === 0, reasons };
   }
-  return assessed;
+  return { assessed, promotions };
 }
 
 export async function recommendAuthorityEnvironment(
@@ -310,10 +343,10 @@ export async function recommendAuthorityEnvironment(
   return recommendEnvironment(context, environments);
 }
 
-export async function assessVersionEnvironments(
+async function versionDag(
   db: Executor,
   input: { tenant_id: string; workflow_id: string; workflow_version_id: string },
-): Promise<EnvironmentAssessments> {
+): Promise<unknown> {
   const [version] = await db
     .select({ dag: workflowVersions.dag })
     .from(workflowVersions)
@@ -329,7 +362,29 @@ export async function assessVersionEnvironments(
     throw Object.assign(new Error("workflow version unavailable"), {
       code: "workflow_version_unavailable",
     });
-  return assessAuthorityEnvironments(db, input.tenant_id, version.dag);
+  return version.dag;
+}
+
+export async function assessVersionEnvironments(
+  db: Executor,
+  input: { tenant_id: string; workflow_id: string; workflow_version_id: string },
+): Promise<EnvironmentAssessments> {
+  return assessAuthorityEnvironments(db, input.tenant_id, await versionDag(db, input));
+}
+
+export async function draftConnectorPromotions(
+  db: Executor,
+  tenant_id: string,
+  dag: unknown,
+): Promise<ProductionConnectorPromotion[]> {
+  return (await assessEnvironments(db, tenant_id, dag)).promotions;
+}
+
+export async function productionConnectorPromotions(
+  db: Executor,
+  input: { tenant_id: string; workflow_id: string; workflow_version_id: string },
+): Promise<ProductionConnectorPromotion[]> {
+  return (await assessEnvironments(db, input.tenant_id, await versionDag(db, input))).promotions;
 }
 
 export async function reviewAuthorityEnvironments(

@@ -20,7 +20,7 @@ import {
   readStartSteps,
   readTenantBranding,
 } from "../../../identity/index.ts";
-import { workspaceChatSetup } from "../../../llm/index.ts";
+import { workspaceAccessFor } from "../../../llm/index.ts";
 import { ALL_PERMISSION_NAMES, can, isOperatorPrincipal } from "../../../rbac/index.ts";
 import { requireAuth } from "../../middleware/auth.ts";
 import { type AppEnv, OPENAPI_INFO } from "../../openapi.ts";
@@ -57,7 +57,10 @@ const CockpitBootstrapResponse = z
       id: z.string().uuid(),
       slug: z.string(),
       display_name: z.string(),
-      timezone: z.string().describe("IANA time zone of the workspace"),
+      timezone: z
+        .string()
+        .nullable()
+        .describe("IANA time zone of the workspace; null until someone chooses one"),
       language: WorkspaceLanguageSchema,
       origin: z.enum(["self_hosted", "self_service"]),
       engine_operator: z
@@ -300,10 +303,11 @@ export function registerCockpitIdentityRoutes(app: OpenAPIHono<AppEnv>): void {
         },
         start_steps: { hidden: identityRow.start_steps_hidden_at !== null, ...startSteps },
         ai_access: (
-          await workspaceChatSetup(db, {
-            id: identityRow.tenant_id,
-            origin: identityRow.tenant_origin,
-          })
+          await workspaceAccessFor(
+            db,
+            { id: identityRow.tenant_id, origin: identityRow.tenant_origin },
+            "chat",
+          )
         ).access,
         identity_memberships: sessionRow.auth_identity_id !== null && !payload.installation_id,
         local_sign_in: !getConfig().auth.hosted.enabled,

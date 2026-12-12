@@ -218,6 +218,32 @@ interface ShrinkResult {
 
 const SHRINK_VERIFY_MAX = 5;
 
+function compactRecordedEval(handle: BranchHandle, root: unknown, rawRef: string) {
+  if (
+    handle.owner !== root ||
+    !handle.node ||
+    !("recorded_eval" in handle.owner) ||
+    handle.owner.recorded_eval !== handle.node
+  )
+    return null;
+  const report = handle.node as Record<string, unknown>;
+  if (
+    typeof report.ok !== "boolean" ||
+    typeof report.summary !== "string" ||
+    report.summary.length > 512 ||
+    !Array.isArray(report.next_actions) ||
+    report.next_actions.length > 12 ||
+    !report.next_actions.every((action) => typeof action === "string" && action.length <= 80)
+  )
+    return null;
+  return {
+    ok: report.ok,
+    summary: report.summary,
+    next_actions: report.next_actions,
+    _note: `Details omitted. Use get_raw_result(ref="${rawRef}", path=["recorded_eval"]) for the full evaluation.`,
+  };
+}
+
 function shrinkToCap(data: unknown, cap: number, rawRef: string): ShrinkResult {
   const sizes = computeJsonSizes(data);
   let current =
@@ -254,12 +280,14 @@ function shrinkToCap(data: unknown, cap: number, rawRef: string): ShrinkResult {
       handle.size >= SHAPE_STUB_MIN_CHARS
         ? `[omitted: ${handle.size} chars · shape: ${handle.shape} — get_raw_result(ref="${rawRef}")]`
         : `[omitted: ${handle.size} chars — get_raw_result(ref="${rawRef}")]`;
-    if (handle.size <= stub.length + 16) continue;
-    handle.replace(stub);
+    const replacement = compactRecordedEval(handle, data, rawRef) ?? stub;
+    const replacementSize = approxJsonLength(replacement);
+    if (handle.size <= replacementSize + 16) continue;
+    handle.replace(replacement);
     if (handle.node !== null) replacedRoots.add(handle.node);
     branchesOmitted += 1;
     charsOmitted += handle.size;
-    current -= handle.size - (stub.length + 2);
+    current -= handle.size - replacementSize;
   }
   return { data, branchesOmitted, charsOmitted };
 }

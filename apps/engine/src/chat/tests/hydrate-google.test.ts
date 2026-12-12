@@ -81,6 +81,6 @@ describe("google chat hydration", () => {
     });
     expect(adapter).not.toBeNull();
     expect(adapter?.platform).toBe("google_chat");
-    expect(registry.findVerifier("google_chat")).not.toBeNull();
+    expect(registry.findInbound("google_chat", undefined)).not.toBeNull();
   });
 });

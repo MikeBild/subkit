@@ -7,7 +7,7 @@ import { useSession } from "@/app/session";
 import { useAttention } from "@/app/use-attention";
 import { chipClass } from "@/components/cockpit/patterns";
 import { useWorkflowCategories } from "@/features/chat/api/mention-sources";
-import { firstJobStarter } from "@/features/setup";
+import { firstJobStarter, SetupSample } from "@/features/setup";
 import { joinNames, missingConnectors, solutionNeeds, solutionText } from "@/features/workflows";
 import { LOCALE_TAGS } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
@@ -15,6 +15,7 @@ import {
   chatStarters,
   MAX_STARTERS,
   retryStarterQuery,
+  sampleEntryVisible,
   starterChips,
   starterGates,
 } from "../model/start-model";
@@ -27,7 +28,8 @@ const CHIP = cn(
 export function ChatStart({ onPick }: { onPick(prompt: string): void }) {
   const { t, locale } = useI18n();
   const [expanded, setExpanded] = useState(false);
-  const permissions = useSession().permissions;
+  const session = useSession();
+  const permissions = session.permissions;
   const gates = starterGates(permissions);
   const setup = useSetup().data;
   const attention = useAttention(permissions);
@@ -87,32 +89,45 @@ export function ChatStart({ onPick }: { onPick(prompt: string): void }) {
   const firstJob = firstJobStarter(setup, t);
   const all = firstJob ? [firstJob, ...starters].slice(0, MAX_STARTERS) : starters;
   const chips = starterChips(all, expanded);
+  const sample = sampleEntryVisible({
+    canWrite: permissions.includes("conversation:write"),
+    ownProvider: session.ai_access?.own_key ?? false,
+    conversations: session.recent_conversations.length,
+    workflows: catalog.workflows,
+  });
   return (
-    <fieldset className="mb-2 flex flex-wrap gap-2" data-testid="chat-starters">
-      <legend className="sr-only">{t("chat.start.chips")}</legend>
-      {chips.shown.map((starter) => (
-        <button
-          key={starter.id}
-          type="button"
-          className={CHIP}
-          title={starter.line}
-          onClick={() => onPick(starter.prompt)}
-          data-testid={`chat-starter-${starter.id}`}
-        >
-          {starter.title}
-        </button>
-      ))}
-      {chips.hidden > 0 ? (
-        <button
-          type="button"
-          className={cn(CHIP, "text-muted-foreground")}
-          aria-expanded={false}
-          onClick={() => setExpanded(true)}
-          data-testid="chat-starters-more"
-        >
-          {t("chat.start.more", { count: chips.hidden })}
-        </button>
+    <>
+      <fieldset className="mb-2 flex flex-wrap gap-2" data-testid="chat-starters">
+        <legend className="sr-only">{t("chat.start.chips")}</legend>
+        {chips.shown.map((starter) => (
+          <button
+            key={starter.id}
+            type="button"
+            className={CHIP}
+            title={starter.line}
+            onClick={() => onPick(starter.prompt)}
+            data-testid={`chat-starter-${starter.id}`}
+          >
+            {starter.title}
+          </button>
+        ))}
+        {chips.hidden > 0 ? (
+          <button
+            type="button"
+            className={cn(CHIP, "text-muted-foreground")}
+            aria-expanded={false}
+            onClick={() => setExpanded(true)}
+            data-testid="chat-starters-more"
+          >
+            {t("chat.start.more", { count: chips.hidden })}
+          </button>
+        ) : null}
+      </fieldset>
+      {sample ? (
+        <div className="mb-2">
+          <SetupSample job="tickets" quiet label={t("chat.start.sample")} />
+        </div>
       ) : null}
-    </fieldset>
+    </>
   );
 }

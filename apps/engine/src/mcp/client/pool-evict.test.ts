@@ -55,7 +55,10 @@ async function seedServer(slug: string, host: string): Promise<{ id: string; url
 }
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: (row) => makeFakeClient(row.url) });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: (row) => makeFakeClient(row.url),
+  });
   ctx = await createTestDb("mcp-pool-evict");
   await closeDb();
   testEnv.DATABASE_URL = ctx.url;

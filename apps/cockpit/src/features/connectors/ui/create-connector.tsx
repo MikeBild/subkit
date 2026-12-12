@@ -1,5 +1,6 @@
 import type { components } from "@cli-core/engine-api/openapi";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { cn } from "@ui/lib/utils";
 import {
   KeyRound,
@@ -91,6 +92,45 @@ type CreatedConnector = Awaited<ReturnType<typeof createTemplateConnector>>;
 type CreateConnectorRequest = components["schemas"]["CreateConnectorBody"];
 
 const POPULAR_IN_WIZARD = 12;
+const TEMPLATE_GRID = "grid grid-cols-2 gap-2 sm:grid-cols-3";
+const TEMPLATE_OPTION =
+  "flex w-full min-w-0 items-center gap-2 rounded-lg border p-3 text-left text-sm";
+const TEMPLATE_NAME_WIDTHS = ["w-20", "w-24", "w-16", "w-28"] as const;
+
+function TemplateOptionsSkeleton() {
+  return (
+    <ul aria-hidden className={TEMPLATE_GRID} data-slot="template-options-skeleton">
+      {Array.from({ length: POPULAR_IN_WIZARD }, (_, index) => (
+        <li key={index} className="min-w-0">
+          <div className={TEMPLATE_OPTION}>
+            <Skeleton className="size-[18px] shrink-0 rounded-sm" />
+            <span className="flex h-5 min-w-0 items-center">
+              <Skeleton
+                className={cn("h-3.5", TEMPLATE_NAME_WIDTHS[index % TEMPLATE_NAME_WIDTHS.length])}
+              />
+            </span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SignInChoiceSkeleton() {
+  return (
+    <div aria-hidden className="grid gap-3 sm:grid-cols-2" data-slot="sign-in-choice-skeleton">
+      <div className="grid grid-cols-[36px_minmax(0,1fr)] gap-x-3 gap-y-0.5 rounded-lg border px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)] sm:gap-y-1 sm:p-4">
+        <Skeleton className="row-span-2 size-9 rounded-md sm:row-span-1 sm:mb-2" />
+        <span className="flex h-5 items-center">
+          <Skeleton className="h-3.5 w-32" />
+        </span>
+        <span className="flex h-4 items-center">
+          <Skeleton className="h-3 w-2/3" />
+        </span>
+      </div>
+    </div>
+  );
+}
 
 const MANUAL_AUTH: Record<ConnectorSignIn, string> = {
   account: "oauth2",
@@ -230,11 +270,16 @@ function ServiceGrid({
       {failed ? (
         <DataState state="error" line={t("create.template.loadFailed")} onRetry={onRetry} />
       ) : pending ? (
-        <DataState state="loading" />
+        <DataState
+          state="loading"
+          line={t("platform.inProgress")}
+          skeleton={<TemplateOptionsSkeleton />}
+          testId="create-template-loading"
+        />
       ) : shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("create.template.noMatches")}</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <ul className={TEMPLATE_GRID}>
           {shown.map((template) => (
             <li key={template.slug} className="min-w-0">
               <button
@@ -242,7 +287,8 @@ function ServiceGrid({
                 onClick={() => onChoose(template.slug)}
                 aria-pressed={chosen === template.slug}
                 className={cn(
-                  "flex w-full min-w-0 items-center gap-2 rounded-lg border p-3 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  TEMPLATE_OPTION,
+                  "transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   chosen === template.slug && "border-foreground ring-1 ring-foreground",
                 )}
                 data-testid={`create-template-${template.slug}`}
@@ -657,7 +703,12 @@ export function CreateConnectorDialog({
     return frame({
       back: "service",
       body: templates.isPending ? (
-        <DataState state="loading" />
+        <DataState
+          state="loading"
+          line={t("platform.inProgress")}
+          skeleton={<SignInChoiceSkeleton />}
+          testId="create-connector-signin-loading"
+        />
       ) : (
         <DataState
           state="error"

@@ -28,6 +28,7 @@ import {
 } from "./core/redaction.ts";
 import {
   FEEDBACK_CATEGORY,
+  type FeedbackCategory,
   type FeedbackKind,
   feedbackBody,
   feedbackTitle,
@@ -66,6 +67,8 @@ export interface SubmitFeedbackParams {
     | undefined;
   readonly screenshot_png_base64?: string | undefined;
   readonly contact_email?: string | undefined;
+  readonly category?: FeedbackCategory | undefined;
+  readonly context?: Readonly<Record<string, string>> | undefined;
   readonly now: Date;
   readonly created_on_device_at?: Date | undefined;
 }
@@ -123,9 +126,22 @@ function prepareScreenshot(content_base64: string): PreparedFile {
   return { filename: FEEDBACK_SCREENSHOT_NAME, content_type: "image/png", bytes };
 }
 
+function redactContext(
+  context: Readonly<Record<string, string>>,
+  count: (removed: number) => void,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(context)) {
+    const cleaned = redactFeedbackText(value);
+    count(cleaned.count);
+    out[key] = cleaned.value;
+  }
+  return out;
+}
+
 export async function existingReport(
   db: Db,
-  p: Pick<SubmitFeedbackParams, "tenant_id" | "actor" | "report_id">,
+  p: Pick<SubmitFeedbackParams, "tenant_id" | "actor" | "report_id" | "category">,
 ): Promise<SubmittedFeedback | null> {
   const [row] = await db
     .select({
@@ -141,7 +157,7 @@ export async function existingReport(
     .limit(1);
   if (!row) return null;
   if (
-    row.category !== FEEDBACK_CATEGORY ||
+    row.category !== (p.category ?? FEEDBACK_CATEGORY) ||
     row.collected_by_type !== p.actor.kind ||
     row.collected_by_id !== p.actor.id
   )
@@ -160,6 +176,7 @@ export async function submitFeedback(db: Db, p: SubmitFeedbackParams): Promise<S
   count(message.count);
   const diagnostics = p.diagnostics ? redactFeedbackDiagnostics(p.diagnostics) : null;
   count(diagnostics?.count ?? 0);
+  const context = p.context ? redactContext(p.context, count) : null;
   const prepared = (p.attachments ?? []).map((attachment) => prepareAttachment(attachment, count));
   if (p.screenshot_png_base64) prepared.push(prepareScreenshot(p.screenshot_png_base64));
 
@@ -190,7 +207,7 @@ export async function submitFeedback(db: Db, p: SubmitFeedbackParams): Promise<S
           tenant_id: p.tenant_id,
           actor: p.actor,
           client_request_id: p.report_id,
-          category: FEEDBACK_CATEGORY,
+          category: p.category ?? FEEDBACK_CATEGORY,
           title: feedbackTitle(p.kind, message.value),
           captured_at: capturedOnDevice(p.created_on_device_at, p.now).toISOString(),
           body: feedbackBody({
@@ -201,6 +218,7 @@ export async function submitFeedback(db: Db, p: SubmitFeedbackParams): Promise<S
             files: stored,
             redactions,
             contact_email: p.contact_email ?? null,
+            context,
           }),
         },
         tx,
@@ -216,7 +234,7 @@ export async function submitFeedback(db: Db, p: SubmitFeedbackParams): Promise<S
           metadata: {
             kind: p.kind,
             report_id: p.report_id,
-            category: FEEDBACK_CATEGORY,
+            category: p.category ?? FEEDBACK_CATEGORY,
             provenance: p.actor.kind === "anonymous" ? "anonymous" : "signed_in",
             client_kind: diagnostics?.value.client_kind ?? null,
             diagnostics: diagnostics !== null,

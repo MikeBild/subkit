@@ -75,7 +75,10 @@ function watched(db: Db): Db {
 }
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: () => fakeClient,
+  });
   ctx = await createTestDb("task_grant_tool_pins");
   await closeDb();
   testEnv.DATABASE_URL = ctx.url;

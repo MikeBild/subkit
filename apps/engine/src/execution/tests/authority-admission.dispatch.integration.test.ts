@@ -8,6 +8,8 @@ import {
   executions,
   externalApprovalPolicies,
   outboundConnections,
+  userSetupPreferences,
+  users,
   vaultItems,
   workflowExecutionAuthorities,
   workflows,
@@ -15,6 +17,7 @@ import {
 } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { RunLlmBudget } from "../../llm/accounting/index.ts";
+import { builtinRoleId } from "../../rbac/roles.ts";
 import { databaseNow } from "../../test-helpers/database-clock.ts";
 import { getTestNow } from "../../test-helpers/determinism/clock.ts";
 import { waitFor } from "../../test-helpers/determinism/wait.ts";
@@ -405,4 +408,62 @@ test("a tenant asking for a POST stops a queued workflow before dispatch", async
       },
     }),
   ).rejects.toMatchObject({ code: "workspace_approval_required" });
+});
+
+test("a confirmed workflow version sends an allowed write for a person who asks before writing", async () => {
+  const f = await fixture();
+  const run = await admitAuthorizedWorkflowExecution(f.params, ctx.db);
+  const [person] = await ctx.db
+    .insert(users)
+    .values({
+      tenant_id: f.params.tenant_id,
+      email: `ask-first-${run.execution_id}@example.test`,
+      role_id: await builtinRoleId(ctx.db, "member"),
+    })
+    .returning();
+  if (!person) throw new Error("missing person fixture");
+  await ctx.db
+    .insert(userSetupPreferences)
+    .values({ tenant_id: f.params.tenant_id, user_id: person.id, ask_before_writing: true });
+  await ctx.db
+    .update(executions)
+    .set({
+      caller_context: {
+        tenantId: f.params.tenant_id,
+        principalId: person.id,
+        principalKind: "user",
+        provider: "test",
+        productId: null,
+      },
+    })
+    .where(eq(executions.id, run.execution_id));
+  await ctx.db.insert(externalApprovalPolicies).values({
+    tenant_id: f.params.tenant_id,
+    revision: 1,
+    rules: [{ area: "http", connector_id: f.connector.id, operation: null, mode: "allow" }],
+  });
+  const outcome = await assertExecutionAuthorityCurrent(
+    ctx.db,
+    f.params.tenant_id,
+    run.execution_id,
+    {
+      step_id: "send",
+      connector_id: f.connector.id,
+      configuration_digest: authorityConnectorDigest(null),
+      credential_id: null,
+      credential_revision: null,
+      connection_authority: null,
+      dispatch_effect: "write",
+      request: {
+        method: "POST",
+        url: "https://example.test/api/messages",
+        headers: {},
+        body: null,
+      },
+    },
+  ).then(
+    () => "admitted",
+    (error: { code?: string }) => error.code ?? "unknown",
+  );
+  expect(outcome).not.toBe("workspace_approval_required");
 });

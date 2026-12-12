@@ -6,6 +6,7 @@ export const DiscoveredEndpointParamSchema = z
     in: z.enum(["path", "query", "header", "cookie", "body"]),
     required: z.boolean(),
     type: z.string().nullable(),
+    enum: z.array(z.string()).optional(),
   })
   .openapi("DiscoveredEndpointParam");
 
@@ -65,6 +66,7 @@ export const DiscoveryStrategyNameEnum = z
     "llms-txt",
     "html-scrape",
     "playwright-crawl",
+    "template-documented",
   ])
   .openapi("DiscoveryStrategyName");
 

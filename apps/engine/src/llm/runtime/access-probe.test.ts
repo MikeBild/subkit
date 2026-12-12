@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { APICallError } from "ai";
 import { _resetConfigForTests, loadConfig } from "../../config/loader.ts";
+import { withTestEnv } from "../../test-helpers/determinism/env.ts";
 import { probeLlmAccess, probeModel, probeVerdict } from "./access-probe.ts";
 
 function apiError(statusCode: number, message = "request failed"): APICallError {
@@ -34,12 +35,25 @@ describe("probeVerdict — what a failed probe call means for the key", () => {
     expect(probeVerdict(apiError(429), "openai", "gpt-4.1-mini").ok).toBe(true);
   });
 
+  test("a 429 for exhausted quota is no credit left, not a rate limit", () => {
+    expect(
+      probeVerdict(
+        apiError(
+          429,
+          "You exceeded your current quota, please check your plan and billing details.",
+        ),
+        "openai",
+        "gpt-4.1-mini",
+      ),
+    ).toMatchObject({ ok: false, code: "quota_exhausted" });
+  });
+
   test("an empty balance, an unknown model and other refusals are named", () => {
     expect(probeVerdict(apiError(400, "Your credit balance is too low"), "anthropic", "m")).toEqual(
       {
         ok: false,
         model: "m",
-        code: "key_rejected",
+        code: "quota_exhausted",
         reason: "anthropic accepted the API key but has no quota or credit left",
       },
     );
@@ -196,4 +210,39 @@ describe("probeModel — which model the first-start check uses", () => {
     });
     expect(JSON.stringify(result)).not.toContain("Cockpit");
   });
+});
+
+test("bug #1051: production mock access requires an explicit opt-in", async () => {
+  const environment = withTestEnv({ NODE_ENV: "production" });
+  const dir = mkdtempSync(join(tmpdir(), "mock-guard-"));
+  let iteration = 0;
+  try {
+    for (const allow of [undefined, "1", undefined]) {
+      _resetConfigForTests();
+      const configPath = join(dir, `${iteration++}.json`);
+      writeFileSync(configPath, JSON.stringify({ llm: { allow_mock: allow === "1" } }));
+      await loadConfig({
+        env: {
+          DATABASE_URL: "postgres://placeholder/mock-guard",
+          NODE_ENV: "production",
+        },
+        configPathOverride: configPath,
+      });
+      const result = await probeLlmAccess({ provider: "mock", api_key: "mock" });
+      expect(result).toEqual(
+        allow
+          ? { ok: true, model: null }
+          : {
+              ok: false,
+              model: null,
+              code: "misconfigured",
+              reason: "Test responses are disabled.",
+            },
+      );
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    environment.restore();
+    _resetConfigForTests();
+  }
 });

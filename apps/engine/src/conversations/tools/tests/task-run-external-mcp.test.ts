@@ -72,7 +72,10 @@ function marker(overrides: Partial<TaskRunMarker> = {}): TaskRunMarker {
 
 beforeAll(async () => {
   testEnv.MASTER_KEY = "a".repeat(64);
-  __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: () => fakeClient,
+  });
   ctx = await createTestDb("task-run-external-mcp");
   await closeDb();
   testEnv.DATABASE_URL = ctx.url;

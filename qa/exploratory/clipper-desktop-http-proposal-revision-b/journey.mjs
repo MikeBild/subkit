@@ -88,8 +88,9 @@ try {
     const p=await draft([a,a,b],'Opening and closing hours');
     const saved=await getProposal(p.id);
     row.actual={ids:saved.revision.items.map(x=>x.id),urls:saved.revision.items.map(x=>x.source_url)};
-    assert.deepEqual(row.actual.ids,[a.id,b.id]);
-    assert.deepEqual(row.actual.urls,[a.original_snapshot.source_url,b.original_snapshot.source_url]);
+    const expected=[a,b].sort((left,right)=>left.id.localeCompare(right.id));
+    assert.deepEqual(row.actual.ids,expected.map(item=>item.id));
+    assert.deepEqual(row.actual.urls,expected.map(item=>item.original_snapshot.source_url));
   });
   await goal('clipper-http-proposal-freshens-after-source-edit',guide+':132-133; '+land+':756-785',
     'After editing a cited clip, a reviewer sees a stale proposal and can save a new draft with the current source version.',async row=>{
@@ -117,8 +118,8 @@ try {
     const saved=await getProposal(p.id);
     row.actual={status:response.status,old:p.revision.items.map(x=>x.id),next:saved.revision.items.map(x=>x.id)};
     assert.equal(response.status,200);
-    assert.deepEqual(row.actual.old,[a.id,b.id]);
-    assert.deepEqual(row.actual.next,[c.id,b.id]);
+    assert.deepEqual([...row.actual.old].sort(),[a.id,b.id].sort());
+    assert.deepEqual([...row.actual.next].sort(),[c.id,b.id].sort());
     assert.ok(!row.actual.next.includes(a.id));
   });
   await goal('desktop-http-proposal-rejects-parallel-stale-revision',proposalDoc+':378-406; '+land+':756-785',

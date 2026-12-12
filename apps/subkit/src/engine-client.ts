@@ -236,7 +236,7 @@ export class EngineClient {
   }
 
   private isSensitiveRequestBodyPath(path: string): boolean {
-    return /\/elicitations\/[^/]+\/respond$/.test(path) || path === "/v1/channels/telegram/connect";
+    return /\/cards\/[^/]+\/act$/.test(path) || path === "/v1/channels/telegram/connect";
   }
 
   async requestBytes(path: string): Promise<Uint8Array> {
@@ -327,7 +327,9 @@ export class EngineClient {
           ...(verbose
             ? {
                 response_headers: normalizeHeaders(res.headers),
-                response_body: parsed,
+                response_body: this.isSensitiveRequestBodyPath(path)
+                  ? { _redacted: "elicitation_respond_body" }
+                  : parsed,
               }
             : {}),
         },
@@ -350,7 +352,9 @@ export class EngineClient {
         ...(verbose
           ? {
               response_headers: normalizeHeaders(res.headers),
-              response_body: parsed,
+              response_body: this.isSensitiveRequestBodyPath(path)
+                ? { _redacted: "elicitation_respond_body" }
+                : parsed,
             }
           : {}),
       },
@@ -502,7 +506,12 @@ export class EngineClient {
           duration_ms: 0,
           trace_id,
           ...(verbose
-            ? { response_headers: normalizeHeaders(res.headers), response_body: parsed }
+            ? {
+                response_headers: normalizeHeaders(res.headers),
+                response_body: this.isSensitiveRequestBodyPath(path)
+                  ? { _redacted: "elicitation_respond_body" }
+                  : parsed,
+              }
             : {}),
         },
         { ...ctx, trace_id: ctx.trace_id ?? trace_id },
@@ -598,7 +607,9 @@ export class EngineClient {
           ...(verbose
             ? {
                 response_headers: normalizeHeaders(res.headers),
-                response_body: parsed,
+                response_body: this.isSensitiveRequestBodyPath(path)
+                  ? { _redacted: "elicitation_respond_body" }
+                  : parsed,
               }
             : {}),
         },
@@ -620,7 +631,9 @@ export class EngineClient {
         ...(verbose
           ? {
               response_headers: normalizeHeaders(res.headers),
-              response_body: parsed,
+              response_body: this.isSensitiveRequestBodyPath(path)
+                ? { _redacted: "elicitation_respond_body" }
+                : parsed,
             }
           : {}),
       },

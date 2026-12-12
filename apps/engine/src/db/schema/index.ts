@@ -5,6 +5,8 @@ export * from "./audit.ts";
 export * from "./caller-budget.ts";
 export * from "./catalog_categories.ts";
 export * from "./chat.ts";
+export * from "./chat_cards.ts";
+export * from "./chat_sdk.ts";
 export * from "./chat-composer.ts";
 export * from "./cloud-broker.ts";
 export * from "./cockpit-installations.ts";

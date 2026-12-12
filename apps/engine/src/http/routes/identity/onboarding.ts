@@ -174,6 +174,7 @@ export function registerOnboardingRoutes(
       authIdentityId: completed.identity_id,
       redirectTo: completed.redirect_to,
       via: "hosted_registration",
+      ...(completed.login_provider ? { loginProvider: completed.login_provider } : {}),
     });
     if (session.status !== 302) {
       const refused = workspaceUnavailableRefusal();

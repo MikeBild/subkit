@@ -1,11 +1,14 @@
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Suite } from "../core/catalog.ts";
+import type { Journey, Suite } from "../core/catalog.ts";
 import type { SuiteRun } from "../core/outcome.ts";
+import { PLAYWRIGHT_RECEIPT } from "../core/playwright-receipt.ts";
 import type { Subject } from "../core/subject.ts";
+import { type TeardownReceipt, teardownClean } from "../core/teardown.ts";
 import { readJson, runProcess } from "./system.ts";
 
 export interface SuiteContext {
+  readonly journeys: readonly Journey[];
   readonly root: string;
   readonly workDir: string;
   readonly subject: Subject;
@@ -25,12 +28,9 @@ export interface SuiteExecution {
 const COMPOSE_OVERRIDE_SUITES = new Set(["http", "cli", "mcp", "cockpit"]);
 
 async function teardownVerified(evidenceDir: string, required: boolean): Promise<boolean> {
-  const teardown = (await readJson(join(evidenceDir, "teardown.json"))) as {
-    compose_down_exit?: number;
-    remaining_project_resources?: number;
-  } | null;
+  const teardown = (await readJson(join(evidenceDir, "teardown.json"))) as TeardownReceipt | null;
   if (!teardown) return !required;
-  return teardown.compose_down_exit === 0 && teardown.remaining_project_resources === 0;
+  return teardownClean(teardown);
 }
 
 async function requiredFilesPresent(
@@ -87,10 +87,19 @@ export async function executeSuite(
   let receiptPath: string | null = null;
   if (suite.kind === "launcher") {
     const reservation = join(evidenceDir, "reservation.json");
+    const goals: Record<string, string> = {};
+    const docProof: Record<string, string> = {};
+    for (const { id, expected, source } of context.journeys) {
+      if (expected) goals[id] = expected;
+      if (source) docProof[id] = source.line ? `${source.path}:${source.line}` : source.path;
+    }
     await writeFile(
       reservation,
       JSON.stringify({
         producer: "Bulk retest",
+        ...(context.only?.length ? { selectedCases: context.only } : {}),
+        goals,
+        doc_proof: docProof,
         release: { commit: context.subject.commit, tag: context.subject.tag },
       }),
     );
@@ -98,6 +107,10 @@ export async function executeSuite(
     receiptPath = join(evidenceDir, "result.json");
   } else if (suite.kind === "receipt") {
     command.push(evidenceDir);
+  } else if (suite.kind === "playwright") {
+    command.push(evidenceDir);
+    if (context.only?.length) env.QA_ONLY = context.only.join(" ");
+    receiptPath = join(evidenceDir, PLAYWRIGHT_RECEIPT);
   } else if (suite.kind === "clipper") {
     receiptPath = join(evidenceDir, "receipts.json");
   } else {

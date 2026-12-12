@@ -1,28 +1,51 @@
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
+import { AUDIT_KINDS } from "@shared/audit-kind.ts";
 import { stream as honoStream } from "hono/streaming";
-import { ErrorSchema, IdParam, paginatedResponse } from "../../api/common-schemas.ts";
+import { ErrorSchema, FacetsFlagSchema, IdParam } from "../../api/index.ts";
 import type { AuditActorType, AuditResult } from "../../audit/index.ts";
 import {
   AUDIT_CURSOR_PATTERN,
+  AUDIT_RUN_TRIGGERS,
+  type AuditEntry,
   type AuditQueryFilters,
+  countAuditKinds,
   getAuditRowById,
   queryAuditLog,
   searchAuditResources,
   serializeAuditEntry,
   streamAuditLog,
 } from "../../audit/index.ts";
+import { loadAuditRunContexts } from "../../execution/index.ts";
 import { RequestSourceSchema } from "../../observability/index.ts";
 import { NotFoundError } from "../errors.ts";
 import { requireAuth } from "../middleware/auth.ts";
 import { requirePermission } from "../middleware/require-permission.ts";
 import { type AppEnv, validationFailedResponse } from "../openapi.ts";
 
+const ActorTypeSchema = z.enum(["user", "system_account", "system", "unknown"]);
+
+const AuditRunSchema = z
+  .object({
+    execution_id: z.string().uuid(),
+    workflow_id: z.string().uuid().nullable(),
+    workflow_name: z.string().nullable(),
+    workflow_version_id: z.string().uuid().nullable(),
+    workflow_version: z.number().int().nullable(),
+    trigger: z.enum(AUDIT_RUN_TRIGGERS),
+    actor_type: ActorTypeSchema,
+    actor_id: z.string().uuid().nullable(),
+  })
+  .openapi("AuditRunContext", {
+    description:
+      "The run this entry belongs to and who it acts for, read from the run record. Null when the entry is not part of a run.",
+  });
+
 const AuditEntrySchema = z
   .object({
     id: z.string(),
     ts: z.string(),
     tenant_id: z.string(),
-    actor_type: z.enum(["user", "system_account", "system", "unknown"]),
+    actor_type: ActorTypeSchema,
     actor_id: z.string().nullable(),
     api_key_id: z.string().uuid().nullable(),
     session_id: z.string().uuid().nullable(),
@@ -59,6 +82,7 @@ const AuditEntrySchema = z
       }),
     ),
     action: z.string(),
+    kind: z.enum(AUDIT_KINDS),
     resource_type: z.string(),
     resource_id: z.string().nullable(),
     resource_name: z.string().nullable().openapi({
@@ -79,11 +103,34 @@ const AuditEntrySchema = z
         description:
           "Safe recorded facts of this action (versions, environment, validity, operation); never contents.",
       }),
+    run: AuditRunSchema.nullable(),
     metadata: z.record(z.string(), z.unknown()),
   })
   .openapi("AuditEntry");
 
-const ListResponse = paginatedResponse(AuditEntrySchema, "AuditLogListResponse");
+const count = z.number().int().nonnegative();
+const KindFacetSchema = z
+  .object({
+    all: count,
+    approval: count,
+    run: count,
+    change: count,
+    created: count,
+    error: count,
+    access: count,
+  })
+  .openapi("AuditKindFacet");
+
+const ListResponse = z
+  .object({
+    items: z.array(AuditEntrySchema),
+    next_cursor: z.string().nullable().optional(),
+    facets: z.object({ kind: KindFacetSchema }).optional().openapi({
+      description:
+        "Present only with facets=true on the first page: entries per kind over the whole filtered set.",
+    }),
+  })
+  .openapi("AuditLogListResponse");
 
 const FilterQuery = z
   .object({
@@ -140,6 +187,10 @@ const FilterQuery = z
     ts_to: z.string().datetime().optional().openapi({
       description: "Exclusive UTC upper bound. Events at this instant are excluded.",
     }),
+    q: z.string().trim().min(1).max(100).optional().openapi({
+      description:
+        "Case-insensitive text match on the action, the resource, the reason and the recorded metadata, such as a workflow or task name.",
+    }),
   })
   .openapi("AuditLogFilterQuery");
 
@@ -151,6 +202,9 @@ const ListQuery = FilterQuery.extend({
     .max(128)
     .regex(AUDIT_CURSOR_PATTERN, "must be a cursor returned by next_cursor (<ts>|<uuid>)")
     .optional(),
+  facets: FacetsFlagSchema.describe(
+    "Pass `true` to add `facets.kind`: entries per kind over the whole filtered set. Ignored with a cursor.",
+  ),
 }).openapi("AuditLogListQuery");
 
 const listRoute = createRoute({
@@ -260,6 +314,7 @@ interface RawFilterQuery {
   correlation_id?: string | undefined;
   ts_from?: string | undefined;
   ts_to?: string | undefined;
+  q?: string | undefined;
 }
 
 function filtersFromQuery(tenant_id: string, q: RawFilterQuery): AuditQueryFilters {
@@ -289,6 +344,7 @@ function filtersFromQuery(tenant_id: string, q: RawFilterQuery): AuditQueryFilte
   if (q.correlation_id) f.correlation_id = q.correlation_id;
   if (q.ts_from) f.ts_from = new Date(q.ts_from);
   if (q.ts_to) f.ts_to = new Date(q.ts_to);
+  if (q.q) f.search = q.q;
   return f;
 }
 
@@ -309,9 +365,20 @@ export function registerAuditLogRoutes(app: OpenAPIHono<AppEnv>): void {
     c.header("Transfer-Encoding", "chunked");
     return honoStream(c, async (s) => {
       const encoder = new TextEncoder();
+      const flush = async (rows: AuditEntry[]) => {
+        const runs = await loadAuditRunContexts(db, principal.tenant_id, rows);
+        for (const row of rows)
+          await s.write(encoder.encode(`${JSON.stringify(serializeAuditEntry(row, runs))}\n`));
+      };
+      let batch: AuditEntry[] = [];
       for await (const row of streamAuditLog(db, filters)) {
-        await s.write(encoder.encode(`${JSON.stringify(serializeAuditEntry(row))}\n`));
+        batch.push(row);
+        if (batch.length === 500) {
+          await flush(batch);
+          batch = [];
+        }
       }
+      if (batch.length > 0) await flush(batch);
     });
   });
 
@@ -323,11 +390,19 @@ export function registerAuditLogRoutes(app: OpenAPIHono<AppEnv>): void {
     const limit = q.limit ?? 50;
     const opts: { limit: number; cursor?: string } = { limit };
     if (q.cursor) opts.cursor = q.cursor;
-    const { items, next_cursor } = await queryAuditLog(db, filters, opts);
+    const wantsFacets = q.facets === "true" && !q.cursor;
+    const [{ items, next_cursor }, kind] = await Promise.all([
+      queryAuditLog(db, filters, opts),
+      wantsFacets ? countAuditKinds(db, filters) : Promise.resolve(null),
+    ]);
+    const runs = await loadAuditRunContexts(db, principal.tenant_id, items);
     return c.json(
       {
-        items: items.map(serializeAuditEntry) as z.infer<typeof AuditEntrySchema>[],
+        items: items.map((item) => serializeAuditEntry(item, runs)) as z.infer<
+          typeof AuditEntrySchema
+        >[],
         next_cursor,
+        ...(kind ? { facets: { kind } } : {}),
       },
       200,
     );
@@ -352,6 +427,7 @@ export function registerAuditLogRoutes(app: OpenAPIHono<AppEnv>): void {
     const { id } = c.req.valid("param");
     const row = await getAuditRowById(db, principal.tenant_id, id);
     if (!row) throw new NotFoundError("audit_entry");
-    return c.json(serializeAuditEntry(row) as z.infer<typeof AuditEntrySchema>, 200);
+    const runs = await loadAuditRunContexts(db, principal.tenant_id, [row]);
+    return c.json(serializeAuditEntry(row, runs) as z.infer<typeof AuditEntrySchema>, 200);
   });
 }

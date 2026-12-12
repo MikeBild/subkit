@@ -1,30 +1,31 @@
 import { and, eq } from "drizzle-orm";
 import type { Job, PgBoss } from "pg-boss";
-import { auditAwait } from "../../audit/audit.ts";
 import {
   AuditAction,
+  auditAwait,
   ChatMessageDeniedMetadataSchema,
   SYSTEM_TENANT_ID,
-} from "../../audit/types.ts";
-import { ChatEventJobSchema } from "../../chat/api.ts";
-import { markChatEventSeen } from "../../chat/dedup.ts";
-import { handleChatEvent } from "../../chat/dispatcher.ts";
-import { ensureDmAutoRegistration } from "../../chat/dm-autoregister.ts";
+} from "../../audit/index.ts";
+import type { ChatAdapterRegistry } from "../../chat/index.ts";
 import {
   buildGoogleChatAdapterFromConfig,
+  ChatEventJobSchema,
   ensureChatRegistryHydrated,
-} from "../../chat/hydrate.ts";
-import { findTelegramBot, TelegramAdapter } from "../../chat/index.ts";
-import type { ChatAdapterRegistry } from "../../chat/registry.ts";
-import { PLATFORM_HAS_GLOBAL_USER_IDS } from "../../chat/types.ts";
-import { getConfig } from "../../config/loader.ts";
-import type { Db } from "../../db/client.ts";
-import { withSystemScope } from "../../db/index.ts";
-import { chatWorkspaces } from "../../db/schema/index.ts";
-import { beginTenantWork } from "../../execution/tenant-work.ts";
-import { assertTenantActive } from "../../identity/self-service.ts";
+  ensureDmAutoRegistration,
+  findTelegramBot,
+  gatewayBinding,
+  handleChatEvent,
+  markChatEventSeen,
+  PLATFORM_HAS_GLOBAL_USER_IDS,
+  TelegramGateway,
+} from "../../chat/index.ts";
+import { getConfig } from "../../config/index.ts";
+import type { Db } from "../../db/index.ts";
+import { chatWorkspaces, withSystemScope } from "../../db/index.ts";
+import { beginTenantWork } from "../../execution/index.ts";
+import { assertTenantActive } from "../../identity/index.ts";
 import { log, logger } from "../../logging/index.ts";
-import { tryAcquire } from "../../notifications/rate-limit.ts";
+import { tryAcquire } from "../../notifications/index.ts";
 import { CHAT_EVENT_QUEUE, type ChatEventJob } from "../queues.ts";
 
 interface RegisterChatEventOptions {
@@ -79,7 +80,9 @@ async function handleOne(job: Job<ChatEventJob>, opts: RegisterChatEventOptions)
       if (event.platform === "google_chat") {
         const google = getConfig().platform.googlechat;
         if (google.client_email && google.private_key && google.audience) {
-          const adapter = buildGoogleChatAdapterFromConfig(google);
+          const adapter = buildGoogleChatAdapterFromConfig(google, {
+            binding: await gatewayBinding(db, workspace.tenant_id, workspace.id),
+          });
           chatRegistry.register(
             {
               tenant_id: workspace.tenant_id,
@@ -214,12 +217,12 @@ async function handleOne(job: Job<ChatEventJob>, opts: RegisterChatEventOptions)
       workspace_id: event.workspace_id,
     };
     let adapter = chatRegistry.get(key);
-    if (event.platform === "telegram" && adapter instanceof TelegramAdapter) {
+    if (event.platform === "telegram" && adapter instanceof TelegramGateway) {
       const botId = event.workspace_id.split(":", 1)[0] ?? "";
       const bot = await withSystemScope(db, "check current Telegram adapter", (tx) =>
         findTelegramBot(tx, workspace.tenant_id, botId),
       );
-      if (!bot || bot.vault_item_id !== adapter.vaultItemId) adapter = null;
+      if (!bot || bot.vault_item_id !== adapter.vault_item_id) adapter = null;
     }
     if (!adapter) {
       await ensureChatRegistryHydrated(db, chatRegistry, { force: true });

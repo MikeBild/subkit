@@ -358,6 +358,62 @@
       "when": 1796306226243,
       "tag": "0050_llm_connection_preset",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796457818404,
+      "tag": "0051_chat_cards",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796476283733,
+      "tag": "0052_chat_sdk_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796643507315,
+      "tag": "0053_chat_card_results",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796662157967,
+      "tag": "0054_tenant_timezone_unset",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796745600000,
+      "tag": "0055_confirmation_auto_declined",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796730429118,
+      "tag": "0056_connector_circuit_pause",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796957521985,
+      "tag": "0057_dusty_robin_chapel",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796992957098,
+      "tag": "0058_drop_tenant_llm_columns",
+      "breakpoints": true
     }
   ]
 }

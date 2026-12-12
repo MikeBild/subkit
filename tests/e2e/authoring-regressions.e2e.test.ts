@@ -224,7 +224,7 @@ describe("authoring regressions", () => {
     expect(detail.draft?.summary?.missing_fields ?? []).toContain("base_url.shop");
   });
 
-  test("resume summary surfaces pending approval after connector save pause", async () => {
+  test("resume summary surfaces the pending approval; the connector save itself does not pause", async () => {
     const { outcome, detail } = await runPlan("Create a connector for the pending approval API", [
       {
         tool: "start_connector_from_description",
@@ -239,6 +239,13 @@ describe("authoring regressions", () => {
       { tool: "validate_connector_draft", args: {} },
       { tool: "probe_connector_draft", args: { method: "GET", path: "/health" } },
       { tool: "save_connector_draft", args: {} },
+      {
+        tool: "ask_user_confirm",
+        args: {
+          question: "Use the Pending Approval API for the report?",
+          summary: "Use the Pending Approval API",
+        },
+      },
     ]);
     expect(outcome.status).toBe("awaiting_input");
     expect(outcome.pending_elicitation_id).toBeTruthy();

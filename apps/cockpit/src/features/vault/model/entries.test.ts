@@ -5,12 +5,14 @@ import {
   cardExpired,
   cardNumberProblem,
   detectedBrand,
+  ENTRY_KINDS,
   expiryProblem,
   fieldProblems,
   ibanProblem,
   isFreshAuthRefusal,
   maskedLine,
   metadataOf,
+  NAME_EXAMPLE,
   normalizedOrigins,
   parseExpiry,
   parseTotp,
@@ -25,6 +27,7 @@ import {
   emptyDraft,
   rotateBody,
   rotateProblem,
+  VAULT_NAME_PATTERN,
   type VaultDraft,
   vaultErrorKey,
   withoutValues,
@@ -224,4 +227,10 @@ describe("fresh sign-in refusal", () => {
       translate("de", "vault.error.freshAuth"),
     );
   });
+});
+
+test("each vault item type suggests a name of its own that the name rule accepts (F104)", () => {
+  const examples = ENTRY_KINDS.map((kind) => NAME_EXAMPLE[kind]);
+  expect(new Set(examples).size).toBe(ENTRY_KINDS.length);
+  for (const example of examples) expect(VAULT_NAME_PATTERN.test(example)).toBe(true);
 });

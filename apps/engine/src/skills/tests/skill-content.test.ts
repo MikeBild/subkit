@@ -124,6 +124,13 @@ describe("workflow-authoring — recipe coverage", () => {
     expect(body).toContain("transform");
   });
 
+  test("preserves documented measurement units in rendered output", () => {
+    const body = loadAll().get("workflow-authoring")!.body;
+    expect(body).toContain("keep its documented unit next to\n   the value");
+    expect(body).toContain("Do not emit a bare number");
+    expect(body).toContain("unless the goal explicitly requests that conversion");
+  });
+
   test("separates sensitive draft validation from forbidden chat preview", () => {
     const body = authoringFamily(loadAll());
     expect(body).toContain('execution_privacy: "sensitive"');

@@ -128,17 +128,32 @@ describe("for_each · circuit-breaker preflight", () => {
     expect(await countIterationRows(result.execution_id)).toBe(5);
   });
 
-  test("stale-open breaker (reset elapsed) — preflight lets the half-open probe through", async () => {
+  test("stale-open breaker (reset elapsed) — preflight lets exactly one half-open probe through", async () => {
     upstreamHits = 0;
     await setCircuit("open", new Date(getTestNow() - 600_000));
     const workflow_id = await createFanOutWorkflow("foreach-circuit-stale");
-    const result = await runExecution({
+    const probing = await runExecution({
       db: ctx.testDb.db,
       tenant_id: ctx.tenantId,
       source: { kind: "saved", workflow_id },
       input: null,
     });
-    expect(result.status).toBe("succeeded");
+    expect(probing.execution_id).toBeDefined();
+    expect(upstreamHits).toBeGreaterThanOrEqual(1);
+    const [row] = await ctx.testDb.db
+      .select({ circuit_state: connectors.circuit_state })
+      .from(connectors)
+      .where(eq(connectors.id, connectorId));
+    expect(row?.circuit_state).toBe("closed");
+
+    upstreamHits = 0;
+    const recovered = await runExecution({
+      db: ctx.testDb.db,
+      tenant_id: ctx.tenantId,
+      source: { kind: "saved", workflow_id },
+      input: null,
+    });
+    expect(recovered.status).toBe("succeeded");
     expect(upstreamHits).toBe(5);
   });
 

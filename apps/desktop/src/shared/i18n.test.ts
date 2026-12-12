@@ -85,10 +85,10 @@ describe("i18n", () => {
     }
   });
 
-  test("German keeps the product terms Connector and Run in English", () => {
+  test("German says Konnektor and keeps Run in English", () => {
     const de = dictionary("de");
     const offenders = messageKeys().filter((key) =>
-      /Konnektor|\bLauf(?:s|es)?\b|\bLäufe|(?:Probe|Einzel|Test)l(?:a|ä)uf/.test(de[key]),
+      /\bConnectors?\b|\bLauf(?:s|es)?\b|\bLäufe|(?:Probe|Einzel|Test)l(?:a|ä)uf/.test(de[key]),
     );
     expect(offenders).toEqual([]);
   });
@@ -121,9 +121,9 @@ describe("i18n", () => {
   });
 
   test("fills placeholders and keeps unknown ones", () => {
-    expect(t("de", "tray.needsYou", { count: 3 })).toBe("Braucht dich (3)");
-    expect(t("en", "tray.needsYou", { count: 3 })).toBe("Needs you (3)");
-    expect(t("en", "tray.needsYou")).toBe("Needs you ({count})");
+    expect(t("de", "tray.inbox", { count: 3 })).toBe("Eingang (3)");
+    expect(t("en", "tray.inbox", { count: 3 })).toBe("Inbox (3)");
+    expect(t("en", "tray.inbox")).toBe("Inbox ({count})");
   });
 
   test("follows the system language unless a language is set", () => {

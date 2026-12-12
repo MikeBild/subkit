@@ -23,6 +23,8 @@ const GENERIC_TEMPLATES = new Set([
   "http",
   "jina-reader",
   "oauth2-generic",
+  "open-meteo",
+  "open-meteo-geocoding",
   "sftp",
   "web-scraper",
   "xray-cloud",

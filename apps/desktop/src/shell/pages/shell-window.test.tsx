@@ -66,15 +66,16 @@ describe("quick capture", () => {
     expect(out).toContain('aria-label="Schnellnotiz"');
     expect(out).toContain("⌥ Leertaste – SubKit schnell öffnen");
     expect(out).toContain('placeholder="Was willst du festhalten?"');
-    expect(out).toContain("⌘ ↩ sendet · Esc schließt");
+    expect(out).toContain('title="⌘ ↩ sendet · Esc schließt"');
+    expect(out).not.toContain(">⌘ ↩ sendet");
     expect(out).toContain("In den Eingang");
     expect(out).not.toContain("Wohin damit?");
   });
 
-  test("offline names it instead of the keys", () => {
+  test("offline names it, the keys stay in the tooltip", () => {
     const out = html(state("capture", { online: false }));
     expect(out).toContain(">Offline<");
-    expect(out).not.toContain("sendet");
+    expect(out).not.toContain(">⌘ ↩ sendet");
   });
 
   test("a failed send is an alert", () => {

@@ -7,9 +7,7 @@ import { ALL_PERMISSIONS, INTAKE, RUN, WORKFLOW } from "./workspace-journey-fixt
 
 const isolated = journeys(import.meta.path);
 
-const SIDEBAR = NAVIGATION.flatMap((group) => group.items).filter(
-  (item) => item.place !== "settings",
-);
+const SIDEBAR = NAVIGATION.filter((item) => item.place !== "settings");
 const DETAILS = [
   "/api-access",
   `/workflows/${WORKFLOW}`,
@@ -30,14 +28,17 @@ async function switchLanguage(app: Journey, to: Locale) {
 
 function navLabels(app: Journey, locale: Locale) {
   return SIDEBAR.map((item) => {
-    const id = item.path === "/" ? "nav-overview" : `nav-${item.path.slice(1)}`;
-    return [app.find(id)?.textContent ?? "", translate(locale, item.labelKey)] as const;
+    const label = app.find(item.testId);
+    return [
+      label?.textContent || label?.getAttribute("aria-label") || "",
+      translate(locale, item.labelKey),
+    ] as const;
   });
 }
 
 async function walkSidebar(app: Journey, locale: Locale) {
   for (const item of SIDEBAR) {
-    await app.click(item.path === "/" ? "nav-overview" : `nav-${item.path.slice(1)}`);
+    await app.click(item.testId);
     expect(app.find("fatal-error-home")).toBeNull();
     expect(app.text()).toContain(translate(locale, item.labelKey));
     expect(app.missingKeys()).toEqual([]);

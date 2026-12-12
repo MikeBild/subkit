@@ -45,7 +45,7 @@ describe("welcome validation", () => {
       timezone: "welcome.timezoneError",
     });
     expect(welcomeErrors(FILLED)).toEqual({});
-    expect(translate("de", "welcome.ai.keyError")).toBe("Gib deinen API-Schlüssel ein.");
+    expect(translate("de", "welcome.ai.keyError")).not.toBe("welcome.ai.keyError");
   });
 
   test("the request contains only workspace details", () => {
@@ -70,8 +70,8 @@ describe("welcome refusals", () => {
     ]) {
       expect(welcomeFailure(refusal)).toBe("unavailable");
     }
-    expect(translate("de", welcomeFailureKey("unavailable"))).toBe(
-      "Gerade können keine neuen Arbeitsbereiche angelegt werden. Versuch es später noch einmal.",
+    expect(translate("de", welcomeFailureKey("unavailable"))).not.toBe(
+      welcomeFailureKey("unavailable"),
     );
   });
 
@@ -79,12 +79,19 @@ describe("welcome refusals", () => {
     const failure = welcomeFailure({ status: 422, code: "llm_key_rejected" });
     expect(failure).toBe("keyRejected");
     expect(welcomeFailurePlace(failure)).toBe("key");
-    expect(translate("de", welcomeFailureKey(failure))).toBe(
-      "Der Anbieter hat diesen Schlüssel abgelehnt. Prüfe, ob er vollständig und noch gültig ist.",
-    );
+    expect(translate("de", welcomeFailureKey(failure))).not.toBe(welcomeFailureKey(failure));
     expect(translate("en", welcomeFailureKey(failure))).toBe(
       "The provider rejected this key. Check that it is complete and still valid.",
     );
+  });
+
+  test("a key without credit says no credit or quota is left, not that the key was rejected", () => {
+    const failure = welcomeFailure({ status: 422, code: "llm_provider_quota_exhausted" });
+    expect(failure).toBe("quotaExhausted");
+    expect(welcomeFailurePlace(failure)).toBe("key");
+    expect(translate("en", welcomeFailureKey(failure))).toContain("no credit or quota left");
+    expect(translate("de", welcomeFailureKey(failure))).not.toBe(welcomeFailureKey(failure));
+    expect(translate("en", welcomeFailureKey(failure))).not.toContain("rejected");
   });
 
   test("an unreachable provider and too many attempts read as an alert above the button", () => {

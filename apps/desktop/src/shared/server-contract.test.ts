@@ -116,8 +116,8 @@ describe("parseDescriptor", () => {
     expect(parseDescriptor("<html>")).toBeNull();
   });
 
-  test("requires the first server release with the local capabilities", () => {
-    expect(MIN_SERVER_VERSION).toBe("12.1.0");
+  test("requires the first server release that answers a step through its card", () => {
+    expect(MIN_SERVER_VERSION).toBe("14.10.0");
   });
 });
 

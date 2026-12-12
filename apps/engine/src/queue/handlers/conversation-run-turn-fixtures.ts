@@ -1,8 +1,8 @@
 import { afterAll, beforeAll } from "bun:test";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import * as svc from "../../conversations/service/index.ts";
-import { sessions, tenants, users } from "../../db/schema/index.ts";
+import { sessions, users } from "../../db/schema/index.ts";
 import { resetMockProvider } from "../../llm/mock-provider.ts";
 import { getMcpTask, insertMcpTask } from "../../mcp/tasks/store.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
@@ -11,6 +11,7 @@ import { createDeterministicUuidFactory } from "../../test-helpers/determinism/i
 import { waitFor } from "../../test-helpers/determinism/wait.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
 import { ensureTestConfig } from "../../test-helpers/test-config.ts";
+import { setWorkspaceModel } from "../../test-helpers/workspace-model.ts";
 import { createQueueCtx, type QueueTestCtx } from "../tests/setup.ts";
 import {
   enqueueConversationRunTurn as enqueueRawConversationRunTurn,
@@ -115,10 +116,7 @@ export function useRunTurnQueue(): void {
       roles: ["admin"],
       auth_source: { kind: "browser_session", session_id: session.id },
     };
-    await queue.testDb.db
-      .update(tenants)
-      .set({ llm_primary: "runturn-primary", llm_fallback: "runturn-fallback" })
-      .where(eq(tenants.id, tenantId));
+    await setWorkspaceModel(tenantId, "runturn-primary", "runturn-fallback");
     await registerConversationRunTurnHandler({ boss: queue.boss, db: queue.testDb.db });
   });
   afterAll(async () => {

@@ -7,10 +7,11 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Given:** Managed Cloud with a signed Engine and isolated synthetic fixtures.  
 **When:** Reopen the actual generated query URL and retain the filtered result.  
 **Read back through:** Cockpit  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-cockpit-source-view-b`
 
 **Then (acceptance criteria):**
 
-1. Reopen the actual generated query URL and retain the filtered result.
+1. The unchanged copied URL opens in a fresh authenticated browser context with the original query and exactly the matching source.
+2. Reopen the actual generated query URL and retain the filtered result.
 
 Harness: [`qa/exploratory/cockpit-source-view-b/journey.mjs`](../../../qa/exploratory/cockpit-source-view-b/journey.mjs)

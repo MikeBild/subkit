@@ -1,0 +1,166 @@
+import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+type Step = { id?: string; name?: string; run?: string; env?: Record<string, string> };
+type Job = {
+  needs?: string | string[];
+  if?: string;
+  outputs?: Record<string, string>;
+  steps?: Step[];
+};
+
+const ROOT = join(import.meta.dir, "..", "..");
+const workflow = Bun.YAML.parse(
+  readFileSync(join(ROOT, ".github/workflows/journeys.yml"), "utf8"),
+) as { jobs: Record<string, Job> };
+const jobs = workflow.jobs;
+
+const needsOf = (name: string): string[] => {
+  const needs = jobs[name]?.needs;
+  return needs === undefined ? [] : Array.isArray(needs) ? needs : [needs];
+};
+
+const ancestorsOf = (name: string): Set<string> => {
+  const seen = new Set<string>();
+  const visit = (job: string) => {
+    for (const parent of needsOf(job)) {
+      if (seen.has(parent)) continue;
+      seen.add(parent);
+      visit(parent);
+    }
+  };
+  visit(name);
+  return seen;
+};
+
+const STATUS_CHECK = /\b(always|cancelled|success|failure)\(\)/;
+
+describe("journeys workflow wiring", () => {
+  test("every job behind a job that can be skipped checks status itself instead of inheriting the skip", () => {
+    const offenders = Object.keys(jobs).filter((name) => {
+      const conditionalAncestors = [...ancestorsOf(name)].filter((job) => jobs[job]?.if);
+      return conditionalAncestors.length > 0 && !STATUS_CHECK.test(jobs[name]?.if ?? "");
+    });
+    expect(offenders).toEqual([]);
+  });
+
+  test.each(["linux", "desktop"])(
+    "%s runs only after prepare succeeded and gates on a prepare output that a step writes",
+    (name) => {
+      const job = jobs[name];
+      expect(needsOf(name)).toContain("prepare");
+      expect(job?.if).toContain("!cancelled()");
+      expect(job?.if).toContain("needs.prepare.result == 'success'");
+      const referenced = [...(job?.if ?? "").matchAll(/needs\.prepare\.outputs\.([\w-]+)/g)].map(
+        (match) => match[1] ?? "",
+      );
+      expect(referenced).toEqual([name]);
+      const mapping = jobs.prepare?.outputs?.[name] ?? "";
+      const source = mapping.match(/^\$\{\{ steps\.([\w-]+)\.outputs\.([\w-]+) \}\}$/);
+      expect(source).not.toBeNull();
+      const [, stepId, output] = source ?? [];
+      const step = jobs.prepare?.steps?.find((candidate) => candidate.id === stepId);
+      expect(step?.run).toContain(`echo "${output}=`);
+    },
+  );
+
+  test("report needs both matrices and fails with a reason when a planned matrix did not run", () => {
+    expect(needsOf("report")).toEqual(expect.arrayContaining(["prepare", "linux", "desktop"]));
+    const summarize = jobs.report?.steps?.find((step) => step.name === "Summarize");
+    expect(summarize?.env).toMatchObject({
+      RETEST: `\${{ needs.prepare.outputs.retest }}`,
+      LINUX_PLANNED: `\${{ fromJSON(needs.prepare.outputs.linux).include[0] != null }}`,
+      LINUX_RESULT: `\${{ needs.linux.result }}`,
+      DESKTOP_PLANNED: `\${{ fromJSON(needs.prepare.outputs.desktop).include[0] != null }}`,
+      DESKTOP_RESULT: `\${{ needs.desktop.result }}`,
+    });
+  });
+
+  const summarize = (env: Record<string, string>, reports?: unknown) => {
+    const script = jobs.report?.steps?.find((step) => step.name === "Summarize")?.run ?? "";
+    const dir = mkdtempSync(join(tmpdir(), "journeys-report-"));
+    const summary = join(dir, "summary.md");
+    writeFileSync(summary, "");
+    if (reports) {
+      mkdirSync(join(dir, "reports"));
+      writeFileSync(join(dir, "reports", "reports.json"), JSON.stringify(reports));
+    }
+    const result = spawnSync("bash", ["-c", script], {
+      encoding: "utf8",
+      env: {
+        PATH: process.env.PATH ?? "",
+        REPORT_DIR: dir,
+        GITHUB_STEP_SUMMARY: summary,
+        RETEST: "",
+        GITHUB_SHA: "fixture",
+        TARGET: "v14.11.0",
+        TRIGGER: "release",
+        DESKTOP_TARGET: "v14.11.0",
+        ...env,
+      },
+    });
+    const text = readFileSync(summary, "utf8");
+    rmSync(dir, { recursive: true, force: true });
+    return { status: result.status, stdout: result.stdout, summary: text };
+  };
+
+  test("report passes with a notice when prepare planned no matrix at all", () => {
+    const result = summarize({
+      LINUX_PLANNED: "false",
+      LINUX_RESULT: "skipped",
+      DESKTOP_PLANNED: "false",
+      DESKTOP_RESULT: "skipped",
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("::notice title=journeys-none-planned::");
+    expect(result.summary).not.toContain("No shard wrote a report");
+  });
+
+  test("issue retest requires the selected case in the shard receipts", () => {
+    const env = {
+      RETEST: "1347:requested-case",
+      LINUX_PLANNED: "false",
+      LINUX_RESULT: "skipped",
+      DESKTOP_PLANNED: "false",
+      DESKTOP_RESULT: "skipped",
+    };
+    for (const reports of [undefined, [{ cases: [{ id: "sibling" }] }]]) {
+      const result = summarize(env, reports);
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("::error title=journeys-retest-missing::");
+      expect(result.summary).toContain("requested-case");
+    }
+    const result = summarize({ ...env, LINUX_PLANNED: "true", LINUX_RESULT: "success" }, [
+      { suite: "target", outcome: "passed", cases: [{ id: "requested-case", status: "passed" }] },
+    ]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("::notice title=journeys-digest::");
+  });
+
+  test("report fails and names the matrix when a planned linux matrix was skipped", () => {
+    const result = summarize({
+      LINUX_PLANNED: "true",
+      LINUX_RESULT: "skipped",
+      DESKTOP_PLANNED: "false",
+      DESKTOP_RESULT: "skipped",
+    });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(
+      "::error title=journeys-not-run::prepare planned these matrices but they did not run: linux (skipped)",
+    );
+  });
+
+  test("report fails when planned matrices ran but wrote no report", () => {
+    const result = summarize({
+      LINUX_PLANNED: "true",
+      LINUX_RESULT: "failure",
+      DESKTOP_PLANNED: "false",
+      DESKTOP_RESULT: "skipped",
+    });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("::error title=journeys-no-report::");
+  });
+});

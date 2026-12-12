@@ -1,7 +1,7 @@
 ---
 slug: workflow-authoring-loop-examples
 scope: global
-title: Workflow Loop Worked Examples
+title: Workflow loop worked examples
 description: Two complete worked examples: listing DigitalOcean projects with their resources through `for_each`, and HATEOAS link expansion that follows `links.self`.
 activates_when: [{"kind":"intent_keyword","word":"hateoas"},{"kind":"intent_keyword","word":"links.self"},{"kind":"intent_keyword","word":"worked example"},{"kind":"intent_keyword","word":"loop example"},{"kind":"intent_keyword","word":"digitalocean"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [authoring]
 version: 1
 ---
 
-# Workflow Loop Worked Examples
+# Workflow loop worked examples
 
 Iteration is a property of a step, not a step kind: the step that should
 run once per element carries `for_each`, a JavaScript arrow function over

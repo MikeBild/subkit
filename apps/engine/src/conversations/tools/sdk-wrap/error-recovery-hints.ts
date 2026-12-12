@@ -9,6 +9,8 @@ import {
 } from "../error-codes.ts";
 
 export const ERROR_CODE_ALTERNATIVES: Readonly<Record<string, string>> = {
+  connector_timeout:
+    "the connector did not answer in time, so the outcome is unknown. Retry a read once; never repeat a write before checking whether it took effect. If it times out again, tell the user the connector is slow or unavailable and offer report_problem.",
   invalid_local_command:
     "the local command could not be read. Ask the user for the exact command and its arguments, then retry start_connector_from_description with that command. Never guess a command.",
   local_command_confirmation_not_writable:
@@ -177,7 +179,7 @@ export const ERROR_CODE_ALTERNATIVES: Readonly<Record<string, string>> = {
   connector_has_no_base_url:
     "this connector has no base_url to introspect — pass base_url (the API endpoint) or ingestion_url explicitly to discover_connector_endpoints, or set the connector's base_url first",
   connector_missing:
-    "no connector is bound for this operation — call find_connector or start_connector_from_description to create one",
+    'no connector is bound in the environment this operation needs. If the connector already exists in the other environment (usually DEV), never create a second one: a connector without credentials (auth none) moves to PROD by itself when the workflow is approved for Production, and a connector with credentials or OAuth moves with promote_connector(strategy:"move") once the user asks for PROD. Only when find_connector finds no connector at all, call start_connector_from_description to create one',
   oauth_requires_template:
     "this oauth2 draft has no template, so its oauth metadata cannot be authored on the draft — call start_connector_from_template with an existing template, or register one via POST /v1/connector-templates (admin); do not retry update_connector_draft with oauth fields",
   auth_param_name_in_config:
@@ -224,6 +226,8 @@ export const ERROR_CODE_ALTERNATIVES: Readonly<Record<string, string>> = {
     "the preview ran but left blocking warnings or compile errors, so nothing was saved. Fix the flagged step with edit_workflow_patch (read it first with inspect_workflow_draft), then re-run dry_run_workflow in the same mode. Do not save around the warnings or repeat the preview unchanged",
   raw_ref_not_found:
     "the raw_ref is unknown to this caller and conversation, or it expired. Re-run the original authorized tool call for a fresh reference and read that one; never invent or reuse a ref from another conversation",
+  workflow_placeholder_destination:
+    "Follow the returned next_best_actions. For a first held preview, omit a placeholder supplied only as a write destination in the preview input. When the draft itself contains a placeholder or the held preview already exists, ask for the real destination and apply the answer before continuing.",
   raw_result_too_large:
     "the stored result is too large to return at once. Call get_raw_result again with one of the listed fields as path plus offset and limit, and continue until next_offset is null",
   raw_result_path_not_found:

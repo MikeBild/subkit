@@ -1,7 +1,9 @@
 import { accessDe, accessEn } from "./i18n/access";
 import { aiSetupDe, aiSetupEn } from "./i18n/ai-setup";
+import { approvalSettingsDe, approvalSettingsEn } from "./i18n/approval-settings";
 import { appsDe, appsEn } from "./i18n/apps";
 import { auditDe, auditEn } from "./i18n/audit";
+import { auditKindsDe, auditKindsEn } from "./i18n/audit-kinds";
 import { authorityDe, authorityEn } from "./i18n/authority";
 import { authorityBoundariesDe, authorityBoundariesEn } from "./i18n/authority-boundaries";
 import { authorityProposalsDe, authorityProposalsEn } from "./i18n/authority-proposals";
@@ -9,6 +11,7 @@ import { automationDe, automationEn } from "./i18n/automation";
 import { brandingDe, brandingEn } from "./i18n/branding";
 import { catalogDe, catalogEn } from "./i18n/catalog";
 import { chatDe, chatEn } from "./i18n/chat";
+import { collectionsDe, collectionsEn } from "./i18n/collections";
 import { connectorDe, connectorEn } from "./i18n/connector";
 import { createDe, createEn } from "./i18n/create";
 import { decisionsDe, decisionsEn } from "./i18n/decisions";
@@ -32,6 +35,7 @@ import { settingsDe, settingsEn } from "./i18n/settings";
 import { settingsAiDe, settingsAiEn } from "./i18n/settings-ai";
 import { settingsHelpDe, settingsHelpEn } from "./i18n/settings-help";
 import { settingsLeafDe, settingsLeafEn } from "./i18n/settings-leaf";
+import { settingsNavDe, settingsNavEn } from "./i18n/settings-nav";
 import { settingsPackagesDe, settingsPackagesEn } from "./i18n/settings-packages";
 import { settingsPersonalDe, settingsPersonalEn } from "./i18n/settings-personal";
 import { setupDe, setupEn } from "./i18n/setup";
@@ -39,6 +43,7 @@ import { shellDe, shellEn } from "./i18n/shell";
 import { shellActivityDe, shellActivityEn } from "./i18n/shell-activity";
 import { skillsDe, skillsEn } from "./i18n/skills";
 import { statusVocabularyDe, statusVocabularyEn } from "./i18n/status-vocabulary";
+import { supportDe, supportEn } from "./i18n/support";
 import { taskGrantDe, taskGrantEn } from "./i18n/task-grant";
 import { taskRunDe, taskRunEn } from "./i18n/task-run";
 import { tasksDe, tasksEn } from "./i18n/tasks";
@@ -62,6 +67,8 @@ const EN = {
   ...accessEn,
   ...appsEn,
   ...auditEn,
+  ...auditKindsEn,
+  ...settingsNavEn,
   ...authorityEn,
   ...authorityBoundariesEn,
   ...authorityProposalsEn,
@@ -74,6 +81,8 @@ const EN = {
   ...decisionsEn,
   ...diagnosisEn,
   ...feedbackEn,
+  ...supportEn,
+  ...collectionsEn,
   ...engineSentenceEn,
   ...intakeEn,
   ...knEn,
@@ -97,6 +106,7 @@ const EN = {
   ...settingsPackagesEn,
   ...settingsPersonalEn,
   ...setupEn,
+  ...approvalSettingsEn,
   ...shellEn,
   ...shellActivityEn,
   ...skillsEn,
@@ -120,6 +130,8 @@ const DE: Record<TranslationKey, string> = {
   ...accessDe,
   ...appsDe,
   ...auditDe,
+  ...auditKindsDe,
+  ...settingsNavDe,
   ...authorityDe,
   ...authorityBoundariesDe,
   ...authorityProposalsDe,
@@ -132,6 +144,8 @@ const DE: Record<TranslationKey, string> = {
   ...decisionsDe,
   ...diagnosisDe,
   ...feedbackDe,
+  ...supportDe,
+  ...collectionsDe,
   ...engineSentenceDe,
   ...intakeDe,
   ...knDe,
@@ -155,6 +169,7 @@ const DE: Record<TranslationKey, string> = {
   ...settingsPackagesDe,
   ...settingsPersonalDe,
   ...setupDe,
+  ...approvalSettingsDe,
   ...shellDe,
   ...shellActivityDe,
   ...skillsDe,

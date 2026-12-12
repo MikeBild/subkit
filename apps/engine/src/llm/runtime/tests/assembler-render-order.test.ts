@@ -494,7 +494,7 @@ describe.skipIf(skip)("drop ladder — deterministic overflow (heavy seed)", () 
         flow: "converse",
         connector_id: heavyConnectorId,
         user_turns: [{ role: "user", content: "stripe charge heavy" }],
-        max_tokens: 9_600,
+        max_tokens: 10_000,
         model: "mock",
       },
       heavyCtx.db,

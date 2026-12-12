@@ -84,8 +84,11 @@ def budget_allowance(state: dict) -> int:
 
 
 def blocked_now(journey, pin: dict, tag: str | None) -> bool:
-    """A vault case that this pin and release cannot run (vault_browser.precheck) would only end as a blocked
-    receipt, so it takes no reservation from the admission budget."""
+    """A blocked journey (Journey.blocked) or a vault case that this pin and release cannot run
+    (vault_browser.precheck) would only end as a blocked receipt, so it takes no reservation from the
+    admission budget."""
+    if journey.blocked:
+        return True
     return bool(journey.vault_plan) and vault_browser.precheck(journey.id, pin, tag) is not None
 
 

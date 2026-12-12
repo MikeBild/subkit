@@ -7,7 +7,7 @@ CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Signed standalone Linux Engine in local workspace mode on Managed Cloud, isolated release Compose PostgreSQL, filesystem object storage and loopback synthetic receiver.  
 **When:** Launch the published filing recipe for a held synthetic revision, abort using the signed CLI, rerun through HTTP and reopen both histories.  
 **Read back through:** Signed Linux CLI abort, HTTP execution and signed local workspace session  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-recipe-filing-retry`
 
 **Then (acceptance criteria):**
 

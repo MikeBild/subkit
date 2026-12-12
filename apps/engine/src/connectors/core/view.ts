@@ -1,5 +1,6 @@
+import type { z } from "zod";
 import { catalogMetadataView, UNDESCRIBED_METADATA } from "../../api/catalog-metadata.ts";
-import type { ConnectorView, CreateConnectorInput, DriverName, Environment } from "../types.ts";
+import type { ConnectorView, CreateConnectorSchema, DriverName, Environment } from "../types.ts";
 
 export interface ConnectorViewFacts {
   readonly id: string;
@@ -32,6 +33,7 @@ export interface ConnectorViewFacts {
   readonly circuit_failure_count: number | null;
   readonly circuit_threshold: number | null;
   readonly circuit_reset_ms: number | null;
+  readonly circuit_open_until?: Date | null;
   readonly needs_reauth: boolean | null;
   readonly auth_failed_at: Date | null;
   readonly auth_failed_reason: string | null;
@@ -71,6 +73,7 @@ export function toConnectorView(row: ConnectorViewFacts): ConnectorView {
     circuit_failure_count: row.circuit_failure_count ?? 0,
     circuit_threshold: row.circuit_threshold ?? 5,
     circuit_reset_ms: row.circuit_reset_ms ?? 300000,
+    circuit_open_until: row.circuit_open_until ?? null,
     needs_reauth: row.needs_reauth ?? false,
     auth_failed_at: row.auth_failed_at ?? null,
     auth_failed_reason: row.auth_failed_reason ?? null,
@@ -82,7 +85,10 @@ export function toConnectorView(row: ConnectorViewFacts): ConnectorView {
   };
 }
 
-export function draftConnectorView(input: CreateConnectorInput, observedAt: Date): ConnectorView {
+export function draftConnectorView(
+  input: z.input<typeof CreateConnectorSchema>,
+  observedAt: Date,
+): ConnectorView {
   return {
     id: "unsaved",
     tenant_id: "",
@@ -111,6 +117,7 @@ export function draftConnectorView(input: CreateConnectorInput, observedAt: Date
     circuit_failure_count: 0,
     circuit_threshold: 5,
     circuit_reset_ms: 300000,
+    circuit_open_until: null,
     needs_reauth: false,
     auth_failed_at: null,
     auth_failed_reason: null,

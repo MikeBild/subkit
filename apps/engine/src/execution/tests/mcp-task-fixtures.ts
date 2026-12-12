@@ -69,7 +69,10 @@ export async function createMcpTaskFixture(name: string): Promise<McpTaskFixture
       };
     },
   };
-  __setMcpPoolFactoriesForTests({ makeClient: () => client });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: () => client,
+  });
   const ctx = await createEngineCtx(name);
   await closeDb();
   testEnv.DATABASE_URL = ctx.testDb.url;

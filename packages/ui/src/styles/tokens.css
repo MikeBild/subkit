@@ -12,8 +12,6 @@
  *   @source "<path>/packages/ui/src";
  */
 
-@custom-variant nav-docked (@media (width >= 68.75rem));
-
 @theme inline {
   /* Three radii, one per surface (Calm UI R2): a control 8px, a panel 12px, a dialog 16px.
      The scale names map onto them in the theme-map of packages/ui/contract/cockpit-ui.css:
@@ -32,6 +30,21 @@
   --color-segment-selected: var(--segment-selected);
   --color-segment-selected-foreground: var(--segment-selected-foreground);
   --color-segment-selected-ring: var(--segment-selected-ring);
+  --color-role-trigger: var(--role-trigger);
+  --color-role-trigger-line: var(--role-trigger-line);
+  --color-role-trigger-ink: var(--role-trigger-ink);
+  --color-role-read: var(--role-read);
+  --color-role-read-line: var(--role-read-line);
+  --color-role-read-ink: var(--role-read-ink);
+  --color-role-compute: var(--role-compute);
+  --color-role-compute-line: var(--role-compute-line);
+  --color-role-compute-ink: var(--role-compute-ink);
+  --color-role-write: var(--role-write);
+  --color-role-write-line: var(--role-write-line);
+  --color-role-write-ink: var(--role-write-ink);
+  --color-role-agent: var(--role-agent);
+  --color-role-agent-line: var(--role-agent-line);
+  --color-role-agent-ink: var(--role-agent-ink);
 }
 
 :root {
@@ -45,6 +58,33 @@
   --segment-selected: #ffffff;
   --segment-selected-foreground: #0f172a;
   --segment-selected-ring: #64748b;
+  --viz-1: #2563eb;
+  --viz-2: #0d9488;
+  --viz-3: #ea580c;
+  --viz-4: #db2777;
+  --viz-5: #7c3aed;
+  --viz-6: #a16207;
+  --viz-seq-1: #60a5fa;
+  --viz-seq-2: #3b82f6;
+  --viz-seq-3: #2563eb;
+  --viz-seq-4: #1e40af;
+  --viz-seq-5: #172554;
+  --viz-other: #94a3b8;
+  --role-trigger: #fff7ed;
+  --role-trigger-line: #fdba74;
+  --role-trigger-ink: #c2410c;
+  --role-read: #ffffff;
+  --role-read-line: #cbd5e1;
+  --role-read-ink: #334155;
+  --role-compute: #eef2ff;
+  --role-compute-line: #c7d2fe;
+  --role-compute-ink: #4338ca;
+  --role-write: #f0fdf4;
+  --role-write-line: #86efac;
+  --role-write-ink: #15803d;
+  --role-agent: #e0e7ff;
+  --role-agent-line: #a5b4fc;
+  --role-agent-ink: #3730a3;
 }
 
 .dark {
@@ -57,6 +97,33 @@
   --segment-selected: #334155;
   --segment-selected-foreground: #f8fafc;
   --segment-selected-ring: #94a3b8;
+  --viz-1: #3b82f6;
+  --viz-2: #0d9488;
+  --viz-3: #ea580c;
+  --viz-4: #ec4899;
+  --viz-5: #8b5cf6;
+  --viz-6: #ca8a04;
+  --viz-seq-1: #1e40af;
+  --viz-seq-2: #2563eb;
+  --viz-seq-3: #3b82f6;
+  --viz-seq-4: #60a5fa;
+  --viz-seq-5: #bfdbfe;
+  --viz-other: #64748b;
+  --role-trigger: #431407;
+  --role-trigger-line: #9a3412;
+  --role-trigger-ink: #fdba74;
+  --role-read: #0f172a;
+  --role-read-line: #475569;
+  --role-read-ink: #e2e8f0;
+  --role-compute: #1e1b4b;
+  --role-compute-line: #4338ca;
+  --role-compute-ink: #c7d2fe;
+  --role-write: #052e16;
+  --role-write-line: #15803d;
+  --role-write-ink: #86efac;
+  --role-agent: #312e81;
+  --role-agent-line: #6366f1;
+  --role-agent-ink: #e0e7ff;
 }
 
 @layer base {

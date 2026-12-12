@@ -291,7 +291,7 @@ test("revocation after the first write prevents the next step from reaching the 
   expect(requests).toBe(1);
 });
 
-test("a GraphQL retry rechecks authority and does not send after revocation", async () => {
+test("a refused GraphQL mutation is not repeated, so nothing is sent after revocation", async () => {
   const f = await fixture("graphql");
   let requests = 0;
   mock.setHandler(async (_, res) => {
@@ -302,7 +302,10 @@ test("a GraphQL retry rechecks authority and does not send after revocation", as
   });
   const result = await f.run();
   expect(result.status).toBe("failed");
-  expect(result.steps[0]?.error).toMatchObject({ code: "execution_authority_revoked" });
+  expect(result.steps[0]?.error).toMatchObject({
+    code: "upstream_rate_limited",
+    details: { retried: false, retry_skipped: "write_not_repeated" },
+  });
   expect(requests).toBe(1);
 });
 

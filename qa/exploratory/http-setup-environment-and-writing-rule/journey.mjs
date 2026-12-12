@@ -68,10 +68,10 @@ try {
   });
   await goal('http-setup-writing-rule-persists-through-unrelated-update',
     docs+':82,88; apps/engine/src/http/reference/notifications-and-quiet-hours.en.md:163',
-    'The stored Always ask first preference survives a first-job-only update and can be explicitly disabled.',async row=>{
+    'Ask before writing starts as the inherited workspace default, documented as on unless the workspace administrator changes it; an explicit choice survives a first-job-only update and can be explicitly disabled.',async row=>{
     async function snapshot() {
-      const {ask_before_writing,first_job}=await read();
-      return {ask_before_writing,first_job};
+      const {ask_before_writing,ask_before_writing_chosen,first_job}=await read();
+      return {ask_before_writing,ask_before_writing_chosen,first_job};
     }
     const initial=await snapshot();
     await put({ask_before_writing:true});
@@ -82,10 +82,10 @@ try {
     await put({ask_before_writing:false});
     const disabled=await snapshot();
     row.actual={initial,enabled,retained,disabled};
-    assert.equal(initial.ask_before_writing,false);
-    assert.deepEqual(enabled,{...initial,ask_before_writing:true});
-    assert.deepEqual(retained,{ask_before_writing:true,first_job});
-    assert.deepEqual(disabled,{ask_before_writing:false,first_job});
+    assert.equal(initial.ask_before_writing_chosen,false);
+    assert.deepEqual(enabled,{...initial,ask_before_writing:true,ask_before_writing_chosen:true});
+    assert.deepEqual(retained,{ask_before_writing:true,ask_before_writing_chosen:true,first_job});
+    assert.deepEqual(disabled,{ask_before_writing:false,ask_before_writing_chosen:true,first_job});
   });
 } catch(error) { report.setup_error=String(error.message).slice(0,500); }
 finally {

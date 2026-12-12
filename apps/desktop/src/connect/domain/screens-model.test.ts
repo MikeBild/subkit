@@ -105,6 +105,7 @@ function connectState(patch: Partial<ConnectState> = {}): ConnectState {
     local: LOCAL_UNAVAILABLE,
     platform: platformCapabilities("darwin", "arm64"),
     defaultServer: null,
+    liveActive: false,
     report: CLOSED_REPORT,
     ...patch,
   };

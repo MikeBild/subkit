@@ -12,8 +12,8 @@ CASES = {
     "withdraw": ("task-owner-withdraw-live-task-retain-history", ("delete", "persisted", "audit")),
 }
 
-def build(observations, signoffs, tag):
-    criteria = {row["id"]: row for row in signoffs["qa_owned_reviewed_cases"] if row["release_tag"] == tag}
+def build(observations, catalog, tag):
+    criteria = {row["id"]: row for row in catalog["journeys"] if row.get("suite") == "task-personas"}
     rows = observations.get("cases", [])
     by_id = {row["id"]: row for row in rows}
     if len(rows) != len(by_id) or set(by_id) - CASES.keys():
@@ -39,6 +39,6 @@ def build(observations, signoffs, tag):
     return dict(schema_version=1, release=tag, cases=cases)
 
 if __name__ == "__main__":
-    source, destination, tag, signoffs = sys.argv[1:]
-    report = build(json.loads(Path(source).read_text()), json.loads(Path(signoffs).read_text()), tag)
+    source, destination, tag, catalog = sys.argv[1:]
+    report = build(json.loads(Path(source).read_text()), json.loads(Path(catalog).read_text()), tag)
     Path(destination).write_text(json.dumps(report, indent=2) + "\n")

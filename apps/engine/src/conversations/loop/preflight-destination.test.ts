@@ -1,5 +1,42 @@
 import { expect, test } from "bun:test";
+import type { ModelMessage } from "ai";
 import { exampleDestinationGuidance } from "./destination-guidance.ts";
+
+test("a second submitted example destination is not asked for again", () => {
+  const ask = (id: string): ModelMessage => ({
+    role: "assistant",
+    content: [
+      {
+        type: "tool-call",
+        toolName: "ask_user_form",
+        toolCallId: id,
+        input: { fields: [{ name: "recipient", type: "text" }] },
+      },
+    ],
+  });
+  const answer = (id: string): ModelMessage => ({
+    role: "tool",
+    content: [
+      {
+        type: "tool-result",
+        toolName: "ask_user_form",
+        toolCallId: id,
+        output: {
+          type: "json",
+          value: { status: "resolved", response: { values: { recipient: "ops@example.com" } } },
+        },
+      },
+    ],
+  });
+  expect(exampleDestinationGuidance(null, [ask("a"), answer("a")])).toBe("submitted_destination");
+  expect(exampleDestinationGuidance(null, [ask("a"), answer("a"), ask("b"), answer("b")])).toBe(
+    "example",
+  );
+});
+
+test("a real address in a destination answer needs no new answer", () => {
+  expect(exampleDestinationGuidance("schick es an me@company.de", [])).toBeNull();
+});
 
 test("direct instructions and submitted business answers get the same example destination check", () => {
   expect(exampleDestinationGuidance("send to test@example.com", [])).toBe("example");

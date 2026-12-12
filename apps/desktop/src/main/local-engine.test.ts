@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { SQL } from "bun";
@@ -171,5 +171,66 @@ describe("engine environment", () => {
       }
       await rm(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("memory profile wiring", () => {
+  async function startWith(memoryProfile: "light" | "standard" | undefined) {
+    const root = await mkdtemp(join(tmpdir(), "subkit-memory-profile-"));
+    const layout = localLayout(root, "default");
+    await mkdir(layout.logs, { recursive: true });
+    await mkdir(join(root, "bin"), { recursive: true });
+    const argsDump = join(root, "postgres-args.json");
+    const envDump = join(root, "engine-env.json");
+    const postgres = join(root, "bin", "postgres");
+    await writeFile(
+      postgres,
+      `#!${process.execPath}\nrequire("node:fs").writeFileSync(${JSON.stringify(argsDump)}, JSON.stringify(process.argv.slice(2))); process.exit(1)\n`,
+    );
+    await chmod(postgres, 0o755);
+    const engine = new LocalEngine({
+      postgresDir: root,
+      target: "darwin-arm64",
+      engineCommand: [
+        process.execPath,
+        "-e",
+        `require("node:fs").writeFileSync(${JSON.stringify(envDump)}, JSON.stringify(process.env)); process.exit(1)`,
+      ],
+      appVersion: "14.11.0",
+      layout,
+      databasePassword: PASSWORD,
+      masterKey: "a".repeat(64),
+      preferredPort: null,
+      readyTimeoutMs: 20_000,
+      resolvePath: async () => process.env.PATH ?? "",
+      ...(memoryProfile ? { memoryProfile } : {}),
+    });
+    try {
+      await expect(engine.startDatabase()).rejects.toThrow("PostgreSQL ended while starting");
+      Object.assign(engine, { endpoint: { kind: "tcp", host: "127.0.0.1", port: 5432 } });
+      await expect(engine.startEngine()).rejects.toThrow("the engine ended while starting");
+      return {
+        postgresArgs: JSON.parse(await readFile(argsDump, "utf8")) as string[],
+        engineEnv: JSON.parse(await readFile(envDump, "utf8")) as Record<string, string>,
+      };
+    } finally {
+      await engine.stop().catch(() => undefined);
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+
+  test("the light profile starts PostgreSQL and the engine with smaller limits", async () => {
+    const { postgresArgs, engineEnv } = await startWith("light");
+    expect(postgresArgs).toContain("max_connections=25");
+    expect(postgresArgs).toContain("shared_buffers=32MB");
+    expect(postgresArgs).toContain("max_worker_processes=2");
+    expect(engineEnv.SUBKIT_DEVICE_PROFILE).toBe("light");
+  });
+
+  test("without a light profile PostgreSQL and the engine keep the standard limits", async () => {
+    const { postgresArgs, engineEnv } = await startWith(undefined);
+    expect(postgresArgs).toContain("max_connections=50");
+    expect(postgresArgs).toContain("shared_buffers=64MB");
+    expect(engineEnv.SUBKIT_DEVICE_PROFILE).toBe("standard");
   });
 });

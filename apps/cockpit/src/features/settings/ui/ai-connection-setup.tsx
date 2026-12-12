@@ -15,6 +15,8 @@ import {
 } from "@/features/ai-access";
 import { useI18n } from "@/lib/i18n-context";
 import { useAiConnections } from "../hooks/use-ai-connections";
+import { type ModelCheckFailure, modelCheckFailure } from "../model/model-check";
+import { ModelCheckNotice } from "./model-check-notice";
 
 function kindFor(value: string): AiConnectionKind {
   const kind = AI_CONNECTION_KINDS.find((candidate) => candidate === value);
@@ -130,11 +132,19 @@ export function AiConnectionForm({
   const [error, setError] = useState<string | null>(null);
   const [modelChoices, setModelChoices] = useState<readonly string[] | undefined>();
   const [manualModel, setManualModel] = useState(false);
+  const [checkFailure, setCheckFailure] = useState<{
+    failure: ModelCheckFailure;
+    value: AiProviderSetupValue;
+  } | null>(null);
   const connections = useAiConnections();
 
-  async function save(value: AiProviderSetupValue) {
+  async function save(
+    value: AiProviderSetupValue,
+    options: { switched_from?: string; unchecked?: boolean } = {},
+  ) {
     setBusy(true);
     setError(null);
+    setCheckFailure(null);
     try {
       const existing = await apiCall("get", "/v1/settings/ai/connections", {});
       const matching = value.connectionId
@@ -156,8 +166,12 @@ export function AiConnectionForm({
             ...(isAiProviderPresetId(value.presetId) ? { preset_id: value.presetId } : {}),
             ...(value.baseUrl ? { base_url: value.baseUrl } : {}),
             ...(value.apiKey ? { api_key: value.apiKey } : {}),
-            ...(value.model ? { verify_model: value.model } : {}),
-            ...(value.model ? {} : { discover_model: true }),
+            ...(options.unchecked
+              ? {}
+              : value.model
+                ? { verify_model: value.model }
+                : { discover_model: true }),
+            ...(options.switched_from ? { switched_from: options.switched_from } : {}),
           },
         });
       }
@@ -168,6 +182,11 @@ export function AiConnectionForm({
       ]);
       onSaved();
     } catch (caught) {
+      const failure = modelCheckFailure(caught);
+      if (failure) {
+        setCheckFailure({ failure, value });
+        return;
+      }
       const selection = modelSelection(caught);
       if (selection) {
         setModelChoices(selection.models);
@@ -194,6 +213,20 @@ export function AiConnectionForm({
         }
         submitLabel={t("common.save")}
       />
+      {checkFailure ? (
+        <ModelCheckNotice
+          failure={checkFailure.failure}
+          busy={busy}
+          onSwitch={(model) =>
+            save(
+              { ...checkFailure.value, model },
+              checkFailure.value.model ? { switched_from: checkFailure.value.model } : {},
+            )
+          }
+          onContinue={() => save(checkFailure.value, { unchecked: true })}
+          testId="settings-ai-connection-check"
+        />
+      ) : null}
     </div>
   );
 }

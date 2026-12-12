@@ -5,7 +5,7 @@ import {
   recordLoopIterationsOffloaded,
 } from "../../observability/instrumentation.ts";
 import type { RequestStep, StepDef } from "../../workflows/types.ts";
-import { connectorStepRefusal } from "../connector-availability.ts";
+import { connectorStepRefusal, heldWriteMayUseFallback } from "../connector-availability.ts";
 import {
   failedContainerStepSummary,
   findHeldDependency,
@@ -25,7 +25,10 @@ import { buildLoopChildScope, resolveForEachCollection } from "../loop-scope.ts"
 import { previewOffloadRefs } from "../offload-rehydrate.ts";
 import { finalizeStepRow, insertStepRow } from "../state.ts";
 import type { RunStepOutcome } from "../step-runner.ts";
-import { classifyRequestStepSideEffects } from "../steps/request/side-effects.ts";
+import {
+  classifyRequestStepSideEffects,
+  requestRequiresPreparationHold,
+} from "../steps/request/side-effects.ts";
 import type { StepResult, StepRunContext } from "../types.ts";
 import {
   type RunEnv,
@@ -76,7 +79,18 @@ async function preflightFanOut(
     env.db,
   );
   const baseUrl = target?.base_url ?? null;
-  const refusal = target ? connectorStepRefusal(target, step, execution_mode) : null;
+  const held =
+    env.opts.hold_writes === true &&
+    target !== null &&
+    requestRequiresPreparationHold(step, target.driver, target.base_url);
+  const refusal = target
+    ? connectorStepRefusal(
+        target,
+        step,
+        execution_mode,
+        await heldWriteMayUseFallback(env.db, env.tenant_id, target, held),
+      )
+    : null;
   if (refusal) {
     return {
       baseUrl,

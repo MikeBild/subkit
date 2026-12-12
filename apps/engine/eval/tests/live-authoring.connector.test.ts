@@ -2,7 +2,10 @@ import { expect, test } from "bun:test";
 import { runScenario } from "../live-authoring.ts";
 import { LIVE_SCENARIOS, scenarioPassed, scoreScenario } from "../live-report.ts";
 
-const spec = LIVE_SCENARIOS.find((s) => s.slug === "mcp-oauth-connect-in-one-go")!;
+const spec = {
+  ...LIVE_SCENARIOS.find((s) => s.slug === "mcp-oauth-connect-in-one-go")!,
+  goal: "Connect the MCP server at https://example.test/mcp (OAuth), do everything now",
+};
 const url = "https://engine.test/v1/connectors/c_1/mcp/authorize?grant=issued";
 
 test.each([

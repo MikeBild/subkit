@@ -52,7 +52,10 @@ const fakeClient: McpClientLike = {
 };
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: () => fakeClient,
+  });
   srv = await createHttpTestServer("conversation-workflow-reviews-tool-pins");
   const server = await seedMcpConnector(srv.db, {
     tenant_id: srv.tenantId,
@@ -160,19 +163,19 @@ const authorities = () =>
     .from(workflowExecutionAuthorities)
     .where(and(eq(workflowExecutionAuthorities.tenant_id, srv.tenantId)));
 
-test("finalizing a review whose tool pin does not match the server is a 409 refusal and grants nothing", async () => {
+test("finalizing a review whose tool pin does not match the server is refused as blocked and grants nothing", async () => {
   const before = (await authorities()).length;
   const review = await prepared({
     input_schema_digest: "f".repeat(64),
     annotations: PIN.annotations,
   });
   const response = await review.finalize();
-  expect(response.status, await response.clone().text()).toBe(409);
+  expect(response.status, await response.clone().text()).toBe(422);
   expect((await response.json()).code).toBe("mcp_tool_changed");
   expect((await authorities()).length).toBe(before);
 });
 
-test("a tool the server no longer lists is a 409 refusal too", async () => {
+test("a tool the server no longer lists is refused as blocked too", async () => {
   const review = await prepared({
     input_schema_digest: PIN.input_schema_digest,
     annotations: PIN.annotations,
@@ -180,7 +183,7 @@ test("a tool the server no longer lists is a 409 refusal too", async () => {
   remote.tools = [];
   const response = await review.finalize();
   remote.tools = [SEARCH];
-  expect(response.status, await response.clone().text()).toBe(409);
+  expect(response.status, await response.clone().text()).toBe(422);
   expect((await response.json()).code).toBe("mcp_tool_unavailable");
 });
 

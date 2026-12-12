@@ -1,4 +1,5 @@
 import type { conversationElicitations } from "../db/schema/index.ts";
+import { pickedOptionsText, pickedOptionText } from "./picked-option.ts";
 
 type Elicitation = typeof conversationElicitations.$inferSelect;
 
@@ -34,22 +35,7 @@ export function resolvedChoiceAnswer(
   const input = row.input as { options?: unknown } | null;
   if (typeof output?.value !== "string" || !Array.isArray(input?.options)) return null;
   const option = input.options.find((item) => item?.value === output.value);
-  return typeof option?.label === "string" ? option.label : null;
-}
-
-function multiOptionLabel(options: ReadonlyArray<unknown>, value: string): string {
-  for (const option of options) {
-    if (option === value) return value;
-    if (
-      option &&
-      typeof option === "object" &&
-      (option as { value?: unknown }).value === value &&
-      typeof (option as { label?: unknown }).label === "string"
-    ) {
-      return (option as { label: string }).label;
-    }
-  }
-  return value;
+  return typeof option?.label === "string" ? pickedOptionText(input.options, output.value) : null;
 }
 
 export function resolvedMultiAnswer(
@@ -59,9 +45,8 @@ export function resolvedMultiAnswer(
   const output = row.output as { values?: unknown } | null;
   const input = row.input as { options?: unknown } | null;
   if (!Array.isArray(output?.values)) return null;
-  const options: ReadonlyArray<unknown> = Array.isArray(input?.options) ? input.options : [];
-  const labels = output.values
-    .filter((value): value is string => typeof value === "string" && value.length > 0)
-    .map((value) => multiOptionLabel(options, value));
-  return labels.length > 0 ? labels.join(", ") : null;
+  return pickedOptionsText(
+    Array.isArray(input?.options) ? input.options : [],
+    output.values.filter((value): value is string => typeof value === "string"),
+  );
 }

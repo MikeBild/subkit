@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { backoffDelay, retryAfterHeaderMs } from "@shared/backoff.ts";
+import { backoffDelay, retryAfterHeaderMs, retryAfterJitterMs } from "@shared/backoff.ts";
 import { backoffMs } from "./retry.ts";
 
 const RATE_LIMIT_MAX_WAIT_MS = 60 * 60_000;
@@ -23,6 +23,7 @@ interface RateLimitInput {
   backoff_base_ms: number;
   deadline_ms: number;
   limited?: boolean;
+  random?: number;
 }
 
 const RATE_LIMIT_MESSAGE = /secondary rate limit|rate limit exceeded|abuse detection/i;
@@ -55,7 +56,7 @@ export function rateLimitDelayMs(input: RateLimitInput): RateLimitVerdict {
   const resetSeconds = Number.parseInt(input.headers["x-ratelimit-reset"] ?? "", 10);
   const [delay_ms, reason]: [number, RateLimitReason] =
     retryAfter !== null
-      ? [retryAfter, "retry_after"]
+      ? [retryAfterJitterMs(retryAfter, input.random ?? Math.random()), "retry_after"]
       : exhausted && Number.isFinite(resetSeconds)
         ? [Math.max(0, resetSeconds * 1000 - input.now_ms) + RESET_MARGIN_MS, "primary_reset"]
         : messageSignal || input.status === 403

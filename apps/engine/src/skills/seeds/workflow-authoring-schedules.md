@@ -1,7 +1,7 @@
 ---
 slug: workflow-authoring-schedules
 scope: global
-title: Workflow Schedules And Cadence
+title: Workflow schedules and cadence
 description: A cadence in the goal becomes the workflow's own `schedule` trigger (cron and timezone rules, phrases that are not cadence), and questions about existing schedules are answered from `list_schedules`.
 activates_when: [{"kind":"tool","tool":"list_schedules"},{"kind":"tool","tool":"create_schedule"},{"kind":"tool","tool":"update_schedule"},{"kind":"tool","tool":"get_schedule"},{"kind":"intent_keyword","word":"cron"},{"kind":"intent_keyword","word":"schedule"},{"kind":"intent_keyword","word":"zeitplan"},{"kind":"intent_keyword","word":"every day"},{"kind":"intent_keyword","word":"every weekday"},{"kind":"intent_keyword","word":"every monday"},{"kind":"intent_keyword","word":"every 10 minutes"},{"kind":"intent_keyword","word":"daily"},{"kind":"intent_keyword","word":"hourly"},{"kind":"intent_keyword","word":"weekly"},{"kind":"intent_keyword","word":"täglich"},{"kind":"intent_keyword","word":"stündlich"},{"kind":"intent_keyword","word":"wöchentlich"},{"kind":"intent_keyword","word":"jeden tag"},{"kind":"intent_keyword","word":"jeden werktag"},{"kind":"intent_keyword","word":"jeden montag"},{"kind":"intent_keyword","word":"alle 10 minuten"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [authoring]
 version: 1
 ---
 
-# Workflow Schedules And Cadence
+# Workflow schedules and cadence
 
 ## Recurring cadence is part of the workflow definition
 

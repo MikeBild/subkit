@@ -1,5 +1,5 @@
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
-import { ErrorSchema, IdParam } from "../../api/common-schemas.ts";
+import { ErrorSchema, IdParam } from "../../api/index.ts";
 import {
   assertChatWorkspaceOwnershipAvailable,
   buildGoogleChatAdapterFromConfig,
@@ -7,14 +7,16 @@ import {
   ChatPlatformZodEnum,
   ChatWorkspaceInstallRefusedError,
   type ChatWorkspaceRow,
+  cockpitConversationLink,
+  createSlackGateway,
   findChatWorkspace,
+  gatewayBinding,
   installChatWorkspace,
   listChatWorkspaces,
   ManualChatPlatform,
   removeChatWorkspace,
-  SlackAdapter,
 } from "../../chat/index.ts";
-import { getConfig } from "../../config/loader.ts";
+import { getConfig } from "../../config/index.ts";
 import {
   BadRequestError,
   ConflictError,
@@ -178,10 +180,15 @@ export function registerChatWorkspaceRoutes(
 
     if (body.platform === "slack" && body.bot_token) {
       const signingSecret = getConfig().platform.slack.signing_secret;
-      const adapter = new SlackAdapter({
+      const adapter = createSlackGateway({
+        db,
+        binding: await gatewayBinding(db, row.tenant_id, row.id),
         signingSecret,
         botToken: body.bot_token,
+        workspace_id: row.workspace_id,
+        cockpitLink: cockpitConversationLink,
       });
+      deps.registry.registerInbound("slack", row.workspace_id, adapter);
       deps.registry.register(
         {
           tenant_id: row.tenant_id,
@@ -194,7 +201,9 @@ export function registerChatWorkspaceRoutes(
     } else if (body.platform === "google_chat") {
       const google = getConfig().platform.googlechat;
       if (google.client_email && google.private_key && google.audience) {
-        const adapter = buildGoogleChatAdapterFromConfig(google);
+        const adapter = buildGoogleChatAdapterFromConfig(google, {
+          binding: await gatewayBinding(db, row.tenant_id, row.id),
+        });
         deps.registry.register(
           {
             tenant_id: row.tenant_id,

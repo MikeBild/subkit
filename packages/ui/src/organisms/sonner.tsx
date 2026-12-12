@@ -19,9 +19,12 @@ function safeOffset(space: string) {
 const SAFE_OFFSET = safeOffset("24px");
 const SAFE_MOBILE_OFFSET = safeOffset("16px");
 
+const announceAsStatus = (node: HTMLElement | null) => node?.setAttribute("role", "status");
+
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
+      ref={announceAsStatus}
       className="toaster group"
       offset={SAFE_OFFSET}
       mobileOffset={SAFE_MOBILE_OFFSET}

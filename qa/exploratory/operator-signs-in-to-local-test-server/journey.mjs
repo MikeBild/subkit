@@ -5,7 +5,7 @@
 // Row J7 in features/QA-9-1330-local-connectors-api/design.md; expected values fixed before the run.
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { all, connectorSteps, exactGets, MCP_TOOL, mcpDiscoveryRequests, mcpHandler, now, operatorEvidence, probeReached, receiverTrace, sourceUrl, startLoopbackService, verdictOf, windowOf, within } from '../../lib/local-connectors.mjs';
+import { all, connectorSteps, exactGets, MCP_TOOL, mcpHandler, now, operatorEvidence, probeReached, receiverTrace, sourceUrl, startLoopbackService, verdictOf, windowOf, within } from '../../lib/local-connectors.mjs';
 import { createJourney, flipped, runJourney } from '../../lib/product-journey.mjs';
 
 export const ID = 'operator-signs-in-to-local-test-server';
@@ -80,9 +80,18 @@ function authorizationRequests(rows) {
   return true;
 }
 
+// Scoped to this journey and SDK 2.4.0 (75b1f064d); owner decision #1027.
+// Keep every row, including the GET stream, and require either owner-approved post-initialization order.
 function authenticatedDiscovery(rows) {
-  return mcpDiscoveryRequests(rows, '/mcp') && rows.every(d => d.accepted === true) &&
-    fixtureTool(rows.find(d => d.rpc === 'tools/list').tools);
+  const toolsFirst = rows[3]?.rpc === 'tools/list';
+  const completion = toolsFirst ? [['POST', 'tools/list'], ['GET', undefined]] : [['GET', undefined], ['POST', 'tools/list']];
+  const expected = [
+    ['POST', 'server/discover'], ['POST', 'initialize'],
+    ['POST', 'notifications/initialized'], ...completion,
+  ];
+  return rows.length === expected.length && rows.every((r, i) =>
+    r.path === '/mcp' && !r.query && r.accepted === true &&
+    r.method === expected[i][0] && r.rpc === expected[i][1]) && fixtureTool(rows[toolsFirst ? 3 : 4].tools);
 }
 
 /** Match every receiver row to its own token decision and returned tools in the same operation. */
@@ -94,6 +103,11 @@ function inspectedWithToken(oauth) {
     const d = decisions[i];
     return r && d && d.method === r.method && d.path === r.path && d.query === r.query && d.rpc === r.rpc;
   })) return false;
+  const connector = oauth.connector;
+  if (!connector || typeof connector.id !== 'string' || !connector.id.trim() || connector.id !== oauth.connector_id || connector.environment !== 'dev' ||
+      typeof oauth.receiver_origin !== 'string' ||
+      connector.base_url !== oauth.receiver_origin + '/mcp' ||
+      !requests.every(r => r.origin === oauth.receiver_origin)) return false;
   const start = decisions.slice(0, auth);
   return authorizationRequests(start) && start.some(r => protectedMetadata.has(r.path)) &&
     authorizationRequests(decisions.slice(auth, probe)) && authenticatedDiscovery(decisions.slice(probe, inspect)) &&
@@ -233,13 +247,16 @@ async function main() {
     const oprobe = await steps.probe(key, created.id);
     const inspectStart = mcp.requests.length;
     const inspect = await journey.api(`/v1/connectors/${created.id}/mcp/inspect`, { key, method: 'POST' });
+    const savedMcp = await journey.ok(`/v1/connectors/${created.id}`, { key: reader });
     const redirectLocal = engineLocal(redirectUri, process.env.QA_BASE);
-    const oauth = { connector_id: created.id, authorize_status: authorize.status, authorize_code: authorize.result?.code ?? null,
+    const oauth = { connector_id: created.id,
+      connector: { id: savedMcp.id, environment: savedMcp.environment, base_url: savedMcp.base_url },
+      receiver_origin: mcpOrigin, authorize_status: authorize.status, authorize_code: authorize.result?.code ?? null,
       authorize_message: authorize.result?.message ?? null, redirect_uri: redirectUri?.replace(/:\d+\//, ':<engine>/') ?? null, redirect_uri_local: redirectLocal,
       pkce: oauthLog.authorize[0]?.has_challenge ?? null, token_requests: oauthLog.token.length, token_status: oauthLog.token[0]?.status ?? null, token_grants: oauthLog.token.map(t => t.grant_type),
       callback_status: callbackStatus, probe: oprobe, inspect_status: inspect.status, inspect_tools: (inspect.result?.tools ?? []).map(t => t.name),
       authorize_end: authorizeEnd, probe_start: probeStart, inspect_start: inspectStart, mcp_decisions: decisions.mcp,
-      as_count: as.requests.length, as_requests: receiverTrace(as.requests), mcp_requests: receiverTrace(mcp.requests) };
+      as_count: as.requests.length, as_requests: receiverTrace(as.requests), mcp_requests: receiverTrace(mcp.requests).map((row, i) => ({ ...row, origin: 'http://' + mcp.requests[i].host_header })) };
     const observed = { at, none, bearer: bearerLeg, header: headerLeg, wrong_key: wrongLeg, oauth };
     row.observed = observed;
     const d = l => `probe ok=${l.probe.body?.ok}${l.probe.body?.detail ? ` (${l.probe.body.detail})` : ''}, service accepted ${l.decisions.filter(x => x.accepted).length} of ${l.decisions.length}`;

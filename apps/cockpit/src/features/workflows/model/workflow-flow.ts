@@ -142,21 +142,6 @@ export function groupRunsByDay<T extends DatedRun>(runs: readonly T[], now: Date
   return groups;
 }
 
-export function successRate(
-  finished: number | undefined,
-  failed: number | undefined,
-  held: number | undefined,
-): number | null {
-  if (
-    typeof finished !== "number" ||
-    typeof failed !== "number" ||
-    typeof held !== "number" ||
-    finished === 0
-  )
-    return null;
-  return Math.round(((finished - Math.min(failed + held, finished)) / finished) * 100);
-}
-
 export function averageDurationMs(durations: readonly (number | null)[]): number | null {
   const known = durations.filter(
     (value): value is number => typeof value === "number" && value >= 0,

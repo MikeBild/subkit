@@ -10,6 +10,7 @@ import {
   ctx,
   login,
   mock,
+  providerId,
   setupBrowserMemberships,
   uuid,
 } from "../../tests/memberships-fixtures.ts";
@@ -62,6 +63,7 @@ describe("hosted browser identity and memberships", () => {
     if (!nextPayload) throw new Error("new payload missing");
     expect(nextPayload.tenant_id).toBe(destination.tenant.id);
     expect(nextPayload.session_id).not.toBe(source.id);
+    expect(nextPayload.login_provider).toBe(providerId);
     const [next] = await ctx.db
       .select()
       .from(sessions)

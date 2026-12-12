@@ -1,6 +1,6 @@
 {
   "name": "authoring-one-shot-pipeline",
-  "description": "author_workflow one-shot contract: ONE goal in -> schema-valid COMPLETE definition with JS-first transforms, recorded_eval attached, goal stashed on the draft, next action dry_run_workflow, zero egress, exactly one generation pass.",
+  "description": "author_workflow one-shot contract: ONE goal in -> schema-valid COMPLETE definition with JS-first transforms, recorded_eval attached, goal stashed on the draft, first preview targets the independent fetch_repos read, zero egress, exactly one generation pass.",
   "flow": "generate",
   "input": {
     "goal": "Show me the top repos with their names ranked by stars",
@@ -27,7 +27,8 @@
     "expect": {
       "slug": "top-repos-digest",
       "attempts": 1,
-      "next": "dry_run_workflow",
+      "next": "dry_run_step",
+      "preview_step_id": "fetch_repos",
       "transform_language": "javascript",
       "prompt_must_contain": [
         "Show me the top repos with their names ranked by stars",

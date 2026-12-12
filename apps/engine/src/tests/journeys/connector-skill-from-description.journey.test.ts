@@ -91,6 +91,7 @@ function fakeMetabaseClient(): McpClientLike {
 beforeAll(async () => {
   ctx = await createJourneyCtx("connector-skill");
   __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
     makeClient: () => fakeMetabaseClient(),
     makeTransport: () => ({}) as never,
   });

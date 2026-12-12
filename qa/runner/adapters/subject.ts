@@ -29,9 +29,16 @@ async function imageExists(cwd: string, image: string): Promise<boolean> {
   }
 }
 
-export async function buildMainSubject(root: string, outDir: string): Promise<Subject> {
-  const commit = (await capture(["git", "rev-parse", "HEAD"], root)).trim();
-  const version = ((await readJson(join(root, "package.json"))) as { version: string }).version;
+export async function dockerAvailable(cwd: string): Promise<boolean> {
+  try {
+    await docker(cwd, "info", "--format", "{{.ServerVersion}}");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function buildImageAssets(root: string, outDir: string, commit: string, version: string) {
   const image = `subkit-qa-subject:main-${commit.slice(0, 12)}`;
   if (!(await imageExists(root, image)))
     await docker(
@@ -46,8 +53,6 @@ export async function buildMainSubject(root: string, outDir: string): Promise<Su
       `org.opencontainers.image.revision=${commit}`,
       ".",
     );
-  await rm(outDir, { recursive: true, force: true });
-  await mkdir(outDir, { recursive: true });
   const runtime = (await docker(root, "create", image)).trim();
   try {
     await docker(
@@ -68,6 +73,33 @@ export async function buildMainSubject(root: string, outDir: string): Promise<Su
   } finally {
     await docker(root, "rm", runtime);
   }
+  const imageId = (await docker(root, "image", "inspect", "--format", "{{.Id}}", image))
+    .trim()
+    .replace(/^sha256:/, "");
+  return { engineImage: image, artifactSha256: imageId };
+}
+
+async function compileAssets(root: string, outDir: string) {
+  if (process.platform !== "linux" || process.arch !== "x64")
+    throw new Error("Without Docker the main subject compiles on Linux x64 only");
+  const engine = join(outDir, "engine_linux_x64");
+  await capture(["bun", "run", "build", "assets"], root);
+  await capture(["bun", "run", "build", "engine", "--skip-deps", "--outfile", engine], root);
+  await capture(
+    ["bun", "run", "build", "subkit", "--skip-deps", "--outfile", join(outDir, "subkit-linux-x64")],
+    root,
+  );
+  return { engineImage: "", artifactSha256: await sha256File(engine) };
+}
+
+export async function buildMainSubject(root: string, outDir: string): Promise<Subject> {
+  const commit = (await capture(["git", "rev-parse", "HEAD"], root)).trim();
+  const version = ((await readJson(join(root, "package.json"))) as { version: string }).version;
+  await rm(outDir, { recursive: true, force: true });
+  await mkdir(outDir, { recursive: true });
+  const built = (await dockerAvailable(root))
+    ? await buildImageAssets(root, outDir, commit, version)
+    : await compileAssets(root, outDir);
   await capture(["bun", "scripts/build-clipper.ts"], root);
   await Bun.write(
     join(outDir, "subkit-clipper.zip"),
@@ -86,16 +118,13 @@ export async function buildMainSubject(root: string, outDir: string): Promise<Su
     if (!digests[required]) throw new Error(`The main subject is missing ${required}`);
   await writeFile(join(outDir, "SHA256SUMS"), `${sums.join("\n")}\n`);
   await signManifest(outDir);
-  const imageId = (await docker(root, "image", "inspect", "--format", "{{.Id}}", image))
-    .trim()
-    .replace(/^sha256:/, "");
   return validateSubject({
     kind: "main",
     tag: mainTag(version, commit),
     version,
     commit,
-    engineImage: image,
-    artifactSha256: imageId,
+    engineImage: built.engineImage,
+    artifactSha256: built.artifactSha256,
     assetsDir: outDir,
     assetDigests: digests,
     publishedAt: new Date(

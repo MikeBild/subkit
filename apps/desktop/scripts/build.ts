@@ -92,18 +92,7 @@ for (const file of FONT_FILES) {
   await cp(join(root, FONT_PACKAGE, "files", file), join(dist, "live/fonts", file));
 }
 await buildStyles(join(root, "src/live/live.css"), join(dist, "live/live.css"));
-const css = Bun.spawnSync(
-  [
-    join(root, "node_modules/.bin/tailwindcss"),
-    "-i",
-    join(root, "src/shell/shell.css"),
-    "-o",
-    join(dist, "shell/shell.css"),
-    "--minify",
-  ],
-  { cwd: root, stdout: "inherit", stderr: "pipe" },
-);
-if (css.exitCode !== 0) throw new Error(`Tailwind failed: ${css.stderr.toString()}`);
+await buildStyles(join(root, "src/shell/shell.css"), join(dist, "shell/shell.css"));
 if (process.argv.includes("--icons")) await generateIcons(root);
 for (const [file] of RENDERED) {
   if (!(await Bun.file(join(root, "assets", file)).exists()))
