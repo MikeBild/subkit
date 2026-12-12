@@ -12,3 +12,5 @@ PLACEHOLDER RULES (workflow authoring):
 RUN WARNINGS (execution.warnings):
 - When a workflow run completes and `warnings` is non-empty, the run succeeded but one or more expressions referenced an identifier that is not in scope. Typical cause: a transform uses `$scope.foo.X` but forgot `.data` between step-id and field. `$count` over an undefined path silently returns 0, so a workflow with warnings can look "succeeded with empty output".
 - Recovery: read each warning's `identifier`, inspect the transform's `expression`, correct it (usually by inserting `.data`), call `edit_workflow_patch` to apply the fix, and re-run. Do not ship a workflow with warnings unless the user explicitly accepts them.
+
+- For production authoring, pass duplicate connector slugs to `author_workflow`: it selects the unique live production connector. Do not ask the user to choose between prod and dev when exactly one match is prod. Preserve an explicitly chosen connector UUID or dev environment. Include `connector_selection_notes` from the tool result in the user-facing summary.

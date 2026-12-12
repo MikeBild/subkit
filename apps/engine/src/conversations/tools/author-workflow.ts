@@ -361,6 +361,7 @@ export const authorWorkflowTool: ConversationTool = {
           validation: result.validation,
           recorded_eval: result.recorded_eval,
           attempts: result.attempts,
+          connector_selection_notes: result.connector_selection_notes,
           ...(result.unresolved_connectors.length > 0
             ? { unresolved_connectors: result.unresolved_connectors }
             : {}),
