@@ -17,6 +17,13 @@ if [[ -f "$QA_OPERATOR_OUTPUT/spec-results.json" ]]; then
   printf '%s\n' '{"database_started":false}' > "$QA_OPERATOR_OUTPUT/teardown.json"
   exit "$preflight"
 fi
+prerequisite=0
+reason=$(bun "$root/qa/http-budget/prerequisites.ts") || prerequisite=$?
+if [[ "$prerequisite" -ne 0 ]]; then
+  QA_BUDGET_BLOCK_REASON="$reason" node "$root/qa/http-budget/journey.mjs" --blocked
+  printf '%s\n' '{"database_started":false}' > "$QA_OPERATOR_OUTPUT/teardown.json"
+  exit 77
+fi
 source "$root/qa/release-pin.sh"
 source "$root/qa/lib/launcher.sh"
 jq -n --arg commit "$QA_PIN_COMMIT" '{release:{commit:$commit}}' > "$QA_OPERATOR_OUTPUT/reservation.json"

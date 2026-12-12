@@ -38,3 +38,12 @@ export function requestEffectsMatch(before, after, executionId) {
   return executionId === null || (!before.history.some(row => row.id === executionId) &&
     after.history.some(row => row.id === executionId && row.status === 'succeeded'));
 }
+
+export function budgetMatches(budget, used) {
+  return budget?.limit === 1 && budget.used === used;
+}
+
+export function failedHistoryMatches(history, ids) {
+  return history.length === ids.length &&
+    ids.every(id => history.filter(row => row.id === id && row.status === 'failed').length === 1);
+}

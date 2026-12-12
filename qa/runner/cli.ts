@@ -214,13 +214,42 @@ async function commandRun(args: string[]) {
   await mkdir(workDir, { recursive: true });
   const subjectDir = values.subject ? resolve(values.subject) : join(workDir, "subject");
   const platform = platformOf(values.platform);
-  const subject = values.subject
-    ? await readSubject(subjectDir)
-    : await prepareSubject(values.target ?? "main", subjectDir, platform);
-  const subjectEnv = await withoutDockerEnv(
-    ROOT,
-    await installSubject(ROOT, subject, join(subjectDir, "subject.json")),
-  );
+  let subject: Subject;
+  let subjectEnv: Record<string, string>;
+  try {
+    subject = values.subject
+      ? await readSubject(subjectDir)
+      : await prepareSubject(values.target ?? "main", subjectDir, platform);
+    subjectEnv = await withoutDockerEnv(
+      ROOT,
+      await installSubject(ROOT, subject, join(subjectDir, "subject.json")),
+    );
+  } catch (error) {
+    const reason = `Signed subject or installation prerequisite unavailable: ${error instanceof Error ? error.message : String(error)}`;
+    const selected = selectSuites(catalog, {
+      platform,
+      subject: { kind: values.target === "release" ? "release" : "main" } as Subject,
+      ...(only ? { only } : {}),
+    }).filter((entry) => !values.suites || listOf(values.suites)?.includes(entry.name));
+    const reports = selected.map((entry) => ({
+      suite: entry.name,
+      outcome: "blocked" as const,
+      reason,
+      cases: catalog.suites[entry.name]!.cases.filter((id) => !only || only.includes(id)).map(
+        (id) => ({ id, status: "blocked" }),
+      ),
+    }));
+    await writeFile(join(workDir, "reports.json"), JSON.stringify(reports, null, 2));
+    await writeFile(
+      join(workDir, "spec-results.json"),
+      JSON.stringify({
+        cases: reports.flatMap((report) => report.cases.map((row) => ({ ...row, reason }))),
+      }),
+    );
+    process.stdout.write(summarize(reports, null));
+    process.exitCode = 77;
+    return;
+  }
   const named = listOf(values.suites);
   const suites =
     (named && values.tier?.trim() ? suitesRunning(catalog, named, only ?? []) : named) ??

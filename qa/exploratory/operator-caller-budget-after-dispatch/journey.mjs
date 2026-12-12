@@ -1,4 +1,4 @@
-import { retryAfterMatches, requestEffectsMatch } from '../../http-budget/decisions.mjs';
+import { retryAfterMatches, requestEffectsMatch, budgetMatches, failedHistoryMatches } from '../../http-budget/decisions.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
@@ -187,24 +187,31 @@ try {
   const before = await settle('A',await launch('A','before-dispatch'));
   const refunded = await readBudget('A');
   const earlyRequests = invocations;
+  const refundedHistory = await history('A');
   const after = await settle('A',await launch('A','after-dispatch'));
   const charged = await readBudget('A');
   const lateRequests = invocations;
+  const chargedHistory = await history('A');
   const reset = (await call('GET', '/v1/budget', callers.A, undefined, [200])).data.resetsAt;
-  const beforeRefusal = {usage: charged.used, history: await history('A'), receiver: invocations};
+  const beforeRefusal = {budget: charged, usage: charged.used, history: chargedHistory, receiver: invocations};
   const refusalStart = Date.now();
   const refusal = await launch('A','after-quota');
   const refusalEnd = Date.now();
   const refusalRequests = invocations;
   const listed = await history('A');
-  const afterRefusal = {usage: (await readBudget('A')).used, history: listed, receiver: invocations};
-  const refusalUnchanged = requestEffectsMatch(beforeRefusal, afterRefusal, null);
+  const refusalBudget = await readBudget('A');
+  const afterRefusal = {budget: refusalBudget, usage: refusalBudget.used, history: listed, receiver: invocations};
+  const refusalUnchanged = requestEffectsMatch(beforeRefusal, afterRefusal, null) &&
+    budgetMatches(beforeRefusal.budget, 1) && budgetMatches(afterRefusal.budget, 1);
   goal('api-caller-gets-retry-after-for-daily-budget-refusal',
     'Daily quota refusal returns 429 rate_limited with Retry-After seconds until the budget reset and no dispatch',
     {status: refusal.status, code: refusal.data.code, retryAfter: refusal.retryAfter, resetsAt: reset, refusalRequests, lateRequests, beforeRefusal, afterRefusal},
     refusal.status === 429 && refusal.data.code === 'rate_limited' && refusalRequests === lateRequests &&
       retryAfterMatches(refusal.retryAfter, reset, refusalStart, refusalEnd) && refusalUnchanged);
+  const controlInitial = await readBudget('B');
   const control = await settle('B',await launch('B','control'));
+  const controlBudget = await readBudget('B');
+  const controlHistory = await history('B');
   const controlResult = control.status === 'succeeded' ? await call('GET','/v1/executions/'+control.id+'/result',callers.B) : null;
   const resultRead = controlResult?.status === 200 && JSON.stringify(controlResult.data).includes('synthetic-budget-output');
   const fresh = await browser.newPage({extraHTTPHeaders:{authorization:'Bearer '+callers.A}});
@@ -213,13 +220,16 @@ try {
   assert.equal((await pageResponse.json()).usedToday,charged.used);
   await fresh.screenshot({path:output+'/budget-after-dispatch-failure.png'});
 
-  const actual={initial,before,refunded,earlyRequests,after,charged,lateRequests,
+  const actual={refundedHistory,chargedHistory,controlInitial,controlBudget,controlHistory,beforeRefusal,afterRefusal,initial,before,refunded,earlyRequests,after,charged,lateRequests,
     refusal:{status:refusal.status,code:refusal.data.code},listed,control,resultRead,finalRequests:invocations};
-  const passed=before.status==='failed' && typeof before.code==='string' && refunded.used===0 && earlyRequests===0 &&
-    after.status==='failed' && typeof after.code==='string' && charged.used===1 && lateRequests===1 &&
+  const passed=before.status==='failed' && typeof before.code==='string' && budgetMatches(refunded,0) && earlyRequests===0 &&
+    after.status==='failed' && typeof after.code==='string' && budgetMatches(charged,1) && lateRequests===1 &&
     refusal.status===429 && refusal.data.code==='rate_limited' && refusalUnchanged &&
-    listed.length===2 && listed.some(row=>row.id===before.id) && listed.some(row=>row.id===after.id) &&
-    control.status==='succeeded' && resultRead && invocations===2;
+    failedHistoryMatches(refundedHistory,[before.id]) && failedHistoryMatches(chargedHistory,[before.id,after.id]) &&
+    failedHistoryMatches(listed,[before.id,after.id]) &&
+    control.status==='succeeded' && resultRead && invocations===2 &&
+    budgetMatches(controlInitial,0) && budgetMatches(controlBudget,1) &&
+    controlHistory.length===1 && controlHistory[0].id===control.id && controlHistory[0].status==='succeeded';
   goal('api-caller-can-distinguish-budget-refund-before-dispatch-from-charge-after-dispatch',
     'A failure before billable dispatch refunds the unit. A failure after a billable request is sent retains the charge. A fresh unit at quota receives 429 rate_limited without causing a second dispatch.',actual,passed);
   await delay(200);

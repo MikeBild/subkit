@@ -90,3 +90,83 @@ test("AC-3/4: each request must have its own budget, history and provider delta"
   expect(decisions.requestEffectsMatch(before, { ...before, usage: 0 }, null)).toBe(false);
   expect(decisions.requestEffectsMatch(before, { ...before, receiver: 2 }, null)).toBe(false);
 });
+
+test("AC-2: refund observations require failed history and an independently charged caller B", async () => {
+  const d = await import("../http-budget/decisions.mjs");
+  expect(d.failedHistoryMatches).toBeFunction();
+  expect(d.failedHistoryMatches([{ id: "a", status: "failed" }], ["a"])).toBe(true);
+  expect(d.failedHistoryMatches([{ id: "a", status: "succeeded" }], ["a"])).toBe(false);
+  expect(d.failedHistoryMatches([], ["a"])).toBe(false);
+  expect(
+    d.failedHistoryMatches(
+      [
+        { id: "a", status: "failed" },
+        { id: "a", status: "failed" },
+      ],
+      ["a", "b"],
+    ),
+  ).toBe(false);
+  expect(d.budgetMatches({ used: 1, limit: 1 }, 1)).toBe(true);
+  expect(d.budgetMatches({ used: 0, limit: 1 }, 1)).toBe(false);
+});
+
+test("AC-4: unchanged usage is insufficient unless both budgets prove exhaustion", async () => {
+  const d = await import("../http-budget/decisions.mjs");
+  expect(d.budgetMatches).toBeFunction();
+  expect(d.budgetMatches({ used: 1, limit: 2 }, 1)).toBe(false);
+  expect(d.budgetMatches({ used: 1, limit: 1 }, 1)).toBe(true);
+});
+
+test("AC-5: absent signed subject produces a selected blocked report", async () => {
+  const { mkdtempSync, readFileSync, rmSync } = await import("node:fs");
+  const dir = mkdtempSync("/tmp/qa7-subject-");
+  const id = "api-caller-gets-byte-limit-refusal-before-budget-or-dispatch";
+  try {
+    const child = Bun.spawn(
+      [
+        "bun",
+        "qa/runner/cli.ts",
+        "run",
+        "--target",
+        "main",
+        "--subject",
+        dir + "/absent",
+        "--only",
+        id,
+        "--out",
+        dir,
+      ],
+      { stdout: "pipe", stderr: "pipe" },
+    );
+    await child.exited;
+    expect(await Bun.file(dir + "/reports.json").exists()).toBe(true);
+    const reports = JSON.parse(readFileSync(dir + "/reports.json", "utf8"));
+    expect(reports.flatMap((r: { cases: unknown[] }) => r.cases)).toEqual([
+      { id, status: "blocked" },
+    ]);
+    expect(reports[0].reason).toContain("subject");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("AC-5: missing database and object store prerequisites are explicit blocks", async () => {
+  for (const missing of ["database", "object storage"]) {
+    const env = {
+      ...process.env,
+      QA_EXTERNAL_DATABASE_URL: "",
+      DATABASE_URL: "",
+      QA_EXTERNAL_OBJECT_STORAGE_ENDPOINT: "",
+      PATH: "",
+    };
+    if (missing === "object storage") env.QA_EXTERNAL_DATABASE_URL = "postgres://unused";
+    const child = Bun.spawn([process.execPath, "qa/http-budget/prerequisites.ts"], {
+      env,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const output = await new Response(child.stdout).text();
+    expect(await child.exited).toBe(77);
+    expect(output).toContain(missing);
+  }
+});

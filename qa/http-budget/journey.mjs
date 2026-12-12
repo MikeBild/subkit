@@ -3,6 +3,12 @@ import { budgetReceipt, marquesasWindow } from './decisions.mjs';
 const mode = process.env.QA_BUDGET_CASE;
 const output = process.env.QA_OPERATOR_OUTPUT;
 const ids = JSON.parse(process.env.QA_BUDGET_IDS);
+if (process.argv.includes('--blocked')) {
+  writeFileSync(output + '/spec-results.json', JSON.stringify({cases: ids.map(id => ({
+    id, status: 'blocked', reason: process.env.QA_BUDGET_BLOCK_REASON,
+  }))}));
+  process.exit(0);
+}
 if (process.argv.includes('--preflight')) {
   for (const name of ['spec-results.json', 'result.json', 'runtime.jsonl', 'engine-http.jsonl', 'teardown.json'])
     rmSync(output + '/' + name, {force: true});

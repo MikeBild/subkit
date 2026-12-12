@@ -33,3 +33,9 @@ export function requestEffectsMatch(
   after: RequestEffects,
   executionId: string | null,
 ): boolean;
+
+export function budgetMatches(budget: { used: number; limit: number }, used: number): boolean;
+export function failedHistoryMatches(
+  history: { id: string; status: string }[],
+  ids: string[],
+): boolean;
