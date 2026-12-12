@@ -19,7 +19,7 @@ export async function exerciseReview({ request, cli }) {
   const notes = [];
   for (const title of ['North dispatch', 'Unselected dispatch', 'South dispatch']) {
     notes.push(await request('/v1/intake/items', 'POST', {
-      title, body: 'Synthetic dispatch observation', category: 'dispatch',
+      title, body: 'Synthetic dispatch observation: ' + title, category: 'dispatch',
       captured_at: new Date().toISOString(), client_request_id: crypto.randomUUID(),
     }));
   }

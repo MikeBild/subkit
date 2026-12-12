@@ -58,12 +58,15 @@ for (const saved of [
     const { exerciseReview } = await import(moduleUrl.href);
     const calls: string[] = [];
     const notes = ["a", "b", "c"];
+    const bodies = new Set();
     let lists = 0;
     const result = await exerciseReview({
       request: async (path: string, method = "GET", body?: Record<string, unknown>) => {
         calls.push(`${method} ${path}`);
         if (path === "/v1/intake/items") {
           expect(body?.category).toBe("dispatch");
+          expect(bodies.has(body?.body)).toBe(false);
+          bodies.add(body?.body);
           return { id: notes.shift() };
         }
         if (path === "/v1/conversations?owner=me") {

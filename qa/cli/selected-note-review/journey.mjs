@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { exerciseReview, expected } from './review.mjs';
 
 const env = process.env;
 const id = 'chat-cli-starts-review-of-selected-same-category-notes';
 const http = [];
+const started = new Date().toISOString();
 const secrets = [env.QA_BOOTSTRAP_KEY];
 const safe = value => secrets.filter(Boolean).reduce((text, secret) => text.replaceAll(secret, '[redacted]'), String(value));
 let writer, reader, admin, phase = 'setup';
@@ -37,17 +38,24 @@ try {
   }
   phase = 'journey';
   row = await exerciseReview({ request, cli: args => {
+    const from = Date.now();
     const result = spawnSync(env.QA_CLI, args, { encoding: 'utf8', timeout: 40000, env: {
       PATH: env.PATH, HOME: env.QA_RUNTIME + '/cli-home', SUBKIT_ENGINE_URL: env.QA_BASE,
       SUBKIT_API_KEY: writer, NO_UPDATE_CHECK: '1', NO_COLOR: '1',
     } });
     if (result.error) throw result.error;
+    for (const line of readFileSync(env.QA_RUNTIME + '/engine.raw', 'utf8').split('\n')) {
+      let event;
+      try { event = JSON.parse(line); } catch { continue; }
+      if (event.action === 'request.completed' && event.trace_id?.startsWith('cli-') && Date.parse(event.ts) >= from)
+        http.push({ method: event.method, path: event.path, status: event.status ?? event.status_code });
+    }
     return { exit: result.status, stdout: safe(result.stdout), stderr: safe(result.stderr), base: env.QA_BASE };
   } });
 } catch (error) {
   row = { status: phase === 'setup' || error.name === 'TimeoutError' || error.code === 'ENOENT' ? 'blocked' : 'failed',
     expected, actual: safe(error.message), reason: safe(error.message) };
 }
-writeFileSync(env.QA_RESULTS + '/result.json', JSON.stringify({ cases: [{ id, ...row }], http }, null, 2) + '\n');
+writeFileSync(env.QA_RESULTS + '/attempt.json', JSON.stringify({ started, finished: new Date().toISOString(), verdict_before_log_check: row.status, attempts: [{ id, ...row, evidence: id + '.json' }], http }, null, 2) + '\n');
 writeFileSync(env.QA_RESULTS + '/' + id + '.json', JSON.stringify(row, null, 2) + '\n');
-if (row.status === 'blocked') process.exitCode = 77;
+

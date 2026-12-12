@@ -11,3 +11,5 @@ qa_launcher_assert_release "$QA_PIN_COMMIT"
 QA_DEPLOYMENT_MODE=server qa_launcher_start_engine --allow-mock --mock-provider
 qa_launcher_prepare_cli
 node "$QA_JOURNEY_DIR/journey.mjs"
+
+python3 qa/lib/verify-log.py "$QA_RUNTIME/engine.raw" "$QA_RESULTS"
