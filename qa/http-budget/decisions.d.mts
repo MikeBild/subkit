@@ -39,3 +39,8 @@ export function failedHistoryMatches(
   history: { id: string; status: string }[],
   ids: string[],
 ): boolean;
+
+export function exhaustedBudgetUnchanged(
+  before: { used: number; limit: number; raw: unknown },
+  after: { used: number; limit: number; raw: unknown },
+): boolean;

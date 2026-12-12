@@ -170,3 +170,18 @@ test("AC-5: missing database and object store prerequisites are explicit blocks"
     expect(output).toContain(missing);
   }
 });
+
+test("AC-4: refusal preserves the entire exhausted budget readback", async () => {
+  const d = await import("../http-budget/decisions.mjs");
+  expect(d.exhaustedBudgetUnchanged).toBeFunction();
+  const budget = {
+    used: 1,
+    limit: 1,
+    raw: { usedToday: 1, dailyLimit: 1, day: "2026-12-12", resetsAt: "2026-12-13T00:00:00Z" },
+  };
+  expect(d.exhaustedBudgetUnchanged(budget, budget)).toBe(true);
+  expect(
+    d.exhaustedBudgetUnchanged(budget, { ...budget, raw: { ...budget.raw, day: "2026-12-13" } }),
+  ).toBe(false);
+  expect(d.exhaustedBudgetUnchanged({ ...budget, limit: 2 }, { ...budget, limit: 2 })).toBe(false);
+});

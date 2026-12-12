@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 // Pure receipt and scheduling decisions; the clock and observations are inputs.
 export function marquesasWindow(now) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
@@ -46,4 +47,9 @@ export function budgetMatches(budget, used) {
 export function failedHistoryMatches(history, ids) {
   return history.length === ids.length &&
     ids.every(id => history.filter(row => row.id === id && row.status === 'failed').length === 1);
+}
+
+export function exhaustedBudgetUnchanged(before, after) {
+  return budgetMatches(before, 1) && budgetMatches(after, 1) &&
+    isDeepStrictEqual(before.raw, after.raw);
 }

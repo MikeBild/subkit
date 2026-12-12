@@ -1,4 +1,4 @@
-import { retryAfterMatches, requestEffectsMatch, budgetMatches, failedHistoryMatches } from '../../http-budget/decisions.mjs';
+import { retryAfterMatches, requestEffectsMatch, budgetMatches, failedHistoryMatches, exhaustedBudgetUnchanged } from '../../http-budget/decisions.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
@@ -164,7 +164,7 @@ try {
 
   const readBudget = async who => {
     const {data} = await call('GET', '/v1/budget', callers[who], undefined, [200]);
-    return {used:data.usedToday, limit:data.dailyLimit};
+    return {used:data.usedToday, limit:data.dailyLimit, raw:data};
   };
   const historyPath = '/v1/executions?workflow_id=' + workflow;
   const history = async who => (await call('GET',historyPath,callers[who],undefined,[200]))
@@ -183,7 +183,7 @@ try {
     return {admission:receipt.status,id,status:'unsettled'};
   }
   const initial = await readBudget('A');
-  assert.deepEqual(initial,{used:0,limit:1});
+  assert.ok(budgetMatches(initial,0));
   const before = await settle('A',await launch('A','before-dispatch'));
   const refunded = await readBudget('A');
   const earlyRequests = invocations;
@@ -192,7 +192,7 @@ try {
   const charged = await readBudget('A');
   const lateRequests = invocations;
   const chargedHistory = await history('A');
-  const reset = (await call('GET', '/v1/budget', callers.A, undefined, [200])).data.resetsAt;
+  const reset = charged.raw.resetsAt;
   const beforeRefusal = {budget: charged, usage: charged.used, history: chargedHistory, receiver: invocations};
   const refusalStart = Date.now();
   const refusal = await launch('A','after-quota');
@@ -202,7 +202,7 @@ try {
   const refusalBudget = await readBudget('A');
   const afterRefusal = {budget: refusalBudget, usage: refusalBudget.used, history: listed, receiver: invocations};
   const refusalUnchanged = requestEffectsMatch(beforeRefusal, afterRefusal, null) &&
-    budgetMatches(beforeRefusal.budget, 1) && budgetMatches(afterRefusal.budget, 1);
+    exhaustedBudgetUnchanged(beforeRefusal.budget, afterRefusal.budget);
   goal('api-caller-gets-retry-after-for-daily-budget-refusal',
     'Daily quota refusal returns 429 rate_limited with Retry-After seconds until the budget reset and no dispatch',
     {status: refusal.status, code: refusal.data.code, retryAfter: refusal.retryAfter, resetsAt: reset, refusalRequests, lateRequests, beforeRefusal, afterRefusal},
