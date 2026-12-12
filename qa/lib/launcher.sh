@@ -53,7 +53,7 @@ qa_launcher_begin() {
 }
 
 qa_launcher_cleanup() {
-  local remaining=0 child
+  local remaining=0 child cleanup_status=0
   for child in "$QA_ENGINE_PID" "${QA_FIXTURE_PID:-}"; do
     if [[ -n "$child" ]]; then
       kill "$child" 2>/dev/null || true
@@ -63,17 +63,18 @@ qa_launcher_cleanup() {
   done
   printf '{"remaining_processes":%d}\n' "$remaining" > "$QA_RESULTS/process-teardown.json"
   printf '{"runtime_seconds":%d}\n' "$(( $(date -u +%s) - $(cat "$QA_RUNTIME/started") ))" > "$QA_RESULTS/runtime-seconds.json"
-  [[ $remaining == 0 ]]
-  qa_object_store_down "$QA_RESULTS/object-store-teardown.json"
+  [[ $remaining == 0 ]] || cleanup_status=1
+  qa_object_store_down "$QA_RESULTS/object-store-teardown.json" || cleanup_status=1
   if [[ -n "${QA_DATABASE_MODE:-}" ]]; then
-    qa_database_down "$QA_LAUNCHER_PROJECT" "$QA_RESULTS/teardown.json" "${QA_LAUNCHER_COMPOSE[@]}"
-    [[ $QA_PROVIDER_CLEANUP_VERIFIED == true && $QA_PROVIDER_REMAINING_RESOURCES == 0 ]]
+    qa_database_down "$QA_LAUNCHER_PROJECT" "$QA_RESULTS/teardown.json" "${QA_LAUNCHER_COMPOSE[@]}" || cleanup_status=1
+    [[ $QA_PROVIDER_CLEANUP_VERIFIED == true && $QA_PROVIDER_REMAINING_RESOURCES == 0 ]] || cleanup_status=1
   else
     printf '%s\n' '{"database_started":false}' > "$QA_RESULTS/teardown.json"
   fi
   [[ -z "${QA_KEEP_ENGINE_LOG:-}" ]] || cp "$QA_RUNTIME/engine.raw" "$QA_RESULTS/engine.raw" 2>/dev/null || true
-  rm -r -- "$QA_RUNTIME"
-  test ! -e "$QA_RUNTIME"
+  rm -r -- "$QA_RUNTIME" || cleanup_status=1
+  test ! -e "$QA_RUNTIME" || cleanup_status=1
+  return "$cleanup_status"
 }
 
 qa_launcher_assert_release() {

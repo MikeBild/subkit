@@ -46,7 +46,8 @@ export const SaveRefusedKeepsDraft: Story = {
     const field = within(editor).getByRole("textbox");
     await userEvent.type(field, " more");
     await userEvent.click(body.getByTestId("kn-files-text-save"));
-    await expect(await body.findByTestId("kn-files-text-failed")).toBeVisible();
+    const failed = await body.findByTestId("kn-files-text-failed");
+    await waitFor(() => expect(failed).toBeVisible());
     await waitFor(() => expect(field).toHaveValue("# Notes\n\nFirst line more"));
   },
 };

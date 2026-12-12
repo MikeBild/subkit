@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 81 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 82 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -12,7 +12,7 @@
 | [category-curator-merge-preserving-target](category-curator-merge-preserving-target.md) | Kategorien zusammenführen und Zielmetadaten bewahren | automated |
 | [category-curator-reject-invalid-or-stale-edit](category-curator-reject-invalid-or-stale-edit.md) | Katalog vor ungültigen oder veralteten Änderungen schützen | automated |
 | [category-curator-rename-preserving-objects](category-curator-rename-preserving-objects.md) | Kategorie umbenennen und Inhalte bewahren | automated |
-| [chat-cli-starts-review-of-selected-same-category-notes](chat-cli-starts-review-of-selected-same-category-notes.md) | Aus der CLI nur ausgewählte Notizen derselben Kategorie im Chat prüfen | spec only |
+| [chat-cli-starts-review-of-selected-same-category-notes](chat-cli-starts-review-of-selected-same-category-notes.md) | Review only selected notes from the same category in chat | automated |
 | [cli-abort-running-workflow-retains-completed-checkpoint](cli-abort-running-workflow-retains-completed-checkpoint.md) | Stop a running workflow at an in-flight connector checkpoint | spec only |
 | [cli-abort-terminal-run-preserves-final-output](cli-abort-terminal-run-preserves-final-output.md) | Avoid a false abort confirmation for an already completed execution | spec only |
 | [cli-add-profile-preserves-active-selection-until-use](cli-add-profile-preserves-active-selection-until-use.md) | Neues CLI-Profil hinzufügen und aktive Auswahl kontrollieren | automated |

@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "0e810af8e0a236e2a2a48c44399aeeabab72ccd5",
+  "source": "f0567462980d74f814cad79f73dc76364d4cc144",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2754,6 +2754,19 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Audit entries identify the run and who initiated it. When a workflow needs a desktop device, its approval card tells you which permission to grant.",
         "SubKit Desktop uses a smaller local database profile on computers with 8 GB of memory or less."
       ]
+    },
+    {
+      "version": "v14.11.2",
+      "notes": [],
+      "highlights": [
+        "Chat works with the newest OpenAI and Azure models. SubKit talks to each provider over the interface that provider expects.",
+        "A conversation, the terminal `/model` command and the Cockpit picker offer only the chat models your workspace has set up. Any other model is refused with a clear message.",
+        "The tool approval page names the connector and what it does, for example “Read from Gmail, once”. The address stays in the details.",
+        "Signing in to a connector from SubKit Desktop returns you to the right installation, and links in Skills and Sources keep it as well.",
+        "Inbox search finds text inside saved web clips, and Skills search finds matches in a skill’s body.",
+        "When the Cockpit can’t start because of too many requests, it shows a retry button instead of a blank page. Review reasons in the Inbox stay readable on a phone.",
+        "Connector discovery from a local OpenAPI file stays within the address you saved for the connector."
+      ]
     }
   ],
   "unpublished": {
@@ -3085,6 +3098,11 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Inbox search finds text inside saved web clips, and Skills search finds matches in a skill’s body.",
       "When the Cockpit can’t start because of too many requests, it shows a retry button instead of a blank page. Review reasons in the Inbox stay readable on a phone.",
       "Connector discovery from a local OpenAPI file stays within the address you saved for the connector."
+    ],
+    "14.11.3": [
+      "If you ask the chat to set up a connector and “do everything now”, it prepares, checks and saves the connector and gives you the sign-in link in one go. Turning it on still asks for your approval.",
+      "Quick notes from SubKit Desktop stay separate notes. Two people can edit two different notes at the same time without a conflict.",
+      "The Cockpit opens faster: it makes fewer requests the first time you open a page."
     ]
   }
 };
