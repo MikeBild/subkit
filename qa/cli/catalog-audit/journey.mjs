@@ -33,7 +33,7 @@ for(const id of selected){
   if(setupError)row={status:'blocked',reason:setupError};
   else row=await exercise(id,{request,readExport:()=>readFileSync(env.QA_RESULTS+'/audit-export.ndjson','utf8'),cli:args=>{
    const from=new Date().toISOString();
-   const result=spawnSync(env.QA_CLI,args.map(x=>x.replace('{export}',env.QA_RESULTS+'/audit-export.ndjson')),{encoding:'utf8',timeout:60000,env:{PATH:env.PATH,HOME:env.QA_RUNTIME+'/cli-home',SUBKIT_ENGINE_URL:env.QA_BASE,SUBKIT_API_KEY:writer,NO_UPDATE_CHECK:'1',NO_COLOR:'1'}});
+   const result=spawnSync(env.QA_CLI,args.map(x=>x.replace('{export}',env.QA_RESULTS+'/audit-export.ndjson')),{encoding:'utf8',timeout:60000,env:{PATH:env.PATH,HOME:env.QA_RUNTIME+'/cli-home',SUBKIT_ENGINE_URL:env.QA_BASE,SUBKIT_API_KEY:reader,NO_UPDATE_CHECK:'1',NO_COLOR:'1'}});
    if(result.error)throw result.error;
    for(const line of readFileSync(env.QA_RUNTIME+'/engine.raw','utf8').split('\n')){
     let event;try{event=JSON.parse(line);}catch{continue;}

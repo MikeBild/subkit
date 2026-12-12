@@ -10,7 +10,7 @@ export function purpose(actual,category,id) {
   return verdict(Object.entries(expected).every(([k,v])=>equal(actual[k],v)),expected,actual);
 }
 export function counts(http,cli) {
-  const expected={total:3,workflow:1,file:1,intake:1};
+  const expected={total:3,workflow:1,file:1,intake:1,connector:0,knowledge_source:0,skill:0,task:0};
   return verdict([http,cli].every(row=>Object.entries(expected).every(([k,v])=>row?.[k]===v)),expected,{http,cli});
 }
 export function alias(actual) {

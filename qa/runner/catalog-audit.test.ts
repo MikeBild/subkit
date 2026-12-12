@@ -54,7 +54,16 @@ test("AC-2: cleared purpose cannot lose alias or member", async () => {
 });
 test("AC-3: both channels must count every kind exactly once", async () => {
   const { counts } = await import(moduleUrl.href);
-  const good = { total: 3, workflow: 1, file: 1, intake: 1 };
+  const good = {
+    total: 3,
+    workflow: 1,
+    file: 1,
+    intake: 1,
+    connector: 0,
+    knowledge_source: 0,
+    skill: 0,
+    task: 0,
+  };
   expect(counts(good, good).status).toBe("passed");
   for (const channel of [0, 1])
     for (const change of [{ total: 4 }, { file: 2 }, { intake: 0 }]) {
@@ -83,7 +92,10 @@ test("AC-1: the exercise reconciles page two and reports its divergent ID", asyn
     new URL("../cli/catalog-audit/exercise.mjs", import.meta.url).href
   );
   for (const corrupt of [false, true]) {
-    const events = Array.from({ length: 501 }, (_, i) => ({ id: `event-${i}` }));
+    const events = Array.from({ length: 501 }, (_, i) => ({
+      id: `event-${i}`,
+      resource_name: "Inventory 東京 " + (i + 1),
+    }));
     const reads: string[] = [];
     let creates = 0,
       updates = 0;
@@ -97,6 +109,8 @@ test("AC-1: the exercise reconciles page two and reports its divergent ID", asyn
         }
         reads.push(path);
         const params = new URL(path, "http://fixture").searchParams;
+        if (params.get("resource_id") === "control")
+          return { status: 200, data: { items: [{ id: "excluded" }], next_cursor: null } };
         expect(params.get("resource_id")).toBe("target");
         expect(params.get("limit")).toBe("500");
         return {
@@ -117,7 +131,7 @@ test("AC-1: the exercise reconciles page two and reports its divergent ID", asyn
           .join("\n") + "\n",
     });
     expect(updates).toBe(502);
-    expect(reads).toHaveLength(2);
+    expect(reads).toHaveLength(3);
     expect(reads[1]).toContain("cursor=page-two");
     expect(result.status).toBe(corrupt ? "failed" : "passed");
     if (corrupt) expect(result.actual.firstDivergence).toBe(500);

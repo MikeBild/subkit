@@ -26,22 +26,33 @@ export async function exercise(id,{request,cli,readExport}) {
   await ok('/v1/tasks/'+control.id,'PUT',{...task('Excluded updated'),expected_revision:control.revision});
   for(let i=1;i<=501;i++) target=await ok('/v1/tasks/'+target.id,'PUT',{...task('Inventory 東京 '+i),expected_revision:target.revision});
   const filters={action:'task.updated',resource_type:'task',resource_id:target.id,limit:'500'};
-  const rows=[],cursors=new Set();let cursor;
+  const rows=[],cursors=new Set(),pageSizes=[];let cursor;
   do {
    const page=await ok('/v1/audit-log?'+new URLSearchParams({...filters,...(cursor?{cursor}:{})}));
-   rows.push(...page.items);cursor=page.next_cursor;
+   pageSizes.push(page.items.length);rows.push(...page.items);cursor=page.next_cursor;
    if(cursor){assert.ok(!cursors.has(cursor),'HTTP pagination repeated cursor');cursors.add(cursor);assert.ok(cursors.size<10,'HTTP pagination did not end');}
   }while(cursor);
   assert.equal(rows.length,501,'independent HTTP persisted updates');
+  assert.deepEqual(pageSizes,[500,1],'HTTP list ceiling and final page');
+  const excluded=await ok('/v1/audit-log?'+new URLSearchParams({...filters,resource_id:control.id}));
+  assert.equal(excluded.items.length,1,'independent excluded control event');
+  assert.equal(excluded.next_cursor,null);
+  assert.ok(!rows.some(row=>row.id===excluded.items[0].id),'control excluded from HTTP target');
   const exported=await cli(['audit','export','--action=task.updated','--resource-type=task','--resource-id='+target.id,'--output={export}']);
   assert.equal(exported.exit,0,exported.stderr);
   const raw=await readExport();const data=raw.split('\n').filter(Boolean).map(line=>JSON.parse(line));
-  return ledger(rows.map(x=>x.id),data.map(x=>x.id));
+  const result=ledger(rows.map(x=>x.id),data.map(x=>x.id));
+  if(result.status==='failed')return result;
+  assert.ok(raw.endsWith('\n'),'NDJSON final newline');
+  assert.ok(!data.some(row=>row.id===excluded.items[0].id),'control excluded from export');
+  assert.ok(rows.some(row=>row.resource_name==='Inventory 東京 501'),'HTTP Unicode fixture');
+  assert.deepEqual(data.map(row=>row.resource_name),rows.map(row=>row.resource_name),'exported Unicode names');
+  return {...result,actual:{...result.actual,pageSizes,excludedControl:excluded.items[0],unicodeVerified:true}};
  }
  if(id===ids[1]){
   const name='qa-purpose-reset',item=await collect(name);
   const seeded=await edit(name,'Manual inventory · 東京',['dispatch']);assert.equal(seeded.status,200);
-  const before=await summary(name);assert.equal(before.purpose,'Manual inventory · 東京');assert.equal(before.purpose_source,'human');
+  const before=await summary(name);assert.equal(before.purpose,'Manual inventory · 東京');assert.equal(before.purpose_source,'human');assert.deepEqual(before.aliases,['dispatch'],'alias saved before reset');
   const reset=await edit(name,null,['dispatch']);
   const after=await summary(name),saved=await ok(intake+'/'+item.id),listed=await cliCategory(name);
   assert.equal(reset.status,200,JSON.stringify(reset));
@@ -55,10 +66,18 @@ export async function exercise(id,{request,cli,readExport}) {
   const upload=await ok(intake+'/file','POST',{filename:'Inventory.txt',content_type:'text/plain',content_base64:Buffer.from('Synthetic inventory').toString('base64'),client_request_id:randomUUID(),captured_at:new Date().toISOString()},201);
   const file=(await ok(intake+'/'+upload.id)).attachment.file_id;
   await ok('/v1/files/'+file,'PATCH',{category:name});
-  const item=await collect(name);await collect('qa-excluded-category');
+  const item=await collect(name),sibling=await collect('qa-excluded-category');
   for(const [path,expected] of [['/v1/workflows/'+workflow.id,workflow.id],['/v1/files/'+file,file],[intake+'/'+item.id,item.id]]){
    const saved=await ok(path);assert.equal(saved.id,expected);assert.equal(saved.category,name);
   }
+  const excluded=await ok(intake+'/'+sibling.id);
+  assert.equal(excluded.id,sibling.id);assert.equal(excluded.category,'qa-excluded-category');
+  for(const [path,expected] of [['/v1/workflows',workflow.id],['/v1/files',file],[intake,item.id]]){
+   const inventory=await ok(path+'?category='+name);
+   assert.deepEqual(inventory.items.map(row=>row.id),[expected],'filtered inventory '+path);
+  }
+  const siblingInventory=await ok(intake+'?category=qa-excluded-category');
+  assert.deepEqual(siblingInventory.items.map(row=>row.id),[sibling.id],'excluded sibling inventory');
   const http=await summary(name),cliRow=await cliCategory(name);
   return counts({total:http.total,...http.counts},cliRow);
  }

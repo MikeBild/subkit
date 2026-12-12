@@ -24,3 +24,13 @@ AC-4: ASCII 80 control, supplementary-plane 80 accepted and 81 refused; independ
 readback after rejection must retain the accepted alias.
 AC-5: catalog selection tests and four targeted current-main runs; missing runtime
 prerequisites produce blocked receipts. Run all factory checks on the final commit.
+
+Acceptance round 1: retain the existing ports and strengthen observations.
+AC-1 requires HTTP page sizes 500/1, an independently read excluded control event,
+and exact Unicode resource names in the export as well as ordered IDs.
+AC-2 establishes the saved alias before resetting purpose. All CLI readbacks use
+the separate reader key; a subprocess integration test observes that credential.
+AC-3 checks zero counts for every other documented kind and exact category-filtered
+workflow/file/intake inventories, including the sibling's own readback and category.
+Adverse port fixtures reproduce each omission before implementation. No identifiers
+or routes are removed or renamed, and no product behavior or criteria change.
