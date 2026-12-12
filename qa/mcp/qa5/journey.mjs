@@ -27,15 +27,16 @@ async function identity(name,role='member') {
 try {
  const boot=await api('/v1/bootstrap/complete',{method:'POST',body:{token:env.QA_BOOTSTRAP_KEY,admin_email:'qa5-owner@example.test',tenant_name:'Synthetic QA5 workspace',llm_provider:'mock',llm_api_key:'mock'}});
  admin=boot.api_key;secrets.push(admin);
+ const member=await identity('qa5-member');
+ const adminWriter=await credential(boot.user_id,'Fixture administrator');
+ const memberWriter=await credential(member.id,'Member writer');
+ const reader=await credential(member.id,'Independent HTTP reader');
+ const key=await credential(member.id,'MCP author',['*','mcp:authoring']);
  for(const [index,id] of ids.entries()) {
   if(!selected.includes(id)) continue;
   let row;
   try {
-   const person=await identity('qa5-'+index,index===1?'member':'admin');
-   const writer=await credential(person.id,'Fixture writer');
-   const observer=index===1?person:await identity('qa5-observer-'+index);
-   const reader=await credential(observer.id,'Independent HTTP reader');
-   const key=await credential(observer.id,'MCP author',['*','mcp:authoring']);
+   const writer=index===1?memberWriter:adminWriter;
    const client=new Client(env.QA_BASE,'QA5 MCP author',key,{push:entry=>http.push({method:'POST',path:'/mcp',status:entry.http})});
    await client.initialize();await client.refresh();
    row=await exercise(index,{
