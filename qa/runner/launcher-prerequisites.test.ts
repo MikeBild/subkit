@@ -59,10 +59,12 @@ esac
     });
     const suite: Suite = {
       kind: "launcher",
+      platform: "linux-x64",
+      subjects: ["main"],
       command: ["bash", `${journey}/local.sh`],
       cases: [id],
       budgetMinutes: 1,
-    } as Suite;
+    };
     const execution = await executeSuite("review", suite, {
       journeys: [],
       root: checkout,
@@ -134,8 +136,10 @@ for (const status of ["passed", "failed"]) {
   test(`exit 77 cannot establish a ${status} product verdict`, async () => {
     const dir = await mkdtemp(join(tmpdir(), "qa-exit77-"));
     try {
-      const suite = {
+      const suite: Suite = {
         kind: "launcher",
+        platform: "linux-x64",
+        subjects: ["main"],
         cases: [id],
         budgetMinutes: 1,
         command: [
@@ -144,7 +148,7 @@ for (const status of ["passed", "failed"]) {
           `printf '%s' '${JSON.stringify({ status, engine_log_missing: [], attempts: [{ id, status }] })}' > "$1/result.json"; exit 77`,
           "fixture",
         ],
-      } as Suite;
+      };
       const execution = await executeSuite("review", suite, {
         journeys: [],
         root,
