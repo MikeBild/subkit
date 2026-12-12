@@ -22821,7 +22821,7 @@
       "given": "Apple Silicon macOS with the nightly resolved signed Desktop release and an isolated profile.",
       "action": "Change the visible language selection, quit, reopen the same disposable profile in another process and restore the original selection",
       "expected": "After quitting and reopening in another process, the chosen language remains selected. The original selection can then be restored.",
-      "readback": "Native Accessibility observes the original, changed, reopened and restored selections; profile snapshots independently confirm persistence.",
+      "readback": "Native Accessibility observes the original, changed, reopened and restored selections; profile snapshots are diagnostic only.",
       "channel": "Signed macOS Desktop Settings via native Accessibility",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
