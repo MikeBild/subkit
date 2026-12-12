@@ -10,9 +10,9 @@ QA_ONLY=$(jq -r '.selectedCases // (.goals | keys) | join(" ")' "$reservation")
 sha256sum "$QA_JOURNEY_DIR/cases.mjs" >> "$QA_RESULTS/harness.sha256"
 # A missing database is an environment block, before any subject is copied or started.
 if [[ -z "${QA_EXTERNAL_DATABASE_URL:-}" ]] && ! (docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1); then
-  jq -n --argjson ids "$(node --input-type=module -e 'import {ids} from "./qa/mcp/qa5/cases.mjs";console.log(JSON.stringify(ids))')" \
+  jq -n --arg ids "$QA_ONLY" \
     --arg reason 'PostgreSQL is unavailable: configure QA_EXTERNAL_DATABASE_URL or provide a working Docker Compose environment.' \
-    '{status:"blocked",attempts:[$ids[] | {id:.,status:"blocked",reason:$reason}]}' > "$QA_RESULTS/result.json"
+    '{status:"blocked",attempts:[($ids | split(" ")[]) | {id:.,status:"blocked",reason:$reason}]}' > "$QA_RESULTS/result.json"
   exit 77
 fi
 python3 qa/release.py resolve-tag "$QA_PIN_TAG"
