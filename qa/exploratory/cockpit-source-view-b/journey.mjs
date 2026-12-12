@@ -241,7 +241,13 @@ if (JSON.parse(readFileSync(out + '/reservation.json', 'utf8')).selectedCases?.i
       });
       transfer.on('Network.responseReceived', event => {
         const document = requests.get(event.requestId);
-        if (document && event.response.status === 429) document.responses429++;
+        if (document && event.response.status === 429) {
+          document.responses429++;
+          const match = new URL(event.response.url).pathname.match(/\.(woff2?|ttf|css|js|png|svg|json)$/i);
+          const kind = event.type + ':' + (match ? match[1].toLowerCase() : 'other');
+          const counts = document.throttledTypes ??= {};
+          counts[kind] = (counts[kind] ?? 0) + 1;
+        }
       });
       transfer.on('Network.loadingFinished', event => {
         const document = requests.get(event.requestId);
@@ -249,6 +255,27 @@ if (JSON.parse(readFileSync(out + '/reservation.json', 'utf8')).selectedCases?.i
         document.encodedBytes += event.encodedDataLength;
         document.finished++;
       });
+      await transfer.send('DOM.enable');
+      await transfer.send('CSS.enable');
+      const fontReadback = async () => {
+        const state = await reopened.evaluate(() => ({
+          status: document.fonts.status,
+          faces: Array.from(document.fonts, face => ({ family: face.family, status: face.status })),
+        }));
+        await transfer.send('DOM.getDocument');
+        const { result } = await transfer.send('Runtime.evaluate', {
+          expression: `Array.from(document.querySelectorAll('button *, [role="button"] *, button, [role="button"]')).find(el => !el.childElementCount && el.getClientRects().length && el.textContent.trim() === ${JSON.stringify(raw.name)})`,
+        });
+        if (result.objectId) {
+          try {
+            const { nodeId } = await transfer.send('DOM.requestNode', { objectId: result.objectId });
+            state.rowFonts = (await transfer.send('CSS.getPlatformFontsForNode', { nodeId })).fonts;
+          } finally {
+            await transfer.send('Runtime.releaseObject', { objectId: result.objectId });
+          }
+        }
+        return state;
+      };
       const response = await reopened.goto(copiedUrl);
       observation.documentStatus = response?.status();
       observation.sameUrl = reopened.url() === copiedUrl;
@@ -259,6 +286,15 @@ if (JSON.parse(readFileSync(out + '/reservation.json', 'utf8')).selectedCases?.i
           await list.getByRole('button', { name: raw.name, exact: true }).waitFor();
           const navigation = await reopened.evaluate(() => performance.now());
           observation.network.at(-1).visibleAfterMs = Math.round(navigation);
+          if (attempt === 1) {
+            try {
+              const { data } = await transfer.send('Page.captureScreenshot', { format: 'jpeg', quality: 70 });
+              writeFileSync(out + '/fresh-query-visible.jpg', Buffer.from(data, 'base64'));
+              observation.visibleFonts = await fontReadback();
+            } catch (error) {
+              observation.fontObservationError = error.name;
+            }
+          }
         } finally {
           await reopened.screenshot({path: out + '/' + image, type: 'jpeg', quality: 70});
         }
@@ -270,6 +306,13 @@ if (JSON.parse(readFileSync(out + '/reservation.json', 'utf8')).selectedCases?.i
       assert.equal(reopened.url(), copiedUrl);
       assert.equal(observation.query, 'Raw source');
       assert.deepEqual(observation.shown, [raw.name]);
+      try {
+        await reopened.evaluate(() => document.fonts.ready.then(() => undefined));
+        observation.settledFonts = await fontReadback();
+        await reopened.screenshot({path: out + '/fresh-query-fonts-settled.jpg', type: 'jpeg', quality: 70});
+      } catch (error) {
+        observation.fontObservationError = error.name;
+      }
       if (observation.startup?.recoveredAfterReload) {
         throw new Error('The copied query became visible only after a reload in the fresh context');
       }

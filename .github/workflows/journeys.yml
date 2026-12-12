@@ -281,6 +281,8 @@ jobs:
           path: |
             ${{ env.REPORT_DIR }}/run/reports.json
             ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-view-b/evidence/fresh-query-first-view.jpg
+            ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-view-b/evidence/fresh-query-visible.jpg
+            ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-view-b/evidence/fresh-query-fonts-settled.jpg
             ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-view-b/evidence/fresh-query-after-reload.jpg
             ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-query-isolated/evidence/isolated-first-view.jpg
             ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-query-isolated/evidence/restart.json
