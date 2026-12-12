@@ -153,6 +153,20 @@ export function assessSuite(suite: Suite, run: SuiteRun): SuiteResult {
           ? "The suite wrote no usable receipt"
           : `The suite exited ${run.exitCode} without a receipt`,
     };
+  if (run.exitCode === 77 && relevant.some((row) => row.status === "blocked"))
+    return {
+      outcome: "blocked",
+      cases: filled,
+      reason:
+        [
+          ...new Set(
+            relevant
+              .filter((row) => row.status === "blocked")
+              .map((row) => row.actual)
+              .filter(Boolean),
+          ),
+        ].join("; ") || "A journey was blocked by its environment",
+    };
   if (!verified && filled.some((row) => row.status === "blocked"))
     return {
       outcome: "blocked",

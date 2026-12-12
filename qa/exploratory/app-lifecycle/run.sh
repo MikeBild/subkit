@@ -68,7 +68,7 @@ cli_digest=$(jq -er '.asset_digests["subkit-linux-x64"] | sub("^sha256:"; "")' "
 printf '%s  %s\n' "$cli_digest" "$cli" | sha256sum -c -
 chmod 700 "$cli"
 "$cli" --version >"$output/cli-version.txt"
-test "$(cat "$output/cli-version.txt")" = "${tag#v}"
+bash "$root/qa/lib/cli-subject-version.sh" "$(cat "$output/cli-version.txt")"
 export QA_APP_CLI="$cli"
 chmod 700 "$binary"
 cat >"$runtime/ports.yml" <<YAML

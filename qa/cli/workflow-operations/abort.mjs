@@ -16,17 +16,24 @@ export async function runRunningAbort({ check, cli, http, root, transform, workf
         const active = current.items.find(item => item.workflow_id === id);
         observed.before = active?.status;
         assert.equal(observed.before, 'running');
+        const beforeSteps = await http(row, root + '/' + active.id + '/steps');
+        observed.checkpointBefore = beforeSteps.items.find(step => step.step_key === 'completed-first');
+        assert.equal(observed.checkpointBefore?.status, 'succeeded');
+        assert.deepEqual(observed.checkpointBefore.output_preview, { checkpoint: 'readied' });
         const aborted = await cli(row, ['executions', 'abort', active.id]);
         assert.equal(aborted.exit, 0);
         releaseHold();
         const final = await until(() => http(row, root + '/' + active.id), value => value.status === 'aborted');
         const steps = await http(row, root + '/' + active.id + '/steps');
         observed.final = final.status;
-        observed.steps = steps.items.map(item => ({ key: item.step_key, status: item.status }));
+        observed.steps = steps.items.map(item => ({ key: item.step_key, status: item.status, output: item.output_preview }));
         await launching;
         await delay(600);
         observed.receiver = calls.filter(call => ['/hold', '/after-hold'].includes(call.path));
-        assert.ok(observed.steps.some(step => step.key === 'completed-first' && step.status === 'succeeded'));
+        const completed = observed.steps.find(step => step.key === 'completed-first');
+        assert.equal(completed?.status, 'succeeded');
+        assert.deepEqual(completed.output, observed.checkpointBefore.output_preview);
+        assert.equal(observed.steps.find(step => step.key === 'held-request')?.status, 'aborted');
         assert.deepEqual(observed.receiver, [{ path: '/hold' }]);
       } finally {
         releaseHold();
@@ -56,8 +63,10 @@ export async function runTerminalAbort({ check, cli, executionId, http, root, tr
       observed.before = { status: before.status, report: before.result_markdown, finished: before.finished_at };
       observed.after = { status: after.status, report: after.result_markdown, finished: after.finished_at };
       assert.deepEqual(observed.after, observed.before);
+      assert.equal(typeof stop.exit, 'number', 'CLI must launch successfully');
       assert.notEqual(stop.exit, 0, 'A finished execution must reject the abort command');
-      assert.doesNotMatch(observed.refusal.output.trim(), /^aborted$/i, 'CLI must not report a successful abort for the completed run');
+      assert.match(observed.refusal.output, /already succeeded(?: \(finished [^\r\n]+\))? - nothing to abort/i);
+      assert.doesNotMatch(observed.refusal.output, /(?:^|\n)\s*aborted\s*(?:$|\n)|abort requested[^\r\n]*is being aborted/im, 'CLI must not report a successful abort for the completed run');
     });
 }
 

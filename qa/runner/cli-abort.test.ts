@@ -43,3 +43,43 @@ test("AC-3: unavailable Docker writes both blocked verdicts and exits 77", async
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("concurrent suite invocations isolate Compose projects", async () => {
+  const { executeSuite } = await import("./adapters/suite.ts");
+  const { mkdtemp, readFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = await mkdtemp(join(tmpdir(), "compose-isolation-"));
+  const suite = catalog.suites["cli-workflow-abort"];
+  try {
+    const results = await Promise.all(
+      [0, 1].map((index) =>
+        executeSuite(
+          "cli-workflow-abort",
+          {
+            ...suite,
+            kind: "receipt",
+            platform: "linux-x64",
+            subjects: ["main"],
+            command: ["bash", "-c", 'printf "%s" "$QA_PROJECT" > "$QA_EVIDENCE/project"'],
+          },
+          {
+            journeys: [],
+            root: process.cwd(),
+            workDir: join(dir, String(index)),
+            subject: { kind: "main" } as Subject,
+            subjectEnv: {},
+            ports: [18000, 18001, 18002],
+          },
+        ),
+      ),
+    );
+    const projects = await Promise.all(
+      results.map((result) => readFile(join(result.evidenceDir, "project"), "utf8")),
+    );
+    expect(projects[0]).not.toBe(projects[1]);
+    for (const project of projects) expect(project).toMatch(/^[a-z0-9][a-z0-9-]{0,62}$/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
