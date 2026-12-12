@@ -41,12 +41,18 @@ try {
   const client = new Client(base, 'independent connector reader', keys[1], report.mcp);
   await client.initialize();
   await client.refresh();
-  const target = await fixture('/v1/connectors', keys[0], 'POST', {
+  const baseline = {
     slug: 'qa-parallel', name: 'Original synthetic connector', description: 'Original description',
     driver: 'http', auth_type: 'none', environment: 'dev', base_url: 'https://supplier.example.test',
-  }, 201);
+  };
+  row.baseline = baseline;
+  const target = await fixture('/v1/connectors', keys[0], 'POST', baseline, 201);
   const path = '/v1/connectors/' + target.id;
-  const expected = { display_name: 'Revised synthetic connector', description: 'Revised synthetic description' };
+  const unchanged = { ...baseline };
+  delete unchanged.name;
+  delete unchanged.description;
+  const expected = { ...unchanged, display_name: 'Revised synthetic connector', description: 'Revised synthetic description' };
+  row.expected_fields = expected;
   row.actual = await observe({
     edit: (identity, body) => api(path, keys[identity], 'PATCH', body),
     http: () => api(path, keys[0]),

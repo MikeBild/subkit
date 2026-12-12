@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { observe, evaluate } from '../mcp/concurrent-edits/case.mjs';
-const expected = { display_name: 'Revised synthetic connector', description: 'Revised synthetic description' };
+const expected = { display_name: 'Revised synthetic connector', description: 'Revised synthetic description',
+  slug: 'qa-parallel', driver: 'http', auth_type: 'none', environment: 'dev', base_url: 'https://supplier.example.test' };
 const good = () => ({ edits: [{ status: 200 }, { status: 200 }], http: { status: 200, result: { ...expected } }, mcp: { protocol_error: false, ok: true, data: { connector: { ...expected }, placeholders: {} } } });
 test('AC-1: both successful edits and fresh readbacks pass', () => expect(evaluate(good(), expected)).toBe('passed'));
 for (const [label, change] of [
@@ -36,3 +37,21 @@ import actualReadback from '../mcp/concurrent-edits/readback.fixture.json' with 
 test('AC-1: actual main Streamable HTTP readback passes', () => {
   expect(evaluate(actualReadback, expected)).toBe('passed');
 });
+
+for (const channel of ['http', 'mcp', 'mcp-unwrapped']) {
+  for (const field of ['slug', 'driver', 'auth_type', 'environment', 'base_url']) {
+    test(`AC-1: fails when ${channel} reports an overwritten unsent ${field}`, () => {
+      const observed = good();
+      if (channel === 'mcp-unwrapped') {
+        observed.mcp.connector = observed.mcp.data.connector;
+        delete observed.mcp.data;
+      }
+      const connector = channel === 'http' ? observed.http.result :
+        channel === 'mcp' ? observed.mcp.data.connector : observed.mcp.connector;
+      connector[field] = field === 'base_url' ? 'https://supplier.example.test/qa-overwritten' : 'overwritten';
+      const evidence = JSON.stringify(observed);
+      expect(evaluate(observed, expected)).toBe('failed');
+      expect(JSON.stringify(observed)).toBe(evidence);
+    });
+  }
+}
