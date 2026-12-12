@@ -23,10 +23,11 @@ Subsequent runtime work extends workflow types and the model step execution path
 ## Parts
 
 1. Recorded contract foundation (AC-2): templates, documented discovery projection and product tests. This part makes contracts discoverable without provider documentation requests; direct probe integration remains in part 2.
-2. Web search and authoring evidence (AC-1, AC-2 completion, AC-3): workflow validation/runtime, provider adapters, connection capabilities, budgets and successful-workflow evidence. Verify product unit/integration tests and repository checks.
-3. Feed and watcher preview handling (AC-4, AC-6): parser, request integration, latest-goal and empty-result policy tests.
-4. Scrape confirmation and connector selection (AC-5, AC-8): final-card integration, audit and browser evidence at both widths, selection tests.
-5. Durable notify-once and recipe (AC-7, AC-9): state migration, execution orchestration, recipe and full authoring journeys with local PostgreSQL/object storage; repository CI for DB checks as requested.
+2. Recorded contract probe integration (AC-2 completion): `probe_connector` offers explicit `response_mode:contract` backed by the saved base URL and existing recorded template data. It requires connector access, consumes the existing rate token and audits access; it makes no provider request, needs no provider credential and reports `live_verified:false`. Existing live probe modes and confirmation policy stay unchanged. Product integration tests cover both providers, missing contracts, tenant isolation, audit and rate cap.
+3. Web search and authoring evidence (AC-1, AC-3): workflow validation/runtime, provider adapters, connection capabilities, budgets and successful-workflow evidence. Verify product unit/integration tests and repository checks.
+4. Feed and watcher preview handling (AC-4, AC-6): parser, request integration, latest-goal and empty-result policy tests.
+5. Scrape confirmation and connector selection (AC-5, AC-8): final-card integration, audit and browser evidence at both widths, selection tests.
+6. Durable notify-once and recipe (AC-7, AC-9): state migration, execution orchestration, recipe and full authoring journeys with local PostgreSQL/object storage; repository CI for DB checks as requested.
 
 ## Decisions
 

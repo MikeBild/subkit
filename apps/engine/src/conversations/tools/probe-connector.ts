@@ -6,6 +6,7 @@ import { AuditAction } from "../../audit/types.ts";
 import { executeConnectorHttpRequest } from "../../connectors/drivers/http.ts";
 import type { ConnectorView } from "../../connectors/index.ts";
 import { findConnectorRowBySlug } from "../../connectors/index.ts";
+import { matchTemplateByUrl } from "../../connectors/template-url-match.ts";
 import { getCredentialForConnector } from "../../credentials/service.ts";
 import type { Db } from "../../db/client.ts";
 import { verifyExternalReceipt } from "../../identity/index.ts";
@@ -39,7 +40,7 @@ const ProbeInput = z
     body: z.unknown().optional(),
     environment: Environment.default("dev"),
     timeout_ms: z.number().int().min(100).max(60_000).default(15_000),
-    response_mode: z.enum(["shape", "sample", "full"]).default("shape"),
+    response_mode: z.enum(["shape", "sample", "full", "contract"]).default("shape"),
   })
   .openapi("ProbeConnectorToolInput");
 
@@ -141,6 +142,7 @@ export const probeConnectorTool: ConversationTool = {
   use_case:
     "Call a safe read BEFORE writing `request` step configs or `transform` expressions that depend on a vendor payload shape. For an item route, use a known resource ID. If it is missing, probe the documented list with response_mode:sample first and use an ID from its response. Do not use a write operation as authoring discovery; for a write-only API, use its documented request contract and inspect the held workflow preview instead.",
   important_notes: [
+    "Use response_mode:contract with the default GET method to read recorded endpoint request/response schemas and output-text guidance without a network call or credentials. This is documentation evidence, not live verification. When unavailable, use discover_connector_endpoints; never infer a contract from the connector slug.",
     "Does NOT create an `executions` row — this is an authoring-time aid, not a workflow run.",
     "Rate-limited to 20 probes / minute / conversation; over the limit the tool returns `probe_rate_limited`.",
     "Audit row (action=conversation.probe_connector) captures the connector slug + URL host + status, never the full URL or body.",
@@ -208,6 +210,52 @@ export const probeConnectorTool: ConversationTool = {
       if (error instanceof DirectConnectorBindingError)
         return denyResult(error.code, error.message);
       throw error;
+    }
+
+    if (args.response_mode === "contract") {
+      const template = connector.base_url ? matchTemplateByUrl(connector.base_url)?.template : null;
+      const endpoints =
+        template?.documented_endpoints.filter(
+          (endpoint) => endpoint.request_body_schema && endpoint.output_text_instructions,
+        ) ?? [];
+      if (!template || endpoints.length === 0) {
+        return denyResult(
+          "recorded_contract_unavailable",
+          "No recorded endpoint contract matches this connector's base URL. Use discover_connector_endpoints to find documentation.",
+        );
+      }
+      const principal = ctx.principal ?? (await resolveConversationPrincipal(ctx));
+      await auditAwait(
+        {
+          tenant_id: ctx.tenant_id,
+          ...(principal
+            ? auditActor(actorOf(principal))
+            : resolveActor({ tenant_id: ctx.tenant_id, actor_id: ctx.actor_id })),
+          action: AuditAction.CONVERSATION_PROBE_CONNECTOR,
+          resource_type: "connector",
+          resource_id: connector.id,
+          result: "success",
+          metadata: {
+            conversation_id: ctx.conversation_id,
+            connector_slug: args.connector_slug,
+            environment,
+            source: "recorded_template",
+            template_slug: template.slug,
+          },
+        },
+        ctx.db,
+      );
+      return {
+        ok: true,
+        data: {
+          persistence: "none",
+          source: "recorded_template",
+          live_verified: false,
+          template_slug: template.slug,
+          base_url: template.base_url,
+          endpoints,
+        },
+      };
     }
 
     let credentialDescriptor: { mode: string; present: boolean } | null = null;
