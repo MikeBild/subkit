@@ -52,6 +52,7 @@ function useDetails(kind: ErrorKind, server?: string, at?: number) {
 }
 
 export interface TechDetailProps {
+  disclosureLabel?: string | undefined;
   kind: ErrorKind;
   server?: string | undefined;
   rows?: [string, string][] | undefined;
@@ -63,12 +64,13 @@ export interface TechDetailProps {
   report?: boolean | undefined;
 }
 
-export type TechLayout = "stacked" | "inline";
+export type TechLayout = "stacked" | "inline" | "block";
 
 export function TechDetail({
   kind,
   server,
   rows: given,
+  disclosureLabel,
   at,
   defaultOpen,
   testId,
@@ -96,7 +98,7 @@ export function TechDetail({
         onClick={() => setOpen(!open)}
       >
         <ChevronRight className={cn(QUIET_DISCLOSURE_CHEVRON, open && "rotate-90")} aria-hidden />
-        {t.err.tech}
+        {disclosureLabel ?? t.err.tech}
       </button>
       {open && (
         <div
@@ -106,14 +108,26 @@ export function TechDetail({
         >
           <dl
             className={cn(
-              "grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs",
+              layout === "block"
+                ? "block whitespace-pre-wrap break-words font-mono text-xs leading-[18px]"
+                : "grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs",
               inline && "min-w-0 flex-1",
             )}
           >
             {rows.map(([k, v]) => (
-              <div key={k} className="contents">
-                <dt className="text-muted-foreground">{k}</dt>
-                <dd className="min-w-0 break-all font-mono [overflow-wrap:anywhere]">{v}</dd>
+              <div key={k} className={layout === "block" ? "block" : "contents"}>
+                <dt className={cn("text-muted-foreground", layout === "block" && "inline")}>
+                  {k}
+                  {layout === "block" ? ": " : ""}
+                </dt>
+                <dd
+                  className={cn(
+                    "min-w-0 font-mono [overflow-wrap:anywhere]",
+                    layout === "block" ? "inline" : "break-all",
+                  )}
+                >
+                  {v}
+                </dd>
               </div>
             ))}
           </dl>
