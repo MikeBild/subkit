@@ -31,3 +31,8 @@ test('AC-1: overlapping partial edits settle before independent reads', async ()
   expect(evaluate(await run, expected)).toBe('passed');
   expect(calls.slice(2)).toEqual(['HTTP', 'MCP']);
 });
+
+import actualReadback from '../mcp/concurrent-edits/readback.fixture.json' with { type: 'json' };
+test('AC-1: actual main Streamable HTTP readback passes', () => {
+  expect(evaluate(actualReadback, expected)).toBe('passed');
+});
