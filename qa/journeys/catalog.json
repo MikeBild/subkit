@@ -6020,6 +6020,31 @@
         "clipper-http-category-name-length-boundary",
         "desktop-http-quick-note-recovers-after-stale-edit"
       ]
+    },
+    "launcher-cockpit-source-query-isolated": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/exploratory/cockpit-source-view-b/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "isolated-first-view.jpg",
+        "restart.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cockpit-source-view-query-isolated-first-navigation"
+      ]
     }
   },
   "journeys": [
@@ -37721,6 +37746,27 @@
         "A chat turn with a tool completes on an OpenAI-compatible server, also for an OpenAI model name.",
         "A chat turn with a tool completes on a Gemini connection.",
         "Compatible servers receive no OpenAI-only request options."
+      ]
+    },
+    {
+      "id": "cockpit-source-view-query-isolated-first-navigation",
+      "surface": "cockpit",
+      "persona": "Workspace knowledge curator",
+      "goal": "Open the copied query on the first navigation after an isolated Engine restart.",
+      "given": "The candidate Engine, a valid session, one matching source and one nonmatching control, with preserved database and files.",
+      "action": "Prepare the actual installed search URL, restart the same Engine, and open the unchanged URL as the first navigation in a fresh authenticated context.",
+      "expected": "The first view restores Raw source and exactly Raw source fixture without reload or script refusals.",
+      "readback": "Independent session and member identity, source detail and inventory; first-view screenshot and phase-labelled Engine-correlated requests.",
+      "channel": "Cockpit Chromium and independent HTTP reads",
+      "source": {
+        "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
+        "line": null
+      },
+      "status": "automated",
+      "suite": "launcher-cockpit-source-query-isolated",
+      "criteria": [
+        "Preserve the actual copied installation URL and restore the query and exact matching row on the first navigation, without reload.",
+        "Preserve identity and inventory across an Engine restart; separate preparation traffic from measurement traffic and capture the first view and all 429 responses."
       ]
     }
   ]
