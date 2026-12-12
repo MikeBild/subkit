@@ -1,8 +1,10 @@
-import { beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { installCompose } from "./test-support/compose.ts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const journey = "qa/exploratory/container-admin-tests-stdio-connector";
@@ -52,10 +54,13 @@ exit 93
 `;
 
 let compose: string;
-beforeAll(() => {
-  const installed = Bun.which("docker-compose");
-  expect(installed, "QA setup must supply standalone Compose on a fresh worker").not.toBeNull();
-  compose = installed!;
+let toolsDirectory: string;
+beforeAll(async () => {
+  toolsDirectory = await mkdtemp(join(tmpdir(), "qa-compose-"));
+  compose = await installCompose(toolsDirectory);
+}, 90_000);
+afterAll(async () => {
+  if (toolsDirectory) await rm(toolsDirectory, { recursive: true, force: true });
 });
 
 test("bug #1039: QA setup provides the pinned resolver without a Docker daemon", () => {
@@ -105,8 +110,9 @@ test("bug #1039: normal stdio launcher resolves the Engine mock opt-in only for 
         PATH: `${bin}:${process.env.PATH}`,
         PROBE_DIR: dir,
         QA_RUNTIME_PARENT: dir,
-        REAL_COMPOSE: compose ?? "",
-        COMPOSE_PLUGIN: compose?.endsWith("docker-compose") ? "0" : "1",
+        REAL_COMPOSE: compose,
+        COMPOSE_PLUGIN: "0",
+        DOCKER_HOST: "unix:///nonexistent-qa-docker.sock",
         SUBKIT_ALLOW_MOCK: "0",
       },
       stdout: "pipe",
