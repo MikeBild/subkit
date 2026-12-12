@@ -15,7 +15,7 @@ export SUBKIT_IMAGE="$QA_PIN_ENGINE_IMAGE" QA_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_K
 touch "$QA_RUNTIME/starts.jsonl"
 chmod 666 "$QA_RUNTIME/starts.jsonl"
 jq -n --arg node "$(realpath "$(command -v node)")" --arg fixture "$PWD/qa/lib/fixtures/env-dump-mcp.mjs" \
-  --arg marker "$QA_RUNTIME/starts.jsonl" '{services:{engine:{environment:{SUBKIT_ALLOW_MOCK:"1"},volumes:[
+  --arg marker "$QA_RUNTIME/starts.jsonl" '{services:{engine:{volumes:[
     ($node + ":/tmp/qa-node:ro"), ($fixture + ":/tmp/env-dump-mcp.mjs:ro"),
     ($marker + ":/tmp/qa-stdio-starts.jsonl:rw")],
     healthcheck:{test:["CMD","curl","-fsS","http://127.0.0.1:3000/ready"]}}}}' > "$QA_RUNTIME/fixture.json"
