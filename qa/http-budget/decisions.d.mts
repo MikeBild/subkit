@@ -7,9 +7,9 @@ export type BudgetCase = {
   evidence?: string[];
 };
 
-export function marquesasWindow(now: Date):
-  | { status: "ready" }
-  | { status: "blocked"; nextWindow: string };
+export function marquesasWindow(
+  now: Date,
+): { status: "ready" } | { status: "blocked"; nextWindow: string };
 
 export function budgetReceipt(
   ids: readonly string[],
