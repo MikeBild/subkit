@@ -576,7 +576,6 @@ function signInLinkDelivered(turns: ObservedTurn[]): boolean {
         for (const [id, links] of saved) {
           const url = connectorAuthorizationUrl(env?.reauth_url, id);
           if (url) links.add(url);
-          // MCP reauth issues the URL in its pause, outside model-facing data.
           const pause = asRecord(asRecord(call.output)?.pause);
           const input = asRecord(pause?.input);
           if (pause?.tool_name === "ask_user_confirm" && input?.connector_id === id) {

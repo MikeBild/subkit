@@ -310,7 +310,6 @@ export function projectTurn(outcome: TurnOutcomeJson): ProjectedTurn {
   const tool_calls: ObservedToolCall[] = [...calls.values()]
     .filter((c) => c.settled)
     .map(({ settled: _settled, ...call }) => call);
-  // Only an engine event tied to a completed reauth pause proves native issuance.
   const issued_connector_links = events.flatMap((ev) => {
     if (ev.type !== "elicit_request" || ev.tool_name !== "ask_user_confirm" || !ev.tool_call_id)
       return [];

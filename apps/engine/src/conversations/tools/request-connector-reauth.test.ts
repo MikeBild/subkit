@@ -278,7 +278,6 @@ describe("request_connector_reauth — the link opens the connector's own sign-i
       `/v1/connectors/${connector_id}/mcp/authorize?grant=skog_`,
     );
 
-    // Feed the real issued pause through the eval's event projection and scorer.
     const spec = { goal: "Connect the OAuth MCP server" };
     for (const [authorization_url, expected] of [
       [pauseInput.authorization_url, "PASS"],
