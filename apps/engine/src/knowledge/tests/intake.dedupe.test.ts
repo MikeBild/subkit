@@ -280,9 +280,9 @@ describe.skipIf(skip)("intake backlog dedupe", () => {
         ),
       ),
     );
-    expect(saved.map((item) => item.body)).toEqual(["Revision A", "Revision B"]);
-    expect(saved.map((item) => item.version)).toEqual([a.version + 1, b.version + 1]);
-    expect(saved.map((item) => item.original_snapshot.body)).toEqual([
+    expect(saved.map((item) => item?.body)).toEqual(["Revision A", "Revision B"]);
+    expect(saved.map((item) => item?.version)).toEqual([a.version + 1, b.version + 1]);
+    expect(saved.map((item) => item?.original_snapshot.body)).toEqual([
       "granite first",
       "basalt second",
     ]);
