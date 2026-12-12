@@ -98,14 +98,7 @@ try {
     docs+':37-58; apps/engine/src/http/reference/subkit-desktop.en.md:135-146',
     'A PDF appears as a one-line filename summary with an exact, downloadable attachment. Non-PDF bytes labeled application/pdf get 422 and create neither an item nor a file.',async row=>{
       const filename='Übergabe 東京.pdf';
-      const pdf=execFileSync('python3',['-c',`
-import sys
-from reportlab.pdfgen import canvas
-document=canvas.Canvas(sys.stdout.buffer, invariant=1)
-document.drawString(72,720,"Synthetic QA handover")
-document.showPage()
-document.save()
-`]);
+      const pdf=readFileSync(new URL('./handover.pdf',import.meta.url));
       const inventory=async()=>({items:ids(await ok(route,reader)),files:ids(await ok('/v1/files',reader))});
       const before=await inventory();
       const wrong=await post(payload(filename,Buffer.from('Synthetic text only'),{content_type:'application/pdf'}));

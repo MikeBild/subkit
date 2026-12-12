@@ -93,7 +93,26 @@ export async function overviewPage({ browser, base, admin, language = 'en', reco
   return { context, page };
 }
 
-export async function openOverviewNavigation(page) {
+export async function openAttentionSurface(page) {
+  const overview = page.getByTestId('nav-overview');
+  const toggle = page.getByTestId('sidebar-trigger');
+  const inbox = page.getByTestId('nav-intake');
+  await overview.or(toggle).or(inbox).first().waitFor({ state: 'attached' });
+  if (await overview.count() || await toggle.count()) {
+    return { surface: 'overview', readRows: () => overviewRows(page), isLoaded: () => overviewLoaded(page) };
+  }
+  await inbox.click();
+  await page.getByTestId('inbox-page').waitFor();
+  // Both callers seed connector incidents before opening the collection.
+  const readRows = () => inboxRows(page);
+  return { surface: 'inbox', readRows, isLoaded: async () => (await readRows()).length > 0 };
+}
+
+export async function openOverviewNavigation(page, surface = 'overview') {
+  if (surface === 'inbox') {
+    await page.getByTestId('nav-intake').waitFor({ state: 'visible' });
+    return async () => {};
+  }
   const toggle = page.getByTestId('sidebar-trigger');
   const nav = page.getByTestId('nav-overview');
   const hidden = !await nav.isVisible();
@@ -114,11 +133,13 @@ export async function openOverviewNavigation(page) {
 // Runs inside Chromium. An absent badge means zero only when its navigation
 // link is visible. Sample more frequently than 50 ms so scheduler jitter can
 // be measured against the fixed maximum gap in the receipt.
-export function renderedOverviewCount(sample = false) {
+export function renderedOverviewCount(options = false) {
+  const sample = options === true || options.sample === true;
+  const selector = options.surface === 'inbox' ? 'nav-intake' : 'nav-overview';
   function read() {
-    const nav = document.querySelector('[data-testid="nav-overview"]');
+    const nav = document.querySelector('[data-testid="' + selector + '"]');
     if (!nav?.checkVisibility()) return null;
-    const badge = nav.querySelector('[data-testid="nav-overview-count"]');
+    const badge = nav.querySelector('[data-testid="' + selector + '-count"]');
     if (!badge) return 0;
     return badge.checkVisibility() && /^\d+$/.test(badge.innerText.trim()) ? Number(badge.innerText.trim()) : null;
   }

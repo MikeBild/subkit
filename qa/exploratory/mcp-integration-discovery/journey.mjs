@@ -71,11 +71,12 @@ try {
     'apps/engine/src/conversations/tools/match-connector-template-by-url.ts:22-32',
     'A Confluence page URL returns its exact page ID and the same template candidates as HTTP. A Stripe URL matches Stripe without returning a page ID.',async row=>{
       const source='https://qa-fixture.atlassian.net/wiki/spaces/QA/pages/83907824/Synthetic+record';
+      const service='https://api.atlassian.com/ex/confluence/synthetic/wiki/api/v2/pages';
       const unrelated='https://api.stripe.com/v1/invoices';
       const matchHttp = url => ok('/v1/connector-templates/match-url?url='+encodeURIComponent(url)+'&limit=3',independent);
       const inventoryBefore=listIds(await ok('/v1/connectors',independent));
       const receipts=[];
-      for (const url of [source,unrelated]) {
+      for (const url of [source,service,unrelated]) {
         const reply=await client.call('match_connector_template_by_url',{url,limit:3},{includeProtocolStatus:true});
         const http=await matchHttp(url);
         const payload=reply.data??reply;
@@ -85,14 +86,16 @@ try {
       }
       const inventoryAfter=listIds(await ok('/v1/connectors',independent));
       row.actual={receipts,inventoryBefore,inventoryAfter};
-      assert.deepEqual(receipts.map(item=>item.protocolError),[false,false]);
-      assert.deepEqual(receipts.map(item=>item.matched),[true,true]);
-      assert.deepEqual(receipts.map(item=>item.httpMatched),[true,true]);
+      assert.deepEqual(receipts.map(item=>item.protocolError),[false,false,false]);
+      assert.deepEqual(receipts.map(item=>item.matched),[false,true,true]);
+      assert.deepEqual(receipts.map(item=>item.httpMatched),[false,true,true]);
       assert.deepEqual(receipts.map(item=>item.candidates),receipts.map(item=>item.httpCandidates));
-      assert.ok(receipts[0].candidates.length>0);
-      assert.ok(receipts[1].candidates.includes('stripe'));
+      assert.deepEqual(receipts[0].candidates,[]);
+      assert.ok(receipts[1].candidates.includes('confluence'));
+      assert.ok(receipts[2].candidates.includes('stripe'));
       assert.deepEqual(receipts[0].resource,{kind:'confluence_page',page_id:83907824});
       assert.equal(receipts[1].resource,null);
+      assert.equal(receipts[2].resource,null);
       assert.deepEqual(inventoryAfter,inventoryBefore);
     });
 

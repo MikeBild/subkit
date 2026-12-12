@@ -1,3 +1,4 @@
+import { createAgentFromChat, localAgentProvider } from '../lib/create-agent-from-chat.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
 const {chromium} = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
@@ -21,7 +22,7 @@ async function api(path, key, method = 'GET', body, expected = 200, language) {
 }
 const boot = (await api('/v1/bootstrap/complete', null, 'POST', {
   token: readFileSync('bootstrap-token', 'utf8'), admin_email: 'qa-bootstrap@example.test',
-  tenant_name: 'Synthetic task QA', llm_provider: 'openai', llm_api_key: 'synthetic-offline', llm_model: 'qa-offline',
+  tenant_name: 'Synthetic task QA', ...localAgentProvider(process.env.QA_OPENAI_URL),
 })).data;
 async function account(name, role) {
   const user = (await api('/v1/identity/users', boot.api_key, 'POST', {
@@ -53,7 +54,7 @@ async function signIn(context, actor) {
       assert.ok(seconds > 0 && seconds <= 120, 'browser login cooldown exceeds the bounded run budget');
       return {status:()=>429, headers:()=>({'retry-after': String(seconds)}), cooldownSurface:'browser'};
     };
-    await page.goto(base.href);
+    await page.goto(new URL('/v1/identity/login/start?redirect_to=/cockpit', base).href);
     await provider.or(limited).first().waitFor();
     if (await limited.isVisible()) return cooldown();
     await provider.click();
@@ -126,10 +127,21 @@ async function action(page, method, pattern, click) {
   return {http: response.status(), data: await response.json().catch(() => null)};
 }
 const submit = page => page.getByRole('dialog').locator('button[type=submit]').filter({visible:true}).first().click();
-async function create(page, id, row, workflowName, taskGoal = goal) {
+async function create(page, id, row, workflowName, taskGoal = goal, workflowId) {
   await test(page, 'nav-tasks').click();
-  await test(page, 'tasks-new').click();
+  const legacy = test(page, 'tasks-new');
+  const modern = test(page, 'agents-new');
+  await legacy.or(modern).first().waitFor();
   const text = 'QA ' + id + ' | ' + taskGoal;
+  if (await modern.isVisible()) {
+    const name = 'QA agent ' + id;
+    const request = { name, goal: text, done_when: output };
+    if (workflowId) Object.assign(request, { workflow_ids: [workflowId], environment: 'dev' });
+    const stored = await createAgentFromChat(page, request);
+    row.create = { entry: 'chat', name: stored.name, taskId: stored.id };
+    return { path: '/v1/tasks/' + stored.id, id: stored.id, text, name };
+  }
+  await legacy.click();
   await goalField(page).fill(text);
   await outputField(page).fill(output);
   if (workflowName) {
@@ -146,8 +158,14 @@ async function create(page, id, row, workflowName, taskGoal = goal) {
 }
 async function openTask(page, task) {
   await test(page, 'nav-tasks').click();
-  await page.getByText(task.text,{exact:true}).filter({visible:true}).first().click();
-  await test(page, 'detail-tasks').waitFor();
+  await page.getByText(task.name ?? task.text,{exact:true}).filter({visible:true}).first().click();
+  const summary = test(page, 'agent-detail');
+  const workspace = test(page, 'detail-tasks');
+  await summary.or(workspace).first().waitFor();
+  if (await summary.isVisible()) {
+    await test(page, 'agent-edit').click();
+    await workspace.waitFor();
+  }
 }
 async function edit(page) {
   await test(page, 'task-menu').click();
@@ -480,8 +498,17 @@ try {
       await operator.waitForURL(url => url.pathname === '/cockpit/chat/new');
       const composer = test(operator, 'chat-composer-input');
       await composer.waitFor();
-      const expected = 'Build a workflow from the task “' + before.task.name +
-        '” that carries out the same steps as fixed steps.';
+      const taskTitle = 'Build a workflow from the task “' + before.task.name + '”';
+      const major = Number(/^v(\d+)\./.exec(report.release)?.[1]);
+      assert.ok(Number.isInteger(major), 'release must have a major version');
+      let expected = taskTitle + ' that carries out the same steps as fixed steps.';
+      if (major >= 13) {
+        const createdAt = await operator.evaluate(iso => new Intl.DateTimeFormat('en-US', {
+          timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short',
+        }).format(new Date(iso)), detail.created_at);
+        expected = taskTitle + '. Use its completed run ' + runId + ' from ' + createdAt +
+          ' and carry out the same steps as fixed steps.';
+      }
       observed.prompt = await composer.inputValue();
       assert.equal(observed.prompt, expected);
       const amended = expected + ' Keep the ' + label + ' checkpoint explicit.';
@@ -663,7 +690,7 @@ try {
       expected_manifest_digest:preview.digest,execution_environment:'dev'}});
     assert.deepEqual(row.activation,{http:200,authorized:false,code:undefined});
     row.stage='bind-workflow-in-task-form';
-    const task=await create(owner,row.id,row,workflowName);
+    const task=await create(owner,row.id,row,workflowName,goal,draft.workflow_id);
     row.task=await readTask(task,planner);
     assert.deepEqual(row.task.bindings.workflow_ids,[draft.workflow_id]);
     assert.equal(row.task.environment,'dev');

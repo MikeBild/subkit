@@ -30,6 +30,7 @@ test("selected historical cases reach a launcher reservation without sibling cas
       },
       {
         root: process.cwd(),
+        journeys: catalog.journeys.filter((journey) => journey.suite === name),
         workDir,
         only,
         ports: [20000, 20001, 20002],

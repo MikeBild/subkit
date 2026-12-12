@@ -68,7 +68,8 @@ async function openCockpit(key, locale = 'en-US') {
   const context = await browser.newContext({ locale, viewport: { width: 1280, height: 960 } });
   const page = await context.newPage();
   pages.push(page);
-  await page.goto(base);
+  const chooser = await page.goto(base + '/v1/identity/login/start?redirect_to=/cockpit');
+  assert.equal(chooser?.status(), 200, 'the browser sign-in chooser loads');
   await page.getByTestId('auth-provider-api-key').click();
   const field = page.locator('input[name=api_key]');
   await field.fill(key);
@@ -128,7 +129,7 @@ const summary = request => {
     files: (body.attachments ?? []).map(file => file.filename) };
 };
 async function compose(page, kind, message, file) {
-  await page.getByTestId('feedback-open').click();
+  await page.getByTestId('settings-help-report-open').click();
   const title = await page.getByTestId('feedback').getByRole('heading').first().innerText();
   await page.getByTestId('feedback-kind-' + kind).click();
   await page.getByTestId('feedback-message').fill(message);
@@ -195,20 +196,38 @@ async function goal(id, expected, action) {
 
 try {
   mkdirSync(evidence, { recursive: true });
+  report.setupStage = 'workspace-bootstrap';
   const boot = await request('/v1/bootstrap/complete', { key: null, method: 'POST', expected: 200,
-    body: { token: bootstrapToken, admin_email: 'offline-owner@example.test', tenant_name: 'Synthetic QA Feedback',
-      llm_provider: 'mock', llm_api_key: 'mock' } });
+    body: { token: bootstrapToken, admin_email: 'offline-owner@example.test', tenant_name: 'Synthetic QA Feedback' } });
   admin = boot.json.api_key;
+  assert.ok(admin, 'workspace bootstrap issues the key for creating the two independent members');
+  report.setupStage = 'member-provisioning';
   author = await createUser('offline-author@example.test', 'Synthetic feedback author');
   const reader = await createUser('offline-reader@example.test', 'Synthetic feedback reader');
   const authorKey = await issueKey(author.id, 'Synthetic author');
   readerKey = await issueKey(reader.id, 'Synthetic reader');
+  report.setupStage = 'browser-launch';
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN ?? '/usr/bin/chromium' });
   report.chromium = browser.version();
+  report.setupStage = 'author-sign-in';
   const writer = await openCockpit(authorKey, 'de-DE');
+  report.setupStage = 'feedback-entry';
+  await writer.goto(base + '/cockpit/settings?area=help');
+  await writer.getByTestId('settings-help-report-open').waitFor();
+  report.setupStage = 'reader-sign-in';
+  const readerLogin = await openCockpit(readerKey);
+  const readerCookies = await readerLogin.context().cookies(base);
+  await readerLogin.context().close();
+  delete report.setupStage;
   const freshReader = async action => {
-    const page = await openCockpit(readerKey);
-    try { await action(page); } finally { await page.context().close(); }
+    const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 960 } });
+    try {
+      await context.addCookies(readerCookies);
+      const identity = await context.request.get(base + '/v1/identity/whoami');
+      assert.equal(identity.status(), 200);
+      assert.equal((await identity.json()).id, reader.id);
+      await action(await context.newPage());
+    } finally { await context.close(); }
   };
 
   await goal('feedback-offline-queue-authored-time-attachment-exactly-once',
@@ -254,7 +273,7 @@ try {
       assert.equal(initial.body.replayed, false);
       row.inboxAfterFirstCommit = await inbox(title);
       assert.deepEqual(row.inboxAfterFirstCommit, [initial.body.intake_item_id]);
-      await writer.getByTestId('feedback-open').click();
+      await writer.getByTestId('settings-help-report-open').click();
       row.waitingNotice = await writer.getByTestId('feedback-waiting').innerText();
       await capture(writer, 'offline-awaiting-retry');
       await writer.keyboard.press('Escape');
@@ -325,13 +344,18 @@ try {
       assert.deepEqual(row.retryWithoutReselection.payload.files, [refused.name]);
     }
     await writer.reload();
-    await writer.getByTestId('feedback-open').click();
+    await writer.getByTestId('settings-help-report-open').click();
     const diagnostics = writer.getByTestId('feedback-diagnostics');
     row.reopened = { text: await writer.getByTestId('feedback-message').inputValue(),
       kind: await writer.getByTestId('feedback-kind-bug').getAttribute('aria-pressed'),
       consent: await diagnostics.getAttribute('data-state'),
       files: await writer.getByTestId('feedback-file-0').count() };
-    assert.deepEqual(row.reopened, { text: message, kind: 'true', consent: 'unchecked', files: 0 });
+    try {
+      assert.deepEqual(row.reopened, { text: message, kind: 'true', consent: 'unchecked', files: 0 });
+    } catch (error) {
+      row.status = 'failed';
+      throw error;
+    }
     await capture(writer, 'rejected-draft-reopened');
     const content = 'Manually reselected after rejection.\nGrün.';
     const fixed = plainFile('replacement.txt', content);

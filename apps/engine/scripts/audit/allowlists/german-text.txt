@@ -643,7 +643,6 @@ qa/journeys/cockpit/airtable-inventory-find-all-reorder-pages.md                
 qa/journeys/cockpit/airtable-inventory-select-destination-and-create.md                                                3
 qa/journeys/cockpit/airtable-inventory-update-quantity-preserve-fields.md                                              4
 qa/journeys/cockpit/airtable-inventory-use-unchanged-published-recipes.md                                              2
-qa/journeys/cockpit/analyst-resume-side-panel-investigation-in-same-browser.md                                         4
 qa/journeys/cockpit/anonymous-feedback-retry-after-lost-acceptance.md                                                  4
 qa/journeys/cockpit/app-operator-inspects-separate-deployments.md                                                      5
 qa/journeys/cockpit/app-operator-restores-target-deployment-with-preview-continuity.md                                 5
@@ -709,9 +708,6 @@ qa/journeys/cockpit/cockpit-rename-workspace-refresh-member-and-served-manifest.
 qa/journeys/cockpit/cockpit-reopen-workflow-after-runtime-outage.md                                                    1
 qa/journeys/cockpit/cockpit-repair-invalid-request-path.md                                                             1
 qa/journeys/cockpit/cockpit-resume-pending-second-approval-after-engine-restart.md                                     6
-qa/journeys/cockpit/cockpit-side-chat-persist-current-connector-context.md                                             3
-qa/journeys/cockpit/cockpit-side-details-identify-current-same-title-connector.md                                      4
-qa/journeys/cockpit/cockpit-side-history-open-exact-audit-and-return-to-object.md                                      4
 qa/journeys/cockpit/cockpit-task-handoff-retains-selected-completed-run-context.md                                     5
 qa/journeys/cockpit/confidential-auth-failure-cockpit-reconnect-action-misroutes.md                                    3
 qa/journeys/cockpit/confidential-run-retains-safe-auth-diagnosis.md                                                    4
@@ -770,7 +766,6 @@ qa/journeys/cockpit/intake-two-source-preview-refresh-is-scoped.md              
 qa/journeys/cockpit/intake-withdraw-source-before-confirm.md                                                           5
 qa/journeys/cockpit/intercom-support-reply-to-correct-same-name-contact.md                                             4
 qa/journeys/cockpit/intercom-trial-nurture-rerun-persists-returning-cohort-state.md                                    2
-qa/journeys/cockpit/keyboard-close-side-panel-restores-trigger.md                                                      4
 qa/journeys/cockpit/keyboard-create-inbox-note.md                                                                      3
 qa/journeys/cockpit/keyboard-dismiss-destructive-dialog-restores-focus.md                                              4
 qa/journeys/cockpit/keyboard-find-existing-inbox-note.md                                                               4

@@ -7,7 +7,7 @@ CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Managed Cloud with a signed Engine and isolated synthetic fixtures.  
 **When:** Read an HTTP-created skill from the CLI and compare its localized content and stable ID.  
 **Read back through:** CLI + HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-cross-cli-skill-readback-b`
 
 **Then (acceptance criteria):**
 

@@ -1,3 +1,4 @@
+import { observeBrowserStartup } from '../../lib/browser-readiness.mjs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -8,6 +9,7 @@ assert.equal(new URL(base).hostname, '127.0.0.1');
 const now = () => new Date().toISOString();
 const report = { started: now(), http: [], attempts: [], surface: 'Cockpit Chromium plus independent HTTP reads' };
 let browser, cookie, csrf, prefix;
+let selectedCases;
 const branding = '/v1/tenant/branding';
 async function api(path, method = 'GET', body, options = {}) {
   const response = await fetch(base + path, {
@@ -39,6 +41,7 @@ async function ready(page) {
   await nav.waitFor();
 }
 async function goal(id, contract, expected, check) {
+  if (selectedCases && !selectedCases.has(id)) return;
   const row = {id, contract, expected, status: 'inconclusive'};
   report.attempts.push(row);
   try { await check(row); row.status = 'passed'; }
@@ -58,8 +61,10 @@ try {
   const [name,...value]=cookie.split('=');
   await c.addCookies([{name,value:value.join('='),url:base}]);
   const page=await c.newPage();
+  const startup = observeBrowserStartup(page,new URL(base).origin);
+  report.initialDocument = {};
   await page.goto(base+prefix+'/');
-  await ready(page);
+  await startup(ready,report.initialDocument);
   page.setDefaultTimeout(10000);
   const actor=await ok(prefix+'/api/v1/identity/whoami','GET',undefined,session);
   const keyFor=async id=>(await ok(prefix+'/api/v1/identity/api-keys','POST',
@@ -105,28 +110,37 @@ try {
   ]},owner,200)).knowledge_source;
   const mainDoc='apps/cockpit/src/features/knowledge/ui/sources-list.tsx';
   const shellDoc='apps/cockpit/src/features/knowledge/shell.tsx';
-  const rows=()=>id('kn-row');
-  const rowOf=name=>page.getByRole('row',{name,exact:true});
-  const names=()=>rows().evaluateAll(xs=>xs.map(x=>x.getAttribute('aria-label')));
+  const collection=page.locator('[data-slot="collection"]');
+  const titles=scope=>scope.locator('li button span[title]');
+  const names=scope=>titles(scope ?? collection).allInnerTexts();
+  const rowOf=name=>collection.getByRole('button',{name,exact:true});
+  const search=collection.getByRole('searchbox');
   const index=async()=>{await page.goto(shell('/knowledge'));await rowOf(raw.name).waitFor();};
-  const attr=control=>control.locator('..').getAttribute('aria-sort');
-  const {goals,doc_proof}=JSON.parse(readFileSync(out+'/reservation.json','utf8'));
+  const checkLocation=(row)=>{
+    const actual=new URL(page.url()).pathname;
+    const expected=prefix+'/knowledge';
+    row.location={actual,expected};
+    assert.equal(actual,expected,'The source collection URL must retain the current installation');
+  };
+  const { goals, doc_proof, selectedCases: requested } = JSON.parse(readFileSync(out + '/reservation.json', 'utf8'));
+  if (requested !== undefined) {
+    assert.ok(Array.isArray(requested) && requested.length > 0);
+    selectedCases = new Set(requested);
+    for (const id of selectedCases) assert.ok(Object.hasOwn(goals, id), 'Unreserved case: ' + id);
+  }
   const check=(tail,fn)=>{const i='cockpit-source-view-'+tail;return goal(i,doc_proof[i],goals[i],fn);};
   const readNames=async()=>(await inventory()).map(x=>x.name).sort();
-  const groups=()=>page.locator('tbody th').allTextContents();
-  const group=async value=>{
-    await id('filter-bar-open').click();await id('kn-group').click();await id('kn-group-option-'+value).click();
-    await id('filter-bar-apply').click();
-  };
+  const sections=collection.locator('section[aria-label]');
+  const groups=()=>sections.evaluateAll(items=>items.map(item=>item.getAttribute('aria-label')));
+  const group=value=>collection.locator('[data-segment="'+value+'"]').click();
   await check('kind-groups-retain-exact-source-membership',async row=>{
     await index();await group('kind');
     await page.waitForURL(u=>u.searchParams.get('group')==='kind');
     const expected=await readNames();
-    const grouped=await page.locator('tbody tr').evaluateAll(trs=>{
-      const out={}; let group='';
-      for(const tr of trs){const title=tr.querySelector('th'); if(title){group=title.textContent.split(' · ')[0].trim();out[group]=[];}else out[group]?.push(tr.getAttribute('aria-label'));}
-      return out;
-    });
+    const grouped={};
+    for (const section of await sections.all()) {
+      grouped[await section.getAttribute('aria-label')]=await names(section);
+    }
     row.actual={groups:await groups(),grouped,shown:(await names()).sort(),expected};
     await shot('group-by-source-kind');
     assert.equal(row.actual.groups.length,2);
@@ -134,24 +148,44 @@ try {
     assert.deepEqual(grouped.Text.sort(),expected.filter(name=>name!==bundle.name));
     assert.deepEqual(row.actual.shown,expected);
   });
-  await check('column-toggle-keeps-source-membership',async row=>{
+  await check('status-labels-preserve-inventory', async row => {
+    const expected = await readNames();
+    const statusOf = async source => (await inventory()).find(item => item.id === source.id)?.status;
+    const labelOf = (source, label) => collection.getByRole('listitem')
+      .filter({ has: page.getByRole('button', { name: source.name, exact: true }) })
+      .getByText(label, { exact: true });
+    assert.equal(await statusOf(bundle), 'active');
+    assert.equal(await statusOf(raw), 'active');
+    try {
+      await ok(route + '/' + bundle.id, 'PATCH', { status: 'inactive' }, owner);
+      await index();
+      row.actual = {
+        stored: await statusOf(bundle),
+        offVisible: await labelOf(bundle, 'Off').isVisible(),
+        controlActive: await labelOf(raw, 'Active').isVisible(),
+        shown: (await names()).sort(),
+      };
+      assert.deepEqual(row.actual, { stored: 'inactive', offVisible: true, controlActive: true, shown: expected });
+      await shot('source-off-and-active-status');
+    } finally {
+      await ok(route + '/' + bundle.id, 'PATCH', { status: 'active' }, owner);
+    }
     await index();
-    const expected=await readNames(), status=id('kn-sort-status');
-    await status.waitFor();
-    await id('kn-columns').click();await id('kn-column-status').click();
-    await status.waitFor({state:'hidden'});
-    row.actual={hidden:await status.count(),shown:(await names()).sort(),expected};
-    await shot('status-column-hidden');
-    await id('kn-columns').click();await id('kn-column-status').click();await status.waitFor();
-    row.actual.restored=await status.count();
-    assert.deepEqual(row.actual,{hidden:0,shown:expected,expected,restored:1});
+    row.actual.restored = {
+      stored: await statusOf(bundle),
+      activeVisible: await labelOf(bundle, 'Active').isVisible(), controlActive: await labelOf(raw, 'Active').isVisible(),
+      shown: (await names()).sort(),
+    };
+    assert.deepEqual(row.actual.restored, { stored: 'active', activeVisible: true, controlActive: true, shown: expected });
   });
   await check('category-and-query-intersection',async row=>{
     await ok(route+'/'+raw.id,'PATCH',{category:'local-catalog'},owner);
     await ok(route+'/'+due.id,'PATCH',{category:'local-catalog'},owner);
     await index();
-    await id('kn-category-local-catalog').click();
-    await id('kn-search').fill('fixture');
+    await collection.getByRole('button',{name:/^Local Catalog\b/}).click();
+    await search.fill('fixture');
+    await page.waitForURL(u=>u.searchParams.get('q')==='fixture');
+    checkLocation(row);
     const http=await inventory();
     const expected=http.filter(x=>x.category==='local-catalog'&&x.name.toLowerCase().includes('fixture')).map(x=>x.name).sort();
     row.actual={shown:(await names()).sort(),expected,categoryOnly:http.filter(x=>x.category==='local-catalog').length,
@@ -162,17 +196,48 @@ try {
   });
   await check('query-link-opens-filtered-inventory-after-reload',async row=>{
     await index();
-    await id('kn-search').fill('Raw source');
+    await search.fill('Raw source');
     await page.waitForURL(u=>u.searchParams.get('q')==='Raw source');
+    checkLocation(row);
+    const copiedUrl = page.url();
     await page.reload();await rowOf(raw.name).waitFor();
-    row.actual={query:await id('kn-search').inputValue(),shown:await names(),independent:(await detail(raw.id)).name};
+    row.actual={query:await search.inputValue(),shown:await names(),independent:(await detail(raw.id)).name};
     await shot('source-query-after-reload');
     assert.deepEqual(row.actual,{query:'Raw source',shown:[raw.name],independent:raw.name});
+    const fresh = await browser.newContext({ locale: 'en-US' });
+    try {
+      await fresh.addCookies(await c.cookies(base));
+      const identity = await fresh.request.get(shell('/api/v1/identity/whoami'));
+      assert.equal(identity.status(), 200);
+      assert.equal((await identity.json()).id, actor.id);
+      const reopened = await fresh.newPage();
+      const startup = observeBrowserStartup(reopened, new URL(base).origin);
+      const list = reopened.locator('[data-slot="collection"]');
+      const observation = {};
+      row.actual.fresh = observation;
+      const response = await reopened.goto(copiedUrl);
+      observation.documentStatus = response?.status();
+      observation.sameUrl = reopened.url() === copiedUrl;
+      await startup(() => list.getByRole('button', { name: raw.name, exact: true }).waitFor(), observation);
+      observation.query = await list.getByRole('searchbox').inputValue();
+      observation.shown = await names(list);
+      assert.equal(observation.documentStatus, 200);
+      assert.equal(observation.sameUrl, true);
+      assert.equal(reopened.url(), copiedUrl);
+      assert.equal(observation.query, 'Raw source');
+      assert.deepEqual(observation.shown, [raw.name]);
+      if (observation.startup?.recoveredAfterReload) {
+        throw new Error('The copied query became visible only after a reload in the fresh context');
+      }
+    } finally {
+      await fresh.close();
+    }
   });
   await check('group-link-retains-mode-after-reload',async row=>{
     await index();await group('category');
     await page.waitForURL(u=>u.searchParams.get('group')==='category');
     const before=await groups(), expected=await readNames();
+    checkLocation(row);
     await page.reload();await rowOf(raw.name).waitFor();
     row.actual={mode:new URL(page.url()).searchParams.get('group'),before,after:await groups(),shown:(await names()).sort()};
     await shot('source-group-after-reload');
@@ -182,8 +247,9 @@ try {
     await index();await group('kind');
     await page.waitForURL(u=>u.searchParams.get('group')==='kind');
     const before=await groups(), expected=await readNames();
-    await id('kn-reset').click();
-    await page.waitForURL(u=>!u.searchParams.has('group')||u.searchParams.get('group')==='all');
+    await group('none');
+    await page.waitForURL(u=>!u.searchParams.has('group')||u.searchParams.get('group')==='none');
+    checkLocation(row);
     row.actual={before,after:await groups(),shown:(await names()).sort()};
     await shot('source-group-reset');
     assert.equal(before.length,2);assert.deepEqual(row.actual,{before,after:[],shown:expected});
@@ -192,6 +258,6 @@ try {
 finally {
   if(browser) await browser.close();
   report.finished=now();
-  report.verdict_before_log_check=report.attempts.some(x=>x.status==='failed')?'failed':report.attempts.length===6&&report.attempts.every(x=>x.status==='passed')?'passed':'inconclusive';
+  report.verdict_before_log_check=report.attempts.some(x=>x.status==='failed')?'failed':report.attempts.length===(selectedCases?.size ?? 6)&&report.attempts.every(x=>x.status==='passed')?'passed':'inconclusive';
   writeFileSync(out+'/attempt.json',JSON.stringify(report,null,2)+'\n');
 }

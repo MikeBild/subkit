@@ -112,6 +112,7 @@ async function runOne(
     workDir: request.workDir,
     subject: request.subject,
     subjectEnv: request.subjectEnv,
+    journeys: request.catalog.journeys.filter((journey) => journey.suite === name),
     ports: [base, base + 1, base + 2],
     browser: request.browser,
     playwrightModule: request.playwrightModule,

@@ -4,10 +4,10 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 
 **Goal:** Collect into a category at the documented length limit  
 **Who:** Intake user  
-**Given:** Synthetic items, two independent identities and isolated Managed Cloud Engine.  
+**Given:** Two independent identities in one isolated local workspace.  
 **When:** Submit otherwise valid synthetic clips with 40 and 41 character category names.  
 **Read back through:** HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-clipper-http-edit-boundaries`
 
 **Then (acceptance criteria):**
 

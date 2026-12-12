@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-682 journeys, 291 automated. Generated from `qa/journeys/catalog.json`.
+679 journeys, 308 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -10,7 +10,6 @@
 | [airtable-inventory-select-destination-and-create](airtable-inventory-select-destination-and-create.md) | Bestandsartikel in der richtigen Airtable-Tabelle anlegen | automated |
 | [airtable-inventory-update-quantity-preserve-fields](airtable-inventory-update-quantity-preserve-fields.md) | Bestandsmenge ändern und übrige Artikelwerte erhalten | automated |
 | [airtable-inventory-use-unchanged-published-recipes](airtable-inventory-use-unchanged-published-recipes.md) | Veröffentlichte Airtable-Rezepte unverändert mit aktivem Connector verwenden | automated |
-| [analyst-resume-side-panel-investigation-in-same-browser](analyst-resume-side-panel-investigation-in-same-browser.md) | Eine Workflow-Untersuchung mit derselben Seitenleiste fortsetzen | spec only |
 | [anonymous-feedback-retry-after-lost-acceptance](anonymous-feedback-retry-after-lost-acceptance.md) | Anonyme Meldung nach verlorener Annahme genau einmal behalten | spec only |
 | [api-caller-sees-product-health-turn-false-when-authority-is-consumed](api-caller-sees-product-health-turn-false-when-authority-is-consumed.md) | Observe product health when a live authority runs out | spec only |
 | [app-operator-inspects-separate-deployments](app-operator-inspects-separate-deployments.md) | Zwei App-Deployments vor einer Änderung eindeutig zuordnen | spec only |
@@ -30,7 +29,7 @@
 | [branding-reset-restores-defaults-and-can-reapply](branding-reset-restores-defaults-and-can-reapply.md) | Branding zurücksetzen und erneut anwenden | automated |
 | [branding-single-logo-remains-visible-across-themes](branding-single-logo-remains-visible-across-themes.md) | Ein einzelnes Workspace-Logo mit den dokumentierten CLI-Befehlen für beide Themes abrufen | spec only |
 | [branding-stale-editor-protects-newer-revision](branding-stale-editor-protects-newer-revision.md) | Neuere Branding-Änderung bei veraltetem Editor schützen | automated |
-| [branding-wordmark-name-visible](branding-wordmark-name-visible.md) | Gespeicherten Branding-Namen im Cockpit anzeigen | automated |
+| [branding-wordmark-name-visible](branding-wordmark-name-visible.md) | See the workspace name as the wordmark in light and dark mode | automated |
 | [browserless-coordinator-suppresses-digest-for-missing-feed-and-recovers](browserless-coordinator-suppresses-digest-for-missing-feed-and-recovers.md) | Suppress delivery when the selected feed is missing and send exactly one digest after the feed is restored. | spec only |
 | [browserless-shift-coordinator-receives-one-digest-after-delayed-render](browserless-shift-coordinator-receives-one-digest-after-delayed-render.md) | Read two matching delayed shift rows with normalized times and deliver one digest to the intended receiver. | spec only |
 | [chat-branch-from-earlier-turn-preserves-original-and-file](chat-branch-from-earlier-turn-preserves-original-and-file.md) | Früheres Gespräch mit Anhang abzweigen und Original erhalten | automated |
@@ -60,6 +59,7 @@
 | [cli-start-saved-slug-beyond-first-workflow-page](cli-start-saved-slug-beyond-first-workflow-page.md) | Start an approved workflow by slug beyond the first catalog page | spec only |
 | [cli-submit-local-workbook-for-native-extraction](cli-submit-local-workbook-for-native-extraction.md) | Lokale Excel-Datei mit japanischem Namen über die CLI einreichen | automated |
 | [cockpit-account-install-offers-platform-guidance](cockpit-account-install-offers-platform-guidance.md) | apps/engine/src/http/reference/cockpit-app.en.md:33-46. In a browser profile without an installation, Install SubKit opens installation guidance. | automated |
+| [cockpit-account-docs-link-reflects-current-page](cockpit-account-docs-link-reflects-current-page.md) | Open Help and identify the current guide section | automated |
 | [cockpit-account-release-notes-return-to-current-page](cockpit-account-release-notes-return-to-current-page.md) | apps/engine/src/http/reference/execution-identity-and-permission.en.md:52. Changes opens the release notes from the lower-left account menu. | automated |
 | [cockpit-activate-and-reopen-setting](cockpit-activate-and-reopen-setting.md) | Save an assistant setting and verify that it persists after reload | spec only |
 | [cockpit-appearance-updates-browser-theme-color](cockpit-appearance-updates-browser-theme-color.md) | apps/cockpit/src/lib/theme.ts:5-8,28-36. The theme applies matching browser theme-color metadata. | automated |
@@ -77,6 +77,7 @@
 | [cockpit-branding-preserves-logo-at-byte-size-limit](cockpit-branding-preserves-logo-at-byte-size-limit.md) | Preserve the logo at the 2 MiB file-size boundary | automated |
 | [cockpit-branding-preview-shows-three-distinct-device-frames](cockpit-branding-preview-shows-three-distinct-device-frames.md) | apps/engine/src/http/reference/cockpit-branding.en.md:16-20 | spec only |
 | [cockpit-branding-refuses-animated-webp-and-keeps-still-logo](cockpit-branding-refuses-animated-webp-and-keeps-still-logo.md) | Reject an animated WebP and keep the published still logo | automated |
+| [cockpit-branding-clear-optional-subtitle-without-reset](cockpit-branding-clear-optional-subtitle-without-reset.md) | Clear the optional branding subtitle | automated |
 | [cockpit-branding-subtitle-field-stops-at-160](cockpit-branding-subtitle-field-stops-at-160.md) | apps/cockpit/src/features/settings/ui/branding-form.tsx:52-68 | spec only |
 | [cockpit-browser-language-survives-reload](cockpit-browser-language-survives-reload.md) | apps/engine/src/api/workspace-schemas.ts:23-27 | automated |
 | [cockpit-catalog-disable-and-reenable-original](cockpit-catalog-disable-and-reenable-original.md) | Workflow aus dem aktiven Katalog nehmen und zurückholen | automated |
@@ -93,14 +94,14 @@
 | [cockpit-docs-first-workflow-link-reopens-article](cockpit-docs-first-workflow-link-reopens-article.md) | apps/engine/src/http/reference/intro.en.md:29-32. Readers can open Your first workflow from the documentation and revisit the same guide. | automated |
 | [cockpit-docs-reset-recovers-empty-search](cockpit-docs-reset-recovers-empty-search.md) | apps/engine/src/http/reference/intro.en.md:29-32 and apps/cockpit/src/pages/docs.tsx:310-335. A documentation search with no matching guides can be reset to restore navigation. | automated |
 | [cockpit-explicit-light-ignores-browser-dark-preference](cockpit-explicit-light-ignores-browser-dark-preference.md) | apps/cockpit/src/lib/theme-store.ts:21-25,31-51. Explicit light appearance overrides a dark browser preference. | automated |
-| [cockpit-feedback-browser-composer-omits-desktop-screenshot](cockpit-feedback-browser-composer-omits-desktop-screenshot.md) | apps/engine/src/http/reference/send-feedback.en.md:59-65 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:243,330-349. The browser composer exposes file attachments without offering native Desktop screenshot capture. | spec only |
-| [cockpit-feedback-diagnostics-preview-does-not-toggle-consent](cockpit-feedback-diagnostics-preview-does-not-toggle-consent.md) | apps/engine/src/http/reference/send-feedback.en.md:25-26,35-44 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:359-383. Viewing diagnostics while opt-out is selected does not opt the user back in. | spec only |
+| [cockpit-feedback-browser-composer-omits-desktop-screenshot](cockpit-feedback-browser-composer-omits-desktop-screenshot.md) | apps/engine/src/http/reference/send-feedback.en.md:59-65 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:243,330-349. The browser composer exposes file attachments without offering native Desktop screenshot capture. | automated |
+| [cockpit-feedback-diagnostics-preview-does-not-toggle-consent](cockpit-feedback-diagnostics-preview-does-not-toggle-consent.md) | apps/engine/src/http/reference/send-feedback.en.md:25-26,35-44 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:359-383. Viewing diagnostics while opt-out is selected does not opt the user back in. | automated |
 | [cockpit-feedback-form-follows-explicit-language](cockpit-feedback-form-follows-explicit-language.md) | apps/engine/src/http/routes/feedback.ts:132-134 and oauth/ui.ts:102-111,143-145. The feedback form renders with the explicit locale cookie. | automated |
 | [cockpit-feedback-form-follows-explicit-theme](cockpit-feedback-form-follows-explicit-theme.md) | apps/engine/src/http/routes/feedback.ts:132-134 and oauth/ui.ts:102-111,143-145. The feedback form renders with the explicit theme cookie. | automated |
-| [cockpit-feedback-fourth-file-does-not-replace-first-three](cockpit-feedback-fourth-file-does-not-replace-first-three.md) | apps/engine/src/http/reference/send-feedback.en.md:23-26 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:184-202. The three-file client limit leaves the first three files intact and reports the rejected fourth. | spec only |
-| [cockpit-feedback-kind-selection-keeps-draft-text](cockpit-feedback-kind-selection-keeps-draft-text.md) | apps/engine/src/http/reference/send-feedback.en.md:20-27 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:257-286. Switching feedback type retains the typed message and changes the prompt. | spec only |
-| [cockpit-feedback-removes-only-selected-attachment](cockpit-feedback-removes-only-selected-attachment.md) | apps/engine/src/http/reference/send-feedback.en.md:24-27 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:309-329. Removing one file keeps the other selected file and the message. | spec only |
-| [cockpit-feedback-whitespace-does-not-enable-send](cockpit-feedback-whitespace-does-not-enable-send.md) | apps/engine/src/http/reference/send-feedback.en.md:22-27 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:429-439. Blank feedback cannot be sent, but a substantive message enables Send. | spec only |
+| [cockpit-feedback-fourth-file-does-not-replace-first-three](cockpit-feedback-fourth-file-does-not-replace-first-three.md) | apps/engine/src/http/reference/send-feedback.en.md:23-26 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:184-202. The three-file client limit leaves the first three files intact and reports the rejected fourth. | automated |
+| [cockpit-feedback-kind-selection-keeps-draft-text](cockpit-feedback-kind-selection-keeps-draft-text.md) | apps/engine/src/http/reference/send-feedback.en.md:20-27 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:257-286. Switching feedback type retains the typed message and changes the prompt. | automated |
+| [cockpit-feedback-removes-only-selected-attachment](cockpit-feedback-removes-only-selected-attachment.md) | apps/engine/src/http/reference/send-feedback.en.md:24-27 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:309-329. Removing one file keeps the other selected file and the message. | automated |
+| [cockpit-feedback-whitespace-does-not-enable-send](cockpit-feedback-whitespace-does-not-enable-send.md) | apps/engine/src/http/reference/send-feedback.en.md:22-27 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:429-439. Blank feedback cannot be sent, but a substantive message enables Send. | automated |
 | [cockpit-file-cancel-replacement-keeps-content-and-history](cockpit-file-cancel-replacement-keeps-content-and-history.md) | Canceling a selected replacement leaves the current file bytes and revision list untouched. | spec only |
 | [cockpit-file-csv-preview-summarizes-truncated-rows](cockpit-file-csv-preview-summarizes-truncated-rows.md) | A CSV preview uses its header, shows the first 20 data rows and reports the full 25-row count. | spec only |
 | [cockpit-file-current-revision-sheet-does-not-offer-restore](cockpit-file-current-revision-sheet-does-not-offer-restore.md) | The current revision is labeled current and offers no restore action, unlike the older revision. | spec only |
@@ -118,24 +119,24 @@
 | [cockpit-guide-browser-back-restores-index-filter](cockpit-guide-browser-back-restores-index-filter.md) | Browser Back after visiting a documentation result restores the prior search and its result set. | automated |
 | [cockpit-guide-code-copy-preserves-displayed-snippet](cockpit-guide-code-copy-preserves-displayed-snippet.md) | apps/engine/src/http/reference/run-the-engine.en.md:25-31 and apps/cockpit/src/pages/docs.tsx:507-514. Copy preserves the displayed setup command exactly. | automated |
 | [cockpit-guide-config-example-links-to-release-artifact](cockpit-guide-config-example-links-to-release-artifact.md) | The configuration-defaults example points to the published configuration artifact rather than the Compose file. | spec only |
-| [cockpit-guide-engine-reference-opens-live-reference-separately](cockpit-guide-engine-reference-opens-live-reference-separately.md) | Open the live engine reference from the guide footer in its own tab while retaining the guide. | spec only |
+| [cockpit-guide-engine-reference-opens-live-reference-separately](cockpit-guide-engine-reference-opens-live-reference-separately.md) | Open the live engine reference from the guide footer in its own tab while retaining the guide. | automated |
 | [cockpit-guide-external-destination-announced-in-accessible-name](cockpit-guide-external-destination-announced-in-accessible-name.md) | Identify a guide link that opens a separate tab from its accessible name before following it. | automated |
 | [cockpit-guide-external-link-preserves-reading-tab](cockpit-guide-external-link-preserves-reading-tab.md) | A Compose download link opens separately from the reading tab. | spec only |
 | [cockpit-guide-feature-anchor-opens-from-inline-link](cockpit-guide-feature-anchor-opens-from-inline-link.md) | The inline feature index link opens its referenced section. | spec only |
 | [cockpit-guide-feature-matrix-exposes-table-headers](cockpit-guide-feature-matrix-exposes-table-headers.md) | The workflow approval field table associates the field and description with column headings. | spec only |
 | [cockpit-guide-filter-collapses-single-hosting-option-to-chapter](cockpit-guide-filter-collapses-single-hosting-option-to-chapter.md) | Find one hosting branch in a filtered index without offering the nonmatching branch. | automated |
-| [cockpit-guide-find-chapter-using-a-section-heading](cockpit-guide-find-chapter-using-a-section-heading.md) | Find a guide from a term that only occurs in one of its section headings and open the selected chapter. | spec only |
+| [cockpit-guide-find-chapter-using-a-section-heading](cockpit-guide-find-chapter-using-a-section-heading.md) | Find a guide from a term that only occurs in one of its section headings and open the selected chapter. | automated |
 | [cockpit-guide-first-chapter-has-no-previous-page](cockpit-guide-first-chapter-has-no-previous-page.md) | The first chapter offers onward navigation but no previous chapter. | spec only |
 | [cockpit-guide-german-previous-card-opens-localized-chapter](cockpit-guide-german-previous-card-opens-localized-chapter.md) | The German previous-chapter card names the preceding guide in German and opens that localized article. | automated |
 | [cockpit-guide-german-query-finds-heading-without-umlaut](cockpit-guide-german-query-finds-heading-without-umlaut.md) | Find the German first-workflow guide by typing an unaccented form of its accented heading. | automated |
-| [cockpit-guide-header-link-returns-to-documentation-index](cockpit-guide-header-link-returns-to-documentation-index.md) | Use a chapter’s own back link to return to the documentation index and open another chapter. | spec only |
-| [cockpit-guide-highlight-only-the-current-section-in-toc](cockpit-guide-highlight-only-the-current-section-in-toc.md) | Switch headings inside a guide and see the current indicator move to the selected heading. | spec only |
+| [cockpit-guide-header-link-returns-to-documentation-index](cockpit-guide-header-link-returns-to-documentation-index.md) | Use a chapter’s own back link to return to the documentation index and open another chapter. | automated |
+| [cockpit-guide-highlight-only-the-current-section-in-toc](cockpit-guide-highlight-only-the-current-section-in-toc.md) | Switch headings inside a guide and see the current indicator move to the selected heading. | automated |
 | [cockpit-guide-hosting-cross-section-pager-label](cockpit-guide-hosting-cross-section-pager-label.md) | A pager link crossing into another section names that destination section. | spec only |
 | [cockpit-guide-image-renders-in-narrow-layout](cockpit-guide-image-renders-in-narrow-layout.md) | The overview illustration scales to the article width. | spec only |
 | [cockpit-guide-index-hosting-choice-presents-two-distinct-branches](cockpit-guide-index-hosting-choice-presents-two-distinct-branches.md) | See both hosting choices grouped as one decision and verify they open distinct guides. | automated |
 | [cockpit-guide-keyboard-activates-pager](cockpit-guide-keyboard-activates-pager.md) | The next chapter link can be activated with the keyboard while focused. | spec only |
 | [cockpit-guide-localized-screenshot-uses-german-asset](cockpit-guide-localized-screenshot-uses-german-asset.md) | The German introduction shows the German illustration and German alt description, not the English asset. | automated |
-| [cockpit-guide-missing-chapter-recovers-through-overview](cockpit-guide-missing-chapter-recovers-through-overview.md) | Open an unknown chapter and use Cockpit’s recovery action to return to Overview and reopen a valid guide. | spec only |
+| [cockpit-guide-missing-chapter-recovers-through-overview](cockpit-guide-missing-chapter-recovers-through-overview.md) | Open an unknown chapter and use Cockpit’s recovery action to return home and reopen a valid guide. | automated |
 | [cockpit-guide-multiword-search-intersects-heading-and-title](cockpit-guide-multiword-search-intersects-heading-and-title.md) | Combine a title term and a heading term in one search without returning chapters matching only one term. | automated |
 | [cockpit-guide-narrow-layout-expands-section-navigation](cockpit-guide-narrow-layout-expands-section-navigation.md) | On a narrow screen the inline table of contents expands and collapses, restoring usable section links. | automated |
 | [cockpit-guide-narrow-toc-can-collapse-without-losing-article](cockpit-guide-narrow-toc-can-collapse-without-losing-article.md) | A narrow reader can close the section list while keeping the current article visible. | spec only |
@@ -145,7 +146,7 @@
 | [cockpit-guide-pager-declares-chapter-relationship](cockpit-guide-pager-declares-chapter-relationship.md) | Previous and next chapter links declare distinct relationships for assistive clients. | spec only |
 | [cockpit-guide-pager-returns-to-previous-chapter](cockpit-guide-pager-returns-to-previous-chapter.md) | The Previous card returns the reader to the stated chapter. | spec only |
 | [cockpit-guide-release-stamp-matches-engine-version](cockpit-guide-release-stamp-matches-engine-version.md) | apps/engine/src/http/reference/desktop-sign-in.en.md:48-50 and apps/cockpit/src/pages/docs.tsx:105-116. The documentation footer identifies the current engine release. | automated |
-| [cockpit-guide-reopen-filtered-index-from-shared-address](cockpit-guide-reopen-filtered-index-from-shared-address.md) | Reopen a copied search URL in a fresh browser context and restore the same search field and matching rows. | spec only |
+| [cockpit-guide-reopen-filtered-index-from-shared-address](cockpit-guide-reopen-filtered-index-from-shared-address.md) | Reopen a copied search URL in a fresh browser context and restore the same search field and matching rows. | automated |
 | [cockpit-guide-screenshot-opens-full-size](cockpit-guide-screenshot-opens-full-size.md) | A guide screenshot opens its original image in a separate tab. | spec only |
 | [cockpit-guide-search-hides-unmatched-section-groups](cockpit-guide-search-hides-unmatched-section-groups.md) | The filtered documentation index hides empty section groups while keeping the matching section. | automated |
 | [cockpit-guide-self-hosted-choice-opens-engine-setup](cockpit-guide-self-hosted-choice-opens-engine-setup.md) | apps/engine/src/http/reference/intro.en.md:24-29. Run the engine leads from the introduction to the self-hosted guide. | automated |
@@ -158,14 +159,14 @@
 | [cockpit-help-feature-index-opens-localized-branding-guide](cockpit-help-feature-index-opens-localized-branding-guide.md) | Lokales Branding-Kapitel aus dem Funktionsverzeichnis öffnen | automated |
 | [cockpit-help-find-exact-budget-setting](cockpit-help-find-exact-budget-setting.md) | Budgetsteuerung über die Hilfe finden | automated |
 | [cockpit-inbox-clearing-bulk-selection-keeps-items](cockpit-inbox-clearing-bulk-selection-keeps-items.md) | Clear multiple selected items without changing their persisted state | automated |
-| [cockpit-inbox-filter-sheet-dismissal-does-not-apply](cockpit-inbox-filter-sheet-dismissal-does-not-apply.md) | Dismiss an unapplied inbox filter and retain the visible list | automated |
-| [cockpit-inbox-filters-intersect-origin-and-review-state](cockpit-inbox-filters-intersect-origin-and-review-state.md) | Filter the Inbox by both capture origin and collected state | automated |
-| [cockpit-inbox-group-by-origin-keeps-note-and-capture-separate](cockpit-inbox-group-by-origin-keeps-note-and-capture-separate.md) | Keep notes and browser captures in their own groups | automated |
+| [cockpit-inbox-reset-kind-filter-restores-entries](cockpit-inbox-reset-kind-filter-restores-entries.md) | Choosing All after Support restores the complete Inbox membership without editing an item. | automated |
+| [cockpit-inbox-kind-filter-intersects-search](cockpit-inbox-kind-filter-intersects-search.md) | Collected and a search together exclude the matching Support item and nonmatching collected items. | automated |
+| [cockpit-inbox-kind-groups-preserve-membership](cockpit-inbox-kind-groups-preserve-membership.md) | Grouping by Kind separates Support and Collected entries. Removing grouping preserves all entries. | automated |
 | [cockpit-inbox-original-page-link-retains-source-address](cockpit-inbox-original-page-link-retains-source-address.md) | Inspect the saved original page link for one distinct capture | automated |
 | [cockpit-inbox-search-matches-localized-body](cockpit-inbox-search-matches-localized-body.md) | Find a localized phrase in an entry body rather than a title | automated |
 | [cockpit-language-override-is-isolated-between-browser-contexts](cockpit-language-override-is-isolated-between-browser-contexts.md) | apps/cockpit/src/lib/locale-store.ts:21-41,64-69. An explicit browser language does not change another browser profile. | automated |
 | [cockpit-limit-localized-run-result-utf8](cockpit-limit-localized-run-result-utf8.md) | Lokalisiertes Markdown-Laufergebnis auf 64 KiB begrenzen | automated |
-| [cockpit-member-submit-feedback-and-reopen-with-consent](cockpit-member-submit-feedback-and-reopen-with-consent.md) | Feedback an die Workspace-Inbox übergeben und Diagnostik steuern | spec only |
+| [cockpit-member-submit-feedback-and-reopen-with-consent](cockpit-member-submit-feedback-and-reopen-with-consent.md) | Feedback an die Workspace-Inbox übergeben und Diagnostik steuern | automated |
 | [cockpit-notification-channel-search-finds-platform](cockpit-notification-channel-search-finds-platform.md) | Find channels by platform while excluding a different platform. | automated |
 | [cockpit-notification-rule-cancel-keeps-server-state](cockpit-notification-rule-cancel-keeps-server-state.md) | Cancel editing a rule and reopen its original settings. | automated |
 | [cockpit-notification-rule-create-links-selected-external-channel](cockpit-notification-rule-create-links-selected-external-channel.md) | Select a specific external channel in the create dialog and verify persisted routing. | automated |
@@ -194,9 +195,6 @@
 | [cockpit-settings-narrow-picker-opens-workspace-without-sidebar](cockpit-settings-narrow-picker-opens-workspace-without-sidebar.md) | Switch settings area from the narrow-screen picker and reopen the correct workspace panel. | automated |
 | [cockpit-settings-wide-navigation-marks-only-current-area](cockpit-settings-wide-navigation-marks-only-current-area.md) | Navigate between profile and workspace and expose exactly one current section in the wide settings sidebar. | automated |
 | [cockpit-settings-workspace-link-reopens-in-independent-context](cockpit-settings-workspace-link-reopens-in-independent-context.md) | Reopen a saved Workspace settings link in a separate browser context and see the same saved workspace name. | automated |
-| [cockpit-side-chat-persist-current-connector-context](cockpit-side-chat-persist-current-connector-context.md) | Im Seitenchat zum richtigen gleichnamigen Objekt fragen | automated |
-| [cockpit-side-details-identify-current-same-title-connector](cockpit-side-details-identify-current-same-title-connector.md) | Gleichnamigen Connector über Details eindeutig identifizieren | automated |
-| [cockpit-side-history-open-exact-audit-and-return-to-object](cockpit-side-history-open-exact-audit-and-return-to-object.md) | Objektverlauf zur passenden Audit-Zeile öffnen und zum selben Objekt zurückkehren | automated |
 | [cockpit-skills-category-inventory-filter-b](cockpit-skills-category-inventory-filter-b.md) | Isolate skills by category | automated |
 | [cockpit-skills-inventory-column-toggle-b](cockpit-skills-inventory-column-toggle-b.md) | Hide and restore the scope table column | automated |
 | [cockpit-skills-inventory-name-sort-b](cockpit-skills-inventory-name-sort-b.md) | Reverse the skill listing by name | automated |
@@ -208,7 +206,7 @@
 | [cockpit-source-cancel-text-edit-keeps-original](cockpit-source-cancel-text-edit-keeps-original.md) | Cancelling a modified body clears the draft without changing the independent stored source. | spec only |
 | [cockpit-source-clear-review-removes-stored-date](cockpit-source-clear-review-removes-stored-date.md) | Clearing an existing date and saving removes the review date on independent readback. | spec only |
 | [cockpit-source-create-inline-preserves-localized-heading-and-text](cockpit-source-create-inline-preserves-localized-heading-and-text.md) | Create a localized text source through the browser and reopen the persisted content. | automated |
-| [cockpit-source-due-review-links-overview-to-exact-source](cockpit-source-due-review-links-overview-to-exact-source.md) | Plan a review and follow the due reminder from Overview to that source. | automated |
+| [cockpit-source-due-review-links-overview-to-exact-source](cockpit-source-due-review-links-overview-to-exact-source.md) | Plan a review and follow the due reminder from the Inbox to that source. | automated |
 | [cockpit-source-edit-text-keeps-identity](cockpit-source-edit-text-keeps-identity.md) | Saving a new text revision preserves the source identity and independently reopens the updated document. | spec only |
 | [cockpit-source-facts-expose-stable-reference](cockpit-source-facts-expose-stable-reference.md) | The source facts include a reusable source reference derived from the stored slug and the same record ID. | spec only |
 | [cockpit-source-list-category-filter-excludes-other-block](cockpit-source-list-category-filter-excludes-other-block.md) | The category chip filters out sources from the other block while leaving the selected records in their stored category. | spec only |
@@ -227,12 +225,12 @@
 | [cockpit-source-unchanged-review-date-disables-save](cockpit-source-unchanged-review-date-disables-save.md) | An unchanged review date cannot be resubmitted, and changing it enables the save action. | spec only |
 | [cockpit-source-usage-identifies-unlinked-source](cockpit-source-usage-identifies-unlinked-source.md) | A fresh global source with no named workflow uses shows the global availability message instead of an empty unlabeled panel. | spec only |
 | [cockpit-source-version-history-shows-initial-version](cockpit-source-version-history-shows-initial-version.md) | The Versions tab lists the initial version and marks it current before any revision. | spec only |
-| [cockpit-source-view-category-and-query-intersection](cockpit-source-view-category-and-query-intersection.md) | Combine a category selection with a text query and exclude both single-filter controls. | spec only |
-| [cockpit-source-view-column-toggle-keeps-source-membership](cockpit-source-view-column-toggle-keeps-source-membership.md) | Hide and restore the source status column without hiding any source. | spec only |
-| [cockpit-source-view-group-link-retains-mode-after-reload](cockpit-source-view-group-link-retains-mode-after-reload.md) | Reopen the generated grouping URL and retain its grouping and inventory. | spec only |
-| [cockpit-source-view-group-reset-restores-ungrouped-inventory](cockpit-source-view-group-reset-restores-ungrouped-inventory.md) | Reset grouping without dropping or duplicating any source. | spec only |
-| [cockpit-source-view-kind-groups-retain-exact-source-membership](cockpit-source-view-kind-groups-retain-exact-source-membership.md) | Group by source kind and compare each group with the independent source inventory. | spec only |
-| [cockpit-source-view-query-link-opens-filtered-inventory-after-reload](cockpit-source-view-query-link-opens-filtered-inventory-after-reload.md) | Reopen the actual generated query URL and retain the filtered result. | spec only |
+| [cockpit-source-view-category-and-query-intersection](cockpit-source-view-category-and-query-intersection.md) | Combine a category selection with a text query and exclude both single-filter controls. | automated |
+| [cockpit-source-view-status-labels-preserve-inventory](cockpit-source-view-status-labels-preserve-inventory.md) | Read active and inactive source labels while retaining the complete Sources inventory. | automated |
+| [cockpit-source-view-group-link-retains-mode-after-reload](cockpit-source-view-group-link-retains-mode-after-reload.md) | Reopen the generated grouping URL and retain its grouping and inventory. | automated |
+| [cockpit-source-view-group-reset-restores-ungrouped-inventory](cockpit-source-view-group-reset-restores-ungrouped-inventory.md) | Reset grouping without dropping or duplicating any source. | automated |
+| [cockpit-source-view-kind-groups-retain-exact-source-membership](cockpit-source-view-kind-groups-retain-exact-source-membership.md) | Group by source kind and compare each group with the independent source inventory. | automated |
+| [cockpit-source-view-query-link-opens-filtered-inventory-after-reload](cockpit-source-view-query-link-opens-filtered-inventory-after-reload.md) | Reopen the actual generated query URL and retain the filtered result. | automated |
 | [cockpit-system-theme-follows-changing-browser](cockpit-system-theme-follows-changing-browser.md) | apps/cockpit/src/lib/theme-store.ts:21-25,31-51. System appearance tracks the browser preference after an explicit choice is cleared. | automated |
 | [cockpit-task-handoff-retains-selected-completed-run-context](cockpit-task-handoff-retains-selected-completed-run-context.md) | Genau den ausgewählten abgeschlossenen Aufgabenlauf an den Workflow-Chat übergeben | automated |
 | [cockpit-timezone-dismissing-search-keeps-pending-selection](cockpit-timezone-dismissing-search-keeps-pending-selection.md) | apps/cockpit/src/components/cockpit/patterns/timezone-select.tsx:35-45,80-92 | automated |
@@ -298,7 +296,7 @@
 | [finance-investigate-failed-call-by-result-and-conversation](finance-investigate-failed-call-by-result-and-conversation.md) | Fehlgeschlagenen KI-Aufruf bis zur richtigen Unterhaltung prüfen | automated |
 | [finance-investigate-largest-person-spend-contributor](finance-investigate-largest-person-spend-contributor.md) | Größten Kostentreiber bis zur richtigen Unterhaltung prüfen | automated |
 | [finance-reconcile-usage-csv-utc](finance-reconcile-usage-csv-utc.md) | Nutzungsdaten nach UTC-Zeitintervall abgleichen | automated |
-| [first-time-job-services-personalize-chat-and-first-steps](first-time-job-services-personalize-chat-and-first-steps.md) | Erste Arbeitsschritte mit eigener Rolle und Diensten vorbereiten | automated |
+| [first-time-job-services-personalize-chat-home-and-new-chat](first-time-job-services-personalize-chat-home-and-new-chat.md) | Prepare the same personal first job from Chat home and a new chat | automated |
 | [first-time-setup-defer-saves-recommended-answers](first-time-setup-defer-saves-recommended-answers.md) | Ersteinrichtung zurückstellen und nach Neuanmeldung direkt einsteigen | automated |
 | [first-time-task-uses-personal-environment-on-create](first-time-task-uses-personal-environment-on-create.md) | Aufgabe in der persönlich gewählten Umgebung anlegen | automated |
 | [first-use-task-test-default-without-connectors](first-use-task-test-default-without-connectors.md) | Aufgabe im neuen Workspace ohne Konnektoren in Test anlegen | automated |
@@ -339,7 +337,6 @@
 | [intake-withdraw-source-before-confirm](intake-withdraw-source-before-confirm.md) | Zurückgezogene Quelle vor Veröffentlichung schützen | spec only |
 | [intercom-support-reply-to-correct-same-name-contact](intercom-support-reply-to-correct-same-name-contact.md) | Richtigem gleichnamigen Intercom-Kontakt im bestehenden Thread antworten | spec only |
 | [intercom-trial-nurture-rerun-persists-returning-cohort-state](intercom-trial-nurture-rerun-persists-returning-cohort-state.md) | Wiederkehrende Trial-Kohorte zweimal mit persistiertem Status prüfen | automated |
-| [keyboard-close-side-panel-restores-trigger](keyboard-close-side-panel-restores-trigger.md) | Details-Seitenleiste mit Tastatur schließen | automated |
 | [keyboard-create-inbox-note](keyboard-create-inbox-note.md) | Inbox-Notiz per Tastatur speichern | automated |
 | [keyboard-dismiss-destructive-dialog-restores-focus](keyboard-dismiss-destructive-dialog-restores-focus.md) | Löschdialog verlassen und Fokus zurückerhalten | automated |
 | [keyboard-find-existing-inbox-note](keyboard-find-existing-inbox-note.md) | Vorhandene Inbox-Notiz per Tastatur öffnen | automated |
@@ -628,7 +625,7 @@
 | [workflow-operator-control-inbound-webhook-delivery](workflow-operator-control-inbound-webhook-delivery.md) | Webhook-Ereignis einmalig verarbeiten und Zustellung wieder aktivieren | spec only |
 | [workflow-repair-apply-only-selected-change-after-reopen](workflow-repair-apply-only-selected-change-after-reopen.md) | Nach Wiederöffnen nur gewählte Reparaturen in den Workflow-Entwurf übernehmen | spec only |
 | [workflow-restore-prior-definition-as-new-executable-version](workflow-restore-prior-definition-as-new-executable-version.md) | Frühere Workflow-Definition als neue ausführbare Version wiederherstellen | spec only |
-| [workflow-review-ignores-personal-production-default](workflow-review-ignores-personal-production-default.md) | Neue Workflow-Prüfung in der persönlichen Umgebung beginnen | automated |
+| [workflow-first-approval-opens-in-production-for-both-personal-defaults](workflow-first-approval-opens-in-production-for-both-personal-defaults.md) | Review the first approval of a new draft in Production | automated |
 | [workflow-review-retain-approval-after-effect-narrowing](workflow-review-retain-approval-after-effect-narrowing.md) | Workflow-Freigabe nach Entfernen eines externen Effekts weiterverwenden | spec only |
 | [workflow-schedule-history-coalesces-same-held-reason](workflow-schedule-history-coalesces-same-held-reason.md) | Wiederholt gehaltene Termine in einem gezählten Verlaufseintrag lesen | spec only |
 | [workflow-schedule-history-distinguishes-first-approval-from-renewal](workflow-schedule-history-distinguishes-first-approval-from-renewal.md) | Erstfreigabe von der Erneuerung einer alten Freigabe unterscheiden | spec only |

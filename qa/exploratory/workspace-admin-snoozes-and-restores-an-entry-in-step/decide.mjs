@@ -53,7 +53,17 @@ export function rows(observed, expectation = EXPECTATION) {
   const out = [];
   for (const [step, label, hides, target] of STEPS) {
     const hidden = hides !== null && expectation.hides;
-    out.push([`AC-5 ${label}`, promisedView(base, observed.names[target], hidden), view(observed.steps[step], observed.names[target])]);
+    const name = observed.names[target];
+    if (observed.surface === 'inbox') {
+      const expected = promisedView(Object.values(observed.names), name, hidden);
+      const active = observed.steps.before.mcp.items.filter(item => !hidden || item !== name);
+      Object.assign(expected, { badge: 0, mcp: active.length, mcp_items: sorted(active),
+        in_snoozed: false, snoozed_entries: [] });
+      const key = step === 'cockpit_restore' ? 'api_restore_a' : step;
+      out.push([`AC-5 ${key}: Inbox and MCP placement`, expected, view(observed.steps[key], name)]);
+    } else {
+      out.push([`AC-5 ${label}`, promisedView(base, name, hidden), view(observed.steps[step], name)]);
+    }
     if (step === 'too_long') {
       out.splice(out.length - 1, 0, ['AC-5 N-1 a snooze of 31 days is refused (“at most 30 days”)', expectation.too_long, observed.too_long]);
     }

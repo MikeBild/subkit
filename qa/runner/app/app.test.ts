@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { GithubClient, IssueRef } from "../adapters/github.ts";
@@ -153,6 +153,40 @@ const request = (extra: Partial<RunRequest> = {}): RunRequest => ({
 });
 
 describe("runSuites", () => {
+  test("bulk launcher reservations bind every suite case to its catalog expectation and source", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "launcher-case-metadata-"));
+    const name = "launcher-clipper-desktop-http-snapshot-attachment-b";
+    const original = parseCatalog(JSON.parse(await readFile("qa/journeys/catalog.json", "utf8")));
+    const suite = original.suites[name]!;
+    const cases = original.journeys.filter((journey) => journey.suite === name);
+    try {
+      // Only exercise reservation creation. The release journey itself runs on Linux.
+      await runSuites(
+        request({
+          workDir,
+          root: process.cwd(),
+          suites: [name],
+          only: [suite.cases[0]!],
+          catalog: { ...original, suites: { [name]: { ...suite, command: ["true"] } } },
+        }),
+        { github: null, sofakit: null, log: () => {} },
+      );
+      const reservation = JSON.parse(
+        await readFile(join(workDir, name, "evidence", "reservation.json"), "utf8"),
+      );
+      expect(reservation.selectedCases).toEqual([suite.cases[0]]);
+      expect(Object.keys(reservation.goals).sort()).toEqual([...suite.cases].sort());
+      expect(Object.keys(reservation.doc_proof).sort()).toEqual([...suite.cases].sort());
+      for (const item of cases) {
+        expect(reservation.goals[item.id]).toBe(item.expected);
+        expect(reservation.doc_proof[item.id]).toBe(`${item.source!.path}:${item.source!.line}`);
+      }
+      expect(reservation.release).toEqual({ commit: subject.commit, tag: subject.tag });
+    } finally {
+      await rm(workDir, { recursive: true, force: true });
+    }
+  });
+
   test("a new major finding opens one issue with evidence and goes to the fixer", async () => {
     const gh = fakeGithub();
     const sk = fakeSofakit();

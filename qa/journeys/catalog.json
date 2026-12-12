@@ -493,31 +493,6 @@
         "cockpit-help-find-exact-budget-setting"
       ]
     },
-    "cockpit-object-context": {
-      "kind": "receipt",
-      "platform": "linux-x64",
-      "command": [
-        "bash",
-        "qa/cloud/first-party-managed.sh",
-        "cockpit-object-context"
-      ],
-      "budgetMinutes": 20,
-      "subjects": [
-        "main",
-        "release"
-      ],
-      "browser": true,
-      "requiredFiles": [
-        "observations.json",
-        "release.json"
-      ],
-      "cleanupReceipt": true,
-      "cases": [
-        "cockpit-side-chat-persist-current-connector-context",
-        "cockpit-side-details-identify-current-same-title-connector",
-        "cockpit-side-history-open-exact-audit-and-return-to-object"
-      ]
-    },
     "cockpit-reconnect": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -889,10 +864,10 @@
       ],
       "cleanupReceipt": true,
       "cases": [
-        "first-time-job-services-personalize-chat-and-first-steps",
+        "first-time-job-services-personalize-chat-home-and-new-chat",
         "first-time-setup-defer-saves-recommended-answers",
         "first-time-task-uses-personal-environment-on-create",
-        "workflow-review-ignores-personal-production-default"
+        "workflow-first-approval-opens-in-production-for-both-personal-defaults"
       ]
     },
     "first-use-approver": {
@@ -1082,7 +1057,6 @@
       ],
       "cleanupReceipt": true,
       "cases": [
-        "keyboard-close-side-panel-restores-trigger",
         "keyboard-create-inbox-note",
         "keyboard-dismiss-destructive-dialog-restores-focus",
         "keyboard-find-existing-inbox-note"
@@ -1389,6 +1363,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "clipper-http-explicit-original-url-selects-source-group",
         "clipper-http-invalid-origin-recovers-with-capture-filter",
@@ -1410,6 +1391,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "clipper-http-new-personal-default-does-not-reclassify-existing-capture",
         "clipper-http-offset-capture-keeps-absolute-instant-on-reopen",
@@ -1431,12 +1419,20 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "clipper-http-nondefault-ports-disambiguate-source-articles",
         "clipper-http-tracking-param-change-reuses-open-item-and-records-source",
         "desktop-http-attachment-invalid-base64-retry-creates-one-item-and-file",
         "desktop-http-attachment-snapshot-retains-collection-filename-after-item-rename",
-        "desktop-http-file-intake-is-included-in-note-origin-filter"
+        "desktop-http-file-intake-is-included-in-note-origin-filter",
+        "desktop-http-repeat-content-retains-independent-inbox-items-with-shared-file"
       ]
     },
     "launcher-clipper-desktop-http-edit-contract": {
@@ -1451,6 +1447,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "clipper-http-clear-annotation-without-replacing-source-or-body",
         "clipper-http-ordinary-update-cannot-admit-capture",
@@ -1472,6 +1475,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "clipper-http-edited-inbox-item-moves-to-top-without-changing-capture-date",
         "clipper-http-evidence-returns-newest-capture-not-last-received",
@@ -1494,6 +1504,7 @@
         "release"
       ],
       "cases": [
+        "clipper-http-proposal-deduplicates-selected-source",
         "clipper-http-proposal-freshens-after-source-edit",
         "clipper-http-proposal-replaces-unselected-citation",
         "desktop-http-proposal-rejects-parallel-stale-revision",
@@ -1534,6 +1545,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "clipper-http-meaningful-query-parameter-keeps-distinct-source-articles",
         "clipper-http-two-section-links-coalesce-as-one-open-article",
@@ -1572,7 +1590,8 @@
         "release"
       ],
       "cases": [
-        "cockpit-account-release-notes-return-to-current-page"
+        "cockpit-account-release-notes-return-to-current-page",
+        "cockpit-account-docs-link-reflects-current-page"
       ]
     },
     "launcher-cockpit-appearance-and-picker-reset": {
@@ -1587,6 +1606,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-explicit-light-ignores-browser-dark-preference",
         "cockpit-timezone-picker-reopens-with-fresh-search"
@@ -1604,6 +1630,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-auto-language-restores-browser-locale",
         "cockpit-timezone-empty-search-recovers-in-place"
@@ -1654,6 +1687,7 @@
         "release"
       ],
       "cases": [
+        "cockpit-branding-clear-optional-subtitle-without-reset",
         "cockpit-branding-refuses-animated-webp-and-keeps-still-logo"
       ]
     },
@@ -1686,6 +1720,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-compact-account-menu-language-is-directly-selectable",
         "cockpit-workspace-returning-name-to-original-clears-dirty-state"
@@ -1703,6 +1744,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-compact-appearance-choice-is-directly-selectable",
         "cockpit-workspace-reload-discards-unsaved-name"
@@ -1720,9 +1768,44 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-docs-first-workflow-link-reopens-article",
         "cockpit-docs-reset-recovers-empty-search"
+      ]
+    },
+    "launcher-cockpit-feedback-composer": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/exploratory/cockpit-feedback-composer/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cockpit-feedback-browser-composer-omits-desktop-screenshot",
+        "cockpit-feedback-diagnostics-preview-does-not-toggle-consent",
+        "cockpit-feedback-fourth-file-does-not-replace-first-three",
+        "cockpit-feedback-kind-selection-keeps-draft-text",
+        "cockpit-feedback-removes-only-selected-attachment",
+        "cockpit-feedback-whitespace-does-not-enable-send"
       ]
     },
     "launcher-cockpit-feedback-preferences": {
@@ -1737,6 +1820,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-feedback-form-follows-explicit-language",
         "cockpit-feedback-form-follows-explicit-theme"
@@ -1771,6 +1861,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-upload-queue-clear-keeps-completed-files",
         "cockpit-upload-queue-completes-multiple-distinct-files",
@@ -1792,6 +1889,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-guide-browser-back-restores-index-filter",
         "cockpit-guide-german-previous-card-opens-localized-chapter",
@@ -1813,6 +1917,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-guide-external-destination-announced-in-accessible-name"
       ]
@@ -1851,6 +1962,62 @@
         "cockpit-guide-toc-reopens-linked-section"
       ]
     },
+    "launcher-cockpit-source-view-b": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/exploratory/cockpit-source-view-b/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cockpit-source-view-category-and-query-intersection",
+        "cockpit-source-view-status-labels-preserve-inventory",
+        "cockpit-source-view-group-link-retains-mode-after-reload",
+        "cockpit-source-view-group-reset-restores-ungrouped-inventory",
+        "cockpit-source-view-kind-groups-retain-exact-source-membership",
+        "cockpit-source-view-query-link-opens-filtered-inventory-after-reload"
+      ]
+    },
+    "launcher-cockpit-guide-navigation-b": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/exploratory/cockpit-guide-navigation-b/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cockpit-guide-engine-reference-opens-live-reference-separately",
+        "cockpit-guide-find-chapter-using-a-section-heading",
+        "cockpit-guide-header-link-returns-to-documentation-index",
+        "cockpit-guide-highlight-only-the-current-section-in-toc",
+        "cockpit-guide-missing-chapter-recovers-through-overview",
+        "cockpit-guide-reopen-filtered-index-from-shared-address"
+      ]
+    },
     "launcher-cockpit-guide-search-path-b": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -1863,6 +2030,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-guide-filter-collapses-single-hosting-option-to-chapter",
         "cockpit-guide-german-query-finds-heading-without-umlaut",
@@ -1883,12 +2057,19 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-inbox-clearing-bulk-selection-keeps-items",
-        "cockpit-inbox-filter-sheet-dismissal-does-not-apply",
-        "cockpit-inbox-filters-intersect-origin-and-review-state",
-        "cockpit-inbox-group-by-origin-keeps-note-and-capture-separate",
+        "cockpit-inbox-kind-filter-intersects-search",
+        "cockpit-inbox-kind-groups-preserve-membership",
         "cockpit-inbox-original-page-link-retains-source-address",
+        "cockpit-inbox-reset-kind-filter-restores-entries",
         "cockpit-inbox-search-matches-localized-body"
       ]
     },
@@ -1921,6 +2102,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-language-override-is-isolated-between-browser-contexts",
         "cockpit-workspace-timezone-keyboard-selection"
@@ -1938,6 +2126,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-browser-language-survives-reload",
         "cockpit-workspace-name-input-stops-at-limit"
@@ -1955,6 +2150,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-auto-language-uses-first-supported-browser-language",
         "cockpit-timezone-dismissing-search-keeps-pending-selection"
@@ -1972,6 +2174,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-automatic-language-falls-back-for-unsupported-browser",
         "cockpit-workspace-zone-shared-across-browser-timezones"
@@ -1989,6 +2198,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-notification-channel-search-finds-platform",
         "cockpit-notification-rule-cancel-keeps-server-state",
@@ -2010,6 +2226,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-settings-help-opens-documentation-index-through-local-installation",
         "cockpit-settings-help-report-opens-bug-composer-without-sending",
@@ -2031,6 +2254,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-skills-category-inventory-filter-b",
         "cockpit-skills-inventory-column-toggle-b",
@@ -2052,6 +2282,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-source-cancel-add-leaves-inventory-unchanged",
         "cockpit-source-create-inline-preserves-localized-heading-and-text",
@@ -2090,6 +2327,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-workspace-combined-name-and-zone-save"
       ]
@@ -2106,6 +2350,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-blank-workspace-name-recover-in-place",
         "cockpit-dark-theme-survives-reload"
@@ -2123,6 +2374,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-appearance-updates-browser-theme-color",
         "cockpit-workspace-name-trims-outer-spaces-on-save"
@@ -2156,6 +2414,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-workspace-discard-rename-keeps-brand",
         "cockpit-workspace-timezone-save-reopens"
@@ -2173,6 +2438,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cockpit-workspace-discard-timezone-change",
         "cockpit-workspace-language-reopens-after-save"
@@ -2245,6 +2517,7 @@
       ],
       "cases": [
         "cross-cli-file-cursor-reopens-http-page",
+        "cross-cli-file-linked-list-excludes-unrelated-files",
         "cross-cli-file-patch-saves-metadata-without-replacing-content",
         "cross-cli-file-restore-publishes-historical-bytes-with-provenance",
         "cross-cli-file-upload-streams-above-inline-threshold",
@@ -2293,6 +2566,27 @@
         "cross-cli-skill-patch-title-flag-overrides-file-title-only"
       ]
     },
+    "launcher-cross-cli-skill-readback-b": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/exploratory/cross-cli-skill-readback-b/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "cases": [
+        "cross-cli-skill-readback-archive-retains-identity-and-body",
+        "cross-cli-skill-readback-category-flag-overrides-file",
+        "cross-cli-skill-readback-description-flag-overrides-file",
+        "cross-cli-skill-readback-examples-replacement-keeps-order",
+        "cross-cli-skill-readback-get-preserves-localized-guidance",
+        "cross-cli-skill-readback-restore-uses-audit-identity"
+      ]
+    },
     "launcher-cross-file-cli-http-b": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -2326,6 +2620,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "cross-knowledge-curator-publishes-manual-description-to-tool-catalog",
         "cross-knowledge-inactive-source-visible-to-catalog-maintainer",
@@ -2497,6 +2798,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "engine-http-knowledge-catalog-intersects-status-scope-and-category",
         "engine-http-knowledge-chunk-ceiling-refuses-201-and-recovers",
@@ -2518,12 +2826,20 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "engine-http-doc-image-matching-etag-revalidates-without-body",
         "engine-http-doc-image-missing-address-recovers-with-current-image",
         "engine-http-doc-image-version-selects-immutable-cache",
         "engine-http-embedded-compose-matches-signed-release-bytes",
-        "engine-http-scraper-information-negotiates-readable-representations"
+        "engine-http-scraper-information-negotiates-readable-representations",
+        "engine-http-status-probes-distinguish-liveness-and-readiness"
       ]
     },
     "launcher-engine-http-reference-b": {
@@ -2587,6 +2903,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "engine-http-notification-channel-create-inactive-follows-explicit-state",
         "engine-http-notification-rule-clears-source-filter-to-null",
@@ -2608,6 +2931,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "http-task-catalog-pages-sorted-category-without-leaking-other-category",
         "http-task-catalog-pause-filter-reconciles-resumed-sibling",
@@ -2630,7 +2960,8 @@
         "release"
       ],
       "cases": [
-        "http-execution-stats-group-counts-match-signed-cli-runs"
+        "http-execution-stats-group-counts-match-signed-cli-runs",
+        "http-execution-stats-local-day-shifts-bucket-not-count"
       ]
     },
     "launcher-execution-status-duration": {
@@ -2662,6 +2993,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "files-mixed-invalid-metadata-patch-is-atomic",
         "files-search-finds-unicode-filename-case-insensitively"
@@ -2713,6 +3051,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "files-cursor-walks-inventory-with-stable-total",
         "files-stats-reconcile-status-and-size-counts"
@@ -2730,6 +3075,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "files-list-limit-boundary-rejects-over-maximum",
         "files-offset-pages-alphabetical"
@@ -2815,6 +3167,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "http-notifications-clear-personal-timezone",
         "http-notifications-reject-duplicate-working-days"
@@ -2832,6 +3191,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "http-operating-figures-reject-reversed-window-and-recover",
         "http-workflow-quality-empty-interval-remains-numeric"
@@ -2849,9 +3215,58 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "http-execution-stats-refuse-unrecognized-timezone",
         "http-operating-figures-explicit-bounds-override-preset"
+      ]
+    },
+    "launcher-engine-http-operations-figures-b": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/exploratory/engine-http-operations-figures-b/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "cases": [
+        "engine-http-operations-empty-confirmation-turn-ratio-is-null",
+        "engine-http-operations-failed-link-matches-run-list-window",
+        "engine-http-operations-plain-workflow-does-not-inflate-task-run-metric",
+        "engine-http-operations-run-success-rate-matches-terminal-receipts",
+        "engine-http-operations-run-timestamp-half-open",
+        "engine-http-operations-transform-only-workflow-does-not-create-prompt-cache-flow"
+      ]
+    },
+    "launcher-engine-http-workflow-quality-b": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/exploratory/engine-http-workflow-quality-b/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "cases": [
+        "engine-http-quality-failure-reasons-match-failed-step-code",
+        "engine-http-quality-malformed-window-recovers-to-proven-positive-report",
+        "engine-http-quality-offset-bounds-resolve-to-same-quality-report",
+        "engine-http-quality-one-shot-rate-matches-three-terminal-runs",
+        "engine-http-quality-ordinary-failures-do-not-populate-post-repair",
+        "engine-http-quality-workflow-filter-separates-sibling-outcomes"
       ]
     },
     "launcher-http-result-markdown-contract": {
@@ -2867,6 +3282,7 @@
         "release"
       ],
       "cases": [
+        "http-result-markdown-marks-ascii-one-byte-over-limit",
         "http-result-markdown-selects-first-of-two-declared-fields"
       ]
     },
@@ -2967,6 +3383,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "http-operating-figures-explicit-offset-window",
         "http-personal-setup-note-learning-toggle-readback",
@@ -3022,6 +3445,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "http-workflow-clear-category-removes-filter-match",
         "http-workflow-clear-description-preserves-category"
@@ -3073,6 +3503,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "http-workspace-language-preserves-other-settings",
         "http-workspace-timezone-rejects-unknown-zone"
@@ -3224,6 +3661,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-connector-summary-preserves-full-detail",
         "mcp-workflow-offset-without-limit-returns-remainder"
@@ -3241,6 +3685,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-connector-detail-unknown-id-recovery",
         "mcp-workflow-detail-id-wins-over-slug"
@@ -3258,6 +3709,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-connector-uncategorized-block-discovery",
         "mcp-workflow-draft-list-excludes-active-peer"
@@ -3275,6 +3733,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-connector-address-edit-retains-placeholder-name",
         "mcp-workflow-draft-replacement-refreshes-existing-session"
@@ -3327,7 +3792,8 @@
         "release"
       ],
       "cases": [
-        "mcp-operator-finds-workflow-dependencies-by-connector-id-and-slug"
+        "mcp-operator-finds-workflow-dependencies-by-connector-id-and-slug",
+        "mcp-operator-resolves-confluence-page-from-pasted-url"
       ]
     },
     "launcher-mcp-integration-inventory": {
@@ -3384,6 +3850,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-knowledge-detail-reconciles-persisted-workflow-binding",
         "mcp-knowledge-list-missing-category-discloses-neighboring-options",
@@ -3405,6 +3878,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-connector-config-placeholder-refresh-after-edit",
         "mcp-workflow-reports-paused-schedule-without-reverting-trigger"
@@ -3439,6 +3919,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-prompts-literal-template-markers-b",
         "mcp-prompts-newest-active-order-b",
@@ -3460,6 +3947,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-knowledge-resource-index-displays-updated-category-and-description",
         "mcp-prompt-expands-localized-skill-body-and-ordered-example-turns",
@@ -3515,6 +4009,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-connector-resource-reopens-exact-saved-connection-metadata",
         "mcp-file-resource-picker-drops-deleted-uri-keeps-sibling",
@@ -3536,6 +4037,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-execution-detail-keeps-output-contract-verdict",
         "mcp-execution-detail-reopens-persisted-localized-report",
@@ -3557,6 +4065,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-workflow-removing-schedule-restores-request-trigger",
         "mcp-workflow-slug-rename-updates-existing-session-lookup"
@@ -3592,6 +4107,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-task-archived-inventory-is-explicit-and-omits-the-active-sibling",
         "mcp-task-detail-keeps-full-localized-plan-and-cockpit-link",
@@ -3613,6 +4135,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-template-url-nonmatch-parity",
         "mcp-template-vendor-suggestion-read-only"
@@ -3647,6 +4176,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-workflow-archived-status-refresh",
         "mcp-workflow-category-pages-without-overlap"
@@ -3664,6 +4200,13 @@
         "main",
         "release"
       ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
       "cases": [
         "mcp-workflow-draft-opt-in-with-no-draft",
         "mcp-workflow-unicode-description-refresh"
@@ -4893,6 +5436,589 @@
         "chat-first-04-double-click-has-one-effect",
         "chat-first-04-reload-mid-turn-resumes-card",
         "chat-first-13-offline-feedback-queues-and-sends"
+      ]
+    },
+    "cockpit-feedback": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cloud/first-party-managed.sh",
+        "cockpit-feedback"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "feedback-journey.json",
+        "release.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cockpit-member-submit-feedback-and-reopen-with-consent"
+      ]
+    },
+    "launcher-mcp-connector-navigation": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/exploratory/mcp-connector-navigation/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "integration-http-pages-filtered-connector-catalog",
+        "mcp-connector-category-move-refreshes-existing-session"
+      ]
+    },
+    "launcher-recipe-jina-markdown": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "env",
+        "QA_RECIPE_MODE=jina-markdown",
+        "bash",
+        "qa/exploratory/package18-recipes/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "reader-reopen-released-jina-markdown-verbatim"
+      ]
+    },
+    "launcher-recipe-filing-retry": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "env",
+        "QA_RECIPE_MODE=filing-retry",
+        "bash",
+        "qa/exploratory/package18-recipes/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "filing-reader-cancel-stale-download-and-reopen-fresh-revision"
+      ]
+    },
+    "launcher-recipe-dns-records": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "env",
+        "QA_RECIPE_MODE=dns-records",
+        "bash",
+        "qa/exploratory/package18-recipes/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "dns-operator-read-only-selected-zone-records"
+      ]
+    },
+    "launcher-recipe-cloudflare-token": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "env",
+        "QA_RECIPE_MODE=cloudflare-token",
+        "bash",
+        "qa/exploratory/package18-recipes/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "dns-operator-distinguish-active-and-revoked-cloudflare-token"
+      ]
+    },
+    "launcher-recipe-stripe-charge": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "env",
+        "QA_RECIPE_MODE=stripe-charge",
+        "bash",
+        "qa/exploratory/package18-recipes/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "finance-operator-reopen-exact-stripe-charge-reconciliation"
+      ]
+    },
+    "launcher-recipe-jira-jql": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "env",
+        "QA_RECIPE_MODE=jira-jql",
+        "bash",
+        "qa/exploratory/package18-recipes/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "jira-investigator-reopen-exact-localized-summary-search"
+      ]
+    },
+    "launcher-recipe-github-owned": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "env",
+        "QA_RECIPE_MODE=github-owned",
+        "bash",
+        "qa/exploratory/package18-recipes/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "repository-owner-reopen-only-private-owned-github-repositories"
+      ]
+    },
+    "launcher-http-clips-and-notes": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/http-clips-and-notes/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "clipper-http-capture-body-at-limit",
+        "desktop-http-note-keeps-line-breaks-after-edit"
+      ]
+    },
+    "launcher-http-intake-capture-search": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/http-intake-capture-search/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "clipper-http-capture-time-preserves-original",
+        "desktop-http-mention-finds-literal-punctuation"
+      ]
+    },
+    "launcher-clipper-desktop-capture-consistency": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/clipper-desktop-capture-consistency/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "clipper-http-explicit-category-preserves-personal-default",
+        "desktop-http-note-request-conflict-preserves-first-capture"
+      ]
+    },
+    "launcher-http-clip-note-controls": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/http-clip-note-controls/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "clipper-http-annotation-at-capture-limit",
+        "desktop-http-stale-delete-after-note-edit"
+      ]
+    },
+    "launcher-http-source-and-restore": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/http-source-and-restore/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "clipper-http-encoded-source-link-roundtrips",
+        "desktop-http-stale-restore-keeps-note-discarded"
+      ]
+    },
+    "launcher-http-capture-text-limits": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/http-capture-text-limits/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "clipper-http-publication-text-length",
+        "desktop-http-mention-query-length"
+      ]
+    },
+    "launcher-http-intake-title-and-delete": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/http-intake-title-and-delete/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "clipper-http-capture-title-max-length",
+        "desktop-http-delete-discards-only"
+      ]
+    },
+    "launcher-http-intake-validation": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/http-intake-validation/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "clipper-http-invalid-default-preserves-preference",
+        "desktop-http-note-snapshot-requires-source-for-capture"
+      ]
+    },
+    "launcher-mcp-integration-detail": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/mcp-integration-detail/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "mcp-connector-rename-retains-identity",
+        "mcp-workflow-declared-schedule-is-unbound"
+      ]
+    },
+    "launcher-mcp-discovery-empty-cases": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/mcp-discovery-empty-cases/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "mcp-template-unknown-vendor-returns-no-suggestion",
+        "mcp-workflow-unknown-slug-recovers-to-known-workflow"
+      ]
+    },
+    "launcher-mcp-documentation-discovery": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/lib/staged_engine.py",
+        "qa/exploratory/mcp-documentation-discovery/local.sh",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "mcp-connector-doc-search-requires-connector-context",
+        "mcp-product-doc-search-bounds-snippets-and-result-count",
+        "mcp-product-doc-search-recovers-from-empty-results",
+        "mcp-product-doc-search-reports-released-chapter-digest",
+        "mcp-product-doc-search-restricts-results-to-requested-language",
+        "mcp-product-doc-search-returns-resolvable-section-anchor"
+      ]
+    },
+    "launcher-mcp-connector-ranking": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/lib/staged_engine.py",
+        "qa/exploratory/mcp-connector-ranking/local.sh",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "mcp-find-connector-combines-environment-and-category",
+        "mcp-find-connector-exact-id-overrides-text",
+        "mcp-find-connector-explains-description-only-match",
+        "mcp-find-connector-folds-accented-display-name",
+        "mcp-find-connector-ranks-identity-before-description",
+        "mcp-find-connector-wildcard-reports-truncated-total"
+      ]
+    },
+    "launcher-clipper-http-edit-boundaries": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "python3",
+        "qa/exploratory/clipper-http-edit-boundaries/stage.py",
+        "--subject"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json",
+        "signature.txt",
+        "asset-verification.txt"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "clipper-http-category-name-length-boundary",
+        "desktop-http-quick-note-recovers-after-stale-edit"
       ]
     }
   },
@@ -6175,6 +7301,26 @@
       ]
     },
     {
+      "surface": "cli",
+      "persona": "File catalog operator",
+      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
+      "channel": "CLI and Engine HTTP",
+      "id": "cross-cli-file-linked-list-excludes-unrelated-files",
+      "goal": "Filter the file list by linked source",
+      "action": "Compare the filtered CLI file inventory with the selected source and an unrelated file.",
+      "expected": "The linked file is included and the unrelated file is excluded.",
+      "readback": "The linked file is included and the unrelated file is excluded.",
+      "source": {
+        "path": "qa/exploratory/cross-cli-file-catalog-b/journey.mjs",
+        "line": 174
+      },
+      "suite": "launcher-cross-cli-file-catalog-b",
+      "status": "automated",
+      "criteria": [
+        "The linked file is included and the unrelated file is excluded."
+      ]
+    },
+    {
       "id": "cross-cli-knowledge-import-keeps-workflow-binding",
       "surface": "cli",
       "persona": "Knowledge curator",
@@ -6548,10 +7694,11 @@
         "path": "qa/exploratory/cross-cli-skill-readback-b/journey.mjs",
         "line": 140
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Archive an active skill from the CLI and reopen its stable ID and unchanged content through HTTP."
-      ]
+      ],
+      "suite": "launcher-cross-cli-skill-readback-b"
     },
     {
       "id": "cross-cli-skill-readback-category-flag-overrides-file",
@@ -6567,10 +7714,11 @@
         "path": "qa/exploratory/cross-cli-skill-readback-b/journey.mjs",
         "line": 132
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Patch with a JSON file and a category flag, and compare the saved category with independent HTTP."
-      ]
+      ],
+      "suite": "launcher-cross-cli-skill-readback-b"
     },
     {
       "id": "cross-cli-skill-readback-description-flag-overrides-file",
@@ -6586,10 +7734,11 @@
         "path": "qa/exploratory/cross-cli-skill-readback-b/journey.mjs",
         "line": 125
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Patch with a JSON file and an explicit description, then verify that unrelated file fields are kept."
-      ]
+      ],
+      "suite": "launcher-cross-cli-skill-readback-b"
     },
     {
       "id": "cross-cli-skill-readback-examples-replacement-keeps-order",
@@ -6605,10 +7754,11 @@
         "path": "qa/exploratory/cross-cli-skill-readback-b/journey.mjs",
         "line": 148
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Replace an existing examples list through the CLI and verify exact order and untouched body through HTTP."
-      ]
+      ],
+      "suite": "launcher-cross-cli-skill-readback-b"
     },
     {
       "id": "cross-cli-skill-readback-get-preserves-localized-guidance",
@@ -6624,10 +7774,11 @@
         "path": "qa/exploratory/cross-cli-skill-readback-b/journey.mjs",
         "line": 116
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Read an HTTP-created skill from the CLI and compare its localized content and stable ID."
-      ]
+      ],
+      "suite": "launcher-cross-cli-skill-readback-b"
     },
     {
       "id": "cross-cli-skill-readback-restore-uses-audit-identity",
@@ -6643,10 +7794,11 @@
         "path": "qa/exploratory/cross-cli-skill-readback-b/journey.mjs",
         "line": 156
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Restore an earlier audited skill through the CLI and independently reopen the restored content."
-      ]
+      ],
+      "suite": "launcher-cross-cli-skill-readback-b"
     },
     {
       "id": "cross-file-cli-default-dedup-reuses-byte-identical-content",
@@ -7188,10 +8340,11 @@
         "path": "qa/exploratory/package18-recipes/journey.mjs",
         "line": 167
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The original execution ends aborted without stale output. The same workflow version reruns with parent lineage, and only the fresh revision appears in the new result."
-      ]
+      ],
+      "suite": "launcher-recipe-filing-retry"
     },
     {
       "id": "http-execution-stats-duration-reconciles-run-timestamps",
@@ -7231,6 +8384,26 @@
       "status": "automated",
       "criteria": [
         "The group totals by workflow and status and the workflow-filtered grand total reconcile with independent CLI run receipts."
+      ]
+    },
+    {
+      "surface": "cli",
+      "persona": "Workflow operator",
+      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
+      "channel": "HTTP + CLI",
+      "id": "http-execution-stats-local-day-shifts-bucket-not-count",
+      "goal": "Compare local calendar days in execution statistics",
+      "action": "Compare UTC, Kathmandu and a zone across midnight for one CLI-confirmed execution.",
+      "expected": "Each bucket identifies the calendar day in the requested zone and contains exactly one execution.",
+      "readback": "Each bucket identifies the calendar day in the requested zone and contains exactly one execution.",
+      "source": {
+        "path": "qa/exploratory/execution-statistics-reconciliation/journey.mjs",
+        "line": 120
+      },
+      "suite": "launcher-execution-statistics-reconciliation",
+      "status": "automated",
+      "criteria": [
+        "Each bucket identifies the calendar day in the requested zone and contains exactly one execution."
       ]
     },
     {
@@ -9044,25 +10217,6 @@
       "issue": 544
     },
     {
-      "id": "analyst-resume-side-panel-investigation-in-same-browser",
-      "surface": "cockpit",
-      "persona": "Workflow analyst",
-      "goal": "Eine Workflow-Untersuchung mit derselben Seitenleiste fortsetzen",
-      "given": "Signierte v12.1.6. Chromium-Neustart desselben Profils, echter Workflow und Audit-API. Die Workflow-Adresse wird bewusst erneut geöffnet.",
-      "action": "Workflow öffnen, Seitenleiste per Pfeiltasten vergrößern, History wählen, Browser neu öffnen und Overlay schließen.",
-      "expected": "Der Browser merkt sich geöffnete Seitenleiste, Breite und gewählten Tab. In schmaler Ansicht liegt die Seitenleiste über der Seite und beim Schließen bleibt das gewählte Objekt erhalten.",
-      "readback": "Zwei Pfeiltasten änderten die sichtbare Breite. Nach vollständigem Browser-Neustart zeigte derselbe Profilordner am explizit erneut aufgerufenen Workflow History und dieselbe Breite. Details und Overlay blieben objektbezogen.",
-      "channel": "Cockpit und HTTP",
-      "source": {
-        "path": "qa/exploratory/cockpit-support-resume/journey.mjs",
-        "line": null
-      },
-      "status": "spec-only",
-      "criteria": [
-        "Der Browser merkt sich geöffnete Seitenleiste, Breite und gewählten Tab. In schmaler Ansicht liegt die Seitenleiste über der Seite und beim Schließen bleibt das gewählte Objekt erhalten."
-      ]
-    },
-    {
       "id": "anonymous-feedback-retry-after-lost-acceptance",
       "surface": "cockpit",
       "persona": "Anonymer Melder und Support-Operator",
@@ -9424,12 +10578,13 @@
       "id": "branding-wordmark-name-visible",
       "surface": "cockpit",
       "persona": "Workspace-Administrator",
-      "goal": "Gespeicherten Branding-Namen im Cockpit anzeigen",
+      "goal": "See the workspace name as the wordmark in light and dark mode",
       "channel": "Cockpit",
       "suite": "launcher-branding-wordmark-name-visible",
       "status": "automated",
       "criteria": [
-        "Gespeicherten Branding-Namen im Cockpit anzeigen"
+        "Read the stored legacy branding display name through both the CLI and HTTP.",
+        "In a fresh session the visible wordmark shows the workspace name in both light and dark mode."
       ],
       "issue": 523
     },
@@ -9964,6 +11119,27 @@
       ]
     },
     {
+      "id": "cockpit-account-docs-link-reflects-current-page",
+      "surface": "cockpit",
+      "persona": "Workspace administrator",
+      "goal": "Open Help and identify the current guide section",
+      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
+      "action": "Open Help from the account menu, choose the web clipper guide, select two sections and reopen the last deep link in a fresh tab.",
+      "expected": "Help opens the installation documentation index. The active section alone carries aria-current=\"page\" and its deep link reopens the same section.",
+      "readback": "Compare the two selected fragments, the active link and the URL in the independent tab.",
+      "channel": "Cockpit",
+      "source": {
+        "path": "qa/exploratory/cockpit-account-help/journey.mjs",
+        "line": 83
+      },
+      "suite": "launcher-cockpit-account-help",
+      "status": "automated",
+      "tier": "regression",
+      "criteria": [
+        "Help opens the installation documentation index. The active section alone carries aria-current=\"page\" and its deep link reopens the same section."
+      ]
+    },
+    {
       "id": "cockpit-account-release-notes-return-to-current-page",
       "surface": "cockpit",
       "persona": "Workspace administrator",
@@ -10295,6 +11471,26 @@
       ]
     },
     {
+      "surface": "cockpit",
+      "persona": "Workspace owner",
+      "given": "Managed Cloud, signed Linux Engine in local workspace mode, authenticated HTTP, isolated PostgreSQL and synthetic data.",
+      "channel": "Cockpit in Chromium and independent member HTTP",
+      "id": "cockpit-branding-clear-optional-subtitle-without-reset",
+      "goal": "Clear the optional branding subtitle",
+      "action": "Save a subtitle, clear it in the editor and reopen the saved configuration.",
+      "expected": "The subtitle clears while the configured display name and palette remain intact.",
+      "readback": "The subtitle clears while the configured display name and palette remain intact.",
+      "source": {
+        "path": "qa/exploratory/cockpit-branding-optional-fields/journey.mjs",
+        "line": 83
+      },
+      "suite": "launcher-cockpit-branding-optional-fields",
+      "status": "automated",
+      "criteria": [
+        "The subtitle clears while the configured display name and palette remain intact."
+      ]
+    },
+    {
       "id": "cockpit-branding-subtitle-field-stops-at-160",
       "surface": "cockpit",
       "persona": "Workspace administrator",
@@ -10621,10 +11817,11 @@
         "path": "qa/exploratory/cockpit-feedback-composer/journey.mjs",
         "line": 159
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/http/reference/send-feedback.en.md:59-65 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:243,330-349. The browser composer exposes file attachments without offering native Desktop screenshot capture."
-      ]
+      ],
+      "suite": "launcher-cockpit-feedback-composer"
     },
     {
       "id": "cockpit-feedback-diagnostics-preview-does-not-toggle-consent",
@@ -10640,10 +11837,11 @@
         "path": "qa/exploratory/cockpit-feedback-composer/journey.mjs",
         "line": 147
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/http/reference/send-feedback.en.md:25-26,35-44 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:359-383. Viewing diagnostics while opt-out is selected does not opt the user back in."
-      ]
+      ],
+      "suite": "launcher-cockpit-feedback-composer"
     },
     {
       "id": "cockpit-feedback-form-follows-explicit-language",
@@ -10699,10 +11897,11 @@
         "path": "qa/exploratory/cockpit-feedback-composer/journey.mjs",
         "line": 133
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/http/reference/send-feedback.en.md:23-26 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:184-202. The three-file client limit leaves the first three files intact and reports the rejected fourth."
-      ]
+      ],
+      "suite": "launcher-cockpit-feedback-composer"
     },
     {
       "id": "cockpit-feedback-kind-selection-keeps-draft-text",
@@ -10718,10 +11917,11 @@
         "path": "qa/exploratory/cockpit-feedback-composer/journey.mjs",
         "line": 93
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/http/reference/send-feedback.en.md:20-27 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:257-286. Switching feedback type retains the typed message and changes the prompt."
-      ]
+      ],
+      "suite": "launcher-cockpit-feedback-composer"
     },
     {
       "id": "cockpit-feedback-removes-only-selected-attachment",
@@ -10737,10 +11937,11 @@
         "path": "qa/exploratory/cockpit-feedback-composer/journey.mjs",
         "line": 121
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/http/reference/send-feedback.en.md:24-27 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:309-329. Removing one file keeps the other selected file and the message."
-      ]
+      ],
+      "suite": "launcher-cockpit-feedback-composer"
     },
     {
       "id": "cockpit-feedback-whitespace-does-not-enable-send",
@@ -10756,10 +11957,11 @@
         "path": "qa/exploratory/cockpit-feedback-composer/journey.mjs",
         "line": 109
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "apps/engine/src/http/reference/send-feedback.en.md:22-27 and apps/cockpit/src/features/feedback/feedback-dialog.tsx:429-439. Blank feedback cannot be sent, but a substantive message enables Send."
-      ]
+      ],
+      "suite": "launcher-cockpit-feedback-composer"
     },
     {
       "id": "cockpit-file-cancel-replacement-keeps-content-and-history",
@@ -11098,10 +12300,11 @@
         "path": "qa/exploratory/cockpit-guide-navigation-b/journey.mjs",
         "line": 243
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The guide footer opens the live Engine index in a separate tab with its actual API references and leaves the guide tab in place."
-      ]
+      ],
+      "suite": "launcher-cockpit-guide-navigation-b"
     },
     {
       "id": "cockpit-guide-external-destination-announced-in-accessible-name",
@@ -11215,10 +12418,11 @@
         "path": "qa/exploratory/cockpit-guide-navigation-b/journey.mjs",
         "line": 130
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Searching for a heading phrase that is absent from the title and summary still returns and opens the Desktop sign-in guide."
-      ]
+      ],
+      "suite": "launcher-cockpit-guide-navigation-b"
     },
     {
       "id": "cockpit-guide-first-chapter-has-no-previous-page",
@@ -11293,10 +12497,11 @@
         "path": "qa/exploratory/cockpit-guide-navigation-b/journey.mjs",
         "line": 221
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The visible documentation link in a chapter header returns to the index, from which a different chapter can be opened."
-      ]
+      ],
+      "suite": "launcher-cockpit-guide-navigation-b"
     },
     {
       "id": "cockpit-guide-highlight-only-the-current-section-in-toc",
@@ -11312,10 +12517,11 @@
         "path": "qa/exploratory/cockpit-guide-navigation-b/journey.mjs",
         "line": 184
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Opening the copied heading address lands at the requested section and its Contents entry remains marked as current until the reader navigates or scrolls."
-      ]
+      ],
+      "suite": "launcher-cockpit-guide-navigation-b"
     },
     {
       "id": "cockpit-guide-hosting-cross-section-pager-label",
@@ -11418,20 +12624,21 @@
       "id": "cockpit-guide-missing-chapter-recovers-through-overview",
       "surface": "cockpit",
       "persona": "Documentation reader",
-      "goal": "Open an unknown chapter and use Cockpit’s recovery action to return to Overview and reopen a valid guide.",
+      "goal": "Open an unknown chapter and use Cockpit’s recovery action to return home and reopen a valid guide.",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Open an unknown chapter and use Cockpit’s recovery action to return to Overview and reopen a valid guide.",
-      "expected": "An unknown chapter shows Cockpit’s recovery page. Its action returns to Overview, where the reader can reopen a known guide.",
+      "action": "Open an unknown chapter and use Cockpit’s recovery action to return home and reopen a valid guide.",
+      "expected": "The recovery link for an unknown chapter opens the administrator’s home in Chat. Account Help then opens the index, where a known chapter can be reopened.",
       "readback": "Bulk retest on v14.1.1 (runner suite launcher-cockpit-guide-navigation-b, attempt shard-4/launcher-cockpit-guide-navigation-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/pages/docs.tsx:830-853; apps/cockpit/src/components/failure-state.tsx:95-110. Reviewed readback: Bulk retest on v14.1.0 (runner suite launcher-cockpit-guide-navigation-b, attempt shard-4/launcher-cockpit-guide-navigation-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/pages/docs.tsx:830-853; apps/cockpit/src/components/failure-state.tsx:95-110. Reviewed readback: Bulk retest on v14.0.0 (runner suite launcher-cockpit-guide-navigation-b, attempt shard-4/launcher-cockpit-guide-navigation-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/pages/docs.tsx:830-853; apps/cockpit/src/components/failure-state.tsx:95-110. Reviewed readback: Bulk retest on v13.4.0 (runner suite launcher-cockpit-guide-navigation-b, attempt shard-4/launcher-cockpit-guide-navigation-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/pages/docs.tsx:830-853; apps/cockpit/src/components/failure-state.tsx:95-110. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-cockpit-guide-navigation-b, attempt shard-4/launcher-cockpit-guide-navigation-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/pages/docs.tsx:830-853; apps/cockpit/src/components/failure-state.tsx:95-110. Reviewed readback: Bulk retest on v13.2.0 (runner suite launcher-cockpit-guide-navigation-b, attempt shard-4/launcher-cockpit-guide-navigation-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/pages/docs.tsx:830-853; apps/cockpit/src/components/failure-state.tsx:95-110. Reviewed readback: {\"unknownShown\": true, \"recovered\": \"/cockpit/i/35ab2b86-ae9f-49a2-9c3b-e5e01605b09e\", \"independent\": \"Operate the desktop sign-in\"}",
       "channel": "Cockpit and Engine HTTP",
       "source": {
         "path": "qa/exploratory/cockpit-guide-navigation-b/journey.mjs",
         "line": 202
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "An unknown chapter shows Cockpit’s recovery page. Its action returns to Overview, where the reader can reopen a known guide."
-      ]
+        "The recovery link for an unknown chapter opens the administrator’s home in Chat. Account Help then opens the index, where a known chapter can be reopened."
+      ],
+      "suite": "launcher-cockpit-guide-navigation-b"
     },
     {
       "id": "cockpit-guide-multiword-search-intersects-heading-and-title",
@@ -11622,10 +12829,11 @@
         "path": "qa/exploratory/cockpit-guide-navigation-b/journey.mjs",
         "line": 150
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Opening the filtered Cockpit documentation address in a fresh context restores both the query and the same results."
-      ]
+      ],
+      "suite": "launcher-cockpit-guide-navigation-b"
     },
     {
       "id": "cockpit-guide-screenshot-opens-full-size",
@@ -11849,7 +13057,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 132
+        "line": 149
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
@@ -11858,63 +13066,63 @@
       ]
     },
     {
-      "id": "cockpit-inbox-filter-sheet-dismissal-does-not-apply",
+      "id": "cockpit-inbox-reset-kind-filter-restores-entries",
       "surface": "cockpit",
       "persona": "Inbox curator",
-      "goal": "Dismiss an unapplied inbox filter and retain the visible list",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Dismiss an unapplied inbox filter and retain the visible list",
-      "expected": "Closing the filter sheet without applying keeps the current Inbox rows",
-      "readback": "Bulk retest on v14.3.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110. Reviewed readback: Bulk retest on v14.2.2 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110. Reviewed readback: Bulk retest on v14.1.1 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110. Reviewed readback: Bulk retest on v14.1.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110. Reviewed readback: Bulk retest on v14.0.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110. Reviewed readback: Bulk retest on v13.4.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110. Reviewed readback: Bulk retest on v13.2.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:215-237,412-437; packages/ui/src/organisms/filter-bar.tsx:87-110. Reviewed readback: {\"before\": [\"Depot note A\", \"Station article B\", \"Station reviewing C\"], \"after\": [\"Depot note A\", \"Station article B\", \"Station reviewing C\"], \"http\": \"capture\"}",
+      "goal": "Choosing All after Support restores the complete Inbox membership without editing an item.",
+      "given": "Four entries in the mounted Inbox, one Support item and three Collected items, plus an independent HTTP reader.",
+      "action": "Select Support, then All.",
+      "expected": "Choosing All after Support restores the complete Inbox membership without editing an item.",
+      "readback": "Capture every visible title before the interaction, verify all four seeded items are present exactly once, then compare the complete restored inventory and reopen the support item independently.",
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 94
+        "line": 99
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
       "criteria": [
-        "Closing the filter sheet without applying keeps the current Inbox rows"
+        "Choosing All after Support restores the complete Inbox membership without editing an item."
       ]
     },
     {
-      "id": "cockpit-inbox-filters-intersect-origin-and-review-state",
+      "id": "cockpit-inbox-kind-filter-intersects-search",
       "surface": "cockpit",
       "persona": "Inbox curator",
-      "goal": "Filter the Inbox by both capture origin and collected state",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Filter the Inbox by both capture origin and collected state",
-      "expected": "The collected browser filter excludes the collected note and the browser item under review",
-      "readback": "Bulk retest on v14.3.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:214-237,412-437. Reviewed readback: Bulk retest on v14.2.2 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:214-237,412-437. Reviewed readback: Bulk retest on v14.1.1 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:214-237,412-437. Reviewed readback: Bulk retest on v14.1.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:214-237,412-437. Reviewed readback: Bulk retest on v14.0.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:214-237,412-437. Reviewed readback: Bulk retest on v13.4.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:214-237,412-437. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:214-237,412-437. Reviewed readback: Bulk retest on v13.2.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:214-237,412-437. Reviewed readback: {\"visible\": [\"Station article B\"], \"http\": [\"Station article B\"]}",
+      "goal": "Collected and a search together exclude the matching Support item and nonmatching collected items.",
+      "given": "Four entries in the mounted Inbox, one Support item and three Collected items, plus an independent HTTP reader.",
+      "action": "Search for station and select Collected.",
+      "expected": "Collected and a search together exclude the matching Support item and nonmatching collected items.",
+      "readback": "Compare the exact visible titles with the seeded entries and independently reopen the support item.",
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 104
+        "line": 113
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
       "criteria": [
-        "The collected browser filter excludes the collected note and the browser item under review"
+        "Collected and a search together exclude the matching Support item and nonmatching collected items."
       ]
     },
     {
-      "id": "cockpit-inbox-group-by-origin-keeps-note-and-capture-separate",
+      "id": "cockpit-inbox-kind-groups-preserve-membership",
       "surface": "cockpit",
       "persona": "Inbox curator",
-      "goal": "Keep notes and browser captures in their own groups",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Keep notes and browser captures in their own groups",
-      "expected": "Grouping by origin shows distinct note and browser headings and places each entry in its own group",
-      "readback": "Bulk retest on v14.3.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:238-245,414-416. Reviewed readback: Bulk retest on v14.2.2 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:238-245,414-416. Reviewed readback: Bulk retest on v14.1.1 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:238-245,414-416. Reviewed readback: Bulk retest on v14.1.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:238-245,414-416. Reviewed readback: Bulk retest on v14.0.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:238-245,414-416. Reviewed readback: Bulk retest on v13.4.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:238-245,414-416. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-2/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:238-245,414-416. Reviewed readback: Bulk retest on v13.2.0 (runner suite launcher-cockpit-inbox-controls-b, attempt shard-3/launcher-cockpit-inbox-controls-b): verdict passed, classification engine_log_verified, assertions apps/cockpit/src/features/knowledge/inbox.tsx:238-245,414-416. Reviewed readback: {\"lines\": [\"BROWSER · 2\", \"\\t\\n\\nStation reviewing C\\n\\nBrowser\\n\\n\\t\\nstation.example.test\\n\\tStation Notes\\t\\nIn review\\tNov 26, 2026, 7:37 PM\", \"\\t\\n\\nStation article B\\n\\nBrowser\\n\\n\\t\\nstation.example.test\\n\\tStation Notes\\t\\nCollected\\tNov 26, 2026, 7:37 PM\", \"NOTE · 1\", \"\\t\\n\\nDepot note A\\n\\nNote\\n\\n\\t\\n\\tStation Notes\\t\\nCollected\\tNov 26, 2026, 7:36 PM\"], \"note\": 3, \"capture\": 0, \"origins\": [\"note\", \"capture\"]}",
+      "goal": "Grouping by Kind separates Support and Collected entries. Removing grouping preserves all entries.",
+      "given": "Four entries in the mounted Inbox, one Support item and three Collected items, plus an independent HTTP reader.",
+      "action": "Select Kind, inspect both groups, then select None.",
+      "expected": "Grouping by Kind separates Support and Collected entries. Removing grouping preserves all entries.",
+      "readback": "Capture every visible title before the interaction, verify all four seeded items are present exactly once, then compare the complete restored inventory and reopen the support item independently.",
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 120
+        "line": 133
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
       "criteria": [
-        "Grouping by origin shows distinct note and browser headings and places each entry in its own group"
+        "Grouping by Kind separates Support and Collected entries. Removing grouping preserves all entries."
       ]
     },
     {
@@ -11929,7 +13137,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 144
+        "line": 186
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
@@ -11949,7 +13157,7 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-inbox-controls-b/journey.mjs",
-        "line": 110
+        "line": 126
       },
       "suite": "launcher-cockpit-inbox-controls-b",
       "status": "automated",
@@ -12011,10 +13219,11 @@
         "path": "qa/exploratory/cockpit-feedback/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Beide Feedbacks erscheinen einmal mit exakt gespeichertem Text und Autor. Nur die Einwilligung fügt zulässige Diagnostik ohne Query-Parameter an."
-      ]
+      ],
+      "suite": "cockpit-feedback"
     },
     {
       "id": "cockpit-notification-channel-search-finds-platform",
@@ -12553,66 +13762,6 @@
       ]
     },
     {
-      "id": "cockpit-side-chat-persist-current-connector-context",
-      "surface": "cockpit",
-      "persona": "Cockpit-Operator",
-      "goal": "Im Seitenchat zum richtigen gleichnamigen Objekt fragen",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Für jeden gleichnamigen Connector einen Seitenchat starten und die gespeicherten Beiträge unabhängig öffnen.",
-      "expected": "Beide Chats speichern die jeweilige Objekt-ID und Referenz in separaten Gesprächen.",
-      "readback": "Bulk retest on v13.4.0 (runner suite cockpit-object-context, attempt 20261128T073053Z-c32c01c3): verdict passed, classification passing, assertions ask-about-current-object-in-side-chat. Reviewed readback: Bulk retest on v13.1.2 (runner suite cockpit-object-context, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions ask-about-current-object-in-side-chat. Reviewed readback: Bulk retest on v13.0.2 (runner suite cockpit-object-context, attempt 20261125T091016Z-394dc24b): verdict passed, classification passing, assertions ask-about-current-object-in-side-chat. Reviewed readback: Beide Seitenchat-Anfragen enthielten die jeweilige Connector-ID und Referenz trotz gleichen Titels. Unabhängige API-Lesung zeigte zwei getrennte Threads mit den exakten Referenzen in den Nutzerbeiträgen.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
-      "source": {
-        "path": "qa/exploratory/cockpit-object-context/journey.mjs",
-        "line": null
-      },
-      "suite": "cockpit-object-context",
-      "status": "automated",
-      "criteria": [
-        "Beide Chats speichern die jeweilige Objekt-ID und Referenz in separaten Gesprächen."
-      ]
-    },
-    {
-      "id": "cockpit-side-details-identify-current-same-title-connector",
-      "surface": "cockpit",
-      "persona": "Cockpit-Operator",
-      "goal": "Gleichnamigen Connector über Details eindeutig identifizieren",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Bei geöffneter Seitenleiste zwischen Test und Production wechseln und Kennung, Slug und aktuellen Endpunkt gegenlesen.",
-      "expected": "Details folgt dem ausgewählten Objekt, auch wenn beide Namen gleich sind.",
-      "readback": "Bulk retest on v13.4.0 (runner suite cockpit-object-context, attempt 20261128T073053Z-c32c01c3): verdict passed, classification passing, assertions distinguish-same-titled-connectors. Reviewed readback: Bulk retest on v13.1.2 (runner suite cockpit-object-context, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions distinguish-same-titled-connectors. Reviewed readback: Bulk retest on v13.0.2 (runner suite cockpit-object-context, attempt 20261125T091016Z-394dc24b): verdict passed, classification passing, assertions distinguish-same-titled-connectors. Reviewed readback: Für beide Connectoren folgten Kennung, Slug und Endpunkt dem ausgewählten Objekt und stimmten mit unabhängigem HTTP überein. Die Übersicht zeigte die zugehörige Umgebung.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
-      "source": {
-        "path": "qa/exploratory/cockpit-object-context/journey.mjs",
-        "line": null
-      },
-      "suite": "cockpit-object-context",
-      "status": "automated",
-      "criteria": [
-        "Details folgt dem ausgewählten Objekt, auch wenn beide Namen gleich sind."
-      ]
-    },
-    {
-      "id": "cockpit-side-history-open-exact-audit-and-return-to-object",
-      "surface": "cockpit",
-      "persona": "Cockpit-Operator",
-      "goal": "Objektverlauf zur passenden Audit-Zeile öffnen und zum selben Objekt zurückkehren",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Production-History öffnen, zum vollständigen Audit wechseln und nach Auswahl des neuesten Ereignisses zurückkehren.",
-      "expected": "Kontext und genaue Ereignis-ID bleiben erhalten. Zurück stellt dasselbe Objekt und die History-Ansicht wieder her.",
-      "readback": "Bulk retest on v13.4.0 (runner suite cockpit-object-context, attempt 20261128T073053Z-c32c01c3): verdict passed, classification passing, assertions follow-per-object-history-to-audit. Reviewed readback: Bulk retest on v13.1.2 (runner suite cockpit-object-context, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions follow-per-object-history-to-audit. Reviewed readback: Bulk retest on v13.0.2 (runner suite cockpit-object-context, attempt 20261125T091016Z-394dc24b): verdict passed, classification passing, assertions follow-per-object-history-to-audit. Reviewed readback: Zwei Test- und drei Production-Zeitpunkte stimmten mit HTTP überein. Full Audit behielt Production-Ressourcentyp und ID; Auswahl traf die genaue Audit-ID. Zurück öffnete denselben Production-Connector und alle drei History-Zeitpunkte.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
-      "source": {
-        "path": "qa/exploratory/cockpit-object-context/journey.mjs",
-        "line": null
-      },
-      "suite": "cockpit-object-context",
-      "status": "automated",
-      "criteria": [
-        "Kontext und genaue Ereignis-ID bleiben erhalten. Zurück stellt dasselbe Objekt und die History-Ansicht wieder her."
-      ]
-    },
-    {
       "id": "cockpit-skills-category-inventory-filter-b",
       "surface": "cockpit",
       "persona": "Knowledge maintainer",
@@ -12843,10 +13992,10 @@
       "id": "cockpit-source-due-review-links-overview-to-exact-source",
       "surface": "cockpit",
       "persona": "Knowledge maintainer",
-      "goal": "Plan a review and follow the due reminder from Overview to that source.",
+      "goal": "Plan a review and follow the due reminder from the Inbox to that source.",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Plan a review and follow the due reminder from Overview to that source.",
-      "expected": "A saved overdue review appears on Overview and the Review action opens the corresponding source.",
+      "action": "Plan a review and follow the due reminder from the Inbox to that source.",
+      "expected": "A saved overdue review appears in the Inbox and the Review action opens the corresponding source.",
       "readback": "Bulk retest on v14.2.2 (runner suite launcher-cockpit-source-controls-b, attempt shard-2/launcher-cockpit-source-controls-b): verdict passed, classification engine_log_verified, assertions apps/engine/src/http/reference/maintain-sources-skills-and-files.en.md:56-64. Reviewed readback: Bulk retest on v14.0.0 (runner suite launcher-cockpit-source-controls-b, attempt shard-2/launcher-cockpit-source-controls-b): verdict passed, classification engine_log_verified, assertions apps/engine/src/http/reference/maintain-sources-skills-and-files.en.md:56-64. Reviewed readback: Bulk retest on v13.4.0 (runner suite launcher-cockpit-source-controls-b, attempt shard-8/launcher-cockpit-source-controls-b): verdict passed, classification engine_log_verified, assertions apps/engine/src/http/reference/maintain-sources-skills-and-files.en.md:56-64. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-cockpit-source-controls-b, attempt shard-3/launcher-cockpit-source-controls-b): verdict passed, classification engine_log_verified, assertions apps/engine/src/http/reference/maintain-sources-skills-and-files.en.md:56-64. Reviewed readback: {\"http\": 200, \"href\": \"/cockpit/knowledge/83eab7bb-5b36-4435-9638-a244f9d4ed88\", \"page\": \"/cockpit/i/6424c090-0007-4002-9fa9-acc03e4ce0c5/knowledge/83eab7bb-5b36-4435-9638-a244f9d4ed88\", \"persisted\": \"2026-10-15T00:00:00.000Z\"}",
       "channel": "Cockpit",
       "source": {
@@ -12856,7 +14005,7 @@
       "suite": "launcher-cockpit-source-controls-b",
       "status": "automated",
       "criteria": [
-        "A saved overdue review appears on Overview and the Review action opens the corresponding source."
+        "A saved overdue review appears in the Inbox and the Review action opens the corresponding source."
       ]
     },
     {
@@ -13216,31 +14365,33 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
-        "line": 160
+        "line": 174
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Combine a category selection with a text query and exclude both single-filter controls."
-      ]
+      ],
+      "suite": "launcher-cockpit-source-view-b"
     },
     {
-      "id": "cockpit-source-view-column-toggle-keeps-source-membership",
+      "id": "cockpit-source-view-status-labels-preserve-inventory",
       "surface": "cockpit",
       "persona": "Workspace knowledge curator",
-      "goal": "Hide and restore the source status column without hiding any source.",
+      "goal": "Read active and inactive source labels while retaining the complete Sources inventory.",
       "given": "Managed Cloud with a signed Engine and isolated synthetic fixtures.",
-      "action": "Hide and restore the source status column without hiding any source.",
-      "expected": "Hide and restore the source status column without hiding any source.",
-      "readback": "{\"hidden\": 0, \"shown\": [\"Navigation bundle fixture\", \"Overview due source\", \"Raw source fixture\", \"Review cancellation fixture\"], \"expected\": [\"Navigation bundle fixture\", \"Overview due source\", \"Raw source fixture\", \"Review cancellation fixture\"], \"restored\": 1}",
+      "action": "Deactivate one source, open Sources, restore it, and reopen the collection.",
+      "expected": "The changed source shows Off, then Active. The control stays active and both views retain the independently read inventory.",
+      "readback": "An independent member reads the stored source status and inventory before and after restoring the source.",
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
-        "line": 147
+        "line": 144
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Hide and restore the source status column without hiding any source."
-      ]
+        "Read active and inactive source labels while retaining the complete Sources inventory."
+      ],
+      "suite": "launcher-cockpit-source-view-b"
     },
     {
       "id": "cockpit-source-view-group-link-retains-mode-after-reload",
@@ -13254,12 +14405,13 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
-        "line": 179
+        "line": 229
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Reopen the generated grouping URL and retain its grouping and inventory."
-      ]
+      ],
+      "suite": "launcher-cockpit-source-view-b"
     },
     {
       "id": "cockpit-source-view-group-reset-restores-ungrouped-inventory",
@@ -13273,12 +14425,13 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
-        "line": 189
+        "line": 239
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Reset grouping without dropping or duplicating any source."
-      ]
+      ],
+      "suite": "launcher-cockpit-source-view-b"
     },
     {
       "id": "cockpit-source-view-kind-groups-retain-exact-source-membership",
@@ -13292,12 +14445,13 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
-        "line": 132
+        "line": 129
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Group by source kind and compare each group with the independent source inventory."
-      ]
+      ],
+      "suite": "launcher-cockpit-source-view-b"
     },
     {
       "id": "cockpit-source-view-query-link-opens-filtered-inventory-after-reload",
@@ -13311,12 +14465,14 @@
       "channel": "Cockpit",
       "source": {
         "path": "qa/exploratory/cockpit-source-view-b/journey.mjs",
-        "line": 170
+        "line": 190
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
+        "The unchanged copied URL opens in a fresh authenticated browser context with the original query and exactly the matching source.",
         "Reopen the actual generated query URL and retain the filtered result."
-      ]
+      ],
+      "suite": "launcher-cockpit-source-view-b"
     },
     {
       "id": "cockpit-system-theme-follows-changing-browser",
@@ -14545,15 +15701,15 @@
       ]
     },
     {
-      "id": "first-time-job-services-personalize-chat-and-first-steps",
+      "id": "first-time-job-services-personalize-chat-home-and-new-chat",
       "surface": "cockpit",
-      "persona": "Workspace-Administrator und Mitglied",
-      "goal": "Erste Arbeitsschritte mit eigener Rolle und Diensten vorbereiten",
+      "persona": "Workspace member",
+      "goal": "Prepare the same personal first job from Chat home and a new chat",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Als Mitglied eine eigene Tätigkeit sowie Slack und Jira wählen, Chat und Erste Schritte öffnen und den Bestand unabhängig prüfen.",
-      "expected": "Beide Oberflächen nutzen Tätigkeit und Dienste für einen Vorschlag. Die Auswahl erstellt keine Workflows oder Verbindungen.",
-      "readback": "Bulk retest on v13.4.0 (runner suite first-time-settings, attempt 20261128T073058Z-8e102471): verdict passed, classification passing, assertions first-job-services. Reviewed readback: Bulk retest on v13.1.2 (runner suite first-time-settings, attempt 20261126T103528Z-b75bce5a): verdict passed, classification passing, assertions first-job-services. Reviewed readback: Bulk retest on v13.0.2 (runner suite first-time-settings, attempt 20261125T073955Z-50d11e43): verdict passed, classification passing, assertions first-job-services. Reviewed readback: Beide Oberflächen bereiteten denselben Chat-Text mit Slack und Jira vor. Erste Schritte zeigte Slack vor Jira. Unabhängiger Bestand blieb bei drei Workflows und null Verbindungen.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "action": "Save a custom job and two services, sign in again, and select the starter from the landing page and an explicitly opened new chat.",
+      "expected": "Both composers contain the same saved job and both service names. The workflow and connector inventories stay unchanged.",
+      "readback": "Compare the independent settings and inventory responses with the starter labels and composer values in both views.",
+      "channel": "Cockpit and independent HTTP readback",
       "source": {
         "path": "qa/exploratory/first-time-settings/journey.mjs",
         "line": null
@@ -14561,7 +15717,7 @@
       "suite": "first-time-settings",
       "status": "automated",
       "criteria": [
-        "Beide Oberflächen nutzen Tätigkeit und Dienste für einen Vorschlag. Die Auswahl erstellt keine Workflows oder Verbindungen."
+        "Both composers contain the same saved job and both service names. The workflow and connector inventories stay unchanged."
       ]
     },
     {
@@ -15309,27 +16465,6 @@
         "Wiederkehrende Trial-Kohorte zweimal mit persistiertem Status prüfen"
       ],
       "issue": 565
-    },
-    {
-      "id": "keyboard-close-side-panel-restores-trigger",
-      "surface": "cockpit",
-      "persona": "Tastatur-Nutzer",
-      "goal": "Details-Seitenleiste mit Tastatur schließen",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Seitenleiste per Ctrl+J öffnen und mit Escape schließen.",
-      "expected": "Fokus kehrt zum benannten Auslöser zurück, der nächste Tab erreicht ein benanntes Feld.",
-      "readback": "Bulk retest on v13.4.0 (runner suite keyboard-cockpit, attempt 20261128T073048Z-bdfecc9d): verdict passed, classification passing, assertions side-panel-keyboard-dismissal. Reviewed readback: Bulk retest on v13.1.2 (runner suite keyboard-cockpit, attempt 20261126T103536Z-a289b562): verdict passed, classification passing, assertions side-panel-keyboard-dismissal. Reviewed readback: Bulk retest on v13.0.2 (runner suite keyboard-cockpit, attempt 20261125T074005Z-85639a41): verdict passed, classification passing, assertions side-panel-keyboard-dismissal. Reviewed readback: Details war fokussiert; Escape setzte Fokus auf Open side panel, nächster Tab erreichte ein benanntes Element.",
-      "channel": "Cockpit und HTTP",
-      "source": {
-        "path": "qa/exploratory/keyboard-cockpit/cases.mjs",
-        "line": null
-      },
-      "suite": "keyboard-cockpit",
-      "status": "automated",
-      "tier": "regression",
-      "criteria": [
-        "Fokus kehrt zum benannten Auslöser zurück, der nächste Tab erreicht ein benanntes Feld."
-      ]
     },
     {
       "id": "keyboard-create-inbox-note",
@@ -17520,8 +18655,8 @@
       "persona": "First-time workspace administrator",
       "goal": "Orient in Cockpit in English on desktop and German on mobile",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Sign in, choose locale, skip optional setup, and open Overview in fresh desktop and mobile browser contexts.",
-      "expected": "Overview has the expected translated navigation and heading. Overview has no horizontal document overflow.",
+      "action": "Sign in, choose locale, skip optional setup, and open Inbox in fresh desktop and mobile browser contexts.",
+      "expected": "Inbox has the expected translated navigation and heading. Inbox has no horizontal document overflow.",
       "readback": "Bulk retest on v13.4.0 (runner suite personas, attempt 20261128T073055Z-a8668b54): verdict passed, classification passing, assertions en-authenticate, en-navigation, de-authenticate, de-navigation. Reviewed readback: Bulk retest on v13.1.2 (runner suite personas, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions en-authenticate, en-navigation, de-authenticate, de-navigation. Reviewed readback: Bulk retest on v13.0.2 (runner suite personas, attempt 20261125T074005Z-85639a41): verdict passed, classification passing, assertions en-authenticate, en-navigation, de-authenticate, de-navigation. Reviewed readback: Both locales authenticated; translated Overview navigation was visible with no horizontal overflow and retained screenshots.",
       "channel": "Released Cockpit browser UI",
       "source": {
@@ -17531,7 +18666,7 @@
       "suite": "personas",
       "status": "automated",
       "criteria": [
-        "Overview has the expected translated navigation and heading. Overview has no horizontal document overflow."
+        "Inbox has the expected translated navigation and heading. Inbox has no horizontal document overflow."
       ]
     },
     {
@@ -20474,15 +21609,15 @@
       ]
     },
     {
-      "id": "workflow-review-ignores-personal-production-default",
+      "id": "workflow-first-approval-opens-in-production-for-both-personal-defaults",
       "surface": "cockpit",
-      "persona": "Workspace-Administrator und Mitglied",
-      "goal": "Neue Workflow-Prüfung in der persönlichen Umgebung beginnen",
+      "persona": "Workspace administrator and member",
+      "goal": "Review the first approval of a new draft in Production",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Als Mitglied mit persönlicher Vorgabe Production zwei neue Entwürfe öffnen und API-Vorschauen für beide Umgebungen prüfen.",
-      "expected": "Bei zwei zulässigen Umgebungen startet die Prüfung in der persönlich gespeicherten Umgebung Production.",
-      "readback": "Bulk retest on v13.4.0 (runner suite first-time-settings, attempt 20261128T073058Z-8e102471): verdict passed, classification recovered, assertions workflow-review-environment. Reviewed readback: Bulk retest on v13.1.2 (runner suite first-time-settings, attempt 20261126T103528Z-b75bce5a): verdict passed, classification recovered, assertions workflow-review-environment. Reviewed readback: Bulk retest on v13.0.2 (runner suite first-time-settings, attempt 20261125T073955Z-50d11e43): verdict passed, classification passing, assertions workflow-review-environment. Reviewed readback: Beide Mitgliedsentwürfe öffneten in Test. Beide API-Vorschauen waren zulässig; manuelle Auswahl von Production gelang. Der Admin-Kontrollfall startete erwartungsgemäß in Test. Jeder Entwurf blieb inaktiv.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "action": "Open one draft for each personal environment and a second member draft. Compare the first preview with the independently read version and environment.",
+      "expected": "The first approval opens in Production for both personal defaults. Both previews are eligible and leaving the review keeps the draft inactive.",
+      "readback": "Compare the browser request, version and preview digest with HTTP readback. The dialog offers no environment switch.",
+      "channel": "Cockpit and independent HTTP readback",
       "source": {
         "path": "qa/exploratory/first-time-settings/journey.mjs",
         "line": null
@@ -20490,7 +21625,7 @@
       "suite": "first-time-settings",
       "status": "automated",
       "criteria": [
-        "Bei zwei zulässigen Umgebungen startet die Prüfung in der persönlich gespeicherten Umgebung Production."
+        "The first approval opens in Production for both personal defaults. Both previews are eligible and leaving the review keeps the draft inactive."
       ]
     },
     {
@@ -21345,6 +22480,26 @@
       "status": "automated",
       "criteria": [
         "The advertised minimum updates without restart. The former version gets 426 desktop_app_outdated; the exact new minimum still redirects to confirmation. Neither start creates an installation."
+      ]
+    },
+    {
+      "id": "desktop-http-repeat-content-retains-independent-inbox-items-with-shared-file",
+      "surface": "http",
+      "persona": "Inbox collector",
+      "goal": "Recollect an identical document after discarding its earlier collection",
+      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
+      "action": "Retry a file request, repeat the open collection, discard it and collect the same document again with a fresh request ID.",
+      "expected": "The retry preserves the version, the open duplicate adds evidence, and recollection creates a separate item with its own title referencing the same stored bytes.",
+      "readback": "An independent member reads both items, checks their states and titles, lists the one new file and downloads its original content.",
+      "channel": "Engine HTTP",
+      "source": {
+        "path": "qa/exploratory/clipper-desktop-http-collection-identity-b/journey.mjs",
+        "line": 125
+      },
+      "suite": "launcher-clipper-desktop-http-collection-identity-b",
+      "status": "automated",
+      "criteria": [
+        "The retry preserves the version, the open duplicate adds evidence, and recollection creates a separate item with its own title referencing the same stored bytes."
       ]
     },
     {
@@ -22936,10 +24091,11 @@
         "path": "qa/exploratory/http-clip-note-controls/journey.mjs",
         "line": 67
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A maximum-length clip annotation stays separate from the captured body, and an oversized annotation is rejected."
-      ]
+      ],
+      "suite": "launcher-http-clip-note-controls"
     },
     {
       "id": "clipper-http-blank-author-retry-preserves-unicode-attribution",
@@ -22974,10 +24130,11 @@
         "path": "qa/exploratory/http-clips-and-notes/journey.mjs",
         "line": 67
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 2,000,000-character capture body survives storage. One more character is rejected without creating a clip."
-      ]
+      ],
+      "suite": "launcher-http-clips-and-notes"
     },
     {
       "id": "clipper-http-capture-filter-includes-restored-drafts",
@@ -23012,10 +24169,11 @@
         "path": "qa/exploratory/http-intake-capture-search/journey.mjs",
         "line": 67
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Capture time remains in the immutable original when the clip title is edited later."
-      ]
+      ],
+      "suite": "launcher-http-intake-capture-search"
     },
     {
       "id": "clipper-http-capture-title-max-length",
@@ -23031,17 +24189,18 @@
         "path": "qa/exploratory/http-intake-title-and-delete/journey.mjs",
         "line": 67
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 1000-character Unicode title is saved exactly. A 1001-character title is rejected without creating another clip."
-      ]
+      ],
+      "suite": "launcher-http-intake-title-and-delete"
     },
     {
       "id": "clipper-http-category-name-length-boundary",
       "surface": "http",
       "persona": "Intake user",
       "goal": "Collect into a category at the documented length limit",
-      "given": "Synthetic items, two independent identities and isolated Managed Cloud Engine.",
+      "given": "Two independent identities in one isolated local workspace.",
       "action": "Submit otherwise valid synthetic clips with 40 and 41 character category names.",
       "expected": "A 40-character category is accepted and independently readable. A 41-character category is rejected and creates no clip.",
       "readback": "201 and exact category on independent readback at 40; 400 bad_request and unchanged inventory at 41.",
@@ -23050,10 +24209,11 @@
         "path": "qa/exploratory/clipper-http-edit-boundaries/journey.mjs",
         "line": 67
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 40-character category is accepted and independently readable. A 41-character category is rejected and creates no clip."
-      ]
+      ],
+      "suite": "launcher-clipper-http-edit-boundaries"
     },
     {
       "id": "clipper-http-changing-category-keeps-existing-source-evidence",
@@ -23203,10 +24363,11 @@
         "path": "qa/exploratory/http-source-and-restore/journey.mjs",
         "line": 67
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The stored clip and mention both return the exact encoded source address for reopening."
-      ]
+      ],
+      "suite": "launcher-http-source-and-restore"
     },
     {
       "id": "clipper-http-evidence-time-preserves-fractional-offset-instant",
@@ -23241,10 +24402,11 @@
         "path": "qa/exploratory/clipper-desktop-capture-consistency/journey.mjs",
         "line": 67
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A clip without a category uses the caller default. An explicit choice applies only to that clip, and the other user keeps a different default."
-      ]
+      ],
+      "suite": "launcher-clipper-desktop-capture-consistency"
     },
     {
       "id": "clipper-http-explicit-original-byline-survives-restored-capture",
@@ -23358,10 +24520,11 @@
         "path": "qa/exploratory/http-intake-validation/journey.mjs",
         "line": 67
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An invalid default category replacement is rejected. The next capture still uses the valid saved default."
-      ]
+      ],
+      "suite": "launcher-http-intake-validation"
     },
     {
       "id": "clipper-http-invalid-origin-recovers-with-capture-filter",
@@ -23763,10 +24926,11 @@
         "path": "qa/exploratory/http-capture-text-limits/journey.mjs",
         "line": 67
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 1000-character publication label survives capture. A 1001-character label is rejected without creating another clip."
-      ]
+      ],
+      "suite": "launcher-http-capture-text-limits"
     },
     {
       "id": "clipper-http-recapture-discarded-page-creates-review-item",
@@ -24271,10 +25435,11 @@
         "path": "qa/exploratory/http-intake-title-and-delete/journey.mjs",
         "line": 83
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Permanent deletion refuses a collected note, then removes it after discard while leaving the other note intact."
-      ]
+      ],
+      "suite": "launcher-http-intake-title-and-delete"
     },
     {
       "id": "desktop-http-descriptor-advertises-feedback-destinations",
@@ -24944,10 +26109,11 @@
         "path": "qa/exploratory/http-intake-capture-search/journey.mjs",
         "line": 83
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An encoded title substring with a plus sign and Unicode matches only the exact note title, case-insensitively."
-      ]
+      ],
+      "suite": "launcher-http-intake-capture-search"
     },
     {
       "id": "desktop-http-mention-id-selects-note-despite-conflicting-search",
@@ -25020,10 +26186,11 @@
         "path": "qa/exploratory/http-capture-text-limits/journey.mjs",
         "line": 82
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 200-character title query finds exactly the matching note. A 201-character query is refused with the note unchanged."
-      ]
+      ],
+      "suite": "launcher-http-capture-text-limits"
     },
     {
       "id": "desktop-http-mention-reflects-discard-and-restore-state",
@@ -25077,10 +26244,11 @@
         "path": "qa/exploratory/http-clips-and-notes/journey.mjs",
         "line": 84
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A multiline body edit round-trips exactly and leaves the original quick-note snapshot intact."
-      ]
+      ],
+      "suite": "launcher-http-clips-and-notes"
     },
     {
       "id": "desktop-http-note-request-conflict-preserves-first-capture",
@@ -25096,10 +26264,11 @@
         "path": "qa/exploratory/clipper-desktop-capture-consistency/journey.mjs",
         "line": 88
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Retrying an identical quick-note request returns the same item. Changed content with that request ID gets 409 and must not replace or duplicate the original."
-      ]
+      ],
+      "suite": "launcher-clipper-desktop-capture-consistency"
     },
     {
       "id": "desktop-http-note-snapshot-requires-source-for-capture",
@@ -25115,10 +26284,11 @@
         "path": "qa/exploratory/http-intake-validation/journey.mjs",
         "line": 82
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A quick note with an original title and no source is accepted. Source URL metadata without a capture address is rejected without adding a note."
-      ]
+      ],
+      "suite": "launcher-http-intake-validation"
     },
     {
       "id": "desktop-http-original-and-working-note-titles-stay-distinct",
@@ -25354,6 +26524,46 @@
       ]
     },
     {
+      "surface": "http",
+      "persona": "Inbox collector",
+      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
+      "channel": "Engine HTTP",
+      "id": "clipper-http-proposal-deduplicates-selected-source",
+      "goal": "Deduplicate selected clips in a proposal",
+      "action": "Select one clip twice and another once, then reopen the proposal as a second member.",
+      "expected": "Exactly two distinct IDs appear in canonical ID order, each paired with its own original source URL.",
+      "readback": "Exactly two distinct IDs appear in canonical ID order, each paired with its own original source URL.",
+      "source": {
+        "path": "qa/exploratory/clipper-desktop-http-proposal-revision-b/journey.mjs",
+        "line": 84
+      },
+      "suite": "launcher-clipper-desktop-http-proposal-revision-b",
+      "status": "automated",
+      "criteria": [
+        "Exactly two distinct IDs appear in canonical ID order, each paired with its own original source URL."
+      ]
+    },
+    {
+      "id": "desktop-http-quick-note-recovers-after-stale-edit",
+      "surface": "http",
+      "persona": "Quick note editor",
+      "goal": "Recover a quick note edit after a version conflict.",
+      "given": "Two independent identities in one isolated local workspace.",
+      "action": "Edit the same note from two identities, then retry the stale edit using the refreshed version.",
+      "expected": "The stale edit returns 409 and preserves the winning title. The retry saves the second title and preserves the original snapshot.",
+      "readback": "Both editors read the same initial version. Independent reads confirm the title and version after each accepted change and the unchanged original snapshot.",
+      "channel": "HTTP",
+      "source": {
+        "path": "qa/exploratory/clipper-http-edit-boundaries/journey.mjs",
+        "line": 85
+      },
+      "status": "automated",
+      "criteria": [
+        "The stale edit returns 409 and preserves the winning title. The retry saves the second title and preserves the original snapshot."
+      ],
+      "suite": "launcher-clipper-http-edit-boundaries"
+    },
+    {
       "id": "desktop-http-quick-note-move-updates-mention-category",
       "surface": "http",
       "persona": "Workspace member",
@@ -25482,10 +26692,11 @@
         "path": "qa/exploratory/http-clip-note-controls/journey.mjs",
         "line": 84
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A signed-in stale delete conflicts and preserves a discarded note. The current revision can then be removed."
-      ]
+      ],
+      "suite": "launcher-http-clip-note-controls"
     },
     {
       "id": "desktop-http-stale-restore-keeps-note-discarded",
@@ -25501,10 +26712,11 @@
         "path": "qa/exploratory/http-source-and-restore/journey.mjs",
         "line": 79
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A stale restore returns 409 and leaves a note discarded. A fresh version restores the note to collected."
-      ]
+      ],
+      "suite": "launcher-http-source-and-restore"
     },
     {
       "id": "desktop-http-text-quick-note-does-not-create-attachment",
@@ -25584,10 +26796,11 @@
         "path": "qa/exploratory/package18-recipes/journey.mjs",
         "line": 92
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The active token produces an active status. The rejected token receives the provider error and cannot produce an active result."
-      ]
+      ],
+      "suite": "launcher-recipe-cloudflare-token"
     },
     {
       "id": "dns-operator-read-only-selected-zone-records",
@@ -25603,10 +26816,11 @@
         "path": "qa/exploratory/package18-recipes/journey.mjs",
         "line": 87
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "One authenticated page-1 request targets the selected zone. Reopened output preserves its TXT record exactly and excludes the Tokyo record."
-      ]
+      ],
+      "suite": "launcher-recipe-dns-records"
     },
     {
       "id": "docker-engine-reaches-host-through-host-docker-internal",
@@ -26449,10 +27663,11 @@
         "path": "qa/exploratory/engine-http-operations-figures-b/journey.mjs",
         "line": 122
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A window without conversation turns reports zero turns and no questions-per-turn ratio."
-      ]
+      ],
+      "suite": "launcher-engine-http-operations-figures-b"
     },
     {
       "id": "engine-http-operations-failed-link-matches-run-list-window",
@@ -26468,10 +27683,11 @@
         "path": "qa/exploratory/engine-http-operations-figures-b/journey.mjs",
         "line": 116
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The failed-run link carries the same interval and state as the independent filtered run inventory."
-      ]
+      ],
+      "suite": "launcher-engine-http-operations-figures-b"
     },
     {
       "id": "engine-http-operations-plain-workflow-does-not-inflate-task-run-metric",
@@ -26487,10 +27703,11 @@
         "path": "qa/exploratory/engine-http-operations-figures-b/journey.mjs",
         "line": 129
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A window with an ordinary workflow execution but no task runs has zero task runs."
-      ]
+      ],
+      "suite": "launcher-engine-http-operations-figures-b"
     },
     {
       "id": "engine-http-operations-run-success-rate-matches-terminal-receipts",
@@ -26506,10 +27723,11 @@
         "path": "qa/exploratory/engine-http-operations-figures-b/journey.mjs",
         "line": 106
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Report success rate from independently reopened successful and failed executions."
-      ]
+      ],
+      "suite": "launcher-engine-http-operations-figures-b"
     },
     {
       "id": "engine-http-operations-run-timestamp-half-open",
@@ -26525,10 +27743,11 @@
         "path": "qa/exploratory/engine-http-operations-figures-b/journey.mjs",
         "line": 97
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "One recorded execution belongs to the window starting at its start instant, but not to an earlier window ending at that instant."
-      ]
+      ],
+      "suite": "launcher-engine-http-operations-figures-b"
     },
     {
       "id": "engine-http-operations-transform-only-workflow-does-not-create-prompt-cache-flow",
@@ -26544,10 +27763,11 @@
         "path": "qa/exploratory/engine-http-operations-figures-b/journey.mjs",
         "line": 136
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A window containing only a transform workflow does not create an LLM prompt-cache flow."
-      ]
+      ],
+      "suite": "launcher-engine-http-operations-figures-b"
     },
     {
       "id": "engine-http-quality-failure-reasons-match-failed-step-code",
@@ -26563,10 +27783,11 @@
         "path": "qa/exploratory/engine-http-workflow-quality-b/journey.mjs",
         "line": 103
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The failure reason and its count match the independent execution-step receipt."
-      ]
+      ],
+      "suite": "launcher-engine-http-workflow-quality-b"
     },
     {
       "id": "engine-http-quality-malformed-window-recovers-to-proven-positive-report",
@@ -26582,10 +27803,11 @@
         "path": "qa/exploratory/engine-http-workflow-quality-b/journey.mjs",
         "line": 125
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An invalid window returns the documented error and the corrected request returns the independent fixture counts."
-      ]
+      ],
+      "suite": "launcher-engine-http-workflow-quality-b"
     },
     {
       "id": "engine-http-quality-offset-bounds-resolve-to-same-quality-report",
@@ -26601,10 +27823,11 @@
         "path": "qa/exploratory/engine-http-workflow-quality-b/journey.mjs",
         "line": 118
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Equivalent offset and UTC intervals produce the same quality counts and canonical bounds."
-      ]
+      ],
+      "suite": "launcher-engine-http-workflow-quality-b"
     },
     {
       "id": "engine-http-quality-one-shot-rate-matches-three-terminal-runs",
@@ -26620,10 +27843,11 @@
         "path": "qa/exploratory/engine-http-workflow-quality-b/journey.mjs",
         "line": 96
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Two successes and one failure yield a one-shot success rate of two thirds rounded to three decimals."
-      ]
+      ],
+      "suite": "launcher-engine-http-workflow-quality-b"
     },
     {
       "id": "engine-http-quality-ordinary-failures-do-not-populate-post-repair",
@@ -26639,10 +27863,11 @@
         "path": "qa/exploratory/engine-http-workflow-quality-b/journey.mjs",
         "line": 110
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An ordinary failed workflow with no applied repair is not counted as a post-repair outcome."
-      ]
+      ],
+      "suite": "launcher-engine-http-workflow-quality-b"
     },
     {
       "id": "engine-http-quality-workflow-filter-separates-sibling-outcomes",
@@ -26658,10 +27883,11 @@
         "path": "qa/exploratory/engine-http-workflow-quality-b/journey.mjs",
         "line": 90
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Filtering by workflow excludes the independent sibling workflow and its outcomes."
-      ]
+      ],
+      "suite": "launcher-engine-http-workflow-quality-b"
     },
     {
       "id": "engine-http-report-blank-declared-retains-run-output",
@@ -26820,6 +28046,26 @@
       "status": "automated",
       "criteria": [
         "The same public scraper information is available as actual HTML and as Markdown for a terminal client."
+      ]
+    },
+    {
+      "surface": "http",
+      "persona": "Engine operator",
+      "given": "Signed standalone Engine, isolated synthetic Managed Cloud fixture.",
+      "channel": "Engine HTTP",
+      "id": "engine-http-status-probes-distinguish-liveness-and-readiness",
+      "goal": "Distinguish liveness and readiness",
+      "action": "Read both probe endpoints on the same running engine.",
+      "expected": "Liveness is minimal and readiness reports each dependency check.",
+      "readback": "Liveness is minimal and readiness reports each dependency check.",
+      "source": {
+        "path": "qa/exploratory/engine-http-probe-artifacts-b/journey.mjs",
+        "line": 74
+      },
+      "suite": "launcher-engine-http-probe-artifacts-b",
+      "status": "automated",
+      "criteria": [
+        "Liveness is minimal and readiness reports each dependency check."
       ]
     },
     {
@@ -27268,10 +28514,11 @@
         "path": "qa/exploratory/package18-recipes/journey.mjs",
         "line": 92
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "One selected-charge read returns the exact amount, refund, currency, booking time and description."
-      ]
+      ],
+      "suite": "launcher-recipe-stripe-charge"
     },
     {
       "id": "finance-retains-decimal-cent-above-javascript-integer-range",
@@ -28221,6 +29468,26 @@
       "tier": "regression",
       "criteria": [
         "When two fields are marked as Markdown, the first declared field becomes the stored report."
+      ]
+    },
+    {
+      "surface": "http",
+      "persona": "Workspace member reopening run reports",
+      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
+      "channel": "HTTP",
+      "id": "http-result-markdown-marks-ascii-one-byte-over-limit",
+      "goal": "Check the Markdown byte limit",
+      "action": "Submit ASCII Markdown at the byte limit and one byte over.",
+      "expected": "The 65536-byte value is intact. One excess byte is removed and the truncation flag is set.",
+      "readback": "The 65536-byte value is intact. One excess byte is removed and the truncation flag is set.",
+      "source": {
+        "path": "qa/exploratory/http-result-markdown-contract/journey.mjs",
+        "line": 72
+      },
+      "suite": "launcher-http-result-markdown-contract",
+      "status": "automated",
+      "criteria": [
+        "The 65536-byte value is intact. One excess byte is removed and the truncation flag is set."
       ]
     },
     {
@@ -30042,10 +31309,11 @@
         "path": "qa/exploratory/package18-recipes/journey.mjs",
         "line": 92
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The receiver gets the exact JQL text and requested field list. The saved output contains only the matching issue and its projected fields."
-      ]
+      ],
+      "suite": "launcher-recipe-jira-jql"
     },
     {
       "id": "knowledge-curator-appends-a-new-document-without-replacing-the-original",
@@ -30967,10 +32235,11 @@
         "path": "qa/exploratory/package18-recipes/journey.mjs",
         "line": 87
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The receiver gets the exact URL bytes and Markdown request header. Reopened execution output exactly matches the Markdown returned by that receiver."
-      ]
+      ],
+      "suite": "launcher-recipe-jina-markdown"
     },
     {
       "id": "recipe-editors-preserve-winning-zone-query-on-version-conflict",
@@ -31100,10 +32369,11 @@
         "path": "qa/exploratory/package18-recipes/journey.mjs",
         "line": 92
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The request preserves the private and owner filters and reopens only the private owned repository."
-      ]
+      ],
+      "suite": "launcher-recipe-github-owned"
     },
     {
       "id": "second-admin-confirms-stdio-mcp-command-on-multi-user-engine",
@@ -31717,7 +32987,13 @@
       "surface": "http",
       "suite": "launcher-workspace-admin-snoozes-and-restores-an-entry-in-step",
       "status": "automated",
-      "goal": "Declared by launcher-workspace-admin-snoozes-and-restores-an-entry-in-step"
+      "goal": "The administrator can defer and restore connector incidents and verify each action.",
+      "criteria": [
+        "After each change, the Inbox shows the active connector rows, and MCP lists each incident as active or snoozed. Deferring a connector leaves the intake count unchanged.",
+        "The API defers and restores the first incident. For the second, Show again tomorrow confirms the selection and sets the deadline to 08:00 the following day in the browser’s local time. Restoring it through the API makes it visible again.",
+        "On releases with the historical Overview, the Snoozed section supports Show again and the connector action offers a three-hour snooze.",
+        "A 31-day snooze is refused without changing the state. Four successful audit events must match the two incident keys and the four request traces."
+      ]
     },
     {
       "id": "workspace-scoped-setting-write-requires-explicit-tenant",
@@ -32159,10 +33435,11 @@
         "path": "qa/exploratory/mcp-connector-navigation/journey.mjs",
         "line": 118
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Sorted category pages return each matching connector once, keep the same filtered total and reject a zero limit."
-      ]
+      ],
+      "suite": "launcher-mcp-connector-navigation"
     },
     {
       "id": "integration-inventory-enabled-filters-partition-mcp-catalog",
@@ -32411,10 +33688,11 @@
         "path": "qa/exploratory/mcp-connector-navigation/journey.mjs",
         "line": 94
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A connector moved to a new category appears there and disappears from the old list in the existing MCP session."
-      ]
+      ],
+      "suite": "launcher-mcp-connector-navigation"
     },
     {
       "id": "mcp-connector-clear-description-visible",
@@ -32570,10 +33848,11 @@
         "path": "qa/exploratory/mcp-documentation-discovery/journey.mjs",
         "line": 145
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An unbound connector-doc search asks for a connector, while an explicit product-doc search still works without a connector."
-      ]
+      ],
+      "suite": "launcher-mcp-documentation-discovery"
     },
     {
       "id": "mcp-connector-empty-config-has-no-config-placeholders",
@@ -32652,6 +33931,26 @@
       ]
     },
     {
+      "id": "mcp-workflow-declared-schedule-is-unbound",
+      "surface": "mcp",
+      "persona": "Integration operator",
+      "goal": "A declared schedule without a binding is reported as declared_unbound while an ordinary workflow has a request trigger.",
+      "given": "Synthetic workflows and independent HTTP reader in an isolated signed Engine.",
+      "action": "Create a workflow with a schedule declaration and a request-triggered control. Verify the automatic schedule binding, remove it through HTTP, then reopen the workflow through MCP and an independent HTTP reader.",
+      "expected": "A declared schedule without a binding is reported as declared_unbound while an ordinary workflow has a request trigger.",
+      "readback": "Compare the effective trigger in both reads, the absent binding, and the request trigger of the control workflow.",
+      "channel": "MCP",
+      "source": {
+        "path": "qa/exploratory/mcp-integration-detail/journey.mjs",
+        "line": 83
+      },
+      "status": "automated",
+      "criteria": [
+        "A declared schedule without a binding is reported as declared_unbound while an ordinary workflow has a request trigger."
+      ],
+      "suite": "launcher-mcp-integration-detail"
+    },
+    {
       "id": "mcp-connector-rename-retains-identity",
       "surface": "mcp",
       "persona": "Integration operator",
@@ -32663,12 +33962,13 @@
       "channel": "MCP",
       "source": {
         "path": "qa/exploratory/mcp-integration-detail/journey.mjs",
-        "line": 99
+        "line": 105
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Renaming a synthetic connector changes its display name across MCP and HTTP while retaining its connector ID and slug."
-      ]
+      ],
+      "suite": "launcher-mcp-integration-detail"
     },
     {
       "id": "mcp-connector-resource-reopens-exact-saved-connection-metadata",
@@ -33099,10 +34399,11 @@
         "path": "qa/exploratory/mcp-connector-ranking/journey.mjs",
         "line": 136
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Selecting the dev environment inside a category excludes prod and excludes a dev connector from another category."
-      ]
+      ],
+      "suite": "launcher-mcp-connector-ranking"
     },
     {
       "id": "mcp-find-connector-exact-id-overrides-text",
@@ -33118,10 +34419,11 @@
         "path": "qa/exploratory/mcp-connector-ranking/journey.mjs",
         "line": 151
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An explicit connector ID selects its exact record even when the query names a different real connector."
-      ]
+      ],
+      "suite": "launcher-mcp-connector-ranking"
     },
     {
       "id": "mcp-find-connector-explains-description-only-match",
@@ -33137,10 +34439,11 @@
         "path": "qa/exploratory/mcp-connector-ranking/journey.mjs",
         "line": 96
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A description-only connector match reports its description field and search term as the reason, while excluding an unrelated peer."
-      ]
+      ],
+      "suite": "launcher-mcp-connector-ranking"
     },
     {
       "id": "mcp-find-connector-folds-accented-display-name",
@@ -33156,10 +34459,11 @@
         "path": "qa/exploratory/mcp-connector-ranking/journey.mjs",
         "line": 123
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An ASCII case-insensitive search finds the connector whose saved display name includes a diacritic."
-      ]
+      ],
+      "suite": "launcher-mcp-connector-ranking"
     },
     {
       "id": "mcp-find-connector-ranks-identity-before-description",
@@ -33175,10 +34479,11 @@
         "path": "qa/exploratory/mcp-connector-ranking/journey.mjs",
         "line": 84
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A connector matching the search in its name ranks ahead of a connector matching only in its description."
-      ]
+      ],
+      "suite": "launcher-mcp-connector-ranking"
     },
     {
       "id": "mcp-find-connector-wildcard-reports-truncated-total",
@@ -33194,10 +34499,11 @@
         "path": "qa/exploratory/mcp-connector-ranking/journey.mjs",
         "line": 108
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "With a wildcard query and a limit of one, the tool reports the full filtered total and marks the response as truncated."
-      ]
+      ],
+      "suite": "launcher-mcp-connector-ranking"
     },
     {
       "id": "mcp-health-resource-matches-independent-operator-digest",
@@ -33680,12 +34986,34 @@
       "channel": "Streamable HTTP MCP and independent Engine HTTP",
       "source": {
         "path": "qa/exploratory/mcp-integration-discovery/journey.mjs",
-        "line": 99
+        "line": 102
       },
       "suite": "launcher-mcp-integration-discovery",
       "status": "automated",
       "criteria": [
         "MCP tool schema lines 57–77: filter by connector ID or slug, including direct bindings and named base URL references."
+      ]
+    },
+    {
+      "id": "mcp-operator-resolves-confluence-page-from-pasted-url",
+      "surface": "mcp",
+      "persona": "Integration operator",
+      "goal": "Identify a pasted page and discover matching API templates.",
+      "given": "An isolated workspace with the built-in templates and an independent reader.",
+      "action": "Submit a direct page link, the corresponding service API URL and an unrelated service API URL to MCP and HTTP.",
+      "expected": "The page link resolves its numeric ID. Both APIs return the same template candidates for each URL.",
+      "readback": "Compare MCP and HTTP candidates and verify that the connector inventory stays unchanged.",
+      "channel": "MCP and HTTP",
+      "source": {
+        "path": "qa/exploratory/mcp-integration-discovery/journey.mjs",
+        "line": 70
+      },
+      "suite": "launcher-mcp-integration-discovery",
+      "status": "automated",
+      "criteria": [
+        "Resolve the numeric page ID from the direct link.",
+        "Match each service API URL to its own template.",
+        "Keep the independent HTTP candidate lists and the before-and-after connector inventory consistent."
       ]
     },
     {
@@ -33772,10 +35100,11 @@
         "path": "qa/exploratory/mcp-documentation-discovery/journey.mjs",
         "line": 120
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The MCP result cap is honored and snippets are excerpts of the served chapter, not full chapters."
-      ]
+      ],
+      "suite": "launcher-mcp-documentation-discovery"
     },
     {
       "id": "mcp-product-doc-search-recovers-from-empty-results",
@@ -33791,10 +35120,11 @@
         "path": "qa/exploratory/mcp-documentation-discovery/journey.mjs",
         "line": 133
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A query with no matching words returns an empty list and does not prevent a useful follow-up in the same session."
-      ]
+      ],
+      "suite": "launcher-mcp-documentation-discovery"
     },
     {
       "id": "mcp-product-doc-search-reports-released-chapter-digest",
@@ -33810,10 +35140,11 @@
         "path": "qa/exploratory/mcp-documentation-discovery/journey.mjs",
         "line": 99
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "MCP document hits identify the exact localized release chapter by SHA-256 and bundle path."
-      ]
+      ],
+      "suite": "launcher-mcp-documentation-discovery"
     },
     {
       "id": "mcp-product-doc-search-restricts-results-to-requested-language",
@@ -33829,10 +35160,11 @@
         "path": "qa/exploratory/mcp-documentation-discovery/journey.mjs",
         "line": 85
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A German search returns only German hits and an English search only English hits, with titles from the independently served documentation."
-      ]
+      ],
+      "suite": "launcher-mcp-documentation-discovery"
     },
     {
       "id": "mcp-product-doc-search-returns-resolvable-section-anchor",
@@ -33848,10 +35180,11 @@
         "path": "qa/exploratory/mcp-documentation-discovery/journey.mjs",
         "line": 108
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Searching for the Desktop-session duration section yields its section anchor, which also exists in the HTTP documentation bundle."
-      ]
+      ],
+      "suite": "launcher-mcp-documentation-discovery"
     },
     {
       "id": "mcp-prompt-display-title-is-not-a-protocol-key",
@@ -35174,6 +36507,26 @@
       ]
     },
     {
+      "id": "mcp-template-unknown-vendor-returns-no-suggestion",
+      "surface": "mcp",
+      "persona": "Integration operator",
+      "goal": "An unmatched vendor yields an empty suggestion roster, while a known vendor still gives its template.",
+      "given": "Synthetic workflows and independent HTTP reader in an isolated signed Engine.",
+      "action": "Look up an unmatched vendor and a known vendor in the same MCP session. Read the connector catalog and inventory through HTTP.",
+      "expected": "An unmatched vendor yields an empty suggestion roster, while a known vendor still gives its template.",
+      "readback": "Compare the empty and populated suggestion lists with the independent catalog and check the connector inventory before and after the lookups.",
+      "channel": "MCP",
+      "source": {
+        "path": "qa/exploratory/mcp-discovery-empty-cases/journey.mjs",
+        "line": 83
+      },
+      "status": "automated",
+      "criteria": [
+        "An unmatched vendor yields an empty suggestion roster, while a known vendor still gives its template."
+      ],
+      "suite": "launcher-mcp-discovery-empty-cases"
+    },
+    {
       "id": "mcp-workflow-unknown-slug-recovers-to-known-workflow",
       "surface": "mcp",
       "persona": "Integration operator",
@@ -35187,10 +36540,11 @@
         "path": "qa/exploratory/mcp-discovery-empty-cases/journey.mjs",
         "line": 103
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An unknown workflow slug returns workflow_not_found, then a known slug succeeds in the same session."
-      ]
+      ],
+      "suite": "launcher-mcp-discovery-empty-cases"
     },
     {
       "id": "operator-reaches-local-graphql-and-mcp-servers",

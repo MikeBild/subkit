@@ -7,7 +7,7 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Signed standalone Linux Engine in local workspace mode on Managed Cloud, isolated release Compose PostgreSQL, filesystem object storage and loopback synthetic receiver.  
 **When:** Run the same published Verify API token workflow with an active and a revoked synthetic credential in separate connector bindings.  
 **Read back through:** HTTP with a signed local workspace session for activation  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-recipe-cloudflare-token`
 
 **Then (acceptance criteria):**
 
