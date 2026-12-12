@@ -55,3 +55,44 @@ for (const channel of ['http', 'mcp', 'mcp-unwrapped']) {
     });
   }
 }
+
+// Creation includes defaults that were absent from the request.
+const created = { ...actualReadback.http.result, display_name: 'Original synthetic connector', description: 'Original description' };
+const preserved = ['id', 'tenant_id', 'slug', 'driver', 'environment', 'auth_type', 'base_url',
+  'dsn', 'config', 'operator_quirks', 'category', 'category_source', 'template_slug',
+  'template_name', 'template_source', 'template_version', 'template_snapshot', 'enabled'];
+const createdExpected = Object.fromEntries(preserved.map(field => [field, created[field]]));
+Object.assign(createdExpected, { display_name: expected.display_name, description: expected.description });
+
+test('AC-1: independently decoded object metadata remains equal', () => {
+  expect(evaluate(structuredClone(actualReadback), createdExpected)).toBe('passed');
+});
+
+import * as contract from '../mcp/concurrent-edits/case.mjs';
+test('AC-1: expectations preserve creation defaults, not only submitted fields', () => {
+  expect(contract.expectedFields(created, expected.display_name, expected.description)).toEqual(createdExpected);
+});
+
+for (const channel of ['http', 'mcp', 'mcp-unwrapped']) {
+  for (const [field, changed] of [
+    ['category', 'qa-overwritten'], ['category_source', 'human'], ['dsn', 'unexpected'],
+    ['config', { nested: { changed: true } }], ['operator_quirks', { note: 'changed' }],
+    ['template_slug', 'unexpected'], ['template_name', 'unexpected'],
+    ['template_source', 'user'], ['template_version', 2],
+    ['template_snapshot', { unexpected: true }], ['enabled', false],
+  ]) test(`AC-1: creation baseline detects ${channel} ${field} changes with differences`, () => {
+    const baseline = contract.expectedFields(created, expected.display_name, expected.description);
+    const observed = structuredClone(actualReadback);
+    if (channel === 'mcp') {
+      observed.mcp.data = { connector: observed.mcp.connector };
+      delete observed.mcp.connector;
+    }
+    const value = channel === 'http' ? observed.http.result :
+      channel === 'mcp' ? observed.mcp.data.connector : observed.mcp.connector;
+    value[field] = changed;
+    expect(evaluate(observed, baseline)).toBe('failed');
+    expect(contract.differences(observed, baseline)).toEqual([
+      { channel: channel === 'http' ? 'http' : 'mcp', field, expected: created[field], actual: changed },
+    ]);
+  });
+}
