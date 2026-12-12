@@ -10,6 +10,20 @@ export async function exercise(id,{request,cli,readExport}) {
   const reply=await request(path,method,body);assert.equal(reply.status,status,`${method} ${path}: ${JSON.stringify(reply.data)}`);return reply.data;
  };
  const categories='/v1/categories', intake='/v1/intake/items';
+ const singleInventory=(http,cli)=>{
+  const expected={total:1,intake:1,file:0,workflow:0,connector:0,knowledge_source:0,skill:0,task:0};
+  const actual={http:{total:http.total,...http.counts},cli};
+  return {status:Object.values(actual).every(row=>Object.entries(expected).every(([key,value])=>row?.[key]===value))?'passed':'failed',expected,actual};
+ };
+ const inventory=async(path,category)=>{
+  const pages=[],items=[],seen=new Set();let cursor;
+  do {
+   const page=await ok(path+'?'+new URLSearchParams({category,...(cursor?{cursor}:{})}));
+   pages.push(page);items.push(...page.items);cursor=page.next_cursor;
+   if(cursor){assert.ok(!seen.has(cursor),'inventory repeated cursor');seen.add(cursor);assert.ok(seen.size<10,'inventory pagination did not end');}
+  }while(cursor);
+  return {path,category,pages,ids:items.map(row=>row.id),totalsMatch:pages.every(page=>page.total===undefined||page.total===items.length)};
+ };
  const summary=async name=>(await ok(categories)).categories.find(x=>x.category===name);
  const collect=(category,title='Synthetic catalog item',body='Synthetic inventory content')=>ok(intake,'POST',{title,body,category,captured_at:new Date().toISOString(),client_request_id:randomUUID()},201);
  const edit=async(name,purpose,aliases)=>{
@@ -24,7 +38,8 @@ export async function exercise(id,{request,cli,readExport}) {
   let target=await ok('/v1/tasks','POST',task('Export target'),201);
   const control=await ok('/v1/tasks','POST',task('Excluded control'),201);
   await ok('/v1/tasks/'+control.id,'PUT',{...task('Excluded updated'),expected_revision:control.revision});
-  for(let i=1;i<=501;i++) target=await ok('/v1/tasks/'+target.id,'PUT',{...task('Inventory 東京 '+i),expected_revision:target.revision});
+  const writtenNames=Array.from({length:501},(_,i)=>'Inventory 東京 '+(i+1));
+  for(const name of writtenNames) target=await ok('/v1/tasks/'+target.id,'PUT',{...task(name),expected_revision:target.revision});
   const filters={action:'task.updated',resource_type:'task',resource_id:target.id,limit:'500'};
   const rows=[],cursors=new Set(),pageSizes=[];let cursor;
   do {
@@ -45,7 +60,7 @@ export async function exercise(id,{request,cli,readExport}) {
   if(result.status==='failed')return result;
   assert.ok(raw.endsWith('\n'),'NDJSON final newline');
   assert.ok(!data.some(row=>row.id===excluded.items[0].id),'control excluded from export');
-  assert.ok(rows.some(row=>row.resource_name==='Inventory 東京 501'),'HTTP Unicode fixture');
+  assert.deepEqual(rows.map(row=>row.resource_name).sort(),[...writtenNames].sort(),'HTTP names match every written value');
   assert.deepEqual(data.map(row=>row.resource_name),rows.map(row=>row.resource_name),'exported Unicode names');
   return {...result,actual:{...result.actual,pageSizes,excludedControl:excluded.items[0],unicodeVerified:true}};
  }
@@ -56,7 +71,7 @@ export async function exercise(id,{request,cli,readExport}) {
   const reset=await edit(name,null,['dispatch']);
   const after=await summary(name),saved=await ok(intake+'/'+item.id),listed=await cliCategory(name);
   assert.equal(reset.status,200,JSON.stringify(reset));
-  assert.equal(after.total,1);assert.equal(after.counts.intake,1);
+  const checked=singleInventory(after,listed);if(checked.status==='failed')return checked;
   return purpose({...after,category:saved.category,id:saved.id,total:listed?.total,intake:listed?.intake},name,item.id);
  }
  if(id===ids[2]){
@@ -72,14 +87,14 @@ export async function exercise(id,{request,cli,readExport}) {
   }
   const excluded=await ok(intake+'/'+sibling.id);
   assert.equal(excluded.id,sibling.id);assert.equal(excluded.category,'qa-excluded-category');
-  for(const [path,expected] of [['/v1/workflows',workflow.id],['/v1/files',file],[intake,item.id]]){
-   const inventory=await ok(path+'?category='+name);
-   assert.deepEqual(inventory.items.map(row=>row.id),[expected],'filtered inventory '+path);
+  const memberships=[];
+  for(const [path,category,expected] of [['/v1/workflows',name,workflow.id],['/v1/files',name,file],[intake,name,item.id],[intake,'qa-excluded-category',sibling.id]]){
+   memberships.push({...await inventory(path,category),expected:[expected]});
   }
-  const siblingInventory=await ok(intake+'?category=qa-excluded-category');
-  assert.deepEqual(siblingInventory.items.map(row=>row.id),[sibling.id],'excluded sibling inventory');
   const http=await summary(name),cliRow=await cliCategory(name);
-  return counts({total:http.total,...http.counts},cliRow);
+  const result=counts({total:http.total,...http.counts},cliRow);
+  return {...result,status:result.status==='passed'&&memberships.every(row=>row.totalsMatch&&JSON.stringify(row.ids)===JSON.stringify(row.expected))?'passed':'failed',actual:{...result.actual,memberships}};
+
  }
  if(id===ids[3]){
   const name='qa-unicode-boundary',item=await collect(name);
@@ -89,7 +104,7 @@ export async function exercise(id,{request,cli,readExport}) {
   const saved=await summary(name);
   const rejected=await edit(name,'Alias control',['🟦'.repeat(81)]);
   const after=await summary(name),member=await ok(intake+'/'+item.id),listed=await cliCategory(name);
-  assert.equal(member.category,name);assert.equal(member.id,item.id);assert.equal(listed?.total,1);
+  assert.equal(member.category,name);assert.equal(member.id,item.id);const checked=singleInventory(after,listed);if(checked.status==='failed')return checked;
   return alias({control:control.status,accepted:accepted.status,rejected:rejected.status,saved:saved.aliases,after:after.aliases});
  }
  throw new Error('Unknown journey '+id);

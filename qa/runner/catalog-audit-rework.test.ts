@@ -29,12 +29,14 @@ async function outcome(id: string, ports: object) {
     return "failed";
   }
 }
-for (const defect of ["none", "unicode", "pages", "control"])
+for (const defect of ["none", "unicode", "pages", "control", "shared-corruption", "duplicate-name"])
   test(`AC-1: independent export readback checks ${defect}`, async () => {
     const events = Array.from({ length: 501 }, (_, i) => ({
       id: String(i),
       resource_name: "Inventory 東京 " + (i + 1),
     }));
+    if (defect === "shared-corruption") events[0]!.resource_name = "Inventory ?? 1";
+    if (defect === "duplicate-name") events[0]!.resource_name = events[1]!.resource_name;
     let creates = 0;
     let controlRead = false;
     const status = await outcome(ids[0], {
@@ -95,7 +97,7 @@ for (const defect of [false, true])
                 category: "qa-purpose-reset",
                 revision: 1,
                 total: 1,
-                counts: { intake: 1 },
+                counts: { ...good, total: 1, workflow: 0, file: 0 },
                 purpose: edits === 1 ? "Manual inventory · 東京" : null,
                 purpose_source: edits === 1 ? "human" : null,
                 aliases: defect && edits === 1 ? [] : ["dispatch"],
@@ -106,19 +108,30 @@ for (const defect of [false, true])
       },
       cli: async () => ({
         exit: 0,
-        stdout: JSON.stringify([{ category: "qa-purpose-reset", total: 1, intake: 1 }]),
+        stdout: JSON.stringify([
+          { category: "qa-purpose-reset", ...good, total: 1, workflow: 0, file: 0 },
+        ]),
       }),
     });
     expect(status).toBe(defect ? "failed" : "passed");
   });
 
-for (const defect of ["none", "missing", "sibling"])
+for (const defect of [
+  "none",
+  "missing",
+  "sibling",
+  "page-two",
+  "sibling-page-two",
+  "workflow-page-two",
+  "file-page-two",
+  "wrong-total",
+])
   test(`AC-3: filtered inventory checks ${defect}`, async () => {
     const name = "qa-distinct-kinds";
     let items = 0;
     const contents = new Set<string>();
     const reads: string[] = [];
-    const status = await outcome(ids[2], {
+    const result = await exercise(ids[2], {
       request: async (path: string, method: string, body: { title: string; body: string }) => {
         if (method === "POST" && path === "/v1/intake/items") {
           const content = JSON.stringify([body.title, body.body]);
@@ -156,9 +169,27 @@ for (const defect of ["none", "missing", "sibling"])
                 : path.includes("qa-excluded-category")
                   ? "sibling"
                   : "item";
+          const paged =
+            (resource === "/v1/intake/items" &&
+              ((defect === "page-two" && id === "item") ||
+                (defect === "sibling-page-two" && id === "sibling"))) ||
+            (defect === "workflow-page-two" && resource === "/v1/workflows") ||
+            (defect === "file-page-two" && resource === "/v1/files");
+          if (paged)
+            return {
+              status: 200,
+              data: {
+                items: [
+                  { id: path.includes("cursor=") ? (id === "item" ? "sibling" : "item") : id },
+                ],
+                total: 2,
+                next_cursor: path.includes("cursor=") ? null : "page-2",
+              },
+            };
           return {
             status: 200,
             data: {
+              total: defect === "wrong-total" ? 2 : undefined,
               items:
                 defect === "missing"
                   ? []
@@ -178,7 +209,16 @@ for (const defect of ["none", "missing", "sibling"])
       },
       cli: async () => ({ exit: 0, stdout: JSON.stringify([{ category: name, ...good }]) }),
     });
-    expect(status).toBe(defect === "none" ? "passed" : "failed");
+    expect(result.status).toBe(defect === "none" ? "passed" : "failed");
+    expect(result.actual.memberships).toHaveLength(4);
+    if (defect.endsWith("page-two")) {
+      expect(
+        result.actual.memberships.some(
+          (row: { pages: unknown[]; ids: string[] }) =>
+            row.pages.length === 2 && row.ids.length === 2,
+        ),
+      ).toBe(true);
+    }
     if (defect === "none") {
       expect(reads).toContain("/v1/intake/items/sibling");
       for (const path of ["/v1/workflows", "/v1/files", "/v1/intake/items"])
@@ -224,7 +264,7 @@ test("AC-2: signed CLI readback uses the separate reader identity", async () => 
               category: "qa-purpose-reset",
               revision: 1,
               total: 1,
-              counts: { intake: 1 },
+              counts: { ...good, total: 1, workflow: 0, file: 0 },
               purpose: edits === 1 ? "Manual inventory · 東京" : null,
               purpose_source: edits === 1 ? "human" : null,
               aliases: ["dispatch"],
@@ -238,7 +278,7 @@ test("AC-2: signed CLI readback uses the separate reader identity", async () => 
     await writeFile(join(dir, "engine.raw"), "");
     await writeFile(
       join(dir, "cli"),
-      '#!/bin/sh\nprintf "%s" "$SUBKIT_API_KEY" > "$HOME-key"\nprintf \'[{"category":"qa-purpose-reset","total":1,"intake":1}]\'\n',
+      '#!/bin/sh\nprintf "%s" "$SUBKIT_API_KEY" > "$HOME-key"\nprintf \'[{"category":"qa-purpose-reset","total":1,"intake":1,"workflow":0,"file":0,"connector":0,"knowledge_source":0,"skill":0,"task":0}]\'\n',
       { mode: 0o755 },
     );
     const child = Bun.spawn(["bun", "qa/cli/catalog-audit/journey.mjs"], {
@@ -262,3 +302,66 @@ test("AC-2: signed CLI readback uses the separate reader identity", async () => 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+for (const journey of [1, 3])
+  for (const channel of ["http", "cli"])
+    for (const defect of ["none", "substitution", "extra-kind"])
+      test(`AC-${journey + 1}: ${channel} single member inventory rejects ${defect}`, async () => {
+        const name = journey === 1 ? "qa-purpose-reset" : "qa-unicode-boundary";
+        let aliases: string[] = [];
+        let purpose: string | null = null;
+        const inventory = {
+          total: 1,
+          intake: 1,
+          file: 0,
+          workflow: 0,
+          connector: 0,
+          knowledge_source: 0,
+          skill: 0,
+          task: 0,
+        };
+        const bad =
+          defect === "substitution"
+            ? { ...inventory, intake: 0, file: 1 }
+            : defect === "extra-kind"
+              ? { ...inventory, task: 1 }
+              : inventory;
+        const status = await outcome(ids[journey], {
+          request: async (
+            path: string,
+            method: string,
+            body: { aliases: string[]; purpose: string | null },
+          ) => {
+            if (path.endsWith("/rename")) {
+              if ([...body.aliases[0]!].length > 80) return { status: 400 };
+              aliases = body.aliases;
+              purpose = body.purpose;
+              return { status: 200 };
+            }
+            if (method === "POST") return { status: 201, data: { id: "item" } };
+            if (path.endsWith("/item"))
+              return { status: 200, data: { id: "item", category: name } };
+            return {
+              status: 200,
+              data: {
+                categories: [
+                  {
+                    category: name,
+                    revision: 1,
+                    aliases,
+                    purpose,
+                    purpose_source: purpose ? "human" : null,
+                    total: 1,
+                    counts: channel === "http" ? bad : inventory,
+                  },
+                ],
+              },
+            };
+          },
+          cli: async () => ({
+            exit: 0,
+            stdout: JSON.stringify([{ category: name, ...(channel === "cli" ? bad : inventory) }]),
+          }),
+        });
+        expect(status).toBe(defect === "none" ? "passed" : "failed");
+      });

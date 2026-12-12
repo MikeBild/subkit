@@ -34,3 +34,10 @@ AC-3 checks zero counts for every other documented kind and exact category-filte
 workflow/file/intake inventories, including the sibling's own readback and category.
 Adverse port fixtures reproduce each omission before implementation. No identifiers
 or routes are removed or renamed, and no product behavior or criteria change.
+
+Acceptance round 2: compare the full multiset of written audit names with HTTP,
+then reconcile CLI names in HTTP order. Consume every filtered inventory cursor,
+validate reported totals, and retain pages and memberships in the verdict.
+Both single-member journeys compare HTTP and CLI against one intake item and zero
+other kinds. Tests corrupt both audit channels together, hide extra inventory on
+page two (including the sibling category), and substitute kinds in either channel.
