@@ -14,6 +14,15 @@ export QA_RELEASE_CACHE="$PWD/../package18-asset-cache"
 python3 qa/release.py resolve-tag "$QA_PIN_TAG"
 qa_launcher_assert_release "$QA_PIN_COMMIT" --legacy-bulk-reservation
 QA_DEPLOYMENT_MODE=local_workspace qa_launcher_start_engine --resolved-cache
-node "$QA_JOURNEY_DIR/journey.mjs"
+sha256sum "$QA_JOURNEY_DIR"/{isolated.mjs,restart.sh} >> "$QA_RESULTS/harness.sha256"
+if jq -e '.selectedCases == ["cockpit-source-view-query-isolated-first-navigation"]' "$reservation" >/dev/null; then
+  if QA_SOURCE_PHASE=prepare node "$QA_JOURNEY_DIR/journey.mjs"; then
+    source "$QA_JOURNEY_DIR/restart.sh"
+    qa_sources_restart_engine
+    QA_SOURCE_PHASE=measure node "$QA_JOURNEY_DIR/journey.mjs"
+  fi
+else
+  node "$QA_JOURNEY_DIR/journey.mjs"
+fi
 python3 "$verifier" "$QA_RUNTIME/engine.raw" "$QA_RESULTS"
 rm -- "$QA_RUNTIME/engine.raw"
