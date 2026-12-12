@@ -11,7 +11,7 @@ export async function exercise(id,{request,cli,readExport}) {
  };
  const categories='/v1/categories', intake='/v1/intake/items';
  const summary=async name=>(await ok(categories)).categories.find(x=>x.category===name);
- const collect=(category,title='Synthetic catalog item')=>ok(intake,'POST',{title,body:'Synthetic inventory content',category,captured_at:new Date().toISOString(),client_request_id:randomUUID()},201);
+ const collect=(category,title='Synthetic catalog item',body='Synthetic inventory content')=>ok(intake,'POST',{title,body,category,captured_at:new Date().toISOString(),client_request_id:randomUUID()},201);
  const edit=async(name,purpose,aliases)=>{
   const current=await summary(name);
   return request(categories+'/'+name+'/rename','POST',{to:name,purpose,aliases,expected_source_revision:current.revision,expected_target_revision:current.revision});
@@ -66,7 +66,7 @@ export async function exercise(id,{request,cli,readExport}) {
   const upload=await ok(intake+'/file','POST',{filename:'Inventory.txt',content_type:'text/plain',content_base64:Buffer.from('Synthetic inventory').toString('base64'),client_request_id:randomUUID(),captured_at:new Date().toISOString()},201);
   const file=(await ok(intake+'/'+upload.id)).attachment.file_id;
   await ok('/v1/files/'+file,'PATCH',{category:name});
-  const item=await collect(name),sibling=await collect('qa-excluded-category');
+  const item=await collect(name),sibling=await collect('qa-excluded-category','Weekend garden','Water the roses and plant spring bulbs.');
   for(const [path,expected] of [['/v1/workflows/'+workflow.id,workflow.id],['/v1/files/'+file,file],[intake+'/'+item.id,item.id]]){
    const saved=await ok(path);assert.equal(saved.id,expected);assert.equal(saved.category,name);
   }

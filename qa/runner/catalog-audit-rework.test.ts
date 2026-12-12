@@ -116,9 +116,15 @@ for (const defect of ["none", "missing", "sibling"])
   test(`AC-3: filtered inventory checks ${defect}`, async () => {
     const name = "qa-distinct-kinds";
     let items = 0;
+    const contents = new Set<string>();
     const reads: string[] = [];
     const status = await outcome(ids[2], {
-      request: async (path: string, method: string) => {
+      request: async (path: string, method: string, body: { title: string; body: string }) => {
+        if (method === "POST" && path === "/v1/intake/items") {
+          const content = JSON.stringify([body.title, body.body]);
+          expect(contents.has(content)).toBe(false);
+          contents.add(content);
+        }
         if (method === "POST")
           return {
             status: 201,
