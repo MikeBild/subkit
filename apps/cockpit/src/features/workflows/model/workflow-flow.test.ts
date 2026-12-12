@@ -4,9 +4,9 @@ import {
   groupRunsByDay,
   resultPhrase,
   stepPhrase,
-  successRate,
   triggerKindOf,
 } from "@/features/workflows/model/workflow-flow";
+import { weekSuccessRate } from "@/features/workflows/model/workflow-run-views";
 import {
   definitionKind,
   readStepDefinition,
@@ -140,11 +140,12 @@ describe("workflow run history", () => {
   });
 
   test("computes a success rate and an average only from known values", () => {
-    expect(successRate(10, 2, 0)).toBe(80);
-    expect(successRate(10, 2, 1)).toBe(70);
-    expect(successRate(0, 0, 0)).toBeNull();
-    expect(successRate(undefined, 0, 0)).toBeNull();
-    expect(successRate(10, 2, undefined)).toBeNull();
+    expect(weekSuccessRate({ finished: 10, failed: 2, held: 0 })).toBe(80);
+    expect(weekSuccessRate({ finished: 10, failed: 2, held: 2 })).toBe(75);
+    expect(weekSuccessRate({ finished: 2, failed: 0, held: 2 })).toBeNull();
+    expect(weekSuccessRate({ finished: 0, failed: 0, held: 0 })).toBeNull();
+    expect(weekSuccessRate({ finished: undefined, failed: 0, held: 0 })).toBeNull();
+    expect(weekSuccessRate({ finished: 10, failed: 2, held: undefined })).toBeNull();
     expect(averageDurationMs([1000, null, 3000])).toBe(2000);
     expect(averageDurationMs([null])).toBeNull();
   });

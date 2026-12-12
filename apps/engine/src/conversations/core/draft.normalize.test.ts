@@ -166,7 +166,7 @@ describe("session normalization", () => {
       { workflow_id: "not-a-uuid" },
       { workflow_version_id: 1 },
       { workflow_version_id: "not-a-uuid" },
-      { environment: "prod" },
+      { environment: "staging" },
       { input_digest: 1 },
       { input_digest: "short" },
       { idempotency_key: 1 },
@@ -180,6 +180,20 @@ describe("session normalization", () => {
       ).toBeUndefined();
     }
     expect(normalizeDraftDocument(now, { session: { live_test: "x" } }).session).toBeUndefined();
+  });
+
+  test("keeps a live test for production", () => {
+    const live_test = {
+      workflow_id: WORKFLOW_UUID,
+      workflow_version_id: VERSION_UUID,
+      environment: "prod",
+      input_digest: DIGEST,
+      idempotency_key: "key-1",
+      state: "pending",
+    };
+    expect(
+      normalizeDraftDocument(now, { session: { live_test } }).session?.live_test as unknown,
+    ).toEqual(live_test);
   });
 });
 

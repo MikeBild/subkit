@@ -344,7 +344,7 @@ describe("budgets and estimates", () => {
 
 describe("timeouts", () => {
   test("abort uses the reported phase, else elapsed time decides", () => {
-    const base = { turnBudgetMs: 1000, firstChunkMs: 100 };
+    const base = { turnBudgetMs: 1000, firstChunkMs: 100, chunkMs: 300 };
     expect(abortTimeout({ ...base, reportedPhase: "step", elapsedMs: 0 })).toStrictEqual({
       phase: "step",
       timeoutMs: 1000,
@@ -363,14 +363,23 @@ describe("timeouts", () => {
     });
   });
 
+  test("a stream that went silent after it started reports the chunk budget, not the turn budget", () => {
+    const base = { turnBudgetMs: 1000, firstChunkMs: 100, chunkMs: 300 };
+    expect(abortTimeout({ ...base, reportedPhase: "chunk", elapsedMs: 450 })).toStrictEqual({
+      phase: "chunk",
+      timeoutMs: 300,
+    });
+  });
+
   test("stream error budget prefers the reported budget", () => {
-    const base = { turnBudgetMs: 1000, firstChunkMs: 100 };
+    const base = { turnBudgetMs: 1000, firstChunkMs: 100, chunkMs: 300 };
     expect(streamErrorTimeoutBudget({ ...base, phase: "step", reportedBudget: 0 })).toBe(0);
     expect(streamErrorTimeoutBudget({ ...base, phase: "total", reportedBudget: null })).toBe(1000);
     expect(streamErrorTimeoutBudget({ ...base, phase: "first_chunk", reportedBudget: null })).toBe(
       100,
     );
-    expect(streamErrorTimeoutBudget({ ...base, phase: "chunk", reportedBudget: null })).toBeNull();
+    expect(streamErrorTimeoutBudget({ ...base, phase: "chunk", reportedBudget: null })).toBe(300);
+    expect(streamErrorTimeoutBudget({ ...base, phase: "step", reportedBudget: null })).toBeNull();
   });
 });
 

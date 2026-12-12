@@ -177,14 +177,6 @@ describe("detectPlaceholderDestinations · tier tokens (always invalid)", () => 
 describe("detectPlaceholderDestinations · tier all (LLM paths)", () => {
   test.each([
     "user@example.com",
-    "test@acme.com",
-    "test2@acme.com",
-    "example@acme.com",
-    "someone@acme.com",
-    "recipient@acme.com",
-    "foo@acme.com",
-    "you@acme.com",
-    "me@acme.com",
     "ops@example.org",
     "ops@example.net",
     "ops@mail.example.com",
@@ -202,6 +194,11 @@ describe("detectPlaceholderDestinations · tier all (LLM paths)", () => {
 
   test.each([
     "ops@acme.com",
+    "me@company.de",
+    "test@firma.de",
+    "user@firma.de",
+    "you@acme.com",
+    "recipient@acme.com",
     "anna.schmidt@contoso.de",
     "billing+2026@shop.io",
     "team.lead@acme.co.uk",

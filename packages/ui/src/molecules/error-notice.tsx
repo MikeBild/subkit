@@ -2,8 +2,9 @@ import { Button } from "@ui/atoms/button";
 import { type ErrorKind, techRows } from "@ui/lib/errors";
 import { useI18n, useUi } from "@ui/lib/ui-context";
 import { cn } from "@ui/lib/utils";
-import { Bug, Check, ChevronDown, Copy } from "lucide-react";
+import { Bug, Check, ChevronRight, Copy } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { QUIET_DISCLOSURE_CHEVRON, QUIET_DISCLOSURE_TRIGGER } from "./quiet-disclosure";
 
 export interface ErrorAction {
   label: string;
@@ -87,21 +88,16 @@ export function TechDetail({
   const copyLabel = copied ? t.err.copied : t.err.copy;
   return (
     <div className="mt-2">
-      <Button
+      <button
         type="button"
-        variant="ghost"
-        size="sm"
-        className="-ml-3 h-8 text-muted-foreground"
+        className={QUIET_DISCLOSURE_TRIGGER}
         aria-expanded={open}
         data-testid={part(testId, "technical-toggle")}
         onClick={() => setOpen(!open)}
       >
+        <ChevronRight className={cn(QUIET_DISCLOSURE_CHEVRON, open && "rotate-90")} aria-hidden />
         {t.err.tech}
-        <ChevronDown
-          className={cn("size-4 transition-transform", open && "rotate-180")}
-          aria-hidden
-        />
-      </Button>
+      </button>
       {open && (
         <div
           className={cn("mt-2 rounded-lg bg-muted p-3", inline && "flex items-start gap-3")}

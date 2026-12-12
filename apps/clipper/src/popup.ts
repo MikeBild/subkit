@@ -1,8 +1,8 @@
 import {
-  ApiError,
   CollectionInputError,
   CollectionPermissionError,
   collectionErrorMessage,
+  collectionFailure,
   connectionErrorMessage,
   IntakeApi,
 } from "./api.ts";
@@ -557,12 +557,13 @@ async function save(): Promise<void> {
     if (review) review.hidden = false;
     setStatus(`${text.saved}: ${categoryName}. ${text.notKnowledge}`);
   } catch (error) {
-    if (error instanceof ApiError && [400, 401, 403, 404, 422].includes(error.status) && draft) {
+    const failure = collectionFailure(error, text);
+    if (!failure.keepAttempt && draft) {
       const { intakeAttempt: _, ...retryable } = draft;
       await queueDraft({ ...retryable, state: "ready" });
     }
     setStatus(
-      draft?.intakeAttempt ? text.retryPending : collectionErrorMessage(error, text),
+      draft?.intakeAttempt ? failure.message : collectionErrorMessage(error, text),
       true,
       !draft?.intakeAttempt && !(error instanceof CollectionInputError),
     );

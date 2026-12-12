@@ -37,6 +37,15 @@ export const aiRoleCopy = {
     modelId: "Modell-ID",
     add: "Hinzufügen",
     manualModel: "Gib die Modell-ID ein, wenn der Server keine Liste anbietet.",
+    modelUnfit: "Dieses Modell kann diese Aufgabe nicht übernehmen.",
+    capability: {
+      chat: "Sprachmodell",
+      embeddings: "Embeddings",
+      transcription: "Sprache zu Text",
+    },
+    capabilityLine: (kind: string) => `Braucht: ${kind}`,
+    capabilityMissing: (role: string, kind: string) =>
+      `„${role}“ braucht ein Modell vom Typ ${kind}. Wähle ein passendes Modell.`,
     save: "Speichern",
     unavailable: "Verbindung nicht verfügbar",
     up: "Nach oben",
@@ -70,6 +79,15 @@ export const aiRoleCopy = {
     modelId: "Model ID",
     add: "Add",
     manualModel: "Enter the model ID when the server does not provide a list.",
+    modelUnfit: "This model cannot serve this task.",
+    capability: {
+      chat: "Language model",
+      embeddings: "Embeddings",
+      transcription: "Speech to text",
+    },
+    capabilityLine: (kind: string) => `Needs: ${kind}`,
+    capabilityMissing: (role: string, kind: string) =>
+      `“${role}” needs a model of type ${kind}. Pick a model that fits.`,
     save: "Save",
     unavailable: "Connection unavailable",
     up: "Move up",

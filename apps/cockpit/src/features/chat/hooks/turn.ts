@@ -1,3 +1,4 @@
+import { finalRunCardReply, typedReply } from "@shared/typed-reply.ts";
 import { type UseQueryResult, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -28,14 +29,17 @@ import {
   type PendingAttachment,
   pendingKey,
 } from "../api/attachments";
+import { cardFromEvent } from "../api/cards";
 import { reduceActivity, startActivity, type TurnActivity } from "../model/activity";
 import type { ChatApprovalOptions } from "../model/approval";
+import type { ServerCard } from "../model/card-flow";
 import type { ChoiceAnswer } from "../model/choice";
 import { asStreamedDiff, type RestoreComposer, type StreamedDiff } from "../model/labels";
 import { applyLiveCall, type LiveCall, reduceLiveCall } from "../model/live-calls";
 import { nextSuggestionOf } from "../model/next-suggestion";
 import { openQuestionOf } from "../model/open-question";
 import { LIVE_POLICY_KEY, livePolicy } from "../model/policy";
+import { type SecretOnce, secretOnceOf, withSecret } from "../model/secret-once";
 import { type ConversationSelection, pinSelectionForSend } from "../model/selection";
 import {
   type ChatNavigation,
@@ -52,7 +56,14 @@ import { type ClaimedFile, claimedAsPending } from "../model/tray-model";
 import { selectionFromPath, setChatPath } from "./chat-path";
 import { COMPOSER_TRAY_KEY, claimComposerTray } from "./tray";
 
-type ClaimedChatOperation = ChatOperation & { claimed?: ClaimedFile[] };
+type ClaimedChatOperation = ChatOperation & { claimed?: ClaimedFile[]; stopRequested?: boolean };
+
+export interface TurnCards {
+  readonly received: (card: ServerCard) => void;
+  readonly typedElicitation: (elicitationId: string, text: string) => void;
+}
+
+const cardsKey = (id: string | null | undefined) => ["conversation-cards", id ?? ""] as const;
 
 export type ChatTurn = ReturnType<typeof useChatTurn>;
 
@@ -66,6 +77,7 @@ export function useChatTurn({
   attachments,
   setAttachments,
   restoreComposer,
+  cards,
 }: {
   selection: ConversationSelection;
   setSelection: React.Dispatch<React.SetStateAction<ConversationSelection>>;
@@ -76,12 +88,14 @@ export function useChatTurn({
   attachments: PendingAttachment[];
   setAttachments: React.Dispatch<React.SetStateAction<PendingAttachment[]>>;
   restoreComposer: React.RefObject<RestoreComposer | null>;
+  cards?: TurnCards;
 }) {
   const { t, locale } = useI18n();
   const usd = usdFormatter(locale);
   const queryClient = useQueryClient();
   const [streamedText, setStreamedText] = useState("");
   const [streamedDiffs, setStreamedDiffs] = useState<StreamedDiff[]>([]);
+  const [secrets, setSecrets] = useState<SecretOnce[]>([]);
   const [liveCalls, setLiveCalls] = useState<LiveCall[]>([]);
   const [activity, setActivity] = useState<TurnActivity>(() => startActivity(Date.now()));
   const [liveTick, setLiveTick] = useState(0);
@@ -108,6 +122,7 @@ export function useChatTurn({
     sessionRef.current = nextSessionKey(sessionRef.current, navigation);
     setSessionKey(sessionRef.current);
     clearStream();
+    setSecrets([]);
     setStartedHere(beginsHere);
     setOptimistic(null);
   };
@@ -119,6 +134,7 @@ export function useChatTurn({
       sessionRef.current = nextSessionKey(sessionRef.current, "popstate");
       setSessionKey(sessionRef.current);
       clearStream();
+      setSecrets([]);
       setSuggestion(null);
       setStartedHere(next.kind === "new");
       setOptimistic(null);
@@ -153,6 +169,13 @@ export function useChatTurn({
       setSuggestion(nextSuggestionOf(event));
       return;
     }
+    const secret = secretOnceOf(event);
+    if (secret) {
+      setSecrets((current) => withSecret(current, secret));
+      return;
+    }
+    const card = cardFromEvent(event);
+    if (card) cards?.received(card);
     setActivity((current) => reduceActivity(current, event, Date.now()));
     if (event.type === "tool_result" && event.tool === "update_playbook" && activeId) {
       void queryClient.invalidateQueries({ queryKey: ["conversation", activeId], exact: true });
@@ -181,6 +204,18 @@ export function useChatTurn({
     const diff = asStreamedDiff(event);
     if (diff) setStreamedDiffs((current) => [...current, diff]);
   };
+  const [typedAnswerId, setTypedAnswerId] = useState<string | null>(null);
+  const typedRef = useRef<{ id: string; text: string } | null>(null);
+  const answeredBy = (question: ReturnType<typeof openQuestionOf>, text: string) => {
+    if (
+      question &&
+      (typedReply(question, text).kind === "answer" || finalRunCardReply(question, text))
+    ) {
+      setTypedAnswerId(question.id);
+      typedRef.current = { id: question.id, text };
+    }
+    return question;
+  };
   const send = useMutation({
     mutationFn: async ({
       message,
@@ -206,6 +241,7 @@ export function useChatTurn({
       const rememberConversation = (id: string) => {
         operation.startedId = id;
         if (ownsOperation(operation)) setChatPath(id, true);
+        if (operation.stopRequested) cancel.mutate(id);
       };
       if (attachments.length > 0 || trayIds.length > 0) {
         if (!targetId) {
@@ -236,7 +272,7 @@ export function useChatTurn({
               conversationId: targetId,
               message: text,
               references,
-              pendingElicitation: openQuestionOf(await getConversation(targetId)),
+              pendingElicitation: answeredBy(openQuestionOf(await getConversation(targetId)), text),
             }
           : {
               message: text,
@@ -254,12 +290,23 @@ export function useChatTurn({
         },
       );
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["hosted-trial"] }),
+    onSettled: (_result, _error, variables) => {
+      setTypedAnswerId(null);
+      typedRef.current = null;
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["hosted-trial"] }),
+        queryClient.invalidateQueries({ queryKey: cardsKey(variables.conversationId) }),
+      ]);
+    },
     onError: async (_error, variables) => {
       await queryClient.invalidateQueries({ queryKey: ["conversation", variables.conversationId] });
     },
     onSuccess: async (result, variables) => {
       const id = result.conversation.id;
+      const typed = typedRef.current;
+      const askedInstead = result.pending_elicitation_id;
+      if (typed && (!askedInstead || askedInstead === typed.id))
+        cards?.typedElicitation(typed.id, typed.text);
       const loaded = await loadTranscript(id);
       if (ownsOperation(variables.operation)) {
         setSelection({ kind: "existing", id });
@@ -285,7 +332,7 @@ export function useChatTurn({
               message: string;
               kind?: string;
               retry_at?: string;
-              timeout?: { timeout_ms?: number | null };
+              timeout?: { phase?: string; timeout_ms?: number | null };
             } | null;
           }
         | undefined
@@ -296,11 +343,13 @@ export function useChatTurn({
     ? sendError instanceof ApiError
       ? modelFailureCause(sendError.code, sendError.details?.kind, sendError.details?.retry_at, {
           timeout_ms: sendError.details?.timeout_ms,
+          phase: sendError.details?.phase,
         })
       : null
     : turnFailure
       ? modelFailureCause(turnFailure.code, turnFailure.kind, turnFailure.retry_at, {
           timeout_ms: turnFailure.timeout?.timeout_ms,
+          phase: turnFailure.timeout?.phase,
         })
       : null;
   const failureCode =
@@ -399,6 +448,15 @@ export function useChatTurn({
     mutationFn: (id: string) => cancelConversation(id),
     onSuccess: (_result, id) => queryClient.invalidateQueries({ queryKey: ["conversation", id] }),
   });
+  const stop = () => {
+    const operation = send.isPending ? send.variables?.operation : undefined;
+    const id = activeId ?? operation?.startedId ?? null;
+    if (id) {
+      cancel.mutate(id);
+      return;
+    }
+    if (operation) operation.stopRequested = true;
+  };
   const decisionLock = useRef<ClaimedChatOperation | null>(null);
   const decide = useMutation({
     mutationFn: ({
@@ -460,6 +518,7 @@ export function useChatTurn({
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ["conversations"] }),
           queryClient.invalidateQueries({ queryKey: ["decisions"] }),
+          queryClient.invalidateQueries({ queryKey: cardsKey(variables.conversationId) }),
           invalidationBatcher(queryClient).now([["attention"]]),
         ]);
       } finally {
@@ -469,6 +528,11 @@ export function useChatTurn({
     },
   });
   const decidePending = decide.isPending && decide.variables?.operation.session === sessionKey;
+  const decidingId = decidePending
+    ? (decide.variables?.elicitationId ?? decide.variables?.toolCallId ?? null)
+    : sendPending
+      ? typedAnswerId
+      : null;
   const submitApproval = (
     elicitationId: string,
     approved: boolean,
@@ -529,6 +593,7 @@ export function useChatTurn({
     activity,
     streamedText,
     streamedDiffs,
+    secrets,
     liveCalls,
     liveTick,
     suggestion,
@@ -549,8 +614,10 @@ export function useChatTurn({
     submitTurn,
     retryTurn,
     cancel,
+    stop,
     decide,
     decidePending,
+    decidingId,
     submitApproval,
     submitChoice,
     submitForm,

@@ -1,3 +1,4 @@
+import { runConfirmQuestion, runConfirmSummary } from "@shared/i18n/run-confirm-question.ts";
 import { logger } from "../../../../logging/index.ts";
 import { listWorkflowsUsingConnector } from "../../../../workflows/connector-refs.ts";
 import { confirmQuestion, policyPauseNote } from "../../../core/tool-invoke.ts";
@@ -25,6 +26,7 @@ import {
   refuseInvocation,
 } from "./env.ts";
 import type { Gate, PreparedGate } from "./gate.ts";
+import { runWorkflowName } from "./run-coverage.ts";
 
 type NeedsConfirm = Extract<Gate, { kind: "needs_confirm" }>;
 
@@ -73,15 +75,10 @@ export async function pauseForConfirmation(
         draft.workflow?.name ??
         "(unnamed)";
       const environment =
-        (rawArgs &&
-          typeof rawArgs === "object" &&
-          (rawArgs as { environment?: string }).environment) ??
-        "dev";
-      const lastPreview = draft.latest_preview;
-      const previewBit = lastPreview?.summary
-        ? ` · last preview: ${lastPreview.summary.slice(0, 80)}`
-        : "";
-      return `Run workflow "${wfName}" in ${environment}${previewBit}`;
+        typeof rawArgs.environment === "string" && rawArgs.environment
+          ? rawArgs.environment
+          : "dev";
+      return runConfirmSummary(wfName, environment, ctx.locale, draft.latest_preview?.summary);
     }
     if (inner.name === "apply_package_import") {
       const [subject] = Array.isArray(pendingOutput?.subjects)
@@ -106,11 +103,14 @@ export async function pauseForConfirmation(
   const hasConnectorDeleteDependents = connectorDeleteDependents.length > 0;
   const elicitationInput: Record<string, unknown> = {
     kind: topLevelKind,
-    question: confirmQuestion(
-      inner.name,
-      connectorDeleteDependents,
-      gatedEffect ? describeToolEffect(gatedEffect) : null,
-    ),
+    question:
+      inner.name === "run_workflow"
+        ? runConfirmQuestion(await runWorkflowName(ctx, rawArgs.workflow), ctx.locale)
+        : confirmQuestion(
+            inner.name,
+            connectorDeleteDependents,
+            gatedEffect ? describeToolEffect(gatedEffect) : null,
+          ),
     target: { tool: inner.name, args: rawArgs },
     ...(gatedEffect ? { effect: gatedEffect } : {}),
     ...(saveVerification ? { verification: saveVerification } : {}),

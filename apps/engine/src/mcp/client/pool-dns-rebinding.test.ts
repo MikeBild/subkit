@@ -113,7 +113,7 @@ describe("a registered host that later resolves to a private address", () => {
       .from(connectors)
       .where(eq(connectors.id, id))
       .limit(1);
-    expect(parked[0]?.last_error ?? "").toContain("private_ip_resolved");
+    expect(parked[0]?.last_error ?? "").toContain("local_target_from_remote_origin");
   }, 60_000);
 
   test("a cloud metadata address is refused the same way", async () => {

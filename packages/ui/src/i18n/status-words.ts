@@ -1,4 +1,4 @@
-import type { StatusState, TurnPhase } from "@ui/lib/status-vocabulary";
+import type { StatusState, TurnPhase } from "../lib/status-vocabulary";
 
 export const STATUS_WORDS = {
   de: {

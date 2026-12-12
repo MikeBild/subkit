@@ -85,6 +85,24 @@ describe("reviewed mutation closure", () => {
     expect(plan.tests.map((test) => test.path)).toContain("tests/contract.test.ts");
     expect(plan.consumers).toEqual([]);
   });
+  test("counts a production importer as a consumer but never a Storybook story", () => {
+    const source: Record<string, string> = {
+      "src/core.ts": "export const core = 1;",
+      "src/view.tsx": 'import { core } from "./core.ts"; export const view = core;',
+      "src/view.stories.tsx": 'import { view } from "./view.tsx"; export default { view };',
+      "src/core.stories.ts": 'import { core } from "./core.ts"; export default { core };',
+      "src/view.test.tsx": 'import { view } from "./view.tsx";',
+    };
+    const plan = reviewedClosurePlan({
+      targets: ["src/core.ts"],
+      files: Object.keys(source),
+      readText: (path) => source[path] ?? null,
+      tsconfig: "{}",
+      cockpitTsconfig: "{}",
+      declared: [],
+    });
+    expect(plan.consumers).toEqual([{ path: "src/view.tsx", witnesses: ["src/view.test.tsx"] }]);
+  });
   test("does not treat a matching filename without a runtime import as direct evidence", () => {
     const source: Record<string, string> = {
       "src/core.ts": "export const core = 1;",

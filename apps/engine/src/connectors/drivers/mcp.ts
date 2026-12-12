@@ -326,6 +326,7 @@ export interface McpInvokeResult {
   structured_content?: unknown;
   bytes: number;
   failure: InvokeRemoteToolResult["failure"];
+  http_status?: number;
   effect: InvokeRemoteToolResult["effect"];
   wire_method: string;
   tool_name?: string;
@@ -425,6 +426,7 @@ export async function invokeMcpConnectorCall(p: {
     ...(res.structured_content !== undefined ? { structured_content: res.structured_content } : {}),
     bytes: res.bytes,
     failure: res.failure,
+    ...(res.http_status !== undefined ? { http_status: res.http_status } : {}),
     effect: res.effect,
     wire_method: MCP_WIRE_METHOD[p.call.operation],
     ...(tool_name !== undefined ? { tool_name } : {}),

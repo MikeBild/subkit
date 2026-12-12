@@ -106,55 +106,61 @@ describe("auto-persist — write_not_dispatched honest failure", () => {
     expect(dispatch.synthetic_result?.error_code).toBe("write_not_dispatched");
   });
 
-  test("approved generic confirm with no commit_intent → silent skip (dispatched:false)", async () => {
-    const conversation_id = await seedConversation();
-    const elicitation = await insertConfirm({
-      conversation_id,
-      input: { question: "Proceed?", kind: "generic" },
-      output: { confirmed: true },
-    });
+  test.each(["generic", "authorization"])(
+    "AC-2: approved %s without intent does not dispatch",
+    async (kind) => {
+      const conversation_id = await seedConversation();
+      const elicitation = await insertConfirm({
+        conversation_id,
+        input: { question: "Proceed?", kind },
+        output: { confirmed: true },
+      });
 
-    const dispatch = await maybeAutoPersistFromElicitation({
-      answer_actor: TEST_HUMAN_ANSWER,
-      tenant_id,
-      conversation_id,
-      actor_id: null,
-      elicitation_output: { confirmed: true },
-      elicitation,
-      db: ctx.db,
-    });
+      const dispatch = await maybeAutoPersistFromElicitation({
+        answer_actor: TEST_HUMAN_ANSWER,
+        tenant_id,
+        conversation_id,
+        actor_id: null,
+        elicitation_output: { confirmed: true },
+        elicitation,
+        db: ctx.db,
+      });
 
-    expect(dispatch.dispatched).toBe(false);
-    const calls = await ctx.db
-      .select()
-      .from(conversationToolCalls)
-      .where(eq(conversationToolCalls.conversation_id, conversation_id));
-    expect(calls).toHaveLength(0);
-  });
+      expect(dispatch.dispatched).toBe(false);
+      const calls = await ctx.db
+        .select()
+        .from(conversationToolCalls)
+        .where(eq(conversationToolCalls.conversation_id, conversation_id));
+      expect(calls).toHaveLength(0);
+    },
+  );
 
-  test("DECLINED external_write confirm with no commit_intent → silent skip (dispatched:false)", async () => {
-    const conversation_id = await seedConversation();
-    const elicitation = await insertConfirm({
-      conversation_id,
-      input: { question: "Confirm update_workflow", kind: "external_write" },
-      output: { confirmed: false },
-    });
+  test.each(["external_write", "authorization"])(
+    "declined %s without intent never dispatches",
+    async (kind) => {
+      const conversation_id = await seedConversation();
+      const elicitation = await insertConfirm({
+        conversation_id,
+        input: { question: "Confirm update_workflow", kind },
+        output: { confirmed: false },
+      });
 
-    const dispatch = await maybeAutoPersistFromElicitation({
-      answer_actor: TEST_HUMAN_ANSWER,
-      tenant_id,
-      conversation_id,
-      actor_id: null,
-      elicitation_output: { confirmed: false },
-      elicitation,
-      db: ctx.db,
-    });
+      const dispatch = await maybeAutoPersistFromElicitation({
+        answer_actor: TEST_HUMAN_ANSWER,
+        tenant_id,
+        conversation_id,
+        actor_id: null,
+        elicitation_output: { confirmed: false },
+        elicitation,
+        db: ctx.db,
+      });
 
-    expect(dispatch.dispatched).toBe(false);
-    const calls = await ctx.db
-      .select()
-      .from(conversationToolCalls)
-      .where(eq(conversationToolCalls.conversation_id, conversation_id));
-    expect(calls).toHaveLength(0);
-  });
+      expect(dispatch.dispatched).toBe(false);
+      const calls = await ctx.db
+        .select()
+        .from(conversationToolCalls)
+        .where(eq(conversationToolCalls.conversation_id, conversation_id));
+      expect(calls).toHaveLength(0);
+    },
+  );
 });

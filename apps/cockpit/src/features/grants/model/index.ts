@@ -76,7 +76,7 @@ export {
   triggerEnvironments,
 } from "./grant-context";
 export { approvalRemedyLink, BLOCK_SENTENCE_KEYS, reviewedEnvironment } from "./grant-decision";
-export { liveTestState } from "./live-test-result";
+export { liveTestBlockedReason, liveTestState } from "./live-test-result";
 export { OPENS_APPROVAL } from "./opens-approval";
 export {
   type AuthorityPages,

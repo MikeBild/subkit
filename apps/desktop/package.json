@@ -1,7 +1,7 @@
 {
   "name": "@subkit/desktop",
   "productName": "SubKit",
-  "version": "14.9.1",
+  "version": "14.11.2",
   "private": true,
   "description": "SubKit Desktop: a hardened shell that loads the Cockpit of a SubKit server and brings its attention items to the tray and to native notifications.",
   "license": "Apache-2.0",
@@ -37,13 +37,13 @@
     "zod": "4.6.7"
   },
   "overrides": {
-    "cross-spawn": "7.1.0",
+    "cross-spawn": "7.1.2",
     "tar": "7.5.24",
     "app-builder-lib": {
-      "minimatch": "11.0.8"
+      "minimatch": "11.0.10"
     },
     "@electron/universal": {
-      "minimatch": "11.0.8"
+      "minimatch": "11.0.10"
     }
   }
 }

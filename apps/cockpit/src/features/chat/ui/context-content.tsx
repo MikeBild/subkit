@@ -77,7 +77,9 @@ export function ChatContextContent({
       ? [
           {
             label: t("chat.context.target"),
-            value: localizedTarget(target?.name || target?.kind, t),
+            value: [localizedTarget(target?.name || target?.kind, t), target?.environment?.trim()]
+              .filter(Boolean)
+              .join(" · "),
             testId: "chat-context-target",
           },
         ]
@@ -104,10 +106,6 @@ export function ChatContextContent({
                   workflowId={targetWorkflowId}
                   testId="chat-context-review-schedule"
                   busy={status !== "ready"}
-                  onPrepareSingleRun={() => {
-                    setContextOpen(false);
-                    void submitTurn(t("chat.activation.singlePrompt"));
-                  }}
                   onRepair={() => {
                     setContextOpen(false);
                     void submitTurn(t("authority.adjustPrompt"));

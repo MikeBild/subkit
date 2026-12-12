@@ -184,7 +184,7 @@ describe("approval portal — the decision owns its effect", () => {
     expect(res.status).toBe(200);
     expect(elapsed_ms).toBeLessThan(5_000);
     const receipt = await res.text();
-    expect(receipt).toContain("continuation was queued");
+    expect(receipt).toContain("The assistant continues now.");
     expect(receipt).not.toContain("being carried out");
 
     const [approval] = await server.db
@@ -310,7 +310,7 @@ describe("approval portal — the decision owns its effect", () => {
     const res = await decide(grant, "approve");
     expect(res.status).toBe(200);
     const body = await res.text();
-    expect(body).toContain(">Allowed once</h1>");
+    expect(body).toContain(">Allowed</h1>");
     expect(body).not.toContain("being carried out");
     expect(sent).toHaveLength(0);
   });

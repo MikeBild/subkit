@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "42755ad47b4938c10f0dc26f1b4122bbdc2c8cac",
+  "source": "0e810af8e0a236e2a2a48c44399aeeabab72ccd5",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2639,13 +2639,126 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Suggestions and conversation titles follow your language and never show internal IDs.",
         "SubKit Desktop explains startup problems in plain words and copies the details only when you ask for them."
       ]
+    },
+    {
+      "version": "v14.9.1",
+      "notes": [
+        "rows under Needs you say their state once (#1052)"
+      ],
+      "highlights": [
+        "Items that need you on the Overview show their state once: the badge says what state it is, and the line below says why or what to do next.",
+        "A question waiting for you reads “Waiting for you” everywhere, the same word as in the top bar and the chat.",
+        "Fixes, failures and paused tasks under “Needs you” now name the cause or the next step instead of repeating the badge."
+      ]
+    },
+    {
+      "version": "v14.9.2",
+      "notes": [],
+      "highlights": [
+        "Reading from a connected service, such as a search, now runs without asking you first. Changes still wait for your approval.",
+        "In the chat you can add a service that signs in through its own login page: the assistant saves it and gives you the sign-in link right away.",
+        "While setting up a connector or workflow, the assistant does the preparatory steps in one go and only stops before changes that need your approval.",
+        "When the assistant says a tool is not available in the current step, it no longer argues with itself about it.",
+        "The same missing capability, reported again in other words, now counts towards one entry instead of creating new ones.",
+        "German replies, suggestions and titles use one word for runs everywhere.",
+        "Desktop notifications stay native, and when browser notifications fail, SubKit explains why on the spot."
+      ]
+    },
+    {
+      "version": "v14.10.0",
+      "notes": [
+        "make the chat the home of the Cockpit and the desktop app (#1090)"
+      ],
+      "highlights": [
+        "The chat is now the home of SubKit: describe a job and the first answer brings a tested workflow, agent or connection you can save with one click.",
+        "A calmer layout with four main places (Chat, Inbox, Workflows, Agents), a search that jumps anywhere and a chat field on every page.",
+        "Questions in the chat stay put: typing “yes” answers the open question, older questions can no longer be clicked by mistake, and a reload picks up where you left off.",
+        "Results show up the way they are meant to be read: tables, charts, flow diagrams, documents and files, with saved secrets always masked.",
+        "Something not working? “Report a problem” fills in the details for you, and the answer from support comes back into the same conversation.",
+        "Slack and Telegram show the same approval cards as the Cockpit and reply in your workspace language.",
+        "Saving a reviewed workflow works the first time, and agents start with every AI connection you have set up."
+      ]
+    },
+    {
+      "version": "v14.10.1",
+      "notes": [],
+      "highlights": [
+        "SubKit Desktop is available again: the 14.10 desktop apps for Mac and Windows ship with this release.",
+        "Every page now uses the same width and spacing, and loading looks the same everywhere, in light and dark mode.",
+        "Keep typing while SubKit works: your next message waits and is sent once the current answer is done.",
+        "The chat speaks your workspace language throughout, with readable field names and no technical codes.",
+        "Asking “show me the open issues every Monday” builds the workflow in the first answer, without saying “workflow”.",
+        "A new API key is shown once in its own card, and the AI never sees it.",
+        "The audit log has a search, and agent and workflow pages show each fact once with clear actions."
+      ]
+    },
+    {
+      "version": "v14.10.2",
+      "notes": [],
+      "highlights": [
+        "Agent runs that fail now say why in plain words instead of showing an internal error code.",
+        "The conversation list shows placeholder rows while it loads, instead of briefly claiming there are no conversations.",
+        "Answers in the chat no longer leave a large empty gap before the step summary.",
+        "The model name in the composer uses the regular font.",
+        "When AI access is missing, the error offers “Set up AI access” and opens the AI settings directly.",
+        "In the Cockpit, SubKit no longer suggests CLI-only slash commands such as `/resume`."
+      ]
+    },
+    {
+      "version": "v14.10.3",
+      "notes": [],
+      "highlights": [
+        "While a page loads, its placeholders now have the same shape as the content that replaces it, so nothing jumps when the data arrives.",
+        "Workflows, agents, the inbox and connectors no longer flash an empty list or a count of 0 while they load.",
+        "The separate “Needs you” banner above workflows and agents is gone. The state on each item now shows the reason when you hover it.",
+        "The audit log, schedule history and run history load in the same timeline layout they show when loaded.",
+        "The chat no longer offers “Try with sample data” among its starters. The sample stays available during setup."
+      ]
+    },
+    {
+      "version": "v14.10.4",
+      "notes": [],
+      "highlights": [
+        "A request for a workflow, an agent or a connector now gets the finished draft and the real output of a trial run in the first answer. SubKit fills gaps with sensible defaults and names them; it asks only for a missing login, secret or recipient. Nothing is saved or switched on before your click.",
+        "Signing out also ends your session at the sign-in provider, and the next sign-in asks for your credentials again. Sign in once after this update for it to apply.",
+        "The chat input never locks anymore. A chat started with an @ reference stays writable, also when the reference cannot be loaded.",
+        "Your own messages in the chat show your avatar, mirroring the SubKit mark on the other side.",
+        "When a connector needs you to sign in again, the sign-in card is the only sign-in link in the chat.",
+        "Signing in to a service that needs a client secret now says up front that the secret is missing, instead of failing after the provider’s sign-in page.",
+        "When a provider refuses a sign-in, the audit log names the provider’s reason.",
+        "Creating an account from the sign-in page continues on the public address of your SubKit."
+      ]
+    },
+    {
+      "version": "v14.11.0",
+      "notes": [],
+      "highlights": [
+        "One card finishes a new workflow: after the trial run, “Save and run now” saves it, turns it on in production and runs it once, and the chat carries on with the result. “Save only” and “Not now” sit on the same card, a typed “yes” does the same as the click, and an approval rule that covers every effect confirms it for you and names the rule.",
+        "Changed: “Ask before writing” now asks before a write that isn’t confirmed yet. A workflow version you confirmed runs without asking, scheduled runs included, until you revoke it. Reading never asks.",
+        "Workspace approval rules now take effect in the chat and in saved workflows. Settings shows what each rule covers, lists resources created before your first rule so you can add them, and accepts a path on a connector, such as POST /notes.",
+        "Confirmed workflows run from the workflow page and the run page, not only from the chat. A run whose writes were held shows as held, never as successful, stays out of the success rate and offers “Send now” once your approval covers it.",
+        "Run results are easy to read: the run page shows the result first as tiles, a list, a table or a chart. Public connectors without a sign-in move to production with the workflow approval, and other workflows on them keep their trial runs.",
+        "Fewer dead ends in the chat: expired requests reopen the card with “Ask again”, a run request runs the workflow it names, Stop works from the first turn and shows the stopped step, and the chat continues on its own after you sign in.",
+        "New Open-Meteo templates for weather forecasts and place search, no sign-in needed. The chat shows message times in your time zone, recalls earlier messages with the arrow keys, and new workspaces can try SubKit with sample data from the empty chat."
+      ]
+    },
+    {
+      "version": "v14.11.1",
+      "notes": [],
+      "highlights": [
+        "Review a workflow change in chat, try it and confirm the updated version on one card. The normal approval opens in Production.",
+        "Open that card from Slack, Google Chat or Telegram using the channel’s own link button. The signed-in owner confirms it in the Cockpit.",
+        "Planned agents have their own group, so you can find scheduled work without searching through run history.",
+        "Ask about a task run in chat to see its steps. When SubKit can’t answer, the conversation tells you what information is missing.",
+        "After a service refuses a write, SubKit tells you the request was sent once and lets you check the result before you try again.",
+        "Audit entries identify the run and who initiated it. When a workflow needs a desktop device, its approval card tells you which permission to grant.",
+        "SubKit Desktop uses a smaller local database profile on computers with 8 GB of memory or less."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
-    "notes": [
-      "rows under Needs you say their state once (#1052)"
-    ],
+    "notes": [],
     "highlights": null
   },
   "highlights": {
@@ -2893,6 +3006,85 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Items that need you on the Overview show their state once: the badge says what state it is, and the line below says why or what to do next.",
       "A question waiting for you reads “Waiting for you” everywhere, the same word as in the top bar and the chat.",
       "Fixes, failures and paused tasks under “Needs you” now name the cause or the next step instead of repeating the badge."
+    ],
+    "14.9.2": [
+      "Reading from a connected service, such as a search, now runs without asking you first. Changes still wait for your approval.",
+      "In the chat you can add a service that signs in through its own login page: the assistant saves it and gives you the sign-in link right away.",
+      "While setting up a connector or workflow, the assistant does the preparatory steps in one go and only stops before changes that need your approval.",
+      "When the assistant says a tool is not available in the current step, it no longer argues with itself about it.",
+      "The same missing capability, reported again in other words, now counts towards one entry instead of creating new ones.",
+      "German replies, suggestions and titles use one word for runs everywhere.",
+      "Desktop notifications stay native, and when browser notifications fail, SubKit explains why on the spot."
+    ],
+    "14.10.0": [
+      "The chat is now the home of SubKit: describe a job and the first answer brings a tested workflow, agent or connection you can save with one click.",
+      "A calmer layout with four main places (Chat, Inbox, Workflows, Agents), a search that jumps anywhere and a chat field on every page.",
+      "Questions in the chat stay put: typing “yes” answers the open question, older questions can no longer be clicked by mistake, and a reload picks up where you left off.",
+      "Results show up the way they are meant to be read: tables, charts, flow diagrams, documents and files, with saved secrets always masked.",
+      "Something not working? “Report a problem” fills in the details for you, and the answer from support comes back into the same conversation.",
+      "Slack and Telegram show the same approval cards as the Cockpit and reply in your workspace language.",
+      "Saving a reviewed workflow works the first time, and agents start with every AI connection you have set up."
+    ],
+    "14.10.1": [
+      "SubKit Desktop is available again: the 14.10 desktop apps for Mac and Windows ship with this release.",
+      "Every page now uses the same width and spacing, and loading looks the same everywhere, in light and dark mode.",
+      "Keep typing while SubKit works: your next message waits and is sent once the current answer is done.",
+      "The chat speaks your workspace language throughout, with readable field names and no technical codes.",
+      "Asking “show me the open issues every Monday” builds the workflow in the first answer, without saying “workflow”.",
+      "A new API key is shown once in its own card, and the AI never sees it.",
+      "The audit log has a search, and agent and workflow pages show each fact once with clear actions."
+    ],
+    "14.10.2": [
+      "Agent runs that fail now say why in plain words instead of showing an internal error code.",
+      "The conversation list shows placeholder rows while it loads, instead of briefly claiming there are no conversations.",
+      "Answers in the chat no longer leave a large empty gap before the step summary.",
+      "The model name in the composer uses the regular font.",
+      "When AI access is missing, the error offers “Set up AI access” and opens the AI settings directly.",
+      "In the Cockpit, SubKit no longer suggests CLI-only slash commands such as `/resume`."
+    ],
+    "14.10.3": [
+      "While a page loads, its placeholders now have the same shape as the content that replaces it, so nothing jumps when the data arrives.",
+      "Workflows, agents, the inbox and connectors no longer flash an empty list or a count of 0 while they load.",
+      "The separate “Needs you” banner above workflows and agents is gone. The state on each item now shows the reason when you hover it.",
+      "The audit log, schedule history and run history load in the same timeline layout they show when loaded.",
+      "The chat no longer offers “Try with sample data” among its starters. The sample stays available during setup."
+    ],
+    "14.10.4": [
+      "A request for a workflow, an agent or a connector now gets the finished draft and the real output of a trial run in the first answer. SubKit fills gaps with sensible defaults and names them; it asks only for a missing login, secret or recipient. Nothing is saved or switched on before your click.",
+      "Signing out also ends your session at the sign-in provider, and the next sign-in asks for your credentials again. Sign in once after this update for it to apply.",
+      "The chat input never locks anymore. A chat started with an @ reference stays writable, also when the reference cannot be loaded.",
+      "Your own messages in the chat show your avatar, mirroring the SubKit mark on the other side.",
+      "When a connector needs you to sign in again, the sign-in card is the only sign-in link in the chat.",
+      "Signing in to a service that needs a client secret now says up front that the secret is missing, instead of failing after the provider’s sign-in page.",
+      "When a provider refuses a sign-in, the audit log names the provider’s reason.",
+      "Creating an account from the sign-in page continues on the public address of your SubKit."
+    ],
+    "14.11.0": [
+      "One card finishes a new workflow: after the trial run, “Save and run now” saves it, turns it on in production and runs it once, and the chat carries on with the result. “Save only” and “Not now” sit on the same card, a typed “yes” does the same as the click, and an approval rule that covers every effect confirms it for you and names the rule.",
+      "Changed: “Ask before writing” now asks before a write that isn’t confirmed yet. A workflow version you confirmed runs without asking, scheduled runs included, until you revoke it. Reading never asks.",
+      "Workspace approval rules now take effect in the chat and in saved workflows. Settings shows what each rule covers, lists resources created before your first rule so you can add them, and accepts a path on a connector, such as POST /notes.",
+      "Confirmed workflows run from the workflow page and the run page, not only from the chat. A run whose writes were held shows as held, never as successful, stays out of the success rate and offers “Send now” once your approval covers it.",
+      "Run results are easy to read: the run page shows the result first as tiles, a list, a table or a chart. Public connectors without a sign-in move to production with the workflow approval, and other workflows on them keep their trial runs.",
+      "Fewer dead ends in the chat: expired requests reopen the card with “Ask again”, a run request runs the workflow it names, Stop works from the first turn and shows the stopped step, and the chat continues on its own after you sign in.",
+      "New Open-Meteo templates for weather forecasts and place search, no sign-in needed. The chat shows message times in your time zone, recalls earlier messages with the arrow keys, and new workspaces can try SubKit with sample data from the empty chat."
+    ],
+    "14.11.1": [
+      "Review a workflow change in chat, try it and confirm the updated version on one card. The normal approval opens in Production.",
+      "Open that card from Slack, Google Chat or Telegram using the channel’s own link button. The signed-in owner confirms it in the Cockpit.",
+      "Planned agents have their own group, so you can find scheduled work without searching through run history.",
+      "Ask about a task run in chat to see its steps. When SubKit can’t answer, the conversation tells you what information is missing.",
+      "After a service refuses a write, SubKit tells you the request was sent once and lets you check the result before you try again.",
+      "Audit entries identify the run and who initiated it. When a workflow needs a desktop device, its approval card tells you which permission to grant.",
+      "SubKit Desktop uses a smaller local database profile on computers with 8 GB of memory or less."
+    ],
+    "14.11.2": [
+      "Chat works with the newest OpenAI and Azure models. SubKit talks to each provider over the interface that provider expects.",
+      "A conversation, the terminal `/model` command and the Cockpit picker offer only the chat models your workspace has set up. Any other model is refused with a clear message.",
+      "The tool approval page names the connector and what it does, for example “Read from Gmail, once”. The address stays in the details.",
+      "Signing in to a connector from SubKit Desktop returns you to the right installation, and links in Skills and Sources keep it as well.",
+      "Inbox search finds text inside saved web clips, and Skills search finds matches in a skill’s body.",
+      "When the Cockpit can’t start because of too many requests, it shows a retry button instead of a blank page. Review reasons in the Inbox stay readable on a phone.",
+      "Connector discovery from a local OpenAPI file stays within the address you saved for the connector."
     ]
   }
 };

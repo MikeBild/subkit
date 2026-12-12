@@ -44,14 +44,18 @@ import {
 import { knowledgeReviewCandidates } from "./knowledge-review-attention.ts";
 import { readMorningBriefOffer } from "./morning-brief-attention.ts";
 import { cockpitRunsHref } from "./operating-figures.ts";
-import { getOperationalOverview, type HealthState } from "./operational-overview.ts";
+import {
+  cockpitReviewPath,
+  getOperationalOverview,
+  type HealthState,
+} from "./operational-overview.ts";
 import type { PendingPairRequest } from "./pair-approval-attention.ts";
 import { type ProviderOutage, readProviderOutage } from "./provider-outage.ts";
 import { computeRiskSignals, type RiskSignal } from "./risk-signals.ts";
 import { spendCandidates } from "./spend-attention.ts";
 
 export const attentionHref = {
-  review: (id: string) => `/cockpit?review=${id}`,
+  review: cockpitReviewPath,
   automation: (workflowId: string) =>
     `/cockpit/workflows/${encodeURIComponent(workflowId)}#workflow-automation`,
   conversation: (id: string) => `/cockpit/chat/${encodeURIComponent(id)}`,
@@ -517,7 +521,8 @@ const readConnectors: TenantReader = async (db, tenantId, now) => {
         subject: { kind: "connector", id: row.id, name: row.name, environment: row.env },
         reason,
         trigger: null,
-        cause_class: null,
+        cause_class:
+          reason === "degraded" && row.health_error_code === "rate_limited" ? "rate_limited" : null,
         counts: {},
         since: (row.health_changed_at ?? row.updated_at).toISOString(),
         deadline: row.sunset_at?.toISOString() ?? null,
@@ -885,7 +890,7 @@ const TENANT_READERS: Required<AttentionReaderOverrides> = {
   intake: readIntake,
   knowledge: readKnowledgeReviews,
   budget: readBudget,
-  ai_access: readAiAccess,
+  ai_access: (db, tenantId, now) => readAiAccess(db, tenantId, now),
   offers: readMorningBriefOffer,
   risk: readRisk,
 };

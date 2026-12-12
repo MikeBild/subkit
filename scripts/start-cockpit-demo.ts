@@ -299,6 +299,12 @@ async function configureProviders(
   save(STATE_FILE, state);
 }
 
+async function configureDemoPublicBaseUrl(): Promise<void> {
+  const current = (await api("/v1/settings/server.public_base_url")) as { value?: unknown };
+  if (current.value === BASE) return;
+  await api("/v1/settings/server.public_base_url", "PUT", { value: BASE });
+}
+
 async function verifyProviderConfiguration(tenantId: string): Promise<void> {
   const setting = async (path: string) =>
     (await api(`/v1/settings/${path}?tenant=${tenantId}`)).value;
@@ -512,6 +518,7 @@ async function main(): Promise<void> {
       `SELECT json_build_object('tenantId',t.id,'adminUserId',u.id) FROM tenants t JOIN users u ON u.tenant_id=t.id ${cockpitDemoOwnerSql} LIMIT 1;`,
     ),
   ) as { tenantId: string; adminUserId: string };
+  await configureDemoPublicBaseUrl();
   let state = readJson<DemoState>(STATE_FILE) ?? {};
   if (state.tenantId !== identities.tenantId) state = { tenantId: identities.tenantId };
   if (freshSetup) {

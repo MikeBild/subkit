@@ -1,21 +1,21 @@
 import { expect, test } from "bun:test";
 import { abstentionDecision } from "./abstention-gate.ts";
 
-test("a failed verdict interrupts the human when nothing else is being asked", () => {
+test("a failed verdict is noted for the next turn and never asks the human", () => {
   expect(
     abstentionDecision({
       commitAbstains: false,
       faithfulnessAbstains: true,
       hasPendingQuestion: false,
     }),
-  ).toBe("raise");
+  ).toBe("note");
   expect(
     abstentionDecision({
       commitAbstains: true,
       faithfulnessAbstains: false,
       hasPendingQuestion: false,
     }),
-  ).toBe("raise");
+  ).toBe("note");
 });
 
 test("a verdict never cancels a question the human is already being asked", () => {

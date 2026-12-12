@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import type { CardElement } from "chat";
 import { eq } from "drizzle-orm";
+import { SLACK_DECISION_COPY } from "../../chat/public/decision-copy.ts";
 import {
   conversationElicitations,
   conversations,
@@ -10,7 +12,6 @@ import {
   users,
 } from "../../db/schema/index.ts";
 import { notificationRules } from "../../db/schema/notifications.ts";
-import { SLACK_DECISION_COPY } from "../../http/i18n/slack-decisions.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { requestApproval } from "../../tools/approval.ts";
@@ -136,11 +137,12 @@ function waitingEvent(task_run_id: string) {
   };
 }
 
-function actionIds(blocks: unknown): string[] {
-  const actions = (blocks as Array<{ type: string; elements?: Array<{ action_id: string }> }>).find(
-    (block) => block.type === "actions",
+function actionIds(card: CardElement | null | undefined): string[] {
+  const actions = card?.children.find((child) => child.type === "actions");
+  if (actions?.type !== "actions") return [];
+  return actions.children.map((element) =>
+    element.type === "button" ? element.id : element.type === "link-button" ? "open" : element.type,
   );
-  return actions?.elements?.map((element) => element.action_id) ?? [];
 }
 
 describe("Slack decision card on notifications", () => {
@@ -150,7 +152,7 @@ describe("Slack decision card on notifications", () => {
     expect(actionIds(blocks)).toEqual([
       `sk_decide:approve:tool_approval:${approval_id}`,
       `sk_decide:decline:tool_approval:${approval_id}`,
-      `sk_open:tool_approval:${approval_id}`,
+      "open",
     ]);
     const serialized = JSON.stringify(blocks);
     expect(serialized).toContain(SLACK_DECISION_COPY.de.heldRunTitle("Weekly report"));
@@ -161,7 +163,9 @@ describe("Slack decision card on notifications", () => {
   test("without an open approval the card keeps only the deep link", async () => {
     const { task_run_id } = await heldRun(false);
     const blocks = await slackDecisionBlocks(ctx.db, waitingEvent(task_run_id), BASE);
-    expect(actionIds(blocks)).toEqual([`sk_open:task_run:${task_run_id}`]);
+    expect(actionIds(blocks)).toEqual(["open"]);
+    expect(JSON.stringify(blocks)).toContain(`${BASE}/cockpit/`);
+    expect(JSON.stringify(blocks)).not.toContain("sk_decide:");
   }, 60_000);
 
   test("dispatch attaches the card to the Slack delivery and keeps the text fallback", async () => {
@@ -181,7 +185,7 @@ describe("Slack decision card on notifications", () => {
     );
     expect(result.delivered).toBe(1);
     expect(adapter.sends[0]?.text).toContain("task_run.waiting");
-    expect(actionIds(adapter.sends[0]?.blocks)).toContain(
+    expect(actionIds(adapter.sends[0]?.card)).toContain(
       `sk_decide:approve:tool_approval:${approval_id}`,
     );
   }, 60_000);

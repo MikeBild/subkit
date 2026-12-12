@@ -21,10 +21,7 @@ interface Input {
 
 interface JudgeEnvelope {
   auto_committed?: boolean;
-  classification?: string;
   judge?: { verdict: string; reason: string; missing?: string[] };
-  warnings?: Array<{ code: string; message: string }>;
-  next_best_actions?: string[];
 }
 
 function previewableDraft(slug: string, goal: string, expression: string): DraftDocument {
@@ -47,42 +44,29 @@ export async function validate(fixture: FixtureRecord): Promise<ValidationResult
     const c = new Checks();
 
     const wrongCtx = env.makeToolCtx(
-      previewableDraft("eval-judge-blocks", input.goal, input.wrong_expression),
+      previewableDraft("eval-judge-advises", input.goal, input.wrong_expression),
     );
-    const blocked = await dryRunWorkflowTool.execute(wrongCtx, { input: null });
+    const advised = await dryRunWorkflowTool.execute(wrongCtx, { input: null });
+    c.check(advised.ok === true, "a judge mismatch must not block the green preview");
+    const advisedData = advised.data as JudgeEnvelope;
+    c.check(advisedData.auto_committed === true, "a judge mismatch must not stop the auto-commit");
     c.check(
-      blocked.ok === false,
-      "wrong-content preview was NOT blocked (result.ok should be false)",
-    );
-    const blockedData = blocked.data as JudgeEnvelope;
-    c.check(blockedData.auto_committed === undefined, "blocked preview must not auto-commit");
-    c.check(
-      blockedData.classification === "needs_repair",
-      `blocked preview classification is ${String(blockedData.classification)}, expected needs_repair`,
+      advisedData.judge?.verdict === input.failed_verdict.verdict,
+      `judge verdict is ${String(advisedData.judge?.verdict)}, expected ${input.failed_verdict.verdict}`,
     );
     c.check(
-      blockedData.judge?.verdict === input.failed_verdict.verdict,
-      `judge verdict is ${String(blockedData.judge?.verdict)}, expected ${input.failed_verdict.verdict}`,
+      JSON.stringify(advisedData.judge?.missing) === JSON.stringify(input.failed_verdict.missing),
+      "missing items did not ride the result",
     );
     c.check(
-      JSON.stringify(blockedData.judge?.missing) === JSON.stringify(input.failed_verdict.missing),
-      "missing items did not ride the blocked result",
+      (wrongCtx.current().latest_preview?.warnings ?? []).some(
+        (w) => w.code === "judge_goal_mismatch",
+      ),
+      "judge_goal_mismatch hint missing from the preview",
     );
     c.check(
-      (blockedData.warnings ?? []).some((w) => w.code === "judge_goal_mismatch"),
-      "judge_goal_mismatch warning missing from the blocked envelope",
-    );
-    c.check(
-      (blockedData.next_best_actions ?? []).includes("edit_workflow_patch"),
-      "blocked envelope must point repair at edit_workflow_patch",
-    );
-    c.check(
-      wrongCtx.current().latest_preview?.requires_repair === true,
-      "blocked preview did not join the requires_repair path on the draft",
-    );
-    c.check(
-      wrongCtx.current().state?.judge_breaker?.blocks_since_commit === 1,
-      "judge breaker did not record the block",
+      wrongCtx.current().latest_preview?.requires_repair !== true,
+      "a judge mismatch must not put the preview on the repair path",
     );
 
     const rightCtx = {

@@ -18,6 +18,7 @@ export function DataState({
   onRetry,
   error,
   body,
+  skeleton,
   testId,
   className,
   scope = "section",
@@ -29,6 +30,7 @@ export function DataState({
   onRetry?: () => void;
   error?: unknown;
   body?: ReactNode;
+  skeleton?: ReactNode;
   testId?: string;
   className?: string;
 }) {
@@ -50,16 +52,17 @@ export function DataState({
       <div
         role="status"
         aria-busy="true"
-        className={cn("flex flex-col gap-1", className)}
+        className={cn(!skeleton && "flex flex-col gap-1", className)}
         data-testid={testId}
         data-state="loading"
         data-sk-slot="data-state"
         data-sk-state="loading"
       >
         {line ? <span className="sr-only">{line}</span> : null}
-        {Array.from({ length: LOADING_ROWS }, (_, index) => (
-          <Skeleton key={index} className="h-11 w-full" data-slot="data-state-row" />
-        ))}
+        {skeleton ??
+          Array.from({ length: LOADING_ROWS }, (_, index) => (
+            <Skeleton key={index} className="h-11 w-full" data-slot="data-state-row" />
+          ))}
       </div>
     );
   const shown =

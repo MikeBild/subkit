@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
+  cockpitDemoCheckoutFingerprint,
   cockpitDemoFingerprintInputs,
   cockpitDemoSourceFingerprint,
 } from "../lib/cockpit-demo-fingerprint.ts";
@@ -30,6 +32,21 @@ describe("local demo source fingerprint", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+});
+
+test("dependency patches affect the checkout fingerprint used for the built image", () => {
+  const root = mkdtempSync(join(tmpdir(), "subkit-demo-patches-"));
+  try {
+    execFileSync("git", ["init", "--quiet", root]);
+    mkdirSync(join(root, "patches"));
+    const patch = join(root, "patches", "fixture.patch");
+    writeFileSync(patch, "initial");
+    const initial = cockpitDemoCheckoutFingerprint(root);
+    writeFileSync(patch, "changed");
+    expect(cockpitDemoCheckoutFingerprint(root)).not.toBe(initial);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("model asset manifest changes invalidate the demo fingerprint without discovery", () => {

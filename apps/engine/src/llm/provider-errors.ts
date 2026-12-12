@@ -1,6 +1,7 @@
 import { retryAfterHeaderMs } from "@shared/backoff.ts";
 import { LlmGenerationAborted, LlmProviderError } from "./errors.ts";
 import type { SubkitProviderErrorKind } from "./runtime/base-types.ts";
+import { isUnsupportedFunctionality } from "./runtime/sdk-errors.ts";
 
 const QUOTA_PATTERNS = [
   "usage limit",
@@ -13,6 +14,34 @@ const QUOTA_PATTERNS = [
   "billing hard limit",
   "monthly spend limit",
   "limit reached",
+  "exceeded your current quota",
+  "insufficient credits",
+  "insufficient_credits",
+  "purchase credits",
+  "free-models-per-day",
+] as const;
+
+const KEY_REJECTED_PATTERNS = ["api key not valid", "api_key_invalid"] as const;
+
+const TRANSIENT_QUOTA_PATTERNS = [
+  "perminute",
+  "per_minute",
+  "per minute",
+  "per min ",
+  "rate limit reached",
+  "rate_limit_exceeded",
+  "rate_limit_error",
+] as const;
+
+const MODEL_NOT_FOUND_PATTERNS = [
+  "model_not_found",
+  "does not exist",
+  "not a valid model",
+  "deploymentnotfound",
+  "unknown model",
+  "no endpoints found",
+  "try pulling it first",
+  "is not found for api version",
 ] as const;
 
 const NETWORK_PATTERNS = [
@@ -52,6 +81,7 @@ interface ErrorShape {
   message?: string;
   lastError?: unknown;
   responseHeaders?: unknown;
+  responseBody?: unknown;
 }
 
 function responseHeaderOf(err: unknown, header: string): string | null {
@@ -75,22 +105,39 @@ function statusOf(err: unknown): number | null {
   return ownStatus(anyErr) ?? ownStatus(anyErr?.lastError as ErrorShape | undefined);
 }
 
-function readErrorParts(err: unknown): { statusCode: number | null; message: string } {
+function bodyOf(err: unknown): string {
+  for (const candidate of [err, (err as ErrorShape | undefined)?.lastError]) {
+    const body = (candidate as ErrorShape | undefined)?.responseBody;
+    if (typeof body === "string") return body.toLowerCase();
+  }
+  return "";
+}
+
+function readErrorParts(err: unknown): {
+  statusCode: number | null;
+  message: string;
+  body: string;
+} {
   const anyErr = err as ErrorShape | undefined;
   const message = (anyErr?.message ?? String(err ?? "")).toLowerCase();
-  return { statusCode: statusOf(err), message };
+  return { statusCode: statusOf(err), message, body: bodyOf(err) };
 }
 
 export function classifyProviderError(err: unknown): SubkitProviderErrorKind {
   if (err instanceof LlmGenerationAborted) return "other";
   if (err instanceof LlmProviderError && err.kind !== "other") return err.kind;
-  const { statusCode, message } = readErrorParts(err);
+  if (isUnsupportedFunctionality(err)) return "model_unsupported";
+  const { statusCode, message, body } = readErrorParts(err);
   if (statusCode !== null && KEY_REJECTED_STATUSES.has(statusCode)) return "key_rejected";
+  const text = `${message} ${body}`;
+  if (KEY_REJECTED_PATTERNS.some((pattern) => text.includes(pattern))) return "key_rejected";
 
   if (EXHAUSTED_PATTERNS.some((pattern) => message.includes(pattern))) {
     return "context_length_exceeded";
   }
-  if (QUOTA_PATTERNS.some((pattern) => message.includes(pattern))) {
+  if (statusCode === 429 && TRANSIENT_QUOTA_PATTERNS.some((pattern) => text.includes(pattern)))
+    return "rate_limit";
+  if (statusCode === 402 || QUOTA_PATTERNS.some((pattern) => text.includes(pattern))) {
     return "quota_exhausted";
   }
   if (statusCode === 429 || message.includes("rate limit")) return "rate_limit";
@@ -99,6 +146,13 @@ export function classifyProviderError(err: unknown): SubkitProviderErrorKind {
   if (statusCode !== null && (statusCode >= 500 || statusCode === 503)) return "network_5xx";
   if (NETWORK_PATTERNS.some((pattern) => message.includes(pattern))) return "network_5xx";
   return "other";
+}
+
+export function isModelNotFoundError(err: unknown): boolean {
+  const { statusCode, message, body } = readErrorParts(err);
+  if (statusCode === 404) return true;
+  const text = `${message} ${body}`;
+  return MODEL_NOT_FOUND_PATTERNS.some((pattern) => text.includes(pattern));
 }
 
 export function usageResultOf(err: unknown): "error" | "key_rejected" {
@@ -113,7 +167,8 @@ export function isFallbackEligible(err: unknown): boolean {
     kind === "overloaded" ||
     kind === "context_length_exceeded" ||
     kind === "network_5xx" ||
-    kind === "timeout"
+    kind === "timeout" ||
+    kind === "model_unsupported"
   );
 }
 
@@ -178,7 +233,7 @@ export function toLlmProviderError(err: unknown): LlmProviderError {
 
 export function isToolSchemaError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error ?? "");
-  return /(?:input_schema|invalid schema for (?:function|tool)|function[.]parameters|tools[.[]\d+.*schema)/i.test(
+  return /(?:input_schema|invalid schema for (?:function|tool)|function[.]parameters|tools[.[]\d+.*schema|unknown name|function_declarations|invalid json payload)/i.test(
     message,
   );
 }

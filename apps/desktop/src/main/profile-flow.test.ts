@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 const ORIGIN = "https://subkit.example.com";
 const LINK = `${ORIGIN}/cockpit/invite#wf_invite_abcdefgh12345678`;
 const DESCRIPTOR = {
-  version: "13.4.0",
+  version: "14.10.0",
   clients: { desktop: { login: { callbacks: ["subkit://callback"] } } },
 };
 
@@ -14,7 +14,7 @@ mock.module("electron", () => ({
     isPackaged: false,
     getVersion: () => {
       if (versionAnswer.broken) throw new Error("no version");
-      return "13.4.0";
+      return "14.10.0";
     },
   },
   net: { fetch: async () => Response.json(DESCRIPTOR) },

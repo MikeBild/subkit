@@ -10,6 +10,8 @@ export const modelFailureEn = {
     "An admin can raise the budget under Settings › Usage or continue without a limit this month.",
   "modelFailure.next.connectProvider": "Connect a provider under Settings → AI & models.",
   "modelFailure.next.replaceKey": "Replace the key under Settings → AI & models.",
+  "modelFailure.next.otherModel":
+    "Choose another model or add a fallback model under Settings → AI & models.",
   "modelFailure.wait.seconds": "{count} s",
   "modelFailure.wait.minutes": "{count} min",
   "modelFailure.wait.hours": "{count} h",
@@ -21,7 +23,7 @@ export const modelFailureDe: Record<keyof typeof modelFailureEn, string> = {
   "modelFailure.next.retrySoon": "Versuch es gleich noch einmal.",
   "modelFailure.next.retryIn": "Versuch es in etwa {wait} noch einmal.",
   "modelFailure.next.toolSchema":
-    "Bitte einen Administrator, die Tool-Definition des Connectors zu prüfen.",
+    "Bitte einen Administrator, die Tool-Definition des Konnektors zu prüfen.",
   "modelFailure.next.newConversation":
     "Mach in einer neuen Unterhaltung weiter oder wähl ein Modell mit größerem Kontext.",
   "modelFailure.next.spendLimit":
@@ -29,6 +31,8 @@ export const modelFailureDe: Record<keyof typeof modelFailureEn, string> = {
   "modelFailure.next.connectProvider":
     "Verbinde unter Einstellungen → KI & Modelle einen Anbieter.",
   "modelFailure.next.replaceKey": "Ersetze den Schlüssel unter Einstellungen → KI & Modelle.",
+  "modelFailure.next.otherModel":
+    "Wähl unter Einstellungen → KI & Modelle ein anderes Modell oder hinterleg ein Ersatzmodell.",
   "modelFailure.wait.seconds": "{count} s",
   "modelFailure.wait.minutes": "{count} Min.",
   "modelFailure.wait.hours": "{count} Std.",

@@ -1,3 +1,31 @@
+export { finalRunLinkUrl } from "@shared/final-run-link.ts";
+export {
+  type CardRef,
+  cardsOf,
+  currentCard,
+  type PreparedCardAct,
+  prepareCardAct,
+  releaseCardAct,
+  settleCardAct,
+} from "../cards/act.ts";
+export {
+  announceCardSettled,
+  type CardActInput,
+  type CardActRequest,
+  type CardActRun,
+  type CardActStart,
+  type CardSettledListener,
+  onCardSettled,
+  startCardAct,
+} from "../cards/act-flow.ts";
+export { CARD_ACTIONS, type CardAction } from "../cards/model.ts";
+export type { CardView } from "../cards/persistence/store.ts";
+export {
+  replyToSupportRequest,
+  SupportRefusedError,
+  sendSupportCard,
+} from "../cards/support.ts";
+export { SupportRelayError } from "../cards/support-relay.ts";
 export {
   reissueExpiredDraftCredentialSetup,
   validateDraftCredentialSetup,
@@ -33,6 +61,7 @@ export {
   ElicitationValidationError,
   PendingElicitationBlockedError,
 } from "../errors.ts";
+export { type FinalRunLinkResolution, resolveFinalRunLink } from "../final-run-link.ts";
 export {
   claimDraftCredentialNativeUrlElicitation,
   completeDraftCredentialNativeUrlElicitation,

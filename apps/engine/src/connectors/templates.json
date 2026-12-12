@@ -6060,6 +6060,12 @@
           "token_endpoint": "https://github.com/login/oauth/access_token",
           "scopes": "repo,read:org"
         }
+      },
+      {
+        "auth_type": "none",
+        "label": "No sign-in (public repositories only, 60 requests per hour)",
+        "description": "Reads public repositories, issues and pull requests without a token. GitHub allows 60 unauthenticated requests per hour per IP address; writes need a token.",
+        "oauth": null
       }
     ],
     "url_pattern": "^https:\\/\\/api\\.github\\.com(\\/|$)",
@@ -6078,9 +6084,9 @@
     "inline_schema": null,
     "probe_endpoint": {
       "method": "GET",
-      "path": "/user",
+      "path": "/rate_limit",
       "expected_status": [200, 200],
-      "description": "Fetch the authenticated user"
+      "description": "Check that GitHub answers and accepts the token, if one is set"
     },
     "credential_hints": [
       {
@@ -18886,6 +18892,224 @@
     "operator_quirks": {
       "auth": "App Store Connect sends a direct signed bearer JWT to the resource API. Do not use OAuth, a token endpoint, or private_key_jwt client assertions. Team keys use the Issuer ID as iss. Individual keys use sub=user and omit iss. The private key must remain encrypted in the connector credential."
     },
+    "recipes": [],
+    "aws_service": null,
+    "aws_region": null,
+    "verified_at": null,
+    "respects_robots": false
+  },
+  {
+    "version": 1,
+    "slug": "open-meteo",
+    "name": "Open-Meteo",
+    "driver": "http",
+    "base_url": "https://api.open-meteo.com",
+    "auth_type": "none",
+    "oauth": null,
+    "default_skill": "open-meteo-basics",
+    "ingestion_source": "unsupported",
+    "ingestion_url": null,
+    "icon": "http.svg",
+    "description": "Open-Meteo weather forecast API: free, keyless, global hourly and daily forecasts.",
+    "category": "productivity",
+    "tags": ["rest", "weather", "public-api", "no-auth"],
+    "setup_instructions": "No credentials needed: Open-Meteo is free for non-commercial use without an API key. Pick auth type none and probe once.",
+    "auth_options": [
+      {
+        "auth_type": "none",
+        "label": "No authentication",
+        "description": "Public API; requests carry no credential."
+      }
+    ],
+    "url_pattern": "^https:\\/\\/api\\.open-meteo\\.com(\\/|$)",
+    "keywords": [
+      "weather",
+      "forecast",
+      "temperature",
+      "precipitation",
+      "wind",
+      "hourly",
+      "daily",
+      "meteo"
+    ],
+    "inline_schema": null,
+    "probe_endpoint": {
+      "method": "GET",
+      "path": "/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m",
+      "expected_status": [200, 200],
+      "description": "Fetch a minimal result"
+    },
+    "credential_hints": [],
+    "base_url_options": [],
+    "pagination_defaults": null,
+    "capabilities": {
+      "webhooks": false,
+      "webhook_events": [],
+      "rate_limits": {
+        "requests_per_second": 5,
+        "burst_size": 10,
+        "recommended_backoff_ms": 1000
+      }
+    },
+    "documented_endpoints": [
+      {
+        "method": "GET",
+        "path": "/v1/forecast",
+        "summary": "Weather forecast for a coordinate: current, hourly and daily variables",
+        "params": [
+          {
+            "name": "latitude",
+            "in": "query",
+            "required": true,
+            "type": "number"
+          },
+          {
+            "name": "longitude",
+            "in": "query",
+            "required": true,
+            "type": "number"
+          },
+          {
+            "name": "current",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "hourly",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "daily",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "forecast_days",
+            "in": "query",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "temperature_unit",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "example_query": {
+          "latitude": "52.52",
+          "longitude": "13.41",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
+          "timezone": "auto"
+        }
+      }
+    ],
+    "recipes": [],
+    "aws_service": null,
+    "aws_region": null,
+    "verified_at": null,
+    "respects_robots": false
+  },
+  {
+    "version": 1,
+    "slug": "open-meteo-geocoding",
+    "name": "Open-Meteo Geocoding",
+    "driver": "http",
+    "base_url": "https://geocoding-api.open-meteo.com",
+    "auth_type": "none",
+    "oauth": null,
+    "default_skill": "open-meteo-geocoding-basics",
+    "ingestion_source": "unsupported",
+    "ingestion_url": null,
+    "icon": "http.svg",
+    "description": "Open-Meteo geocoding API: resolve a place name to latitude, longitude and timezone.",
+    "category": "productivity",
+    "tags": ["rest", "geocoding", "public-api", "no-auth"],
+    "setup_instructions": "No credentials needed: Open-Meteo is free for non-commercial use without an API key. Pick auth type none and probe once.",
+    "auth_options": [
+      {
+        "auth_type": "none",
+        "label": "No authentication",
+        "description": "Public API; requests carry no credential."
+      }
+    ],
+    "url_pattern": "^https:\\/\\/geocoding-api\\.open-meteo\\.com(\\/|$)",
+    "keywords": [
+      "geocoding",
+      "city",
+      "coordinates",
+      "latitude",
+      "longitude",
+      "place search",
+      "weather"
+    ],
+    "inline_schema": null,
+    "probe_endpoint": {
+      "method": "GET",
+      "path": "/v1/search?name=Berlin&count=1",
+      "expected_status": [200, 200],
+      "description": "Fetch a minimal result"
+    },
+    "credential_hints": [],
+    "base_url_options": [],
+    "pagination_defaults": null,
+    "capabilities": {
+      "webhooks": false,
+      "webhook_events": [],
+      "rate_limits": {
+        "requests_per_second": 5,
+        "burst_size": 10,
+        "recommended_backoff_ms": 1000
+      }
+    },
+    "documented_endpoints": [
+      {
+        "method": "GET",
+        "path": "/v1/search",
+        "summary": "Search places by name and return coordinates and timezone",
+        "params": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "example_query": {
+          "name": "Berlin",
+          "count": "1",
+          "language": "en"
+        }
+      }
+    ],
     "recipes": [],
     "aws_service": null,
     "aws_region": null,

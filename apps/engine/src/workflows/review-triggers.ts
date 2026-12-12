@@ -15,6 +15,15 @@ interface ReviewTriggerState {
   updated_at: string;
 }
 
+export function heldScheduleOf(
+  confirmed: boolean,
+  triggers: ReadonlyArray<ReviewTriggerState>,
+): { cron: string; timezone: string } | null {
+  if (confirmed) return null;
+  const held = triggers.find((entry) => entry.kind === "schedule" && !entry.active && entry.cron);
+  return held?.cron ? { cron: held.cron, timezone: held.timezone ?? "UTC" } : null;
+}
+
 export async function readReviewTriggerState(
   tenant_id: string,
   workflow_id: string | null,

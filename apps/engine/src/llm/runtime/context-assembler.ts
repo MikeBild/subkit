@@ -3,6 +3,7 @@ import { type Db, getDb } from "../../db/client.ts";
 import { knowledgePreloadPlan, withinTokenBudget } from "../../knowledge/index.ts";
 import { logger } from "../../logging/index.ts";
 import { idHashesCapped } from "../../observability/id-hashes.ts";
+import { timePhaseAsync } from "../../observability/index.ts";
 import {
   recordAuthoringContextSkillsUsed,
   recordLlmContextAssembled,
@@ -150,15 +151,17 @@ export async function assembleEnhancedPrompt(
   const skillsApplicable =
     authorStep || p.text_only_chat
       ? []
-      : await retrieveApplicableSkills(
-          {
-            tenant_id: p.tenant_id,
-            ...(scopedConnectorIds.length > 0 ? { connector_ids: scopedConnectorIds } : {}),
-            ...(p.workflow_id ? { workflow_ids: [p.workflow_id] } : {}),
-            ...(p.flow === "generate" ? { include_template_bound: true } : {}),
-            audience,
-          },
-          db,
+      : await timePhaseAsync("context.skills_retrieval", () =>
+          retrieveApplicableSkills(
+            {
+              tenant_id: p.tenant_id,
+              ...(scopedConnectorIds.length > 0 ? { connector_ids: scopedConnectorIds } : {}),
+              ...(p.workflow_id ? { workflow_ids: [p.workflow_id] } : {}),
+              ...(p.flow === "generate" ? { include_template_bound: true } : {}),
+              audience,
+            },
+            db,
+          ),
         );
 
   const generating = p.flow === "generate";

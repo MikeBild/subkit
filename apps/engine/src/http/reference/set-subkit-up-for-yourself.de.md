@@ -13,13 +13,13 @@ Beim ersten Einstieg wählst du die Aufgabe, die SubKit dir abnehmen soll. Dafü
 1. Wähle eine Aufgabe aus den Vorschlägen oder beschreibe sie in eigenen Worten.
 2. Prüfe die Auswahl und wähle **So übernehmen**. Für eine vorgeschlagene Aufgabe merkt sich SubKit den ersten passenden Dienst, wenn du bisher keinen ausgewählt hast. Hast du Leserechte für Verbindungen, kannst du einen vorhandenen Zugang in der Testumgebung öffnen. Mit Schreibrechten kannst du bei Bedarf die passende Dienstvorlage direkt hier einrichten.
 
-Für eine der sechs vorgeschlagenen Aufgaben kannst du **Erst mit Beispieldaten ausprobieren** wählen. SubKit zeigt das Ergebnis mit mitgelieferten Daten direkt in der Aufgabenwahl. Über **Entwurf im Chat öffnen** kannst du an diesem Entwurf weiterarbeiten. Ist genau diese Beispielversion für dich in der Testumgebung freigegeben, erscheint **Freigegebenes Beispiel im Test starten**. Nach dem Start öffnet sich der Chat zu diesem Run.
+Für eine der sechs vorgeschlagenen Aufgaben kannst du **Erst mit Beispieldaten ausprobieren** wählen. SubKit zeigt das Ergebnis mit mitgelieferten Daten direkt in der Aufgabenwahl. Über **Entwurf im Chat öffnen** kannst du an diesem Entwurf weiterarbeiten. Wie bei jedem neuen Workflow probiert der Chat ihn aus und endet in einer Karte: **Speichern und jetzt ausführen** speichert ihn, schaltet ihn ein und startet den ersten Run. [Dein erster Workflow](setup.md#dein-erster-workflow) führt dich hindurch.
 
-Wer Workflows anlegen und freigeben darf, kann in einem leeren Arbeitsbereich **Geprüften Entwurf speichern** wählen und die angezeigte Version für Test freigeben. Bei Vier-Augen-Freigabe aktivierst du zuerst den Entwurf und sendest dann die Freigabeanfrage. Lass den Einstieg geöffnet. Sobald die zweite Person zugestimmt hat, erscheint der Startknopf.
+Darfst du Workflows anlegen und freigeben, speichert **Geprüften Entwurf speichern** das Beispiel in einem leeren Arbeitsbereich direkt hier. Bestätige die angezeigte Version für Test und wähle dann **Freigegebenes Beispiel im Test starten**. Nach dem Start öffnet sich der Chat zu diesem Run. Bei Vier-Augen-Freigabe lässt du den Einstieg geöffnet: Sobald die zweite Person zugestimmt hat, erscheint der Startknopf.
 
 Mit **Jetzt nicht** überspringst du den Schritt. Für offene Fragen zu Umgebung, Freigeber und Benachrichtigungen übernimmt SubKit die empfohlenen Werte. Deine bisherigen Antworten gelten weiter.
 
-Auf der Übersicht zeigt **Erste Schritte** den Fortschritt deines Arbeitsbereichs. Du siehst die Schritte, für die du berechtigt bist: einen Dienst verbinden, den ersten Workflow starten und einen zweiten Kanal verbinden. Der Run bekommt sein Häkchen, sobald ein gespeicherter Workflow läuft oder erfolgreich abgeschlossen wurde. Eine Entwurfsprobe zählt dabei nicht.
+Auf der Übersicht zeigt **Erste Schritte** den Fortschritt deines Arbeitsbereichs. Du siehst die Schritte, für die du berechtigt bist: einen Dienst verbinden, den ersten Workflow starten und einen zweiten Kanal verbinden. Der Run gilt als erledigt, sobald ein gespeicherter Workflow läuft oder erfolgreich abgeschlossen wurde. Eine Entwurfsprobe zählt dabei nicht.
 
 Einen Tag, nachdem du Gmail oder Google Calendar verbunden hast, schlägt dir die Übersicht einmal ein **Morgen-Briefing** vor. **Einrichten** öffnet diese Einrichtung mit dem Morgen-Briefing als Auswahl. Dort probierst du es mit Beispieldaten aus, prüfst den Workflow und planst ihn ein. Der Vorschlag verschwindet, sobald der Workflow existiert. Mit **Nicht mehr anzeigen** blendest du ihn für dich dauerhaft aus.
 
@@ -60,7 +60,7 @@ Mit dieser Antwort braucht jede Workflow-Freigabe im Arbeitsbereich zwei verschi
 
 Jede Änderung wirkt sofort auf die genannte Einstellung.
 
-Wann SubKit vor einem Schritt fragt, ist keine Antwort der Einrichtung. Das entscheiden dein Auftrag und deine Regeln; wie, steht in „Wann SubKit fragt“, auch die Regel **Immer vorher fragen**.
+Wann SubKit vor einem Schritt fragt, ist keine Antwort der Einrichtung. Das entscheiden dein Auftrag und deine Regeln; wie, steht in „Wann SubKit fragt“, auch die Regel **Vor dem Schreiben fragen**.
 
 Die Übersicht der **Einstellungen** zeigt deine Wahl in einer Zeile, zum Beispiel „Erst im Test · Sofort“.
 

@@ -1,3 +1,4 @@
+import { observeBrowserStartup } from '../../lib/browser-readiness.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import {createRequire} from 'node:module';
@@ -52,7 +53,7 @@ try {
   const session={session:true};
   csrf=(await ok(prefix+'/api/v1/cockpit/bootstrap','GET',undefined,session)).csrf_token;
   browser=await chromium.launch({...(existsSync('/usr/bin/chromium')?{executablePath:'/usr/bin/chromium'}:{}),args:['--no-sandbox']});
-  const c=await browser.newContext({locale:'en-US'});
+  const c=await browser.newContext({locale:'en-US',viewport:{width:1600,height:960}});
   const [name,...value]=cookie.split('=');
   await c.addCookies([{name,value:value.join('='),url:base}]);
   const page=await c.newPage();
@@ -80,25 +81,45 @@ try {
     assert.equal(row.actual.reloadedUrl,before);
   });
   await goal('cockpit-account-docs-link-reflects-current-page',
-    'apps/cockpit/src/app/shell.tsx:545-563 and apps/cockpit/src/app/router.tsx:140. The account documentation link opens the docs index and indicates the current page.',async row=>{
-    const menu=page.getByTestId('account-menu-trigger');
-    const docs=page.getByTestId('account-link-docs');
-    await menu.click();
-    const before=await docs.getAttribute('aria-current',{timeout:10000});
-    await docs.click();
-    await page.getByTestId('docs-index').waitFor({timeout:10000});
-    const route=new URL(page.url()).pathname;
-    await menu.click();
-    const current=await docs.getAttribute('aria-current',{timeout:10000});
-    await page.screenshot({path:out+'/docs-active-menu.png'});
+    'Account Help opens the documentation index. The current section is marked in the guide and on reopening its deep link.',async row=>{
+    await page.getByTestId('account-menu-trigger').click();
+    await page.getByTestId('account-link-docs').click();
+    const index=page.getByTestId('docs-index');
+    await index.waitFor();
+    assert.equal(new URL(page.url()).pathname,prefix+'/docs');
+    await page.getByTestId('account-link-docs').waitFor({state:'hidden'});
+    row.actual={indexReadback:{}};
+    const indexTab=await c.newPage();
+    const indexStartup=observeBrowserStartup(indexTab,new URL(base).origin);
+    await browserResponse(await indexTab.goto(page.url()));
+    await indexStartup(tab=>tab.getByTestId('docs-index').waitFor({timeout:10000}),row.actual.indexReadback);
+    assert.equal(new URL(indexTab.url()).pathname,prefix+'/docs');
+    await indexTab.close();
+    await index.locator('a[href$="/docs/web-clipper"]').click();
+    const links=page.locator('[data-testid="docs-toc-link"]:visible');
+    const visited=[];
+    row.actual.visited=visited;
+    for (const section of [links.nth(0),links.nth(1)]) {
+      const target=new URL(await section.getAttribute('href'),page.url());
+      assert.equal(target.pathname,prefix+'/docs/web-clipper');
+      assert.ok(target.hash.length>1);
+      await section.click();
+      await page.waitForURL(target.href);
+      const current=page.locator('[data-testid="docs-toc-link"][aria-current="page"]:visible');
+      await current.waitFor();
+      assert.equal(new URL(await current.getAttribute('href'),page.url()).href,target.href);
+      visited.push(target.hash);
+    }
+    assert.notEqual(visited[0],visited[1]);
     const independent=await c.newPage();
-    await browserResponse(await independent.goto(page.url()));
-    await independent.getByTestId('docs-index').waitFor({timeout:10000});
-    row.actual={before,current,route,independentRoute:new URL(independent.url()).pathname};
-    assert.equal(before,null);
-    assert.equal(current,'page');
-    assert.equal(route,prefix+'/docs');
-    assert.equal(row.actual.independentRoute,route);
+    const startup=observeBrowserStartup(independent,new URL(base).origin);
+    const selectedUrl=page.url();
+    await browserResponse(await independent.goto(selectedUrl));
+    const deepLink=independent.locator('[data-testid="docs-toc-link"][aria-current="page"]:visible');
+    await startup(()=>deepLink.waitFor({timeout:10000}),row.actual);
+    assert.equal(independent.url(),selectedUrl);
+    assert.equal(new URL(await deepLink.getAttribute('href'),independent.url()).href,selectedUrl);
+    await independent.screenshot({path:out+'/docs-current-section.png'});
   });
 } catch (error) { report.setup_error=String(error.message); }
 finally {

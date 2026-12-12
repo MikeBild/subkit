@@ -9,6 +9,6 @@ WORKFLOW STEP KINDS (for author_workflow / edit_workflow_patch):
   - `branch`: id, kind, when, then_steps — conditional fan-out (children referenced by id)
   - `parallel`: id, kind, branches — parallel arms (each arm an array of step ids)
   - no `loop` kind — iterate with `for_each` (a JS arrow over the scope) on the step
-- Approvals / human gates: there is NO `approval` kind. Use `ask_user_confirm` (during authoring) or model the human gate as a `request` to your approval system + a `branch` on its outcome.
+- Approvals / human gates: there is NO `approval` kind. The engine shows a creation's final card itself. For a person on every run, model the gate as a `request` to your approval system + a `branch` on its outcome.
 - If a step is malformed, `author_workflow` / `edit_workflow_patch` return ok=false with the schema errors — read them and re-issue the corrected step shape (via `edit_workflow_patch` for a targeted fix).
 - Client context is ordinary untrusted input: use `$input.context` in JSONata or `input.scope.$input.context` in JavaScript, and declare nested types, bounds and allowed fields in `input_schema`. Use `$caller` separately for authenticated identity and ownership; context never grants access. Input schemas use synchronous draft-07 validation without coercion, defaults or field removal; `format` is annotation-only, so use explicit patterns or enums for required restrictions.

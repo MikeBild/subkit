@@ -155,7 +155,7 @@ export const requestConnectorReauthTool: ConversationTool = {
           tool_name: "ask_user_confirm",
           summary: `Reconnect ${connector.display_name ?? connector.slug} in the secure browser flow.`,
           input: {
-            kind: "external_write",
+            kind: "authorization",
             question: "Did you complete the credential setup in the browser?",
             summary:
               `Open the secure credential setup for ${connector.display_name ?? connector.slug}, ` +
@@ -284,7 +284,7 @@ export const requestConnectorReauthTool: ConversationTool = {
         tool_name: "ask_user_confirm",
         summary: `Reconnect ${connector.display_name ?? connector.slug} with OAuth.`,
         input: {
-          kind: "external_write",
+          kind: "authorization",
           question: "Did you complete the OAuth authorization in the browser?",
           summary:
             `Authorize ${connector.display_name ?? connector.slug} in the secure browser flow, ` +
@@ -312,10 +312,14 @@ export const requestConnectorReauthTool: ConversationTool = {
         expires_at: grantResult.expires_at.toISOString(),
         single_use: true,
         instructions:
-          "Present this URL verbatim on its own line as a bare URL — no markdown wrapper, no shortening, no angle brackets. " +
-          "It is single-use and expires in approximately 10 minutes. " +
-          "Opening it redirects the user to the provider sign-in page. " +
-          "If the link expires before the user opens it, call request_connector_reauth again to get a fresh link.",
+          ctx.surface === "web"
+            ? "The conversation already shows a sign-in card with this link right after your text. " +
+              "Do not repeat the URL, a markdown link or a second sign-in button in your reply; say in one sentence that the card is ready. " +
+              "The link is single-use and expires in approximately 10 minutes; the card offers a new link once it expires."
+            : "Present this URL verbatim on its own line as a bare URL — no markdown wrapper, no shortening, no angle brackets. " +
+              "It is single-use and expires in approximately 10 minutes. " +
+              "Opening it redirects the user to the provider sign-in page. " +
+              "If the link expires before the user opens it, call request_connector_reauth again to get a fresh link.",
         needs_reauth: connector.needs_reauth,
         auth_failed_at: connector.auth_failed_at?.toISOString() ?? null,
       },

@@ -44,6 +44,7 @@ test("queues requests until worker startup and correlates out-of-order replies",
   f.reply({ id: 1, kind: "available", available: true });
   expect(await available).toBe(true);
   expect(await vectors).toEqual([[1], [2]]);
+  expect(f.client.queryReady()).toBe(true);
   const next = f.client.embed(["third"]);
   expect(f.sent.at(-1)).toEqual({ id: 3, kind: "embed", texts: ["third"] });
   f.reply({ id: 3, kind: "embed", vectors: [[3]] });
@@ -98,5 +99,36 @@ test("shutdown releases pending work and prevents worker restart", async () => {
   f.client.close();
   expect(await vectors).toEqual([]);
   expect(await f.client.available()).toBe(false);
+  expect(f.stopped()).toBe(1);
+});
+
+test("bug #1046: queries fall back until one background inference completes", async () => {
+  const f = fixture();
+  try {
+    expect(f.client.queryReady()).toBe(false);
+    const warming = f.client.warmup();
+    const concurrent = f.client.warmup();
+    f.open();
+    expect(f.client.queryReady()).toBe(false);
+    expect(f.sent).toHaveLength(1);
+    expect(f.sent[0]?.kind).toBe("embed");
+    f.reply({ id: f.sent[0]!.id, kind: "embed", vectors: [[1, 0]] });
+    await Promise.all([warming, concurrent]);
+    expect(f.client.queryReady()).toBe(true);
+    await f.client.warmup();
+    expect(f.sent).toHaveLength(1);
+    f.worker.onerror?.();
+    expect(f.client.queryReady()).toBe(false);
+  } finally {
+    f.client.close();
+  }
+});
+
+test("bug #1046: failed warmup keeps queries on FTS", async () => {
+  const f = fixture({ timeoutMs: 10 });
+  const warming = f.client.warmup();
+  f.open();
+  await warming;
+  expect(f.client.queryReady()).toBe(false);
   expect(f.stopped()).toBe(1);
 });

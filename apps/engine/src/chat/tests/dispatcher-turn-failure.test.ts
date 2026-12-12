@@ -1,18 +1,18 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
 import { _setConverseFirstChunkTimeoutMsForTests } from "../../conversations/loop/index.ts";
 import {
   type ConversationTestCtx,
   createConversationTestCtx,
 } from "../../conversations/tests/setup.ts";
-import { chatIdentities, chatWorkspaces, tenants } from "../../db/schema/index.ts";
+import { chatIdentities, chatWorkspaces } from "../../db/schema/index.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
+import { FakeGateway } from "../../test-helpers/chat/fake-gateway.ts";
 import { createDeterministicHexFactory } from "../../test-helpers/determinism/ids.ts";
-import type { ChatAdapter } from "../adapter.ts";
+import { setWorkspaceModel } from "../../test-helpers/workspace-model.ts";
 import { handleChatEvent } from "../dispatcher.ts";
 import { formatChatText } from "../format/outbound-format.ts";
 import { runChatTurnSync } from "../sync-turn.ts";
-import type { ApprovalCard, ChatDelivery, ChatEvent, VerifiedEvent } from "../types.ts";
+import type { ChatEvent } from "../types.ts";
 
 const nextHex = createDeterministicHexFactory(0x7e1a0f);
 const detBytes = (n: number): Buffer => Buffer.from(nextHex(n), "hex");
@@ -22,26 +22,7 @@ const CHANNEL = "C_TIMEOUT";
 const PLATFORM_USER = "U_WAITING";
 const TIMEOUT_TEXT = "Timed out after 1 s";
 
-class FakeSlackAdapter implements ChatAdapter {
-  readonly platform = "slack" as const;
-  sends: ChatDelivery[] = [];
-  approvals: ApprovalCard[] = [];
-  async verify(): Promise<VerifiedEvent | null> {
-    return null;
-  }
-  async receive(ev: VerifiedEvent): Promise<ChatEvent> {
-    return ev as unknown as ChatEvent;
-  }
-  async send(d: ChatDelivery) {
-    this.sends.push(d);
-    return { platform_message_id: `msg-${this.sends.length}` };
-  }
-  async update(_d: ChatDelivery, _id: string) {}
-  async sendApproval(c: ApprovalCard) {
-    this.approvals.push(c);
-    return { platform_message_id: `ap-${this.approvals.length}` };
-  }
-}
+class FakeSlackAdapter extends FakeGateway {}
 
 function armSilentModel(): void {
   getMockProvider().setFailure("silent-primary", "stream_never_answers");
@@ -65,10 +46,7 @@ let ctx: ConversationTestCtx;
 beforeAll(async () => {
   ctx = await createConversationTestCtx("dispatcher_turn_failure");
   resetMockProvider();
-  await ctx.testDb.db
-    .update(tenants)
-    .set({ llm_primary: "silent-primary", llm_fallback: "silent-fallback" })
-    .where(eq(tenants.id, ctx.tenant_id));
+  await setWorkspaceModel(ctx.tenant_id, "silent-primary", "silent-fallback");
   _setConverseFirstChunkTimeoutMsForTests(200);
   await ctx.testDb.db.insert(chatWorkspaces).values({
     tenant_id: ctx.tenant_id,

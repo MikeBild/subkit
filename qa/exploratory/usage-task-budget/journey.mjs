@@ -260,7 +260,7 @@ try{
     const before=modelEvents.length;
     await owner.getByText('Queue Blue',{exact:true}).filter({visible:true}).first().click();
     const submit=owner.locator('[data-testid$="choice-submit"]').filter({visible:true}).first();
-    const [answer]=await Promise.all([owner.waitForResponse(r=>r.request().method()==='POST'&&/\/elicitations\/[^/]+\/respond$/.test(new URL(r.url()).pathname)),submit.click()]);
+    const [answer]=await Promise.all([owner.waitForResponse(r=>r.request().method()==='POST'&&/\/cards\/[^/]+\/act$/.test(new URL(r.url()).pathname)),submit.click()]);
     row.answer=answer.status();
     assert.ok(answer.ok());
     for(let n=0;n<40&&receiver.length===0;n++)await pause(400);

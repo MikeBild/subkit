@@ -1,7 +1,6 @@
 import { checkForUpdate, defaultUpdaterConfig } from "@cli-core/updater.ts";
 import { SYSTEM_TENANT_ID } from "./audit/index.ts";
-import { ChatAdapterRegistry } from "./chat/registry.ts";
-import { SubkitCliAdapter } from "./chat/subkit-cli/adapter.ts";
+import { ChatAdapterRegistry, SubkitCliAdapter, syncCardMessages } from "./chat/index.ts";
 import {
   createEngineShutdown,
   runBootSeeds,
@@ -10,18 +9,25 @@ import {
   startScheduler,
   startWorker,
 } from "./composition/index.ts";
+import { onCardSettled } from "./conversations/public/elicitation.ts";
 import { initializeServerMasterKey, useExistingMasterKey } from "./crypto/index.ts";
-import { closeDb, type Db, getDb, getPool } from "./db/client.ts";
-import { detectDrift, runMigrationsFromUrl } from "./db/migrate.ts";
-import { printIssuedKey, seedAtBoot } from "./db/seed.ts";
+import {
+  closeDb,
+  type Db,
+  detectDrift,
+  getDb,
+  getPool,
+  printIssuedKey,
+  runMigrationsFromUrl,
+  seedAtBoot,
+} from "./db/index.ts";
+import { warmupLocalEmbeddings } from "./embeddings/index.ts";
 import { EngineBootLifetime, EngineBootStoppedError } from "./engine-boot-lifetime.ts";
 import { envSnapshot, readEnv, validateEnv } from "./env.ts";
-import { getScanner, NoopScanner } from "./files/scanner.ts";
-import { setHealthState } from "./http/health-state.ts";
-import { OPENAPI_INFO } from "./http/openapi.ts";
-import { localWorkspaceFor } from "./identity/local-workspace.ts";
-import { newTraceId, withContext } from "./logging/context.ts";
-import { errorFields, logger } from "./logging/logger.ts";
+import { getScanner, NoopScanner } from "./files/index.ts";
+import { OPENAPI_INFO, setHealthState } from "./http/index.ts";
+import { localWorkspaceFor } from "./identity/index.ts";
+import { errorFields, logger, newTraceId, withContext } from "./logging/index.ts";
 import {
   runtimeDiagnosticEvent,
   runtimeDiagnosticsEnabled,
@@ -35,7 +41,7 @@ import {
 } from "./observability/runtime-telemetry.ts";
 import { startTracing } from "./observability/tracing.ts";
 import * as bootstrap from "./onboarding/bootstrap.ts";
-import { shutdownExitCode } from "./runtime-config/restart.ts";
+import { shutdownExitCode } from "./runtime-config/index.ts";
 import { startEngineUpdateCheck } from "./update-state.ts";
 
 function bootFailedFields(error: unknown): Record<string, unknown> {
@@ -109,6 +115,7 @@ async function runServer(): Promise<void> {
     lifetime.registerStop(() => coordinator.pause());
     const chatRegistry = new ChatAdapterRegistry();
     chatRegistry.registerFallback("sk_cli", new SubkitCliAdapter(db));
+    lifetime.registerStop(onCardSettled(syncCardMessages(chatRegistry)));
 
     await lifetime.step(() =>
       coordinator.registerStartup(async (tx) => {
@@ -238,6 +245,7 @@ async function runServer(): Promise<void> {
       await lifetime.acquire(startEventLoopLagMonitor, (stop) => stop());
 
     await lifetime.step(emitBootComplete);
+    void warmupLocalEmbeddings();
 
     await new Promise<void>(() => {});
   } catch (error) {

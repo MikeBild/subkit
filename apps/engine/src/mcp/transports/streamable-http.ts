@@ -7,7 +7,7 @@ import {
 } from "@modelcontextprotocol/server";
 import { METRICS_SCOPE } from "../../auth/index.ts";
 import { getConfig } from "../../config/loader.ts";
-import { ForbiddenError, UnauthorizedError } from "../../http/errors.ts";
+import { ProductCallerForbiddenError, UnauthorizedError } from "../../http/errors.ts";
 import { requireAuth } from "../../http/middleware/auth.ts";
 import type { AppEnv } from "../../http/openapi.ts";
 import { errorFields, logger } from "../../logging/index.ts";
@@ -138,7 +138,9 @@ export function registerMcpHttpRoutes(app: OpenAPIHono<AppEnv>): void {
       throw new UnauthorizedError("missing_or_invalid_credentials", wwwAuth);
     }
     const principal = requireAuth(c);
-    if (principal.product_id) throw new ForbiddenError("product_caller_forbidden");
+    if (principal.product_id) {
+      throw new ProductCallerForbiddenError();
+    }
     const db = c.get("db");
     const sessionHeader = c.req.header("mcp-session-id");
     const trafficClass = trafficClassFromHeader(c.req.header("x-subkit-traffic-class"));

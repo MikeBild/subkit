@@ -166,6 +166,25 @@ export const ReadOperationSchema = z
   .openapi("ConnectorTemplateReadOperation");
 type ReadOperation = z.infer<typeof ReadOperationSchema>;
 
+export const DocumentedEndpointSchema = z
+  .object({
+    method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
+    path: z.string().regex(/^\//),
+    summary: z.string().min(1),
+    params: z
+      .array(
+        z.object({
+          name: z.string().min(1),
+          in: z.enum(["path", "query", "header", "cookie", "body"]),
+          required: z.boolean().default(false),
+          type: z.string().nullable().default(null),
+        }),
+      )
+      .default([]),
+    example_query: z.record(z.string(), z.string()).default({}),
+  })
+  .openapi("ConnectorTemplateDocumentedEndpoint");
+
 export const ResourceUrlParserEnum = z.enum(["atlassian_cloud", "notion"]);
 export type ResourceUrlParser = z.infer<typeof ResourceUrlParserEnum>;
 
@@ -394,6 +413,7 @@ export const ConnectorTemplateSchema = z
     pagination_defaults: PaginationDefaultsSchema.nullable(),
     capabilities: CapabilitiesSchema,
     example_paths: z.array(z.string()).default([]),
+    documented_endpoints: z.array(DocumentedEndpointSchema).default([]),
     operator_quirks: OperatorQuirksSchema.default({}),
     recipes: z.array(ConnectorRecipeSchema).default([]),
     aws_service: z.string().min(1).nullable().default(null),

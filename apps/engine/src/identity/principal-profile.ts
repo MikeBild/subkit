@@ -26,7 +26,7 @@ interface CockpitIdentity {
   tenant_id: string;
   tenant_slug: string;
   tenant_display_name: string;
-  tenant_timezone: string;
+  tenant_timezone: string | null;
   tenant_language: WorkspaceLanguage;
   tenant_origin: "self_hosted" | "self_service";
   tenant_owner_identity_id: string | null;

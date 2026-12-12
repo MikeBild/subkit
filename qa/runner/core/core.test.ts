@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { type Catalog, parseCatalog } from "./catalog.ts";
+import { jobDatabaseUrl, prependPath } from "./environment.ts";
 import { selectEvidence } from "./evidence.ts";
 import { nextSpecNumber, pickJourneys, renderSpec, requestSummary, specPath } from "./grow.ts";
 import { assessSuite, observedText } from "./outcome.ts";
@@ -14,6 +15,7 @@ import {
 } from "./publication.ts";
 import { renderSpecs } from "./specs.ts";
 import { mainTag, occurrenceOf, pinFile, type Subject, validateSubject } from "./subject.ts";
+import { teardownClean } from "./teardown.ts";
 
 const suite = (cases: string[], extra: Partial<Catalog["suites"][string]> = {}) => ({
   kind: "receipt" as const,
@@ -98,6 +100,31 @@ describe("subject", () => {
       commit: subject.commit,
       subject: "main",
     });
+  });
+  test.each(["main", "release"] as const)("exports the binary version for a %s pin", (kind) => {
+    const target = {
+      ...subject,
+      publishedAt: "2026-12-01T12:00:00Z",
+      kind,
+      tag: kind === "main" ? subject.tag : "v14.5.0",
+    };
+    const env = Bun.spawnSync(
+      [
+        "python3",
+        "-c",
+        [
+          "import json, runpy, sys",
+          "module = runpy.run_path('qa/coverage/release_pin.py')",
+          "print('\\n'.join(module['env_lines'](json.load(sys.stdin))))",
+        ].join("\n"),
+      ],
+      { stdin: Buffer.from(JSON.stringify(pinFile(target))) },
+    );
+    expect(env.exitCode, env.stderr.toString()).toBe(0);
+    const lines = env.stdout.toString().split("\n");
+    expect(lines).toContain(`export QA_PIN_VERSION='${target.version}'`);
+    expect(lines).toContain(`export QA_PIN_TAG='${target.tag}'`);
+    expect(lines).toContain(`export QA_PIN_COMMIT='${target.commit}'`);
   });
   test("occurrences are stable per night and release", () => {
     const at = new Date("2026-12-04T21:00:00Z");
@@ -195,6 +222,30 @@ describe("outcome", () => {
     expect(assessSuite(http, run(receipt)).outcome).toBe("passed");
     expect(assessSuite(http, run(receipt, { cleanupVerified: false })).outcome).toBe("blocked");
   });
+  test.each([
+    { missing: [], unexpected: [], reason: "The launcher receipt has no decisive verdict" },
+    { missing: ["request"], unexpected: [], reason: "The suite could not verify its engine log" },
+    { missing: [], unexpected: ["request"], reason: "The suite could not verify its engine log" },
+  ])(
+    "diagnoses an inconclusive launcher receipt with $missing missing and $unexpected unexpected entries",
+    ({ missing, unexpected, reason }) => {
+      const result = assessSuite(
+        { ...http, kind: "launcher" },
+        run({
+          status: "inconclusive",
+          engine_log_missing: missing,
+          engine_log_unexpected: unexpected,
+          attempts: [
+            { id: "a-one", status: "passed" },
+            { id: "a-two", status: "failed" },
+          ],
+        }),
+      );
+      expect(result.reason).toBe(reason);
+      expect(result.outcome).toBe("inconclusive");
+      expect(result.cases.map((row) => row.status)).toEqual(["inconclusive", "inconclusive"]);
+    },
+  );
   test("unverified launcher verdicts are inconclusive", () => {
     const launcher = { ...http, kind: "launcher" as const };
     const receipt = {
@@ -366,5 +417,54 @@ describe("diagnostics", () => {
       "line 49",
       "open ‹runtime path› failed",
     ]);
+  });
+});
+
+describe("environment without Docker", () => {
+  test("points journeys at their own database on the job's loopback PostgreSQL", () => {
+    expect(
+      jobDatabaseUrl(
+        "postgres://factory:factory@127.0.0.1:5432/factory?sslmode=disable",
+        "journeys",
+      ),
+    ).toBe("postgres://factory:factory@127.0.0.1:5432/journeys?sslmode=disable");
+  });
+
+  test("leaves a remote or missing database alone", () => {
+    expect(jobDatabaseUrl("postgres://u:p@db.example.com:5432/app", "journeys")).toBeNull();
+    expect(jobDatabaseUrl("mysql://u:p@127.0.0.1/app", "journeys")).toBeNull();
+    expect(jobDatabaseUrl(undefined, "journeys")).toBeNull();
+    expect(jobDatabaseUrl("not a url", "journeys")).toBeNull();
+  });
+
+  test("puts the shim directory first on PATH", () => {
+    expect(prependPath("/shims", "/usr/bin:/bin")).toBe("/shims:/usr/bin:/bin");
+    expect(prependPath("/shims", undefined)).toBe("/shims");
+  });
+
+  test("the docker shim marks the journey as blocked by its environment", () => {
+    const shim = Bun.spawnSync(["bash", "qa/runner/shims/no-docker/docker", "compose", "up"], {
+      cwd: `${import.meta.dir}/../../..`,
+    });
+    expect(shim.exitCode).toBe(77);
+    expect(shim.stderr.toString()).toContain("needs a runner with Docker");
+  });
+});
+
+describe("teardown", () => {
+  test("accepts a removed Compose project", () => {
+    expect(teardownClean({ compose_down_exit: 0, remaining_project_resources: 0 })).toBe(true);
+    expect(teardownClean({ compose_down_exit: 1, remaining_project_resources: 0 })).toBe(false);
+    expect(teardownClean({ compose_down_exit: 0, remaining_project_resources: 2 })).toBe(false);
+  });
+
+  test("accepts an emptied external database", () => {
+    expect(teardownClean({ database: "external", remaining_relations: 0 })).toBe(true);
+    expect(teardownClean({ database: "external", remaining_relations: 4 })).toBe(false);
+  });
+
+  test("accepts a run that never started a database", () => {
+    expect(teardownClean({ database_started: false })).toBe(true);
+    expect(teardownClean({})).toBe(false);
   });
 });

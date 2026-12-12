@@ -11,6 +11,7 @@ import {
   LOCAL_PORT_ENV,
   LOCAL_WORKSPACE_PATHS,
 } from "@shared/device/local-launch.ts";
+import { DEVICE_PROFILE_ENV, type MemoryProfile } from "../shared/local/memory-profile.ts";
 import {
   type PostgresProgram,
   type PostgresTarget,
@@ -52,6 +53,7 @@ export interface LocalEngineOptions {
   databasePassword: string;
   masterKey: string;
   preferredPort: number | null;
+  memoryProfile?: MemoryProfile;
   engineEnv?: Record<string, string>;
   resolvePath?: () => Promise<string>;
   onStatus?: (state: SupervisorState) => void;
@@ -137,6 +139,10 @@ export class LocalEngine {
       });
     else appLog.info("local.supervisor", { event: event.type, phase: this.state.phase });
     this.options.onStatus?.(this.state);
+  }
+
+  private get memoryProfile(): MemoryProfile {
+    return this.options.memoryProfile ?? "standard";
   }
 
   private now(): number {
@@ -262,7 +268,7 @@ export class LocalEngine {
     const log = await this.logStream("postgres.log");
     const child = spawn(
       this.program("postgres"),
-      ["-D", this.options.layout.pgdata, ...laptopPostgresSettings(endpoint)],
+      ["-D", this.options.layout.pgdata, ...laptopPostgresSettings(endpoint, this.memoryProfile)],
       { env: this.toolEnv(), stdio: ["ignore", "pipe", "pipe"] },
     );
     child.stdout?.on("data", log);
@@ -317,6 +323,7 @@ export class LocalEngine {
         MASTER_KEY: this.options.masterKey,
         OBJECT_STORAGE_BACKEND: "filesystem",
         OBJECT_STORAGE_ROOT: this.options.layout.files,
+        [DEVICE_PROFILE_ENV]: this.memoryProfile,
         ...this.options.engineEnv,
       },
       stdio: ["pipe", "pipe", "pipe"],

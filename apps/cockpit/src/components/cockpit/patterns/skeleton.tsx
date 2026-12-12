@@ -42,7 +42,7 @@ export function Loadable({
   );
 }
 
-export function TileSkeleton({ testId }: { testId?: string }) {
+export function KpiTileSkeleton({ testId }: { testId?: string }) {
   return (
     <div data-slot="tile-skeleton" data-testid={testId} className={KPI_TILE_BOX}>
       <div className={KPI_TILE_LABEL}>
@@ -54,20 +54,6 @@ export function TileSkeleton({ testId }: { testId?: string }) {
       <div className={KPI_TILE_DETAIL}>
         <Skeleton className="mt-0.5 h-3 w-32" />
       </div>
-    </div>
-  );
-}
-
-export function RowsSkeleton({ count = 3, testId }: { count?: number; testId?: string }) {
-  return (
-    <div data-slot="rows-skeleton" data-testid={testId} className="flex flex-col">
-      {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="flex h-11 items-center gap-4 border-b last:border-b-0">
-          <Skeleton className="h-4 w-2/5" />
-          <Skeleton className="h-4 w-1/5" />
-          <Skeleton className="ml-auto h-4 w-16" />
-        </div>
-      ))}
     </div>
   );
 }

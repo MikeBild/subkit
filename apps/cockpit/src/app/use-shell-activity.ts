@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiCall } from "@/api/call";
+import { attentionEntries } from "@/features/overview";
+import { inboxCount } from "./attention-model";
 import { useLiveQueryOptions } from "./live-events";
 import { useSession } from "./session";
 import {
@@ -36,7 +38,7 @@ export function useShellActivity(): ShellActivityView {
   const attention = useAttention(session.permissions);
   const attentionBadge =
     attention.enabled && attention.query.data && !attention.query.isError
-      ? (attention.badge?.count ?? 0)
+      ? inboxCount(attentionEntries(attention.query.data.items ?? [], attention.hidden))
       : null;
   return shellActivity({
     runs: runs.data?.items ?? [],

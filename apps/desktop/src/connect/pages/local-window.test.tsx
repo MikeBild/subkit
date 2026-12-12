@@ -48,6 +48,7 @@ function main(
     local: { ...LOCAL_UNAVAILABLE, available: true, folder: FOLDER, ...local },
     platform: platformCapabilities("darwin", "arm64"),
     defaultServer: null,
+    liveActive: false,
     report: CLOSED_REPORT,
   };
 }

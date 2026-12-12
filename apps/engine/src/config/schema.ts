@@ -22,6 +22,7 @@ const CostCenter = z
   .string()
   .max(128)
   .regex(/^[\x20-\x7e]*$/);
+const ChunkTimeouts = z.record(z.uuid(), z.number().int().min(1_000).max(3_600_000));
 const TranscriptionProvider = z.enum(["auto", "openai", "azure", "gemini", "local", "off"]);
 
 const ReasoningEffort = z.enum(["default", "none", "low", "medium", "high"]);
@@ -340,6 +341,11 @@ const LlmSection = z
     gateway_headers: GatewayHeaders.default({})
       .describe(
         "Chargeback headers by AI connection ID. Use {workspace}, {run_id}, {workflow}, {user} or {cost_center} for request metadata.",
+      )
+      .meta(tenant({ structural: true, runtimeEditable: true })),
+    chunk_timeout_ms: ChunkTimeouts.default({})
+      .describe(
+        "Longest silence in milliseconds between two parts of a model answer, by AI connection ID. Without an entry, hosted providers get 180000 and local model servers 1800000.",
       )
       .meta(tenant({ structural: true, runtimeEditable: true })),
     cost_center: CostCenter.default("")
@@ -1764,6 +1770,7 @@ const TenantOverlaySchema = z
       .object({
         connection_policy: AiConnectionPolicy.optional().meta(tenant({ structural: true })),
         gateway_headers: GatewayHeaders.optional(),
+        chunk_timeout_ms: ChunkTimeouts.optional(),
         cost_center: CostCenter.optional(),
         provider: LlmProvider.nullable().optional(),
         model: z.string().optional(),

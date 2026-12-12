@@ -6,6 +6,7 @@ import {
   backoffDelay,
   retryAfterDeltaSeconds,
   retryAfterHeaderMs,
+  retryAfterJitterMs,
   retryAfterSecondsFromDetails,
   retryAfterSecondsUntil,
 } from "./backoff.ts";
@@ -75,6 +76,15 @@ describe("applyJitter", () => {
 });
 
 const NOW_MS = Date.parse("2026-11-26T12:00:00.000Z");
+
+describe("retryAfterJitterMs", () => {
+  test("adds between 0 and 20 % to a wait taken from Retry-After", () => {
+    expect(retryAfterJitterMs(1000, 0)).toBe(1000);
+    expect(retryAfterJitterMs(1000, 0.5)).toBe(1100);
+    expect(retryAfterJitterMs(1000, 1)).toBe(1200);
+    expect(retryAfterJitterMs(1000, 7)).toBe(1200);
+  });
+});
 
 describe("retryAfterHeaderMs", () => {
   test("reads delta seconds, fractions included, and never goes below zero", () => {

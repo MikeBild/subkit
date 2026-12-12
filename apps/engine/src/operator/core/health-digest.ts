@@ -1,4 +1,5 @@
 import { needsYouEntries } from "@shared/attention-entries.ts";
+import { DIGEST_WORDS, type DigestLocale, type DigestWords } from "@shared/i18n/digest-words.ts";
 import {
   classifyPersistedFailure,
   classifyRunFailure,
@@ -169,38 +170,25 @@ export function failingScheduledGroups(
   return groups.filter((group) => group.scheduled_count > 0 && group.resolved_at === null);
 }
 
-const CLASS_WORD: Record<AttentionItem["class"], string> = {
-  stopped: "stopped",
-  failing: "failing",
-  decide: "to decide",
-};
-
-export function attentionHeadline(attention: AttentionV1): string {
+export function attentionHeadline(attention: AttentionV1, locale: DigestLocale = "en"): string {
+  const words = DIGEST_WORDS[locale];
   const failed = Object.entries(attention.sources)
     .filter(([, state]) => state === "failed")
     .map(([source]) => source);
-  const unread = failed.length > 0 ? ` Could not read: ${failed.join(", ")}.` : "";
+  const unread = words.unread(failed);
   const entries = needsYouEntries(attention.items);
-  if (entries.length === 0) {
-    return failed.length > 0
-      ? `Nothing needs your attention in what could be read.${unread}`
-      : "All clear — nothing needs your attention.";
-  }
+  if (entries.length === 0)
+    return failed.length > 0 ? words.nothingReadable(unread) : words.allClear;
   const byClass = (["stopped", "failing", "decide"] as const)
     .map((klass) => [klass, entries.filter((item) => item.class === klass).length] as const)
     .filter(([, n]) => n > 0)
-    .map(([klass, n]) => `${n} ${CLASS_WORD[klass]}`);
-  const n = entries.length;
-  return `Needs attention: ${n} item${n === 1 ? "" : "s"} (${byClass.join(", ")}).${unread}`;
-}
-
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
+    .map(([klass, n]) => `${n} ${words.classWord[klass]}`);
+  return words.needsAttention(entries.length, byClass, unread);
 }
 
 const INTAKE_LINE_CATEGORIES = 3;
 
-function intakeCategoriesLine(counts: AttentionItem["counts"]): string | null {
+function intakeCategoriesLine(counts: AttentionItem["counts"], words: DigestWords): string | null {
   const categories = counts.intake_by_category ?? [];
   if (categories.length === 0) return null;
   const shown = categories
@@ -209,29 +197,31 @@ function intakeCategoriesLine(counts: AttentionItem["counts"]): string | null {
   const other =
     categories.slice(INTAKE_LINE_CATEGORIES).reduce((sum, entry) => sum + entry.count, 0) +
     (counts.intake_categories_omitted ?? 0);
-  if (other > 0) shown.push(`other ${other}`);
-  return `by category: ${shown.join(" | ")}`;
+  if (other > 0) shown.push(words.other(other));
+  return words.byCategory(shown);
 }
 
-export function attentionLine(item: AttentionItem): string {
+export function attentionLine(item: AttentionItem, locale: DigestLocale = "en"): string {
+  const words = DIGEST_WORDS[locale];
   const subject = item.subject
     ? `${item.subject.kind} "${item.subject.name ?? item.subject.id}"`
     : item.kind;
   const counts = [
-    item.counts.failures ? plural(item.counts.failures, "failure", "failures") : null,
-    item.counts.patches ? plural(item.counts.patches, "fix", "fixes") : null,
-    item.counts.skills ? plural(item.counts.skills, "skill proposal", "skill proposals") : null,
-    item.counts.intake
-      ? plural(item.counts.intake, "collected item to review", "collected items to review")
-      : null,
-    intakeCategoriesLine(item.counts),
+    item.counts.failures ? words.failures(item.counts.failures) : null,
+    item.counts.patches ? words.fixes(item.counts.patches) : null,
+    item.counts.skills ? words.skills(item.counts.skills) : null,
+    item.counts.intake ? words.intake(item.counts.intake) : null,
+    intakeCategoriesLine(item.counts, words),
     item.approval ? `v${item.approval.version}` : null,
     item.approval ? item.approval.environment : null,
     item.repair?.step_id
-      ? `step "${item.repair.step_id}"${item.repair.code ? ` ${item.repair.code.replace(/_/g, " ")}` : ""}`
+      ? words.step(
+          item.repair.step_id,
+          item.repair.code ? item.repair.code.replace(/_/g, " ") : null,
+        )
       : null,
-    item.repair && item.repair.steps > 1 ? `${item.repair.steps} steps blocked` : null,
-    item.repair ? `remedy: ${item.repair.remedy_kind}` : null,
+    item.repair && item.repair.steps > 1 ? words.stepsBlocked(item.repair.steps) : null,
+    item.repair ? words.remedy(item.repair.remedy_kind) : null,
   ].filter((part): part is string => part !== null);
   const tail = counts.length > 0 ? ` (${counts.join(", ")})` : "";
   const detail = item.detail ? ` — ${item.detail}` : "";

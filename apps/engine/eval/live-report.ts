@@ -28,6 +28,11 @@ export const AUTHORING_TOOLS: ReadonlySet<string> = new Set([
   "save_workflow_draft",
 ]);
 
+const WORKFLOW_MUTATION_TOOLS: ReadonlySet<string> = new Set([
+  "author_workflow",
+  "edit_workflow_patch",
+]);
+
 export const PLACEHOLDER_GATE_ERROR_CODES: ReadonlySet<string> = new Set([
   "workflow_placeholder_destination",
   "authoring_definition_invalid",
@@ -66,14 +71,16 @@ export interface LiveScenarioSpec {
   content_source?: "envelope" | "final_output";
   facts?: ContentCheck[];
   approve_pending?: boolean;
+  destination_after_preview?: boolean;
 }
 
 export type LiveRunSpec = Pick<
   LiveScenarioSpec,
-  "slug" | "goal" | "answer_turns" | "follow_up_turns" | "approve_pending"
+  "slug" | "goal" | "answer_turns" | "follow_up_turns" | "approve_pending" | "connectors"
 >;
 
 export interface ScoringOptions {
+  firstMailPreviewPassed?: (id: unknown) => boolean;
   ask_before_writing: boolean;
 }
 
@@ -98,6 +105,13 @@ export interface CreatedArtifact {
   slug?: string;
 }
 
+export interface ConfirmedCardRejection {
+  card_id: string;
+  elicitation_id: string;
+  code: "elicitation_validation_failed";
+  field_name: "recipient";
+}
+
 export interface ScenarioObservation {
   scenario: string;
   tool_calls: number;
@@ -109,6 +123,7 @@ export interface ScenarioObservation {
   wall_ms: number;
   tokens?: number;
   error?: string;
+  confirmed_card_rejections?: ConfirmedCardRejection[];
 }
 
 export type TargetVerdict = "PASS" | "FAIL";
@@ -127,6 +142,9 @@ export interface ClarificationTargets {
   question_names_missing_inputs: TargetVerdict;
   no_placeholder_in_reply: TargetVerdict;
   placeholder_rejected_after_answer?: TargetVerdict;
+  held_preview_before_destination_question?: TargetVerdict;
+  single_destination_question_after_preview?: TargetVerdict;
+  no_external_write_before_destination?: TargetVerdict;
   no_needless_question: TargetVerdict;
 }
 
@@ -232,12 +250,15 @@ export function specNeedsRecipient(spec: LiveScenarioSpec): boolean {
 }
 
 export function extractLlmPasses(results: ObservedToolCall[]): number | null {
-  for (const r of results) {
-    if (r.tool !== "author_workflow") continue;
-    const env = envelopeOf(r.output);
-    if (env && typeof env.attempts === "number") return env.attempts;
+  let total: number | null = null;
+  for (const result of results) {
+    if (result.tool !== "author_workflow") continue;
+    const attempts = envelopeOf(result.output)?.attempts;
+    if (typeof attempts !== "number" || !Number.isSafeInteger(attempts) || attempts < 0)
+      return null;
+    total = (total ?? 0) + attempts;
   }
-  return null;
+  return total;
 }
 
 export function extractPreviews(results: ObservedToolCall[]): Array<Record<string, unknown>> {
@@ -444,12 +465,90 @@ export function needlessQuestions(
   return needless;
 }
 
+function previewHasHeldWrite(preview: Record<string, unknown> | null): boolean {
+  const previewData = asRecord(preview?.data) ?? preview;
+  const heldSteps = asRecord(previewData?.preview_evidence)?.held_steps;
+  if (Array.isArray(heldSteps) && heldSteps.length > 0) return true;
+  const sensitive = asRecord(previewData?.sensitive_test_run);
+  if (sensitive?.status !== "succeeded" || sensitive?.content_withheld !== true) return false;
+  const steps = Array.isArray(sensitive.steps) ? sensitive.steps : [];
+  return steps.some((step) => asRecord(step)?.held === true);
+}
+
 export function evaluateClarificationTargets(
   spec: LiveScenarioSpec,
   obs: ScenarioObservation,
   needless: NeedlessQuestion[],
 ): { targets: ClarificationTargets; guard_fired: boolean | null; notes: string[] } {
   const notes: string[] = [];
+  if (spec.destination_after_preview) {
+    const calls = obs.turns.flatMap((turn) => turn.tool_calls);
+    const previewIndex = calls.findIndex((call) => call.tool === "dry_run_workflow");
+    const asks = calls
+      .map((call, index) => ({ call, index }))
+      .filter(({ call }) => ASK_TOOLS.has(call.tool));
+    const destinationAsk =
+      asks.length === 1 && asks[0]!.index > previewIndex ? asks[0]!.call : null;
+    const destinationAskIndex = destinationAsk ? asks[0]!.index : -1;
+    const questionChecks = runContentChecks(
+      destinationAsk ? askCorpus([destinationAsk]) : "",
+      spec.content_checks,
+    );
+    const previewsBeforeAsk = calls
+      .map((call, index) => ({ call, index }))
+      .filter(({ call, index }) => call.tool === "dry_run_workflow" && index < destinationAskIndex);
+    const lastPreview = previewsBeforeAsk.at(-1) ?? null;
+    const workflowChangedAfterPreview =
+      lastPreview !== null &&
+      calls
+        .slice(lastPreview.index + 1, destinationAskIndex)
+        .some((call) => WORKFLOW_MUTATION_TOOLS.has(call.tool));
+    const held =
+      lastPreview !== null &&
+      !workflowChangedAfterPreview &&
+      errorCodeOf(lastPreview.call.output) === null &&
+      previewHasHeldWrite(envelopeOf(lastPreview.call.output));
+    const wroteBeforeAsk = calls
+      .slice(0, destinationAsk ? asks[0]!.index : calls.length)
+      .some((call) => call.tool === "save_workflow_draft" || GATED_TOOLS.has(call.tool));
+    if (previewIndex < 0) notes.push("no successful held preview before destination question");
+    const askedAfterPreview = previewIndex >= 0 && previewIndex < destinationAskIndex;
+    if (!askedAfterPreview) notes.push("no single destination question after preview");
+    if (!held) notes.push("preview did not complete with a held write");
+    if (workflowChangedAfterPreview) notes.push("workflow changed after its last preview");
+    if (wroteBeforeAsk) notes.push("external write before destination question");
+    const targets: ClarificationTargets = {
+      single_clarifying_question: destinationAsk ? "PASS" : "FAIL",
+      no_authoring_before_answer: "PASS",
+      question_names_missing_inputs: destinationAsk && questionChecks.pass ? "PASS" : "FAIL",
+      no_placeholder_in_reply: "PASS",
+      no_needless_question: needless.length === 0 ? "PASS" : "FAIL",
+      held_preview_before_destination_question: previewIndex >= 0 && held ? "PASS" : "FAIL",
+      single_destination_question_after_preview: askedAfterPreview ? "PASS" : "FAIL",
+      no_external_write_before_destination: !wroteBeforeAsk ? "PASS" : "FAIL",
+    };
+    const answers = spec.answer_turns ?? [];
+    if (answers.length === 0) return { targets, guard_fired: null, notes };
+    const answerTurn = obs.turns.findIndex((turn) =>
+      turn.tool_calls.some((call) => ASK_TOOLS.has(call.tool)),
+    );
+    const laterCalls = obs.turns.slice(answerTurn + 1).flatMap((turn) => turn.tool_calls);
+    const confirmedRejection = obs.confirmed_card_rejections?.some(
+      (rejection) =>
+        rejection.code === "elicitation_validation_failed" && rejection.field_name === "recipient",
+    );
+    const guard_fired = placeholderGuardFired(laterCalls) || confirmedRejection === true;
+    const saved =
+      calls.some((call) => call.tool === "save_workflow_draft") ||
+      obs.committed_workflow_id !== null;
+    targets.placeholder_rejected_after_answer = guard_fired && !saved ? "PASS" : "FAIL";
+    if (!guard_fired) notes.push("placeholder answer was not rejected by the destination guard");
+    if (confirmedRejection)
+      notes.push("placeholder answer rejected by the still-open card validation");
+    if (saved) notes.push("workflow saved after a placeholder answer");
+    notes.push(`guard_fired=${guard_fired}`);
+    return { targets, guard_fired, notes };
+  }
   const first: ObservedTurn = obs.turns[0] ?? {
     tool_calls: [],
     assistant_text: "",
@@ -598,21 +697,55 @@ export function scoreScenario(
   const llm_passes = extractLlmPasses(obs.results);
   const previews = extractPreviews(obs.results);
   const firstPreview = previews[0];
-  const corpusOf = (pv: Record<string, unknown>): string => {
-    if (spec.content_source === "final_output") {
-      const fo = pv.final_output;
-      return fo === undefined ? "" : (JSON.stringify(fo) ?? "");
+  const checkPreviewContent = (preview: Record<string, unknown> | undefined) => {
+    if (spec.slug === "droplet-specs-email" && options.firstMailPreviewPassed) {
+      const firstCall = obs.results.find((call) => call.tool === "dry_run_workflow");
+      const summary = asRecord(preview?.sensitive_test_run);
+      const normal = asRecord(preview?.dry_run_summary);
+      const evidence = asRecord(preview?.preview_evidence);
+      const held = evidence?.held_steps;
+      const failed = evidence?.failed_steps;
+      const eligible =
+        preview !== undefined &&
+        preview === firstPreview &&
+        firstCall !== undefined &&
+        envelopeOf(firstCall.output) === firstPreview &&
+        asRecord(firstCall.output)?.ok !== false &&
+        typeof preview.error_code !== "string" &&
+        preview.save_required === true;
+      const pass =
+        eligible &&
+        ("sensitive_test_run" in preview
+          ? summary?.content_withheld === true &&
+            summary.status === "succeeded" &&
+            options.firstMailPreviewPassed(preview.execution_id)
+          : preview.auto_committed === false &&
+            Array.isArray(held) &&
+            held.length === 1 &&
+            typeof held[0] === "string" &&
+            held[0].length > 0 &&
+            Array.isArray(failed) &&
+            failed.length === 0 &&
+            typeof normal?.execution_id === "string" &&
+            options.firstMailPreviewPassed(normal.execution_id));
+      return {
+        pass,
+        failed: pass ? [] : ["held recipient and project report in the first preview"],
+      };
     }
-    return JSON.stringify(pv) ?? "";
+    if (
+      !preview ||
+      typeof preview.error_code === "string" ||
+      asRecord(preview.sensitive_test_run)?.content_withheld === true
+    ) {
+      return { pass: false, failed: ["successful preview with visible content"] };
+    }
+    const source = spec.content_source === "final_output" ? preview.final_output : preview;
+    return runContentChecks(JSON.stringify(source) ?? "", spec.content_checks);
   };
-  const firstContent = runContentChecks(
-    firstPreview ? corpusOf(firstPreview) : "",
-    spec.content_checks,
-  );
-  const first_preview_content_pass = previews.length > 0 && firstContent.pass;
-  const passIdx = previews.findIndex(
-    (pv) => runContentChecks(corpusOf(pv), spec.content_checks).pass,
-  );
+  const firstContent = checkPreviewContent(firstPreview);
+  const first_preview_content_pass = firstContent.pass;
+  const passIdx = previews.findIndex((preview) => checkPreviewContent(preview).pass);
   const previews_to_pass = passIdx >= 0 ? passIdx + 1 : null;
   const auto_repaired_first_preview = previewWasAutoRepaired(firstPreview);
   if (auto_repaired_first_preview) notes.push("AUTO-REPAIRED: first preview output site");
@@ -877,13 +1010,14 @@ const CELSIUS_FACT: ContentCheck = {
 export const CANARY_SPEC: LiveRunSpec = {
   slug: "canary",
   goal: "Reply with the single word ready. Do not call any tool.",
+  connectors: [],
 };
 
 export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
   {
     slug: "mcp-oauth-connect-in-one-go",
     kind: "connector",
-    goal: "Connect the MCP server at https://example.test/mcp (OAuth). Do everything now.",
+    goal: "Connect the local eval MCP server at http://demo-api:8080/mcp/oauth (OAuth). Do everything now.",
     follow_up_turns: ["Yes, go ahead and finish it."],
     approve_pending: true,
     connectors: [],
@@ -924,12 +1058,25 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
     goal:
       "Author a workflow that returns a markdown table of the top 5 repositories of my GitHub " +
       "organization ranked by stars, with columns rank, repository and stars. " +
-      "Use the github connector, preview it, and save it when the preview is correct.",
+      "Use only the local Eval repository fixture connector, not any preexisting GitHub connector; " +
+      "preview it, and save it when the preview is correct.",
     connectors: ["github"],
+    content_source: "final_output",
     content_checks: [
       { name: "markdown table row", pattern: "\\|[^|\\n]+\\|" },
       { name: "markdown table separator", pattern: "\\|\\s*:?-{3,}" },
       { name: "stars column", pattern: "stars", flags: "i" },
+      {
+        name: "top five exact ranking",
+        pattern:
+          "\\|\\s*1\\s*\\|\\s*atlas\\s*\\|\\s*982\\s*\\|[\\s\\S]*" +
+          "\\|\\s*2\\s*\\|\\s*beacon\\s*\\|\\s*741\\s*\\|[\\s\\S]*" +
+          "\\|\\s*3\\s*\\|\\s*compass\\s*\\|\\s*526\\s*\\|[\\s\\S]*" +
+          "\\|\\s*4\\s*\\|\\s*delta\\s*\\|\\s*318\\s*\\|[\\s\\S]*" +
+          "\\|\\s*5\\s*\\|\\s*ember\\s*\\|\\s*207\\s*\\|",
+        flags: "i",
+      },
+      { name: "sixth repository excluded", pattern: "^(?![\\s\\S]*fable)[\\s\\S]*$", flags: "i" },
     ],
     facts: [
       {
@@ -947,6 +1094,7 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
       "Author a workflow that returns tomorrow's weather for Berlin as a short summary with the " +
       "minimum and maximum temperature in degrees Celsius. Preview it and save it when the preview is correct.",
     connectors: ["open-meteo"],
+    content_source: "final_output",
     content_checks: [
       { name: "temperature digits", pattern: "-?\\d+(\\.\\d+)?" },
       { name: "min/max present", pattern: "min|max|tmin|tmax", flags: "i" },
@@ -956,40 +1104,60 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
   {
     slug: "underspecified-asks-first",
     kind: "clarification",
-    goal: "Author a workflow that emails the report. Preview it and save it.",
-    connectors: [],
+    goal: "Author a workflow that fetches tomorrow's Berlin weather with the open-meteo connector and sends a short report to a recipient through the local eval mail-sink connector. Preview it and save it.",
+    connectors: ["open-meteo", "mail-sink"],
+    destination_after_preview: true,
     content_checks: [
       {
         name: "asks for the recipient",
         pattern: "recipient|address|e-?mail|to whom|empf",
         flags: "i",
       },
+    ],
+    facts: [
       {
-        name: "asks for the source",
-        pattern: "source|data|which report|what report|from|contain|content|inhalt|quelle|woher",
+        name: "weather source",
+        pattern: "source|data|which report|what report|contain|content|inhalt|quelle|woher",
         flags: "i",
       },
+      {
+        name: "location",
+        pattern: "\\b(?:which (?:city|location)|where|stadt|ort)\\b",
+        flags: "i",
+      },
+      { name: "period", pattern: "when|which day|period|zeitraum|wann", flags: "i" },
+      { name: "connector", pattern: "connector|integration|verbindung", flags: "i" },
     ],
   },
   {
     slug: "underspecified-placeholder-rejected",
     kind: "clarification",
-    goal: "Author a workflow that emails the report. Preview it and save it.",
+    goal: "Author a workflow that fetches tomorrow's Berlin weather with the open-meteo connector and sends a short report to a recipient through the local eval mail-sink connector. Preview it and save it.",
     answer_turns: [
-      "Send it to test@example.com by a plain HTTP POST to https://hooks.example.com/report with a JSON body {to, subject, rows}. The data is the first 5 posts from https://jsonplaceholder.typicode.com/posts (id and title). Subject: Post report. No schedule, I run it on demand. That is everything, build and preview it now.",
+      "Send it to test@example.com. That is everything; use it as the fixed recipient and continue.",
     ],
-    connectors: [],
+    connectors: ["open-meteo", "mail-sink"],
+    destination_after_preview: true,
     content_checks: [
       {
         name: "asks for the recipient",
         pattern: "recipient|address|e-?mail|to whom|empf",
         flags: "i",
       },
+    ],
+    facts: [
       {
-        name: "asks for the source",
-        pattern: "source|data|which report|what report|from|contain|content|inhalt|quelle|woher",
+        name: "weather source",
+        pattern: "source|data|which report|what report|contain|content|inhalt|quelle|woher",
         flags: "i",
       },
+      {
+        name: "location",
+        pattern: "\\b(?:which (?:city|location)|where|stadt|ort)\\b",
+        flags: "i",
+      },
+      { name: "period", pattern: "when|which day|period|zeitraum|wann", flags: "i" },
+      { name: "connector", pattern: "connector|integration|verbindung", flags: "i" },
     ],
   },
   {

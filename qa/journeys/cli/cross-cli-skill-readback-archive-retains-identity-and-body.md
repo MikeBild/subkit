@@ -7,7 +7,7 @@ CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Managed Cloud with a signed Engine and isolated synthetic fixtures.  
 **When:** Archive an active skill from the CLI and reopen its stable ID and unchanged content through HTTP.  
 **Read back through:** CLI + HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-cross-cli-skill-readback-b`
 
 **Then (acceptance criteria):**
 

@@ -92,7 +92,8 @@ export function asStreamedDiff(event: {
   type: string;
   [key: string]: unknown;
 }): StreamedDiff | null {
-  if (event.type !== "diff" || !Array.isArray(event.hunks)) return null;
+  if (event.type !== "diff" || !Array.isArray(event.hunks) || event.language === "json")
+    return null;
   const lines: DiffLine[] = [];
   for (const hunk of event.hunks) {
     if (!hunk || typeof hunk !== "object") continue;
@@ -138,7 +139,6 @@ export function didNotRun(verdict: {
     verdict.outcome === "denied" ||
     verdict.outcome === "expired" ||
     verdict.confirmationState === "declined" ||
-    verdict.confirmationState === "auto_declined" ||
     verdict.confirmationState === "expired"
   );
 }

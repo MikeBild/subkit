@@ -173,6 +173,7 @@ interface CreateConnectorParams {
   actor_id: string | null;
   actor?: Actor | { kind: "unknown" } | null;
   actor_type?: AuditActorType;
+  audit?: { reason?: string | null; metadata?: Record<string, unknown> };
 }
 
 function connectorAuditActor(p: {
@@ -349,7 +350,9 @@ export async function createConnectorOutcome(
         resource_type: "connector",
         resource_id: row.id,
         result: "success",
+        ...(p.audit?.reason ? { reason: p.audit.reason } : {}),
         metadata: {
+          ...p.audit?.metadata,
           slug,
           driver: effective.driver,
           environment,
@@ -565,7 +568,10 @@ export async function listConnectorCredentials(
 }
 
 export function isCircuitOpenBlocking(
-  connector: Pick<ConnectorView, "circuit_state" | "circuit_opened_at" | "circuit_reset_ms">,
+  connector: Pick<
+    ConnectorView,
+    "circuit_state" | "circuit_opened_at" | "circuit_reset_ms" | "circuit_open_until"
+  >,
   now_ms: number = Date.now(),
 ): boolean {
   return isCircuitOpenBlockingAt(connector, now_ms);

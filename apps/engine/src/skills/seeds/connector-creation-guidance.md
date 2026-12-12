@@ -1,7 +1,7 @@
 ---
 slug: connector-creation-guidance
 scope: global
-title: Connector Creation Guidance
+title: Connector creation guidance
 description: Authoring contract for creating a NEW connector in a conversation. Covers the discover-before-probe loop, the masked-form credential path, the inline auto-save on a green `probe_connector_draft`, the OAuth2 form-submit auto-persist, and the structured `next_best_actions` error envelope. Loaded on creation-intent keywords only — not on every mention of `api` or `http`. Driver-level detail still lives in the per-protocol skills (`http-connectors`, `graphql-connectors`, `postgres-connectors`, `s3-connectors`); the `mcp` driver — an external MCP server, which is a connector and not a separate entity — is covered here.
 activates_when: [{"kind":"intent_keyword","word":"create connector"},{"kind":"intent_keyword","word":"new connector"},{"kind":"intent_keyword","word":"add connector"},{"kind":"intent_keyword","word":"add integration"},{"kind":"intent_keyword","word":"new integration"},{"kind":"intent_keyword","word":"set up integration"},{"kind":"intent_keyword","word":"configure connector"},{"kind":"intent_keyword","word":"start connector"},{"kind":"intent_keyword","word":"start_connector_from_description"},{"kind":"intent_keyword","word":"start_connector_from_template"},{"kind":"intent_keyword","word":"wire up"},{"kind":"intent_keyword","word":"hook up"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [runtime]
 version: 15
 ---
 
-# Connector Creation Guidance
+# Connector creation guidance
 
 You are authoring a connector with the operator. Subkit's domain has exactly
 two first-class entities: **connector** and **workflow**. Connectors are
@@ -59,10 +59,15 @@ Follow the loop below. Do not guess endpoints, do not type secrets into tool
 arguments, and do not abandon a turn just because a tool reports it is
 unavailable in the current state — every error tells you what to do next.
 
-## The four facts to confirm before any tool call
+## The four facts to settle before any tool call
+
+Settle them from the request, the vendor docs and templates; ask only when a
+fact cannot be found and has no sensible default (for a public API without a
+key, assume no auth and say so).
 
 1. **Vendor + base URL** — full URL including any environment-specific
-   subdomain or path prefix. Ask whether staging and production differ.
+   subdomain or path prefix. Use the production URL unless the user named
+   another environment.
 2. **Authentication shape** — none, API key (header or query), Bearer token,
    Basic, or OAuth2. For header/query keys, capture the exact parameter name.
 3. **API versioning** — version path (`/v1`, `/v2`) belongs on the base URL,

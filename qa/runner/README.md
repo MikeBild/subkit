@@ -7,14 +7,23 @@ Runs the suites in `qa/journeys/catalog.json` against one subject, judges every 
 | Core | `core/` | Pure functions: catalog, plan, outcome, issue text, redaction, growth |
 | Adapters | `adapters/` | Docker, files, `gh`, SoFaKit verification API, suite processes |
 | App | `app/` | One suite end to end, publishing, growth |
-| CLI | `cli.ts` | `subject`, `env`, `plan`, `run`, `summary`, `specs`, `grow`, `labels`, `retest-target` |
+| CLI | `cli.ts` | `subject`, `env`, `plan`, `run`, `summary`, `specs`, `features`, `grow`, `labels`, `retest-target` |
 
 ## Subjects
 
 - `--target main` builds the engine image, CLI binaries and Clipper archive from the checkout and signs `SHA256SUMS` with a one-time key.
+- Without Docker, as in factory jobs, `--target main` compiles the Linux engine and CLI binaries directly. Journeys that call `docker` exit `77` and report `blocked`. Launcher journeys use the database `journeys` on the PostgreSQL in `DATABASE_URL` when it runs on loopback.
 - `--target vX.Y.Z` resolves the signed GitHub release.
 
 `cli.ts env --subject <dir>` prints the environment every harness reads: `QA_SUBJECT`, `QA_RELEASE_PUBLIC_KEY` and a `PATH` whose `curl` shim serves the main build's release assets.
+
+## Tiers
+
+A journey may carry `"tier": "smoke" | "regression" | "full"` in the catalog. `run --tier <tier>` and `plan --tier <tier>` select the runnable journeys of that tier or a lower one: smoke ⊂ regression ⊂ full. A journey without a tier counts as `full`, so a run without `--tier` keeps its selection. With `--only`, the tier narrows the listed journeys or suites. A tier that selects no runnable journey exits with an error. Playwright and launcher suites run only the selected journeys; a receipt suite runs all of its cases.
+
+## Feature specs
+
+`features` checks `features/*/spec.md`, `features/INDEX.md`, every proof and the coverage of `packages/ui/contract/TARGET.md`; see [`features/README.md`](../../features/README.md).
 
 ## Journey contract
 
@@ -28,6 +37,8 @@ A suite is one command in the catalog. It must:
 6. Tear everything down and write `teardown.json`.
 7. Exit `77` when the environment cannot run it.
 
+A suite of `kind: "playwright"` runs `@playwright/test` specs. It gets the evidence directory as its argument and the selected journey ids in `QA_ONLY`, and its reporter writes `spec-results.json` through `core/playwright-receipt.ts`.
+
 ## Outcomes
 
 | Outcome | Meaning | Effect |
@@ -38,3 +49,38 @@ A suite is one command in the catalog. It must:
 | `inconclusive` | No decisive observation | Receipt only |
 
 Issues are deduplicated by journey and failure signature. A repeated failure comments on the open issue; a failure after a fix reopens it. Closing a `found-by-qa` issue as completed retests its journey.
+
+## Historical Skills inventory coverage
+
+The column toggle (#1355) and name sorting (#1354) are historical contracts for
+signed `v14.9.2` at `8f1eaa8d8caf7671ab16fe754e8074979c65807a`. Their catalog
+`releaseTarget` is enforced by the same selection function in planning and
+execution, including explicit case requests and grouped suite requests. Current
+main and other releases omit these cases while retaining the other inventory cases.
+The current Skills table is tracked separately in #1356.
+
+On a Docker-capable runner, replay both against the verified release:
+
+```sh
+bun qa/runner/cli.ts run --target v14.9.2 --only cockpit-skills-inventory-column-toggle-b,cockpit-skills-inventory-name-sort-b
+```
+
+The launcher still verifies release signatures and binary digests; target matching
+alone is not signature verification. Inspect both individual attempts and the
+suite receipt, including Engine-log correlation. The toggle must remove its
+header and one cell per row, then restore them. A kind-only `plan --kind release`
+has no resolved version identity and therefore does not select historical-only
+cases. The workflow passes `plan --subject <prepared-directory>` so planning reads
+validated tag and commit metadata from `subject-meta.json`. Nightly Desktop planning
+resolves its separate release target instead of borrowing the main subject identity.
+`run --suites` assigns suites to a shard; `--only` independently narrows their cases.
+With both historical IDs, the Skills suite executes exactly those two cases; without
+`--only`, the whole suite executes its six eligible cases on v14.9.2 (four on main).
+
+Issue #1355 publication is split because the factory App cannot push workflow files.
+Both manual/nightly workflow-step variants in `historical-cli.test.ts` run
+unconditionally. Until the owner applies the PR's **Workflow patch for the owner**,
+the ordinary `bun test qa/runner/historical-cli.test.ts` command must report seven
+passes and two failures. With the patch it must report nine passes; reverting both
+planning commands must restore the two failures. No environment flag is required.
+Passing these selection tests does not establish signed historical browser evidence.

@@ -169,23 +169,18 @@ describe("chat session mapping", () => {
     expect(after.conversation_id).not.toBe(live.conversation_id);
   });
 
-  test("sendTracked formats CommonMark to the platform dialect before adapter.send", async () => {
+  test("deliver hands CommonMark to the gateway unchanged; the Chat SDK renders the platform dialect", async () => {
     const adapter = new FakeSlackAdapter();
+    const text = "**Bold** and\n- a bullet\n[docs](https://x.io)";
     await deliver(adapter, {
       tenant_id: ctx.tenant_id,
       workspace_id: "T123",
       channel_id: "C_FMT",
       kind: "message",
-      text: "**Bold** and\n- a bullet\n• another\n[docs](https://x.io)",
+      text,
     });
     expect(adapter.sends).toHaveLength(1);
-    const sent = adapter.sends[0]?.text ?? "";
-    expect(sent).toContain("*Bold*");
-    expect(sent).not.toContain("**Bold**");
-    expect(sent).toContain("* a bullet");
-    expect(sent).toContain("* another");
-    expect(sent).not.toContain("• another");
-    expect(sent).toContain("<https://x.io|docs>");
+    expect(adapter.sends[0]?.text).toBe(text);
   });
 
   test("an ignored (non-removed) system event logs its channel_id", async () => {
@@ -394,7 +389,7 @@ describe("typed reply while an elicitation is pending", () => {
     expect(row.output).toBeNull();
   });
 
-  test("pending write confirmation + a typed yes never approves it", async () => {
+  test("pending write confirmation + a typed yes answers the one open card", async () => {
     const conversationId = await seedConversation("C_SALV_WRITE");
     const elicitationId = await seedPendingElicitation(conversationId, "ask_user_confirm", {
       question: "Send the reminder?",
@@ -404,6 +399,22 @@ describe("typed reply while an elicitation is pending", () => {
 
     const adapter = new FakeSlackAdapter();
     const r = await handleChatEvent({ db: ctx.testDb.db, adapter }, mention("C_SALV_WRITE", "ja"));
+    expect(r.status).toBe("ok");
+
+    const row = await readElicitation(elicitationId);
+    expect(row.status).toBe("resolved");
+    expect(row.output).toEqual({ confirmed: true });
+  });
+
+  test("pending approval that needs its link + a typed yes leaves it open", async () => {
+    const conversationId = await seedConversation("C_SALV_LINK");
+    const elicitationId = await seedPendingElicitation(conversationId, "ask_user_confirm", {
+      question: "Allow once?",
+      approval_url: "https://subkit.example/approve/1",
+    });
+
+    const adapter = new FakeSlackAdapter();
+    const r = await handleChatEvent({ db: ctx.testDb.db, adapter }, mention("C_SALV_LINK", "ja"));
     expect(r.status).toBe("ok");
 
     const row = await readElicitation(elicitationId);
@@ -492,7 +503,7 @@ describe("typed reply while an elicitation is pending", () => {
 
     const guidance = adapter.sends.filter((d) => d.text?.includes("Only the person who started"));
     expect(guidance.length).toBe(1);
-    expect(guidance[0]?.text).toContain("/new");
+    expect(guidance[0]?.text).toContain("`/subkit new`");
 
     const row = await readElicitation(elicitationId);
     expect(row.status).toBe("pending");

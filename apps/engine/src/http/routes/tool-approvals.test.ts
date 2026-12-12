@@ -158,9 +158,7 @@ describe("GET /v1/tool-approvals/decide?grant=…", () => {
       expect(response.status).toBe(200);
       expectPortalActors(html, locale);
       expect(html).toContain(
-        locale === "de"
-          ? '<h1 data-sk-slot="auth-heading">POST an https://bound-ledger.example.test/entries einmal erlauben?</h1>'
-          : '<h1 data-sk-slot="auth-heading">Allow POST to https://bound-ledger.example.test/entries once?</h1>',
+        `<h1 data-sk-slot="auth-heading">${approvalCopy(locale).titleForWrite.replace("{target}", "Approval title target")}</h1>`,
       );
       expect(html).toContain("bound-ledger.example.test/entries");
       expect(html).not.toContain("caller-text");
@@ -195,7 +193,7 @@ describe("GET /v1/tool-approvals/decide?grant=…", () => {
     );
     expect(res.status).toBe(400);
     const html = await res.text();
-    expect(html).toContain(approvalCopy("en").unknownLinkTitle);
+    expect(html).toContain(approvalCopy("en").result.linkTitle);
     expect(html).not.toContain("expired");
   });
 
@@ -207,7 +205,7 @@ describe("GET /v1/tool-approvals/decide?grant=…", () => {
       expect(res.status).toBe(400);
       expect(res.headers.get("content-type")).toContain("text/html");
       const html = await res.text();
-      expect(html).toContain(approvalCopy("en").unknownLinkTitle);
+      expect(html).toContain(approvalCopy("en").result.linkTitle);
       expect(html.match(/<a /g)).toHaveLength(1);
     }
   });
@@ -224,14 +222,14 @@ describe("GET /v1/tool-approvals/decide?grant=…", () => {
       const expired = await fetch(approval_url, { headers: { "accept-language": locale } });
       expect(expired.status).toBe(400);
       const expiredHtml = await expired.text();
-      expect(expiredHtml).toContain(copy.deadTitle);
-      expect(expiredHtml).not.toContain(copy.unknownLinkTitle);
+      expect(expiredHtml).toContain(copy.result.expiredTitle);
+      expect(expiredHtml).not.toContain(copy.result.linkTitle);
 
       const unknown = await fetch(`${approval_url}x`, { headers: { "accept-language": locale } });
       expect(unknown.status).toBe(400);
       const unknownHtml = await unknown.text();
-      expect(unknownHtml).toContain(copy.unknownLinkTitle);
-      expect(unknownHtml).not.toContain(copy.deadTitle);
+      expect(unknownHtml).toContain(copy.result.linkTitle);
+      expect(unknownHtml).not.toContain(copy.result.expiredTitle);
     });
   }
 

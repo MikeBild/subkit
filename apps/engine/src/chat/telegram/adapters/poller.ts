@@ -1,28 +1,31 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { and, eq, sql } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
-import { chatIdentities, type Db, telegramBots, withSystemScope } from "../../../db/index.ts";
+import { type Db, telegramBots, withSystemScope } from "../../../db/index.ts";
 import { logger } from "../../../logging/index.ts";
 import { CHAT_EVENT_QUEUE } from "../../../queue/index.ts";
 import { resolveVaultHandle } from "../../../vault/index.ts";
+import { gatewayBinding } from "../../adapters/chat-sdk/factory.ts";
+import { createTelegramGateway, type TelegramGateway } from "../../adapters/chat-sdk/telegram.ts";
 import type { ChatEvent } from "../../types.ts";
-import { telegramEvent } from "../adapter.ts";
-import { TelegramBotApi, type TelegramUpdate } from "../bot-api.ts";
-import { botVaultName, consumeTelegramPairing, telegramStartCode } from "../persistence/pairing.ts";
+import { TelegramBotApi } from "../bot-api.ts";
+import { botVaultName } from "../persistence/pairing.ts";
 
 export interface TelegramPollerOptions {
-  db: Db;
-  api: Pick<TelegramBotApi, "getUpdates" | "send">;
-  bot_id: string;
+  api: Pick<TelegramBotApi, "getUpdates">;
+  gateway: Pick<TelegramGateway, "ingestUpdate">;
   offset?: number;
   saveOffset?(offset: number): Promise<void>;
   enqueue(event: ChatEvent): Promise<void>;
 }
 
+export interface TelegramBotConnection {
+  api: Pick<TelegramBotApi, "getUpdates">;
+  gateway: Pick<TelegramGateway, "ingestUpdate">;
+}
+
 export interface TelegramPollingDeps {
-  apiForBot?: (
-    bot: typeof telegramBots.$inferSelect,
-  ) => Promise<Pick<TelegramBotApi, "getUpdates" | "send"> | null>;
+  connectBot?: (bot: typeof telegramBots.$inferSelect) => Promise<TelegramBotConnection | null>;
   reconcileIntervalMs?: number;
 }
 
@@ -39,48 +42,11 @@ export class TelegramPoller {
   async pollOnce(signal: AbortSignal): Promise<void> {
     const updates = await this.opts.api.getUpdates(this.offset, signal);
     for (const update of updates) {
-      await this.handle(update);
+      await this.opts.gateway.ingestUpdate(update, this.opts.enqueue);
       const nextOffset = update.update_id + 1;
       await this.opts.saveOffset?.(nextOffset);
       this.offset = nextOffset;
     }
-  }
-
-  private async handle(update: TelegramUpdate): Promise<void> {
-    const event = telegramEvent(update, this.opts.bot_id);
-    if (!event) return;
-    const code = event.text ? telegramStartCode(event.text) : null;
-    if (code) {
-      const paired = await consumeTelegramPairing(this.opts.db, {
-        bot_id: this.opts.bot_id,
-        chat_id: event.channel_id,
-        code,
-      });
-      await this.opts.api.send(
-        event.channel_id,
-        paired.paired
-          ? "Telegram is connected to your SubKit account."
-          : "This pairing link is invalid or has expired.",
-      );
-      return;
-    }
-    // tenant-filter:exempt — this pre-tenant lookup is restricted to the
-    // full paired identity tuple and only answers whether this sender is
-    // bound. It never returns a tenant or person to Telegram.
-    const [bound] = await withSystemScope(this.opts.db, "telegram paired sender lookup", (tx) =>
-      tx
-        .select({ id: chatIdentities.id })
-        .from(chatIdentities)
-        .where(
-          and(
-            eq(chatIdentities.platform, "telegram"),
-            eq(chatIdentities.workspace_id, event.workspace_id),
-            eq(chatIdentities.platform_user_id, event.user_id),
-          ),
-        )
-        .limit(1),
-    );
-    if (bound) await this.opts.enqueue(event);
   }
 }
 
@@ -128,27 +94,36 @@ export async function startTelegramPolling(
   const controllers = new Map<string, AbortController>();
   let stopped = false;
   let reconciling = false;
-  const apiForBot =
-    deps.apiForBot ??
-    (async (bot: typeof telegramBots.$inferSelect) => {
+  const connectBot =
+    deps.connectBot ??
+    (async (bot: typeof telegramBots.$inferSelect): Promise<TelegramBotConnection | null> => {
       const secret = await resolveVaultHandle(db, {
         tenant_id: bot.tenant_id,
         environment: "prod",
         user_id: null,
         handle: { scope: "workspace", name: botVaultName(bot.bot_id), field: "token" },
       });
-      return secret.ok ? new TelegramBotApi(secret.secret.value) : null;
+      if (!secret.ok) return null;
+      return {
+        api: new TelegramBotApi(secret.secret.value),
+        gateway: createTelegramGateway({
+          db,
+          binding: await gatewayBinding(db, bot.tenant_id, null),
+          bot_id: bot.bot_id,
+          token: secret.secret.value,
+          vault_item_id: bot.vault_item_id,
+        }),
+      };
     });
   const start = async (bot: typeof telegramBots.$inferSelect) => {
     if (controllers.has(bot.id)) return;
-    const api = await apiForBot(bot);
-    if (!api || stopped || controllers.has(bot.id)) return;
+    const connection = await connectBot(bot);
+    if (!connection || stopped || controllers.has(bot.id)) return;
     const ctrl = new AbortController();
     controllers.set(bot.id, ctrl);
     const poller = new TelegramPoller({
-      db,
-      api,
-      bot_id: bot.bot_id,
+      api: connection.api,
+      gateway: connection.gateway,
       offset: bot.polling_offset,
       saveOffset: (offset) => saveTelegramPollingOffset(db, bot, offset),
       enqueue: async (event) => {

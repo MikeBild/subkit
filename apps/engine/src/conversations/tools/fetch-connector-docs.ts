@@ -39,7 +39,7 @@ export const fetchConnectorDocsTool: ConversationTool = {
   name: "fetch_connector_docs",
   external_output: "web",
   description:
-    "Search the ingested connector docs (OpenAPI specs, API references, vendor notes). Call this before drafting a `request` step or answering vendor-API questions — endpoints, required headers, auth shapes, pagination tokens should come from docs, not guesses. Use a short focused query matching the endpoint or concept you need. Pass `connector` (id or slug) to search one connector; without it every connector the current draft calls, plus the conversation's bound connector, is searched and each hit names its `connector_slug`. Returns `connector_scope_required` with the resolvable slugs when nothing is in scope.",
+    "Search the ingested connector docs (OpenAPI specs, API references, vendor notes). Use a focused query for a contract detail missing from the discovered schema, such as a required header, auth rule or pagination token, or to answer a documentation question. If discovery already supplied the operation and required request fields, use that evidence directly. For a saved connector with an unknown endpoint, discover_connector_endpoints can supply the operation first. Pass `connector` (id or slug) to search one connector; without it every connector the current draft calls, plus the conversation's bound connector, is searched and each hit names its `connector_slug`. Returns `connector_scope_required` with the resolvable slugs when nothing is in scope.",
   inputSchema,
   category: "tenant_read" as const,
   authoring_only: true,

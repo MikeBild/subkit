@@ -1,7 +1,7 @@
 ---
 slug: self-healing
 scope: global
-title: Self-Healing And Patch Candidates
+title: Self-healing and patch candidates
 description: How the engine detects drift, proposes bounded repairs, and gates their promotion via classification and approval.
 activates_when: [{"kind":"tool","tool":"approve_patch_candidate"},{"kind":"tool","tool":"approve_skill_candidate"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [runtime]
 version: 4
 ---
 
-# Self-Healing And Patch Candidates
+# Self-healing and patch candidates
 
 When a step fails repeatedly in ways that match known drift patterns — a field
 was renamed upstream, a schema moved, a new required header appeared — subkit's

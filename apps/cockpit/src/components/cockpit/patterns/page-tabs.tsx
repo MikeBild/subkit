@@ -1,15 +1,12 @@
 import { useRouter, useRouterState } from "@tanstack/react-router";
-import { Skeleton } from "@ui/atoms/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@ui/molecules/tabs";
 import { type ReactNode, useEffect, useState } from "react";
-import { Loadable, RowsSkeleton } from "./skeleton";
 
 export interface PageTab {
   value: string;
   label: string;
   count?: number;
   testId?: string;
-  loading?: boolean;
   content: ReactNode;
 }
 
@@ -104,20 +101,7 @@ export function PageTabs({
             hidden={tab.value !== active}
             className="sk-fade-in mt-4 flex flex-col gap-8"
           >
-            <Loadable
-              loading={tab.loading}
-              className="flex flex-col gap-8"
-              skeleton={
-                <div className="flex flex-col gap-8">
-                  <span className="flex h-5 items-center">
-                    <Skeleton className="h-4 w-72 max-w-full" />
-                  </span>
-                  <RowsSkeleton count={5} />
-                </div>
-              }
-            >
-              {tab.content}
-            </Loadable>
+            {tab.content}
           </TabsContent>
         ) : null,
       )}

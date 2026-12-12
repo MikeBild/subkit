@@ -1,13 +1,24 @@
-export const SURFACES = ["desktop", "cli", "clipper", "mcp", "http", "cockpit"] as const;
+export const SURFACES = [
+  "desktop",
+  "cli",
+  "clipper",
+  "mcp",
+  "http",
+  "cockpit",
+  "channels",
+] as const;
 export type Surface = (typeof SURFACES)[number];
 
 export const PLATFORMS = ["linux-x64", "macos-arm64"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export type SubjectKind = "main" | "release";
-export type SuiteKind = "receipt" | "launcher" | "desktop" | "clipper";
+export const SUITE_KINDS = ["receipt", "launcher", "desktop", "clipper", "playwright"] as const;
+export type SuiteKind = (typeof SUITE_KINDS)[number];
 export type JourneyStatus = "automated" | "spec-only" | "known-failing" | "blocked";
 export type Severity = "critical" | "major" | "minor";
+export const TIERS = ["smoke", "regression", "full"] as const;
+export type Tier = (typeof TIERS)[number];
 
 export interface SourceRef {
   readonly path: string;
@@ -29,8 +40,10 @@ export interface Journey {
   readonly source?: SourceRef;
   readonly suite?: string;
   readonly severity?: Severity;
+  readonly tier?: Tier;
   readonly issue?: number;
   readonly reason?: string;
+  readonly releaseTarget?: { readonly tag: string; readonly commit: string };
 }
 
 export interface Suite {
@@ -73,7 +86,7 @@ export function parseCatalog(raw: unknown): Catalog {
   const suites = data.suites as Record<string, Suite>;
   for (const [name, suite] of Object.entries(suites)) {
     if (!ID.test(name)) fail(`suite name ${name}`);
-    oneOf(suite.kind, ["receipt", "launcher", "desktop", "clipper"] as const, `${name}.kind`);
+    oneOf(suite.kind, SUITE_KINDS, `${name}.kind`);
     oneOf(suite.platform, PLATFORMS, `${name}.platform`);
     if (!Array.isArray(suite.command) || suite.command.length === 0) fail(`${name}.command`);
     if (
@@ -102,6 +115,18 @@ export function parseCatalog(raw: unknown): Catalog {
     );
     if (journey.severity)
       oneOf(journey.severity, ["critical", "major", "minor"] as const, `${journey.id}.severity`);
+    if (journey.tier !== undefined) oneOf(journey.tier, TIERS, `${journey.id}.tier`);
+    if (journey.releaseTarget !== undefined) {
+      const target = journey.releaseTarget;
+      if (
+        !isRecord(target) ||
+        typeof target.tag !== "string" ||
+        !/^v\d+\.\d+\.\d+$/.test(target.tag) ||
+        typeof target.commit !== "string" ||
+        !/^[a-f0-9]{40}$/.test(target.commit)
+      )
+        fail(`${journey.id}.releaseTarget`);
+    }
     const runnable = journey.status === "automated" || journey.status === "known-failing";
     if (runnable && !(journey.suite && suites[journey.suite]))
       fail(`${journey.id} needs an existing suite`);

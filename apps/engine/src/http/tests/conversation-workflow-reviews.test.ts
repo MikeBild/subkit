@@ -499,7 +499,7 @@ test("a webhook-triggered draft is suggested as automatic work, not as one manua
   expect(hooked.max_runs).toBeGreaterThanOrEqual(100);
 });
 
-test("the suggested approval starts in the person's default environment", async () => {
+test("the final card recommends production even with a legacy test preference", async () => {
   const headers = await browserSessionHeaders(srv, srv.userId);
   const suggested = async (slug: string) => {
     const review = await pendingSave(slug);
@@ -524,7 +524,7 @@ test("the suggested approval starts in the person's default environment", async 
     .insert(userSetupPreferences)
     .values({ tenant_id: srv.tenantId, user_id: srv.userId, default_environment: "dev" });
   try {
-    expect(await suggested("reviewed-default-dev")).toBe("dev");
+    expect(await suggested("reviewed-default-dev")).toBe("prod");
   } finally {
     await srv.db.delete(userSetupPreferences).where(eq(userSetupPreferences.user_id, srv.userId));
   }

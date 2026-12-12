@@ -412,6 +412,11 @@ export interface DraftDocument {
   state?: AuthoringState;
   session?: {
     playground?: boolean | null;
+    setup_sample?: {
+      job: import("@shared/setup-jobs.ts").SetupJob;
+      language: import("@shared/workspace-language.ts").WorkspaceLanguage;
+      definition_digest: string;
+    } | null;
     intake_item_ids?: string[] | null;
     intake_read_item_versions?: Record<string, number> | null;
     intake_review_locked?: boolean | null;
@@ -419,7 +424,7 @@ export interface DraftDocument {
     live_test?: {
       workflow_id: string;
       workflow_version_id: string;
-      environment: "dev";
+      environment?: "dev" | "prod";
       input: unknown;
       input_digest: string;
       idempotency_key: string;
@@ -542,6 +547,7 @@ export interface ConversationResumeSummary {
   live_test: {
     execution_id: string;
     status: string;
+    held: boolean;
   } | null;
   last_successful_probe: string | null;
   last_successful_preview: string | null;

@@ -107,8 +107,19 @@ const STRIPE_LIKE_OPENAPI_3 = {
         description: "Cursor-paginated list",
         deprecated: false,
         parameters: [
-          { name: "limit", in: "query", required: false, schema: { type: "integer" } },
+          {
+            name: "limit",
+            in: "query",
+            required: false,
+            schema: { type: "integer", enum: [10, 25] },
+          },
           { name: "starting_after", in: "query", required: false, schema: { type: "string" } },
+          {
+            name: "status",
+            in: "query",
+            required: false,
+            schema: { type: "string", enum: ["active", "archived"] },
+          },
         ],
         security: [{ oauthFlow: ["read:customers"] }],
         responses: {
@@ -210,6 +221,19 @@ describe("openApiDirectStrategy — OpenAPI 3", () => {
     expect(listCustomers?.scopes).toEqual(["read:customers"]);
     expect(listCustomers?.pagination_hint?.kind).toBe("cursor");
     expect(listCustomers?.pagination_hint?.param_names).toContain("starting_after");
+    expect(listCustomers?.params).toContainEqual({
+      name: "status",
+      in: "query",
+      required: false,
+      type: "string",
+      enum: ["active", "archived"],
+    });
+    expect(listCustomers?.params).toContainEqual({
+      name: "limit",
+      in: "query",
+      required: false,
+      type: "integer",
+    });
 
     const createCustomer = result.endpoints.find((e) => e.operation_id === "createCustomer");
     expect(createCustomer?.request_body_schema).toBeDefined();

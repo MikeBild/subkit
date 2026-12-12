@@ -361,7 +361,7 @@ async function directControls(tenant) {
       page.on('response', listener);
       const [decision] = await Promise.all([
         page.waitForResponse(response => response.request().method() === 'POST' &&
-          /\/elicitations\/[^/]+\/respond$/.test(new URL(response.url()).pathname)),
+          /\/cards\/[^/]+\/act$/.test(new URL(response.url()).pathname)),
         allow.click(),
       ]);
       row.decisionStatus = decision.status();

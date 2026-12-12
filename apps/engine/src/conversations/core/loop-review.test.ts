@@ -1,8 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { ANSWER_REVIEW_COPY } from "@shared/i18n/answer-review.ts";
 import type { DraftDocument } from "../types.ts";
 import {
-  abstentionRequest,
   commitAbstains,
   elicitationActorType,
   failedChecks,
@@ -240,49 +238,6 @@ describe("critic verdicts", () => {
     expect(commitAbstains({ verdict: "fail", confidence: 0.6 }, true)).toBe(false);
     expect(commitAbstains({ verdict: "pass", confidence: 0.1 }, true)).toBe(false);
     expect(commitAbstains({ verdict: "fail", confidence: 0.1 }, false)).toBe(false);
-  });
-
-  test("faithfulness abstention asks in the reply language and keeps codes out of the question", () => {
-    const critic = { reason: "r", hint: "h", confidence: 0.4 };
-    const faithfulness = {
-      reason: "judge: quote missing",
-      detail: "id 3",
-      confidence: 0.8,
-      checks: { ids_resolve: true, quotes_grounded: false },
-    };
-    const de = abstentionRequest({ faithfulness, critic, criticFailedChecks: ["x"], locale: "de" });
-    expect(de).toStrictEqual({
-      source: "source_faithful.abstention",
-      summary: "source drift: judge: quote missing",
-      question: ANSWER_REVIEW_COPY.sources.de,
-      placeholder: ANSWER_REVIEW_COPY.placeholder.de,
-      reason: "judge: quote missing",
-      detail: "id 3",
-      confidence: 0.8,
-      checks: ["quotes_grounded"],
-    });
-    const en = abstentionRequest({ faithfulness, critic, criticFailedChecks: [] });
-    expect(en.question).toBe(
-      "I am not sure my answer is backed by the sources I cited. Is it correct, or what should I fix?",
-    );
-    expect(en.question).not.toContain("judge");
-  });
-
-  test("critic abstention asks plainly and keeps the hint as detail", () => {
-    const request = abstentionRequest({
-      faithfulness: null,
-      critic: { reason: "no probe", hint: "probe first", confidence: 0.3 },
-      criticFailedChecks: ["probe"],
-      locale: "de",
-    });
-    expect(request).toMatchObject({
-      source: "critic.abstention",
-      summary: "low-confidence commit: no probe",
-      question: ANSWER_REVIEW_COPY.result.de,
-      reason: "no probe",
-      detail: "probe first",
-      checks: ["probe"],
-    });
   });
 
   test("elicitation actor type falls back to system or unknown", () => {

@@ -205,6 +205,7 @@ const CONVERSATIONS_ENTRY_POINTS: ReadonlySet<string> = new Set([
   `${CONVERSATIONS_PREFIX}public/policy.ts`,
   `${CONVERSATIONS_PREFIX}public/route-contracts.ts`,
   `${CONVERSATIONS_PREFIX}public/scheduled.ts`,
+  `${CONVERSATIONS_PREFIX}public/setup-sample.ts`,
   `${CONVERSATIONS_PREFIX}public/tool-contract.ts`,
 ]);
 
@@ -226,12 +227,20 @@ export function engineFolderOf(path: string): string | null {
   return slash > 0 ? rest.slice(0, slash) : null;
 }
 
+export function isSubsystemEntry(path: string, folder: string): boolean {
+  const base = `${ENGINE_SRC_PREFIX}${folder}/`;
+  if (path === `${base}index.ts`) return true;
+  return (
+    path.startsWith(`${base}public/`) && /^[^/]+\.ts$/.test(path.slice(`${base}public/`.length))
+  );
+}
+
 export function subsystemEntryHits(file: string, imports: readonly ResolvedImport[]): RuleHit[] {
   const from = engineFolderOf(file);
   return imports
     .filter((imp) => {
       const to = engineFolderOf(imp.resolved);
-      return to !== null && to !== from && imp.resolved !== `${ENGINE_SRC_PREFIX}${to}/index.ts`;
+      return to !== null && to !== from && !isSubsystemEntry(imp.resolved, to);
     })
     .map((imp) => ({ line: imp.line, what: imp.resolved }));
 }

@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import type { AiSetup } from "../engine-client/settings.ts";
-import { findTarget, modelTable, parseBudget, replyCost } from "./ai-setup.ts";
+import {
+  checkedStep,
+  findTarget,
+  freeConnectionName,
+  modelTable,
+  parseBudget,
+  replyCost,
+} from "./ai-setup.ts";
 
 const A = "22222222-2222-4222-8222-222222222222";
 const B = "33333333-3333-4333-8333-333333333333";
@@ -71,5 +78,36 @@ describe("subkit ai models", () => {
     expect(parseBudget("$200")).toBe(200);
     expect(parseBudget("none")).toBe(0);
     expect(() => parseBudget("lots")).toThrow();
+  });
+
+  test("a second connection of the same provider gets a free name", () => {
+    expect(freeConnectionName("Anthropic", setup)).toBe("Anthropic 2");
+    expect(
+      freeConnectionName("Anthropic", {
+        ...setup,
+        connections: [
+          ...setup.connections,
+          { ...setup.connections[0], id: "x", name: "anthropic 2" } as AiSetup["connections"][0],
+        ],
+      }),
+    ).toBe("Anthropic 3");
+    expect(freeConnectionName("OpenAI", setup)).toBe("OpenAI");
+  });
+
+  test("a failed connection check stops the spinner with the reason instead of hanging", async () => {
+    const events: string[] = [];
+    const spinner = {
+      start: (message: string) => events.push(`start:${message}`),
+      stop: (message: string, code?: number) => events.push(`stop:${code ?? 0}:${message}`),
+    };
+    await expect(
+      checkedStep(spinner, "Checking the connection", "connected", async () => {
+        throw new Error("ai_connection_name_taken: An AI connection already has that name.");
+      }),
+    ).rejects.toThrow("ai_connection_name_taken");
+    expect(events).toEqual([
+      "start:Checking the connection",
+      "stop:1:ai_connection_name_taken: An AI connection already has that name.",
+    ]);
   });
 });

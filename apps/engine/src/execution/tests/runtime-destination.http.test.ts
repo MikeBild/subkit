@@ -107,3 +107,52 @@ test("a workflow sends its HTTP request to the configured local connector in str
     await setConfigKey("egress.mode", mode, { force: true });
   }
 });
+
+test("bug #1025: strict egress refuses connectorless loopback HTTP before dispatch", async () => {
+  await ensureTestConfig();
+  const previousMode = getConfig().egress.mode;
+  await setConfigKey("egress.mode", "strict", { force: true });
+  try {
+    const workflow = await createWorkflowRow(ctx, {
+      name: "Connectorless strict",
+      steps: [{ id: "fetch", kind: "request", method: "GET", url: `${mock.baseUrl}/data` }],
+    });
+    hits.length = 0;
+    const result = await runExecution({
+      db: ctx.testDb.db,
+      tenant_id: ctx.tenantId,
+      source: { kind: "saved", workflow_id: workflow.workflow_id },
+      input: {},
+    });
+    expect(result.status).toBe("failed");
+    expect(result.steps.find((step) => step.step_key === "fetch")?.error).toMatchObject({
+      code: "connection",
+    });
+    expect(hits).toEqual([]);
+  } finally {
+    await setConfigKey("egress.mode", previousMode, { force: true });
+  }
+});
+
+test("bug #1025: permissive egress preserves connectorless loopback HTTP", async () => {
+  await ensureTestConfig();
+  const previousMode = getConfig().egress.mode;
+  await setConfigKey("egress.mode", "permissive", { force: true });
+  try {
+    const workflow = await createWorkflowRow(ctx, {
+      name: "Connectorless permissive",
+      steps: [{ id: "fetch", kind: "request", method: "GET", url: `${mock.baseUrl}/data` }],
+    });
+    hits.length = 0;
+    const result = await runExecution({
+      db: ctx.testDb.db,
+      tenant_id: ctx.tenantId,
+      source: { kind: "saved", workflow_id: workflow.workflow_id },
+      input: {},
+    });
+    expect(result.status).toBe("succeeded");
+    expect(hits).toEqual(["/data"]);
+  } finally {
+    await setConfigKey("egress.mode", previousMode, { force: true });
+  }
+});

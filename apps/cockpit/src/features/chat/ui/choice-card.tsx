@@ -12,12 +12,14 @@ import { type ChatChoice, type ChoiceAnswer, canSendMany } from "../model/choice
 export function ChatChoiceCard({
   choice,
   busy,
+  locked = false,
   error,
   onAnswer,
   testId,
 }: {
   choice: ChatChoice;
   busy: boolean;
+  locked?: boolean;
   error: boolean;
   onAnswer: (id: string, answer: ChoiceAnswer) => void;
   testId: string;
@@ -36,7 +38,7 @@ export function ChatChoiceCard({
   const selected = choice.options.find((option) => option.value === value);
   const readable = (text: string) =>
     hideTechnicalIdentifiers(text, t("tool.referenceHiddenInline"));
-  const disabled = busy || expired;
+  const disabled = busy || expired || locked;
   const ready = choice.multiple ? canSendMany(choice, picked.length) : Boolean(selected);
   const answer: ChoiceAnswer = choice.multiple
     ? {

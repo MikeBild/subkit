@@ -235,3 +235,23 @@ export function isReferenceCandidate(
 ): candidate is MentionCandidate & { type: ConversationReferenceType } {
   return candidate.type !== "category" && candidate.type !== "file";
 }
+
+export function mentionCandidateKey(candidate: Pick<MentionCandidate, "type" | "id">): string {
+  return `${candidate.type}:${candidate.id}`;
+}
+
+export type MentionEnter =
+  | { kind: "pick"; candidate: MentionCandidate }
+  | { kind: "wait" }
+  | { kind: "pass" };
+
+export function mentionEnter(p: {
+  loading: boolean;
+  candidates: readonly MentionCandidate[];
+  highlighted: string | null;
+}): MentionEnter {
+  if (p.loading) return { kind: "wait" };
+  const candidate =
+    p.candidates.find((item) => mentionCandidateKey(item) === p.highlighted) ?? p.candidates[0];
+  return candidate ? { kind: "pick", candidate } : { kind: "pass" };
+}

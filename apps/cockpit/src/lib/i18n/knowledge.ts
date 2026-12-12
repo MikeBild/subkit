@@ -80,7 +80,7 @@ export const knowledgeDe: Record<keyof typeof knowledgeEn, string> = {
   "files.usage.conversationLine": "Unterhaltung",
   "files.usage.knowledgeLine": "Wissensquelle",
   "files.usage.skillLine": "Skill",
-  "files.usage.connectorLine": "Connector",
+  "files.usage.connectorLine": "Konnektor",
   "files.usage.runLine": "Workflow-Run",
   "files.usage.discoveryLine": "API-Erkundung",
   "files.usage.missingRecord": "Nicht mehr vorhanden",

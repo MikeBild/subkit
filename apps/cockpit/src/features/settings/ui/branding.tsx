@@ -19,7 +19,7 @@ import {
 } from "@/features/settings/model/branding";
 import { useI18n } from "@/lib/i18n-context";
 import { useDirtyGuard } from "@/lib/use-dirty-guard";
-import { BrandingForm } from "./branding-form";
+import { BrandingForm, BrandingFormSkeleton } from "./branding-form";
 
 export interface BrandingDraftHandle {
   save(): Promise<void>;
@@ -92,7 +92,15 @@ export function BrandingSettings({
     );
   }, [dirty, mutateAsync, onDraft]);
   useEffect(() => () => onDraft(null), [onDraft]);
-  if (query.isPending) return <DataState state="loading" testId="branding-loading" />;
+  if (query.isPending)
+    return (
+      <DataState
+        state="loading"
+        line={t("platform.inProgress")}
+        testId="branding-loading"
+        skeleton={<BrandingFormSkeleton />}
+      />
+    );
   if (!query.data)
     return (
       <Alert variant="destructive">

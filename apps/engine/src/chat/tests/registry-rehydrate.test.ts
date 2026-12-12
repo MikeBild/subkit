@@ -9,10 +9,10 @@ import { encryptSecret } from "../../crypto/index.ts";
 import type { Db } from "../../db/client.ts";
 import { chatWorkspaces } from "../../db/schema/index.ts";
 import { createDeterministicHexFactory } from "../../test-helpers/determinism/ids.ts";
+import { TelegramGateway } from "../adapters/chat-sdk/telegram.ts";
 import { chatWorkspaceAad } from "../api.ts";
 import { _resetChatRehydrateStateForTests, ensureChatRegistryHydrated } from "../hydrate.ts";
 import { ChatAdapterRegistry } from "../registry.ts";
-import { TelegramAdapter } from "../telegram/adapter.ts";
 import {
   consumeTelegramPairing,
   createTelegramPairing,
@@ -79,11 +79,11 @@ describe("ensureChatRegistryHydrated", () => {
     const registry = new ChatAdapterRegistry();
     const { db, count } = countingDb(ctx.testDb.db);
 
-    expect(registry.findVerifier("slack")).toBeNull();
+    expect(registry.findInbound("slack", undefined)).toBeNull();
 
     await ensureChatRegistryHydrated(db, registry);
     expect(count()).toBe(1);
-    expect(registry.findVerifier("slack")).not.toBeNull();
+    expect(registry.findInbound("slack", undefined)).not.toBeNull();
 
     await ensureChatRegistryHydrated(db, registry);
     expect(count()).toBe(1);
@@ -104,7 +104,7 @@ describe("ensureChatRegistryHydrated", () => {
       ensureChatRegistryHydrated(db, registry),
     ]);
     expect(count()).toBe(1);
-    expect(registry.findVerifier("slack")).not.toBeNull();
+    expect(registry.findInbound("slack", undefined)).not.toBeNull();
   });
 
   test("a forced refresh sees a workspace created after the cooldown began", async () => {
@@ -176,15 +176,15 @@ describe("ensureChatRegistryHydrated", () => {
       workspace_id: "9112:42",
     };
     const previous = registry.get(key);
-    expect(previous instanceof TelegramAdapter).toBe(true);
-    expect((previous as TelegramAdapter).vaultItemId).toBe(first.vault_item_id);
+    expect(previous instanceof TelegramGateway).toBe(true);
+    expect((previous as TelegramGateway).vault_item_id).toBe(first.vault_item_id);
 
     await disconnectTelegramBot(ctx.testDb.db, { principal, bot_id: "9112" });
     const second = await install("9112:second");
     await pair();
     await ensureChatRegistryHydrated(ctx.testDb.db, registry, { force: true });
     const current = registry.get(key);
-    expect(current instanceof TelegramAdapter).toBe(true);
-    expect((current as TelegramAdapter).vaultItemId).toBe(second.vault_item_id);
+    expect(current instanceof TelegramGateway).toBe(true);
+    expect((current as TelegramGateway).vault_item_id).toBe(second.vault_item_id);
   });
 });

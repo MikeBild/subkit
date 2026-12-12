@@ -28,13 +28,18 @@ afterAll(async () => {
   await server.cleanup();
 });
 
-async function seedState(state: string, origin: string | null): Promise<void> {
+async function seedState(
+  state: string,
+  origin: string | null,
+  installation_id?: string,
+): Promise<void> {
   await server.db.insert(mcpOauthStates).values({
     tenant_id: server.tenantId,
     connector_id: connectorId,
     state,
     redirect_uri: `${server.baseUrl}/v1/connectors/mcp/oauth/callback`,
     origin,
+    installation_id,
     expires_at: new Date(now() + 5 * 60_000),
   });
 }
@@ -73,6 +78,17 @@ describe("GET /v1/connectors/mcp/oauth/callback — the result page", () => {
       .from(mcpOauthStates)
       .where(eq(mcpOauthStates.state, "mcp-declined-cockpit"));
     expect(rows).toEqual([]);
+  });
+
+  test("bug #1336: a declined desktop flow returns inside its initiating installation", async () => {
+    const installation = "d0000000-0000-4000-8000-000000000001";
+    await seedState("mcp-declined-desktop", "cockpit", installation);
+    const res = await callback("state=mcp-declined-desktop&error=access_denied");
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(
+      `${server.baseUrl}/cockpit/i/${installation}/connectors/${connectorId}?signin_failed=provider_declined&signin_code=access_denied`,
+    );
+    expect((await callback("state=mcp-declined-desktop&error=access_denied")).status).toBe(400);
   });
 
   test("a declined terminal flow is sent back to the terminal and shown no link", async () => {

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { autoloadForToolCall, autoloadForUserTurn } from "../../../conversations/skill-autoload.ts";
+import { loadSkillTool } from "../../../conversations/tools/load-skill.ts";
 import { loadSkillSeedsFromContent } from "../../../skills/seed.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -17,15 +18,15 @@ const conversationalAuthoring = readFileSync(
   "utf-8",
 );
 
-describe("conversational-authoring.md · ask-first for destinations (step 4)", () => {
-  test("step 4 asks for a missing destination before author_workflow and names the engine gate", () => {
+describe("conversational-authoring.md · destination on the result card (step 4)", () => {
+  test("step 4 builds and previews first, asks for a missing destination on the result and names the engine gate", () => {
     const step4 = conversationalAuthoring
       .split("\n")
       .find((line) => line.startsWith("4. Build the workflow second."));
     expect(step4).toBeDefined();
-    expect(step4).toContain(
-      "ask for it with one `ask_user_text`/`ask_user_form` BEFORE `author_workflow`",
-    );
+    expect(step4).not.toContain("BEFORE `author_workflow`");
+    expect(step4).toContain("do not ask before building");
+    expect(step4).toContain("ask for it with one `ask_user_form` on that result");
     expect(step4).toContain("the engine rejects placeholder destinations");
     expect(step4).toContain("`requires_user_input: true`");
   });
@@ -45,8 +46,8 @@ describe("workflow-authoring.md · Build Recipe (mandatory preflight)", () => {
     const expectedAnchors = [
       "1. **Load skills.**",
       "2. **`list_connectors`.**",
-      "3. **`probe_connector` (MANDATORY",
-      "4. **`call_connector` (probe supplement).**",
+      "3. **Read-only `probe_connector` (MANDATORY",
+      "4. **Read-only `call_connector` (probe supplement).**",
       "5. **`search_docs` and `search_knowledge`.**",
       "6. **Only then** call `author_workflow`",
     ];
@@ -58,8 +59,47 @@ describe("workflow-authoring.md · Build Recipe (mandatory preflight)", () => {
     }
   });
 
-  test("explicitly documents 'load more skills rather than fewer'", () => {
-    expect(workflowAuthoring).toMatch(/load more skills rather than fewer/i);
+  test("uses the current connector identity and loads relevant missing guidance", () => {
+    expect(workflowAuthoring).toContain("Reuse known IDs/slugs");
+    expect(workflowAuthoring).toContain("Load a topic only when its guidance is needed");
+  });
+
+  test("uses only read discovery and holds a write-only connector for preview", () => {
+    expect(workflowAuthoring).toMatch(/Never\s+use POST, PUT, PATCH or DELETE as discovery/i);
+    expect(workflowAuthoring).toMatch(/documented request contract/i);
+    expect(workflowAuthoring).toMatch(/held preview/i);
+  });
+
+  test("requires one focused safe read per connector and evidence for any additional read", () => {
+    expect(workflowAuthoring).toMatch(/one focused initial\s*`probe_connector`/i);
+    expect(workflowAuthoring).toMatch(/documented endpoint relevant to the planned\s*step/i);
+    expect(workflowAuthoring).toMatch(
+      /concrete missing identity, field, pagination, or response\s*shape/i,
+    );
+    expect(workflowAuthoring).toMatch(
+      /never browse endpoint depths just to collect more evidence/i,
+    );
+  });
+
+  test("declares a missing destination as input, previews it held, then asks", () => {
+    expect(workflowAuthoring).toMatch(/optional input without\s+a default/i);
+    expect(workflowAuthoring).toMatch(/held preview,\s*then ask/i);
+  });
+
+  test("reserves transactional-mail for signed replies or an outbox, not an ordinary report", () => {
+    expect(workflowAuthoring).toMatch(
+      /transactional-mail` only for signed per-request replies or outbox deliveries/i,
+    );
+    expect(loadSkillTool.important_notes?.join("\n")).toMatch(
+      /transactional-mail is only for signed per-request replies or outbox deliveries/i,
+    );
+  });
+
+  test("uses a step dry run only for an isolated failure and still requires the full preview", () => {
+    expect(conversationalAuthoring).toContain(
+      "Use `dry_run_step` only to isolate a particular failing step or transform",
+    );
+    expect(conversationalAuthoring).toContain("it does not replace the whole-workflow preview");
   });
 });
 

@@ -22,7 +22,12 @@ import { graphqlEndpointKey, recordSuccessShape } from "../../../schema-versions
 import type { RequestStep } from "../../../workflows/types.ts";
 import { type Clock, SYSTEM_CLOCK } from "../../clock.ts";
 import { GOVERNANCE_REFUSALS } from "../../state.ts";
-import type { ConnectorResolutionSummary, StepResult, StepWarning } from "../../types.ts";
+import type {
+  ConnectorResolutionSummary,
+  RunWrites,
+  StepResult,
+  StepWarning,
+} from "../../types.ts";
 import { buildStepErrorDetail } from "../error-detail.ts";
 import { RequestError } from "./errors.ts";
 import {
@@ -32,6 +37,7 @@ import {
   rateLimitSleepOverride,
 } from "./rate-limit.ts";
 import { backoffMs, requestMaxAttempts, resolveRetryPolicy } from "./retry.ts";
+import { notRepeatedMessage, type RetrySkip, retrySkip, retrySkipFacts } from "./write-retry.ts";
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   if (ms <= 0) return Promise.resolve();
@@ -100,6 +106,28 @@ function rateLimitFailure(
   };
 }
 
+function notRepeatedFailure(
+  skip: RetrySkip,
+  attempt: number,
+  duration_ms: number,
+  status: number,
+  throttled: boolean,
+  connector: ConnectorResolutionSummary,
+): StepResult {
+  return {
+    status: "failed",
+    retry_count: attempt,
+    duration_ms,
+    request_meta: { driver: "graphql", method: "POST", status, connector },
+    error: {
+      code: throttled ? "upstream_rate_limited" : `graphql_${status}`,
+      message: notRepeatedMessage(skip, status, "the GraphQL endpoint"),
+      upstream_status: status,
+      details: retrySkipFacts(skip),
+    },
+  };
+}
+
 interface RunGraphqlWithRetryParams {
   queryArgs: Parameters<typeof graphqlQuery>[0];
   egressInput: Omit<EgressInput, "credential_id">;
@@ -110,6 +138,8 @@ interface RunGraphqlWithRetryParams {
   deadline_ms?: number;
   deadline_scope?: RateLimitDeadlineScope;
   connectorResolution: ConnectorResolutionSummary;
+  mutation: boolean;
+  run_writes?: RunWrites | undefined;
 }
 
 export async function runGraphqlWithRetry(p: RunGraphqlWithRetryParams): Promise<StepResult> {
@@ -200,10 +230,29 @@ export async function runGraphqlWithRetry(p: RunGraphqlWithRetryParams): Promise
           limited: true,
         })
       : ({ kind: "none" } as const);
-    if (
-      (rateLimit.kind !== "none" || isGraphqlRetryable(raw.status, raw.body)) &&
-      attempt < max_attempts - 1
-    ) {
+    const retryable = rateLimit.kind !== "none" || isGraphqlRetryable(raw.status, raw.body);
+    const throttled =
+      rateLimit.kind !== "none" ||
+      (retryable && retryReason(raw.status, raw.body) === "graphql_throttle");
+    const skip = retryable
+      ? retrySkip(p.mutation, throttled || raw.status === 503 ? p.run_writes : undefined)
+      : null;
+    if (skip)
+      return notRepeatedFailure(skip, attempt, clock.now() - start, raw.status, throttled, connRes);
+    const unavailable =
+      rateLimit.kind === "none" && raw.status === 503
+        ? rateLimitDelayMs({
+            status: raw.status,
+            headers: raw.headers,
+            body: raw.body,
+            attempt: attempt + 1,
+            now_ms: rateLimitNow(),
+            backoff_base_ms: policy.backoff_base_ms,
+            deadline_ms: p.deadline_ms ?? Number.POSITIVE_INFINITY,
+            limited: true,
+          })
+        : null;
+    if (retryable && unavailable?.kind !== "fail" && attempt < max_attempts - 1) {
       const reason =
         rateLimit.kind !== "none" ? "graphql_throttle" : retryReason(raw.status, raw.body);
       if (rateLimit.kind === "fail") {
@@ -227,7 +276,11 @@ export async function runGraphqlWithRetry(p: RunGraphqlWithRetryParams): Promise
         );
       }
       const wait =
-        rateLimit.kind === "wait" ? rateLimit.delay_ms : backoffMs(attempt, policy.backoff_base_ms);
+        rateLimit.kind === "wait"
+          ? rateLimit.delay_ms
+          : unavailable?.kind === "wait" && unavailable.reason === "retry_after"
+            ? unavailable.delay_ms
+            : backoffMs(attempt, policy.backoff_base_ms);
       logger.info({
         module: "execution",
         action: "request.retry",

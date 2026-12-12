@@ -168,7 +168,7 @@ try{
   await north.click();
   await shot('business-question');
   const [response]=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&
-    /\/elicitations\/[^/]+\/respond$/.test(new URL(r.url()).pathname)),
+    /\/cards\/[^/]+\/act$/.test(new URL(r.url()).pathname)),
     page.getByRole('button',{name:'Send selection',exact:true}).click()]);
   report.answer={http:response.status(),choice:response.request().postDataJSON()?.output?.value};
   assert.deepEqual(report.answer,{http:200,choice:'north'});

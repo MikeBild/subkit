@@ -22,7 +22,7 @@ jq -n --arg node "$(realpath "$(command -v node)")" --arg fixture "$PWD/qa/lib/f
 QA_LAUNCHER_COMPOSE+=(-f "$QA_RUNTIME/fixture.json")
 QA_DATABASE_MODE=compose
 QA_OBJECT_STORAGE_MODE=compose
-"${QA_LAUNCHER_COMPOSE[@]}" up -d --wait --wait-timeout 180 engine
+env SUBKIT_ALLOW_MOCK=1 "${QA_LAUNCHER_COMPOSE[@]}" up -d --wait --wait-timeout 180 engine
 QA_BASE="http://$("${QA_LAUNCHER_COMPOSE[@]}" port engine 3000)"
 export QA_BASE
 export QA_STDIO_NONCE="qa-stdio-$(openssl rand -hex 8)"

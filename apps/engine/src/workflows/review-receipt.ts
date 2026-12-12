@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { ENVIRONMENT_BLOCK_CODES } from "@shared/approval-choice.ts";
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 
@@ -26,8 +27,22 @@ export const PrepareWorkflowReviewSchema = z
     schedule: WorkflowReviewScheduleSchema.nullable().default(null),
   })
   .strict();
+export const REVIEW_APPROVAL_SOURCES = ["click", "typed"] as const;
+export const REVIEW_CONFIRMATION_SOURCES = ["click", "typed", "rule"] as const;
+export type ReviewConfirmationSource = (typeof REVIEW_CONFIRMATION_SOURCES)[number];
 export const FinalizeWorkflowReviewSchema = z
-  .object({ expected_snapshot_digest: digest, save_only: z.boolean().optional() })
+  .object({
+    expected_snapshot_digest: digest,
+    save_only: z.boolean().optional(),
+    start_run: z
+      .boolean()
+      .optional()
+      .describe("Start one run with the dry-run input right after the approval."),
+    approval_source: z
+      .enum(REVIEW_APPROVAL_SOURCES)
+      .optional()
+      .describe("How the person confirmed: a click on the card or a typed short reply."),
+  })
   .strict();
 
 const actions = z.object({
@@ -67,6 +82,35 @@ export const WorkflowReviewReceiptSchema = z
     ),
     actions,
     suggested_actions: actions,
+    run_input_available: z
+      .boolean()
+      .describe("True when the dry run left an input the first real run can reuse."),
+    environment_blocks: z
+      .array(
+        z.object({
+          environment: z.enum(["dev", "prod"]),
+          code: z.enum(ENVIRONMENT_BLOCK_CODES),
+          step_id: z.string(),
+          connector_name: z.string().nullable(),
+        }),
+      )
+      .describe("Why an environment cannot run this workflow yet, per connector step."),
+    public_connectors_to_promote: z
+      .array(
+        z.object({
+          connector_id: z.string().uuid(),
+          slug: z.string(),
+          display_name: z.string(),
+        }),
+      )
+      .default([])
+      .describe("Public connectors that move from test to production when this run is confirmed."),
+    approval: z.object({
+      required: z.boolean(),
+      reason: z.enum(["rule", "confirmed", "read_only", "none"]),
+      rule_ids: z.array(z.string()).optional(),
+      revision: z.number().int().optional(),
+    }),
     result: z
       .object({
         workflow_id: z.string().uuid(),
@@ -76,6 +120,22 @@ export const WorkflowReviewReceiptSchema = z
         activated: z.boolean(),
         granted: z.boolean(),
         pair_request_id: z.string().uuid().nullable(),
+        approval_source: z
+          .enum(REVIEW_CONFIRMATION_SOURCES)
+          .nullable()
+          .describe("How the final run was confirmed: a click, a typed short reply or a rule."),
+        approval_rule: z
+          .object({ ids: z.array(z.string()), revision: z.number().int(), name: z.string() })
+          .nullable()
+          .optional()
+          .describe("The workspace rule that confirmed the final run instead of the person."),
+        run: z
+          .object({
+            state: z.enum(["not_requested", "blocked", "queued", "running", "succeeded", "failed"]),
+            execution_id: z.string().uuid().nullable(),
+            reason: z.string().nullable(),
+          })
+          .nullable(),
       })
       .nullable(),
   })

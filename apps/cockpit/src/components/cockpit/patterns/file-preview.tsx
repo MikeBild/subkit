@@ -36,7 +36,7 @@ function loweredHeading(level: 1 | 2 | 3 | 4 | 5 | 6) {
   };
 }
 
-export const PREVIEW_COMPONENTS = {
+const PREVIEW_COMPONENTS = {
   h1: loweredHeading(1),
   h2: loweredHeading(2),
   h3: loweredHeading(3),

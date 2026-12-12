@@ -12,6 +12,7 @@ import {
   isInsideMentionToken,
   isMentionableLabel,
   isReferenceCandidate,
+  mentionEnter,
   mentionTokenText,
   rankCandidates,
   reconcileReferences,
@@ -258,5 +259,48 @@ describe("categories", () => {
     expect(
       translate("de", "chat.starter.categoryPrompt", { token: categoryMentionToken("notion") }),
     ).toBe("Zeig mir die Workflows in @kategorie/notion");
+  });
+});
+
+describe("Enter while the mention search is still running", () => {
+  const notizen = {
+    type: "connector" as const,
+    id: "00b1a894-1e5c-4a57-a7f4-e10ddb0a4571",
+    label: "notizen",
+    title: "Notizen",
+  };
+  const notizJa = {
+    type: "workflow" as const,
+    id: "5e04b851-a3ee-4cb9-916a-e0c120a2e7e1",
+    label: "notiz-ja",
+    title: "Notiz notiz-ja",
+  };
+
+  test("waits instead of sending the half-typed mention", () => {
+    expect(mentionEnter({ loading: true, candidates: [], highlighted: null })).toEqual({
+      kind: "wait",
+    });
+    expect(
+      mentionEnter({ loading: true, candidates: [notizJa], highlighted: `workflow:${notizJa.id}` }),
+    ).toEqual({ kind: "wait" });
+  });
+
+  test("picks the highlighted match once the search settled, else the top one", () => {
+    expect(
+      mentionEnter({
+        loading: false,
+        candidates: [notizen, notizJa],
+        highlighted: `workflow:${notizJa.id}`,
+      }),
+    ).toEqual({ kind: "pick", candidate: notizJa });
+    expect(
+      mentionEnter({ loading: false, candidates: [notizen, notizJa], highlighted: null }),
+    ).toEqual({ kind: "pick", candidate: notizen });
+  });
+
+  test("without any match the text goes out as typed", () => {
+    expect(mentionEnter({ loading: false, candidates: [], highlighted: null })).toEqual({
+      kind: "pass",
+    });
   });
 });

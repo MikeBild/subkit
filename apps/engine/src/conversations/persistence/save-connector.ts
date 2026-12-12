@@ -1,6 +1,5 @@
 import { eq } from "drizzle-orm";
 import {
-  recordConnectorCreated,
   recordConnectorDiscovered,
   recordConnectorSavedOverride,
   recordConnectorUpdated,
@@ -465,6 +464,14 @@ export async function saveConnectorAtomic(p: SaveConnectorAtomicParams): Promise
       actor_id: ctx.actor_id,
       actor: connectorActorFromToolContext(ctx),
       input: toCreateConnectorInput(persistable),
+      audit: {
+        reason:
+          p.reason ?? (p.emitAutoPersistAudit ? "auto_persist_on_confirmation" : "manual_re_issue"),
+        metadata: {
+          source: p.emitAutoPersistAudit ? "harness_auto_persist" : "tool_call",
+          ...(p.commitIntentKind ? { commit_intent_kind: p.commitIntentKind } : {}),
+        },
+      },
     },
     ctx.db,
   );
@@ -518,22 +525,6 @@ export async function saveConnectorAtomic(p: SaveConnectorAtomicParams): Promise
   }
   clearDraftCredential(ctx.conversation_id);
   const sign_in = signsInLater ? await awaitInteractiveSignIn(ctx, saved) : null;
-
-  if (p.emitAutoPersistAudit) {
-    await recordConnectorCreated({
-      tenant_id: ctx.tenant_id,
-      ...auditActorFromToolContext(ctx),
-      executor: ctx.db,
-      connector_id: saved.id,
-      slug: saved.slug,
-      driver: saved.driver,
-      environment: saved.environment,
-      reason: p.reason ?? "auto_persist_on_confirmation",
-      source: "harness_auto_persist",
-      credential_persisted,
-      ...(p.commitIntentKind ? { commit_intent_kind: p.commitIntentKind } : {}),
-    });
-  }
 
   const skipGraphqlDiscovery =
     p.skipBackgroundDiscovery === true ||

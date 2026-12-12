@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CASES, EXPECTATION, FLIPPED, OFFSET_DAYS, caseView, decide } from './decide.mjs';
+import { CASES, EXPECTATION, FLIPPED, OFFSET_DAYS, caseView, decide, rows } from './decide.mjs';
 
 const SOON = Date.UTC(2026, 11, 8);
 const PAST = Date.UTC(2026, 10, 27);
@@ -17,10 +17,10 @@ function promised() {
     attention: { id: 'connector:' + id, class: cls, severity, reason: 'needs_update', deadline: sunset_ms === null ? null : iso(sunset_ms) },
     readback: { status: 200, health_error_code: 'endpoint_deprecated' }, log: { connector_id: id, sunset }, cockpit });
   return { cases: {
-    soon: one('c-soon', SOON, 'decide', 'urgent', { en: row('Retirement announced', 'QA-12 soon', 'Endpoint retires on Dec 8, 2026'), de: row('Abschaltung angekündigt', 'QA-12 soon', 'Endpunkt wird am 08.12.2026 abgeschaltet') }, 'Tue, 08 Dec 2026 00:00:00 GMT'),
-    past: one('c-past', PAST, 'failing', 'urgent', { en: row('QA-12 past', 'Endpoint gone'), de: row('QA-12 past', 'Endpunkt gibt es nicht mehr') }, 'Fri, 27 Nov 2026 00:00:00 GMT'),
-    undated: one('c-undated', null, 'decide', 'notice', { en: row('Retirement announced', 'QA-12 undated', 'The vendor announced the endpoint’s retirement'),
-      de: row('Abschaltung angekündigt', 'QA-12 undated', 'Der Anbieter hat die Abschaltung des Endpunkts angekündigt') }, null),
+    soon: one('c-soon', SOON, 'decide', 'urgent', { en: row('Retirement announced', 'QA-12 soon', 'Retires on Dec 8, 2026 – update now.'), de: row('Abschaltung angekündigt', 'QA-12 soon', 'Läuft am 08.12.2026 aus – jetzt aktualisieren.') }, 'Tue, 08 Dec 2026 00:00:00 GMT'),
+    past: one('c-past', PAST, 'failing', 'urgent', { en: row('QA-12 past', 'Endpoint gone', 'Unavailable since Nov 27, 2026.'), de: row('QA-12 past', 'Endpunkt gibt es nicht mehr', 'Seit 27.11.2026 nicht mehr verfügbar.') }, 'Fri, 27 Nov 2026 00:00:00 GMT'),
+    undated: one('c-undated', null, 'decide', 'notice', { en: row('Retirement announced', 'QA-12 undated', 'Retiring soon.'),
+      de: row('Abschaltung angekündigt', 'QA-12 undated', 'Wird bald eingestellt.') }, null),
   } };
 }
 
@@ -33,9 +33,10 @@ test('the promised observation passes and fails with the main expectation flippe
   assert.match(flipped.deviation.row, /^AC-2 B-1 soon/);
 });
 
-test('the recorded run on v13.4.0 passes and fails with the main expectation flipped', () => {
+test('the historical overview recording does not satisfy the owner-approved Inbox contract', () => {
   const recorded = () => JSON.parse(readFileSync(new URL('./fixtures/observed-v13.4.0.json', import.meta.url))).observed;
-  assert.equal(decide(recorded(), EXPECTATION).status, 'passed');
+  assert.equal(decide(recorded(), EXPECTATION).status, 'failed');
+  assert.match(decide(recorded(), EXPECTATION).deviation.row, /^AC-2 B-4 soon/);
   assert.match(decide(recorded(), FLIPPED).deviation.row, /^AC-2 B-1 soon/);
 });
 
@@ -48,7 +49,7 @@ test('the cases sit inside the warning window, in the past and without a Sunset'
 
 test('caseView never passes a missing row', () => {
   assert.deepEqual(caseView('soon', null, 'en', iso(SOON)), { listed: false, wording: false, retiring_badge: false, gone_wording: false });
-  assert.deepEqual(caseView('past', null, 'de', iso(PAST)), { listed: false, gone_badge: false, retiring_badge: false });
+  assert.deepEqual(caseView('past', null, 'de', iso(PAST)), { listed: false, wording: false, gone_badge: false, retiring_badge: false });
   assert.deepEqual(caseView('undated', row('x'), 'en', null), { listed: true, wording: false, retiring_badge: false, gone_wording: false });
 });
 
@@ -75,7 +76,6 @@ const deviations = [
   ['past row not listed', o => { o.cases.past.cockpit.de = null; }, /^AC-2 B-4 past: the Cockpit row \(de\)/],
   ['a case not recorded', o => { delete o.cases.past; }, /^AC-2 past case recorded/],
 ];
-const recordedRun = () => JSON.parse(readFileSync(new URL('./fixtures/observed-v13.4.0.json', import.meta.url))).observed;
 for (const [name, mutate, expected] of deviations) {
   test(`a single deviation fails at its own row: ${name}`, () => {
     const observed = promised();
@@ -88,13 +88,28 @@ for (const [name, mutate, expected] of deviations) {
 // The badge replays of acceptance S-3, applied to the recorded v13.4.0 run itself.
 for (const [name, lang, from, to] of [['soon', 'en', 'Retirement announced', 'Endpoint gone'], ['soon', 'de', 'Abschaltung angekündigt', 'Endpunkt gibt es nicht mehr'],
   ['undated', 'en', 'Retirement announced', 'Endpoint gone'], ['undated', 'de', 'Abschaltung angekündigt', 'Endpunkt gibt es nicht mehr']]) {
-  test(`the recorded run with a gone badge on the ${name} row (${lang}) fails at B-4`, () => {
-    const observed = recordedRun();
+  test(`the historical observation with a gone badge on the ${name} row (${lang}) has contradictory B-4 badges`, () => {
+    const observed = JSON.parse(readFileSync(new URL('./fixtures/observed-v13.4.0.json', import.meta.url))).observed;
     const text = observed.cases[name].cockpit[lang].text;
     assert.ok(text.split('\n').includes(from));
     observed.cases[name].cockpit[lang].text = text.replace(from, to);
-    const verdict = decide(observed);
-    assert.equal(verdict.status, 'failed');
-    assert.match(verdict.deviation.row, new RegExp(`^AC-2 B-4 ${name}: the Cockpit row \\(${lang}\\)`));
+    const seen = observed.cases[name];
+    const view = caseView(name, seen.cockpit[lang], lang, seen.attention.deadline);
+    assert.equal(view.retiring_badge, false);
+    assert.equal(view.gone_wording, true);
+  });
+}
+
+// Validate the real recording beyond the first UI mismatch. Only the owner-replaced
+// sentence boolean is excluded; API, admin readback, logs, presence and badges remain exact.
+const historical = JSON.parse(readFileSync(new URL('./fixtures/observed-v13.4.0.json', import.meta.url))).observed;
+for (const [id, expected, actual] of rows(historical, EXPECTATION)) {
+  test(`historical evidence: ${id}`, () => {
+    const unchanged = value => {
+      if (!/^AC-2 B-4 /.test(id)) return value;
+      const { wording: replacedSentence, ...evidence } = value;
+      return evidence;
+    };
+    assert.deepEqual(unchanged(actual), unchanged(expected), id);
   });
 }

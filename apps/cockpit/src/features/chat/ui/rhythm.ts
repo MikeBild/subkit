@@ -1,4 +1,4 @@
-export const CHAT_INDENT = "ps-10";
+export const CHAT_INDENT = "ps-10 sm:pe-10";
 
 export const CHAT_TURN_GAP = "gap-4";
 

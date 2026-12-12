@@ -2,6 +2,7 @@ import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { Db } from "../../db/client.ts";
 import type { AnswerActor } from "../answer-actor.ts";
 import { recordDeniedIntentIfDeclined } from "../declined-intent.ts";
+import type { TurnEvent } from "../types.ts";
 import {
   type AutoPersistDispatch,
   maybeAutoPersistFromElicitation,
@@ -22,6 +23,7 @@ export interface ApplyElicitationOutcomeInput {
   };
   output: unknown;
   surface?: "sk_headless" | "sk_interactive" | "mcp" | "web" | "chat";
+  emitEvent?: (event: TurnEvent) => void;
   db: Db;
 }
 
@@ -49,6 +51,7 @@ export async function applyElicitationOutcome(
     answer_actor: p.answer_actor,
     ...(p.principal !== undefined ? { principal: p.principal } : {}),
     ...(p.surface ? { surface: p.surface } : {}),
+    ...(p.emitEvent ? { emitEvent: p.emitEvent } : {}),
     elicitation_output: p.output,
     elicitation: {
       id: p.elicitation.id,

@@ -480,7 +480,7 @@ function authorizationApprovalInput(
   connectorSlug: string,
 ): Record<string, unknown> {
   const parsed = OAuthApprovalInputSchema.parse({
-    kind: "external_write",
+    kind: "authorization",
     question: "Have you completed the authorization in your browser?",
     summary: message,
     [OAUTH_AUTHORIZATION_URL_FIELD]: authorizationUrl,

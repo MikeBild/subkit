@@ -9,6 +9,7 @@ export interface DiscoveredEndpointParam {
   in: "path" | "query" | "header" | "cookie" | "body";
   required: boolean;
   type: string | null;
+  enum?: string[];
 }
 
 export interface DiscoveredEndpointPaginationHint {
@@ -58,7 +59,8 @@ export type DiscoveryStrategyName =
   | "swagger-ui-scrape"
   | "llms-txt"
   | "html-scrape"
-  | "playwright-crawl";
+  | "playwright-crawl"
+  | "template-documented";
 
 export interface DiscoveryResult {
   source_url: string;

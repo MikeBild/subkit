@@ -15,10 +15,33 @@ export const BLOCK_SENTENCE_KEYS: Record<EnvironmentBlockCode, TranslationKey> =
   connector_switched_off: "authority.decision.block.connector_switched_off",
 };
 
+interface RemedyReason {
+  code: EnvironmentBlockCode;
+  environment: ReviewEnvironment;
+  step_id: string;
+  connector_id: string | null;
+}
+
 export function approvalRemedyLink(
   remedy: ApprovalRemedy | null,
+  reasons: readonly RemedyReason[] = [],
 ): Pick<Remedy, "labelKey" | "href"> | null {
   if (!remedy?.connector_id) return null;
+  const missing = reasons.some(
+    (reason) =>
+      reason.code === "connector_missing" &&
+      reason.environment === remedy.environment &&
+      reason.step_id === remedy.step_id &&
+      reason.connector_id === remedy.connector_id,
+  );
+  if (remedy.kind === "open_connector" && missing)
+    return {
+      labelKey:
+        remedy.environment === "prod"
+          ? "authority.decision.remedy.setUpProd"
+          : "authority.decision.remedy.setUpDev",
+      href: connectorHref(remedy.connector_id),
+    };
   if (remedy.kind === "sign_in_again") {
     const link = remedyFor({
       authState: { connectorId: remedy.connector_id, state: "expired", section: "credentials" },

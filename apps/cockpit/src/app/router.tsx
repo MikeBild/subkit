@@ -2,6 +2,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  Navigate,
   Outlet,
   useRouterState,
 } from "@tanstack/react-router";
@@ -11,7 +12,6 @@ import {
   FilePage,
   FilesPage,
   InboxEntryPage,
-  InboxPage,
   SkillCandidatesPage,
   SkillPage,
   SkillsPage,
@@ -19,20 +19,24 @@ import {
   SourcesPage,
 } from "@/features/knowledge";
 import { NotesPage } from "@/features/notes";
-import { TelegramChannel } from "@/features/settings";
+import { SettingsShell, TelegramChannel } from "@/features/settings";
 import { UsagePage } from "@/features/usage";
+import { AgentRoute } from "@/pages/agent-detail";
+import { AgentsPage } from "@/pages/agents";
 import { ApiAccessPage } from "@/pages/api-access";
 import { AuditPage } from "@/pages/audit";
-import { CatalogPage } from "@/pages/catalog";
 import { CatalogDetailPage, type DetailResource } from "@/pages/catalog-detail";
 import { ChatPage } from "@/pages/chat";
 import { DocsArticlePage, DocsIndexPage } from "@/pages/docs";
-import { OverviewPage } from "@/pages/overview";
+import { FinalRunLinkPage } from "@/pages/final-run-link";
+import { InboxPage } from "@/pages/inbox";
 import { RunPage } from "@/pages/run-page";
 import { SettingsPage } from "@/pages/settings";
-import { TaskPage, TasksPage } from "@/pages/tasks";
+import { VaultPage } from "@/pages/vault";
+import { WorkflowsPage } from "@/pages/workflows";
 import { cockpitBasePath } from "./installation-context";
-import { absolute } from "./links";
+import { absolute, attentionHref, reviewFromUrl } from "./links";
+import { homePath } from "./navigation";
 import {
   CHAT_ROUTES,
   movedTarget,
@@ -59,13 +63,30 @@ const chatRoutes = [
   createRoute({ getParentRoute: () => rootRoute, path: CONVERSATION_PATH, component: ChatPage }),
 ];
 
+function HomeRedirect() {
+  const session = useSession();
+  const to = reviewFromUrl(window.location.search)
+    ? attentionHref()
+    : homePath(session.permissions);
+  return <Navigate to={to} search={true} hash={true} replace />;
+}
+
 const PAGE_COMPONENTS: Record<PageRoute, () => React.ReactElement> = {
-  "/": OverviewPage,
+  "/": HomeRedirect,
   "/audit": AuditPage,
-  "/usage": UsagePage,
-  "/api-access": ApiAccessPage,
+  "/usage": () => (
+    <SettingsShell active="usage">
+      <UsagePage />
+    </SettingsShell>
+  ),
+  "/api-access": () => (
+    <SettingsShell active="api">
+      <ApiAccessPage />
+    </SettingsShell>
+  ),
   "/settings": SettingsPage,
   "/settings/telegram": TelegramChannel,
+  "/vault": VaultPage,
 };
 
 const dedicatedRoutes = PAGE_ROUTES.map((path) =>
@@ -83,23 +104,47 @@ const redirectRoutes = REDIRECT_ROUTES.map((path) =>
 );
 
 const knowledgeRoutes = [
-  createRoute({ getParentRoute: () => rootRoute, path: "/intake", component: InboxPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/intake",
+    component: () => <InboxPage permissions={useSession().permissions} />,
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/intake/$resourceId",
     component: InboxEntryPage,
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/knowledge", component: SourcesPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/knowledge",
+    component: () => (
+      <SettingsShell active="library">
+        <SourcesPage />
+      </SettingsShell>
+    ),
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/knowledge/$resourceId",
     component: SourcePage,
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/skills", component: SkillsPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/skills",
+    component: () => (
+      <SettingsShell active="skills">
+        <SkillsPage />
+      </SettingsShell>
+    ),
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/skills/candidates",
-    component: SkillCandidatesPage,
+    component: () => (
+      <SettingsShell active="skills">
+        <SkillCandidatesPage />
+      </SettingsShell>
+    ),
   }),
   createRoute({
     getParentRoute: () => rootRoute,
@@ -112,30 +157,54 @@ const taskRoutes = [
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/tasks",
-    component: () => <TasksPage permissions={useSession().permissions} />,
+    component: () => <AgentsPage permissions={useSession().permissions} />,
   }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/tasks/$resourceId",
-    component: () => <TaskPage permissions={useSession().permissions} />,
+    component: () => <AgentRoute permissions={useSession().permissions} />,
   }),
 ];
 
+function SettingsNotesPage() {
+  return (
+    <SettingsShell active="notes">
+      <NotesPage />
+    </SettingsShell>
+  );
+}
+
 const notesRoutes = [
-  createRoute({ getParentRoute: () => rootRoute, path: "/notes", component: NotesPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/notes",
+    component: SettingsNotesPage,
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/notes/$resourceId",
-    component: NotesPage,
+    component: SettingsNotesPage,
   }),
 ];
 
+function SettingsFilesPage() {
+  return (
+    <SettingsShell active="files">
+      <FilesPage />
+    </SettingsShell>
+  );
+}
+
 const filesRoutes = [
-  createRoute({ getParentRoute: () => rootRoute, path: "/files", component: FilesPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/files",
+    component: SettingsFilesPage,
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/incoming/files",
-    component: FilesPage,
+    component: SettingsFilesPage,
   }),
   createRoute({
     getParentRoute: () => rootRoute,
@@ -148,6 +217,12 @@ const runRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/runs/$runId",
   component: RunPage,
+});
+
+const finalRunRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/final-run",
+  component: FinalRunLinkPage,
 });
 
 const docsRoutes = [
@@ -163,8 +238,13 @@ const catalogRoutes = CATALOG_PAGES.flatMap((resource) => [
     path: `/${resource}`,
     component: () => {
       const session = useSession();
-      if (resource === "connectors") return <ConnectorsPage />;
-      return <CatalogPage permissions={session.permissions} />;
+      if (resource === "connectors")
+        return (
+          <SettingsShell active="connectors">
+            <ConnectorsPage />
+          </SettingsShell>
+        );
+      return <WorkflowsPage permissions={session.permissions} />;
     },
   }),
   createRoute({
@@ -188,6 +268,7 @@ const routeTree = rootRoute.addChildren([
   ...filesRoutes,
   ...docsRoutes,
   runRoute,
+  finalRunRoute,
 ]);
 
 export const router = createRouter({

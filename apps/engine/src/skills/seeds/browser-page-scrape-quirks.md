@@ -1,7 +1,7 @@
 ---
 slug: browser-page-scrape-quirks
 scope: global
-title: Browser Page Scrape Quirks
+title: Browser page scrape quirks
 description: When to use /chrome/function vs /chrome/content, polling for late-rendered sections, structured error returns, and result validation before downstream sends.
 activates_when: [{"kind":"connector_template","slug":"browserless"},{"kind":"intent_keyword","word":"scrape"},{"kind":"intent_keyword","word":"chrome"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [connector:browserless]
 version: 2
 ---
 
-# Browser Page Scrape Quirks
+# Browser page scrape quirks
 
 Headless-Chrome scrape workflows fail non-deterministically when the
 author uses the wrong endpoint or does not wait for all content sections

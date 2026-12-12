@@ -17,12 +17,13 @@ English locale and light color preference are explicit and actual theme
 attributes are recorded.
 
 The reviewed inventory includes CLI file-delete cancellation and API/CLI
-catalog lifecycle checks. This shard covers keyboard Inbox navigation and
-note entry, cancellation of the Cockpit connector deletion dialog, and
-keyboard opening and dismissal of the side panel. The inspected v12.1.6
-navigation guide documents the Inbox and panel shortcuts. It provides no
-command-palette path, so navigation to the existing note starts from the
-documented Inbox destination.
+catalog lifecycle checks. This shard covers keyboard Inbox navigation,
+note entry and cancellation of the Cockpit connector deletion dialog. The
+existing-note case starts at the documented Inbox destination.
+
+The Ctrl+J side-panel case was retired after #1090 removed the panel and its
+trigger. Its focus-return check required that specific trigger. The connector
+deletion case continues to verify keyboard focus after dialog cancellation.
 
 [Reviewed journey inventory](../../coverage/reviewed-end-user-journeys.v1.json) ·
 [Keyboard navigation and side panel](https://github.com/MikeBild/subkit/blob/v12.1.6/apps/engine/src/http/reference/find-your-way-in-the-cockpit.en.md) ·

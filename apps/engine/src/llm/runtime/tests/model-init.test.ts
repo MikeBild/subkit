@@ -42,6 +42,7 @@ const TRACKED = [
   "AZURE_API_KEY",
   "AZURE_MODEL",
   "AZURE_RESOURCE_NAME",
+  "AZURE_BASE_URL",
   "AWS_REGION",
   "AWS_ACCESS_KEY_ID",
   "AWS_SECRET_ACCESS_KEY",
@@ -67,7 +68,7 @@ function clearEnv() {
   for (const k of TRACKED) delete testEnv[k];
 }
 
-const OPENAI_CHAT_TRANSPORT = "openai.chat";
+const COMPATIBLE_CHAT_TRANSPORT = "subkit-compatible.chat";
 const OPENAI_RESPONSES_TRANSPORT = "openai.responses";
 function modelTransport(model: unknown): string {
   return (model as { provider: string }).provider;
@@ -213,7 +214,7 @@ describe("initializeModel", () => {
     expect(typeof r.model).toBe("object");
   });
 
-  it("pins chat completions for an OpenAI-compatible custom base URL", async () => {
+  it("uses the generic Chat Completions client for an OpenAI-compatible custom base URL", async () => {
     testEnv.LLM_PROVIDER = "openai";
     testEnv.OPENAI_API_KEY = "subkit-compat-test";
     testEnv.OPENAI_MODEL = "qwen-3-32b";
@@ -221,7 +222,7 @@ describe("initializeModel", () => {
     const r = await initializeModel();
     expect(r.provider).toBe("openai");
     expect(r.modelId).toBe("qwen-3-32b");
-    expect(modelTransport(r.model)).toBe(OPENAI_CHAT_TRANSPORT);
+    expect(modelTransport(r.model)).toBe(COMPATIBLE_CHAT_TRANSPORT);
   });
 
   it("keeps the Responses API for real OpenAI (no base URL) — no regression", async () => {
@@ -230,6 +231,36 @@ describe("initializeModel", () => {
     testEnv.OPENAI_MODEL = "gpt-4.1";
     const r = await initializeModel();
     expect(modelTransport(r.model)).toBe(OPENAI_RESPONSES_TRANSPORT);
+  });
+
+  it("sends Azure deployments to the Responses API without server-side storage", async () => {
+    const bodies: Array<{ path: string; body: Record<string, unknown> }> = [];
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        bodies.push({
+          path: new URL(request.url).pathname,
+          body: (await request.json()) as Record<string, unknown>,
+        });
+        return Response.json({ error: { message: "captured" } }, { status: 400 });
+      },
+    });
+    try {
+      testEnv.LLM_PROVIDER = "azure";
+      testEnv.AZURE_API_KEY = "azure-test-key";
+      testEnv.AZURE_BASE_URL = new URL("/openai", server.url).href;
+      testEnv.AZURE_MODEL = "gpt-6.2-astra";
+      const r = await initializeModel();
+      expect(modelTransport(r.model)).toBe("azure.responses");
+      await generateText({ model: r.model, prompt: "Hi", maxRetries: 0 }).catch(
+        (error: unknown) => error,
+      );
+    } finally {
+      server.stop(true);
+    }
+    expect(bodies[0]?.path).toEndWith("/responses");
+    expect(bodies[0]?.body.store).toBe(false);
   });
 
   it("honours providerOverride over env-driven gateway selection", async () => {
@@ -304,20 +335,9 @@ describe("initializeModel", () => {
     expect(nativeWebSearchSetting()).toBe(false);
   });
 
-  it("builds web search with tenant credentials without borrowing another tenant's key", async () => {
-    configDir = mkdtempSync(join(tmpdir(), "subkit-web-search-tenant-"));
-    await loadConfig({
-      env: { DATABASE_URL: "postgres://x", NODE_ENV: "test" },
-      configPathOverride: join(configDir, "subkit.config.json"),
-    });
-    await setConfigKey("llm.providers.anthropic.api_key", "tenant-ant-key", {
-      tenantId: "tenant-a",
-      force: true,
-    });
-
-    expect(() => buildAnthropicWebSearchTool(5)).toThrow(ProviderMisconfiguredError);
-    expect(() => buildAnthropicWebSearchTool(5, "tenant-b")).toThrow(ProviderMisconfiguredError);
-    expect(buildAnthropicWebSearchTool(5, "tenant-a")).toMatchObject({
+  it("builds the web search tool without any key, so workspace connections can use it", () => {
+    for (const key of ["ANTHROPIC_API_KEY"]) delete testEnv[key];
+    expect(buildAnthropicWebSearchTool(5)).toMatchObject({
       type: "provider",
       id: "anthropic.web_search_20250305",
       args: { maxUses: 5 },

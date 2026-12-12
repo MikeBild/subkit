@@ -7,6 +7,8 @@ import {
   foldTranscript,
   hiddenHandoffFillers,
   isHandoffFiller,
+  stepHasProblem,
+  stepWasStopped,
   summarizeSteps,
   toolRole,
 } from "./steps";
@@ -142,38 +144,65 @@ describe("summarizeSteps", () => {
     ]).flatMap((group) =>
       group.kind === "tool" ? [group.tool] : group.kind === "background" ? group.tools : [],
     ) as ToolPart[];
-    expect(summarizeSteps(tools)).toEqual({ total: 2, problems: 1, running: 0 });
+    expect(summarizeSteps(tools)).toEqual({ total: 2, problems: 1, stopped: 0, running: 0 });
+  });
+
+  test("a step the person stopped counts as stopped, not as a problem", () => {
+    const tools = groupMessageParts([
+      call("c1", "switch_authoring_focus"),
+      result(
+        "c1",
+        { ok: false, error: "conversation_cancelled", error_code: "tool_execution_failed" },
+        "error",
+      ),
+      call("c2", "probe_connector"),
+      result("c2", { ok: false, error_code: "conversation_cancelled" }, "error"),
+      call("c3", "get_connector"),
+    ]).flatMap((group) =>
+      group.kind === "tool" ? [group.tool] : group.kind === "background" ? group.tools : [],
+    ) as ToolPart[];
+    expect(summarizeSteps(tools)).toEqual({ total: 3, problems: 0, stopped: 2, running: 1 });
+    expect(tools.map(stepWasStopped)).toEqual([true, true, false]);
+    expect(tools.map(stepHasProblem)).toEqual([false, false, false]);
   });
 });
 
 describe("hand-off filler", () => {
   const confirm = HANDOFF_CARD_LINES.de.confirm;
 
-  test("hides the line that restates a card shown in the same turn", () => {
-    const hidden = hiddenHandoffFillers(
-      [
-        { id: "u1", role: "user", text: "Speicher den Entwurf", asksPerson: false },
-        { id: "a1", role: "assistant", text: null, asksPerson: true },
-        { id: "a2", role: "assistant", text: confirm, asksPerson: false },
-      ],
-      false,
-    );
-    expect([...hidden]).toEqual(["a2"]);
-  });
-
-  test("keeps it when no card is shown, and keeps real answers", () => {
-    expect(
-      hiddenHandoffFillers(
-        [
-          { id: "a1", role: "assistant", text: null, asksPerson: true },
-          { id: "u1", role: "user", text: "Weiter", asksPerson: false },
-          { id: "a2", role: "assistant", text: confirm, asksPerson: false },
-        ],
-        false,
-      ).size,
-    ).toBe(0);
+  test("hides every hand-off line, whether its card is open, answered or gone", () => {
+    const hidden = hiddenHandoffFillers([
+      { id: "u1", role: "user", text: "Speicher den Entwurf" },
+      { id: "a1", role: "assistant", text: null },
+      { id: "a2", role: "assistant", text: confirm },
+      { id: "u2", role: "user", text: "Weiter" },
+      { id: "a3", role: "assistant", text: HANDOFF_CARD_LINES.en.confirm },
+      { id: "a4", role: "assistant", text: "Der Connector antwortet." },
+    ]);
+    expect([...hidden]).toEqual(["a2", "a3"]);
     expect(isHandoffFiller("Der Connector antwortet.")).toBe(false);
     expect(isHandoffFiller(`  ${confirm.replace(" ", "\n")} `)).toBe(true);
+  });
+
+  test("a hidden hand-off line or an empty text does not split the steps around it", () => {
+    const folded = messages([
+      { id: "u1", role: "user", parts: [text("Check the workflow")] },
+      { id: "a1", role: "assistant", parts: [call("c1", "get_workflow"), text(confirm)] },
+      { id: "a2", role: "assistant", parts: [call("c2", "get_connector"), text("  ")] },
+      {
+        id: "a3",
+        role: "assistant",
+        parts: [call("c3", "list_executions"), text(HANDOFF_CARD_LINES.en.choice)],
+      },
+      { id: "a4", role: "assistant", parts: [text("Alles in Ordnung.")] },
+    ]);
+    expect(folded[1]).toEqual([]);
+    expect(folded[2]).toEqual([]);
+    expect(folded[3]).toEqual([]);
+    const [steps, answer] = folded[4] ?? [];
+    if (steps?.kind !== "steps") throw new Error("expected one step group before the answer");
+    expect(steps.tools.map((tool) => tool.toolCallId)).toEqual(["c1", "c2", "c3"]);
+    expect(answer?.kind).toBe("group");
   });
 
   test("matches the engine's hand-off lines word for word (drift guard)", () => {

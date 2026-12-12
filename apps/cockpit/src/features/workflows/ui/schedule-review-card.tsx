@@ -4,7 +4,7 @@ import { Button } from "@ui/atoms/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@ui/molecules/card";
 import { ArrowRight } from "lucide-react";
 import type { HeldSchedule } from "@/api/decisions";
-import { StatusBadge } from "@/components/cockpit/patterns";
+import { SectionSubheading, StatusBadge } from "@/components/cockpit/patterns";
 import { ScheduleCostValue } from "@/features/workflows/ui/schedule-cost";
 import { useI18n } from "@/lib/i18n-context";
 
@@ -22,9 +22,9 @@ export function ScheduleReviewCard({ schedule }: { schedule: HeldSchedule }) {
               <Badge variant="outline">{schedule.execution_mode.toUpperCase()}</Badge>
             </div>
             <CardTitle>
-              <h3 className="break-words">
+              <SectionSubheading className="break-words">
                 {schedule.workflow_name ?? schedule.workflow_slug ?? t("schedules.held.title")}
-              </h3>
+              </SectionSubheading>
             </CardTitle>
             <CardDescription>
               {t(

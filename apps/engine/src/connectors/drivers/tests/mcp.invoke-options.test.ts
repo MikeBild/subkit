@@ -49,7 +49,10 @@ async function viewOf(id: string): Promise<ConnectorView> {
 }
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: () => fakeClient,
+  });
   ctx = await createTestDb("mcp-driver-invoke-options");
   await closeDb();
   testEnv.DATABASE_URL = ctx.url;
