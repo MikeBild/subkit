@@ -89,6 +89,7 @@ export interface SetIntakeDefaultCategoryParams {
 }
 
 export interface CreateIntakeItemParams {
+  independent_note?: boolean | undefined;
   tenant_id: string;
   actor: IntakeCollector;
   client_request_id: string;

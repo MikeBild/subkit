@@ -165,7 +165,8 @@ export async function createIntakeItem(
 ): Promise<IntakeItemView> {
   const db = exec;
   const similar_id =
-    p.actor.kind === "anonymous"
+    p.actor.kind === "anonymous" ||
+    (p.independent_note === true && (p.original_snapshot?.source_url ?? p.source_url) === undefined)
       ? null
       : await similarOpenIntakeItem(
           exec,

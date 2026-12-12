@@ -122,6 +122,10 @@ export const ProposalSchema = z
 
 export const CreateItemSchema = z
   .object({
+    independent_note: z
+      .boolean()
+      .optional()
+      .describe("Keep a source-less note separate from similarity matches."),
     client_request_id: z.string().uuid(),
     category: CategorySchema.optional(),
     title: z.string().trim().min(1).max(1_000),

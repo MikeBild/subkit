@@ -67,6 +67,7 @@ export interface IntakeAttachmentFacts {
 }
 
 export interface IntakeNoteSnapshot extends IntakeSnapshotFields {
+  independent_note?: true | undefined;
   origin: "note";
   source_url?: undefined;
   attachment?: IntakeAttachmentFacts | undefined;
