@@ -68,3 +68,8 @@ for(const items of [[{id:'comparison'}],[],[{id:'a'},{id:'b'}]]) test('AC-4: inv
  });
  expect(result.status).toBe('failed');expect(reads).toEqual([]);
 });
+test('AC-1: accepts the MCP client protocol status alongside byte-free metadata',async()=>{
+ const {judge}=await import(moduleUrl.href);
+ expect(judge(0,{...good[0],meta:{...good[0].meta,protocol_error:false}}).status).toBe('passed');
+ expect(judge(0,{...good[0],meta:{...good[0].meta,protocol_error:[...png]}}).status).toBe('failed');
+});

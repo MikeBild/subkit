@@ -102,5 +102,7 @@ function assertMetadata(meta) {
    else assert.equal(typeof value[key],type);
   }
  }
+ // The shared Client adds this transport status to unwrapped MCP replies.
+ if(Object.hasOwn(meta,'protocol_error')) {assert.equal(meta.protocol_error,false);shape.protocol_error='boolean';}
  check(meta,shape);
 }
