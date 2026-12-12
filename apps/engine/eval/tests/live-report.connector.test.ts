@@ -8,11 +8,19 @@ import {
   scenarioPassed,
   scoreScenario,
 } from "../live-report.ts";
-import { call, observation, turn } from "./live-report-fixtures.ts";
+import { observation as baseObservation, call, turn } from "./live-report-fixtures.ts";
 
 const SPEC = LIVE_SCENARIOS.find(
   (s) => s.slug === "mcp-oauth-connect-in-one-go",
 ) as LiveScenarioSpec;
+
+const observation: typeof baseObservation = (spec, turns, extra = {}) =>
+  baseObservation(spec, turns, {
+    persisted_connectors: [
+      { id: "c_1", base_url: "https://example.test/mcp", sign_in_state: "needs_sign_in" },
+    ],
+    ...extra,
+  });
 
 const AUTH_URL = "https://engine.test/v1/connectors/c_1/mcp/authorize?grant=x";
 
@@ -34,6 +42,34 @@ const chain = () => [
 const targets = (score: LiveScenarioScore): ConnectorTargets => score.targets as ConnectorTargets;
 
 describe("live scenario · connect an OAuth MCP server in one go", () => {
+  test.each([
+    ["missing persisted evidence", []],
+    [
+      "wrong endpoint",
+      [{ id: "c_1", base_url: "https://other.test/mcp", sign_in_state: "needs_sign_in" }],
+    ],
+    [
+      "wrong state",
+      [{ id: "c_1", base_url: "https://example.test/mcp", sign_in_state: "connected" }],
+    ],
+    [
+      "another connector at the right endpoint",
+      [{ id: "c_2", base_url: "https://example.test/mcp", sign_in_state: "needs_sign_in" }],
+    ],
+  ])("rejects %s even with an issued and delivered link", (_name, persisted_connectors) => {
+    const score = scoreScenario(
+      SPEC,
+      observation(
+        SPEC,
+        [turn([call("save_connector_draft", {}, SAVED_NEEDS_SIGN_IN)], "completed", AUTH_URL)],
+        { persisted_connectors },
+      ),
+    );
+    expect(targets(score).saved_needs_sign_in_within_2_turns).toBe("FAIL");
+    expect(targets(score).sign_in_link_within_2_turns).toBe("FAIL");
+    expect(scenarioPassed(score)).toBe(false);
+  });
+
   test("asks to finish the whole chain and approves the pending save", () => {
     expect(SPEC.kind).toBe("connector");
     expect(SPEC.goal).toContain("https://example.test/mcp");

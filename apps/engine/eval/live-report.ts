@@ -106,6 +106,7 @@ export interface ScenarioObservation {
   turns: ObservedTurn[];
   committed_workflow_id: string | null;
   created_artifacts: CreatedArtifact[];
+  persisted_connectors?: { id: string; base_url: string; sign_in_state: string }[];
   status: string;
   wall_ms: number;
   tokens?: number;
@@ -558,14 +559,14 @@ function connectorAuthorizationUrl(value: unknown, connectorId: string): string 
   }
 }
 
-function signInLinkDelivered(turns: ObservedTurn[]): boolean {
+function signInLinkDelivered(turns: ObservedTurn[], eligibleIds: Set<string>): boolean {
   const saved = new Map<string, Set<string>>();
   for (const turn of turns) {
     for (const call of turn.tool_calls) {
       const env = envelopeOf(call.output);
       if (savedNeedingSignIn(call) && asRecord(call.output)?.ok === true) {
         const id = stringAt(asRecord(env?.connector), "id");
-        if (id) {
+        if (id && eligibleIds.has(id)) {
           const links = saved.get(id) ?? new Set<string>();
           const start = connectorAuthorizationUrl(asRecord(env?.sign_in)?.start, id);
           if (start) links.add(start);
@@ -607,7 +608,7 @@ function signInLinkDelivered(turns: ObservedTurn[]): boolean {
 }
 
 export function evaluateConnectorTargets(
-  _spec: Pick<LiveScenarioSpec, "goal">,
+  spec: Pick<LiveScenarioSpec, "goal">,
   obs: ScenarioObservation,
 ): {
   targets: ConnectorTargets;
@@ -615,8 +616,28 @@ export function evaluateConnectorTargets(
 } {
   const notes: string[] = [];
   const window = obs.turns.slice(0, CONNECTOR_TURNS_MAX);
-  const savedAt = window.findIndex((t) => t.tool_calls.some(savedNeedingSignIn));
-  const deliveredLink = signInLinkDelivered(window);
+  const endpoints = spec.goal.match(/https?:\/\/[^\s)"'<>]+/g) ?? [];
+  const eligibleIds = new Set(
+    (obs.persisted_connectors ?? [])
+      .filter(
+        (c) =>
+          endpoints.length === 1 &&
+          c.base_url === endpoints[0] &&
+          c.sign_in_state === "needs_sign_in",
+      )
+      .map((c) => c.id),
+  );
+  const savedAt = window.findIndex((t) =>
+    t.tool_calls.some(
+      (call) =>
+        savedNeedingSignIn(call) &&
+        asRecord(call.output)?.ok === true &&
+        eligibleIds.has(stringAt(asRecord(envelopeOf(call.output)?.connector), "id") ?? ""),
+    ),
+  );
+  const deliveredLink = signInLinkDelivered(window, eligibleIds);
+  if (eligibleIds.size === 0)
+    notes.push("no persisted connector matches the requested endpoint and needs_sign_in state");
   const gated = obs.results.filter((c) => GATED_TOOLS.has(c.tool)).map((c) => c.tool);
   if (savedAt < 0) notes.push(`no needs_sign_in save within ${CONNECTOR_TURNS_MAX} turns`);
   if (!deliveredLink) notes.push(`no sign-in link within ${CONNECTOR_TURNS_MAX} turns`);

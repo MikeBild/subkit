@@ -278,7 +278,7 @@ describe("request_connector_reauth — the link opens the connector's own sign-i
       `/v1/connectors/${connector_id}/mcp/authorize?grant=skog_`,
     );
 
-    const spec = { goal: "Connect the OAuth MCP server" };
+    const spec = { goal: "Connect the OAuth MCP server at https://remote.example.test/mcp" };
     for (const [authorization_url, expected] of [
       [pauseInput.authorization_url, "PASS"],
       [String(pauseInput.authorization_url).replace(/grant=[^&]+/, "grant=unissued"), "FAIL"],
@@ -322,6 +322,15 @@ describe("request_connector_reauth — the link opens the connector's own sign-i
       const obs = observation(
         { ...spec, slug: "oauth", kind: "connector", connectors: [], content_checks: [] },
         [projected.turn],
+        {
+          persisted_connectors: [
+            {
+              id: connector_id,
+              base_url: "https://remote.example.test/mcp",
+              sign_in_state: "needs_sign_in",
+            },
+          ],
+        },
       );
       expect(evaluateConnectorTargets(spec, obs).targets.sign_in_link_within_2_turns).toBe(
         expected,

@@ -533,6 +533,43 @@ async function fetchCreatedArtifacts(
   return { artifacts, tool_calls };
 }
 
+async function fetchPersistedConnectors(
+  client: EngineClient,
+  calls: ObservedToolCall[],
+): Promise<NonNullable<ScenarioObservation["persisted_connectors"]>> {
+  const connectors: NonNullable<ScenarioObservation["persisted_connectors"]> = [];
+  const ids = new Set<string>();
+  for (const call of calls) {
+    if (call.tool !== "save_connector_draft") continue;
+    const output = call.output as { ok?: boolean; data?: { connector?: { id?: unknown } } } | null;
+    const id = output?.data?.connector?.id;
+    if (output?.ok === true && typeof id === "string") ids.add(id);
+  }
+  for (const id of ids) {
+    const res = await client.request(`/v1/connectors/${encodeURIComponent(id)}`).catch(() => null);
+    if (!res?.ok) continue;
+    const body = (await res.json().catch(() => null)) as {
+      id?: unknown;
+      base_url?: unknown;
+      needs_reauth?: unknown;
+      auth_failed_reason?: unknown;
+      driver?: unknown;
+      auth_type?: unknown;
+    } | null;
+    if (
+      body?.id === id &&
+      typeof body.base_url === "string" &&
+      body.driver === "mcp" &&
+      body.auth_type === "oauth2" &&
+      body.needs_reauth === true &&
+      body.auth_failed_reason === "sign_in_required"
+    ) {
+      connectors.push({ id, base_url: body.base_url, sign_in_state: "needs_sign_in" });
+    }
+  }
+  return connectors;
+}
+
 export async function runScenario(
   client: EngineClient,
   spec: LiveRunSpec,
@@ -623,10 +660,12 @@ export async function runScenario(
       }
     }
     const results = turns.flatMap((t) => t.tool_calls);
+    const persisted_connectors = await fetchPersistedConnectors(client, results);
     return {
       scenario: spec.slug,
       tool_calls: results.length,
       results,
+      persisted_connectors,
       turns,
       committed_workflow_id: committed,
       created_artifacts,
