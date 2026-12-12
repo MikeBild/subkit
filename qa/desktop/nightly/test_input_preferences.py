@@ -31,9 +31,24 @@ class InputPreferencesTest(unittest.TestCase):
         ctx = self.context(**good)
         ctx.transcripts[1]["pid"] = 101
         self.assertFalse(all(a["passed"] for a in journeys.check_language_persistence(ctx)))
-        ctx = self.context(**good)
-        ctx.store_after_phase = lambda _: {"settings": {"locale": "en"}}
-        self.assertFalse(all(a["passed"] for a in journeys.check_language_persistence(ctx)))
+
+    def test_ac2_profile_snapshots_are_diagnostics_only(self):
+        for snapshot in (None, {}, [], "unexpected", {"settings": None},
+                         {"settings": []}, {"settings": {"locale": "en"}}):
+            with self.subTest(snapshot=snapshot):
+                ctx = self.context(original_language="system", target_language="de",
+                                   reopened_language="de", restored_language="system")
+                ctx.transcripts = [{"pid": 101, "status": "completed"},
+                                   {"pid": 202, "status": "completed"}]
+                ctx.store_after_phase = lambda _: snapshot
+                assertions = journeys.check_language_persistence(ctx)
+                self.assertEqual(run.classify(ctx.transcripts, assertions, None, None)[0], "passed")
+                expected_locale = "en" if snapshot == {"settings": {"locale": "en"}} else None
+                self.assertEqual(assertions[2]["diagnostics"], {"profile_locale": expected_locale})
+                self.assertEqual(assertions[3]["diagnostics"], {"profile_locale": expected_locale})
+                ctx.captures["reopened_language"] = "system"
+                assertions = journeys.check_language_persistence(ctx)
+                self.assertEqual(run.classify(ctx.transcripts, assertions, None, None)[0], "failed")
 
     def test_ac2_restores_nondefault_original_languages(self):
         for original, target in [("de", "en"), ("en", "de")]:
