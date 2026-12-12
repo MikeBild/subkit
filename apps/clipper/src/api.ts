@@ -7,10 +7,23 @@ export class ApiError extends Error {
     readonly code: string | undefined,
     readonly traceId: string | undefined,
     message: string,
+    readonly hint?: string,
   ) {
     super(message);
     this.name = "ApiError";
   }
+}
+
+function fallbackMessage(status: number): string {
+  return `Request failed (${status})`;
+}
+
+function apiFailureMessage(error: ApiError, lead: string): string {
+  const reason = [error.message === fallbackMessage(error.status) ? "" : error.message, error.hint]
+    .filter((part) => part?.trim())
+    .join(" ");
+  const where = `(HTTP ${error.status}${error.traceId ? `, Trace: ${error.traceId}` : ""})`;
+  return [lead, reason, where].filter(Boolean).join(" ");
 }
 
 export class CollectionPermissionError extends Error {
@@ -34,7 +47,7 @@ export function connectionErrorMessage(
   if (error instanceof ApiError) {
     if (error.status === 401) return copy.invalidApiKey;
     if (error.status === 403) return copy.missingIntakeReadPermission;
-    return `${copy.apiResponseFailed} (HTTP ${error.status}${error.traceId ? `, Trace: ${error.traceId}` : ""})`;
+    return apiFailureMessage(error, copy.apiResponseFailed);
   }
   return copy.connectionFailed;
 }
@@ -58,10 +71,32 @@ export function collectionErrorMessage(
     if (error.status === 401) return copy.invalidApiKey;
     if (error.status === 403) return copy.missingIntakeWritePermission;
     if ([400, 422].includes(error.status)) return copy.collectionRejected;
-    if (error.status === 409) return copy.duplicate;
-    return `${copy.apiResponseFailed} (HTTP ${error.status}${error.traceId ? `, Trace: ${error.traceId}` : ""})`;
+    if (error.status === 409 && isDuplicate(error)) return copy.duplicate;
+    return apiFailureMessage(error, copy.apiResponseFailed);
   }
   return connectionErrorMessage(error, copy);
+}
+
+function isDuplicate(error: ApiError): boolean {
+  return error.code === undefined || error.code === "conflict" || error.code === "request_conflict";
+}
+
+function engineAnswered(error: unknown): error is ApiError {
+  return (
+    error instanceof ApiError && error.status < 500 && error.status !== 408 && error.status !== 429
+  );
+}
+
+export function collectionFailure(
+  error: unknown,
+  copy: Parameters<typeof collectionErrorMessage>[1] & { retryPending: string },
+): { message: string; keepAttempt: boolean } {
+  if (engineAnswered(error))
+    return { message: collectionErrorMessage(error, copy), keepAttempt: false };
+  if (error instanceof ApiError)
+    return { message: collectionErrorMessage(error, copy), keepAttempt: true };
+  if (error instanceof CollectionInputError) return { message: error.message, keepAttempt: true };
+  return { message: copy.retryPending, keepAttempt: true };
 }
 
 export class IntakeApi {
@@ -87,12 +122,14 @@ export class IntakeApi {
         message?: string;
         reason?: string;
         code?: string;
+        hint?: string;
       };
       throw new ApiError(
         response.status,
         payload.code || payload.reason,
         (payload as { trace_id?: string }).trace_id,
-        payload.error || payload.message || `Request failed (${response.status})`,
+        payload.error || payload.message || fallbackMessage(response.status),
+        payload.hint,
       );
     }
     return (await response.json()) as T;

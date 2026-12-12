@@ -5,7 +5,7 @@ import { type Config, ConfigSchema } from "../../../config/schema.ts";
 import { _withEgressLookupForTests } from "../../../connectors/egress-guard.ts";
 import { __resetRobotsCacheForTests } from "../../../connectors/robots-cache.test-helpers.ts";
 import { ROBOTS_MAX_BYTES } from "../../../connectors/robots-cache.ts";
-import { withSelfHostedDriverFetchForTests } from "../../../test-helpers/driver-fetch.ts";
+import { withDriverFetchForTests } from "../../../test-helpers/driver-fetch.ts";
 import { analyzeScrapeTargetTool, SITEMAP_MAX_BYTES } from "../analyze-scrape-target.ts";
 import type { ToolContext } from "../index.ts";
 
@@ -28,7 +28,7 @@ function seamTest(name: string, body: () => Promise<void>) {
   test(name, () =>
     _withEgressLookupForTests(
       async () => [{ address: "93.184.216.34", family: 4 }],
-      () => withSelfHostedDriverFetchForTests(dispatchFetch, body),
+      () => withDriverFetchForTests(dispatchFetch, body),
     ),
   );
 }

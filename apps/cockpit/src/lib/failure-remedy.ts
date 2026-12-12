@@ -106,6 +106,19 @@ const BY_CODE: Record<string, FailureRemedyKind | null> = {
   workflow_version_not_active: "chat",
 };
 
+const AI_ACCESS_CODES: ReadonlySet<string> = new Set([
+  "ai_access_missing",
+  "llm_key_required",
+  "llm_key_rejected",
+  "llm_access_not_stored",
+  "llm_provider_quota_exhausted",
+  "llm_spend_limit_reached",
+]);
+
+export function isAiAccessCode(code: string | null): boolean {
+  return code !== null && AI_ACCESS_CODES.has(code);
+}
+
 function byStatus(status: number | null): FailureRemedyKind | null {
   if (status === null) return null;
   if (status === 401) return "sign_in";

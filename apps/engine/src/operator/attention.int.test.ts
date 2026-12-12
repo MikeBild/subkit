@@ -79,7 +79,7 @@ describe("every source, as an admin reads it", () => {
     const primary = (id: string) => items.get(id)?.actions.find((a) => a.primary);
     expect(primary(`workflow:${wf.fail}`)).toMatchObject({
       verb: "review",
-      href: `/cockpit?review=workflow:${wf.fail}`,
+      href: `/cockpit/intake?review=workflow:${wf.fail}`,
     });
     expect(primary(`workflow:${wf.held}`)).toMatchObject({
       verb: "open",

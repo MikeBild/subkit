@@ -76,6 +76,27 @@ describe("planTurnRouting", () => {
     expect(plan.action).toContain("ask_user_form");
   });
 
+  test("a workflow request assumes public defaults and ends with a preview", () => {
+    const plan = planTurnRouting({
+      draft: null,
+      user_message: "schreibe mir einen workflow der mir das wetter von morgen in berlin ausgibt",
+    });
+    expect(plan.intent).toBe("author_workflow");
+    expect(plan.action).toContain("public source that needs no key");
+    expect(plan.action).toContain("dry_run_workflow");
+    expect(plan.action).not.toContain("data source together");
+  });
+
+  test("an agent request builds, tries and stores the agent in one turn", () => {
+    const plan = planTurnRouting({
+      draft: null,
+      user_message: "erstelle mir einen Agenten, der jeden Morgen das Wetter in Berlin meldet",
+    });
+    expect(plan.intent).toBe("author_agent");
+    expect(plan.action).toContain("save_task");
+    expect(plan.action).toContain("dry_run_workflow");
+  });
+
   test("routes schedule inspection to list_schedules", () => {
     const plan = planTurnRouting({
       draft: draft(),

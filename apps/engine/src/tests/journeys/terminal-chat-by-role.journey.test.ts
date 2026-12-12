@@ -4,6 +4,8 @@ import { and, eq } from "drizzle-orm";
 import { runHeadless } from "../../../../subkit/src/headless.ts";
 import { _drainAuditWritesForTests } from "../../audit/audit.ts";
 import { apiKeys, auditLog, portalTokens, users } from "../../db/schema/index.ts";
+import { createAiConnection } from "../../llm/persistence/connections.ts";
+import { replaceAiRoleRoute } from "../../llm/persistence/role-routes.ts";
 import { getTestNow } from "../../test-helpers/determinism/clock.ts";
 import {
   createJourneyCtx,
@@ -12,6 +14,22 @@ import {
   journeyFetch,
   seedWorkflow,
 } from "./setup.ts";
+
+async function configureChatRoute(ctx: JourneyCtx): Promise<void> {
+  const actor = { tenant_id: ctx.tenantId, actor_type: "user" as const, actor_id: ctx.userId };
+  const anthropic = await createAiConnection(ctx.db, actor, {
+    name: "Anthropic",
+    kind: "anthropic",
+    api_key: "fixture-journey-anthropic-key",
+  });
+  if (!anthropic) throw new Error("AI connection fixture failed");
+  expect(
+    await replaceAiRoleRoute(ctx.db, actor, "chat", [
+      { connection_id: anthropic.id, model: "claude-opus-5-5" },
+      { connection_id: anthropic.id, model: "claude-sonnet-5-5" },
+    ]),
+  ).toBe("saved");
+}
 
 function sha256Hex(v: string): string {
   return createHash("sha256").update(v).digest("hex");
@@ -135,16 +153,25 @@ describe("each role works in the subkit terminal chat", () => {
     });
 
     test("AC4: PATCH stores model + title and emits CONVERSATION_UPDATED", async () => {
+      await configureChatRoute(ctx);
+      const refused = await journeyFetch(ctx, `/v1/conversations/${conversationId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ model: "made-up-model" }),
+      });
+      expect(refused.status).toBe(422);
+      expect(((await refused.json()) as { code?: string }).code).toBe(
+        "conversation_model_not_configured",
+      );
       const res = await journeyFetch(ctx, `/v1/conversations/${conversationId}`, {
         method: "PATCH",
         body: JSON.stringify({
-          model: "anthropic:claude-opus-4-6",
+          model: "claude-sonnet-5-5",
           title: "Admin golden path",
         }),
       });
       expect(res.status).toBe(200);
       const patched = (await res.json()) as { model: string | null; title: string | null };
-      expect(patched.model).toBe("anthropic:claude-opus-4-6");
+      expect(patched.model).toBe("claude-sonnet-5-5");
       expect(patched.title).toBe("Admin golden path");
       const rows = await auditRows({ action: "conversation.updated" });
       expect(rows.some((r) => r.resource_id === conversationId)).toBe(true);
@@ -286,9 +313,10 @@ describe("each role works in the subkit terminal chat", () => {
     });
 
     test("AC4: member PATCH /v1/conversations/:id is accepted and audited", async () => {
+      await configureChatRoute(ctx);
       const res = await memberFetch(`/v1/conversations/${conversationId}`, {
         method: "PATCH",
-        body: JSON.stringify({ title: "member authored", model: "anthropic:claude-sonnet-4-6" }),
+        body: JSON.stringify({ title: "member authored", model: "claude-sonnet-5-5" }),
       });
       expect(res.status).toBe(200);
       const rows = await findAudit("conversation.updated", {

@@ -18,7 +18,11 @@ export function MessageTasks({
   if (tasks.length === 0 && !onCreateSkill) return null;
   return (
     <ul
-      className={`mt-1 flex min-h-8 flex-wrap items-center gap-2 ${CHAT_INDENT}`}
+      className={
+        tasks.length === 0
+          ? "absolute end-1 bottom-1 flex items-center"
+          : `mt-1 flex min-h-8 flex-wrap items-center gap-2 ${CHAT_INDENT}`
+      }
       aria-label={t("chat.message.actions")}
       data-testid={testId}
     >

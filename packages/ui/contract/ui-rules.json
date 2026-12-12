@@ -194,6 +194,17 @@
     },
     "CUI-AI-4": {
       "enforced_by": ["apps/cockpit/src/app/presentation.test.ts"]
+    },
+    "CUI-STORY-1": {
+      "rule": "Every component in packages/ui (atoms, molecules, organisms, templates) and every domain component under apps/cockpit/src/features/*/ui has a sibling *.stories.tsx. Files without one are listed in story-coverage.allowed.json, and that list only shrinks.",
+      "enforced_by": ["apps/cockpit/src/app/story-coverage.test.ts"]
+    },
+    "CUI-ATOMIC-1": {
+      "rule": "packages/ui imports point down only: atoms import no molecules, organisms or templates; molecules no organisms or templates; organisms no templates; hooks, lib and i18n import no component level. packages/ui holds no domain types, does no fetching and uses no router.",
+      "enforced_by": [
+        "apps/cockpit/src/app/architecture.test.ts",
+        "packages/ui/src/test/levels.test.ts"
+      ]
     }
   }
 }

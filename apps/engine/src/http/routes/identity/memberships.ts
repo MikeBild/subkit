@@ -243,6 +243,7 @@ export function registerMembershipRoutes(app: OpenAPIHono<AppEnv>): void {
         session_id: session.id,
         tenant_id: session.tenant_id,
         user_id: session.user_id,
+        ...(payload.login_provider ? { login_provider: payload.login_provider } : {}),
       };
       const jwt = await signBrowserSession(nextPayload);
       const remaining = Math.max(

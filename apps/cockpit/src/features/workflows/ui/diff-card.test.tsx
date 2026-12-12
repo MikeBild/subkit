@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { render } from "@/components/cockpit/patterns/test-utils";
 import { computeLineDiff, focusDiff } from "@/lib/line-diff";
-import { VersionChange } from "./diff-card";
+import { DiffCardSkeleton, VersionChange } from "./diff-card";
 
 describe("VersionChange", () => {
   test("shows Vorher and Nachher side by side, stacked on narrow screens", () => {
@@ -44,5 +44,21 @@ describe("VersionChange", () => {
     expect(html).toContain('data-testid="v-unchanged"');
     expect(html).toContain("Der Inhalt ist derselbe wie in der Version davor.");
     expect(html).not.toContain('data-testid="v-diff"');
+  });
+});
+
+describe("DiffCardSkeleton", () => {
+  test("embedded, it keeps the top rule and the two columns of the loaded diff", () => {
+    const html = render(<DiffCardSkeleton embedded label="Loading" testId="d" />);
+    expect(html).toContain('role="status"');
+    expect(html).toContain("mt-3 border-t pt-3");
+    expect(html).toContain("lg:grid-cols-2");
+    expect(html).not.toContain("rounded-lg border");
+  });
+
+  test("with the change shown above, it drops the header and the second column", () => {
+    const html = render(<DiffCardSkeleton embedded changeShownAbove label="Loading" />);
+    expect(html).not.toContain("lg:grid-cols-2");
+    expect(html).not.toContain("pb-2");
   });
 });

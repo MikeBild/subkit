@@ -97,6 +97,7 @@ function lastPalette(): Array<{ name: string; description: string }> {
 beforeAll(async () => {
   ctx = await createJourneyCtx("external-mcp-resources");
   __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
     makeTransport: () => {
       const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
       void recordedReportingServer().connect(serverSide);

@@ -1,7 +1,7 @@
 ---
 slug: external-chat-integration
 scope: global
-title: External Chat Integration
+title: External chat integration
 description: Mental model for bringing subkit into Slack and Google Chat (Microsoft Teams is not supported yet) — the same governed Conversation authoring loop, rendered as native platform messages. Exhaustive setup, route, and identity-linking facts live in the sk-ref-chat knowledge source; fetch them with search_knowledge.
 activates_when: [{"kind":"intent_keyword","word":"slack"},{"kind":"intent_keyword","word":"teams"},{"kind":"intent_keyword","word":"google chat"},{"kind":"intent_keyword","word":"chat"}]
 side_effects: read

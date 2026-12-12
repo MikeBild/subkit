@@ -1,9 +1,10 @@
+import { Skeleton } from "@ui/atoms/skeleton";
+import type { DataTableColumn } from "@ui/lib/table";
 import { type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useSession } from "@/app/session";
 import {
   Checkbox,
-  type CockpitColumn,
   DataState,
   FactList,
   Field,
@@ -14,6 +15,7 @@ import {
   Section,
   Textarea,
 } from "@/components/cockpit/patterns";
+import { RecordTable } from "@/components/cockpit/record-table";
 import { tableColumns } from "@/components/cockpit/table-columns";
 import { useI18n } from "@/lib/i18n-context";
 import { LabelText } from "@/lib/machine-label";
@@ -27,7 +29,7 @@ import {
 import { useCreateAccessGroup, useRolePermissionToggle } from "./hooks/use-access-mutations";
 import { usePermissionCatalog } from "./hooks/use-admin-records";
 import { permissionLabel, roleName } from "./model/admin-model";
-import { AdminTable, PermissionList, SectionList } from "./parts";
+import { PermissionList, PermissionListSkeleton, SectionList } from "./parts";
 
 function RoleSheet({ role, onClose }: { role: RoleItem | null; onClose(): void }) {
   const { t } = useI18n();
@@ -59,7 +61,23 @@ function RoleSheet({ role, onClose }: { role: RoleItem | null; onClose(): void }
         ]}
       />
       <Section label={t("access.permissions")}>
-        {editable ? (
+        {editable && permissions.isPending ? (
+          <DataState
+            state="loading"
+            line={t("platform.inProgress")}
+            testId="role-permissions-loading"
+            skeleton={
+              <div className="flex flex-col gap-2">
+                {Array.from({ length: 6 }, (_, index) => (
+                  <div key={index} className="flex min-h-10 items-center gap-3">
+                    <Skeleton className="size-4 rounded-sm" />
+                    <Skeleton className={index % 2 ? "h-4 w-36" : "h-4 w-48"} />
+                  </div>
+                ))}
+              </div>
+            }
+          />
+        ) : editable ? (
           <div className="flex flex-col gap-2" data-testid="role-permissions-list">
             {(permissions.data?.items ?? []).map((permission, index) => (
               <label
@@ -88,7 +106,12 @@ function RoleSheet({ role, onClose }: { role: RoleItem | null; onClose(): void }
         ) : detail.error ? (
           <p className="text-sm text-muted-foreground">{t("people.sheet.unreadable")}</p>
         ) : (
-          <DataState state="loading" />
+          <DataState
+            state="loading"
+            line={t("platform.inProgress")}
+            testId="role-permissions-loading"
+            skeleton={<PermissionListSkeleton rows={6} />}
+          />
         )}
       </Section>
     </RecordSheet>
@@ -100,12 +123,11 @@ export function RolesTab({ action }: { action: ReactNode }) {
   const query = useRoles();
   const items = query.data?.items ?? [];
   const [openedId, setOpenedId] = useState<string | null>(null);
-  const columns = useMemo<CockpitColumn<RoleItem>[]>(() => {
+  const columns = useMemo<DataTableColumn<RoleItem>[]>(() => {
     const column = tableColumns<RoleItem>({ t, dateTime });
     return [
       column.custom(
         "name",
-        (row) => row.name,
         t("people.role"),
         (row, index) => (
           <span className="block truncate" data-testid={`roles-list-${index}-name`}>
@@ -116,7 +138,6 @@ export function RolesTab({ action }: { action: ReactNode }) {
       ),
       column.custom(
         "permissions",
-        (row) => row.permissions?.length,
         t("access.rolePermissions"),
         (row) =>
           row.permissions ? (
@@ -126,13 +147,9 @@ export function RolesTab({ action }: { action: ReactNode }) {
           ),
         { width: "w-[50%]" },
       ),
-      column.custom(
-        "member_count",
-        (row) => row.member_count,
-        t("access.members"),
-        (row) => row.member_count ?? "—",
-        { width: "w-[20%]" },
-      ),
+      column.custom("member_count", t("access.members"), (row) => row.member_count ?? "—", {
+        width: "w-[20%]",
+      }),
     ];
   }, [t, dateTime, items]);
   return (
@@ -148,9 +165,10 @@ export function RolesTab({ action }: { action: ReactNode }) {
           count: items.length,
         })}
       >
-        <AdminTable
+        <RecordTable
           collectionId="roles-list"
           columns={columns}
+          pending={query.isPending}
           data={items}
           onOpen={(row) => setOpenedId(row.id)}
           rowLabel={(row) => t("roles.openRow", { name: roleName(row.name, items, t).text })}

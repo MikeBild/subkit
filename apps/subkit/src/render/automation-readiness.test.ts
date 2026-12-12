@@ -18,22 +18,24 @@ test("a repair-required readiness names each blocked step with its remedy", () =
     }),
   );
   expect(output).toContain("repair required");
+  expect(output).toContain("no confirmation can start scheduled or webhook runs of this version");
   expect(output).toContain("send_email (dynamic_request): Declare report_delivery.");
   expect(output).toContain("mark_sent (no_boundary)");
 });
 
-test("an eligible readiness says a person approves it and a missing one prints nothing", () => {
-  expect(
-    plain(
-      formatAutomationReadiness({
-        environment: "dev",
-        workflow_version_id: null,
-        state: "eligible",
-        issues: [],
-        repair_guidance: [],
-      }),
-    ),
-  ).toContain("a person approves them in Cockpit");
+test("an eligible readiness names the one final confirmation and a missing one prints nothing", () => {
+  const output = plain(
+    formatAutomationReadiness({
+      environment: "dev",
+      workflow_version_id: null,
+      state: "eligible",
+      issues: [],
+      repair_guidance: [],
+    }),
+  );
+  expect(output).toContain("one confirmation on the final card in Cockpit");
+  expect(output).toContain("runs on its own until the confirmation is revoked");
+  expect(output).not.toContain("approve");
   expect(formatAutomationReadiness(undefined)).toBe("");
 });
 

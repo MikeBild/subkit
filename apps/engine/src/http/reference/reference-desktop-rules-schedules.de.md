@@ -79,7 +79,7 @@ Ein Run nennt die Ursache eines Fehlers jetzt als `outcome.cause_class` in `GET 
 
 | Feld | Werte | Stellt ein |
 | --- | --- | --- |
-| `ask_before_writing` | `true`, `false` | Die Regel **Immer vorher fragen**: Jeder schreibende Schritt fragt, auch wenn der Auftrag ihn deckt. Standardmäßig an, bis die Administration für diesen Arbeitsbereich einen anderen Standard festlegt. |
+| `ask_before_writing` | `true`, `false` | Die Regel **Vor dem Schreiben fragen**: Jeder schreibende Schritt fragt, auch wenn der Auftrag ihn deckt. Standardmäßig an, bis die Administration für diesen Arbeitsbereich einen anderen Standard festlegt. |
 | `default_environment` | `dev`, `prod` | Die Umgebung für neue Aufgaben und für die Prüfung neuer Workflows. Empfohlen: `dev`. |
 | `approver` | `{"kind":"self"}` oder `{"kind":"teammate","email":"…"}` | Wer Freigabe-Hinweise bekommt. Empfohlen: `self`. |
 | `notifications` | `{"mode":"immediately"}`, `{"mode":"working_hours","from":"HH:MM","to":"HH:MM","days":[1,2,3,4,5]}` oder `{"mode":"daily_digest","at":"HH:MM"}` | Wann Push zugestellt wird. Empfohlen: `immediately`. `days` nennt die Arbeitstage als Wochentage von `1` (Montag) bis `7` (Sonntag), jeden höchstens einmal; fehlt das Feld, gilt Montag bis Freitag. |
@@ -112,7 +112,7 @@ Ein Tool-Aufruf in einer Unterhaltung trägt `policy`, wenn die Chat-Regel ihn g
 
 | `ask_reason` | Bedeutung |
 | --- | --- |
-| `ask_before_writing` | Die Person hat **Immer vorher fragen** eingeschaltet, deshalb fragt jeder Schritt, der schreibt. |
+| `ask_before_writing` | Die Person hat **Vor dem Schreiben fragen** eingeschaltet, deshalb fragt jeder Schritt, der schreibt. |
 | `no_person` | Hinter dem Aufruf steht keine Person, zum Beispiel ein Systemkonto oder ein Run einer Aufgabe, den jemand anderes gestartet hat. |
 | `write_gate` | Keine aktuelle Bitte der Person kann die Aktion abdecken. |
 | `no_browser_session` | Der Aufrufer ist keine im Browser angemeldete Person. |
@@ -189,7 +189,7 @@ Das Cockpit kündigt aus dem Strom nichts an; es aktualisiert nur seine Listen. 
 
 Die Felder von `clients.desktop` in `/.well-known/service-descriptor.json` sind in „Desktop-Anmeldung betreiben“ beschrieben.
 
-### Ereignisse und Punkte der Liste „Braucht dich“
+### Ereignisse und Punkte im Eingang
 
 Drei Ereignistypen sind neu. Alle drei lassen sich in Abonnements und Webhooks nutzen, und der `subkit`-Eingang eines neuen Arbeitsbereichs bekommt sie.
 

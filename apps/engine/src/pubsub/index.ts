@@ -8,6 +8,7 @@ export {
 } from "./listener.ts";
 export {
   emitCredentialChange,
+  emitIntakeItemChange,
   emitResourceChange,
   RESOURCE_CHANGE_TYPES,
   type ResourceChangeIds,

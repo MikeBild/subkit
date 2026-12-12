@@ -18,7 +18,7 @@ import { waitFor } from "../test-helpers/determinism/wait.ts";
 import { createMockServer, jsonResponse, type MockServer } from "../test-helpers/mock-http.ts";
 import { workflowJsonDigest } from "../workflows/canonical-json.ts";
 import { previewWorkflowAuthority } from "../workflows/execution-authorities.ts";
-import { continueConversationDevLiveTest } from "./live-test-continuation.ts";
+import { continueConversationLiveTest } from "./live-test-continuation.ts";
 import { getConversation } from "./service/get.ts";
 import { type ConversationTestCtx, createConversationTestCtx } from "./tests/setup.ts";
 
@@ -200,8 +200,8 @@ test("runs an authorized dev intent exactly once under concurrent resumes", asyn
     workflow_version_id: f.version.id,
   };
   const [a, b] = await Promise.all([
-    continueConversationDevLiveTest(input),
-    continueConversationDevLiveTest(input),
+    continueConversationLiveTest(input),
+    continueConversationLiveTest(input),
   ]);
   expect([a.state, b.state]).toContain("queued");
   const execution = await waitFor(
@@ -226,13 +226,18 @@ test("runs an authorized dev intent exactly once under concurrent resumes", asyn
   expect(reloaded?.resume_summary?.live_test).toEqual({
     execution_id: execution.id,
     status: "succeeded",
+    held: false,
   });
 });
 
 test("does not dispatch without authority, after a veto, or for a stale version", async () => {
-  for (const options of [{}, { authority: true, veto: true }, { authority: true, stale: true }]) {
+  for (const [options, reason] of [
+    [{}, "run_rejected"],
+    [{ authority: true, veto: true }, "execution_suppressed"],
+    [{ authority: true, stale: true }, "version_not_current"],
+  ] as const) {
     const f = await fixture(options);
-    const result = await continueConversationDevLiveTest({
+    const result = await continueConversationLiveTest({
       db: ctx.testDb.db,
       principal: principal(),
       boss,
@@ -240,7 +245,7 @@ test("does not dispatch without authority, after a veto, or for a stale version"
       workflow_id: f.workflow.id,
       workflow_version_id: f.version.id,
     });
-    expect(result.state).toBe("blocked");
+    expect(result).toMatchObject({ state: "blocked", reason });
     const rows = await ctx.testDb.db
       .select()
       .from(executions)
@@ -272,7 +277,7 @@ test("refuses a tampered input digest and a different conversation owner", async
       },
     })
     .where(eq(conversations.id, f.conversation.id));
-  const tampered = await continueConversationDevLiveTest({
+  const tampered = await continueConversationLiveTest({
     db: ctx.testDb.db,
     principal: principal(),
     boss,
@@ -285,7 +290,7 @@ test("refuses a tampered input digest and a different conversation owner", async
     .update(conversations)
     .set({ owner_id: "00000000-0000-4000-8000-000000000099" })
     .where(eq(conversations.id, f.conversation.id));
-  const owner = await continueConversationDevLiveTest({
+  const owner = await continueConversationLiveTest({
     db: ctx.testDb.db,
     principal: { ...principal(), roles: [] },
     boss,
@@ -316,12 +321,13 @@ test("retries a queued admission after enqueue failure and dispatches once", asy
       throw new Error("queue unavailable");
     },
   } as unknown as PgBoss;
-  const failedEnqueue = await continueConversationDevLiveTest({ ...input, boss: unavailable });
-  expect(failedEnqueue.state).toBe("blocked");
+  const failedEnqueue = await continueConversationLiveTest({ ...input, boss: unavailable });
+  if (failedEnqueue.state !== "blocked")
+    throw new Error(`expected blocked, got ${failedEnqueue.state}`);
   expect(failedEnqueue.execution_id).toBeDefined();
   const executionId = failedEnqueue.execution_id;
   if (!executionId) throw new Error("execution");
-  const replay = await continueConversationDevLiveTest({ ...input, boss });
+  const replay = await continueConversationLiveTest({ ...input, boss });
   expect(replay).toMatchObject({ state: "queued", execution_id: executionId });
   await waitFor(
     async () => {
@@ -345,7 +351,7 @@ test("does not dispatch after a no-live-effects preparation", async () => {
     content:
       "Bereite diesen Ablauf für den automatischen Betrieb vor. Nicht aktivieren, keine Live-Wirkungen freigeben oder ausführen.",
   });
-  const result = await continueConversationDevLiveTest({
+  const result = await continueConversationLiveTest({
     db: ctx.testDb.db,
     principal: principal(),
     boss,

@@ -1,3 +1,4 @@
+export { useAgentRunLists } from "./api/agent-runs";
 export {
   abortTaskRun,
   completeTaskRun,
@@ -22,6 +23,22 @@ export {
 } from "./api/tasks-queries";
 export { useNewRunConversation } from "./hooks/new-run-conversation";
 export { fromSetup, useTaskEnvironmentDefault } from "./hooks/tasks-default-environment";
+export {
+  type AgentRow,
+  agentBadge,
+  agentCategory,
+  agentChain,
+  agentCollectionConfig,
+  agentReason,
+  agentRow,
+  agentState,
+  agentStateLabel,
+  agentStatus,
+  agentTrigger,
+  agentUses,
+  taskRunBars,
+  taskRunOutcome,
+} from "./model/agent-collection";
 export { type RoundBudget, roundBudget } from "./model/progress-model";
 export { historyTitle } from "./model/tasks-history";
 export {
@@ -76,6 +93,7 @@ export {
   taskBody,
   taskCounts,
   taskRows,
+  taskRunContinueHref,
   taskStatus,
   triggerKey,
   type UsageFigure,
@@ -103,5 +121,5 @@ export {
   waitsForPerson,
 } from "./model/tasks-waiting";
 export { StopRunDialog } from "./stop-dialog";
+export { AgentCollection } from "./ui/agent-collection";
 export { TaskPage } from "./ui/tasks-detail";
-export { TasksPage } from "./ui/tasks-list";

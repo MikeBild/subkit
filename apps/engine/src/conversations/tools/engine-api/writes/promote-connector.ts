@@ -15,9 +15,10 @@ export const promoteConnectorTool: ConversationTool = {
   description:
     "Promote a persisted connector and its encrypted credential binding from DEV to PROD. Copy keeps DEV; move preserves the same connector and credential ids.",
   use_case:
-    "Use only after the operator explicitly asks to promote a DEV connector to PROD and specifies whether DEV should be retained.",
+    "Use when the user wants a workflow in PROD and a connector with credentials (OAuth, token, key) exists only in DEV; ask whether DEV should be retained. Never create a second PROD connector instead.",
   important_notes: [
     "target_environment is always prod.",
+    "A connector without credentials (auth none) moves to PROD by itself when the workflow is approved for Production; do not call this tool for it.",
     "copy creates new credential ciphertext without exposing or asking for the secret again.",
     "OAuth and end-user-bound connectors must use move so refresh and user bindings stay valid.",
     "The operation is idempotent and writes immutable connector and credential promotion audits.",

@@ -37,9 +37,9 @@ afterAll(async () => {
 });
 
 type CapturedBody = {
-  text?: { format?: { strict?: boolean; schema?: { properties?: Record<string, unknown> } } };
+  text?: { format?: { strict?: boolean; schema?: CapturedSchema } };
   response_format?: {
-    json_schema?: { strict?: boolean; schema?: { properties?: Record<string, unknown> } };
+    json_schema?: { strict?: boolean; schema?: CapturedSchema };
   };
 };
 
@@ -62,6 +62,12 @@ describe("structured output through the OpenAI provider", () => {
     const body = bodies[0] as CapturedBody;
     const format = body.text?.format ?? body.response_format?.json_schema;
     expect(format?.strict).toBe(false);
+    const privacy = format?.schema?.properties?.execution_privacy;
+    expect(format?.schema?.required).toContain("name");
+    expect(format?.schema?.required).not.toContain("execution_privacy");
+    expect(privacy?.const).toBe("sensitive");
+    expect(privacy?.description).toContain("Preserve sensitive");
+    expect(privacy?.description).toContain("only public data");
     expect(Object.keys(format?.schema?.properties ?? {})).toContain("response_filters");
   });
 
@@ -227,7 +233,10 @@ describe("propertyNames never reaches the OpenAI provider", () => {
 
 type CapturedSchema = {
   required?: string[];
-  properties?: Record<string, { items?: { required?: string[] } }>;
+  properties?: Record<
+    string,
+    { const?: string; description?: string; items?: { required?: string[] } }
+  >;
 };
 
 type CapturedTool = {

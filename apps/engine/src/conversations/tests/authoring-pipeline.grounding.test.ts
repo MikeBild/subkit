@@ -190,6 +190,63 @@ describe("runAuthoringPipeline — grounding", () => {
     },
   );
 
+  tw("an omitted named delivery operation is repaired before the draft is stored", async () => {
+    const [source, sink] = await ctx.db
+      .insert(connectors)
+      .values([
+        {
+          tenant_id,
+          slug: "record-source",
+          display_name: "Record source",
+          driver: "http",
+          auth_type: "none",
+          base_url: "https://source.example.test",
+        },
+        {
+          tenant_id,
+          slug: "report-sink",
+          display_name: "Report sink",
+          driver: "http",
+          auth_type: "none",
+          base_url: "https://sink.example.test",
+        },
+      ])
+      .returning();
+    if (!source || !sink) throw new Error("Missing test connectors");
+    const steps = [
+      { id: "fetch", kind: "request", connector_id: source.id, method: "GET", path: "/records" },
+    ];
+    const draft = { name: "Report", slug: "report", steps };
+    const args = {
+      goal: "Fetch from record-source and send the report through report-sink",
+      connector_ids: [source.id, sink.id],
+    };
+    const write = {
+      id: "send",
+      kind: "request",
+      connector_id: sink.id,
+      method: "POST",
+      path: "/messages",
+      body: { to: "${input.recipient}" },
+    };
+    getMockProvider().generateOverrides.generate = () => draft;
+    const rejected = makeCtx();
+    const result = await runAuthoringPipeline({ ctx: rejected, ...args });
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error("Incomplete draft accepted");
+    expect(result.errors.some((finding) => finding.message.includes("report-sink"))).toBe(true);
+    expect(rejected._draft.value).toBeNull();
+
+    let attempts = 0;
+    getMockProvider().generateOverrides.generate = () =>
+      ++attempts === 1 ? draft : { ...draft, steps: [...steps, write] };
+    const repaired = makeCtx();
+    const corrected = await runAuthoringPipeline({ ctx: repaired, ...args });
+    expect(corrected.ok).toBe(true);
+    expect(attempts).toBe(2);
+    expect(repaired.getDraft().workflow?.steps).toContainEqual(expect.objectContaining(write));
+  });
+
   tw("partial connector resolution proceeds and reports the misses", async () => {
     getMockProvider().generateOverrides.generate = () => VALID_DEF;
     const toolCtx = makeCtx();
@@ -233,6 +290,15 @@ describe("GeneratedWorkflowSchema — step breadth bound (P2)", () => {
       steps,
     });
     expect(parsed.success).toBe(true);
+  });
+
+  test("a zero token cap gives the generator an actionable correction", () => {
+    const budget = GeneratedWorkflowSchema.shape.max_llm_tokens_per_run;
+    expect(budget.safeParse(undefined).success).toBe(true);
+    expect(budget.safeParse(1).success).toBe(true);
+    const invalid = budget.safeParse(0);
+    expect(invalid.error?.issues[0]?.message).toContain("Omit the field");
+    expect(budget.description).toContain("positive integer");
   });
 
   test("accepts workflow-level governance and runtime fields", () => {

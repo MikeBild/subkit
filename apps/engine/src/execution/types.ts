@@ -71,6 +71,7 @@ interface ExecutionContext {
   caller_origin?: CallerOrigin;
   execution_mode: ExecutionMode;
   llm_budget: RunLlmBudget;
+  run_writes?: RunWrites;
   hold_writes?: boolean;
   own_connector_credentials?: boolean;
   persist_workflow_refs: boolean;
@@ -79,6 +80,10 @@ interface ExecutionContext {
   mcp_task_mode?: "forbid";
   clock?: Clock;
   ids?: IdGen;
+}
+
+export interface RunWrites {
+  wrote: boolean;
 }
 
 export interface StepRunContext extends ExecutionContext {

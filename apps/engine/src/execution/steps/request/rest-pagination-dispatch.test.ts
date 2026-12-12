@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import type { ServerResponse } from "node:http";
 import { and, asc, eq } from "drizzle-orm";
+import { resetCircuitBreaker } from "../../../connectors/circuit-breaker.ts";
 import { auditLog, connectors, executionSteps, executions } from "../../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../../db/tests/setup.ts";
 import { RunLlmBudget } from "../../../llm/accounting/index.ts";
@@ -136,10 +137,11 @@ afterAll(async () => {
   await testDb.cleanup();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   hits = [];
   mode = "link";
   limitedOnce = false;
+  await resetCircuitBreaker(testDb.db, tenantId, connectorId);
 });
 
 async function createExecutionRow(): Promise<{ execution_id: string; step_row_id: string }> {

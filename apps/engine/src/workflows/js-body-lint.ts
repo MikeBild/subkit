@@ -15,6 +15,41 @@ export function loadTs(): typeof TsApi {
   return ts;
 }
 
+export function boundJavascriptReceivers(code: string): Set<number> {
+  const name = "/transform.js";
+  const source = ts.createSourceFile(name, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const program = ts.createProgram(
+    [name],
+    { allowJs: true, noLib: true, noResolve: true },
+    {
+      getSourceFile: (path) => (path === name ? source : undefined),
+      getDefaultLibFileName: () => "",
+      writeFile: () => {},
+      getCurrentDirectory: () => "/",
+      getDirectories: () => [],
+      fileExists: (path) => path === name,
+      readFile: (path) => (path === name ? code : undefined),
+      getCanonicalFileName: (path) => path,
+      useCaseSensitiveFileNames: () => true,
+      getNewLine: () => "\n",
+    },
+  );
+  const checker = program.getTypeChecker();
+  const positions = new Set<number>();
+  const visit = (node: Node): void => {
+    if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
+      const receiver = node.expression;
+      const symbol = checker.getSymbolAtLocation(receiver);
+      if (symbol?.declarations?.some((declaration) => declaration.getSourceFile() === source)) {
+        positions.add(receiver.getStart(source));
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return positions;
+}
+
 type JsLintCode =
   | "free_identifier"
   | "locale_api"

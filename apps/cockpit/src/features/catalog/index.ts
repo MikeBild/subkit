@@ -26,11 +26,6 @@ export { CATALOG_CREATED_BY_FILTER, catalogAICount } from "./model/catalog-origi
 export { fileOtherLinkCard } from "./model/file-versions-model";
 export { CatalogCategories, CatalogSummary, useCatalogCreatedBy } from "./ui/catalog-categories";
 export {
-  CatalogCategoryChips,
-  catalogCategoryGrouping,
-  categoryCounts,
-} from "./ui/catalog-grouping";
-export {
   CatalogCategoryChip,
   CatalogMetadataDialog,
   CatalogNameCell,

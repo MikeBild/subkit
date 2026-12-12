@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Skeleton } from "@ui/atoms/skeleton";
+import { cn } from "@ui/lib/utils";
 import { X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
@@ -44,6 +46,33 @@ const WRITE_PERMISSIONS = [
   "skill:write",
   "file:write",
 ];
+
+const CATEGORY_LIST = "divide-y";
+const CATEGORY_ROW = "flex flex-wrap items-center justify-between gap-3 py-3";
+const CATEGORY_SKELETON_ROWS = 5;
+
+function CategoryRowsSkeleton({ editable }: { editable: boolean }) {
+  return (
+    <ul aria-hidden className={CATEGORY_LIST} data-slot="category-rows-skeleton">
+      {Array.from({ length: CATEGORY_SKELETON_ROWS }, (_, index) => (
+        <li key={index} className={CATEGORY_ROW}>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="flex h-6 items-center">
+              <Skeleton className={cn("h-4", index % 2 ? "w-28" : "w-36")} />
+            </span>
+            <span className="flex h-5 items-center">
+              <Skeleton className={cn("h-3.5", index % 2 ? "w-2/3" : "w-4/5")} />
+            </span>
+            <span className="flex h-5 items-center">
+              <Skeleton className="h-3.5 w-24" />
+            </span>
+          </span>
+          {editable ? <Skeleton className="h-10 w-24 rounded-control" /> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function CatalogCategories({
   kind,
@@ -152,9 +181,7 @@ export function CatalogCategories({
         subtitle={t("catalogCategories.subtitle")}
         testId="catalog-categories-sheet"
       >
-        {query.isPending ? (
-          <DataState state="loading" />
-        ) : query.error ? (
+        {query.error ? (
           <DataState
             state="error"
             line={t("detail.loadFailed")}
@@ -168,49 +195,56 @@ export function CatalogCategories({
               value={search}
               onChange={setSearch}
             />
-            <ul className="divide-y">
-              {categories
-                .filter(
-                  (category) =>
-                    category.category !== "platform" && categoryMatches(category, search),
-                )
-                .map((category) => (
-                  <li
-                    key={category.category}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3"
-                  >
-                    <span className="min-w-0">
-                      <span className="block font-medium">
-                        {humanizeCategory(category.category, t("catalog.categoryOther"))}
-                      </span>
-                      {category.purpose ? (
-                        <span className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                          {category.purpose}
+            {query.isPending ? (
+              <DataState
+                state="loading"
+                line={t("platform.inProgress")}
+                skeleton={<CategoryRowsSkeleton editable={canRename} />}
+                testId="catalog-categories-loading"
+              />
+            ) : (
+              <ul className={CATEGORY_LIST}>
+                {categories
+                  .filter(
+                    (category) =>
+                      category.category !== "platform" && categoryMatches(category, search),
+                  )
+                  .map((category) => (
+                    <li key={category.category} className={CATEGORY_ROW}>
+                      <span className="min-w-0">
+                        <span className="block font-medium">
+                          {humanizeCategory(category.category, t("catalog.categoryOther"))}
                         </span>
-                      ) : null}
-                      {(category.aliases ?? []).length > 0 ? (
-                        <span className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                          {t("catalogCategories.aliases")}: {category.aliases?.join(", ")}
+                        {category.purpose ? (
+                          <span className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                            {category.purpose}
+                          </span>
+                        ) : null}
+                        {(category.aliases ?? []).length > 0 ? (
+                          <span className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                            {t("catalogCategories.aliases")}: {category.aliases?.join(", ")}
+                          </span>
+                        ) : null}
+                        <span className="text-sm text-muted-foreground">
+                          {t("catalogCategories.usage", { count: category.total })}
                         </span>
-                      ) : null}
-                      <span className="text-sm text-muted-foreground">
-                        {t("catalogCategories.usage", { count: category.total })}
                       </span>
-                    </span>
-                    {canRename && category.category !== UNCATEGORIZED ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => beginEdit(category)}
-                        data-testid="catalog-category-edit"
-                      >
-                        {t("catalogCategories.edit")}
-                      </Button>
-                    ) : null}
-                  </li>
-                ))}
-            </ul>
-            {!categories.some(
+                      {canRename && category.category !== UNCATEGORIZED ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => beginEdit(category)}
+                          data-testid="catalog-category-edit"
+                        >
+                          {t("catalogCategories.edit")}
+                        </Button>
+                      ) : null}
+                    </li>
+                  ))}
+              </ul>
+            )}
+            {!query.isPending &&
+            !categories.some(
               (category) => category.category !== "platform" && categoryMatches(category, search),
             ) ? (
               <p className="text-sm text-muted-foreground">{t("catalogCategories.noMatches")}</p>

@@ -1,18 +1,14 @@
 import { RUN_STATE_WORDS_DE, RUN_STATE_WORDS_EN } from "../task-run-words";
 
 export const tasksEn = {
-  "nav.tasks": "Tasks",
+  "nav.tasks": "Agents",
   "tasks.kind": "Task",
   "tasks.new": "Create task",
   "tasks.search": "Search tasks",
-  "tasks.filter.label": "Filter tasks",
   "tasks.filter.all": "All",
   "tasks.filter.waiting": "Waiting for me",
   "tasks.filter.scheduled": "Scheduled",
   "tasks.filter.paused": "Paused",
-  "tasks.column.name": "Task",
-  "tasks.column.state": "State",
-  "tasks.column.next": "Next start",
   "tasks.summary.working.one": "{count} running",
   "tasks.summary.working.other": "{count} running",
   "tasks.summary.waiting.one": "{count} waiting for you",
@@ -27,7 +23,6 @@ export const tasksEn = {
     "A task is a goal that SubKit works through step by step. It asks before it changes anything.",
   "tasks.empty.lead":
     "Set a goal. SubKit works through it step by step and asks before it changes anything.",
-  "tasks.empty.none": "No tasks yet.",
   "tasks.template.invoices.title": "Follow up on invoices",
   "tasks.template.invoices.line": "Reminds customers until open invoices are paid.",
   "tasks.template.invoices.goal": "Follow up on open invoices until they are paid.",
@@ -324,18 +319,14 @@ export const tasksEn = {
 } as const;
 
 export const tasksDe: Record<keyof typeof tasksEn, string> = {
-  "nav.tasks": "Aufgaben",
+  "nav.tasks": "Agenten",
   "tasks.kind": "Aufgabe",
   "tasks.new": "Aufgabe erstellen",
   "tasks.search": "Aufgaben durchsuchen",
-  "tasks.filter.label": "Aufgaben filtern",
   "tasks.filter.all": "Alle",
   "tasks.filter.waiting": "Wartet auf mich",
   "tasks.filter.scheduled": "Geplant",
   "tasks.filter.paused": "Pausiert",
-  "tasks.column.name": "Aufgabe",
-  "tasks.column.state": "Zustand",
-  "tasks.column.next": "Nächster Start",
   "tasks.summary.working.one": "{count} läuft",
   "tasks.summary.working.other": "{count} laufen",
   "tasks.summary.waiting.one": "{count} wartet auf dich",
@@ -350,7 +341,6 @@ export const tasksDe: Record<keyof typeof tasksEn, string> = {
     "Eine Aufgabe ist ein Ziel, das SubKit Schritt für Schritt erledigt. Es fragt nach, bevor es etwas verändert.",
   "tasks.empty.lead":
     "Gib ein Ziel vor. SubKit erledigt es Schritt für Schritt und fragt nach, bevor es etwas verändert.",
-  "tasks.empty.none": "Noch keine Aufgaben.",
   "tasks.template.invoices.title": "Rechnungen nachfassen",
   "tasks.template.invoices.line": "Erinnert Kunden, bis offene Rechnungen bezahlt sind.",
   "tasks.template.invoices.goal": "Offene Rechnungen nachfassen, bis sie bezahlt sind.",
@@ -591,8 +581,8 @@ export const tasksDe: Record<keyof typeof tasksEn, string> = {
   "tasks.form.use": "Womit darf gearbeitet werden?",
   "tasks.form.workflows": "Workflows",
   "tasks.form.workflowsEmpty": "Es gibt noch keine Workflows.",
-  "tasks.form.connectors": "Connectors",
-  "tasks.form.connectorsEmpty": "Es gibt noch keine Connectors.",
+  "tasks.form.connectors": "Konnektoren",
+  "tasks.form.connectorsEmpty": "Es gibt noch keine Konnektoren.",
   "tasks.form.more": "Weitere Einstellungen",
   "tasks.form.name": "Name",
   "tasks.form.nameHelp": "Lässt du das Feld leer, wird der Name aus dem Ziel gebildet.",

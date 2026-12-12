@@ -29,7 +29,9 @@ export function ActionMenu({
   size = "default",
   label,
   testId,
+  quiet = false,
 }: {
+  quiet?: boolean;
   items: readonly ActionMenuItem[];
   alwaysMenu?: boolean;
   label?: string;
@@ -74,7 +76,7 @@ export function ActionMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild ref={menuTrigger}>
         <IconButton
-          variant="outline"
+          variant={quiet ? "ghost" : "outline"}
           size={size === "sm" ? "icon-sm" : "icon"}
           label={label ?? t("pattern.moreActions")}
           data-testid={testId ?? "action-menu"}

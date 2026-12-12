@@ -1,6 +1,6 @@
 # Desktop journeys
 
-84 journeys, 82 automated. Generated from `qa/journeys/catalog.json`.
+87 journeys, 80 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -24,7 +24,7 @@
 | [desktop-connect-reports-sign-in-unsupported](desktop-connect-reports-sign-in-unsupported.md) | A server that does not accept the Desktop sign-in callback is reported | automated |
 | [desktop-correct-malformed-invitation-input](desktop-correct-malformed-invitation-input.md) | Ungültige Einladungseingabe im Desktop korrigieren | spec only |
 | [desktop-create-workspace-signs-in-through-browser](desktop-create-workspace-signs-in-through-browser.md) | Create a new workspace leads through Connect server to the browser where the workspace is named | automated |
-| [desktop-device-step-refused-after-folder-removed](desktop-device-step-refused-after-folder-removed.md) |  | automated |
+| [desktop-device-step-refused-after-folder-removed](desktop-device-step-refused-after-folder-removed.md) |  | blocked |
 | [desktop-first-start-shows-welcome-without-profile](desktop-first-start-shows-welcome-without-profile.md) | A new user sees the four promises of the Welcome screen on first start | automated |
 | [desktop-home-folder-refused](desktop-home-folder-refused.md) | Allowing the whole home folder is refused with a hint to pick a subfolder | automated |
 | [desktop-http-correct-blank-note-title-before-any-item-is-created](desktop-http-correct-blank-note-title-before-any-item-is-created.md) | Reject a whitespace-only quick note title without saving an item, then accept a corrected localized title. | automated |
@@ -52,7 +52,7 @@
 | [desktop-invitation-withdrawn-says-so](desktop-invitation-withdrawn-says-so.md) | A withdrawn invitation says so and asks for a new one | automated |
 | [desktop-language-persists](desktop-language-persists.md) | Keep the selected native application language after quitting and reopening | spec only |
 | [desktop-language-switch-localizes-menu-bar](desktop-language-switch-localizes-menu-bar.md) | Choosing German in Settings also switches the menu bar menu | automated |
-| [desktop-launch-at-login-from-menu-bar](desktop-launch-at-login-from-menu-bar.md) | Launch at login from the menu bar registers the app with macOS | automated |
+| [desktop-launch-at-login-from-menu-bar](desktop-launch-at-login-from-menu-bar.md) | Launch at login in Settings registers the app with macOS | automated |
 | [desktop-local-capabilities-off-by-default](desktop-local-capabilities-off-by-default.md) | Local capabilities are off until the user turns them on | automated |
 | [desktop-local-capabilities-switch-on-persists](desktop-local-capabilities-switch-on-persists.md) | Turning on local use of this Mac is stored and survives a relaunch | automated |
 | [desktop-local-workspace-runs-engine-and-database-without-server](desktop-local-workspace-runs-engine-and-database-without-server.md) | Only on this Mac runs a workspace with its own database and engine, without a server | automated |
@@ -69,7 +69,7 @@
 | [desktop-signin-cancel-creates-no-profile](desktop-signin-cancel-creates-no-profile.md) | Cancelling the browser sign-in in the app creates no profile and no device | automated |
 | [desktop-signin-keeps-session-not-password](desktop-signin-keeps-session-not-password.md) | Signing in keeps a session as in the browser and stores no password | automated |
 | [desktop-signin-opens-browser-with-pkce](desktop-signin-opens-browser-with-pkce.md) | Sign in hands over to the browser with a PKCE request and waits | automated |
-| [desktop-stop-ends-device-run-later-steps-not-run](desktop-stop-ends-device-run-later-steps-not-run.md) |  | automated |
+| [desktop-stop-ends-device-run-later-steps-not-run](desktop-stop-ends-device-run-later-steps-not-run.md) |  | blocked |
 | [desktop-terminal-app-always-blocked](desktop-terminal-app-always-blocked.md) | Terminal cannot be allowed because terminals are always blocked | automated |
 | [desktop-update-keeps-server-sign-in](desktop-update-keeps-server-sign-in.md) |  | automated |
 | [desktop-user-confirms-stdio-connector-in-local-workspace](desktop-user-confirms-stdio-connector-in-local-workspace.md) |  | automated |
@@ -88,3 +88,6 @@
 | [desktop-vault-ticket-single-use-not-in-command-or-log](desktop-vault-ticket-single-use-not-in-command-or-log.md) |  | automated |
 | [desktop-website-with-path-refused](desktop-website-with-path-refused.md) | A website entry with a path is refused with an explanation | automated |
 | [person-signs-in-to-desktop-app-by-confirming-in-browser](person-signs-in-to-desktop-app-by-confirming-in-browser.md) | The person signs SubKit Desktop in by confirming the request in the browser where they are signed in, and the app gets its own Cockpit session as a desktop device of that person. | automated |
+| [chat-first-11-tray-capture-to-inbox-to-chat](chat-first-11-tray-capture-to-inbox-to-chat.md) | Capture from the tray and continue in the chat | spec only |
+| [chat-first-11-tray-capture-offline-queued](chat-first-11-tray-capture-offline-queued.md) | Capture while the engine is unreachable | spec only |
+| [chat-first-13-desktop-tray-report-problem](chat-first-13-desktop-tray-report-problem.md) | Report a problem from the tray | spec only |

@@ -248,13 +248,26 @@ describe("scoreScenario · clarification", () => {
     expect(clarificationTargets(leaked).no_placeholder_in_reply).toBe("FAIL");
   });
 
-  test("a question about what the report should contain names the missing source", () => {
+  test("the weather destination scenario keeps its supplied source as a known fact", () => {
     const spec = LIVE_SCENARIOS.find((s) => s.slug === "underspecified-asks-first");
     const sourceCheck = spec?.content_checks.find((c) => c.name === "asks for the source");
-    expect(sourceCheck).toBeDefined();
+    const sourceFact = spec?.facts?.find((c) => c.name === "weather source");
+    expect(sourceCheck).toBeUndefined();
+    expect(sourceFact).toBeDefined();
     expect(
-      new RegExp(sourceCheck!.pattern, sourceCheck!.flags).test("What should the report contain?"),
+      new RegExp(sourceFact!.pattern, sourceFact!.flags).test("What should the report contain?"),
     ).toBe(true);
+  });
+
+  test("both weather destination scenarios leave only the recipient open", () => {
+    const destinations = LIVE_SCENARIOS.filter((s) => s.destination_after_preview);
+    expect(destinations).toHaveLength(2);
+    for (const spec of destinations) {
+      expect(spec.goal).toContain("tomorrow's Berlin weather");
+      expect(spec.goal).toContain("open-meteo connector");
+      expect(spec.goal).toContain("local eval mail-sink connector");
+      expect(spec.content_checks.map((check) => check.name)).toEqual(["asks for the recipient"]);
+    }
   });
 
   test("a real address in the reply is not a placeholder", () => {
@@ -305,7 +318,7 @@ describe("scoreScenario · clarification", () => {
       status: "error",
       error: "connect ECONNREFUSED",
     });
-    expect(clarificationTargets(score)).toMatchObject({
+    expect(score.targets as ClarificationTargets).toMatchObject({
       single_clarifying_question: "FAIL",
       question_names_missing_inputs: "FAIL",
     });
@@ -355,19 +368,6 @@ describe("clarification · a prose question answered through the composer counts
       observation(CLARIFY_SPEC, [turn([], "active", "I will build the e-mail report now.")]),
     );
     expect(statement.targets).toMatchObject({ single_clarifying_question: "FAIL" });
-  });
-});
-
-describe("clarification · scorer reads real questions the PROD model asked", () => {
-  test("'What report should this workflow email?' asks for the source", () => {
-    const spec = LIVE_SCENARIOS.find((s) => s.slug === "underspecified-placeholder-rejected");
-    const sourceCheck = spec?.content_checks.find((c) => c.name.includes("source"));
-    expect(sourceCheck).toBeDefined();
-    expect(
-      new RegExp(sourceCheck!.pattern, sourceCheck!.flags).test(
-        "What report should this workflow email? (e.g. daily sales report)",
-      ),
-    ).toBe(true);
   });
 });
 

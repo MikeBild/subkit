@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { PROVIDER_QUOTA_EXHAUSTED } from "@shared/error-taxonomy.ts";
 import { actorType } from "../../audit/actor.ts";
 import { AuditAction, type AuditActorType } from "../../audit/types.ts";
 import { browserSessionForPrincipal } from "../../auth/browser-session.ts";
@@ -15,6 +16,7 @@ import {
 import { mockProviderAllowed, modelKeyOwner } from "../../llm/runtime/model-init.ts";
 import {
   WORKSPACE_KEY_PROVIDERS,
+  workspaceAccessFor,
   workspaceAiAccess,
   workspaceKeyModel,
 } from "../../llm/runtime/workspace-access.ts";
@@ -55,11 +57,28 @@ export const AiAccessSchema = z
       .describe(
         "Present when a production workspace selects AI test mode. Enabled means model calls return test responses.",
       ),
+    chat_models: z
+      .array(
+        z.object({
+          model: z.string().describe("Model id, the value a conversation stores as its model"),
+          name: z.string().describe("Display name, for example GPT-6.2 Astra"),
+          provider: z.string().describe("Kind of the AI connection that serves the model"),
+          checked: z
+            .boolean()
+            .nullable()
+            .describe("Last capability check for this model; null when it was never checked"),
+        }),
+      )
+      .optional()
+      .describe(
+        "The chat route's models in order. A conversation can pick one of them; the others stay fallbacks.",
+      ),
   })
   .openapi("AiAccess");
 
 export type LlmAccessRefusalCode =
   | "llm_key_rejected"
+  | typeof PROVIDER_QUOTA_EXHAUSTED
   | "llm_model_unavailable"
   | "llm_provider_unreachable"
   | "llm_provider_unavailable";
@@ -87,6 +106,13 @@ const PROBE_REFUSALS: Record<LlmAccessFailure, LlmAccessRefusal> = {
     message:
       "The provider did not accept this API key. Check that it is complete and still valid, then try again.",
   },
+  quota_exhausted: {
+    ok: false,
+    status: 422,
+    code: PROVIDER_QUOTA_EXHAUSTED,
+    message:
+      "The provider accepted this API key, but there is no credit or quota left. Add credit with the provider or choose another key, then try again.",
+  },
   model_unavailable: {
     ok: false,
     status: 422,
@@ -104,7 +130,7 @@ const PROBE_REFUSALS: Record<LlmAccessFailure, LlmAccessRefusal> = {
 };
 
 export const LLM_ACCESS_REFUSAL_CODES =
-  "llm_key_rejected — the provider refused the key; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine";
+  "llm_key_rejected — the provider refused the key; llm_provider_quota_exhausted — the provider accepted the key but there is no credit or quota left; llm_model_unavailable — the provider refused the chosen model; llm_provider_unavailable — this provider cannot be used with an own key on this engine";
 
 interface LlmAccessCandidate {
   provider: z.infer<typeof WorkspaceLlmProviderSchema>;
@@ -248,7 +274,7 @@ export const setWorkspaceAiAccessOperation = defineOperation<AiAccessInput, AiAc
         );
       throw error;
     }
-    return workspaceAiAccess(tenant);
+    return (await workspaceAccessFor(scope.db, tenant, "chat")).access;
   },
   http: {
     method: "patch",

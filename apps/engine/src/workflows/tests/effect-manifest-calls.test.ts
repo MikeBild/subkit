@@ -326,6 +326,81 @@ test("a child carrying a proposal-derived profile is reported, not silently fold
   expect(result.eligible_for_repeated_runs).toBe(false);
 });
 
+function reportingChild(declared: Record<string, unknown>) {
+  return def(
+    [
+      {
+        id: "build_report",
+        kind: "transform",
+        language: "javascript",
+        expression: "return input;",
+      },
+      request("send_mail", {
+        path: "/users/me/messages/send",
+        body: { raw: "${scope.build_report.data.raw}" },
+        report_delivery: declared,
+      }),
+    ],
+    "qa-morning-report",
+  );
+}
+
+const DECLARED_REPORT = {
+  kind: "gmail_report" as const,
+  to: "reviewed@example.test",
+  from: "robot@example.test",
+  content_type: "text/plain" as const,
+};
+
+function reportingCaller(child: ReturnType<typeof def>, bound: Record<string, unknown>) {
+  const childBinding = {
+    ...binding(child, "send_mail", GMAIL_SEND_TARGET),
+    report_delivery: bound,
+  };
+  const childInput = {
+    tenant_id: tenant,
+    workflow_id: child_workflow,
+    workflow_version_id: child_version,
+    execution_environment: "dev" as const,
+    execution_options_digest: "d".repeat(64),
+    definition: child,
+    bindings: [childBinding],
+  };
+  const caller = compileWorkflowEffectManifest({
+    ...parent({ workflow_id: undefined, workflow_slug: "qa-morning-report" }),
+    calls: [
+      resolvedChild({
+        workflow_slug: "qa-morning-report",
+        definition: child,
+        bindings: [childBinding],
+      }),
+    ],
+  });
+  return { callee: compileWorkflowEffectManifest(childInput), caller };
+}
+
+test("a child whose report step carries its own declared profile passes its caller's review", () => {
+  const { callee, caller } = reportingCaller(reportingChild(DECLARED_REPORT), DECLARED_REPORT);
+  expect(callee.manifest.issues).toEqual([]);
+  expect(caller.manifest.issues).toEqual([]);
+  expect(caller.eligible_for_repeated_runs).toBe(true);
+  expect(caller.manifest.effects.find((e) => e.step_id === "send_mail")).toMatchObject({
+    call_path: ["run_child"],
+    report_delivery: DECLARED_REPORT,
+  });
+});
+
+test("a child report profile that differs from the declared one is still reported", () => {
+  const { caller } = reportingCaller(reportingChild(DECLARED_REPORT), {
+    ...DECLARED_REPORT,
+    to: "someone-else@example.test",
+  });
+  expect(caller.manifest.issues).toEqual([
+    { step_id: "send_mail", code: "binding_mismatch", call_path: ["run_child"] },
+  ]);
+  expect(caller.eligible_for_repeated_runs).toBe(false);
+});
+
 test("a clean transactional child is still reported to its caller", () => {
   const transactional = {
     kind: "gmail_transactional" as const,

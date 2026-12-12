@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { _withDriverFetchForTests } from "../../connectors/drivers/fetch-seam.ts";
+import { withSelfHostedDriverFetchForTests } from "../../test-helpers/driver-fetch.ts";
 import { withMcpCredentialObserver } from "./credential-observation.ts";
 import {
   FAKE_ISSUER,
@@ -125,7 +125,7 @@ test("a refresh response cannot acquire the identity of an intervening authoriza
       },
       { preconnect() {} },
     );
-    await _withDriverFetchForTests(responseFetch, async () => {
+    await withSelfHostedDriverFetchForTests(responseFetch, async () => {
       const response = await automatic.fetch(`${FAKE_ISSUER}/token`, { method: "POST" });
       await response.json();
     });

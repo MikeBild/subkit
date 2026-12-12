@@ -28,10 +28,7 @@ function step(overrides: Partial<DryRunStepSummary> = {}): DryRunStepSummary {
 const baseDecision: PreviewDecisionInput = {
   dryRunGreen: true,
   dryRunRequiresRepair: false,
-  judgeBlocked: false,
   judgeSkipped: false,
-  judgeEscalate: false,
-  doneGuidance: null,
   askBeforeWriting: false,
   saveDeclined: false,
   wouldReplacePersisted: false,
@@ -47,7 +44,6 @@ describe("previewDecision", () => {
     expect(decide({})).toEqual({
       cleanPreview: true,
       greenPendingSave: false,
-      judgeExhausted: false,
       nextActions: ["save_workflow_draft"],
       nextPrompt: "Committing the workflow",
     });
@@ -58,7 +54,6 @@ describe("previewDecision", () => {
     expect(decide({ judgeSkipped: true, wouldReplacePersisted: true })).toEqual({
       cleanPreview: false,
       greenPendingSave: true,
-      judgeExhausted: false,
       nextActions: ["save_workflow_draft"],
       nextPrompt:
         "Preview is green, but no goal was set, so nothing judged it against one — and committing would REPLACE an existing persisted workflow. Not auto-committed. Tell the user which workflow would be replaced and let them decide, then call save_workflow_draft.",
@@ -80,7 +75,6 @@ describe("previewDecision", () => {
     expect(decide({ saveDeclined: true })).toEqual({
       cleanPreview: false,
       greenPendingSave: true,
-      judgeExhausted: false,
       nextActions: [],
       nextPrompt:
         "Preview is green. The user asked not to save, so stop here and report the result.",
@@ -91,55 +85,28 @@ describe("previewDecision", () => {
     ]);
   });
 
-  test("routes a blocked judge to revision, exhaustion or escalation", () => {
-    expect(decide({ judgeBlocked: true })).toEqual({
-      cleanPreview: false,
-      greenPendingSave: false,
-      judgeExhausted: false,
-      nextActions: ["edit_workflow_patch", "inspect_workflow_draft", "dry_run_workflow"],
-      nextPrompt:
-        "Revise the workflow so the preview satisfies the goal (edit_workflow_patch), then re-run dry_run_workflow",
-    });
-    expect(decide({ judgeBlocked: true, doneGuidance: "ask the user" })).toEqual({
-      cleanPreview: false,
-      greenPendingSave: false,
-      judgeExhausted: true,
-      nextActions: ["save_workflow_draft", "edit_workflow_patch"],
-      nextPrompt: "ask the user",
-    });
-    expect(
-      decide({ judgeBlocked: true, doneGuidance: "escalate", judgeEscalate: true }).nextActions,
-    ).toEqual(["save_workflow_draft"]);
-    expect(decide({ doneGuidance: "unused" }).judgeExhausted).toBe(false);
-  });
-
   test("routes a red preview to diagnosis or a re-run", () => {
     expect(decide({ dryRunGreen: false, dryRunRequiresRepair: true })).toEqual({
       cleanPreview: false,
       greenPendingSave: false,
-      judgeExhausted: false,
       nextActions: ["diagnose_latest_execution", "edit_workflow_patch", "inspect_workflow_draft"],
       nextPrompt: "Open diagnosis to see why the preview needs repair",
     });
     expect(decide({ dryRunGreen: false })).toEqual({
       cleanPreview: false,
       greenPendingSave: false,
-      judgeExhausted: false,
       nextActions: ["inspect_workflow_draft", "edit_workflow_patch"],
       nextPrompt: "Re-run preview after fixing step `s9`",
     });
   });
 
-  test("never commits and asks for a save at once, and only commits green unblocked previews", () => {
+  test("never commits and asks for a save at once, and only commits green previews", () => {
     fc.assert(
       fc.property(
         fc.record({
           dryRunGreen: fc.boolean(),
           dryRunRequiresRepair: fc.boolean(),
-          judgeBlocked: fc.boolean(),
           judgeSkipped: fc.boolean(),
-          judgeEscalate: fc.boolean(),
-          doneGuidance: fc.option(fc.string(), { nil: null }),
           askBeforeWriting: fc.boolean(),
           saveDeclined: fc.boolean(),
           wouldReplacePersisted: fc.boolean(),
@@ -149,13 +116,10 @@ describe("previewDecision", () => {
           const d = previewDecision(input);
           expect(d.cleanPreview && d.greenPendingSave).toBe(false);
           if (d.cleanPreview) {
-            expect(input.dryRunGreen && !input.judgeBlocked && !input.askBeforeWriting).toBe(true);
+            expect(input.dryRunGreen && !input.askBeforeWriting).toBe(true);
             expect(input.saveDeclined).toBe(false);
           }
-          expect(d.judgeExhausted).toBe(input.judgeBlocked && input.doneGuidance !== null);
-          expect(d.cleanPreview || d.greenPendingSave).toBe(
-            input.dryRunGreen && !input.judgeBlocked,
-          );
+          expect(d.cleanPreview || d.greenPendingSave).toBe(input.dryRunGreen);
         },
       ),
       FC,
@@ -166,12 +130,8 @@ describe("previewDecision", () => {
 describe("previewErrorCode", () => {
   const failed = [step(), step({ step_key: "b", status: "failed", error: { code: "http_500" } })];
 
-  test("ranks judge escalation, judge failure, step failure and repair", () => {
-    const base = { judgeEscalate: false, judgeBlocked: false, runStatus: "succeeded", steps: [] };
-    expect(previewErrorCode({ ...base, judgeEscalate: true, judgeBlocked: true })).toBe(
-      "preview_judge_exhausted",
-    );
-    expect(previewErrorCode({ ...base, judgeBlocked: true })).toBe("preview_judge_failed");
+  test("ranks step failure and repair", () => {
+    const base = { runStatus: "succeeded", steps: [] };
     expect(previewErrorCode(base)).toBe("preview_needs_repair");
     expect(previewErrorCode({ ...base, runStatus: "failed", steps: failed })).toBe(
       "draft_step_failed:http_500",
@@ -192,9 +152,6 @@ const baseSummary: PreviewSummaryInput = {
   stoppedMessage: null,
   lastStepSummary: undefined,
   runErrorMessage: undefined,
-  judgeOutcome: null,
-  judgeBlocked: false,
-  doneAttempts: null,
   repairCount: 1,
 };
 
@@ -215,45 +172,12 @@ describe("previewSummaryOf", () => {
     expect(summarize(failed)).toBe("Run stopped at step `b`: unknown error");
   });
 
-  test("explains a blocked judge verdict", () => {
-    const judged = {
-      judgeBlocked: true,
-      judgeOutcome: { verdict: "partial" as const, reason: "half", missing: ["x", "y"] },
-    };
-    expect(summarize(judged)).toBe(
-      "Ran 2 steps without errors, but the preview does not satisfy the user's goal (judge verdict: partial): half Missing: x; y. Fix via edit_workflow_patch and re-run dry_run_workflow — or, after the user explicitly confirms, commit anyway via save_workflow_draft.",
-    );
-    expect(
-      summarize({
-        ...judged,
-        stepsRan: 1,
-        doneAttempts: 3,
-        judgeOutcome: { verdict: "failed", reason: "none", missing: [] },
-      }),
-    ).toBe(
-      "Ran 1 step without errors, but after 3 attempts the preview still does not satisfy the user's goal (judge verdict: failed): none It was NOT committed. STOP re-running dry_run_workflow — tell the user what is missing and ask how to proceed, or commit as-is via save_workflow_draft.",
-    );
-  });
-
   test("falls back to the repair message", () => {
     expect(summarize({})).toBe(
       "Ran 2 steps, but the preview needs repair — 1 blocking warning. Fix the flagged step before committing.",
     );
-    expect(summarize({ stepsRan: 1, repairCount: 2, judgeBlocked: true })).toBe(
+    expect(summarize({ stepsRan: 1, repairCount: 2 })).toBe(
       "Ran 1 step, but the preview needs repair — 2 blocking warnings. Fix the flagged step before committing.",
-    );
-    expect(
-      summarize({ repairCount: 0, judgeBlocked: true, judgeOutcome: { verdict: "skipped" } }),
-    ).toBe(
-      "Ran 2 steps, but the preview needs repair — 0 blocking warnings. Fix the flagged step before committing.",
-    );
-    expect(
-      summarize({
-        judgeOutcome: { verdict: "failed", reason: "r", missing: [] },
-        doneAttempts: 2,
-      }),
-    ).toBe(
-      "Ran 2 steps, but the preview needs repair — 1 blocking warning. Fix the flagged step before committing.",
     );
   });
 });

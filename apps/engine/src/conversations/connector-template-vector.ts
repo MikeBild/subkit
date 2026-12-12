@@ -37,6 +37,8 @@ const localEmbedder: HybridEmbedder = {
   embed: embedTexts,
 };
 
+const TEMPLATE_MIN_COSINE = 0.35;
+
 const templateVectorCache = new Map<string, number[]>();
 
 async function embedTemplates(
@@ -97,7 +99,7 @@ export async function suggestConnectorTemplatesHybrid(
   );
   const ranked = templates
     .map((t, i) => ({ template: t, score: cosineSimilarity(qVec, tplVecs[i] ?? []) }))
-    .filter((r) => r.score > 0)
+    .filter((r) => r.score >= TEMPLATE_MIN_COSINE)
     .sort((a, b) => b.score - a.score)
     .slice(0, args.limit);
   return ranked.length > 0 ? ranked : lexical.slice(0, args.limit);

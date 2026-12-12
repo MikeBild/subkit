@@ -1,7 +1,7 @@
 ---
 slug: webhooks-and-triggers
 scope: global
-title: Webhooks & Triggers
+title: Webhooks and triggers
 description: Mental model for how subkit starts a workflow — request, webhook, or schedule trigger — plus inbound signed ingress. Thin pointer; the full reference lives in the sk-ref-webhooks knowledge source.
 activates_when: [{"kind":"intent_keyword","word":"webhook"},{"kind":"intent_keyword","word":"inbound hook"},{"kind":"intent_keyword","word":"trigger"},{"kind":"intent_keyword","word":"schedule"},{"kind":"intent_keyword","word":"cron"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [authoring]
 version: 5
 ---
 
-# Webhooks & Triggers
+# Webhooks and triggers
 
 ## Mental model
 

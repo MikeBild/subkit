@@ -21,6 +21,17 @@ export function assertReleaseRefsUnchanged(
   }
 }
 
+export function assertReleaseSourceUnchanged(source: {
+  verified: string;
+  checkout: string;
+  dirty: string;
+  onOriginMain: boolean;
+}): void {
+  if (source.checkout !== source.verified || source.dirty !== "" || !source.onOriginMain) {
+    throw new Error("Release source changed during verification; refusing to publish gate status");
+  }
+}
+
 export function assertReleaseGateStatus(raw: unknown, tag: string, commit: string): void {
   const context = releaseGateContext(tag);
   if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error("Invalid release commit");

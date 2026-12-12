@@ -141,7 +141,7 @@ test("review reuses the first non-revoked non-expired approval environment", () 
   ).toEqual({ environment: "prod", reason: "existing_approval" });
   expect(environmentDecision([authority({ valid_until: instant(-1) })])).toEqual({
     environment: "prod",
-    reason: "existing_approval",
+    reason: "previous_approval",
   });
   expect(environmentDecision([])).toBeNull();
 });

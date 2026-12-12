@@ -95,7 +95,9 @@ export function Report({ report }: { report: ReportView }) {
                 {report.preview.map((fact) => (
                   <div key={fact.label} className="contents">
                     <dt className="text-muted-foreground">{t(fact.label)}</dt>
-                    <dd className="min-w-0 truncate font-mono">{fact.value}</dd>
+                    <dd className="min-w-0 truncate font-mono">
+                      {fact.valueKey ? t(fact.valueKey, { size: fact.value }) : fact.value}
+                    </dd>
                   </div>
                 ))}
               </dl>

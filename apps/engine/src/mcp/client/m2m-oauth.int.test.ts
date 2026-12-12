@@ -51,6 +51,7 @@ const _origDatabaseUrl = testEnv.DATABASE_URL;
 
 beforeAll(async () => {
   __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
     makeClient: (row) => makeFakeM2mClient(row.slug),
   });
 

@@ -1,6 +1,8 @@
 import { z } from "@hono/zod-openapi";
+import { INTAKE_ITEM_STATES } from "@shared/collection-states.ts";
 import { INTAKE_FILE_BODY_MAX_CHARS } from "../../knowledge/index.ts";
 import { CategorySchema } from "../catalog-metadata.ts";
+import { CountRecordSchema, NextCursorSchema, stateFacetSchema } from "../collection-facets.ts";
 import {
   CapturedAtInputSchema,
   IntakeAttachmentSchema,
@@ -122,10 +124,6 @@ export const ProposalSchema = z
 
 export const CreateItemSchema = z
   .object({
-    independent_note: z
-      .boolean()
-      .optional()
-      .describe("Keep a source-less note separate from similarity matches."),
     client_request_id: z.string().uuid(),
     category: CategorySchema.optional(),
     title: z.string().trim().min(1).max(1_000),
@@ -140,9 +138,23 @@ export const CreateItemSchema = z
     body: z.string().min(1).max(2_000_000),
     note: z.string().max(20_000).optional(),
     original_snapshot: SnapshotSchema.optional(),
+    independent_note: z
+      .boolean()
+      .optional()
+      .describe(
+        "Collect a note on its own: it is never merged into a similar open item and no similar item is merged into it. Only for notes without source_url.",
+      ),
   })
   .superRefine((value, ctx) => {
-    if (value.source_url !== undefined) return;
+    if (value.source_url !== undefined) {
+      if (value.independent_note === true)
+        ctx.addIssue({
+          code: "custom",
+          message: "independent_note applies only to a note without source_url",
+          path: ["independent_note"],
+        });
+      return;
+    }
     if (value.original_snapshot?.source_url !== undefined)
       ctx.addIssue({
         code: "custom",
@@ -209,6 +221,15 @@ export const RejectProposalSchema = z
 export const ListItemsResponse = z.object({
   items: z.array(ItemSchema),
   total: z.number().int().nonnegative(),
+  next_cursor: NextCursorSchema,
+  facets: z
+    .object({
+      state: stateFacetSchema(INTAKE_ITEM_STATES),
+      category: CountRecordSchema,
+      source: CountRecordSchema.describe("Items per source host, e.g. `heise.de`."),
+    })
+    .optional()
+    .describe("Present only with facets=true."),
 });
 const MentionItemSchema = z.object({
   id: z.string().uuid(),

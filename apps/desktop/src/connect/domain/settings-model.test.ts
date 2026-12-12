@@ -49,6 +49,7 @@ function main(patch: Partial<ConnectState> = {}): ConnectState {
     local: LOCAL_UNAVAILABLE,
     platform: platformCapabilities("darwin", "arm64"),
     defaultServer: null,
+    liveActive: false,
     report: CLOSED_REPORT,
     ...patch,
   };
@@ -79,6 +80,11 @@ describe("settings model", () => {
     expect(model.shareDiagnostics).toBe(false);
     expect(model.quietHours).toEqual({ enabled: true, start: "22:00", end: "07:00" });
     expect(model.locale).toBe("system");
+  });
+
+  test("the live view row follows the running live session", () => {
+    expect(settingsFor(main()).liveActive).toBe(false);
+    expect(settingsFor(main({ liveActive: true })).liveActive).toBe(true);
   });
 
   test("updates off in this build show the status without a button", () => {

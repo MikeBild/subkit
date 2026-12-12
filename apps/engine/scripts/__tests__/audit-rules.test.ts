@@ -277,6 +277,16 @@ describe("subsystemEntryHits", () => {
     ).toEqual([`${src}files/read.ts`]);
   });
 
+  test("accepts modules directly in a subsystem's public/ folder as official entries", () => {
+    expect(
+      subsystemEntryHits(`${src}chat/gateway.ts`, [
+        imp("../conversations/public/elicitation.ts", `${src}conversations/public/elicitation.ts`),
+        imp("../conversations/public/deep/x.ts", `${src}conversations/public/deep/x.ts`),
+        imp("../conversations/cards/act.ts", `${src}conversations/cards/act.ts`),
+      ]).map((hit) => hit.what),
+    ).toEqual([`${src}conversations/public/deep/x.ts`, `${src}conversations/cards/act.ts`]);
+  });
+
   test("counts deep imports from top-level engine files too", () => {
     expect(
       subsystemEntryHits(`${src}engine-main.ts`, [

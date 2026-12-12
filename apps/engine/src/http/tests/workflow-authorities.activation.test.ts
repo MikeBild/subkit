@@ -541,3 +541,36 @@ test("a hook-started workflow is offered thirty days sized from its recent deliv
   expect(dev.suggested_bounds.max_runs).toBe(1);
   expect(dev.suggested_bounds_basis).toEqual({ kind: "manual" });
 });
+
+test("a run requested with a production grant starts the pending chat run in production", async () => {
+  const f = await fixture();
+  const pending = await pendingLiveTest(f);
+  const preview = await app.request(`${f.previewPath}?environment=prod`, {
+    headers: browserHeaders,
+  });
+  expect(preview.status).toBe(200);
+  const reviewed = (await preview.json()) as {
+    digest: string;
+    suggested_bounds: { valid_from: string; valid_until: string; max_runs: number };
+  };
+  const authority = await app.request(`${f.base}/execution-authorities`, {
+    method: "POST",
+    headers: browserHeaders,
+    body: JSON.stringify({
+      workflow_version_id: f.version.id,
+      execution_environment: "prod",
+      expected_manifest_digest: reviewed.digest,
+      ...reviewed.suggested_bounds,
+      activation: { expected_current_version_id: null },
+      conversation_id: pending.conversation_id,
+      start_run: true,
+    }),
+  });
+  expect(authority.status).toBe(201);
+  expect(await authority.json()).toMatchObject({ live_test: { state: "queued" } });
+  const runs = await ctx.db
+    .select({ execution_mode: executions.execution_mode })
+    .from(executions)
+    .where(eq(executions.workflow_id, f.workflow.id));
+  expect(runs).toEqual([{ execution_mode: "prod" }]);
+});

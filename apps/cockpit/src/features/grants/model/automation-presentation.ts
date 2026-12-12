@@ -175,3 +175,21 @@ export function automationCard(
       return grantCard();
   }
 }
+
+function scheduled(trigger: unknown): boolean {
+  return (
+    trigger !== null &&
+    typeof trigger === "object" &&
+    (trigger as { kind?: unknown }).kind === "schedule"
+  );
+}
+
+export function scheduleNoteKey(
+  current: unknown,
+  next: unknown,
+): "chat.activation.scheduleKept" | "chat.activation.scheduleChanged" | null {
+  if (!scheduled(current) && !scheduled(next)) return null;
+  return JSON.stringify(current ?? null) === JSON.stringify(next ?? null)
+    ? "chat.activation.scheduleKept"
+    : "chat.activation.scheduleChanged";
+}

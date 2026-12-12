@@ -1,4 +1,4 @@
-export type AbstentionDecision = "raise" | "skip_pending_question" | "none";
+export type AbstentionDecision = "note" | "skip_pending_question" | "none";
 
 export function abstentionDecision(p: {
   commitAbstains: boolean;
@@ -6,5 +6,5 @@ export function abstentionDecision(p: {
   hasPendingQuestion: boolean;
 }): AbstentionDecision {
   if (!p.commitAbstains && !p.faithfulnessAbstains) return "none";
-  return p.hasPendingQuestion ? "skip_pending_question" : "raise";
+  return p.hasPendingQuestion ? "skip_pending_question" : "note";
 }

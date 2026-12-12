@@ -2,7 +2,6 @@ import type { ApprovalDecisionDenialCode } from "../../tools/index.ts";
 import type { AuthLocale } from "../routes/oauth/ui.ts";
 
 const en = {
-  context: "Allow once",
   pending: "Decision pending",
   title: "Allow this action once?",
   requester: "Requested by",
@@ -11,6 +10,9 @@ const en = {
   systemAccount: "System account",
   ownRequest: "Your request",
   titleForTarget: "Allow {operation} to {target} once?",
+  titleForRead: "Allow reading from {target} once?",
+  titleForWrite: "Allow writing to {target} once?",
+  titleForDelete: "Allow deleting in {target} once?",
   titleForRequests: "Allow {count} prepared requests once?",
   intro: "Allows exactly this one action. Anything else needs a new decision.",
   targetShort: "Target",
@@ -32,12 +34,12 @@ const en = {
   reasonAlwaysAsks:
     "Deleting, revoking, accepting or publishing proposals, and changes to credentials, access rights, settings or production always ask. You cannot switch this off, not with “Allow without asking” under request approvals and not for changes from AI clients.",
   reasonWriteGate:
-    "This action changes data in SubKit itself. “Request and device approvals” only covers requests to external systems and device actions, not changes to SubKit.",
+    "This action changes data in SubKit itself. Your rules only cover requests to external systems and device actions, not changes to SubKit.",
   reasonExternalDefault:
     "No “Allow without asking” rule covers this request. Rules only apply to connectors created after the rules were saved, or to existing connectors you applied them to.",
   reasonAskFirst:
-    "“Always ask first” is on for you. It applies to every write, even when the workspace allows requests without asking.",
-  reasonWorkspaceRule: "A rule under “Request and device approvals” asks before this request.",
+    "“Ask before writing” is on for you. It applies to every write, even when the workspace allows requests without asking.",
+  reasonWorkspaceRule: "One of your rules asks before this request.",
   reasonInput:
     "The inputs need a decision, for example a write, a connector’s full response or passing run data on.",
   reasonCredential: "The inputs contain credentials. This always asks.",
@@ -45,7 +47,7 @@ const en = {
   reasonHeldWrites:
     "The prepared run held back its writes. They are only sent after your decision.",
   openWorkspaceApprovals: "Open request approvals",
-  openAskFirst: "Open “Always ask first”",
+  openAskFirst: "Open “Ask before writing”",
   reasonChangeOptOut:
     "This action changes SubKit itself and can be undone. Admins can allow such changes from AI clients without asking under “Allow changes to SubKit from AI clients without asking”.",
   openChangeOptOut: "Open the setting for AI client changes",
@@ -63,7 +65,7 @@ const en = {
   expiry: "Decide by",
   claim: "After allowing",
   claimHelp:
-    "The system has {minutes} minutes to use this one-time permission. This does not prove that execution starts or succeeds within that time.",
+    "The system has at least {minutes} minutes, or until the request expires if that is later, to use this one-time permission. This does not prove that execution starts or succeeds within that time.",
   why: "Why a decision is needed",
   whyHelp:
     "This call requested a separate human decision. It cannot allow itself or extend an existing approval.",
@@ -99,7 +101,7 @@ const en = {
   step: "Step",
   method: "Operation",
   target: "Target (sensitive URL parts hidden)",
-  details: "Technical details",
+  details: "Details",
   via: "Requested via",
   signed: "Signed in as",
   attribution: "Your decision is recorded against this account.",
@@ -109,37 +111,44 @@ const en = {
   outcome: "Decision and execution are separate",
   outcomeHelp:
     "Check the execution history for the actual result. A permission, queue entry or used handle is not a successful external action.",
-  deadTitle: "Link expired or unavailable",
-  deadMessage:
-    "This link cannot be used to decide. Request a fresh review link. This page cannot establish whether an earlier decision or execution occurred.",
-  unknownLinkTitle: "Link invalid",
-  unknownLinkMessage:
-    "This approval link is not valid. Check that you opened the complete link without extra characters at the end. Older links are removed after a while; in that case, request a new link. No decision was recorded.",
-  invalidTitle: "Invalid submission",
-  invalidMessage: "A valid link and decision are required. This submission recorded no decision.",
-  signTitle: "Sign in to decide",
-  signMessage:
-    "Open the link again and sign in. This submission recorded no decision; an API key cannot replace a human browser session.",
-  csrfTitle: "Could not verify this submission",
-  csrfMessage:
-    "Open the link again and decide from that page. This submission recorded no decision.",
-  refusedTitle: "Nothing to decide",
-  unchanged: "Nothing was changed by this submission.",
-  approvedTitle: "Allowed once",
-  approvedMessage:
-    "The one-time permission was recorded. The assistant can use it within the allowed window; ask it to continue if needed. Execution outcome is not established here.",
-  queuedMessage:
-    "The one-time permission was recorded and continuation was queued. Queueing does not establish execution start or success. Check the execution history for the result.",
-  consumedTitle: "Permission used — outcome unknown",
-  consumedMessage:
-    "The one-time permission has been used and cannot be reused. This does not prove that the action was carried out or succeeded. Check the execution history.",
-  declinedTitle: "Declined",
-  declinedMessage:
-    "This request was declined and cannot allow the action. This decision says nothing about earlier preparation or other executions.",
+  result: {
+    allowedTitle: "Allowed",
+    declinedTitle: "Declined",
+    expiredTitle: "Expired",
+    answeredTitle: "Already answered",
+    linkTitle: "Link not valid",
+    signTitle: "Sign in to decide",
+    checkTitle: "Not sent",
+    refusedTitle: "Not possible",
+    allowed: "{what}, once.",
+    declined: "{what}, not allowed.",
+    expired: "This link no longer works.",
+    answeredGranted: "This request is already allowed.",
+    answeredDeclined: "This request was already declined.",
+    answeredUsed: "This permission was already used.",
+    link: "Open the complete link again.",
+    sign: "Open the link again and sign in.",
+    check: "Open the link again and decide there.",
+    continues: "The assistant continues now.",
+    close: "You can close this window.",
+    newLink: "Ask the assistant for a new link.",
+    nothingDecided: "Nothing was decided.",
+    nothingChanged: "Nothing was changed.",
+    toChat: "Back to chat",
+    viewRun: "View run",
+    whatTarget: "{operation} to {target}",
+    whatRead: "Read from {target}",
+    whatWrite: "Write to {target}",
+    whatDelete: "Delete in {target}",
+    whatRequests: "{count} prepared requests",
+    whatRename: "Rename {workflow}",
+    whatChange: "Change {workflow}",
+    whatTool: "Run {tool}",
+    whatToolTarget: "{tool} on {target}",
+  },
 };
 
 const de: typeof en = {
-  context: "Einmal erlauben",
   pending: "Entscheidung ausstehend",
   title: "Diese Aktion einmal erlauben?",
   requester: "Angefragt von",
@@ -148,6 +157,9 @@ const de: typeof en = {
   systemAccount: "Systemkonto",
   ownRequest: "Eigene Anfrage",
   titleForTarget: "{operation} an {target} einmal erlauben?",
+  titleForRead: "Lesen aus {target} einmal erlauben?",
+  titleForWrite: "Schreiben in {target} einmal erlauben?",
+  titleForDelete: "Löschen in {target} einmal erlauben?",
   titleForRequests: "{count} vorbereitete Zugriffe einmal erlauben?",
   intro: "Erlaubt genau diese eine Aktion. Alles Weitere braucht eine neue Entscheidung.",
   targetShort: "Ziel",
@@ -170,13 +182,12 @@ const de: typeof en = {
   reasonAlwaysAsks:
     "Löschen, Widerrufen, das Übernehmen oder Veröffentlichen von Vorschlägen und Änderungen an Zugangsdaten, Rechten, Einstellungen oder an der Produktion fragen immer. Das lässt sich nicht abschalten, weder mit „Ohne Rückfrage“ unter den Freigaben für Anfragen noch für Änderungen über KI-Clients.",
   reasonWriteGate:
-    "Diese Aktion ändert Daten in SubKit selbst. „Freigaben für Anfragen und Geräteaktionen“ gilt nur für Anfragen an externe Systeme und für Geräteaktionen, nicht für Änderungen an SubKit.",
+    "Diese Aktion ändert Daten in SubKit selbst. Deine Regeln gelten nur für Anfragen an externe Systeme und für Geräteaktionen, nicht für Änderungen an SubKit.",
   reasonExternalDefault:
     "Für diese Anfrage gilt keine Regel „Ohne Rückfrage“. Regeln gelten nur für Connectors, die nach dem Speichern der Regeln angelegt wurden, oder für bestehende Connectors, auf die du sie angewendet hast.",
   reasonAskFirst:
-    "Bei dir ist „Immer vorher fragen“ eingeschaltet. Das gilt für jeden Schreibzugriff, auch wenn der Arbeitsbereich Anfragen ohne Rückfrage erlaubt.",
-  reasonWorkspaceRule:
-    "Eine Regel unter „Freigaben für Anfragen und Geräteaktionen“ verlangt für diese Anfrage eine Rückfrage.",
+    "Bei dir ist „Vor dem Schreiben fragen“ eingeschaltet. Das gilt für jeden Schreibzugriff, auch wenn der Arbeitsbereich Anfragen ohne Rückfrage erlaubt.",
+  reasonWorkspaceRule: "Eine deiner Regeln verlangt für diese Anfrage eine Rückfrage.",
   reasonInput:
     "Die Eingaben verlangen eine Entscheidung, etwa ein Schreibzugriff, die vollständige Antwort eines Connectors oder die Weitergabe von Run-Daten.",
   reasonCredential: "Die Eingaben enthalten Zugangsdaten. Das fragt immer.",
@@ -184,7 +195,7 @@ const de: typeof en = {
   reasonHeldWrites:
     "Der vorbereitete Run hat seine Schreibzugriffe zurückgehalten. Sie werden erst nach deiner Entscheidung gesendet.",
   openWorkspaceApprovals: "Freigaben für Anfragen öffnen",
-  openAskFirst: "„Immer vorher fragen“ öffnen",
+  openAskFirst: "„Vor dem Schreiben fragen“ öffnen",
   reasonChangeOptOut:
     "Diese Aktion ändert SubKit selbst und lässt sich rückgängig machen. Admins können solche Änderungen über KI-Clients unter „Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben“ ohne Rückfrage zulassen.",
   openChangeOptOut: "Einstellung für KI-Clients öffnen",
@@ -202,7 +213,7 @@ const de: typeof en = {
   expiry: "Entscheiden bis",
   claim: "Nach dem Erlauben",
   claimHelp:
-    "Das System hat {minutes} Minuten, um diese einmalige Erlaubnis zu nutzen. Das bestätigt weder den Start noch den Erfolg innerhalb dieses Zeitfensters.",
+    "Das System hat mindestens {minutes} Minuten oder bis die Anfrage abläuft, je nachdem, was später ist, um diese einmalige Erlaubnis zu nutzen. Das bestätigt weder den Start noch den Erfolg innerhalb dieses Zeitfensters.",
   why: "Warum eine Entscheidung nötig ist",
   whyHelp:
     "Dieser Aufruf hat eine eigene menschliche Entscheidung angefordert. Er kann sich weder selbst erlauben noch eine bestehende Freigabe erweitern.",
@@ -239,7 +250,7 @@ const de: typeof en = {
   step: "Schritt",
   method: "Operation",
   target: "Ziel (sensible URL-Bestandteile verborgen)",
-  details: "Technische Details",
+  details: "Details",
   via: "Angefordert über",
   signed: "Angemeldet als",
   attribution: "Deine Entscheidung wird diesem Konto zugeordnet.",
@@ -249,34 +260,41 @@ const de: typeof en = {
   outcome: "Entscheidung und Run sind getrennt",
   outcomeHelp:
     "Das tatsächliche Ergebnis steht im Run-Verlauf. Eine Erlaubnis, ein Warteschlangeneintrag oder eine genutzte Erlaubnis ist keine erfolgreiche externe Aktion.",
-  deadTitle: "Link abgelaufen oder nicht verfügbar",
-  deadMessage:
-    "Mit diesem Link ist keine Entscheidung möglich. Fordere einen neuen Link an. Diese Seite kann nicht feststellen, ob früher eine Entscheidung oder ein Run stattgefunden hat.",
-  unknownLinkTitle: "Link ungültig",
-  unknownLinkMessage:
-    "Dieser Freigabe-Link ist ungültig. Prüfe, ob du den vollständigen Link ohne zusätzliche Zeichen am Ende geöffnet hast. Ältere Links werden nach einiger Zeit entfernt; fordere in diesem Fall einen neuen Link an. Es wurde keine Entscheidung gespeichert.",
-  invalidTitle: "Ungültige Übermittlung",
-  invalidMessage:
-    "Ein gültiger Link und eine Entscheidung sind erforderlich. Durch diese Übermittlung wurde keine Entscheidung gespeichert.",
-  signTitle: "Zum Entscheiden anmelden",
-  signMessage:
-    "Öffne den Link erneut und melde dich an. Diese Übermittlung hat keine Entscheidung gespeichert; ein API-Schlüssel ersetzt keine menschliche Browsersitzung.",
-  csrfTitle: "Diese Übermittlung konnte nicht geprüft werden",
-  csrfMessage:
-    "Öffne den Link erneut und entscheide dort. Durch diese Übermittlung wurde keine Entscheidung gespeichert.",
-  refusedTitle: "Keine Entscheidung mehr möglich",
-  unchanged: "Durch diese Übermittlung wurde nichts geändert.",
-  approvedTitle: "Einmal erlaubt",
-  approvedMessage:
-    "Die einmalige Erlaubnis wurde gespeichert. Der Assistent kann sie innerhalb des erlaubten Zeitfensters nutzen; bitte ihn bei Bedarf fortzufahren. Das Ausführungsergebnis steht hier nicht fest.",
-  queuedMessage:
-    "Die einmalige Erlaubnis wurde gespeichert und die Fortsetzung eingereiht. Der Warteschlangeneintrag bestätigt weder Start noch Erfolg. Prüfe das Ergebnis im Run-Verlauf.",
-  consumedTitle: "Erlaubnis genutzt — Ergebnis unbekannt",
-  consumedMessage:
-    "Die einmalige Erlaubnis wurde genutzt und kann nicht erneut verwendet werden. Das belegt weder den Run noch seinen Erfolg. Prüfe den Run-Verlauf.",
-  declinedTitle: "Abgelehnt",
-  declinedMessage:
-    "Diese Anfrage wurde abgelehnt und kann die Aktion nicht erlauben. Diese Entscheidung bewertet weder frühere Vorbereitungen noch andere Runs.",
+  result: {
+    allowedTitle: "Erlaubt",
+    declinedTitle: "Abgelehnt",
+    expiredTitle: "Abgelaufen",
+    answeredTitle: "Schon beantwortet",
+    linkTitle: "Link ungültig",
+    signTitle: "Zum Entscheiden anmelden",
+    checkTitle: "Nicht übermittelt",
+    refusedTitle: "Nicht möglich",
+    allowed: "{what}\u00a0– einmal.",
+    declined: "{what}\u00a0– nicht erlaubt.",
+    expired: "Dieser Link gilt nicht mehr.",
+    answeredGranted: "Diese Anfrage ist schon erlaubt.",
+    answeredDeclined: "Diese Anfrage wurde schon abgelehnt.",
+    answeredUsed: "Diese Erlaubnis wurde schon genutzt.",
+    link: "Öffne den vollständigen Link noch einmal.",
+    sign: "Öffne den Link noch einmal und melde dich an.",
+    check: "Öffne den Link noch einmal und entscheide dort.",
+    continues: "Der Assistent macht jetzt weiter.",
+    close: "Du kannst dieses Fenster schließen.",
+    newLink: "Bitte den Assistenten um einen neuen Link.",
+    nothingDecided: "Es wurde nichts entschieden.",
+    nothingChanged: "Es wurde nichts geändert.",
+    toChat: "Zum Chat",
+    viewRun: "Run ansehen",
+    whatTarget: "{operation} an {target}",
+    whatRead: "Aus {target} lesen",
+    whatWrite: "In {target} schreiben",
+    whatDelete: "In {target} löschen",
+    whatRequests: "{count} vorbereitete Anfragen",
+    whatRename: "{workflow} umbenennen",
+    whatChange: "{workflow} ändern",
+    whatTool: "{tool} ausführen",
+    whatToolTarget: "{tool} für {target}",
+  },
 };
 
 export function approvalCopy(locale: AuthLocale): typeof en {
@@ -284,13 +302,13 @@ export function approvalCopy(locale: AuthLocale): typeof en {
 }
 
 export function approvalDenialCopy(code: ApprovalDecisionDenialCode, locale: AuthLocale): string {
-  const copy = approvalCopy(locale);
+  const result = approvalCopy(locale).result;
   const messages: Record<ApprovalDecisionDenialCode, string> = {
-    approval_not_found: copy.deadMessage,
-    approval_already_granted: copy.approvedMessage,
-    approval_already_declined: copy.declinedMessage,
-    approval_already_used: copy.consumedMessage,
-    approval_expired: copy.deadMessage,
+    approval_not_found: result.expired,
+    approval_already_granted: result.answeredGranted,
+    approval_already_declined: result.answeredDeclined,
+    approval_already_used: result.answeredUsed,
+    approval_expired: result.expired,
   };
   return messages[code];
 }

@@ -1,6 +1,7 @@
 name: journeys
 run-name: >-
   journeys ${{ github.event_name == 'issues' && format('retest #{0}', github.event.issue.number)
+  || github.event_name == 'workflow_run' && github.event.workflow_run.display_title
   || format('{0} {1} {2}', inputs.mode || 'run', inputs.target || 'main', inputs.trigger || 'manual') }}
 
 on:
@@ -23,12 +24,15 @@ on:
         default: ""
   issues:
     types: [closed]
+  workflow_run:
+    workflows: [desktop-release]
+    types: [completed]
 
 permissions:
   contents: read
 
 concurrency:
-  group: journeys-${{ inputs.mode || 'retest' }}-${{ inputs.target || 'main' }}-${{ github.event.issue.number || 'all' }}
+  group: journeys-${{ inputs.mode || github.event_name }}-${{ inputs.target || 'main' }}-${{ github.event.issue.number || github.event.workflow_run.id || 'all' }}
   cancel-in-progress: false
 
 env:
@@ -37,11 +41,36 @@ env:
   REPORT_DIR: ${{ github.workspace }}/.journeys
 
 jobs:
-  prepare:
+  signed-desktop:
     if: >-
+      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.display_title, 'desktop-release v') &&
+      !endsWith(github.event.workflow_run.display_title, ' dry-run')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      published: ${{ steps.check.outputs.published }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DESKTOP_RELEASE: ${{ github.event.workflow_run.display_title }}
+        run: |
+          set -euo pipefail
+          tag=${DESKTOP_RELEASE#desktop-release }
+          published=$(gh release view -R "$GITHUB_REPOSITORY" "$tag" --json assets \
+            -q '[.assets[].name] | contains(["latest-mac.yml", "subkit-desktop-mac-arm64.dmg"])' 2>/dev/null || echo false)
+          [[ "$published" == true ]] || echo "::notice title=desktop-not-published::$tag carries no signed Desktop build; no Desktop journeys start"
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+
+  prepare:
+    needs: signed-desktop
+    if: >-
+      !cancelled() && (
       (github.event_name == 'workflow_dispatch' && inputs.mode == 'run') ||
       (github.event_name == 'issues' && github.event.issue.state_reason == 'completed' &&
-       contains(github.event.issue.labels.*.name, 'found-by-qa'))
+       contains(github.event.issue.labels.*.name, 'found-by-qa')) ||
+      (github.event_name == 'workflow_run' && needs.signed-desktop.outputs.published == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -51,6 +80,7 @@ jobs:
       linux: ${{ steps.plan.outputs.linux }}
       desktop: ${{ steps.plan.outputs.desktop }}
       desktop_target: ${{ steps.plan.outputs.desktop_target }}
+      target: ${{ steps.scope.outputs.target }}
       trigger: ${{ steps.scope.outputs.trigger }}
       only: ${{ steps.scope.outputs.only }}
       retest: ${{ steps.scope.outputs.retest }}
@@ -71,11 +101,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ github.event.issue.number }}
+          DESKTOP_RELEASE: ${{ github.event.workflow_run.display_title }}
           TARGET: ${{ inputs.target || 'main' }}
           TRIGGER: ${{ inputs.trigger || 'manual' }}
           ONLY: ${{ inputs.only }}
         run: |
           set -euo pipefail
+          if [[ -n "$DESKTOP_RELEASE" ]]; then
+            TARGET=${DESKTOP_RELEASE#desktop-release }
+            TRIGGER=release
+          fi
+          echo "target=$TARGET" >> "$GITHUB_OUTPUT"
           if [[ -n "$ISSUE" ]]; then
             scope=$(bun qa/runner/cli.ts retest-target --issue "$ISSUE")
             journey=$(jq -r '.journey // empty' <<<"$scope")
@@ -91,24 +127,24 @@ jobs:
             { echo "only=$ONLY"; echo "retest="; echo "trigger=$TRIGGER"; echo "occurrence=$occurrence"; } >> "$GITHUB_OUTPUT"
           fi
       - name: Install dependencies
-        if: ${{ (inputs.target || 'main') == 'main' }}
+        if: ${{ steps.scope.outputs.target == 'main' }}
         run: for attempt in 1 2 3; do bun install --frozen-lockfile && exit 0; echo "install attempt $attempt failed"; sleep 20; done; exit 1
       - name: Cache embedding model
-        if: ${{ (inputs.target || 'main') == 'main' }}
+        if: ${{ steps.scope.outputs.target == 'main' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: apps/engine/assets/embeddings/minilm
           key: embedding-model-${{ hashFiles('vendor/embedding-assets.json') }}
       - name: Fetch embedding model into the build context
-        if: ${{ (inputs.target || 'main') == 'main' }}
+        if: ${{ steps.scope.outputs.target == 'main' }}
         run: bun scripts/fetch-embedding-assets.ts
       - name: Build or resolve the subject under test
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET: ${{ inputs.target || 'main' }}
+          TARGET: ${{ steps.scope.outputs.target }}
         run: bun qa/runner/cli.ts subject --target "$TARGET" --out "$REPORT_DIR/subject"
       - name: Save the engine image built from main
-        if: ${{ (inputs.target || 'main') == 'main' }}
+        if: ${{ steps.scope.outputs.target == 'main' }}
         run: |
           set -euo pipefail
           image=$(jq -r .engineImage "$REPORT_DIR/subject/subject-meta.json")
@@ -123,27 +159,40 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET: ${{ inputs.target || 'main' }}
+          EVENT: ${{ github.event_name }}
+          TARGET: ${{ steps.scope.outputs.target }}
           ONLY: ${{ steps.scope.outputs.only }}
           TRIGGER: ${{ steps.scope.outputs.trigger }}
         run: |
           set -euo pipefail
-          kind=release; [[ "$TARGET" == main ]] && kind=main
-          echo "linux=$(bun qa/runner/cli.ts plan --kind "$kind" --platform linux-x64 --shards 8 --only "$ONLY")" >> "$GITHUB_OUTPUT"
+          linux='{"include":[]}'
+          if [[ "$EVENT" != workflow_run ]]; then
+            linux=$(bun qa/runner/cli.ts plan --subject "$REPORT_DIR/subject" --platform linux-x64 --shards 8 --only "$ONLY")
+          fi
+          echo "linux=$linux" >> "$GITHUB_OUTPUT"
+          desktop_subject="$REPORT_DIR/subject"
           desktop_target=$TARGET
           if [[ "$TARGET" == main && "$TRIGGER" == nightly ]]; then
             desktop_target=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)
           fi
           desktop='{"include":[]}'
-          if [[ "$desktop_target" != main ]]; then
-            desktop=$(bun qa/runner/cli.ts plan --kind release --platform macos-arm64 --shards 1 --only "$ONLY")
+          signed=$(gh release view -R "$GITHUB_REPOSITORY" "$desktop_target" --json assets \
+            -q '[.assets[].name] | contains(["latest-mac.yml", "subkit-desktop-mac-arm64.dmg"])' 2>/dev/null || echo false)
+          if [[ "$desktop_target" != main && "$signed" != true ]]; then
+            echo "::notice title=desktop-deferred::$desktop_target has no signed Desktop build yet; desktop-release starts its Desktop journeys"
+          elif [[ "$desktop_target" != main ]]; then
+            if [[ "$desktop_target" != "$TARGET" ]]; then
+              desktop_subject="$REPORT_DIR/desktop-subject"
+              bun qa/runner/cli.ts subject --target "$desktop_target" --platform macos-arm64 --out "$desktop_subject"
+            fi
+            desktop=$(bun qa/runner/cli.ts plan --subject "$desktop_subject" --platform macos-arm64 --shards 1 --only "$ONLY")
           fi
           echo "desktop=$desktop" >> "$GITHUB_OUTPUT"
           echo "desktop_target=$desktop_target" >> "$GITHUB_OUTPUT"
 
   linux:
     needs: prepare
-    if: ${{ fromJSON(needs.prepare.outputs.linux).include[0] != null }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && fromJSON(needs.prepare.outputs.linux).include[0] != null }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     permissions:
@@ -182,6 +231,14 @@ jobs:
           retry sudo apt-get install -y -qq python3-pexpect jq >/dev/null
           echo "QA_CHROMIUM_EXECUTABLE=$(node -e "console.log(require('./qa/node_modules/playwright').chromium.executablePath())")" >> "$GITHUB_ENV"
           echo "QA_PLAYWRIGHT_MODULE=$PWD/qa/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Install Playwright Test for the chat-first journeys
+        if: ${{ contains(matrix.suites, 'chat-first') }}
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          retry() { local n=1; until "$@"; do (( n >= 3 )) && return 1; sleep $(( n * 10 )); n=$(( n + 1 )); done; }
+          retry bun install --frozen-lockfile
+          retry node_modules/.bin/playwright install --with-deps chromium
       - name: Install Web Clipper desktop tools
         if: ${{ contains(matrix.suites, 'clipper-nightly') }}
         timeout-minutes: 10
@@ -223,7 +280,7 @@ jobs:
 
   desktop:
     needs: prepare
-    if: ${{ fromJSON(needs.prepare.outputs.desktop).include[0] != null }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && fromJSON(needs.prepare.outputs.desktop).include[0] != null }}
     runs-on: macos-15
     timeout-minutes: 45
     permissions:
@@ -303,17 +360,46 @@ jobs:
           path: ${{ env.REPORT_DIR }}/reports
       - name: Summarize
         env:
-          TARGET: ${{ inputs.target || 'main' }}
+          TARGET: ${{ needs.prepare.outputs.target }}
           TRIGGER: ${{ needs.prepare.outputs.trigger }}
           DESKTOP_TARGET: ${{ needs.prepare.outputs.desktop_target }}
+          LINUX_PLANNED: ${{ fromJSON(needs.prepare.outputs.linux).include[0] != null }}
+          LINUX_RESULT: ${{ needs.linux.result }}
+          DESKTOP_PLANNED: ${{ fromJSON(needs.prepare.outputs.desktop).include[0] != null }}
+          DESKTOP_RESULT: ${{ needs.desktop.result }}
         run: |
           set -euo pipefail
-          mapfile -t reports < <(find "$REPORT_DIR/reports" -name reports.json)
-          (( ${#reports[@]} )) || { echo "No shard wrote a report" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          missing=""
+          if [[ "$LINUX_PLANNED" == true && "$LINUX_RESULT" != success && "$LINUX_RESULT" != failure ]]; then
+            missing+=" linux ($LINUX_RESULT)"
+          fi
+          if [[ "$DESKTOP_PLANNED" == true && "$DESKTOP_RESULT" != success && "$DESKTOP_RESULT" != failure ]]; then
+            missing+=" desktop ($DESKTOP_RESULT)"
+          fi
+          if [[ -n "$missing" ]]; then
+            echo "::error title=journeys-not-run::prepare planned these matrices but they did not run:$missing"
+            echo "Planned journeys did not run:$missing" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          reports=()
+          if [[ -d "$REPORT_DIR/reports" ]]; then
+            while IFS= read -r report; do reports+=("$report"); done < <(find "$REPORT_DIR/reports" -name reports.json)
+          fi
+          if (( ${#reports[@]} == 0 )); then
+            if [[ -n "$missing" ]]; then exit 1; fi
+            if [[ "$LINUX_PLANNED" != true && "$DESKTOP_PLANNED" != true ]]; then
+              echo "::notice title=journeys-none-planned::prepare planned no linux or desktop journeys for $TARGET ($TRIGGER); see the prepare notices"
+              echo "No journeys were planned for $TARGET ($TRIGGER)." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "::error title=journeys-no-report::linux ($LINUX_RESULT) and desktop ($DESKTOP_RESULT) ran but no shard wrote a report"
+            echo "No shard wrote a report: linux $LINUX_RESULT, desktop $DESKTOP_RESULT" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
           bun qa/runner/cli.ts summary --digest "$REPORT_DIR/digest.json" "${reports[@]}" >> "$GITHUB_STEP_SUMMARY"
           digest=$(jq -c --arg target "$TARGET" --arg trigger "$TRIGGER" --arg desktop "$DESKTOP_TARGET" --arg sha "$GITHUB_SHA" \
             '. + {target: $target, trigger: $trigger, desktopTarget: $desktop, commit: $sha}' "$REPORT_DIR/digest.json")
           echo "::notice title=journeys-digest::$digest"
+          if [[ -n "$missing" ]]; then exit 1; fi
 
   grow:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'grow'

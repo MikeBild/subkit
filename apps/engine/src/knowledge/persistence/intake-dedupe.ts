@@ -53,7 +53,7 @@ export async function recentOpenIntakeTexts(
         eq(intakeItems.tenant_id, p.tenant_id),
         inArray(intakeItems.state, [...OPEN_STATES]),
         sameTargetColumns(p.target),
-        sql`COALESCE(${intakeItems.original_snapshot}->>'independent_note', 'false') <> 'true'`,
+        sql`${intakeItems.original_snapshot} ->> 'independent' IS DISTINCT FROM 'true'`,
         p.exclude_request_id ? ne(intakeItems.client_request_id, p.exclude_request_id) : undefined,
       ),
     )

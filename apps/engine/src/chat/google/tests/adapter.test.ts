@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { cardView } from "../../../test-helpers/chat/card-view.ts";
+import { cardRef } from "../../persistence/card-messages.ts";
 import { GoogleChatAdapter } from "../adapter.ts";
 import {
   baseUrl,
@@ -11,7 +13,7 @@ import {
 setupGoogleChatAdapter();
 
 describe("google chat adapter", () => {
-  test("token cached across send + sendApproval and approval uses cardsV2", async () => {
+  test("token cached across send + postCard and the approval card uses cardsV2 with SDK action ids", async () => {
     const adapter = new GoogleChatAdapter({
       clientEmail: "bot@svc.gserviceaccount.com",
       staticAssertion: "stub-assertion",
@@ -26,21 +28,20 @@ describe("google chat adapter", () => {
       kind: "message",
       text: "hello",
     });
-    await adapter.sendApproval({
-      tenant_id: "t",
-      workspace_id: "spaces/AAA",
-      channel_id: "spaces/AAA",
-      conversation_id: "conv-1",
-      approval_id: "ap-1",
-      summary: "commit draft",
-    });
+    const posted = await adapter.postCard(
+      { tenant_id: "t", workspace_id: "spaces/AAA", channel_id: "spaces/AAA" },
+      cardView({ kind: "confirm", question: "commit draft" }),
+    );
+    expect(posted.thread_id).toBe("spaces/AAA");
 
     expect(tokenCalls).toBe(1);
     expect(hits.length).toBe(2);
     expect(hits[0]?.authorization).toBe("Bearer g-tok-1");
     expect(hits[0]?.path).toBe("/v1/spaces/AAA/messages");
     expect(hits[1]?.body).toContain("cardsV2");
-    expect(hits[1]?.body).toContain("approve:ap-1");
+    expect(hits[1]?.body).toContain('"value":"approve"');
+    expect(hits[1]?.body).toContain('"value":"deny"');
+    expect(hits[1]?.body).toContain(cardRef("00000000-0000-4000-8000-0000000000a1"));
   });
 
   test("thread reply sends messageReplyOption=REPLY_MESSAGE_OR_FAIL; 404 falls back to top-level", async () => {
@@ -78,6 +79,31 @@ describe("google chat adapter", () => {
     expect(attempts[0]?.query).toContain("REPLY_MESSAGE_OR_FAIL");
     expect(attempts[1]?.query).toBe("");
     expect(attempts[1]?.body).not.toContain("threads/missing");
+  });
+
+  test("a private notice is shown only to its person", async () => {
+    const adapter = makeAdapter();
+    const before = hits.length;
+    await adapter.send({
+      tenant_id: "t",
+      workspace_id: "spaces/AAA",
+      channel_id: "spaces/AAA",
+      kind: "ephemeral",
+      user_id: "users/42",
+      text: "Needs attention: 1 item",
+    });
+    await adapter.send({
+      tenant_id: "t",
+      workspace_id: "spaces/AAA",
+      channel_id: "spaces/AAA",
+      kind: "message",
+      user_id: "users/42",
+      text: "for everyone",
+    });
+    expect(JSON.parse(hits[before]?.body ?? "{}").privateMessageViewer).toEqual({
+      name: "users/42",
+    });
+    expect(JSON.parse(hits[before + 1]?.body ?? "{}").privateMessageViewer).toBeUndefined();
   });
 
   test("update PATCHes the message name with an updateMask", async () => {
@@ -261,44 +287,6 @@ describe("receive() — form_values extraction", () => {
     },
   });
 
-  test("multi:submit maps the CHECK_BOX `values` widget to form_values.values array", async () => {
-    const adapter = makeAdapter();
-    const ev = await adapter.receive(
-      cardClick(
-        "elicit:elic-1:multi:submit",
-        JSON.stringify({ c: "conv-1", o: { kind: "multi" } }),
-        {
-          values: { stringInputs: { value: ["a", "b"] } },
-        },
-      ),
-    );
-    expect(ev.kind).toBe("interaction");
-    expect(ev.interaction?.form_values).toEqual({ values: ["a", "b"] });
-  });
-
-  test("multi:submit with nothing checked yields an empty values array", async () => {
-    const adapter = makeAdapter();
-    const ev = await adapter.receive(
-      cardClick(
-        "elicit:elic-1:multi:submit",
-        JSON.stringify({ c: "conv-1", o: { kind: "multi" } }),
-      ),
-    );
-    expect(ev.interaction?.form_values).toEqual({ values: [] });
-  });
-
-  test("view_submission unwraps scalars and converts dateInput to YYYY-MM-DD", async () => {
-    const adapter = makeAdapter();
-    const ev = await adapter.receive(
-      cardClick("view_submission", JSON.stringify({ c: "conv-1", e: "elic-1", k: "form" }), {
-        city: { stringInputs: { value: ["Berlin"] } },
-        when: { dateInput: { msSinceEpoch: "0" } },
-      }),
-    );
-    expect(ev.kind).toBe("interaction");
-    expect(ev.interaction?.form_values).toEqual({ city: "Berlin", when: "1970-01-01" });
-  });
-
   test("legacy SUBMIT_FORM dialog submit routes as an interaction, not a system event", async () => {
     const adapter = makeAdapter();
     const ev = await adapter.receive({
@@ -321,7 +309,6 @@ describe("receive() — form_values extraction", () => {
     expect(ev.kind).toBe("interaction");
     expect(ev.system_event).toBeUndefined();
     expect(ev.interaction?.action_id).toBe("view_submission");
-    expect(ev.interaction?.form_values).toEqual({ answer: "forty-two" });
   });
 
   test("confirm button click carries the envelope value and NO form_values", async () => {

@@ -52,7 +52,7 @@ export function engineErrorDetailLines(details: unknown): string[] {
     if (
       typeof d.approval_url === "string" &&
       /^https?:\/\/\S+$/.test(d.approval_url) &&
-      !Array.from(d.approval_url).some((c) => c.charCodeAt(0) < 32)
+      !Array.from(d.approval_url).some((c) => c.charCodeAt(0) <= 0x1f)
     )
       lines.push(`Review: ${d.approval_url}`);
   }

@@ -407,6 +407,7 @@ export function connectState(scenario: ConnectScenario, locale: Locale): Connect
     local: LOCAL_UNAVAILABLE,
     platform: platformCapabilities("darwin", "arm64"),
     defaultServer: DEFAULT_SERVER,
+    liveActive: false,
     report: CLOSED_REPORT,
     ...scenario.patch,
   };

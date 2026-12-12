@@ -1,3 +1,4 @@
+import { ConfigLoaderError } from "./errors.ts";
 import type { Config } from "./schema.ts";
 
 export const PROCESS_BINDING_PATHS = [
@@ -15,10 +16,37 @@ const REMEDIES: Record<(typeof PROCESS_BINDING_PATHS)[number], string> = {
   "deployment.mode": "set SUBKIT_DEPLOYMENT_MODE and restart instead",
 };
 
-export const LOCAL_DEVICE_PROFILE = {
-  pool_max: 6,
-  queue_concurrency: 2,
-} as const;
+export const DEVICE_PROFILE_ENV = "SUBKIT_DEVICE_PROFILE";
+
+export const DEVICE_PROFILES = ["standard", "light"] as const;
+export type DeviceProfile = (typeof DEVICE_PROFILES)[number];
+
+export const LOCAL_DEVICE_PROFILES = {
+  standard: { pool_max: 6, queue_concurrency: 2 },
+  light: { pool_max: 4, queue_concurrency: 2 },
+} as const satisfies Record<DeviceProfile, { pool_max: number; queue_concurrency: number }>;
+
+export const LOCAL_DEVICE_PROFILE = LOCAL_DEVICE_PROFILES.standard;
+
+let activeDeviceProfile: DeviceProfile = "standard";
+
+export function deviceProfileFromEnv(env: Record<string, string | undefined>): DeviceProfile {
+  const raw = env[DEVICE_PROFILE_ENV]?.trim().toLowerCase();
+  if (!raw) return "standard";
+  if (!(DEVICE_PROFILES as readonly string[]).includes(raw))
+    throw new ConfigLoaderError(
+      `${DEVICE_PROFILE_ENV} must be standard or light; got "${env[DEVICE_PROFILE_ENV]}"`,
+    );
+  return raw as DeviceProfile;
+}
+
+export function setDeviceProfile(profile: DeviceProfile): void {
+  activeDeviceProfile = profile;
+}
+
+export function deviceProfile(): DeviceProfile {
+  return activeDeviceProfile;
+}
 
 export function isProcessBindingPath(path: string): boolean {
   return (PROCESS_BINDING_PATHS as readonly string[]).includes(path);
@@ -29,13 +57,14 @@ export function processBindingRefusal(path: string): string | null {
   return `${path} is a bootstrap-only process binding; ${REMEDIES[path as keyof typeof REMEDIES]}`;
 }
 
-export function applyLocalWorkspaceProfile(config: Config): void {
+export function applyLocalWorkspaceProfile(
+  config: Config,
+  profile: DeviceProfile = activeDeviceProfile,
+): void {
   if (config.deployment.mode !== "local_workspace") return;
-  config.database.pool_max = Math.min(config.database.pool_max, LOCAL_DEVICE_PROFILE.pool_max);
-  config.queue.concurrency = Math.min(
-    config.queue.concurrency,
-    LOCAL_DEVICE_PROFILE.queue_concurrency,
-  );
+  const limits = LOCAL_DEVICE_PROFILES[profile];
+  config.database.pool_max = Math.min(config.database.pool_max, limits.pool_max);
+  config.queue.concurrency = Math.min(config.queue.concurrency, limits.queue_concurrency);
 }
 
 export function bindProcessBindings(target: Config, process: Config): void {

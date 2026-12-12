@@ -1,4 +1,3 @@
-import { ANSWER_REVIEW_COPY, type AnswerReviewLocale } from "@shared/i18n/answer-review.ts";
 import type { AuthoringSummary, DraftDocument } from "../types.ts";
 
 const CONTINUATION_RE =
@@ -196,10 +195,13 @@ export function abortTimeout(input: {
   elapsedMs: number;
   turnBudgetMs: number;
   firstChunkMs: number;
+  chunkMs: number;
 }): { phase: StreamTimeoutPhase; timeoutMs: number } {
   const phase =
     input.reportedPhase ?? (input.elapsedMs >= input.turnBudgetMs ? "total" : "first_chunk");
-  return { phase, timeoutMs: phase === "first_chunk" ? input.firstChunkMs : input.turnBudgetMs };
+  if (phase === "first_chunk") return { phase, timeoutMs: input.firstChunkMs };
+  if (phase === "chunk") return { phase, timeoutMs: input.chunkMs };
+  return { phase, timeoutMs: input.turnBudgetMs };
 }
 
 export function streamErrorTimeoutBudget(input: {
@@ -207,9 +209,11 @@ export function streamErrorTimeoutBudget(input: {
   reportedBudget: number | null;
   turnBudgetMs: number;
   firstChunkMs: number;
+  chunkMs: number;
 }): number | null {
   if (input.reportedBudget !== null) return input.reportedBudget;
   if (input.phase === "total") return input.turnBudgetMs;
+  if (input.phase === "chunk") return input.chunkMs;
   return input.phase === "first_chunk" ? input.firstChunkMs : null;
 }
 
@@ -427,56 +431,6 @@ export function commitAbstains(
   committed: boolean,
 ): boolean {
   return verdict.verdict === "fail" && verdict.confidence < 0.6 && committed;
-}
-
-export interface AbstentionRequest {
-  source: "source_faithful.abstention" | "critic.abstention";
-  summary: string;
-  question: string;
-  placeholder: string;
-  reason: string;
-  detail: string | null;
-  confidence: number;
-  checks: string[];
-}
-
-export function abstentionRequest(input: {
-  faithfulness: {
-    reason: string;
-    detail?: string | null;
-    confidence: number;
-    checks?: Record<string, unknown>;
-  } | null;
-  critic: { reason: string; hint?: string | null; confidence: number };
-  criticFailedChecks: string[];
-  locale?: AnswerReviewLocale;
-}): AbstentionRequest {
-  const locale = input.locale ?? "en";
-  const placeholder = ANSWER_REVIEW_COPY.placeholder[locale];
-  const f = input.faithfulness;
-  if (f) {
-    return {
-      source: "source_faithful.abstention",
-      summary: `source drift: ${f.reason}`,
-      question: ANSWER_REVIEW_COPY.sources[locale],
-      placeholder,
-      reason: f.reason,
-      detail: f.detail ?? null,
-      confidence: f.confidence,
-      checks: failedChecks(f.checks),
-    };
-  }
-  const c = input.critic;
-  return {
-    source: "critic.abstention",
-    summary: `low-confidence commit: ${c.reason}`,
-    question: ANSWER_REVIEW_COPY.result[locale],
-    placeholder,
-    reason: c.reason,
-    detail: c.hint ?? null,
-    confidence: c.confidence,
-    checks: input.criticFailedChecks,
-  };
 }
 
 export function elicitationActorType<K extends string>(

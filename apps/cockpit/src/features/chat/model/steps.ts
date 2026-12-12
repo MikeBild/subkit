@@ -8,8 +8,9 @@ import {
   workflowRunKind,
 } from "@/lib/tool-presentation";
 import { isQuestionTool } from "./choice";
+import { expiredRequest } from "./expired-request";
 import { didNotRun } from "./labels";
-import { chatJudgeFindings, chatSensitivePreview } from "./preview-cards";
+import { chatJudgeFindings, chatPreviewOutput, chatSensitivePreview } from "./preview-cards";
 import { chatReauth } from "./reauth";
 import { abstained } from "./run-approval";
 import { chatSensitiveTestRun } from "./test-run";
@@ -23,20 +24,11 @@ export interface ToolRoleContext {
   liveReviews: ReadonlySet<string>;
   origin: string;
   runApprovals?: ReadonlySet<string>;
+  askAgainCallId?: string | null;
 }
-
-const PERSON_TOOLS = new Set(["ask_user_confirm", "review_workflow_automation"]);
 
 export function isQuestionStep(tool: ToolPart): boolean {
   return isQuestionTool(toolNameOf(tool));
-}
-
-export function asksPerson(tool: ToolPart): boolean {
-  return (
-    isQuestionStep(tool) ||
-    PERSON_TOOLS.has(toolNameOf(tool)) ||
-    tool.state === "approval-requested"
-  );
 }
 
 function answered(tool: ToolPart): boolean {
@@ -49,6 +41,7 @@ export function toolRole(tool: ToolPart, ctx: ToolRoleContext): ToolRole {
   if (ctx.pendingToolCallIds.has(tool.toolCallId)) return "card";
   if (ctx.liveReviews.has(tool.toolCallId)) return "card";
   if (chatReauth(tool, ctx.origin)) return "card";
+  if (ctx.askAgainCallId === tool.toolCallId) return "card";
   if (noteResultOf(toolNameOf(tool), tool.state, tool.output)) return "card";
   if (chatSensitiveTestRun(tool) || chatSensitivePreview(tool) || chatJudgeFindings(tool))
     return "card";
@@ -63,11 +56,22 @@ export function hasVisibleResult(tool: ToolPart): boolean {
   const verdict = toolPartVerdict(tool);
   if (tool.type === "dynamic-tool" && verdict.outcome === "ok" && workflowResultLink(tool.output))
     return true;
+  if (chatPreviewOutput(tool)) return true;
   if (didNotRun(verdict) || !isWorkflowRunTool(toolNameOf(tool))) return false;
   return workflowRunKind(tool.output) === "live" && liveRunExecutionId(tool.output) !== null;
 }
 
+const STOPPED = "conversation_cancelled";
+
+export function stepWasStopped(tool: ToolPart): boolean {
+  const output = tool.output;
+  if (!output || typeof output !== "object") return false;
+  const { error, error_code } = output as { error?: unknown; error_code?: unknown };
+  return error_code === STOPPED || error === STOPPED;
+}
+
 export function stepHasProblem(tool: ToolPart): boolean {
+  if (stepWasStopped(tool)) return false;
   return tool.state === "output-error" || toolPartVerdict(tool).outcome === "error";
 }
 
@@ -78,6 +82,7 @@ export function stepIsRunning(tool: ToolPart): boolean {
 export interface StepSummary {
   total: number;
   problems: number;
+  stopped: number;
   running: number;
 }
 
@@ -85,6 +90,7 @@ export function summarizeSteps(tools: readonly ToolPart[]): StepSummary {
   return {
     total: tools.length,
     problems: tools.filter(stepHasProblem).length,
+    stopped: tools.filter(stepWasStopped).length,
     running: tools.filter(stepIsRunning).length,
   };
 }
@@ -97,6 +103,15 @@ interface FoldInput {
   id: string;
   role: string;
   groups: readonly TranscriptGroup[];
+}
+
+export function silentPart(group: TranscriptGroup): boolean {
+  if (group.kind !== "part") return false;
+  const part = group.part;
+  if (!part || typeof part !== "object") return false;
+  const record = part as { type?: unknown; text?: unknown };
+  if (record.type !== "text" || typeof record.text !== "string") return false;
+  return !record.text.trim() || isHandoffFiller(record.text);
 }
 
 export function foldTranscript(
@@ -116,11 +131,12 @@ export function foldTranscript(
     pending = [];
   };
   messages.forEach((message, index) => {
-    if (message.role !== "assistant") {
+    if (message.role !== "assistant" && message.role !== "tool") {
       flushInto(owner);
       owner = -1;
     }
     for (const group of message.groups) {
+      if (silentPart(group)) continue;
       if (group.kind === "background") {
         pending.push(...group.tools);
         owner = index;
@@ -155,24 +171,62 @@ export function isHandoffFiller(text: string | null | undefined): boolean {
 }
 
 export function hiddenHandoffFillers(
-  messages: readonly {
-    id: string;
-    role: string;
-    text: string | null;
-    asksPerson: boolean;
-  }[],
-  questionOpen: boolean,
+  messages: readonly { id: string; role: string; text: string | null }[],
 ): Set<string> {
-  const hidden = new Set<string>();
-  let turnAsks = false;
-  for (const message of messages) {
-    if (message.role === "user") {
-      turnAsks = false;
-      continue;
+  return new Set(
+    messages
+      .filter((message) => message.role === "assistant" && isHandoffFiller(message.text))
+      .map((message) => message.id),
+  );
+}
+
+function recordOf(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function declinedFinalCard(tool: ToolPart): boolean {
+  const name = toolNameOf(tool);
+  if (name === "save_workflow_draft") return true;
+  if (name !== "ask_user_confirm") return false;
+  const input = recordOf(tool.input);
+  return (
+    input?.kind === "save_workflow_draft" ||
+    recordOf(input?.commit_intent)?.kind === "save_workflow_draft"
+  );
+}
+
+export function declinedSave(tool: ToolPart): boolean {
+  return toolNameOf(tool).startsWith("save_") || declinedFinalCard(tool);
+}
+
+export function declinedRetryKey(
+  tool: ToolPart,
+): "chat.declined.runPrompt" | "chat.declined.prompt" {
+  return declinedFinalCard(tool) ? "chat.declined.runPrompt" : "chat.declined.prompt";
+}
+
+export function declinedTail(
+  messages: readonly { role: string; groups: readonly TranscriptGroup[] }[],
+): ToolPart | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (!message || message.role === "tool") continue;
+    if (message.role !== "assistant") return null;
+    for (let at = message.groups.length - 1; at >= 0; at -= 1) {
+      const group = message.groups[at];
+      if (!group || silentPart(group)) continue;
+      if (group.kind === "part") {
+        if (typeof (group.part as { text?: unknown } | null)?.text === "string") return null;
+        continue;
+      }
+      const tool = group.kind === "tool" ? group.tool : group.tools.at(-1);
+      if (!tool) continue;
+      return didNotRun(toolPartVerdict(tool)) && !isQuestionStep(tool) && !expiredRequest(tool)
+        ? tool
+        : null;
     }
-    if (message.asksPerson) turnAsks = true;
-    if (message.role === "assistant" && isHandoffFiller(message.text) && (turnAsks || questionOpen))
-      hidden.add(message.id);
   }
-  return hidden;
+  return null;
 }

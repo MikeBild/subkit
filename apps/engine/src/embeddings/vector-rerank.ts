@@ -1,3 +1,4 @@
+import { timePhaseAsync } from "../observability/index.ts";
 import { cosineSimilarity, embeddingsAvailable, embedText } from "./local-provider.ts";
 
 export const VECTOR_MIN_COSINE = 0.3;
@@ -23,7 +24,7 @@ export async function embedQuery(
 ): Promise<number[] | null> {
   if (!query.trim()) return null;
   if (!(await embedder.available())) return null;
-  return embedder.embed(query);
+  return timePhaseAsync("retrieval.query_embedding", () => embedder.embed(query));
 }
 
 export async function vectorScoreCandidates<T>(

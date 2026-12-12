@@ -1,5 +1,8 @@
 import { _withDriverFetchForTests } from "../connectors/drivers/fetch-seam.ts";
-import { _withEgressTenantOriginForTests } from "../connectors/egress-guard.ts";
+import {
+  _withEgressLookupForTests,
+  _withEgressTenantOriginForTests,
+} from "../connectors/egress-guard.ts";
 
 export { _withDriverFetchForTests as withDriverFetchForTests } from "../connectors/drivers/fetch-seam.ts";
 
@@ -9,6 +12,21 @@ export function withSelfHostedDriverFetchForTests<T>(
 ) {
   return _withEgressTenantOriginForTests(
     async () => "self_hosted",
-    () => _withDriverFetchForTests(fetchImpl, run),
+    () => {
+      if (!fetchImpl) return _withDriverFetchForTests(fetchImpl, run);
+      const transport: typeof fetch = Object.assign(
+        (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+          const url = new URL(input instanceof Request ? input.url : input);
+          const host = new Headers(init?.headers).get("host");
+          if (host) url.host = host;
+          return fetchImpl(url.href, init);
+        },
+        { preconnect: () => {} },
+      );
+      return _withEgressLookupForTests(
+        async () => [{ address: "93.184.216.34", family: 4 }],
+        () => _withDriverFetchForTests(transport, run),
+      );
+    },
   );
 }

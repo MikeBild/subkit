@@ -22,7 +22,7 @@ let germanTenantId: string;
 const DELIVERY_NOTE = "# Lieferungen\n\nAlle Lieferungen kommen montags im Lager an.";
 
 async function addNote(tenant_id: string, name: string, text: string) {
-  return createKnowledgeSource(
+  const source = await createKnowledgeSource(
     {
       tenant_id,
       input: { name, scope: "global" },
@@ -31,6 +31,12 @@ async function addNote(tenant_id: string, name: string, text: string) {
     },
     ctx.testDb.db,
   );
+  await waitFor(() => tenantWorkSnapshot(tenant_id).in_flight === 0, {
+    tries: 25_000,
+    sleepMs: 2,
+    label: `search-german ${name} background work`,
+  });
+  return source;
 }
 
 async function ftsConfigs(tenant_id: string): Promise<string[]> {

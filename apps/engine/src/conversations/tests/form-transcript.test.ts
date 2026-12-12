@@ -84,3 +84,40 @@ for (const example of [
     expect(JSON.stringify(detail!.tool_calls)).not.toContain("never-copy-answer");
   });
 }
+
+test("an expired run confirmation keeps its expiry reason on detail reload", async () => {
+  const [conversation] = await ctx.db
+    .insert(conversations)
+    .values({ tenant_id, status: "active" })
+    .returning();
+  const [call] = await ctx.db
+    .insert(conversationToolCalls)
+    .values({
+      tenant_id,
+      conversation_id: conversation!.id,
+      tool: "run_workflow",
+      input: { workflow: "notiz-senden" },
+      output: { status: "awaiting_confirmation" },
+      outcome: "pending",
+    })
+    .returning();
+  const [elicitation] = await ctx.db
+    .insert(conversationElicitations)
+    .values({
+      tenant_id,
+      conversation_id: conversation!.id,
+      tool_call_id: call!.id,
+      tool_name: "ask_user_confirm",
+      summary: "Run",
+      input: {},
+      status: "timeout",
+      decision_reason: "approval_expired",
+    })
+    .returning();
+  const detail = await getConversation(tenant_id, conversation!.id, ctx.db);
+  expect(detail!.tool_calls[0]!.output).toEqual({
+    status: "timeout",
+    elicitation_id: elicitation!.id,
+    reason: "approval_expired",
+  });
+});

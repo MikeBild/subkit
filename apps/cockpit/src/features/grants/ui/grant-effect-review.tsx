@@ -1,3 +1,4 @@
+import { Skeleton } from "@ui/atoms/skeleton";
 import { cn } from "@ui/lib/utils";
 import {
   BookOpen,
@@ -11,7 +12,7 @@ import {
   TriangleExclamationPoint,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { CollapsibleSection, chipClass, RowsSkeleton } from "@/components/cockpit/patterns";
+import { CollapsibleSection, chipClass } from "@/components/cockpit/patterns";
 import { ServiceChips, ServiceIcon } from "@/features/connectors";
 import { type BoundaryGrowth, growthLine } from "@/features/grants/model/authority-growth";
 import { mcpBoundaryOf, presentMcpBoundary } from "@/features/grants/model/authority-mcp";
@@ -31,6 +32,11 @@ import { AUTHORITY_EFFECT_KEYS } from "@/features/grants/model/workflow-authorit
 import { useI18n } from "@/lib/i18n-context";
 import { ModelCallGroup } from "./grant-model-calls";
 
+const REVIEW = "flex min-w-0 flex-col gap-3";
+const TILES = "rounded-xl border bg-secondary p-6";
+const TILES_LINE = "flex flex-wrap items-center gap-2 text-sm font-medium";
+const GROUP = "rounded-md border";
+const GROUP_SUMMARY = "flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2";
 const ICONS: Record<ReviewRow["effect"], LucideIcon> = {
   read: BookOpen,
   write: PenLine,
@@ -283,10 +289,12 @@ function Group({
   return (
     <details
       open={group.open}
-      className="group/group rounded-md border"
+      className={cn("group/group", GROUP)}
       data-testid="authority-effect-group"
     >
-      <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2 [&::-webkit-details-marker]:hidden">
+      <summary
+        className={cn(GROUP_SUMMARY, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}
+      >
         <ServiceIcon service={group.service} />
         <span className="font-medium">{group.name}</span>
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
@@ -366,6 +374,44 @@ function ToolNotes({
   );
 }
 
+function GrantEffectReviewSkeleton({ compact }: { compact: boolean }) {
+  const { t } = useI18n();
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      className={REVIEW}
+      data-testid="authority-review-loading"
+      data-slot="grant-effect-review-skeleton"
+    >
+      <span className="sr-only">{t("platform.inProgress")}</span>
+      <div aria-hidden className={TILES}>
+        <div className={TILES_LINE}>
+          <Skeleton className="size-4" />
+          <Skeleton className="h-5 w-2/3" />
+        </div>
+        <Skeleton className="mt-1 h-5 w-3/4" />
+        <div className="mt-3 flex gap-2">
+          <Skeleton className="h-6 w-20 rounded-full" />
+          <Skeleton className="h-6 w-24 rounded-full" />
+        </div>
+      </div>
+      {compact ? (
+        <Skeleton aria-hidden className="h-11 w-full rounded-md" />
+      ) : (
+        [0, 1].map((index) => (
+          <div key={index} aria-hidden className={GROUP}>
+            <div className={GROUP_SUMMARY}>
+              <Skeleton className="h-5 w-28" />
+              <Skeleton className="h-4 w-40" />
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
 export function GrantEffectReview({
   model,
   growth,
@@ -386,8 +432,7 @@ export function GrantEffectReview({
   loading: boolean;
 }) {
   const { t, tn } = useI18n();
-  if (loading || !model)
-    return loading ? <RowsSkeleton count={4} testId="authority-review-loading" /> : null;
+  if (loading || !model) return loading ? <GrantEffectReviewSkeleton compact={compact} /> : null;
   const { tiles, sentence, comparison } = model;
   const growthText = sentence.kind === "growth" ? growthLine(t, growth) : null;
   const groups = (
@@ -413,7 +458,7 @@ export function GrantEffectReview({
     </>
   );
   return (
-    <div className="flex min-w-0 flex-col gap-3" data-testid="authority-effect-review">
+    <div className={REVIEW} data-testid="authority-effect-review">
       {problems.length > 0 && (
         <details
           open
@@ -431,8 +476,8 @@ export function GrantEffectReview({
           </ul>
         </details>
       )}
-      <div className="rounded-xl border bg-secondary p-6" data-testid="authority-review-tiles">
-        <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+      <div className={TILES} data-testid="authority-review-tiles">
+        <div className={TILES_LINE}>
           <ShieldCheck className="size-4" aria-hidden />
           {t("ops.boundary")}:
           <span className="font-mono" data-testid="authority-review-summary">

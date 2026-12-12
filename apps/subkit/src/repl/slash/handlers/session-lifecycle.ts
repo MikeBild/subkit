@@ -1,5 +1,11 @@
 import fs from "node:fs";
 import { join } from "node:path";
+import {
+  chatModelLines,
+  chatModelRefusal,
+  findChatModel,
+  workspaceChatModels,
+} from "../../../lib/chat-models.ts";
 import { type PaneSpec, panify, type SlashHandlerContext } from "../handler.ts";
 
 function textFromParts(parts: readonly unknown[]): string {
@@ -271,10 +277,21 @@ export async function dispatchSessionSlash(
       return panify(ctx, "compact", lines);
     }
     case "model": {
-      const model = rawArgs[0];
-      if (!ctx.session.conversationId || !model) return "usage: /model <model-id>";
-      await ctx.client.patchConversation(ctx.session.conversationId, { model });
-      return `model switched to ${model}`;
+      const wanted = rawArgs.join(" ").trim();
+      const choice = await workspaceChatModels(ctx.client);
+      if (!wanted) return panify(ctx, "chat models", chatModelLines(choice, null));
+      if (!ctx.session.conversationId)
+        return "Start a conversation first, then switch its chat model with /model <name or id>.";
+      const model = findChatModel(choice.models, wanted)?.model ?? wanted;
+      try {
+        await ctx.client.patchConversation(ctx.session.conversationId, { model });
+      } catch (error) {
+        const refusal = chatModelRefusal(error, wanted);
+        if (refusal) return refusal;
+        throw error;
+      }
+      const name = findChatModel(choice.models, model)?.name ?? model;
+      return `chat model: ${name} (${model}). The other chat models stay fallbacks.`;
     }
     default:
       return undefined;

@@ -97,9 +97,9 @@ export function normalizePrivateKeyText(raw: string): string {
   const block = PEM_BLOCK.exec(text);
   if (!block) return text;
   const label = block[1] as string;
-  const body = (block[2] as string).replace(/\s+/g, "");
+  const body = (block[2] as string).replace(/\s/g, "");
   if (!BASE64_BODY.test(body)) return `${text}\n`;
-  const lines = body.match(new RegExp(`.{1,${LINE_WIDTH}}`, "g")) ?? [];
+  const lines = body.match(new RegExp(`.{1,${LINE_WIDTH}}`, "g"))!;
   return [`-----BEGIN ${label}-----`, ...lines, `-----END ${label}-----`, ""].join("\n");
 }
 
@@ -135,12 +135,15 @@ export type Pkcs8Conversion =
 
 const SSH_EC_CURVES = new Set(["prime256v1", "secp384r1", "secp521r1"]);
 
-function sshString(value: Buffer | string): Buffer {
-  const bytes = typeof value === "string" ? Buffer.from(value, "utf8") : value;
+function sshString(bytes: Buffer): Buffer {
   const length = Buffer.alloc(4);
   length.writeUInt32BE(bytes.length);
   return Buffer.concat([length, bytes]);
 }
+
+const SSH_ED25519 = sshString(Buffer.from("ssh-ed25519", "utf8"));
+const SSH_NONE = sshString(Buffer.from("none", "utf8"));
+const SSH_EMPTY = sshString(Buffer.alloc(0));
 
 function sshUint32(value: number): Buffer {
   const bytes = Buffer.alloc(4);
@@ -149,35 +152,39 @@ function sshUint32(value: number): Buffer {
 }
 
 export function ed25519OpenSshKey(seed: Buffer, publicKey: Buffer): string {
-  const publicBlob = Buffer.concat([sshString("ssh-ed25519"), sshString(publicKey)]);
+  const publicBlob = Buffer.concat([SSH_ED25519, sshString(publicKey)]);
   const check = sshUint32(createHash("sha256").update(publicBlob).digest().readUInt32BE(0));
   const body = Buffer.concat([
     check,
     check,
-    sshString("ssh-ed25519"),
+    SSH_ED25519,
     sshString(publicKey),
     sshString(Buffer.concat([seed, publicKey])),
-    sshString(""),
+    SSH_EMPTY,
   ]);
   const padding = Buffer.from(
     Array.from({ length: (8 - (body.length % 8)) % 8 }, (_, index) => index + 1),
   );
   const blob = Buffer.concat([
     Buffer.from("openssh-key-v1\0", "latin1"),
-    sshString("none"),
-    sshString("none"),
-    sshString(""),
+    SSH_NONE,
+    SSH_NONE,
+    SSH_EMPTY,
     sshUint32(1),
     sshString(publicBlob),
     sshString(Buffer.concat([body, padding])),
   ]);
-  const lines = blob.toString("base64").match(/.{1,70}/g) ?? [];
+  const lines = blob.toString("base64").match(/.{1,70}/g)!;
   return [
     "-----BEGIN OPENSSH PRIVATE KEY-----",
     ...lines,
     "-----END OPENSSH PRIVATE KEY-----",
     "",
   ].join("\n");
+}
+
+export function sftpEcCurveSupported(details: KeyObject["asymmetricKeyDetails"]): boolean {
+  return SSH_EC_CURVES.has(details?.namedCurve ?? "");
 }
 
 function openPkcs8(pem: string, passphrase: string | null): KeyObject | Pkcs8KeyFailure {
@@ -193,24 +200,27 @@ function openPkcs8(pem: string, passphrase: string | null): KeyObject | Pkcs8Key
 export function pkcs8ToSsh2Key(pem: string, passphrase: string | null): Pkcs8Conversion {
   const key = openPkcs8(pem, passphrase);
   if (typeof key === "string") return { ok: false, reason: key };
-  if (key.asymmetricKeyType === "rsa")
-    return { ok: true, key: key.export({ type: "pkcs1", format: "pem" }).toString() };
-  if (
-    key.asymmetricKeyType === "ec" &&
-    SSH_EC_CURVES.has(key.asymmetricKeyDetails?.namedCurve ?? "")
-  )
-    return { ok: true, key: key.export({ type: "sec1", format: "pem" }).toString() };
-  if (key.asymmetricKeyType === "ed25519") {
-    const jwk = key.export({ format: "jwk" });
-    return {
-      ok: true,
-      key: ed25519OpenSshKey(
-        Buffer.from(jwk.d ?? "", "base64url"),
-        Buffer.from(jwk.x ?? "", "base64url"),
-      ),
-    };
+  switch (key.asymmetricKeyType) {
+    case "rsa":
+      return { ok: true, key: key.export({ type: "pkcs1", format: "pem" }).toString() };
+    case "ec": {
+      if (!sftpEcCurveSupported(key.asymmetricKeyDetails))
+        return { ok: false, reason: "sftp_key_format_unsupported" };
+      return { ok: true, key: key.export({ type: "sec1", format: "pem" }).toString() };
+    }
+    case "ed25519": {
+      const jwk = key.export({ format: "jwk" });
+      return {
+        ok: true,
+        key: ed25519OpenSshKey(
+          Buffer.from(jwk.d ?? "", "base64url"),
+          Buffer.from(jwk.x ?? "", "base64url"),
+        ),
+      };
+    }
+    default:
+      return { ok: false, reason: "sftp_key_format_unsupported" };
   }
-  return { ok: false, reason: "sftp_key_format_unsupported" };
 }
 
 export type Ssh2KeyInput =

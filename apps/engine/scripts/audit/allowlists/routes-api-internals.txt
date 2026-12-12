@@ -13,10 +13,8 @@ apps/engine/src/http/routes/ai/repair.ts                            1
 apps/engine/src/http/routes/ai/summarize.ts                         1
 apps/engine/src/http/routes/approval-rules.ts                       2
 apps/engine/src/http/routes/apps.ts                                 2
-apps/engine/src/http/routes/audit-log.ts                            1
 apps/engine/src/http/routes/categories.ts                           2
 apps/engine/src/http/routes/chat-identities.ts                      1
-apps/engine/src/http/routes/chat-workspaces.ts                      1
 apps/engine/src/http/routes/cockpit-push.ts                         2
 apps/engine/src/http/routes/connections/index.ts                    2
 apps/engine/src/http/routes/connector-discovery.ts                  2
@@ -104,7 +102,6 @@ apps/engine/src/http/routes/self-healing.ts                         2
 apps/engine/src/http/routes/settings.ts                             3
 apps/engine/src/http/routes/setup.ts                                1
 apps/engine/src/http/routes/skill-candidates.ts                     2
-apps/engine/src/http/routes/skills.ts                               2
 apps/engine/src/http/routes/stats/index.ts                          5
 apps/engine/src/http/routes/status.ts                               1
 apps/engine/src/http/routes/subscriptions.ts                        3

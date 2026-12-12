@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   type GateFile,
@@ -15,7 +15,13 @@ export const GATE_PATH = join(EVAL_DIR, "gate.json");
 
 export const PROMPT_SOURCES = [
   "apps/engine/src/conversations/agent/prompts.ts",
+  "apps/engine/src/conversations/generated-workflow-schema.ts",
   "apps/engine/src/llm/runtime/context-assembler/base-prompts.ts",
+] as const;
+
+const PROMPT_SKILL_DIRS = [
+  "apps/engine/src/conversations/agent/skills/content",
+  "apps/engine/src/skills/seeds",
 ] as const;
 
 export function readGate(): GateFile {
@@ -27,8 +33,16 @@ export function writeGate(gate: GateFile): void {
 }
 
 export function currentPromptFingerprint(): string {
+  const skills = PROMPT_SKILL_DIRS.flatMap((dir) =>
+    readdirSync(join(REPO, dir), { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+      .map((entry) => `${dir}/${entry.name}`),
+  );
   return promptFingerprint(
-    PROMPT_SOURCES.map((path) => ({ path, content: readFileSync(join(REPO, path), "utf8") })),
+    [...PROMPT_SOURCES, ...skills].map((path) => ({
+      path,
+      content: readFileSync(join(REPO, path), "utf8"),
+    })),
   );
 }
 

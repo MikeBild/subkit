@@ -19,7 +19,7 @@ Every person in your workspace who may see the **Inbox** (`intake:read`) can rea
 
 ### Send a report
 
-1. Select **Report a bug** in the page header, next to the side panel toggle. **Report a bug…** in the **User menu** and **Report a bug** in the **Technical details** of an error notice open the same dialog.
+1. Select **Report a bug** in the page header, next to the side panel toggle. **Report a bug…** in the **User menu** and **Report a bug** in the **Details** of an error notice open the same dialog.
 2. Under **Kind of feedback**, choose **Bug**, **Idea** or **Other**.
 3. Describe what you were trying to do and what happened instead.
 4. If needed, use **Attach a file** to add up to 3 files of 2 MB each: PNG, JPG, PDF, TXT or JSON.

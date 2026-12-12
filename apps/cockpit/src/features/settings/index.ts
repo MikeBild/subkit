@@ -43,6 +43,7 @@ export {
   parseDesktopSettings,
 } from "./desktop-settings-model";
 export { ExternalApprovals } from "./external-approvals";
+export { useAiSelectionCheck } from "./hooks/use-ai-setup";
 export { useModelCatalog } from "./hooks/use-model-catalog";
 export { useTelegramChannelStatus } from "./hooks/use-telegram-channel";
 export { McpChangeApprovals, McpChangeApprovalsPanel } from "./mcp-change-approvals";
@@ -55,6 +56,7 @@ export {
   PROVIDER_KEY_PAGES,
   PROVIDER_MARK,
 } from "./model/ai-providers";
+export { modelCheckFailureOf } from "./model/model-check";
 export {
   CHANNEL_PLATFORMS,
   CURRENT_TARGET,
@@ -78,6 +80,7 @@ export {
 } from "./model/notification-rules-model";
 export {
   areaStatus,
+  CONNECTOR_SETTING_PATHS,
   cockpitSettings,
   connectedChatPlatforms,
   ENGINE_AREA_IDS,
@@ -97,6 +100,7 @@ export {
   settingNavigation,
   settingsGuidedErrors,
   settingsLevelFromUrl,
+  settingsRedirect,
   shownInCockpit,
   visibleSettingAreas,
   workspaceAiEditable,
@@ -157,6 +161,13 @@ export {
   settingValueText,
 } from "./model/settings-model";
 export {
+  SETTINGS_NAV_IDS,
+  SETTINGS_NAV_LABEL,
+  type SettingsNavId,
+  settingsNavHref,
+  visibleSettingsNav,
+} from "./model/settings-nav";
+export {
   ACTION_LABEL,
   actionTone,
   CATEGORY_SEARCH_THRESHOLD,
@@ -212,18 +223,18 @@ export {
 } from "./pause-model";
 export { PauseRow } from "./pause-row";
 export { SetupSection, SetupSectionPanel } from "./setup-section";
-export { StartLayoutRows } from "./start-layout-rows";
 export { AiConnectionForm } from "./ui/ai-connection-setup";
 export { AiPage } from "./ui/ai-page";
 export { AiRoleRoutes } from "./ui/ai-role-routes";
 export type { BrandingDraftHandle } from "./ui/branding";
 export { BrandingAppearance, BrandingAttribution, BrandingWordmark } from "./ui/branding-mark";
+export { ModelCheckNotice } from "./ui/model-check-notice";
 export { NotificationSettings, useNotificationActions } from "./ui/notification-settings";
 export { PackageExportDialog, PackageImportDialog, usePackageActions } from "./ui/package-dialogs";
 export { AiArea } from "./ui/settings-ai";
-export { AreaList } from "./ui/settings-area-list";
+export { ConfirmedWorkflows, ConfirmPlaces, HeldRuns } from "./ui/settings-approvals";
+export { AreaList, AreaListSkeleton } from "./ui/settings-area-list";
 export { DevicesArea } from "./ui/settings-devices";
-export { SettingsAreaFrame, UsageNote } from "./ui/settings-frame";
 export type { GuidedContext } from "./ui/settings-guided";
 export { HelpArea } from "./ui/settings-help";
 export { LocalDevicesQuestion } from "./ui/settings-local-devices";
@@ -245,6 +256,7 @@ export {
   SettingsSummary,
 } from "./ui/settings-rows";
 export { RulesArea } from "./ui/settings-rules";
+export { SettingsNavFrame, SettingsShell, UsageNote } from "./ui/settings-shell";
 export { WorkspaceArea } from "./ui/settings-workspace";
 export { WorkspaceAiArea } from "./ui/settings-workspace-ai";
 export { TelegramChannel } from "./ui/telegram-channel";

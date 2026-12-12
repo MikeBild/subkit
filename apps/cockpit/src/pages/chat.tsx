@@ -1,9 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@ui/lib/utils";
+import { ReportProblemButton } from "@ui/molecules/report-problem-button";
+import { DetailsPanel } from "@ui/organisms/details-panel";
+import { ChatLayout } from "@ui/templates/chat-layout";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { apiCall } from "@/api/call";
-import { type Conversation, getConversation, OWN_CONVERSATIONS } from "@/api/client";
+import { type ConversationDetail, setConversationHidden } from "@/api/client";
+import { connectivity } from "@/app/connectivity";
 import { chatSeedFromUrl } from "@/app/links";
 import { useSession } from "@/app/session";
 import { useHeldSchedules } from "@/app/use-decisions";
@@ -15,24 +18,29 @@ import {
   activeConversationId,
   addAttachments,
   budgetPill,
+  CHAT_DETAILS_ID,
   CHAT_INDENT,
+  CHAT_LIST_ID,
+  ChatCardStack,
   ChatComposerArea,
   ChatContextContent,
-  ChatContextDock,
-  ChatContextSheet,
-  ChatListPanel,
   ChatPlaybookLine,
   ChatStart,
   ChatTranscript,
   ConversationDialogs,
   ConversationHead,
+  ConversationList,
   type ConversationSelection,
+  cardStackOf,
   chatHeaderTitle,
+  chatReachable,
   composerHintFor,
   conversationChrome,
   conversationFailureKind,
-  conversationRefreshInterval,
   conversationVisibility,
+  historyPaused,
+  openSupport,
+  openSupportForm,
   optimisticVisible,
   originLine,
   type PendingAttachment,
@@ -44,35 +52,126 @@ import {
   type RestoreComposer,
   resumeNextAction,
   resumeSummaryLine,
-  retryConversationRead,
   runMarker,
   runPlaybook,
+  SupportCard,
   selectionFromPath,
+  sentEntries,
   setChatPath,
+  stackMessagesOf,
   startersVisible,
+  supportStore,
   TaskRunLine,
   TurnErrors,
   takeAttachmentFiles,
+  type useCardState,
   useChatLookups,
+  useChatPanels,
   useChatQuestions,
   useChatTurn,
-  useChatWorkspace,
-  useContextDock,
+  useConversation,
   useConversationDialogs,
+  useConversationList,
+  useConversationModel,
+  usePinnedConversations,
   useRunOfConversation,
+  useSavedWorkflowBadgeKey,
+  useSendSupport,
+  useSupportDraft,
   waitsForPerson,
 } from "@/features/chat";
-import { SetupSample } from "@/features/setup";
+import { supportScreenshotAvailable } from "@/features/feedback";
 import { budgetPressure, budgetSummary } from "@/features/usage/model";
 import { LinkedPaymentApproval } from "@/features/vault";
 import { formatDateTime } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { humanFacingText } from "@/lib/presentation";
-import { useInfiniteList } from "@/lib/use-infinite-list";
+
+function reportFromChat(text: string, code: string | null): void {
+  openSupport(
+    { problem: text, lastError: code },
+    chatReachable(connectivity.get(), typeof navigator === "undefined" || navigator.onLine),
+  );
+}
+
+function ChatSupportArea({
+  activeId,
+  title,
+  cards,
+  messages,
+  onReply,
+}: {
+  activeId: string | null;
+  title: string | null;
+  cards: ReturnType<typeof useCardState>;
+  messages: ConversationDetail["messages"];
+  onReply: () => void;
+}) {
+  const { t } = useI18n();
+  const draft = useSupportDraft();
+  const store = supportStore();
+  const extra = useMemo(
+    () => (activeId ? [{ label: "conversation_id", value: activeId }] : []),
+    [activeId],
+  );
+  const send = useSendSupport(window.location.pathname, extra);
+  const stack = useMemo(
+    () =>
+      cardStackOf(cards.flow, stackMessagesOf(messages), {
+        support: t("support.title"),
+        status: t("support.title"),
+      }),
+    [cards.flow, messages, t],
+  );
+  const draftId = draft?.id ?? null;
+  useEffect(() => {
+    if (!draftId) return;
+    const frame = requestAnimationFrame(() =>
+      document
+        .querySelector('[data-testid="support-card"]')
+        ?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [draftId]);
+  if (!draft && stack.closed.length === 0 && stack.support.length === 0) return null;
+  return (
+    <MessageScrollerItem className={cn(CHAT_INDENT, "flex flex-col gap-3")}>
+      <ChatCardStack
+        stack={stack}
+        onAct={(id, request) => void cards.act(id, request).catch(() => undefined)}
+        onReply={onReply}
+      />
+      {draft ? (
+        <SupportCard
+          phase={draft.phase}
+          problem={draft.problem}
+          editing={draft.editing}
+          chips={{
+            context: title ? [`@${title}`] : activeId ? [t("support.chip.conversation")] : [],
+            lastError: draft.lastError,
+            diagnostics: draft.diagnostics,
+            screenshot: supportScreenshotAvailable() ? draft.screenshot : null,
+          }}
+          reply={draft.reply}
+          onType={(problem) => store.dispatch({ type: "typed", problem })}
+          onToggle={(chip) => store.dispatch({ type: "toggled", chip })}
+          onEditing={(editing) => store.dispatch({ type: "editing", editing })}
+          onSend={() => void send()}
+          onDismiss={() => store.close()}
+          onOpenForm={() => {
+            openSupportForm(draft);
+            store.close();
+          }}
+        />
+      ) : null}
+    </MessageScrollerItem>
+  );
+}
 
 export function ChatPage() {
   const { t, locale } = useI18n();
-  const initialPrompt = chatSeedFromUrl(window.location.search).prompt;
+  const seed = chatSeedFromUrl(window.location.search);
+  const initialPrompt = seed.prompt;
   const [selection, setSelection] = useState<ConversationSelection>(() =>
     selectionFromPath(initialPrompt),
   );
@@ -80,35 +179,21 @@ export function ChatPage() {
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [preview, setPreview] = useState<AttachmentPreview | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [listOpen, setListOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const panels = useChatPanels();
+  const pins = usePinnedConversations();
+  const queryClient = useQueryClient();
   const restoreComposer = useRef<RestoreComposer | null>(null);
-  const conversationList = useInfiniteList<Conversation>(
-    "/v1/conversations",
-    { ...OWN_CONVERSATIONS, ...(showHidden ? { hidden: "only" } : {}) },
-    { queryKey: ["conversations", "infinite", showHidden ? "hidden" : "visible"] },
+  const { list: conversationList, hidden: hiddenConversations } = useConversationList(
+    showHidden,
+    search,
   );
-  const hiddenConversations = useQuery({
-    queryKey: ["conversations", "hidden-presence"],
-    queryFn: () =>
-      apiCall("get", "/v1/conversations", {
-        query: { ...OWN_CONVERSATIONS, hidden: "only", limit: 1 },
-      }),
-    retry: retryConversationRead,
-  });
   const conversations = conversationList.query;
   const activeId = activeConversationId(selection, conversationList.items[0]?.id);
   useEffect(() => {
     if (selection.kind === "automatic" && activeId) setChatPath(activeId, true);
   }, [activeId, selection.kind]);
-  const detail = useQuery({
-    queryKey: ["conversation", activeId],
-    queryFn: () => getConversation(activeId ?? ""),
-    enabled: Boolean(activeId),
-    retry: retryConversationRead,
-    refetchOnWindowFocus: true,
-    refetchInterval: (query) => conversationRefreshInterval(query.state.data),
-  });
-  const messages = detail.data?.messages ?? [];
+  const { detail, cards, messages } = useConversation(activeId);
   const turn = useChatTurn({
     selection,
     setSelection,
@@ -119,6 +204,7 @@ export function ChatPage() {
     attachments,
     setAttachments,
     restoreComposer,
+    cards,
   });
   const { sessionKey, sendPending, decidePending, decide, submitTurn } = turn;
   const fillComposer = (prompt: string) => {
@@ -134,8 +220,7 @@ export function ChatPage() {
   };
   const dialogs = useConversationDialogs({ activeId, startNew: () => startNew() });
   const current = detail.data?.conversation;
-  const chatWorkspace = useChatWorkspace(Boolean(current));
-  const contextDock = useContextDock(chatWorkspace);
+  const detailsOpen = Boolean(current) && panels.detailsOpen;
   const resume = detail.data?.resume_summary;
   const run = detail.data ? runMarker(detail.data.draft) : null;
   const storedPlaybook = detail.data?.playbook ?? null;
@@ -154,7 +239,7 @@ export function ChatPage() {
           : pendingForm?.id === id
             ? "form"
             : "text";
-    chatWorkspace.setOpen(false);
+    panels.setDetailsOpen(false);
     requestAnimationFrame(() => {
       const target =
         kind === "text"
@@ -168,9 +253,9 @@ export function ChatPage() {
     });
   };
   const showPlaybookDetails = () => {
-    chatWorkspace.setOpen(true);
+    panels.setDetailsOpen(true);
     requestAnimationFrame(() =>
-      contextDock.contextContainer.querySelector<HTMLElement>("summary")?.focus(),
+      document.querySelector<HTMLElement>('[data-testid="chat-context"] summary')?.focus(),
     );
   };
   const lookups = useChatLookups({
@@ -190,12 +275,18 @@ export function ChatPage() {
     });
   };
   const session = useSession();
+  const conversationModel = useConversationModel(current);
   const runState = useRunOfConversation(run?.taskRunId ?? "", session.permissions).data?.state;
   const playbook =
     storedPlaybook && run ? runPlaybook(storedPlaybook, t, runState) : storedPlaybook;
   const heldSchedules = useHeldSchedules(session.permissions);
   const targetWorkflowId =
     !run && resume?.active_target.kind === "workflow" ? resume.active_target.id : null;
+  const savedBadgeKey = useSavedWorkflowBadgeKey(
+    targetWorkflowId,
+    resume?.stage === "workflow_saved",
+    session.permissions,
+  );
   const heldTarget = heldSchedules.find((schedule) => schedule.workflow_id === targetWorkflowId);
   const nextActionSaid =
     anyQuestion || resume?.stage === "workflow_saved" || !resume
@@ -239,8 +330,9 @@ export function ChatPage() {
     rowOutcome: activeRow?.outcome,
   });
   const conversationFailed = Boolean(activeId) && queryView(detail, () => false) === "error";
+  const conversationLoading = Boolean(activeId) && queryView(detail, () => false) === "loading";
   const runStrip = Boolean(run?.taskRunId && activeId && !conversationFailed);
-  const chrome = conversationChrome({ runStrip, contextOpen: chatWorkspace.open });
+  const chrome = conversationChrome({ runStrip, contextOpen: detailsOpen });
   const badge = !chrome.headerBadge
     ? null
     : sendPending || decidePending
@@ -248,7 +340,7 @@ export function ChatPage() {
       : waitsForYou
         ? { label: t("chat.outcome.awaiting_you"), state: "awaiting_input" }
         : resume?.stage === "workflow_saved"
-          ? { label: t("chat.resume.stage.workflowSaved"), state: "committed" }
+          ? { label: t(savedBadgeKey), state: "committed" }
           : null;
   const listRows = useMemo(
     () =>
@@ -264,7 +356,12 @@ export function ChatPage() {
     setSelection({ kind: "new" });
     turn.navigate("startNew", true);
     setChatPath(null);
-    setListOpen(false);
+    panels.afterSelect();
+  };
+  const toggleHidden = (conversation: { id: string; hidden?: boolean | undefined }) => {
+    void setConversationHidden(conversation.id, !conversation.hidden).then(() =>
+      queryClient.invalidateQueries({ queryKey: ["conversations"] }),
+    );
   };
   const conversationMissing =
     conversationFailed &&
@@ -310,6 +407,11 @@ export function ChatPage() {
     conversationFailed || !chrome.headerSummary
       ? null
       : resumeSummaryLine(resume, t, (iso) => formatDateTime(locale, iso));
+  const ownerId = detail.data?.owner?.id ?? null;
+  const sent = useMemo(
+    () => sentEntries(messages, ownerId, session.principal.id),
+    [messages, ownerId, session.principal.id],
+  );
   const showOptimistic = optimisticVisible(turn.optimistic, sessionKey, messages);
   const canReadStats = session.permissions.includes("stats:read");
   const monthStatus = useQuery({
@@ -319,13 +421,6 @@ export function ChatPage() {
   });
   const budget = budgetPill(budgetPressure(budgetSummary(monthStatus.data)));
   const busy = sendPending || decidePending;
-  const showPreparation = Boolean(
-    resume?.unsaved &&
-      resume?.stage !== "workflow_draft_conflict" &&
-      targetWorkflowId &&
-      !anyQuestion &&
-      status === "ready",
-  );
   const showDraftConflict = Boolean(
     resume?.stage === "workflow_draft_conflict" &&
       targetWorkflowId &&
@@ -338,16 +433,6 @@ export function ChatPage() {
       !resume?.unsaved &&
       targetWorkflowId &&
       !reviewCards.has(targetWorkflowId) &&
-      !anyQuestion &&
-      status === "ready",
-  );
-  const showProdLiveTest = Boolean(
-    resume?.active_target.environment === "prod" &&
-      !heldTarget &&
-      !resume?.unsaved &&
-      !liveTest &&
-      readyAutomations > 0 &&
-      targetWorkflowId &&
       !anyQuestion &&
       status === "ready",
   );
@@ -420,64 +505,107 @@ export function ChatPage() {
   return (
     <Page kind="workspace" scroll="content" testId="chat-workspace" header={null}>
       <LinkedPaymentApproval />
-      <div
-        ref={chatWorkspace.ref}
-        className={cn(
-          "flex min-h-0 min-w-0 flex-1",
-          chatWorkspace.horizontal ? "flex-row" : "flex-col",
-        )}
-        data-testid="chat-layout"
+      <ChatLayout
+        testId="chat-layout"
+        listOpen={panels.listOpen}
+        detailsOpen={detailsOpen}
+        onDismiss={panels.dismiss}
+        list={
+          <section
+            id={CHAT_LIST_ID}
+            aria-label={t("chat.conversations")}
+            className="flex h-full min-h-0 flex-col bg-background"
+            data-testid="chat-list-panel"
+          >
+            <ConversationList
+              conversations={listRows}
+              activeId={activeId}
+              onNew={startNew}
+              search={search}
+              onSearch={setSearch}
+              pinned={pins.pinned}
+              onTogglePin={pins.toggle}
+              onToggleHide={toggleHidden}
+              showHidden={showHidden}
+              hiddenCount={hiddenConversations.data?.items.length ?? 0}
+              onToggleHidden={() => setShowHidden((value) => !value)}
+              infinite={conversationList.infinite}
+              loading={conversations.isPending}
+              failed={
+                listFailed
+                  ? {
+                      title: t("chat.list.loadFailed"),
+                      onRetry: () => void conversations.refetch(),
+                    }
+                  : null
+              }
+              onSelect={(id) => {
+                setSelection({ kind: "existing", id });
+                turn.navigate("select", false);
+                setChatPath(id);
+                panels.afterSelect();
+              }}
+            />
+          </section>
+        }
+        bar={
+          <ConversationHead
+            headerText={headerText}
+            badge={badge}
+            listOpen={panels.listOpen}
+            onToggleList={() => panels.setListOpen(!panels.listOpen)}
+            onNew={startNew}
+            playbook={Boolean(playbook)}
+            detailsOpen={detailsOpen}
+            onToggleDetails={() => panels.setDetailsOpen(!detailsOpen)}
+            hasConversation={Boolean(current)}
+            menuItems={menuItems}
+            visibility={current && !run?.taskRunId ? conversationVisibility(current) : null}
+            summary={summaryLine}
+          />
+        }
+        details={
+          current ? (
+            <DetailsPanel
+              id={CHAT_DETAILS_ID}
+              testId="chat-context"
+              title={t(playbook ? "chat.playbook.title" : "chat.details.title")}
+              onClose={() => panels.setDetailsOpen(false)}
+            >
+              <ChatContextContent
+                playbook={playbook}
+                playbookActionTargetFor={playbookActionTargetFor}
+                openPlaybookQuestion={openPlaybookQuestion}
+                refreshFailed={detail.isRefetchError}
+                current={current}
+                origin={origin}
+                anyQuestion={anyQuestion}
+                decidePending={decidePending}
+                resume={resume}
+                nextAction={nextAction}
+                heldTarget={heldTarget}
+                targetWorkflowId={targetWorkflowId}
+                showScheduleStep={showScheduleStep}
+                activeId={activeId}
+                status={status}
+                setContextOpen={panels.setDetailsOpen}
+                submitTurn={submitTurn}
+                referencedResources={referencedResources}
+                createdResources={createdResources}
+              />
+            </DetailsPanel>
+          ) : undefined
+        }
       >
-        <ChatListPanel
-          horizontal={chatWorkspace.horizontal}
-          listOpen={listOpen}
-          onNew={startNew}
-          list={{
-            failed: listFailed
-              ? { title: t("chat.list.loadFailed"), onRetry: () => void conversations.refetch() }
-              : null,
-            conversations: listRows,
-            infinite: conversationList.infinite,
-            activeId,
-            showHidden,
-            hasHidden: (hiddenConversations.data?.items.length ?? 0) > 0,
-            onToggleHidden: () => setShowHidden((value) => !value),
-            onSelect: (id) => {
-              setSelection({ kind: "existing", id });
-              turn.navigate("select", false);
-              setChatPath(id);
-              setListOpen(false);
-            },
-          }}
-        />
         <div
           className={cn(
-            "relative flex min-h-0 min-w-0 flex-1 flex-col",
+            "relative flex h-full min-h-0 min-w-0 flex-1 flex-col",
             dragging && "bg-accent/5 outline-2 -outline-offset-2 outline-dashed outline-accent",
           )}
           data-testid="chat-main"
           data-dragging={dragging ? "true" : undefined}
           {...dropFiles}
         >
-          <ReadingColumn
-            testId="chat-header-column"
-            className={cn("shrink-0 border-b", chatWorkspace.horizontal && "min-h-18")}
-          >
-            <ConversationHead
-              headerText={headerText}
-              badge={badge}
-              listOpen={listOpen}
-              onToggleList={() => setListOpen((value) => !value)}
-              playbook={Boolean(playbook)}
-              contextToggle={contextDock.contextToggle}
-              contextOpen={chatWorkspace.open}
-              setContextOpen={chatWorkspace.setOpen}
-              hasConversation={Boolean(current)}
-              menuItems={menuItems}
-              visibility={current && !run?.taskRunId ? conversationVisibility(current) : null}
-              summary={summaryLine}
-            />
-          </ReadingColumn>
           {run?.taskRunId && activeId && runStrip ? (
             <ReadingColumn className="shrink-0 border-b py-2">
               <TaskRunLine
@@ -495,6 +623,15 @@ export function ChatPage() {
             busy={busy}
             questionOpen={Boolean(pendingDecision || pendingChoice || pendingForm)}
           />
+          {(turn.sendError || turn.turnFailure) && !turn.failureCause ? (
+            <ReadingColumn className="-mt-1 pb-3">
+              <ReportProblemButton
+                variant="ghost"
+                text={turn.turnFailureMessage ?? t("chat.failed")}
+                onReport={(text) => reportFromChat(text, turn.failureCode)}
+              />
+            </ReadingColumn>
+          ) : null}
           <ChatTranscript
             turn={turn}
             questions={questions}
@@ -503,6 +640,7 @@ export function ChatPage() {
             messages={messages}
             conversationFailed={conversationFailed}
             conversationMissing={conversationMissing}
+            conversationLoading={conversationLoading}
             onRetryLoad={() => void detail.refetch()}
             startEmpty={selection.kind === "new" && Boolean(initialPrompt)}
             showOptimistic={showOptimistic}
@@ -511,51 +649,69 @@ export function ChatPage() {
             openStoredFile={openStoredFile}
             playbookPlacement={playbookPlacement}
             playbookSummary={playbookSummary}
+            onSuggest={fillComposer}
             dock={
-              <QuestionDock
-                turn={turn}
-                activeId={activeId}
-                busy={busy}
-                status={status}
-                decisionErrorFor={decisionErrorFor}
-                unanchoredDecision={lookups.unanchored(pendingDecision)}
-                unanchoredChoice={lookups.unanchored(pendingChoice)}
-                unanchoredForm={lookups.unanchored(pendingForm)}
-                showPreparation={showPreparation}
-                showDraftConflict={showDraftConflict}
-                liveTest={liveTest}
-                showScheduleStep={showScheduleStep}
-                heldTarget={heldTarget}
-                targetWorkflowId={targetWorkflowId}
-                showProdLiveTest={showProdLiveTest}
-                unsaved={resume?.unsaved}
-                readyAutomations={readyAutomations}
-                readySchedules={readySchedules}
-                questionOpen={Boolean(
-                  pendingDecision || pendingChoice || pendingForm || pendingText,
-                )}
-                playbookNextAction={Boolean(
-                  playbook?.next_action && playbookActionTargetFor(playbook.next_action),
-                )}
-              />
+              <>
+                <ChatSupportArea
+                  activeId={activeId}
+                  title={current?.title ?? null}
+                  cards={cards}
+                  messages={messages}
+                  onReply={() => fillComposer(t("support.replyPrefill"))}
+                />
+                <QuestionDock
+                  turn={turn}
+                  activeId={activeId}
+                  busy={busy}
+                  status={status}
+                  decisionErrorFor={decisionErrorFor}
+                  unanchoredDecision={lookups.unanchored(pendingDecision)}
+                  unanchoredChoice={lookups.unanchored(pendingChoice)}
+                  unanchoredForm={lookups.unanchored(pendingForm)}
+                  showDraftConflict={showDraftConflict}
+                  liveTest={liveTest}
+                  showScheduleStep={showScheduleStep}
+                  heldTarget={heldTarget}
+                  targetWorkflowId={targetWorkflowId}
+                  unsaved={resume?.unsaved}
+                  readyAutomations={readyAutomations}
+                  readySchedules={readySchedules}
+                  questionOpen={Boolean(
+                    pendingDecision || pendingChoice || pendingForm || pendingText,
+                  )}
+                  playbookNextAction={Boolean(
+                    playbook?.next_action && playbookActionTargetFor(playbook.next_action),
+                  )}
+                />
+              </>
             }
           />
 
           <ChatComposerArea
             turn={turn}
-            activeId={activeId}
             conversationFailed={conversationFailed}
             busy={busy}
             status={status}
             runScope={run ? t("chat.taskRun.scope") : null}
             composerHint={composerHint}
             initialInput={selection.kind === "new" ? initialPrompt : ""}
+            autoSend={
+              selection.kind === "new" &&
+              seed.send &&
+              session.permissions.includes("conversation:write")
+            }
             pendingText={pendingText}
             attachments={attachments}
             setAttachments={setAttachments}
             setPreview={setPreview}
             restoreComposer={restoreComposer}
             budget={budget}
+            models={conversationModel.selection}
+            onModelChange={conversationModel.onChange}
+            modelChanging={conversationModel.changing}
+            usage={detail.data?.usage ?? null}
+            sent={sent}
+            keepHistory={!historyPaused(pendingForm)}
             starters={
               startersVisible({
                 messages: messages.length,
@@ -564,59 +720,14 @@ export function ChatPage() {
                 failed: conversationFailed,
                 seeded: selection.kind === "new" && Boolean(initialPrompt),
               }) ? (
-                <>
-                  <ChatStart onPick={fillComposer} />
-                  {session.permissions.includes("conversation:write") && (
-                    <SetupSample job="tickets" />
-                  )}
-                </>
+                <ChatStart onPick={fillComposer} />
               ) : null
             }
           />
         </div>
-        {chatWorkspace.docked && chatWorkspace.open ? (
-          <ChatContextDock
-            dock={contextDock}
-            width={chatWorkspace.dockWidth}
-            playbook={Boolean(playbook)}
-          />
-        ) : null}
-      </div>
+      </ChatLayout>
 
       <AttachmentPreviewSheet preview={preview} onClose={() => setPreview(null)} />
-
-      <ChatContextSheet
-        dock={contextDock}
-        open={!chatWorkspace.docked && chatWorkspace.open}
-        onOpenChange={chatWorkspace.setOpen}
-        playbook={Boolean(playbook)}
-      />
-      {current || chatWorkspace.open
-        ? createPortal(
-            <ChatContextContent
-              playbook={playbook}
-              playbookActionTargetFor={playbookActionTargetFor}
-              openPlaybookQuestion={openPlaybookQuestion}
-              refreshFailed={detail.isRefetchError}
-              current={current}
-              origin={origin}
-              anyQuestion={anyQuestion}
-              decidePending={decidePending}
-              resume={resume}
-              nextAction={nextAction}
-              heldTarget={heldTarget}
-              targetWorkflowId={targetWorkflowId}
-              showScheduleStep={showScheduleStep}
-              activeId={activeId}
-              status={status}
-              setContextOpen={chatWorkspace.setOpen}
-              submitTurn={submitTurn}
-              referencedResources={referencedResources}
-              createdResources={createdResources}
-            />,
-            contextDock.contextContainer,
-          )
-        : null}
 
       <ConversationDialogs dialogs={dialogs} />
     </Page>

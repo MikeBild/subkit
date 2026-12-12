@@ -89,7 +89,6 @@ export interface SetIntakeDefaultCategoryParams {
 }
 
 export interface CreateIntakeItemParams {
-  independent_note?: boolean | undefined;
   tenant_id: string;
   actor: IntakeCollector;
   client_request_id: string;
@@ -102,6 +101,7 @@ export interface CreateIntakeItemParams {
   body: string;
   note?: string | undefined;
   attachment?: IntakeAttachmentFacts | undefined;
+  independent_note?: boolean | undefined;
   original_snapshot?:
     | {
         title?: string | undefined;

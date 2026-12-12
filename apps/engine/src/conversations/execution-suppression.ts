@@ -1,7 +1,9 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { conversationMessages } from "../db/schema/index.ts";
+import { conversationElicitations, conversationMessages } from "../db/schema/index.ts";
 import { detectUserIntent } from "./intent-detector.ts";
+import { interpretConfirmDecision } from "./tools/ask-user/interpret-confirm.ts";
+import { isWorkflowExecutionTool } from "./tools/authoring-palette.ts";
 
 function messageText(content: unknown): string | null {
   if (typeof content === "string") return content;
@@ -42,12 +44,89 @@ function merge(left: ExecutionSuppression, right: ExecutionSuppression): Executi
   return { live: left.live || right.live, all: left.all || right.all };
 }
 
+const RUN_CONFIRMATION_KINDS: ReadonlySet<string> = new Set([
+  "run_workflow",
+  "commit_held_workflow_writes",
+]);
+const CONFIRMED_TOOL_CALL_KINDS: ReadonlySet<string> = new Set([
+  "execute_confirmed_tool_call",
+  "grant_relayed_tool_call",
+]);
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function confirmsRun(input: unknown): boolean {
+  const intent = record(record(input)?.commit_intent);
+  const kind = intent?.kind;
+  if (typeof kind !== "string") return false;
+  if (RUN_CONFIRMATION_KINDS.has(kind)) return true;
+  const tool = record(intent?.payload)?.tool;
+  return (
+    CONFIRMED_TOOL_CALL_KINDS.has(kind) && typeof tool === "string" && isWorkflowExecutionTool(tool)
+  );
+}
+
+async function latestRunConfirmation(input: {
+  db: Db;
+  tenant_id: string;
+  conversation_id: string;
+}): Promise<Date | null> {
+  const resolved = await input.db
+    .select({
+      input: conversationElicitations.input,
+      output: conversationElicitations.output,
+      decided_at: conversationElicitations.decided_at,
+      updated_at: conversationElicitations.updated_at,
+    })
+    .from(conversationElicitations)
+    .where(
+      and(
+        eq(conversationElicitations.tenant_id, input.tenant_id),
+        eq(conversationElicitations.conversation_id, input.conversation_id),
+        eq(conversationElicitations.status, "resolved"),
+      ),
+    )
+    .orderBy(desc(conversationElicitations.updated_at));
+  const confirmed = resolved.find(
+    (row) => confirmsRun(row.input) && interpretConfirmDecision(row.output) === "confirmed",
+  );
+  return confirmed ? (confirmed.decided_at ?? confirmed.updated_at) : null;
+}
+
 async function userMessagesNewestFirst(input: {
   db: Db;
   tenant_id: string;
   conversation_id: string;
 }): Promise<string[]> {
+  const confirmedAt = await latestRunConfirmation(input);
   const messages = await input.db
+    .select({ content: conversationMessages.content })
+    .from(conversationMessages)
+    .where(
+      and(
+        eq(conversationMessages.tenant_id, input.tenant_id),
+        eq(conversationMessages.conversation_id, input.conversation_id),
+        eq(conversationMessages.role, "user"),
+        ...(confirmedAt ? [gt(conversationMessages.created_at, confirmedAt)] : []),
+      ),
+    )
+    .orderBy(desc(conversationMessages.created_at));
+  return messages.flatMap((message) => {
+    const text = messageText(message.content);
+    return text === null ? [] : [text];
+  });
+}
+
+export async function latestUserMessageText(input: {
+  db: Db;
+  tenant_id: string;
+  conversation_id: string;
+}): Promise<string | null> {
+  const [latest] = await input.db
     .select({ content: conversationMessages.content })
     .from(conversationMessages)
     .where(
@@ -57,11 +136,9 @@ async function userMessagesNewestFirst(input: {
         eq(conversationMessages.role, "user"),
       ),
     )
-    .orderBy(desc(conversationMessages.created_at));
-  return messages.flatMap((message) => {
-    const text = messageText(message.content);
-    return text === null ? [] : [text];
-  });
+    .orderBy(desc(conversationMessages.created_at))
+    .limit(1);
+  return latest ? messageText(latest.content) : null;
 }
 
 export async function conversationExecutionSuppression(input: {

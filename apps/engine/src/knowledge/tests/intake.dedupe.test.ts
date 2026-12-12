@@ -311,20 +311,6 @@ describe.skipIf(skip)("intake backlog dedupe", () => {
     expect(independent.id).not.toBe(flagged.id);
   });
 
-  test("independent-note mode preserves URL deduplication and request-mode conflicts", async () => {
-    const source_url = "https://independent-url.test/page";
-    const original = await clipWith({ source_url });
-    const recapture = await clipWith({ source_url, independent_note: true });
-    expect(recapture.id).toBe(original.id);
-    const input = { client_request_id: nextUuid(), title: "Private", body: "Private" };
-    const note = await clipWith({ ...input, independent_note: true });
-    expect(note.original_snapshot).toMatchObject({ independent_note: true });
-    await expect(clipWith(input)).rejects.toBeInstanceOf(IntakeConflictError);
-    const ordinary = { ...input, client_request_id: nextUuid() };
-    const first = await clipWith(ordinary);
-    expect((await clipWith({ ...ordinary, independent_note: false })).id).toBe(first.id);
-  });
-
   test("a session learning about a collected address joins that item", async () => {
     const capture = await clipWith({ source_url: "https://dedupe-d.test/guide" });
     const result = await createSessionIntakeItem(

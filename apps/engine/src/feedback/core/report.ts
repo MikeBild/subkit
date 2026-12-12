@@ -3,6 +3,8 @@ import type { FeedbackDiagnostics } from "./redaction.ts";
 export const FEEDBACK_KINDS = ["bug", "idea", "other"] as const;
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
 export const FEEDBACK_CATEGORY = "feedback";
+export const SUPPORT_CATEGORY = "support";
+export type FeedbackCategory = typeof FEEDBACK_CATEGORY | typeof SUPPORT_CATEGORY;
 export const FEEDBACK_MESSAGE_MAX = 5000;
 export const FEEDBACK_MAX_RECENT_ERRORS = 10;
 
@@ -58,10 +60,16 @@ export function feedbackBody(input: {
   files: readonly StoredFeedbackFile[];
   redactions: number;
   contact_email?: string | null;
+  context?: Readonly<Record<string, string>> | null;
 }): string {
   const sections = [input.message.trim()];
   if (input.contact_email)
     sections.push(["## Contact", `- Email: ${input.contact_email}`].join("\n"));
+  const context = Object.entries(input.context ?? {});
+  if (context.length > 0)
+    sections.push(
+      ["## Context", ...context.map(([key, value]) => `- ${key}: ${value}`)].join("\n"),
+    );
   sections.push(
     [
       "## Report",

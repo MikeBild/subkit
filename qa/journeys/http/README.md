@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-511 journeys, 163 automated. Generated from `qa/journeys/catalog.json`.
+516 journeys, 163 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -339,7 +339,7 @@
 | [http-setup-personal-zones-are-per-account](http-setup-personal-zones-are-per-account.md) | Two people in one workspace can save and read back distinct personal notification timezones. | spec only |
 | [http-setup-rejects-unrecognized-field-before-applying-preference](http-setup-rejects-unrecognized-field-before-applying-preference.md) | The strict setup schema rejects an unrecognized field and preserves the prior valid preference. | spec only |
 | [http-setup-service-slug-length-boundary](http-setup-service-slug-length-boundary.md) | The setup API accepts an 80-character connector slug and rejects an 81-character replacement without changing the selection. | automated |
-| [http-setup-writing-rule-persists-through-unrelated-update](http-setup-writing-rule-persists-through-unrelated-update.md) | The stored Always ask first preference survives a first-job-only update and can be explicitly disabled. | automated |
+| [http-setup-writing-rule-persists-through-unrelated-update](http-setup-writing-rule-persists-through-unrelated-update.md) | Ask before writing starts as the inherited workspace default, documented as on unless the workspace administrator changes it; an explicit choice survives a first-job-only update and can be explicitly disabled. | automated |
 | [http-setup-zero-monthly-spend-clears-workspace-limit](http-setup-zero-monthly-spend-clears-workspace-limit.md) | A zero monthly limit in setup clears the prior USD limit and restores unlimited workspace state. | automated |
 | [http-task-catalog-pages-sorted-category-without-leaking-other-category](http-task-catalog-pages-sorted-category-without-leaking-other-category.md) | Reconstruct the selected task category through title-sorted HTTP pages without including the other category. | automated |
 | [http-task-catalog-pause-filter-reconciles-resumed-sibling](http-task-catalog-pause-filter-reconciles-resumed-sibling.md) | Pause and resume one task through HTTP while its active catalog row stays visible as paused and a sibling remains unchanged. | automated |
@@ -447,7 +447,7 @@
 | [operator-reaches-local-s3-sftp-and-postgres](operator-reaches-local-s3-sftp-and-postgres.md) | Connect an S3-compatible bucket, an SFTP folder and a PostgreSQL database that run on the same computer and check each connection. | automated |
 | [operator-retains-valid-cadence-after-invalid-interval-edit](operator-retains-valid-cadence-after-invalid-interval-edit.md) | Gültigen Zeitplan nach einer fehlerhaften Intervalländerung behalten | spec only |
 | [operator-sees-expired-billable-budget-lease-committed-on-read](operator-sees-expired-billable-budget-lease-committed-on-read.md) | Read a settled billable unit after its lease expires | spec only |
-| [operator-signs-in-to-local-test-server](operator-signs-in-to-local-test-server.md) | Declared by launcher-operator-signs-in-to-local-test-server | automated |
+| [operator-signs-in-to-local-test-server](operator-signs-in-to-local-test-server.md) | Sign in to local services and verify authenticated SDK negotiation at the saved dev connector destination | automated |
 | [operator-trusts-local-https-with-own-ca](operator-trusts-local-https-with-own-ca.md) | Declared by launcher-operator-trusts-local-https-with-own-ca | automated |
 | [package-archive-manifest-reconciles-embedded-workflow-digest](package-archive-manifest-reconciles-embedded-workflow-digest.md) | Read and verify the workflow payload hash embedded in the exported manifest. | spec only |
 | [package-archive-route-rejects-ordinary-file-and-preserves-it](package-archive-route-rejects-ordinary-file-and-preserves-it.md) | Keep an ordinary file accessible but do not serve it as a package archive. | spec only |
@@ -510,8 +510,13 @@
 | [workflow-readiness-paused-schedule-has-no-verdict](workflow-readiness-paused-schedule-has-no-verdict.md) | Suppress the readiness verdict on a paused schedule and restore it on resumption. | spec only |
 | [workflow-readiness-schedule-evaluates-configured-environment](workflow-readiness-schedule-evaluates-configured-environment.md) | Return the schedule review verdict for the configured environment. | spec only |
 | [workspace-admin-rejects-invalid-zone-without-changing-language](workspace-admin-rejects-invalid-zone-without-changing-language.md) | Reject an invalid workspace zone without changing the language | spec only |
-| [workspace-admin-sees-one-overview-refresh-per-event-burst](workspace-admin-sees-one-overview-refresh-per-event-burst.md) | Declared by launcher-workspace-admin-sees-one-overview-refresh-per-event-burst | automated |
+| [workspace-admin-sees-one-overview-refresh-per-event-burst](workspace-admin-sees-one-overview-refresh-per-event-burst.md) | The Inbox refreshes once per event burst while its rail counts only collected items (UI-16 shell contract; owner decision on #1353). | automated |
 | [workspace-admin-sees-retirement-boundaries-in-cockpit](workspace-admin-sees-retirement-boundaries-in-cockpit.md) | Declared by launcher-workspace-admin-sees-retirement-boundaries-in-cockpit | automated |
-| [workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit](workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit.md) | Declared by launcher-workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit | automated |
+| [workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit](workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit.md) | The administrator sees retirement and removal in the Cockpit Inbox. | automated |
 | [workspace-admin-snoozes-and-restores-an-entry-in-step](workspace-admin-snoozes-and-restores-an-entry-in-step.md) | Declared by launcher-workspace-admin-snoozes-and-restores-an-entry-in-step | automated |
 | [workspace-scoped-setting-write-requires-explicit-tenant](workspace-scoped-setting-write-requires-explicit-tenant.md) | Require the workspace target for a scoped overlay write | spec only |
+| [chat-first-09-role-without-capability-refused](chat-first-09-role-without-capability-refused.md) | A role assignment without the capability is refused | spec only |
+| [connector-oauth-refused-exchange-names-provider-reason](connector-oauth-refused-exchange-names-provider-reason.md) | Find out why a provider refused the sign-in | spec only |
+| [chat-openai-reasoning-model-uses-tools](chat-openai-reasoning-model-uses-tools.md) | Chat on an OpenAI reasoning model that calls a tool | spec only |
+| [chat-choose-configured-model](chat-choose-configured-model.md) | Switch the open conversation to another of the workspace's chat models from any surface | spec only |
+| [chat-tools-on-every-connection-kind](chat-tools-on-every-connection-kind.md) | Chat with tools on any kind of AI connection, not only OpenAI | spec only |

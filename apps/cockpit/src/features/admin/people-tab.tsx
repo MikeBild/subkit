@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useRouterState } from "@tanstack/react-router";
+import type { DataTableColumn } from "@ui/lib/table";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
@@ -8,7 +9,6 @@ import { useSession } from "@/app/session";
 import {
   ActionMenu,
   Button,
-  type CockpitColumn,
   CollapsibleSection,
   ConfirmDialog,
   CopyField,
@@ -21,6 +21,7 @@ import {
   StatusBadge,
   useConfirmTarget,
 } from "@/components/cockpit/patterns";
+import { RecordTable } from "@/components/cockpit/record-table";
 import { tableColumns } from "@/components/cockpit/table-columns";
 import { useI18n } from "@/lib/i18n-context";
 import { LabelText } from "@/lib/machine-label";
@@ -30,7 +31,7 @@ import { isPersonRole, PERSON_ROLES, type PersonRole, roleName } from "./model/a
 import { personApps, personEmailText, personNameText } from "./model/apps-model";
 import { inviteLink, joinCommand } from "./model/invite-model";
 import type { IssuedInvite } from "./model/invite-send-model";
-import { AdminTable, ChoiceField, SectionList } from "./parts";
+import { ChoiceField, SectionList } from "./parts";
 import { PersonSheet } from "./person-sheet";
 import { useInviteSend } from "./use-invite-send";
 
@@ -87,12 +88,11 @@ export function PeopleTab({ action }: { action: ReactNode }) {
       `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
     );
   };
-  const columns = useMemo<CockpitColumn<UserItem>[]>(() => {
+  const columns = useMemo<DataTableColumn<UserItem>[]>(() => {
     const column = tableColumns<UserItem>({ t, dateTime });
     return [
       column.custom(
         "person",
-        (row) => personNameText(row, t),
         t("people.person"),
         (row, index) => (
           <span className="flex min-w-0 flex-col" data-testid={`people-name-${index}`}>
@@ -115,7 +115,6 @@ export function PeopleTab({ action }: { action: ReactNode }) {
       ),
       column.custom(
         "role",
-        (row) => row.role,
         t("people.role"),
         (row, index) => (
           <span
@@ -130,7 +129,6 @@ export function PeopleTab({ action }: { action: ReactNode }) {
       ),
       column.custom(
         "status",
-        (row) => row.status,
         t("resource.field.status"),
         (row) => <StatusBadge state={row.status} />,
         { width: "w-[32%]" },
@@ -163,9 +161,10 @@ export function PeopleTab({ action }: { action: ReactNode }) {
             : t(count === 1 ? "people.summary.one" : "people.summary", { count })
         }
       >
-        <AdminTable
+        <RecordTable
           collectionId="people-list"
           columns={columns}
+          pending={people.view.isPending}
           data={shown}
           grouping={
             groupMode === "all"

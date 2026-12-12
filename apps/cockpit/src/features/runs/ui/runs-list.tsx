@@ -1,28 +1,30 @@
 import type { components } from "@cli-core/engine-api/openapi";
 import { useQuery } from "@tanstack/react-query";
+import type { DataTableColumn } from "@ui/lib/table";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiCall } from "@/api/call";
 import { absolute, RUNS_FILTER_PARAMS, runHref, workflowHref } from "@/app/links";
+import { listMemory } from "@/app/list-memory";
 import { useSession } from "@/app/session";
 import {
   ActionButton,
-  type CockpitColumn,
-  DataTable,
+  DataState,
   FilterBar,
   GroupingChoice,
   StatusBadge,
   SummaryLine,
 } from "@/components/cockpit/patterns";
+import { RecordTable } from "@/components/cockpit/record-table";
 import { RefusalReasonLine } from "@/components/cockpit/refusal-reason";
 import { type Relation, tableColumns } from "@/components/cockpit/table-columns";
 import { causeClassLabel } from "@/lib/cause-class";
 import { useI18n } from "@/lib/i18n-context";
 import { LabelText } from "@/lib/machine-label";
-import { statusLabel } from "@/lib/status-label";
+import { runStateLabel, statusLabel } from "@/lib/status-label";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useInfiniteList } from "@/lib/use-infinite-list";
 import { windowFilterLabel } from "@/lib/window-filter";
-import { runDisplayState, runDurationMs } from "../model/run-outcome";
+import { runDurationMs } from "../model/run-outcome";
 import {
   failedStatusesFor,
   formatRunDuration,
@@ -38,6 +40,8 @@ import {
   runsSummaryText,
   runsWindowSummaryText,
 } from "../model/runs-model";
+
+const RUNS_MEMORY = listMemory();
 
 type ExecutionListItem = components["schemas"]["ExecutionListItem"];
 const PAGE_SIZE = 25;
@@ -150,7 +154,7 @@ export function RunsList({ onShowRun }: { onShowRun(id: string): void }) {
     );
   }, []);
 
-  const columns = useMemo<CockpitColumn<ExecutionListItem>[]>(() => {
+  const columns = useMemo<DataTableColumn<ExecutionListItem>[]>(() => {
     const column = tableColumns<ExecutionListItem>({ t, dateTime });
     return [
       column.date("started_at", (run) => run.started_at, t("runs.column.started"), {
@@ -167,7 +171,6 @@ export function RunsList({ onShowRun }: { onShowRun(id: string): void }) {
       ),
       column.custom(
         "status",
-        (run) => runListState(run),
         t("resource.field.status"),
         (run) => {
           const displayState = runListState(run);
@@ -182,7 +185,6 @@ export function RunsList({ onShowRun }: { onShowRun(id: string): void }) {
       ),
       column.custom(
         "details",
-        (run) => run.failure?.cause_class ?? null,
         t("runs.column.details"),
         (run) => {
           const cause = run.failure?.cause_class;
@@ -238,13 +240,23 @@ export function RunsList({ onShowRun }: { onShowRun(id: string): void }) {
     ? runsWindowSummaryText(total, failedCount, tn)
     : `${runsSummaryText(total, failedCount, tn)}${startedWindow.from || startedWindow.to ? ` · ${windowFilterLabel(startedWindow.from, startedWindow.to, t, dateTime)}` : ""}`;
 
+  if (list.query.error && !list.query.isPending && rows.length === 0)
+    return (
+      <DataState
+        state="error"
+        scope="page"
+        error={list.query.error}
+        onRetry={() => void list.query.refetch()}
+        testId="data-table"
+      />
+    );
   return (
     <div className="flex flex-col gap-6">
       {list.query.data || list.query.isPending ? (
         <SummaryLine text={summary} loading={list.query.isPending} testId="runs-summary" />
       ) : null}
       <div className="flex h-[calc(100dvh-14rem)] min-h-80 flex-col">
-        <DataTable
+        <RecordTable
           columns={columns}
           data={rows}
           groupingTabs={
@@ -267,9 +279,7 @@ export function RunsList({ onShowRun }: { onShowRun(id: string): void }) {
               : {
                   getKey: (run) =>
                     groupMode === "status"
-                      ? runDisplayState(run.status, undefined, run.held_effects) === "held"
-                        ? t("runs.list.held")
-                        : statusLabel(t, run.status)
+                      ? runStateLabel(t, run)
                       : requestSourceLabel(run.request_source, t).text,
                 }
           }
@@ -376,38 +386,26 @@ export function RunsList({ onShowRun }: { onShowRun(id: string): void }) {
             />
           }
           pending={list.query.isPending}
+          infinite={list.infinite}
+          total={list.total}
+          getRowId={(run) => run.id}
+          onOpen={(run) => onShowRun(run.id)}
+          rowHref={(run) => runHref(run.id)}
+          linkColumn="started_at"
+          collectionId="data-table"
           error={
             list.query.error
               ? {
-                  title: t("resource.loadFailed", { resource: title }),
-                  description: "",
-                  retryLabel: t("pattern.retry"),
+                  line: t("resource.loadFailed", { resource: title }),
                   onRetry: () => void list.query.refetch(),
                 }
               : null
           }
-          emptyState={{
-            zero: { title: t("resource.runs.empty") },
-            filtered: {
-              title: t("resource.noMatches"),
-              description: t("resource.broaderSearch"),
-              resetLabel: t("catalog.clearFilters"),
-              onReset: resetFilters,
-            },
-          }}
-          hasActiveFilters={hasActiveFilters}
-          infinite={list.infinite}
-          total={list.total}
-          getRowId={(run) => run.id}
-          sorting={[]}
-          onSortingChange={() => {}}
-          onOpen={(run) => onShowRun(run.id)}
-          rowHref={(run) => runHref(run.id)}
-          linkColumn="started_at"
-          columnsLabel={t("catalog.columns")}
-          recordsLabel={t("catalog.records")}
-          actionsLabel={t("common.actions")}
-          collectionId="data-table"
+          emptyLine={t("resource.runs.empty")}
+          filtered={hasActiveFilters}
+          onReset={resetFilters}
+          pickColumns
+          memory={RUNS_MEMORY}
         />
       </div>
     </div>

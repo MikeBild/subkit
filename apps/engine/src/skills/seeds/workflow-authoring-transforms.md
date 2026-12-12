@@ -1,7 +1,7 @@
 ---
 slug: workflow-authoring-transforms
 scope: global
-title: Workflow Transforms And The sk Stdlib
+title: Workflow transforms and the sk stdlib
 description: The JavaScript transform contract, typed JSON bodies and read-only POSTs, where to reshape data, `input_schema` vs `input_schema_sample`, and the deterministic `sk` stdlib in the sandbox.
 activates_when: [{"kind":"step_kind","step_kinds":["transform"]},{"kind":"tool","tool":"dry_run_transform"},{"kind":"intent_keyword","word":"transform"},{"kind":"intent_keyword","word":"javascript"},{"kind":"intent_keyword","word":"jsonata"},{"kind":"intent_keyword","word":"base64"},{"kind":"intent_keyword","word":"mime"},{"kind":"intent_keyword","word":"stdlib"},{"kind":"intent_keyword","word":"hmac"},{"kind":"intent_keyword","word":"sha256"},{"kind":"intent_keyword","word":"input_schema"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [authoring]
 version: 1
 ---
 
-# Workflow Transforms And The sk Stdlib
+# Workflow transforms and the sk stdlib
 
 ## Typed JSON bodies and read-only POSTs
 

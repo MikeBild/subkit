@@ -8,6 +8,9 @@ import {
   download,
   isTransient,
   matchesAsset,
+  RateLimitError,
+  retryAfterMs,
+  retryDelay,
 } from "../fetch-embedding-assets.ts";
 
 test("pins the embedded ONNX runtime to Transformers.js' required runtime", () => {
@@ -117,6 +120,37 @@ describe("download retry loop", () => {
     expect(calls).toBe(3);
     expect(delays).toEqual([1000, 2000]);
     expect(await matchesAsset(dest, expected)).toBe(true);
+  });
+
+  test("a rate limit waits for Retry-After, then backs off longer, capped at a minute", async () => {
+    let calls = 0;
+    const delays: number[] = [];
+    const limited = (async () => {
+      calls += 1;
+      if (calls === 1)
+        return new Response("", {
+          status: 429,
+          statusText: "Too Many Requests",
+          headers: { "retry-after": "7" },
+        });
+      if (calls < 4) return new Response("", { status: 429, statusText: "Too Many Requests" });
+      return body(64);
+    }) as unknown as typeof fetch;
+    const dest = tmp();
+    await download("https://example.test/limited", dest, expected, limited, async (ms) => {
+      delays.push(ms);
+    });
+    expect(calls).toBe(4);
+    expect(delays).toEqual([7000, 30_000, 60_000]);
+    expect(await matchesAsset(dest, expected)).toBe(true);
+  });
+
+  test("Retry-After accepts seconds and an HTTP date, and ignores garbage", () => {
+    expect(retryAfterMs("12")).toBe(12_000);
+    expect(retryAfterMs(new Date(5_000).toUTCString(), 1_000)).toBe(4_000);
+    expect(retryAfterMs("soon")).toBeNull();
+    expect(retryAfterMs(null)).toBeNull();
+    expect(retryDelay(new RateLimitError("x", 600_000), 1)).toBe(60_000);
   });
 
   test("a 404 is not retried", async () => {

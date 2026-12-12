@@ -57,6 +57,7 @@ export {
   UNCATEGORIZED,
   UNDESCRIBED_METADATA,
 } from "./catalog-metadata.ts";
+export { FacetsFlagSchema } from "./collection-facets.ts";
 export { ErrorSchema, IdParam, PaginationQuery, paginatedResponse } from "./common-schemas.ts";
 export { DiscoveryResultSchema } from "./connector-schemas.ts";
 export { DOMAIN_SLUG_RE } from "./domain-slug.ts";
@@ -95,7 +96,11 @@ export {
   updateAiConnectionOperation,
 } from "./operations/ai-connections.ts";
 export { listAiRoleRoutesOperation, setAiRoleRouteOperation } from "./operations/ai-role-routes.ts";
-export { getAiSetupOperation, putAiSelectionOperation } from "./operations/ai-setup.ts";
+export {
+  getAiSelectionCheckOperation,
+  getAiSetupOperation,
+  putAiSelectionOperation,
+} from "./operations/ai-setup.ts";
 export {
   acceptApprovalRuleOperation,
   dismissApprovalRuleOperation,
@@ -170,12 +175,14 @@ export {
 } from "./operations/connectors-runtime.ts";
 export {
   conversationAttachmentOperations,
+  type LinkScope,
   storeConversationAttachment,
 } from "./operations/conversation-attachments.ts";
 export { conversationCollectionOperations } from "./operations/conversation-collection.ts";
 export { conversationDirectToolOperations } from "./operations/conversation-direct-tools.ts";
 export { conversationLifecycleOperations } from "./operations/conversation-lifecycle.ts";
 export { getConversationMcpAppResourceOperation } from "./operations/conversation-mcp-apps.ts";
+export { openConversationSetupSampleFinalRun } from "./operations/conversation-setup-sample.ts";
 export { conversationSuggestNextOperations } from "./operations/conversation-suggest-next.ts";
 export { conversationToolPolicyOperations } from "./operations/conversation-tool-policies.ts";
 export { conversationWorkflowReviewOperations } from "./operations/conversation-workflow-reviews.ts";

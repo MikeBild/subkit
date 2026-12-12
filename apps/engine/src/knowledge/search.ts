@@ -1,5 +1,7 @@
 import type { Executor } from "../db/index.ts";
+import { localQueryReady } from "../embeddings/index.ts";
 import { log } from "../logging/index.ts";
+import { timePhaseAsync } from "../observability/index.ts";
 import { TtlCache } from "../utils/index.ts";
 import { knowledgeSearchCacheKey } from "./core/search-key.ts";
 import { workspaceFtsConfig } from "./persistence/chunks.ts";
@@ -35,13 +37,13 @@ export function getKnowledgeSearchCacheStats(): { hits: number; misses: number; 
   return knowledgeSearchCache.stats();
 }
 
-export async function searchKnowledge(
+async function searchKnowledgeImpl(
   p: SearchKnowledgeParams,
   db: Executor,
 ): Promise<KnowledgeSearchHit[]> {
   const limit = Math.min(Math.max(1, p.limit ?? 10), 50);
 
-  const cacheKey = knowledgeSearchCacheKey(p);
+  const cacheKey = `${knowledgeSearchCacheKey(p)}:${await localQueryReady()}`;
   const cached = knowledgeSearchCache.get(cacheKey);
   if (cached) return cached;
 
@@ -84,4 +86,11 @@ export async function searchKnowledge(
   if (beforePublish) await beforePublish();
   if (cacheToken === knowledgeSearchCacheToken) knowledgeSearchCache.set(cacheKey, fused);
   return fused;
+}
+
+export function searchKnowledge(
+  p: SearchKnowledgeParams,
+  db: Executor,
+): Promise<KnowledgeSearchHit[]> {
+  return timePhaseAsync("context.knowledge_search", () => searchKnowledgeImpl(p, db));
 }

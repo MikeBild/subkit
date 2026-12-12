@@ -3,12 +3,22 @@ import { AI_SETUP_CONNECTION_STATES, AI_SETUP_NEXT_STEPS } from "@shared/ai-setu
 import { AI_CONNECTION_KINDS, AI_MODEL_ROLES } from "@shared/llm-providers.ts";
 import { AuditAction } from "../../audit/index.ts";
 import {
+  AI_CONNECTION_CHECK_MESSAGES as AI_CONNECTION_CHECK_MESSAGE,
   type AiSetupView,
   ConnectionModelId,
+  checkSelectedModel,
+  readAiPrimary,
   readAiSetup,
+  readSelectionCheck,
+  recordSelectionCheck,
   writeAiSelection,
 } from "../../llm/index.ts";
 import { principalHolds } from "../../rbac/index.ts";
+import {
+  AiSelectionCheckSchema,
+  CHECK_FAILURE_422,
+  checkFailureDetails,
+} from "./ai-connection-check.ts";
 import { defineOperation, type OperationScope, reject } from "./index.ts";
 import { SpendLimitSchema, spendBody, spendView } from "./spend-limit.ts";
 
@@ -118,7 +128,19 @@ export const getAiSetupOperation = defineOperation<z.infer<typeof SetupQuery>, S
 });
 
 const SelectionBody = z
-  .object({ primary: Target, fallback: Target.nullable().default(null) })
+  .object({
+    primary: Target,
+    fallback: Target.nullable().default(null),
+    check: z
+      .enum(["run", "skip"])
+      .default("run")
+      .describe(
+        "run — send a short test request to a newly chosen primary model before saving; skip — save without it (Continue anyway).",
+      ),
+    switched_from: ConnectionModelId.optional().describe(
+      "The model that failed the check when primary is the suggested model taken instead. Recorded in the audit log.",
+    ),
+  })
   .strict()
   .refine(
     (body) =>
@@ -130,7 +152,19 @@ const SelectionBody = z
   .openapi("AiSelectionBody");
 type SelectionInput = z.infer<typeof SelectionBody>;
 
-export const putAiSelectionOperation = defineOperation<SelectionInput, SetupBody>({
+const SelectionResult = Setup.extend({ check: AiSelectionCheckSchema }).openapi(
+  "AiSelectionResult",
+);
+type SelectionResultBody = z.infer<typeof SelectionResult>;
+
+const policyRefused = () =>
+  reject.conflict(
+    "The workspace AI policy refuses this connection.",
+    undefined,
+    "ai_connection_policy_refused",
+  );
+
+export const putAiSelectionOperation = defineOperation<SelectionInput, SelectionResultBody>({
   id: "settings.ai.selection.put",
   summary: "Choose the model that answers and its fallback",
   permission: "settings:write",
@@ -138,37 +172,85 @@ export const putAiSelectionOperation = defineOperation<SelectionInput, SetupBody
   effect: "write",
   audit: AuditAction.SETTINGS_CHANGED,
   async handler(scope, input) {
+    const current = await readAiPrimary(scope.db, scope.tenant_id);
+    const changed =
+      !current ||
+      current.connection_id !== input.primary.connection_id ||
+      current.model !== input.primary.model;
+    const outcome =
+      changed && input.check === "run"
+        ? await checkSelectedModel(scope.db, scope.tenant_id, input.primary)
+        : null;
+    if (outcome?.status === "missing_connection") return reject.notFound("AI connection");
+    if (outcome?.status === "policy_refused") return policyRefused();
+    if (outcome?.status === "failed") {
+      const { status: _status, code, ...failure } = outcome;
+      return reject.unprocessable(
+        AI_CONNECTION_CHECK_MESSAGE[code],
+        checkFailureDetails(failure),
+        code,
+      );
+    }
     const saved = await writeAiSelection(
       scope.db,
       { tenant_id: scope.tenant_id, actor_id: scope.actor.id, actor_type: scope.actor.type },
-      input,
+      { primary: input.primary, fallback: input.fallback },
+      {
+        check: outcome ? outcome.status : changed ? "skipped" : "unchanged",
+        ...(input.switched_from ? { switched_from: input.switched_from } : {}),
+      },
     );
-    if (saved === "policy_refused")
-      return reject.conflict(
-        "The workspace AI policy refuses this connection.",
-        undefined,
-        "ai_connection_policy_refused",
-      );
+    if (saved === "policy_refused") return policyRefused();
     if (saved === "missing_connection") return reject.notFound("AI connection");
-    return setupBody(scope, await readAiSetup(scope.db, scope.tenant_id));
+    const check = outcome
+      ? recordSelectionCheck(scope.tenant_id, input.primary, outcome)
+      : readSelectionCheck(scope.tenant_id, input.primary);
+    return { ...(await setupBody(scope, await readAiSetup(scope.db, scope.tenant_id))), check };
   },
   http: {
     method: "put",
     path: "/v1/settings/ai/selection",
     tags: ["settings"],
     body: SelectionBody,
-    response: Setup,
+    response: SelectionResult,
     description:
-      "Saves the chat model and its fallback for this workspace. Authoring, background, judging and summaries follow it unless a role has its own assignment.",
-    success: { status: 200, description: "Updated AI setup" },
+      "Saves the chat model and its fallback for this workspace. Authoring, background, judging and summaries follow it unless a role has its own assignment. A newly chosen primary model first gets the same short test request as a new connection: when it fails within 20 seconds nothing is saved and the 422 names why, with a smaller model of the same connection that answered when there is one. After 20 seconds the choice is saved and the check finishes in the background; read its result from GET /v1/settings/ai/selection/check.",
+    success: { status: 200, description: "Updated AI setup with the result of the model check" },
     errors: {
       400: "Invalid input",
       401: "Unauthorized",
       403: "Forbidden",
       404: "Connection not found",
       409: "Connection refused by workspace policy",
+      422: CHECK_FAILURE_422,
     },
     toInput: ({ json }) => json as SelectionInput,
     toBody: (result) => result,
+  },
+});
+
+export const getAiSelectionCheckOperation = defineOperation<
+  Record<string, never>,
+  z.infer<typeof AiSelectionCheckSchema>
+>({
+  id: "settings.ai.selection.check.get",
+  summary: "Read the result of the check for the chosen chat model",
+  permission: "settings:read",
+  effect: "read",
+  async handler(scope) {
+    return readSelectionCheck(scope.tenant_id, await readAiPrimary(scope.db, scope.tenant_id));
+  },
+  http: {
+    method: "get",
+    path: "/v1/settings/ai/selection/check",
+    tags: ["settings"],
+    response: AiSelectionCheckSchema,
+    description:
+      "The latest check of the chosen chat model: pending while it still runs in the background, then passed or failed with the reason and a suggested smaller model.",
+    success: { status: 200, description: "Check of the chosen chat model" },
+    errors: { 401: "Unauthorized", 403: "Forbidden" },
+    toInput: () => ({}),
+    toBody: (result) => result,
+    responseHeaders: () => ({ "Cache-Control": "no-store" }),
   },
 });

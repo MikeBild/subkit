@@ -1,4 +1,5 @@
 import { Badge } from "@ui/atoms/badge";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { cn } from "@ui/lib/utils";
 import { CircleCheck, CircleExclamationPoint } from "lucide-react";
 import type { PatchCandidateDryRun } from "@/api/decisions";
@@ -159,6 +160,59 @@ export function VersionChange({
   );
 }
 
+const DIFF_FRAME = { embedded: "mt-3 border-t pt-3", standalone: "rounded-lg border" } as const;
+const DIFF_HEADER = {
+  embedded: "flex flex-wrap items-center gap-2 pb-2",
+  standalone: "flex flex-wrap items-center gap-2 border-b px-4 py-2",
+} as const;
+const DIFF_GRID = "grid gap-3";
+const DIFF_COLUMN_LABEL = "mb-1 text-xs font-medium text-muted-foreground";
+
+export function DiffCardSkeleton({
+  embedded = false,
+  changeShownAbove = false,
+  label,
+  testId,
+}: {
+  embedded?: boolean;
+  changeShownAbove?: boolean;
+  label: string;
+  testId?: string;
+}) {
+  const frame = embedded ? "embedded" : "standalone";
+  return (
+    <section
+      role="status"
+      aria-busy="true"
+      className={DIFF_FRAME[frame]}
+      data-testid={testId}
+      data-slot="diff-card-skeleton"
+    >
+      <span className="sr-only">{label}</span>
+      {changeShownAbove ? null : (
+        <div aria-hidden className={DIFF_HEADER[frame]}>
+          <Skeleton className="h-5 w-40" />
+        </div>
+      )}
+      <div
+        aria-hidden
+        className={cn(DIFF_GRID, !embedded && "p-4", !changeShownAbove && "lg:grid-cols-2")}
+      >
+        {(changeShownAbove ? [0] : [0, 1]).map((column) => (
+          <div key={column} className="min-w-0">
+            <Skeleton className={cn(DIFF_COLUMN_LABEL, "h-4 w-24")} />
+            <div className="flex flex-col gap-1.5 rounded-md border bg-muted/40 p-2">
+              <Skeleton className="h-3.5 w-3/4" />
+              <Skeleton className="h-3.5 w-2/3" />
+              <Skeleton className="h-3.5 w-1/2" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function DiffCard({
   targetLabel,
   before,
@@ -182,15 +236,9 @@ export function DiffCard({
   const patchLines = view?.kind === "patch" ? view.lines : [];
 
   return (
-    <section className={embedded ? "mt-3 border-t pt-3" : "rounded-lg border"} data-testid={testId}>
+    <section className={DIFF_FRAME[embedded ? "embedded" : "standalone"]} data-testid={testId}>
       {changeShownAbove ? null : (
-        <header
-          className={
-            embedded
-              ? "flex flex-wrap items-center gap-2 pb-2"
-              : "flex flex-wrap items-center gap-2 border-b px-4 py-2"
-          }
-        >
+        <header className={DIFF_HEADER[embedded ? "embedded" : "standalone"]}>
           <span className="min-w-0 truncate text-sm font-medium" data-testid={`${testId}-target`}>
             {targetLabel}
           </span>
@@ -202,10 +250,10 @@ export function DiffCard({
         </header>
       )}
 
-      <div className={cn("grid gap-3", !embedded && "p-4", !changeShownAbove && "lg:grid-cols-2")}>
+      <div className={cn(DIFF_GRID, !embedded && "p-4", !changeShownAbove && "lg:grid-cols-2")}>
         {changeShownAbove ? null : (
           <div className="min-w-0">
-            <p className="mb-1 text-xs font-medium text-muted-foreground">{t("diff.title")}</p>
+            <p className={DIFF_COLUMN_LABEL}>{t("diff.title")}</p>
             {!hasDiff && patchLines.length > 0 ? (
               <div className="grid gap-2" data-testid={`${testId}-patch`}>
                 {driftSummary && (
@@ -236,7 +284,7 @@ export function DiffCard({
         )}
 
         <div className="min-w-0">
-          <p className="mb-1 text-xs font-medium text-muted-foreground">{t("diff.checkTitle")}</p>
+          <p className={DIFF_COLUMN_LABEL}>{t("diff.checkTitle")}</p>
           {dryRunPending ? (
             <p className="text-sm text-muted-foreground" data-testid={`${testId}-check-pending`}>
               {t("diff.checkRunning")}

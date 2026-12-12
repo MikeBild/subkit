@@ -51,9 +51,9 @@ export function snapshot(p: CreateIntakeItemParams, redactions = 0): IntakeColle
         title,
         ...described,
         origin: "note",
-        ...(p.independent_note === true ? { independent_note: true as const } : {}),
         ...redacted,
         ...(p.attachment ? { attachment: p.attachment } : {}),
+        ...(p.independent_note === true ? { independent: true as const } : {}),
       }
     : {
         title,

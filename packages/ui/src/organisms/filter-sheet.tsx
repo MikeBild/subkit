@@ -1,3 +1,4 @@
+import { useReturnFocus } from "@ui/hooks/use-return-focus";
 import { useI18n } from "@ui/lib/ui-context";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@ui/organisms/sheet";
 import type { ReactNode } from "react";
@@ -18,6 +19,7 @@ export function FilterSheet({
   children: ReactNode;
 }) {
   const { t } = useI18n();
+  const returnFocus = useReturnFocus();
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -25,6 +27,7 @@ export function FilterSheet({
         className="w-full max-w-full gap-0 sm:max-w-sm"
         closeLabel={t.common.close}
         data-testid={testId}
+        {...returnFocus}
       >
         <SheetHeader className="border-b px-5 py-4">
           <SheetTitle>{title}</SheetTitle>

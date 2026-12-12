@@ -1,9 +1,16 @@
 import { z } from "@hono/zod-openapi";
+import {
+  INTAKE_LIST_MAX_LIMIT,
+  INTAKE_SOURCE_DESCRIPTION,
+  INVALID_CURSOR_HINT,
+} from "@shared/collection-states.ts";
 import { listKnownDomains } from "../../agent/index.ts";
 import { type Actor, actorOf } from "../../audit/actor.ts";
 import { AuditAction } from "../../audit/types.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { ToolContext, ToolResult } from "../../conversations/tools/index.ts";
+import { InvalidCollectionCursorError } from "../../db/index.ts";
+import { type IntakeCollectionPage, listIntakeCollection } from "../../knowledge/index.ts";
 import {
   createIntakeItem,
   deleteDiscardedIntakeItem,
@@ -29,6 +36,7 @@ import type {
 } from "../../knowledge/intake-types.ts";
 import { principalHolds } from "../../rbac/evaluator.ts";
 import { CategorySchema } from "../catalog-metadata.ts";
+import { CollectionCursorSchema, FacetsFlagSchema } from "../collection-facets.ts";
 import { IdParam } from "../common-schemas.ts";
 import { requireBrowserSession } from "./browser-session.ts";
 import {
@@ -59,8 +67,25 @@ export const INTAKE_READ = "intake:read";
 export const INTAKE_WRITE = "intake:write";
 
 const ListItemsQuery = z.object({
+  q: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Matches title, text, note or source address."),
   category: CategorySchema.optional(),
   state: ItemStateSchema.optional(),
+  source: z.string().trim().min(1).max(253).optional().describe(INTAKE_SOURCE_DESCRIPTION),
+  limit: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(INTAKE_LIST_MAX_LIMIT)
+    .optional()
+    .describe("Page size. Without limit and cursor every matching item is returned."),
+  cursor: CollectionCursorSchema,
+  facets: FacetsFlagSchema,
   origin: z
     .enum(INTAKE_ITEM_ORIGIN_FILTERS)
     .optional()
@@ -84,6 +109,31 @@ const ListItemsToolInput = z
   .object({
     category: CategorySchema.optional(),
     state: ItemStateSchema.optional(),
+    q: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe("Matches title, text, note or source address."),
+    source: z.string().trim().min(1).max(253).optional().describe(INTAKE_SOURCE_DESCRIPTION),
+    limit: z
+      .number()
+      .int()
+      .positive()
+      .max(INTAKE_LIST_MAX_LIMIT)
+      .optional()
+      .describe("Page size. Without limit and cursor every matching item is returned."),
+    cursor: z
+      .string()
+      .min(1)
+      .max(2048)
+      .optional()
+      .describe("The previous result's next_cursor, passed back verbatim with the same filters."),
+    facets: z
+      .boolean()
+      .optional()
+      .describe("Also return facets: item counts per state, category and source host."),
   })
   .openapi("ListIntakeItemsToolInput");
 
@@ -336,21 +386,38 @@ export const setIntakeDefaultCategoryOperation = defineOperation<
   },
 });
 
-export const listIntakeItemsOperation = defineOperation<ListItemsInput, IntakeItemView[]>({
+type ListItemsArgs = Omit<ListItemsInput, "facets"> & { readonly facets?: boolean };
+
+export const listIntakeItemsOperation = defineOperation<ListItemsArgs, IntakeCollectionPage>({
   id: "intake.list_items",
   summary: "List collected clips without adding them to knowledge retrieval",
   permission: INTAKE_READ,
   effect: "read",
-  handler: async (scope, query) =>
-    await listIntakeItems({ tenant_id: scope.tenant_id, ...query }, scope.db),
+  handler: async (scope, query) => {
+    try {
+      return await listIntakeCollection({ tenant_id: scope.tenant_id, ...query }, scope.db);
+    } catch (error) {
+      if (error instanceof InvalidCollectionCursorError)
+        return reject.status(400, "invalid_cursor", error.message, undefined, INVALID_CURSOR_HINT);
+      throw error;
+    }
+  },
   http: {
     method: "get",
     path: "/v1/intake/items",
     tags: INTAKE_TAGS,
     query: ListItemsQuery,
     response: ListItemsResponse,
-    toInput: ({ query }) => query as ListItemsInput,
-    toBody: (items) => ({ items, total: items.length }),
+    toInput: ({ query }) => {
+      const { facets, ...rest } = query as ListItemsInput;
+      return { ...rest, facets: facets === "true" };
+    },
+    toBody: ({ items, total, next_cursor, facets }) => ({
+      items,
+      total,
+      next_cursor,
+      ...(facets ? { facets } : {}),
+    }),
   },
   tool: {
     name: "list_intake_items",
@@ -365,6 +432,11 @@ export const listIntakeItemsOperation = defineOperation<ListItemsInput, IntakeIt
       return {
         ...(args.category ? { category: args.category } : {}),
         ...(args.state ? { state: args.state } : {}),
+        ...(args.q ? { q: args.q } : {}),
+        ...(args.source ? { source: args.source } : {}),
+        ...(args.limit ? { limit: args.limit } : {}),
+        ...(args.cursor ? { cursor: args.cursor } : {}),
+        ...(args.facets ? { facets: true } : {}),
       };
     },
     prepare: (_input, ctx) => activateIntakeReview(ctx),
@@ -372,7 +444,9 @@ export const listIntakeItemsOperation = defineOperation<ListItemsInput, IntakeIt
       if (isRejection(outcome)) return itemFailure(outcome.code);
       const selected = selectedIntakeIds(ctx);
       const locked = ctx.getDraft().session?.intake_review_locked === true;
-      const visible = locked ? outcome.filter((item) => selected.has(item.id)) : outcome;
+      const visible = locked
+        ? outcome.items.filter((item) => selected.has(item.id))
+        : outcome.items;
       return {
         ok: true,
         data: {
@@ -395,6 +469,8 @@ export const listIntakeItemsOperation = defineOperation<ListItemsInput, IntakeIt
           })),
           selected_only: locked,
           ...(locked ? { selected_count: visible.length } : {}),
+          ...(!locked && outcome.next_cursor ? { next_cursor: outcome.next_cursor } : {}),
+          ...(!locked && outcome.facets ? { facets: outcome.facets } : {}),
         },
       };
     },

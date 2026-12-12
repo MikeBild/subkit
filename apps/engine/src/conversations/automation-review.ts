@@ -98,8 +98,10 @@ async function savedChangeReview(
       version_id: workflow_version_id,
       personal_default,
     });
-  } catch {
-    return null;
+  } catch (error) {
+    if ((error as { code?: unknown } | null)?.code !== "workflow_environment_ambiguous")
+      return null;
+    resolved = { environment: personal_default ?? "prod", source: "default" };
   }
   return {
     workflow_version_id,

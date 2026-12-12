@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { AuditAction } from "../../audit/types.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
+import { aiAccessMissingMessage } from "../../llm/index.ts";
 import { errorFields, logger } from "../../logging/index.ts";
 import {
   abortTaskRun,
@@ -10,6 +11,7 @@ import {
   getTask,
   getTaskRun,
   listTaskRuns,
+  readTaskRunSteps,
   rejectTaskRunResult,
   type StartTaskRunResult,
   startTaskRun,
@@ -62,7 +64,7 @@ const ADMISSION_MESSAGES: Readonly<Record<TaskAdmissionReason | "run_ended", str
   grant_exhausted: "The standing permission of this task has no runs left.",
   grant_fingerprint_mismatch: "The task changed after its standing permission was given.",
   owner_unavailable: "The owner of this task is not available or may not run tasks.",
-  ai_access_missing: "AI access is not set up for this workspace.",
+  ai_access_missing: aiAccessMissingMessage("background"),
   previous_run_active: "This task already has a run in progress.",
   paused: "This task is paused. Resume it before starting a run.",
   run_ended: "The run ended while it was starting.",
@@ -333,8 +335,11 @@ export const getTaskRunOperation = defineOperation<IdInput, TaskRunDetail>({
       scope.db,
     );
     if (!run) return runNotFound();
-    const pending_question = await readTaskRunPendingQuestion(scope.db, scope.tenant_id, run);
-    return { ...run, pending_question };
+    const [pending_question, steps] = await Promise.all([
+      readTaskRunPendingQuestion(scope.db, scope.tenant_id, run),
+      readTaskRunSteps(scope.db, scope.tenant_id, run),
+    ]);
+    return { ...run, pending_question, steps };
   },
   http: {
     method: "get",

@@ -1,5 +1,6 @@
 import type { components } from "@cli-core/engine-api/openapi";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
@@ -40,6 +41,9 @@ import { formFields, inputForm } from "@/lib/workflow-inputs";
 
 type ScheduleEntry = components["schemas"]["ScheduleEntry"];
 type ScheduleInput = components["schemas"]["ScheduleCreateBody"]["input"];
+
+const SCHEDULE_BODY = "flex flex-col gap-3";
+const SCHEDULE_ROW = "flex flex-wrap items-start gap-2";
 
 function useWorkflowSchedule(workflowId: string) {
   const live = useLiveQueryOptions();
@@ -291,7 +295,24 @@ export function WorkflowScheduleSection({
     },
     onError: (failure) => reportFailure(t("common.actionFailed"), failure),
   });
-  if (query.isPending) return <DataState state="loading" />;
+  if (query.isPending)
+    return (
+      <DataState
+        state="loading"
+        line={t("platform.inProgress")}
+        testId="workflow-schedule-loading"
+        skeleton={
+          <div className={SCHEDULE_BODY}>
+            <div className={SCHEDULE_ROW}>
+              <div className="min-w-0 flex-1">
+                <FactList items={[]} loading={4} />
+              </div>
+              {canWrite ? <Skeleton className="size-10 rounded-control" /> : null}
+            </div>
+          </div>
+        }
+      />
+    );
   if (query.error)
     return (
       <DataState
@@ -350,9 +371,9 @@ export function WorkflowScheduleSection({
     );
   const words = cronWords(schedule.cron, t, LOCALE_TAGS[locale]);
   return (
-    <div className="flex flex-col gap-3" data-testid="workflow-schedule">
+    <div className={SCHEDULE_BODY} data-testid="workflow-schedule">
       <ActionFailureHost level="page" scope="workflow-schedule" />
-      <div className="flex flex-wrap items-start gap-2">
+      <div className={SCHEDULE_ROW}>
         <div className="min-w-0 flex-1">
           <FactList
             items={[

@@ -1,5 +1,6 @@
 import { redactDiagnosticText, redactKnownValues, redactUrl } from "@shared/redaction.ts";
 import type { CrashEntry } from "./crashes.ts";
+import type { DeviceMemory } from "./local/memory-profile.ts";
 
 export const KNOWN_SECRET_MIN = 8;
 
@@ -51,6 +52,7 @@ export interface DiagnosticsInput {
   crashes?: readonly CrashEntry[] | undefined;
   minidumps?: number | undefined;
   local?: LocalStatus | undefined;
+  memory?: DeviceMemory | undefined;
   runner?: string | null | undefined;
   permissions?: Readonly<Record<string, string>> | undefined;
   secrets?: readonly string[] | undefined;
@@ -124,6 +126,9 @@ export function buildDiagnostics(input: DiagnosticsInput, homeDir?: string) {
           error: input.local.error === null ? null : text(input.local.error),
           engine_log: input.local.engineLog.slice(-BUNDLE_ENGINE_LINES).map(text),
         }
+      : null,
+    memory: input.memory
+      ? { profile: input.memory.profile, total_bytes: input.memory.total_bytes }
       : null,
     runner: input.runner ?? null,
     permissions: input.permissions ?? {},

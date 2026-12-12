@@ -6,6 +6,7 @@ import {
   authHtmlResponse,
   BROWSER_TITLE,
   localeCookie,
+  localLoginHtmlResponse,
   type PageLook,
   renderApiKeyLogin,
   renderConsentPage,
@@ -150,7 +151,7 @@ describe("one design source", () => {
     expect(style).toContain("h1{font-size:24px;line-height:32px;font-weight:600");
     expect(style).toContain("font-size:14px;line-height:20px");
     expect(style).toContain(
-      ".button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px",
+      ".button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px",
     );
     expect(style).toContain(".button.primary:hover{opacity:.9}");
   });
@@ -291,6 +292,15 @@ describe("sign-in pages", () => {
     expect(response.headers.get("content-security-policy")).toContain("img-src 'self'");
   });
 
+  test("form pages keep their own origin on same-origin posts and send no referrer elsewhere", () => {
+    for (const html of [consent(EN), renderLocalLogin("state", EN)]) {
+      expect(html).toContain('<meta name="referrer" content="same-origin">');
+      expect(html).not.toContain("no-referrer");
+      expect(authHtmlResponse(html).headers.get("referrer-policy")).toBe("same-origin");
+      expect(localLoginHtmlResponse(html).headers.get("referrer-policy")).toBe("same-origin");
+    }
+  });
+
   test("consent in German names the decision Erlauben and Ablehnen", () => {
     const html = consent(DE, "https://probe.example");
     expect(html).toContain('<html lang="de">');
@@ -314,7 +324,8 @@ describe("sign-in pages", () => {
     expect(html).toContain('data-sk-slot="provider-actions"');
     expect(html).toContain('data-testid="auth-product-icon"');
     expect(html).toContain("Bei SubKit anmelden");
-    expect(html).toContain("SubKit · OAuth 2.1");
+    expect(html).toContain('<footer class="foot" data-sk-slot="auth-meta"><span>SubKit</span>');
+    expect(html).not.toContain("OAuth 2.1");
     expect(html).toContain(
       `<a class="button primary" href="/workforce" data-auth-provider="sso" data-testid="auth-provider-sso">${SIGN_IN_COPY.de.method.oidc}</a>`,
     );
@@ -376,7 +387,7 @@ test("API key sign-in returns to the same authorization attempt and retains esca
     undefined,
     DE,
   );
-  expect(html).toContain("Mit API-Schlüssel anmelden");
+  expect(html).toContain("Mit API-Key anmelden");
   expect(html).toContain('href="/v1/identity/login/start?login_state=state%26value"');
   expect(html).toContain('name="login_state" value="state&amp;value"');
   expect(html).toContain(">Anmelden</button>");

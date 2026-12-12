@@ -137,6 +137,7 @@ async function checkPageBoundary(template, connector) {
   report.http.push({ at: now(), method: 'GET', path: '/cockpit/runs/' + stock.execution_id,
     status: navigation.status() }, { at: now(), method: 'GET', path: '/v1/executions/' + stock.execution_id,
     status: detail.status() });
+  const stepsToggle = page.getByTestId('run-detail-steps-toggle'); if (await stepsToggle.getAttribute('aria-expanded') === 'false') await stepsToggle.click();
   await page.getByTestId('run-detail-step-0').click();
   const technical = page.getByTestId('run-step-technical');
   await technical.getByText('Technical details', { exact: true }).first().click();
@@ -268,6 +269,8 @@ try {
       path: '/cockpit/runs/' + stock.execution_id, status: navigation.status() });
     report.http.push({ at: now(), method: 'GET',
       path: '/v1/executions/' + stock.execution_id, status: detail.status() });
+    await page.getByTestId('run-detail-steps-toggle').waitFor({ timeout: 12000 });
+    const toggle = page.getByTestId('run-detail-steps-toggle'); if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
     const step = page.getByTestId('run-detail-step-0');
     await step.waitFor({ timeout: 12000 });
     const rendered = await step.innerText();

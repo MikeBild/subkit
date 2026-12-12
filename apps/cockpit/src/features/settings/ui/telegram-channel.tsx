@@ -1,6 +1,7 @@
 import { buttonVariants } from "@ui/atoms/button";
 import { Label } from "@ui/atoms/label";
 import { Panel } from "@ui/atoms/pill";
+import { Skeleton } from "@ui/atoms/skeleton";
 import {
   Select,
   SelectContent,
@@ -12,7 +13,14 @@ import { SettingsRow } from "@ui/molecules/settings-row";
 import { type FormEvent, useState } from "react";
 import { apiCall } from "@/api/call";
 import { useSession } from "@/app/session";
-import { Button, Input, Page, PageHeader, SectionHeading } from "@/components/cockpit/patterns";
+import {
+  Button,
+  Input,
+  Loadable,
+  Page,
+  PageHeader,
+  SectionHeading,
+} from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
 import { useTelegramChannelStatus } from "../hooks/use-telegram-channel";
 
@@ -88,7 +96,9 @@ function Channel() {
       header={
         <PageHeader
           title="Telegram"
-          purpose={t("settings.telegram.subtitle")}
+          purpose={
+            <span title={t("settings.telegram.footer")}>{t("settings.telegram.subtitle")}</span>
+          }
           back={{ to: "/settings", label: t("nav.settings") }}
         />
       }
@@ -97,15 +107,21 @@ function Channel() {
         <Panel className="py-1">
           <SettingsRow
             rawLabel
-            label={label(
-              status.isPending
-                ? t("settings.telegram.loading")
-                : bot
-                  ? t("settings.telegram.connected", { name: bot.username })
-                  : status.isError
-                    ? t("settings.telegram.failed")
-                    : t("settings.telegram.empty"),
-            )}
+            label={
+              status.isPending ? (
+                <Loadable loading skeleton={<Skeleton className="h-4 w-40" />}>
+                  {null}
+                </Loadable>
+              ) : (
+                label(
+                  bot
+                    ? t("settings.telegram.connected", { name: bot.username })
+                    : status.isError
+                      ? t("settings.telegram.failed")
+                      : t("settings.telegram.empty"),
+                )
+              )
+            }
             hint={t("settings.telegram.secret")}
             below={
               editing || bots.length > 1 ? (
@@ -271,7 +287,6 @@ function Channel() {
             {t("settings.telegram.failed")}
           </p>
         )}
-        <p className="text-xs text-muted-foreground">{t("settings.telegram.footer")}</p>
       </div>
     </Page>
   );

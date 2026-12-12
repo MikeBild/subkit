@@ -204,7 +204,7 @@ describe("hand-off turns close with a short result and next step", () => {
     const events = outcome.result.events;
     const text = closingMessage(events);
     expect(text).not.toMatch(TOOL_NAME);
-    expect(text).toContain("Testlauf ohne Wirkung war erfolgreich");
+    expect(text).toContain("Probe-Run ohne Wirkung war erfolgreich");
     expect(text).toContain("vertraulich");
     expect(text).toContain("aktiviert wird dabei nichts");
 
@@ -250,7 +250,7 @@ describe("hand-off turns close with a short result and next step", () => {
 
     expect(outcome.result.status).toBe("awaiting_input");
     const text = closingMessage(outcome.result.events);
-    expect(text).toContain("Testlauf ohne Wirkung war erfolgreich");
+    expect(text).toContain("Probe-Run ohne Wirkung war erfolgreich");
     const card = outcome.result.events.find((e) => e.type === "elicit_request");
     if (card?.type !== "elicit_request") throw new Error("expected a save card");
     const stored = await elicitationInput(card.elicitation_id);

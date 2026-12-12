@@ -6,9 +6,9 @@ import { Label } from "@ui/atoms/label";
 import { Panel, Pill } from "@ui/atoms/pill";
 import { StatusDot } from "@ui/atoms/status-dot";
 import { Switch } from "@ui/atoms/switch";
-import { cn } from "@ui/lib/utils";
 import { EmptyState } from "@ui/molecules/empty-state";
 import { ErrorNotice, FieldError } from "@ui/molecules/error-notice";
+import { IconButton } from "@ui/molecules/icon-button";
 import {
   Select,
   SelectContent,
@@ -20,7 +20,6 @@ import { SettingsRow } from "@ui/molecules/settings-row";
 import { StepFooter } from "@ui/molecules/step-footer";
 import { Tabs, TabsList, TabsTrigger } from "@ui/molecules/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@ui/molecules/toggle-group";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@ui/molecules/tooltip";
 import { ConfirmDialog } from "@ui/organisms/confirm-dialog";
 import { AppWindow, Cpu, Folder, Globe, Info, Laptop, ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -68,11 +67,12 @@ function LocalStatus({ device, online, permissions }: StatusProps) {
       </li>
       {permissions.map(({ key, granted }) => (
         <li key={key}>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="xs"
             data-testid={`local-status-${key}`}
             data-granted={granted}
-            className={cn(CHIP, "hover:bg-accent focus-visible:outline-2")}
+            className="rounded-full border shadow-none"
             onClick={() => dispatch({ type: "OpenPermissions" } satisfies Command)}
           >
             <StatusDot tone={granted ? "success" : "warning"} />
@@ -80,7 +80,7 @@ function LocalStatus({ device, online, permissions }: StatusProps) {
             <span className={granted ? "text-muted-foreground" : "text-warning-ink"}>
               {t(granted ? "permissions.granted" : "permissions.missing")}
             </span>
-          </button>
+          </Button>
         </li>
       ))}
     </ul>
@@ -147,19 +147,14 @@ function SupportedCapabilities(status: StatusProps) {
           label={
             <span className="inline-flex items-center gap-1.5">
               {t("local.toggle")}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    data-testid="local-explain"
-                    aria-label={t("local.explain")}
-                    className="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
-                  >
-                    <Info className="size-4" aria-hidden />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>{t("local.explain")}</TooltipContent>
-              </Tooltip>
+              <IconButton
+                size="icon-xs"
+                label={t("local.explain")}
+                data-testid="local-explain"
+                className="rounded-full text-muted-foreground hover:text-foreground"
+              >
+                <Info />
+              </IconButton>
             </span>
           }
         >

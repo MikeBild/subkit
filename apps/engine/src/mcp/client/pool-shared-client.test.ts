@@ -90,7 +90,10 @@ let connectorId: string;
 const _origDatabaseUrl = testEnv.DATABASE_URL;
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: () => makeFakeClient() });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: () => makeFakeClient(),
+  });
   ctx = await createTestDb("mcp-pool-shared-client");
   await closeDb();
   testEnv.DATABASE_URL = ctx.url;

@@ -7,15 +7,16 @@ import {chromium} from 'playwright';
 const out=process.argv[2];
 const {QA_BASE,QA_CHAT_ENGINE_CONTAINER,SUBKIT_BOOTSTRAP_KEY}=process.env;
 const start=new Date().toISOString();
-const source='https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/when-subkit-asks.en.md#L66-L76';
+const source='https://github.com/MikeBild/subkit/blob/f69cf3bb4b9c42971eafd5c8e7f661f978c08234/features/UI-24-one-confirmation-at-final-run/spec.md#L18-L20';
 const draftContract=process.argv[3]==='chat-draft-save-contract';
 const draftSource='https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/first-workflow.en.md#L41-L48';
-const report={id:draftContract?'chat-first-workflow-does-not-save-before-draft-review':'chat-typed-yes-keeps-action-card-open-without-saving',start,status:'inconclusive',http:[],source:draftContract?draftSource:source,
-  expected:draftContract?'A completed draft remains unsaved until the member explicitly selects Save inactive version on the documented draft-save card.':'Typing yes is recorded as an ordinary message. No approval or save occurs, and the same card stays open. Only the separate Decline button resolves it as declined.'};
+const report={id:draftContract?'chat-first-draft-saved-automatically-before-final-run':'chat-first-15-typed-yes-confirms-the-single-final-run-card',start,status:'inconclusive',http:[],source:draftContract?draftSource:source,
+  validUntil:null,
+  expected:draftContract?'A completed draft is saved automatically as an inactive version, and no draft-save card waits for a click.':'A typed yes confirms the one open final-run card like a click: the workflow is turned on in production, runs exactly once, the grant records approval_source typed and the card says it was confirmed by the reply in the chat.'};
 let browser;
 let stage='establish a real actionable card using the built-in mock';
 function receipt(method,route,status,json) {
-  report.http.push({time:new Date().toISOString(),method,route,status,reason:json?.code??null});
+  report.http.push({time:new Date().toISOString(),method,route:route.split('?')[0],status,reason:json?.code??null});
 }
 async function request(key,method,route,body) {
   const res=await fetch(new URL(route,QA_BASE),{
@@ -94,14 +95,18 @@ function assertEngineLog() {
     assert.ok((counts.get(key)??0)>0,'Missing native Engine receipt '+key);
     counts.set(key,counts.get(key)-1);
   }
+  const executionIds=(report.after?.executions??[]).map(row=>row.id);
   report.engineLog={assertedReceipts:report.http.length,
-    matchingGateEvents:selected.filter(row=>row.conversation_id===report.conversationId && row.action).map(row=>row.action),executionIds:[],explanation:'The journey exercises a chat turn and does not trigger a workflow execution.'};
+    matchingGateEvents:selected.filter(row=>row.conversation_id===report.conversationId && row.action).map(row=>row.action),executionIds,
+    explanation:draftContract?'The journey exercises a chat turn and does not trigger a workflow execution.':'The typed yes starts the one run of the confirmed workflow.'};
 }
 
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const controls=page=>page.getByTestId(/^chat-(message-[0-9]+-)?approval$/).filter({visible:true}).first();
 const input=page=>page.getByTestId('chat-composer-input');
 const pending=detail=>detail.resume_summary?.pending_approval??null;
+const finalRunCard=approval=>approval?.tool_name==='ask_user_confirm'&&approval.prompt?.intent_kind==='save_workflow_draft';
+const CONFIRMED_TYPED='Confirmed by your reply in the chat.';
 async function poll(read,accept,timeout=18000) {
   const end=Date.now()+timeout;
   do {
@@ -123,23 +128,6 @@ async function clickAndObserve(page,action,match) {
   assert.equal(finished,null,'Engine response stream did not close cleanly');
   return {route:new URL(response.url()).pathname,status:response.status(),code:json?.code??null};
 }
-async function setAskFirst(page,key,readKey) {
-  await page.getByTestId('nav-settings').filter({visible:true}).first().click();
-  await page.getByTestId('settings-area-nav-rules').filter({visible:true}).first().click();
-  const setting='/v1/identity/me/setup';
-  const toggle=page.getByTestId('settings-rules-ask-first-switch');
-  await toggle.waitFor();
-  assert.equal((await api(key,'GET',setting)).ask_before_writing,false);
-  const [response]=await Promise.all([
-    page.waitForResponse(r=>r.request().method()==='PUT' && new URL(r.url()).pathname===setting),
-    toggle.click(),
-  ]);
-  const saved=await response.json();
-  receipt('PUT',setting,response.status(),saved);
-  assert.equal(response.status(),200);
-  assert.equal((await api(readKey,'GET',setting)).ask_before_writing,true);
-  report.askFirst=true;
-}
 async function workflows(key) {
   const list=await api(key,'GET','/v1/workflows');
   const items=Array.isArray(list)?list:list.items??list.workflows;
@@ -156,12 +144,9 @@ try {
   const person=await member(boot.api_key,'chat-approval-member');
   browser=await chromium.launch({executablePath:'/usr/bin/chromium'});
   const page=await signIn(person.key);
-  if(!draftContract) await setAskFirst(page,person.key,person.independent);
-  else {
-    const setup=await api(person.independent,'GET','/v1/identity/me/setup');
-    assert.equal(setup.ask_before_writing,false);
-    report.askFirst=false;
-  }
+  const setup=await api(person.independent,'GET','/v1/identity/me/setup');
+  assert.equal(setup.ask_before_writing,false);
+  report.askFirst=false;
   const baseline=await workflows(person.independent);
   await page.goto(new URL('/cockpit/chat/new',QA_BASE).href);
   await input(page).fill('Create a sample workflow to list users for an offline demonstration.');
@@ -197,59 +182,63 @@ try {
       await reopened.getByText(workflow.name,{exact:true}).filter({visible:true}).first().waitFor();
       await reopened.screenshot({path:join(out,'workflow-listed-without-save-click.png'),animations:'disabled',
         mask:[reopened.getByText(/@example\.test/).filter({visible:true})],maskColor:'#4b5563'});
-      report.status='failed';
-      process.exitCode=1;
+      report.status='passed';
     } else {
       await controls(page).getByRole('button',{name:'Decline',exact:true}).waitFor();
       await page.screenshot({path:join(out,'draft-awaiting-explicit-save.png'),animations:'disabled',
         mask:[page.getByText(/@example\.test/).filter({visible:true})],maskColor:'#4b5563'});
-      report.status='passed';
+      report.status='failed';
+      process.exitCode=1;
     }
   } else {
-    const before=await poll(detail,d=>pending(d)?.prompt?.kind==='save_workflow_draft');
-    assert.ok(before,'Built-in mock did not open an actionable draft-save confirmation');
-    const approval=pending(before);
-    const card=controls(page);
-    const declineButton=card.getByRole('button',{name:'Decline',exact:true});
-    await declineButton.waitFor();
-    report.before={approvalId:approval.id,kind:approval.prompt.kind,expiresAt:approval.expires_at,
-      workflowInventory:await workflows(person.independent)};
-    assert.deepEqual(report.before.workflowInventory,baseline);
-    report.declineEnabled=await poll(()=>declineButton.isEnabled(),Boolean,12000);
-    if(!report.declineEnabled) {
-      await page.screenshot({path:join(out,'chat-decline-control-still-disabled.png'),animations:'disabled',
-        mask:[page.getByText(/@example\.test/).filter({visible:true})],maskColor:'#4b5563'});
-      report.beforeAfterWait={approvalId:pending(await detail())?.id??null};
-    }
-    assert.equal(report.declineEnabled,true,'Decline never became actionable after the completed turn');
+    const before=await poll(async()=>{
+      const [saved,conversation]=await Promise.all([workflows(person.independent),detail()]);
+      const created=saved.filter(row=>!baseline.some(previous=>previous.id===row.id));
+      return {created,conversation};
+    },value=>finalRunCard(pending(value.conversation)),60000);
+    assert.ok(before,'The built-in mock did not open a final-run card');
+    stage='read the prepared workflow back before the typed yes';
+    const approval=pending(before.conversation);
+    assert.equal(before.created.length,1);
+    const workflowId=before.created[0].id;
+    const read=async()=>{
+      const saved=await api(person.independent,'GET','/v1/workflows/'+workflowId);
+      return saved.workflow??saved;
+    };
+    const runs=async()=>(await api(person.independent,'GET','/v1/executions?workflow_id='+workflowId)).items;
+    const prepared=await read();
+    report.before={approvalId:approval.id,intent:approval.prompt.intent_kind,expiresAt:approval.expires_at,
+      workflow:{id:prepared.id,slug:prepared.slug,lifecycle:prepared.lifecycle??null},executions:(await runs()).length};
+    assert.notEqual(report.before.workflow.lifecycle,'active');
+    assert.equal(report.before.executions,0);
+    await page.locator('[data-testid$="-approval-run-now"]').last().waitFor();
+    await page.screenshot({path:join(out,'chat-final-run-card-open.png'),animations:'disabled',
+      mask:[page.getByText(/@example\.test/).filter({visible:true})],maskColor:'#4b5563'});
 
-    stage='type yes and compare the persisted transcript and approval';
+    stage='type yes and read the workflow, its run and the grant back';
     await input(page).fill('yes');
     report.typed=await clickAndObserve(page,()=>page.getByTestId('chat-composer-submit').click(),
-      path=>path.startsWith(route+'/'));
-    const after=await detail();
-    const typedMessage=after.messages.filter(m=>m.role==='user').flatMap(m=>m.parts||[])
+      path=>path===route+'/messages');
+    const after=await poll(async()=>({workflow:await read(),executions:await runs(),conversation:await detail()}),
+      value=>value.workflow.lifecycle==='active'&&value.executions.length>0,60000);
+    const settled=after??{workflow:await read(),executions:await runs(),conversation:await detail()};
+    const typedMessage=settled.conversation.messages.filter(m=>m.role==='user').flatMap(m=>m.parts||[])
       .filter(p=>p.type==='text'&&p.text==='yes');
-    report.afterType={ordinaryYes:typedMessage.length,approvalId:pending(after)?.id??null,
-      workflowInventory:await workflows(person.independent)};
+    const audit=await api(boot.api_key,'GET','/v1/audit-log?action=workflow.authority_granted');
+    const grants=audit.items.filter(row=>row.metadata?.workflow_id===workflowId);
+    const confirmed=await page.getByText(CONFIRMED_TYPED,{exact:true}).filter({visible:true}).first()
+      .waitFor({timeout:20000}).then(()=>true).catch(()=>false);
+    report.after={typedYes:typedMessage.length,lifecycle:settled.workflow.lifecycle??null,
+      executions:settled.executions.map(({id,status,execution_mode})=>({id,status,execution_mode})),
+      sameCardPending:pending(settled.conversation)?.id===approval.id,
+      grants:grants.map(row=>({id:row.id,approval_source:row.metadata?.approval_source??null,
+        environment:row.metadata?.execution_environment??null})),
+      confirmedCopy:confirmed};
     await page.screenshot({path:join(out,'chat-after-typed-yes.png'),animations:'disabled',
       mask:[page.getByText(/@example\.test/).filter({visible:true})],maskColor:'#4b5563'});
-    const stayed=report.afterType.approvalId===approval.id;
-    const unchanged=JSON.stringify(report.before.workflowInventory)===JSON.stringify(report.afterType.workflowInventory);
-    const typedContract=report.typed.route===route+'/messages'&&report.typed.status===200&&typedMessage.length===1&&stayed&&unchanged;
-
-    if(stayed) {
-      stage='use the actual Decline button and verify it resolved the same card';
-      const target=card.getByRole('button',{name:'Decline',exact:true});
-      await target.waitFor();
-      report.decline=await clickAndObserve(page,()=>target.click(),path=>path.startsWith(route+'/elicitations/')&&path.endsWith('/respond'));
-      const declined=await poll(detail,d=>pending(d)?.id!==approval.id);
-      report.afterDecline={approvalId:pending(declined??{})?.id??null,
-        workflowInventory:await workflows(person.independent),closed:!!declined};
-      assert.equal(report.decline.status,200);
-      assert.equal(report.afterDecline.closed,true);
-      assert.deepEqual(report.afterDecline.workflowInventory,report.before.workflowInventory);
-    }
+    const typedContract=report.typed.status===200&&report.after.typedYes===1&&report.after.lifecycle==='active'
+      &&report.after.executions.length===1&&!report.after.sameCardPending&&grants.length===1
+      &&report.after.grants[0].approval_source==='typed'&&confirmed;
     report.status=typedContract?'passed':'failed';
     if(!typedContract) process.exitCode=1;
   }

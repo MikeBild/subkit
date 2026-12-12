@@ -1,7 +1,7 @@
 ---
 slug: troubleshooting-workflow-failures
 scope: global
-title: Execution-Time Workflow Failure Diagnosis
+title: Execution-time workflow failure diagnosis
 description: Systematic guide for diagnosing failures of workflows that have already been committed and executed — reading `list_executions` / `get_execution`, interpreting schema violations, and reading connector circuit-breaker state. For errors that surface while authoring in a conversation (an authoring action returned `{ok:false}`), see `error-recovery`.
 activates_when: [{"kind":"baseline"},{"kind":"intent_keyword","word":"troubleshoot"},{"kind":"intent_keyword","word":"execution failed"},{"kind":"intent_keyword","word":"run failed"},{"kind":"intent_keyword","word":"workflow failed"},{"kind":"intent_keyword","word":"past run"},{"kind":"intent_keyword","word":"get_execution"},{"kind":"intent_keyword","word":"list_executions"},{"kind":"intent_keyword","word":"schema-violation"},{"kind":"intent_keyword","word":"schema_violation"},{"kind":"intent_keyword","word":"input_schema_violation"},{"kind":"intent_keyword","word":"response_schema_violation"},{"kind":"intent_keyword","word":"request_body_schema_violation"},{"kind":"intent_keyword","word":"unexpected_status_code"},{"kind":"intent_keyword","word":"transform_input_schema_violation"},{"kind":"intent_keyword","word":"output_schema_violation"},{"kind":"intent_keyword","word":"circuit-breaker"},{"kind":"intent_keyword","word":"circuit_state"},{"kind":"intent_keyword","word":"circuit open"}]
 side_effects: read
@@ -9,7 +9,7 @@ idempotency: none
 maturity: stable
 tags: [diagnosis, execution, failures]
 audience: [runtime]
-version: 3
+version: 4
 ---
 
 # Workflow Failure Troubleshooting
@@ -53,9 +53,9 @@ The workflow's final output doesn't match the declared `output_schema`.
 
 ## Circuit breaker state
 
-If a connector's `circuit_state` is `open`, all requests to it fail immediately without making HTTP calls. The circuit opens after `circuit_threshold` consecutive failures and resets after `circuit_reset_ms` milliseconds.
-→ Use `get_connector` to check the current circuit state.
-→ If the underlying API is healthy again, the circuit will move to `half-open` automatically after the reset period.
+If a connector's `circuit_state` is `open`, all requests to it fail immediately without making HTTP calls. The circuit opens after `circuit_threshold` consecutive failures, or at once when the provider rate-limits the connector (429, or a rate-limit 403). The pause is the provider's `Retry-After` or `circuit_reset_ms`, whichever is longer, capped at 30 minutes; it doubles when the first call after a pause fails again.
+→ Use `get_connector` to check the current circuit state. A rate-limited connector also shows health `degraded` with error code `rate_limited`.
+→ After the pause exactly one call goes through as a probe (`half-open`); every other call keeps failing with `circuit_open` until the probe answers. A successful probe closes the circuit.
 
 ## Example: failure envelope shape
 

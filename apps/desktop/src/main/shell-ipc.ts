@@ -36,6 +36,7 @@ export interface ShellIpcHost {
   restartApp(): void;
   checkUpdates(): Promise<void>;
   reportProblem(): Promise<void>;
+  openLiveView(): void;
   submitReport(input: ReportInput): Promise<void>;
   saveDiagnostics(): Promise<void>;
   updateSettings(input: Record<string, unknown>): void;
@@ -115,6 +116,7 @@ export function registerShellIpc(host: ShellIpcHost): void {
   handle(CONNECT_CHANNELS.restartApp, () => host.restartApp());
   handle(CONNECT_CHANNELS.updateAction, () => host.checkUpdates());
   handle(CONNECT_CHANNELS.reportProblem, () => host.reportProblem());
+  handle(CONNECT_CHANNELS.openLiveView, () => host.openLiveView());
   handle(CONNECT_CHANNELS.copyDiagnostics, () => host.copyDiagnostics());
   handle(CONNECT_CHANNELS.copyText, (text) => {
     const allowed = clipboardText(text);
