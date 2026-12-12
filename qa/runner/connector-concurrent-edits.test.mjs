@@ -1,15 +1,15 @@
 import { expect, test } from 'bun:test';
 import { observe, evaluate } from '../mcp/concurrent-edits/case.mjs';
 const expected = { display_name: 'Revised synthetic connector', description: 'Revised synthetic description' };
-const good = () => ({ edits: [{ status: 200 }, { status: 200 }], http: { status: 200, result: { ...expected } }, mcp: { protocol_error: false, connector: { ...expected } } });
+const good = () => ({ edits: [{ status: 200 }, { status: 200 }], http: { status: 200, result: { ...expected } }, mcp: { protocol_error: false, ok: true, data: { connector: { ...expected }, placeholders: {} } } });
 test('AC-1: both successful edits and fresh readbacks pass', () => expect(evaluate(good(), expected)).toBe('passed'));
 for (const [label, change] of [
   ['version conflict', o => o.edits[1] = { status: 409, result: { code: 'conflict' } }],
   ['HTTP lost name', o => o.http.result.display_name = 'Original'],
-  ['MCP lost description', o => o.mcp.connector.description = 'Original'],
+  ['MCP lost description', o => o.mcp.data.connector.description = 'Original'],
   ['HTTP read error', o => o.http.status = 500],
   ['MCP protocol error', o => o.mcp.protocol_error = true],
-  ['missing MCP connector', o => delete o.mcp.connector],
+  ['missing MCP connector', o => delete o.mcp.data.connector],
 ]) test('AC-1: fails and retains evidence for ' + label, () => {
   const observed = good(); change(observed);
   const before = JSON.stringify(observed);
