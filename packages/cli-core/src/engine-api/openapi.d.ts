@@ -36274,6 +36274,11 @@ export interface components {
         RequestStep: components["schemas"]["HttpRequestStep"] | components["schemas"]["GraphqlRequestStep"] | components["schemas"]["SqlRequestStep"] | components["schemas"]["S3RequestStep"] | components["schemas"]["SftpRequestStep"] | components["schemas"]["McpRequestStep"];
         RequestStepOutput: components["schemas"]["HttpRequestStepOutput"] | components["schemas"]["GraphqlRequestStepOutput"] | components["schemas"]["SqlRequestStepOutput"] | components["schemas"]["S3RequestStepOutput"] | components["schemas"]["SftpRequestStepOutput"] | components["schemas"]["McpRequestStepOutput"];
         HttpRequestStep: {
+            /**
+             * @description Parse RSS 2.0 or Atom into normalized feed items before response filters.
+             * @enum {string}
+             */
+            response_format?: "feed";
             /** @enum {string} */
             kind: "request";
             /** @enum {string} */
@@ -36446,6 +36451,11 @@ export interface components {
             mcp?: null;
         };
         HttpRequestStepOutput: {
+            /**
+             * @description Parse RSS 2.0 or Atom into normalized feed items before response filters.
+             * @enum {string}
+             */
+            response_format?: "feed";
             /** @enum {string} */
             kind: "request";
             /** @enum {string} */
@@ -40956,6 +40966,13 @@ export interface components {
             example_query?: {
                 [key: string]: string;
             };
+            request_body_schema?: {
+                [key: string]: unknown;
+            };
+            response_schemas?: {
+                [key: string]: unknown;
+            };
+            output_text_instructions?: string;
         };
         ConnectorTemplateDocumentedEndpointOutput: {
             /** @enum {string} */
@@ -40976,6 +40993,13 @@ export interface components {
             example_query: {
                 [key: string]: string;
             };
+            request_body_schema?: {
+                [key: string]: unknown;
+            };
+            response_schemas?: {
+                [key: string]: unknown;
+            };
+            output_text_instructions?: string;
         };
         /** @default {} */
         OperatorQuirks: {

@@ -13800,6 +13800,13 @@
       "HttpRequestStep": {
         "type": "object",
         "properties": {
+          "response_format": {
+            "type": "string",
+            "enum": [
+              "feed"
+            ],
+            "description": "Parse RSS 2.0 or Atom into normalized feed items before response filters."
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -14461,6 +14468,13 @@
       "HttpRequestStepOutput": {
         "type": "object",
         "properties": {
+          "response_format": {
+            "type": "string",
+            "enum": [
+              "feed"
+            ],
+            "description": "Parse RSS 2.0 or Atom into normalized feed items before response filters."
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -31691,6 +31705,18 @@
               "type": "string"
             },
             "default": {}
+          },
+          "request_body_schema": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "response_schemas": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "output_text_instructions": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
@@ -31766,6 +31792,18 @@
               "type": "string"
             },
             "default": {}
+          },
+          "request_body_schema": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "response_schemas": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "output_text_instructions": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [

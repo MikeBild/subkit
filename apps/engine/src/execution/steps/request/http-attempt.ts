@@ -49,6 +49,7 @@ async function fetchOnce(
   beforeDispatch?: (request: MaterializedRequest) => Promise<RequestDispatchPolicy | undefined>,
   signedJwt?: Parameters<typeof executePlannedHttpRequest>[0]["signed_jwt"],
   sigv4?: Parameters<typeof executePlannedHttpRequest>[0]["sigv4"],
+  responseBodyMode?: "text",
 ): Promise<FetchAttemptResult> {
   let parsedUrl: URL;
   try {
@@ -69,6 +70,7 @@ async function fetchOnce(
     body,
     signal,
     ...(multipartBody !== undefined ? { multipartBody } : {}),
+    ...(responseBodyMode ? { response_body_mode: responseBodyMode } : {}),
     ...(captureBinary ? { capture_binary: true } : {}),
     ...(beforeDispatch ? { before_dispatch: beforeDispatch } : {}),
     ...(signedJwt ? { signed_jwt: signedJwt } : {}),
@@ -128,6 +130,7 @@ export interface DoOnePageParams {
   idempotency_key_base?: string;
   last_idempotency_key?: { value: string | null };
   capture_binary?: boolean;
+  response_body_mode?: "text";
   deadline_ms: number;
   deadline_scope: RateLimitDeadlineScope;
 }
@@ -222,6 +225,7 @@ export async function doOnePage(p: DoOnePageParams): Promise<FetchAttemptResult>
         p.before_dispatch,
         p.signed_jwt,
         p.sigv4,
+        p.response_body_mode,
       );
       if (res.status >= 400 && p.accepted_statuses?.has(res.status)) {
         return res;

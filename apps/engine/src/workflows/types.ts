@@ -582,6 +582,10 @@ function rejectRowCount(s: RowCountChecked, ctx: z.RefinementCtx, message: strin
 
 export const HttpRequestStepSchema = z
   .object({
+    response_format: z
+      .literal("feed")
+      .optional()
+      .describe("Parse RSS 2.0 or Atom into normalized feed items before response filters."),
     kind: z.literal("request"),
     protocol: z.literal("http").optional(),
     ...baseStep,

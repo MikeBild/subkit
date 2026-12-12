@@ -1,7 +1,11 @@
 {
-  "sha256": "23ddf3b114eea48b8ea757f4c86e3f72bd00b3694a8b0fa02916a3695cf4318f",
-  "bytes": 1359400,
+  "sha256": "1ee786a60ef56333f81210d9942d21633c760569ac40475d552c7fed5088d000",
+  "bytes": 1428452,
   "bundles": {
+    "feed": {
+      "sha256": "896c01176090061fce1357506251ec9af9948d230c4db99a2905444968be9aa8",
+      "bytes": 69052
+    },
     "money": {
       "sha256": "283a532261f3995a4cc2bdd0a72f550187f9a5529d4d30b16c1a88274f62d4ef",
       "bytes": 7741

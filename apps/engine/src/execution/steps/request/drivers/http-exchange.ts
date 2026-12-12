@@ -88,6 +88,9 @@ export function attemptParams(
       : undefined;
   return {
     ...d.rate_limit,
+    ...("response_format" in d.p.step && d.p.step.response_format === "feed"
+      ? { response_body_mode: "text" as const }
+      : {}),
     ...(localScope ? { local_scope: localScope } : {}),
     clock: d.clock,
     db: d.p.ctx.db,
