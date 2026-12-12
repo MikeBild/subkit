@@ -82,7 +82,14 @@ case.mkdir(parents=True)
 `,
         ],
       },
-      { root: process.cwd(), workDir, subject, subjectEnv: {}, ports: [18001, 18002, 18003] },
+      {
+        journeys: parseCatalog(await Bun.file("qa/journeys/catalog.json").json()).journeys,
+        root: process.cwd(),
+        workDir,
+        subject,
+        subjectEnv: {},
+        ports: [18001, 18002, 18003],
+      },
     );
     const receipt = await Bun.file(join(execution.evidenceDir, "receipts.json")).json();
     expect(receipt.subject).toEqual(identity);

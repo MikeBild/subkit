@@ -6,7 +6,7 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 
 | ID | Feature | Status | Folder |
 |---|---|---|---|
-| QA-1 | Automate 2 desktop journeys | In Review | features/QA-1-automate-2-desktop-journeys |
+| QA-1 | Automate 2 desktop journeys | Spec ready | features/QA-1-automate-2-desktop-journeys |
 | QA-2 | Spec check and journey tiers | Built | features/QA-2-spec-check-and-journey-tiers |
 | UI-1 | Chat cards with server state and the act route | Built | features/UI-1-chat-cards-with-server-state |
 | UI-2 | Typed yes completes the single open card | Built | features/UI-2-typed-yes-completes-the-open-card |
