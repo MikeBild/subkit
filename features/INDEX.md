@@ -1,6 +1,6 @@
 # Features
 
-Next free ID: UI-25
+Next free ID: UI-27
 
 Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec ready, In progress, Built, Done.
 
@@ -8,6 +8,12 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 |---|---|---|---|
 | QA-1 | Automate 2 desktop journeys | Spec ready | features/QA-1-automate-2-desktop-journeys |
 | QA-2 | Spec check and journey tiers | Built | features/QA-2-spec-check-and-journey-tiers |
+| QA-3 | Automate 4 CLI journeys | Roadmap |  |
+| QA-4 | Automate the CLI journey for reviewing selected notes | Spec ready | features/QA-4-automate-1-cli-journeys |
+| QA-5 | Automate 4 MCP journeys | Spec ready | features/QA-5-automate-4-mcp-journeys |
+| QA-6 | Automate 1 MCP journey | Roadmap |  |
+| QA-7 | Automate 4 HTTP journeys | Roadmap |  |
+| QA-8 | Automate 1 desktop journey | Roadmap |  |
 | UI-1 | Chat cards with server state and the act route | Built | features/UI-1-chat-cards-with-server-state |
 | UI-2 | Typed yes completes the single open card | Built | features/UI-2-typed-yes-completes-the-open-card |
 | UI-3 | Support from the chat | Built | features/UI-3-support-from-the-chat |
@@ -32,5 +38,6 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | UI-22 | Settings in the order of the click dummy | Spec ready | features/UI-22-settings-pages |
 | UI-24 | One confirmation at the final run | Spec ready | features/UI-24-one-confirmation-at-final-run |
 | UI-23 | Desktop tray and windows | Spec ready | features/UI-23-desktop-tray-and-windows |
+| UI-26 | Web research and watcher workflows work out of the box | Spec ready | features/UI-26-web-research-and-watcher-workflows-work-out-of-t |
 | PROJ-1 | Distinguish non-write chat holds from external writes | Built | features/PROJ-1-distinguish-non-write-chat-holds |
 | PROJ-2 | Use glossary terms in engine chat replies | Spec ready | features/PROJ-2-engine-chat-glossary |
