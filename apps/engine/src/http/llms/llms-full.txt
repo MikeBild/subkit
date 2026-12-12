@@ -5076,6 +5076,7 @@ The helpers run synchronously and bounded inside the sandbox, the isolated runti
 | Dates | `sk.date.parse/format/add/startOf/convertZone` | Date-only values stay dates. Local datetimes require an IANA zone; ambiguous or missing DST times require explicit `earlier`/`later`. |
 | Validation | `sk.schema.validate/assert`, `sk.assert` | Local schema references only; no remote resolution or asynchronous validators. |
 | URLs | `sk.url.parse/build/query/encode/decode` | WHATWG parsing, repeated query entries, UTF-8 percent encoding. No requests. |
+| Feeds | `sk.feed.parse(text)` | RSS 2.0 and Atom → `{title, link, published_at, summary, id}[]`. Invalid or missing dates become null; missing IDs use the link. Empty feeds return `[]`. HTTP request steps can set `response_format: "feed"` before response filters. Bounded XML rules apply. |
 | XML | `sk.xml.parse/build` | Ordered `{name, attributes, children}` trees retain mixed text; no DTD or custom entities. |
 | Text and records | `sk.template.render`, `sk.diff.records` | Escaped HTML by default, explicit text mode; bounded list sections. Record diff requires a unique key. |
 
