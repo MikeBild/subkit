@@ -32,14 +32,20 @@ async function monitor(page, report, phase, origin) {
     (report.requestFailures ??= []).push({ at: now(), phase, url: request.url(), error: request.failure()?.errorText });
   });
   page.on('pageerror', error => (report.pageErrors ??= []).push({ at: now(), phase, error: error.message }));
+  return network;
 }
 
 // No readiness helper that reloads: the observation must stand on its first document.
 export async function measureFirstNavigation({ page, copiedUrl, expectedName, report, observation, screenshot, timeout = 10000 }) {
   observation.started = now();
-  observation.reloads = 0;
   observation.copiedUrl = copiedUrl;
-  await monitor(page, report, 'measurement', new URL(copiedUrl).origin);
+  const network = await monitor(page, report, 'measurement', new URL(copiedUrl).origin);
+  await network.send('Page.enable');
+  observation.documents = [];
+  const onDocument = ({ frame }) => {
+    if (!frame.parentId) observation.documents.push({ at: now(), url: frame.url, loaderId: frame.loaderId });
+  };
+  network.on('Page.frameNavigated', onDocument);
   try {
     const response = await page.goto(copiedUrl, { waitUntil: 'load', timeout });
     observation.documentStatus = response?.status();
@@ -53,11 +59,18 @@ export async function measureFirstNavigation({ page, copiedUrl, expectedName, re
     assert.deepEqual(observation.shown, [expectedName]);
     assert.equal(report.http.filter(x => x.phase === 'measurement' && x.status === 429).length, 0, 'First navigation received 429');
   } finally {
-    observation.url = page.url();
-    observation.finished = now();
-    await screenshot();
-    observation.screenshotCaptured = true;
+    try {
+      await screenshot();
+      observation.screenshotCaptured = true;
+    } finally {
+      network.off('Page.frameNavigated', onDocument);
+      observation.finished = now();
+      observation.url = page.url();
+      observation.reloads = Math.max(0, observation.documents.length - 1);
+    }
   }
+  assert.equal(observation.documents.length, 1, 'Expected one main-frame document through the first screenshot');
+  assert.equal(observation.url, copiedUrl);
 }
 
 export async function runIsolated(env) {
