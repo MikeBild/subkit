@@ -44,7 +44,7 @@ export async function exercise(index,{request,mcp,pause=ms=>new Promise(resolve=
   if(index===0) {
    const before=await request('/v1/tenant/branding');
    // A synthetic 1x1 PNG; the Engine normalizes it before either readback.
-   const content_base64='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+   const content_base64='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQ80sGAAFFAMiXBDxvAAAAAElFTkSuQmCC';
    await request('/v1/tenant/branding',{method:'PUT',writer:true,body:{revision:before.revision,display_name:null,subtitle:'QA MCP logo',palette:'teal',logos:{light:{operation:'replace',mime_type:'image/png',content_base64},dark:{operation:'keep'}}}});
    const saved=await request('/v1/tenant/branding');
    actual.revision=saved.revision;
