@@ -4,8 +4,20 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-for (const mode of ["journey", "shared", "shared-ambient", "mock-provider"] as const) {
+const journeys = {
+  journey: "second-admin-confirms-stdio-mcp-command-on-multi-user-engine",
+  "skill-catalog": "mcp-skill-catalog-b",
+};
+
+for (const mode of [
+  "journey",
+  "skill-catalog",
+  "shared",
+  "shared-ambient",
+  "mock-provider",
+] as const) {
   test(`bug #1051: ${mode} forwards only an explicit journey mock opt-in`, async () => {
+    const journey = mode === "journey" || mode === "skill-catalog" ? journeys[mode] : undefined;
     const dir = await mkdtemp(join(tmpdir(), "stdio-launcher-"));
     const binary =
       // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion
@@ -15,7 +27,7 @@ for (const mode of ["journey", "shared", "shared-ambient", "mock-provider"] as c
       await writeFile(join(dir, "probe"), binary);
       const cache = join(dir, "cache");
       await mkdir(cache);
-      if (mode !== "journey") {
+      if (!journey) {
         await writeFile(join(cache, "engine_linux_x64"), mode === "shared" ? binary : "stale");
       }
       await writeFile(
@@ -44,7 +56,7 @@ qa_launcher_assert_release() { :; }
 python3() { if [[ "$1" == -c ]]; then command python3 "$@"; fi; }
 node() { :; }
 source() { :; }
-${mode === "journey" ? '. qa/exploratory/second-admin-confirms-stdio-mcp-command-on-multi-user-engine/local.sh "$QA_RESULTS"' : mode === "mock-provider" ? 'QA_DEPLOYMENT_MODE=server qa_launcher_start_engine "" --mock-provider' : "QA_DEPLOYMENT_MODE=server qa_launcher_start_engine"}
+${journey ? `. qa/exploratory/${journey}/local.sh "$QA_RESULTS"` : mode === "mock-provider" ? 'QA_DEPLOYMENT_MODE=server qa_launcher_start_engine "" --mock-provider' : "QA_DEPLOYMENT_MODE=server qa_launcher_start_engine"}
 cat "$QA_RUNTIME/engine.raw"
 exec 9>&-
 `;
@@ -67,7 +79,7 @@ exec 9>&-
       ]);
       expect(status, stderr).toBe(0);
       expect(stdout.trim().split("\n").at(-1)).toBe(
-        `server production ${mode === "mock-provider" ? "1 mock" : mode === "journey" ? "1 unset" : "unset unset"}`,
+        `server production ${mode === "mock-provider" ? "1 mock" : journey ? "1 unset" : "unset unset"}`,
       );
     } finally {
       await rm(dir, { recursive: true, force: true });

@@ -222,6 +222,30 @@ describe("outcome", () => {
     expect(assessSuite(http, run(receipt)).outcome).toBe("passed");
     expect(assessSuite(http, run(receipt, { cleanupVerified: false })).outcome).toBe("blocked");
   });
+  test.each([
+    { missing: [], unexpected: [], reason: "The launcher receipt has no decisive verdict" },
+    { missing: ["request"], unexpected: [], reason: "The suite could not verify its engine log" },
+    { missing: [], unexpected: ["request"], reason: "The suite could not verify its engine log" },
+  ])(
+    "diagnoses an inconclusive launcher receipt with $missing missing and $unexpected unexpected entries",
+    ({ missing, unexpected, reason }) => {
+      const result = assessSuite(
+        { ...http, kind: "launcher" },
+        run({
+          status: "inconclusive",
+          engine_log_missing: missing,
+          engine_log_unexpected: unexpected,
+          attempts: [
+            { id: "a-one", status: "passed" },
+            { id: "a-two", status: "failed" },
+          ],
+        }),
+      );
+      expect(result.reason).toBe(reason);
+      expect(result.outcome).toBe("inconclusive");
+      expect(result.cases.map((row) => row.status)).toEqual(["inconclusive", "inconclusive"]);
+    },
+  );
   test("unverified launcher verdicts are inconclusive", () => {
     const launcher = { ...http, kind: "launcher" as const };
     const receipt = {
