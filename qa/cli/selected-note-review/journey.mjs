@@ -14,7 +14,7 @@ async function request(path, method = 'GET', body, key = method === 'GET' ? read
     headers: { 'content-type': 'application/json', ...(key ? { authorization: 'Bearer ' + key } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body) });
   const result = await response.json();
-  http.push({ path, method, status: response.status, code: result?.code ?? null });
+  http.push({ path: new URL(path, env.QA_BASE).pathname, method, status: response.status, code: result?.code ?? null });
   if (!response.ok) throw new Error(`${method} ${path}: HTTP ${response.status} ${result?.code ?? ''}`);
   return result;
 }
