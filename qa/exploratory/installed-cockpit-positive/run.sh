@@ -101,7 +101,8 @@ chmod 700 "$cli"
 bash "$root/qa/lib/cli-subject-version.sh" "$("$cli" --version)"
 export QA_FIRST_CLI="$cli" QA_FIRST_CLI_SHA="$cli_digest" QA_FIRST_CLI_HOME="$runtime/home"
 cd "$runtime"
-local_model=()
+# The default synthetic journeys bootstrap with mock responses in production.
+local_model=(SUBKIT_ALLOW_MOCK=1)
 fixture_proxy=http://127.0.0.1:1
 if [[ "${2:-}" == */first-use-approver-binding/journey.mjs ]]; then
   node "$root/qa/task-personas/provider.mjs" "$runtime/provider-port" >provider.private.log 2>&1 &

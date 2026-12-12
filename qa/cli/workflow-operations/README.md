@@ -18,6 +18,8 @@ Receipt suites execute all their cases; the runner reports the requested case.
 subject, Compose project, ports and browser paths. Each runner invocation assigns
 a distinct Compose project. The signed binary version is compared with the
 resolved subject version; revision tags and signature/digest checks remain intact.
+The shared launcher explicitly enables mock responses for its synthetic production
+fixture; the separate OpenAI fixture branch retains its own provider configuration.
 No installed product is used.
 
 The running case holds an outbound request, aborts through the CLI, releases the
