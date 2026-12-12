@@ -225,6 +225,16 @@ describe("providerFailureNotice", () => {
       expect(providerFailureNotice(new Error(message), "en")).toContain("configured AI model");
   });
 
+  test("a model that cannot serve the request asks for another model or a fallback", () => {
+    const refused = new LlmProviderError("model_unsupported", "function tools unsupported");
+    expect(describeTurnFailure(refused, now)).toMatchObject({
+      code: "llm_provider_unavailable",
+      kind: "model_unsupported",
+    });
+    expect(providerFailureNotice(refused, "de", null)).toContain("unterstützt diese Anfrage nicht");
+    expect(providerFailureNotice(refused, "en", null)).toContain("does not support this request");
+  });
+
   test("an unreachable provider points to the provider settings", () => {
     expect(
       providerFailureNotice(new LlmProviderError("other", "connect ECONNREFUSED"), "en"),

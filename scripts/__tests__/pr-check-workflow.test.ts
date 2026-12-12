@@ -10,8 +10,14 @@ const workflow = readFileSync(
 );
 const affected = workflow.slice(workflow.indexOf("\n  affected:"));
 
-test("affected shards install Chromium for every local browser sign-in test", () => {
+test("affected shards install Chromium for local sign-in and startup recovery tests", () => {
   expect(affected).toContain("local-(passkey|password-browser)");
+  const pattern = affected.match(/grep -Eq '([^']+)' shard\.txt/)?.[1];
+  expect(pattern).toBeDefined();
+  const result = spawnSync("grep", ["-Eq", pattern!], {
+    input: "apps/engine/src/http/startup-recovery.test.ts\n",
+  });
+  expect(result.status).toBe(0);
 });
 
 test("the changed source coverage floor includes renamed files", () => {

@@ -87,12 +87,18 @@ try {
     const scheduled=await ok(route,{...author,method:'POST',body:{
       ...definition('trigger-declared-schedule',1),trigger:{kind:'schedule',cron:'0 7 * * *',tz:'Europe/Berlin'},
     }},201);
+    const initial=await item(scheduled.id);
+    row.initialTrigger=initial.effective_trigger;
+    assert.deepEqual(row.initialTrigger,{kind:'schedule',source:'binding',state:'active'});
+    assert.ok(initial.schedule?.id);
+    await ok('/v1/schedules/'+initial.schedule.id,{...author,method:'DELETE'});
     const declared=(await get({id:scheduled.id})).workflow;
     const control=(await get({id:base.id})).workflow;
     const http=await item(scheduled.id);
     row.actual={declared:declared.effective_trigger,binding:declared.schedule,http:http.effective_trigger,control:control.effective_trigger};
     assert.deepEqual(row.actual.declared,{kind:'schedule',source:'definition',state:'declared_unbound'});
     assert.equal(row.actual.binding,null);
+    assert.equal(http.schedule,null);
     assert.deepEqual(row.actual.http,row.actual.declared);
     assert.equal(row.actual.control.kind,'request');
   });

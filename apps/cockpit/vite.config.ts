@@ -59,10 +59,9 @@ export default defineConfig({
         codeSplitting: {
           maxSize: 550_000,
           groups: [
-            { name: "react", test: /node_modules\/(?:react(?:-dom)?|scheduler)\//, priority: 3 },
-            { name: "tanstack", test: /node_modules\/@tanstack\//, priority: 2 },
-            { name: "vendor", test: /node_modules\//, priority: 1 },
-            { name: "cockpit", test: /\/(?:apps|packages)\// },
+            { name: "vendor", test: /node_modules\//, maxSize: 1_200_000, priority: 1 },
+            { name: "translations", test: /\/i18n\//, maxSize: 480_000, priority: 2 },
+            { name: "cockpit", maxSize: 850_000, test: /\/(?:apps|packages)\// },
           ],
         },
       },

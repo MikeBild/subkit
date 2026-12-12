@@ -83,7 +83,7 @@ try {
   await goal('cockpit-branding-preserves-logo-at-byte-size-limit',
     'cockpit-branding.en.md:24 and files/branding-image.ts:38-41: 2 MiB is accepted but one byte more is refused and preserves the saved logo.', async row => {
       const cap=2*1024*1024;
-      const fixture=size=>execFileSync('python3',['-c',`
+      const fixture=size=>execFileSync(env.QA_IMAGE_PYTHON ?? 'python3',['-c',`
 import random, sys
 from io import BytesIO
 from PIL import Image, PngImagePlugin

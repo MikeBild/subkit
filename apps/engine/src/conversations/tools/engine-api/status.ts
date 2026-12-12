@@ -18,7 +18,7 @@ export const getStatusSummaryTool: ConversationTool = {
 const aiConnectionStatusTool: ConversationTool = {
   name: "ai_connection_status",
   description:
-    "Read this workspace’s AI access, default chat route and latest capability checks. For the model recorded for an actual call, use get_llm_usage.",
+    "Read this workspace’s AI access, default chat route and latest capability checks. access.chat_models lists the chat models a conversation can choose, with display names. For the model recorded for an actual call, use get_llm_usage.",
   inputSchema: z.object({}).strict(),
   category: "tenant_read",
   permission: { action: "settings:read", resourceType: "settings" },

@@ -380,6 +380,8 @@ describe("card result readback", () => {
             ],
           });
         }
+        if (path === "/v1/connectors/connector-1")
+          return Response.json({ code: "not_found" }, { status: 404 });
         throw new Error(`unexpected path ${path}`);
       },
     };
@@ -398,6 +400,7 @@ describe("card result readback", () => {
       "/v1/conversations/conv-1/cards/approval-1/act",
       "/v1/conversations/conv-1",
       "/v1/conversations/conv-1",
+      "/v1/connectors/connector-1",
     ]);
     expect(observation.results).toEqual([
       {

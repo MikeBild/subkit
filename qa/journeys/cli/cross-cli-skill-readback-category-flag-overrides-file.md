@@ -7,7 +7,7 @@ CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Managed Cloud with a signed Engine and isolated synthetic fixtures.  
 **When:** Patch with a JSON file and a category flag, and compare the saved category with independent HTTP.  
 **Read back through:** CLI + HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-cross-cli-skill-readback-b`
 
 **Then (acceptance criteria):**
 

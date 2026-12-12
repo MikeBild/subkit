@@ -45,7 +45,7 @@ for (const cockpit of ["/cockpit", "/cockpit/i/local/chat"]) {
       on() {},
       setDefaultTimeout() {},
       goto: async (url: string) => {
-        expect(url).toBe("http://localhost" + cockpit);
+        expect(url).toBe(`http://localhost${cockpit}`);
       },
       getByTestId: () => ({
         waitFor: async () => {

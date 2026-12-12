@@ -7,7 +7,7 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Given:** Synthetic workspace in Chromium and direct HTTP readback.  
 **When:** Exercise the feedback composer and independently check that no inbox record was sent.  
 **Read back through:** Cockpit  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-cockpit-feedback-composer`
 
 **Then (acceptance criteria):**
 

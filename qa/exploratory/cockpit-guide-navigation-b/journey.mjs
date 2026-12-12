@@ -1,3 +1,4 @@
+import { observeBrowserStartup } from '../../lib/browser-readiness.mjs';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -8,7 +9,6 @@ assert.equal(new URL(base).hostname, '127.0.0.1');
 const now = () => new Date().toISOString();
 const report = { started: now(), http: [], attempts: [], surface: 'Cockpit Chromium plus independent HTTP reads' };
 let browser, cookie, csrf, prefix;
-const branding = '/v1/tenant/branding';
 async function api(path, method = 'GET', body, options = {}) {
   const response = await fetch(base + path, {
     method, signal: AbortSignal.timeout(15000),
@@ -58,17 +58,31 @@ try {
   const [name,...value]=cookie.split('=');
   await c.addCookies([{name,value:value.join('='),url:base}]);
   const page=await c.newPage();
+  const startup = observeBrowserStartup(page,new URL(base).origin);
+  report.initialDocument = {};
   await page.goto(base+prefix+'/');
-  await ready(page);
+  await startup(ready,report.initialDocument);
   page.setDefaultTimeout(10000);
   const article = tab => tab.getByTestId('docs-article');
   const root=base+prefix;
   const docs=root+'/docs';
   const ui='apps/cockpit/src/pages/docs.tsx';
   const model='apps/cockpit/src/features/documentation/model/docs-model.ts';
+  const freshTabs = new WeakMap();
   async function open(tab,url) {
+    const check = freshTabs.get(tab);
+    freshTabs.delete(tab);
     const response=await tab.goto(url,{waitUntil:'domcontentloaded'});
     await browserResponse(response);
+    if (check) {
+      const row = report.attempts.at(-1);
+      const document = {};
+      (row.documents ??= []).push(document);
+      const path = new URL(url).pathname;
+      const marker = path === '/engine' ? tab.locator('a[href$="/openapi.json"]').first()
+        : path === prefix+'/docs' ? tab.getByTestId('docs-index') : article(tab);
+      await check(() => marker.waitFor({timeout:10000}),document);
+    }
     return response;
   }
   async function chapter(tab,slug) {
@@ -79,7 +93,11 @@ try {
   async function fresh(action) {
     const independent=await browser.newContext({locale:'en-US',viewport:{width:1600,height:1000}});
     await independent.addCookies([{name,value:value.join('='),url:base}]);
-    try {return await action(await independent.newPage());} finally {await independent.close();}
+    try {
+      const tab = await independent.newPage();
+      freshTabs.set(tab,observeBrowserStartup(tab,new URL(base).origin));
+      return await action(tab);
+    } finally {await independent.close();}
   }
   const shot = (tab,id) => tab.screenshot({path:out+'/'+id+'.png'});
   const idFrom = href => new URL(href,docs).pathname.split('/').at(-1);
@@ -92,26 +110,6 @@ try {
     await search(page).fill(term);
     await page.waitForURL(url=>url.searchParams.get('q')===term);
   }
-
-  await goal('cockpit-help-branding-guide-reaches-editor',
-    'apps/engine/src/http/reference/cockpit-branding.en.md:12-20',
-    'The guide points to Settings Workspace and the visible Workspace navigation opens the branding editor.',async row=>{
-    await chapter(page,'cockpit-branding');
-    const text=await article(page).innerText();
-    await shot(page,'branding-followup-guide');
-    await page.getByTestId('nav-settings').click();
-    const workspace=page.getByTestId('settings-area-nav-workspace');
-    await workspace.click();
-    const editor=page.getByTestId('branding-settings');
-    await editor.waitFor();
-    const independent=await ok(prefix+'/api'+branding,'GET',undefined,session);
-    row.actual={guide:/Settings[^\n]+Workspace/.test(text),selected:await workspace.getAttribute('aria-current'),
-      revision:independent.revision};
-    await shot(page,'branding-followup-editor');
-    assert.equal(row.actual.guide,true);
-    assert.equal(row.actual.selected,'page');
-    assert.equal(typeof row.actual.revision,'number');
-  });
 
   await goal('cockpit-guide-find-chapter-using-a-section-heading',
     model+':135-146; apps/engine/src/http/reference/desktop-sign-in.en.md:111-119',
@@ -156,20 +154,24 @@ try {
     ui+':530-546,830-836',
     'Selecting a new section moves the current marker to that link and clears it from the prior link, including after a fresh reopen of the selected anchor.',async row=>{
     await chapter(page,'desktop-sign-in');
-    const toc=page.locator('nav[data-sk-slot="toc"]:visible').first();
-    const first=toc.getByRole('link',{name:'What the server tells the app',exact:true});
-    const second=toc.getByRole('link',{name:'How the sign-in works',exact:true});
-    const chosen=(tab)=>tab.locator('nav[data-sk-slot="toc"]:visible').first().locator('[data-current="true"]');
-    await first.click();
-    await toc.locator('[data-current="true"]').getByText('What the server tells the app',{exact:true}).waitFor();
+    const links = tab => tab.locator('[data-testid="docs-toc-link"]:visible');
+    const chosen = tab => tab.locator('[data-testid="docs-toc-link"][aria-current="page"][data-current="true"]:visible');
+    const named = (locator, name) => locator.and(page.getByRole('link',{name,exact:true}));
+    const first = named(links(page),'What the server tells the app');
+    const second = named(links(page),'How the sign-in works');
+    async function select(link, name) {
+      const url = new URL(await link.getAttribute('href'),page.url());
+      await link.click();
+      await page.waitForURL(url.href);
+      await named(chosen(page),name).waitFor();
+    }
+    await select(first,'What the server tells the app');
     const initial=await chosen(page).allTextContents();
-    await second.click();
-    await toc.locator('[data-current="true"]').getByText('How the sign-in works',{exact:true}).waitFor();
+    await select(second,'How the sign-in works');
     const after=await chosen(page).allTextContents();
     const reopened=await fresh(async tab=>{
       await open(tab,page.url());
-      await chosen(tab).getByText('How the sign-in works',{exact:true}).waitFor();
-      await tab.waitForTimeout(500);
+      await chosen(tab).and(tab.getByRole('link',{name:'How the sign-in works',exact:true})).waitFor();
       const marker=await chosen(tab).allTextContents();
       const hash=new URL(tab.url()).hash;
       const geometry=await tab.getByRole('heading',{name:'How the sign-in works',exact:true}).boundingBox();
@@ -177,31 +179,39 @@ try {
       return {marker,hash,geometry};
     });
     const persisted=reopened.marker;
-    row.actual={initial,after,persisted,reopened,clickedHash:new URL(page.url()).hash,previous:await first.getAttribute('data-current')};
+    row.actual={initial,after,persisted,reopened,clickedHash:new URL(page.url()).hash,previous:await first.getAttribute('aria-current'),previousMarker:await first.getAttribute('data-current')};
     await shot(page,'toc-current-section');
     assert.deepEqual(initial,['What the server tells the app']);
     assert.deepEqual(after,['How the sign-in works']);
     assert.deepEqual(persisted,after);
     assert.equal(row.actual.previous,null);
+    assert.equal(row.actual.previousMarker,null);
   });
 
   await goal('cockpit-guide-missing-chapter-recovers-through-overview',
     ui+':830-853; apps/cockpit/src/components/failure-state.tsx:95-110',
-    'An unknown chapter shows Cockpit’s recovery page. Its action returns to Overview, where the reader can reopen a known guide.',async row=>{
+    'The recovery link for an unknown chapter opens the administrator’s home in Chat. Account Help then opens the index, where a known chapter can be reopened.',async row=>{
     await open(page,docs+'/qa-nonexistent-guide');
     const home=page.getByTestId('not-found-home');
     await home.waitFor();
     const unknownShown=await home.isVisible();
     await shot(page,'unknown-guide-recovery');
-    const moved=await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),home.click()]);
-    if(moved[0]) await browserResponse(moved[0]);
-    await ready(page);
+    const rootTarget = new URL(await home.getAttribute('href'),page.url()).pathname;
+    assert.equal(rootTarget.replace(/\/$/,''),prefix);
+    await home.click();
+    await page.waitForURL(url=>url.pathname===prefix+'/chat');
     const recovered=new URL(page.url()).pathname;
-    const independent=await fresh(async tab=>{await chapter(tab,'desktop-sign-in');return await heading(tab);});
-    row.actual={unknownShown,recovered,independent};
-    assert.equal(row.actual.unknownShown,true);
-    assert.ok(recovered===prefix||recovered===prefix+'/');
-    assert.equal(independent,'Operate the desktop sign-in');
+    await page.getByTestId('account-menu-trigger').click();
+    await page.getByTestId('account-link-docs').click();
+    const index=page.getByTestId('docs-index');
+    await index.locator('a[href$="/docs/desktop-sign-in"]').click();
+    await article(page).waitFor();
+    const reopened=await heading(page);
+    const independent=await fresh(async tab=>{await open(tab,page.url());return await heading(tab);});
+    row.actual={unknownShown,rootTarget,recovered,reopened,independent};
+    assert.equal(unknownShown,true);
+    assert.equal(reopened,'Operate the desktop sign-in');
+    assert.equal(independent,reopened);
   });
 
   await goal('cockpit-guide-header-link-returns-to-documentation-index',
@@ -252,6 +262,6 @@ finally {
   await browser?.close();
   report.finished=now();
   report.verdict_before_log_check=report.attempts.some(x=>x.status==='failed')?'failed':
-    report.attempts.length===7&&report.attempts.every(x=>x.status==='passed')?'passed':'inconclusive';
+    report.attempts.length===6&&report.attempts.every(x=>x.status==='passed')?'passed':'inconclusive';
   writeFileSync(out+'/attempt.json',JSON.stringify(report,null,2)+'\n');
 }

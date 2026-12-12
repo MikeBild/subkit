@@ -7,7 +7,7 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Given:** Signed standalone Engine, isolated synthetic Managed Cloud fixture.  
 **When:** Hide and restore the scope table column  
 **Read back through:** Cockpit  
-**Status:** automated · suite `launcher-cockpit-skills-inventory-b`
+**Status:** automated · suite `launcher-cockpit-skills-inventory-b` · Historical signed v14.9.2-only coverage, excluded from current-product selection by owner decision in #1355. Current Skills design is owned by #1356; historical name sorting by #1354.
 
 **Then (acceptance criteria):**
 

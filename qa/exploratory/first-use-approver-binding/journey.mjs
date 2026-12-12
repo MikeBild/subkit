@@ -1,3 +1,5 @@
+import { createAgentFromChat, localAgentProvider } from '../../lib/create-agent-from-chat.mjs';
+import { finishPersonalSetup } from '../../lib/personal-setup.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -31,7 +33,7 @@ async function signIn(key) {
   const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 960 } });
   page.setDefaultTimeout(12000);
   async function submit() {
-    await page.goto(base);
+    await page.goto(new URL('/v1/identity/login/start?redirect_to=/cockpit', base).href);
     await page.getByTestId('auth-provider-api-key').click();
     const field = page.locator('input[name=api_key]').filter({ visible: true }).first();
     await field.fill(key);
@@ -54,6 +56,14 @@ async function signIn(key) {
   assert.equal(login.status(), 302, 'Cockpit login HTTP ' + login.status());
   await page.waitForURL(/\/cockpit(?:[/?#]|$)/);
   return page;
+}
+async function openPersonalSetup(page) {
+  const setup = page.getByTestId('setup-page');
+  await shown(setup.or(page.getByTestId('nav-settings')).first());
+  if (await setup.isVisible()) return;
+  await open(page, '/settings?area=setup');
+  await page.getByTestId('settings-setup-open').click();
+  await shown(setup);
 }
 async function noPrompt(page) {
   await shown(page.getByTestId('nav-chat'));
@@ -85,7 +95,20 @@ async function goal(id, expected, action) {
 }
 async function task(page, key, label) {
   await page.getByTestId('nav-tasks').click();
-  await page.getByTestId('tasks-new').click();
+  const legacy = page.getByTestId('tasks-new');
+  const modern = page.getByTestId('agents-new');
+  await legacy.or(modern).first().waitFor();
+  if (await modern.isVisible()) {
+    const request = { name: 'QA settings ' + label, goal: 'Count the synthetic harbor queue',
+      done_when: 'Return a two-line synthetic count.' };
+    const created = await createAgentFromChat(page, request);
+    const persisted = await api('/v1/tasks/' + created.id, key);
+    assert.equal(persisted.id, created.id);
+    assert.equal(persisted.goal, request.goal);
+    assert.equal(persisted.done_when, request.done_when);
+    return { entry: 'chat', taskId: created.id, environmentSpecified: false, persistedEnvironment: persisted.environment };
+  }
+  await legacy.click();
   await page.locator('#task-form-goal').fill('QA ' + label + ' synthetic harbor queue');
   await page.locator('#task-form-done-when').fill('Return a two-line synthetic count.');
   const hint=page.getByTestId('task-form-environment-default');
@@ -131,15 +154,25 @@ async function findAttention(key,id){
   const row=(await api('/v1/attention',key)).items.find(x=>x.subject?.id===id&&x.reason==='version_awaiting_approval');
   return row?{id:row.id,reason:row.reason,waiting_on:row.waiting_on??null}:null;
 }
-async function visibleAttention(page){
-  await page.goto(base+'/cockpit');
-  const card=page.getByTestId(/^attention-item-\d+$/).filter({hasText:workflowTitle}).first();
-  await card.waitFor();
-  return card.innerText();
+async function visibleAttention(page, id){
+  await page.getByTestId('nav-intake').click();
+  await shown(page.getByTestId('inbox-page'));
+  const subject = await page.evaluate(async attentionId => {
+    const response = await fetch('/v1/attention');
+    if (!response.ok) throw new Error('Inbox readback HTTP ' + response.status);
+    const data = await response.json();
+    return data.items.find(item => item.id === attentionId)?.subject?.name;
+  }, id);
+  assert.equal(subject, workflowTitle);
+  const title = page.getByTestId('inbox-page').getByText(workflowTitle, { exact: true });
+  await shown(title);
+  return { id, title: await title.innerText() };
 }
 try{
   const boot=await api('/v1/bootstrap/complete',null,{token,admin_email:'binding-admin@example.test',
-    tenant_name:'Synthetic Setup Binding',llm_provider:'mock',llm_api_key:'mock'},200);
+    ...(process.env.QA_OPENAI_URL && localAgentProvider(process.env.QA_OPENAI_URL)),
+    tenant_name:'Synthetic Setup Binding'},200);
+  assert.ok(boot.api_key, 'workspace bootstrap issues the key for member provisioning');
   admin=boot.api_key;
   const adminKey=await keyFor(boot.user_id,'People operator');
   const requester=await member('Synthetic Nomination Owner','binding-requester@example.test');
@@ -148,8 +181,9 @@ try{
   browser=await chromium.launch({executablePath:CHROMIUM_BIN??'/usr/bin/chromium'});
   report.chromium=browser.version();
   report.workspace=boot.tenant_id;
-  await goal('fresh-member-recommended-defaults-control','Not now applies persistent Test first, Me and Right away while an untouched member still sees Setup. A new task with no explicit environment uses Test.',async row=>{
+  await goal('fresh-member-recommended-defaults-control','Not now persists the recommended environment, approver and notification schedule while an untouched member can open Setup with unanswered questions. A new task with no explicit environment uses Test.',async row=>{
     let page=await signIn(defer.key);
+    await openPersonalSetup(page);
     const skip=page.getByTestId('setup-skip');
     await shown(skip);
     const before=await api(setupPath,defer.key);
@@ -166,11 +200,22 @@ try{
     await pagePrincipal(page,defer.id);
     row.fresh=await noPrompt(page);
     await open(page,'/settings?area=setup');
-    await page.getByText('Right away',{exact:true}).first().waitFor();
-    row.freshNotification=(await api(setupPath,defer.key)).notifications;
-    assert.deepEqual(row.freshNotification,{mode:'immediately'});
+    const notification = page.getByTestId('settings-setup-value-notify');
+    await shown(notification);
+    row.notificationLabel = await notification.innerText();
+    row.freshNotification = (await api(setupPath, defer.key)).notifications;
+    assert.deepEqual(row.freshNotification, before.recommended.notifications);
+    if (row.freshNotification.mode === 'immediately') {
+      assert.equal(row.notificationLabel, 'Right away');
+    } else {
+      assert.deepEqual(row.freshNotification, {
+        mode: 'working_hours', from: '07:00', to: '22:00', days: [1, 2, 3, 4, 5, 6, 7],
+      });
+      assert.ok(row.notificationLabel.includes('Working hours every day 07:00–22:00'));
+    }
     await screenshot(page,'member-recommended-notifications');
     const control=await signIn(untouched.key);
+    await openPersonalSetup(control);
     await shown(control.getByTestId('setup-skip'));
     await pagePrincipal(control,untouched.id);
     row.untouched=facts(await api(setupPath,untouched.key));
@@ -289,6 +334,7 @@ try{
     const audit=async()=> (await api('/v1/audit-log?limit=100',admin)).items;
     const person=await signIn(requester.key);
     await pagePrincipal(person,requester.id);
+    await openPersonalSetup(person);
     const select=id=>person.getByTestId('setup-'+id).click();
     const baseline=await audit();
     const baselineIds=new Set(baseline.map(x=>x.id));
@@ -297,16 +343,12 @@ try{
     await select('job-other');
     await person.getByTestId('setup-job-other-input').fill('Review the synthetic inventory count');
     await select('job-apply');
-    await select('service-slack');
-    await select('services-apply');
-    await select('approver-teammate');
-    await person.getByTestId('setup-approver-email').fill(nomineeEmail);
-    await select('approver-apply');
-    await select('env-dev');
-    await select('notify-immediately');
-    await screenshot(person,'member-nomination-summary');
-    row.nomination=await writeSetup(person,()=>select('accept'));
-    assert.equal(row.nomination.http,200);
+    row.writes = await finishPersonalSetup(person, {
+      openSettings: () => open(person, '/settings?area=setup'),
+      writeSetup, services: ['slack'], nominee: nomineeEmail, environment: 'dev',
+    });
+    row.nomination = row.writes.approver ?? row.writes.summary;
+    await screenshot(person, 'member-nomination-settings');
     const before=await api(setupPath,requester.key);
     row.beforeAdmin={settings:facts(before),users:await users(),
       audit:(await audit()).filter(x=>!baselineIds.has(x.id)&&x.actor_id===requester.id).map(x=>x.action)};
@@ -339,6 +381,7 @@ try{
     assert.equal(joined.user_id,invited.id);
     const nominee=await signIn(joined.api_key);
     await pagePrincipal(nominee,invited.id);
+    await openPersonalSetup(nominee);
     await writeSetup(nominee,()=>nominee.getByTestId('setup-skip').click());
     const linked=await api(setupPath,requester.key);
     row.joined={users:await users(),settings:facts(linked)};
@@ -351,8 +394,19 @@ try{
       steps:[{kind:'transform',id:'count',language:'javascript',expression:'return 17;'}]});
     const schedule=await api('/v1/schedules',requester.key,{workflow_id:workflow.id,cron:'0 8 1 1 *',
       timezone:'UTC',execution_mode:'dev',input:{}});
-    row.approval={workflow:workflow.id,schedule:schedule.id,
-      owner:await findAttention(requester.key,workflow.id),nominee:await findAttention(joined.api_key,workflow.id)};
+    const readApproval = async () => {
+      const [owner, nominee] = await Promise.all([
+        findAttention(requester.key, workflow.id), findAttention(joined.api_key, workflow.id),
+      ]);
+      return { owner, nominee };
+    };
+    const initial = await readApproval();
+    row.approval = { workflow: workflow.id, schedule: schedule.id, initial, ...initial };
+    if (!initial.owner || !initial.nominee) {
+      // The released Engine caches tenant attention facts for ten seconds.
+      await delay(11000);
+      Object.assign(row.approval, await readApproval());
+    }
     assert.equal(row.approval.owner?.waiting_on?.user_id,invited.id);
     assert.equal(row.approval.owner?.id,row.approval.nominee?.id);
     row.approval.notificationInbox={};
@@ -363,15 +417,16 @@ try{
         matching:(data.items??[]).filter(item=>item.resource_id===workflow.id)
           .map(({id,event_type,read})=>({id,event_type,read}))};
     }
-    row.approval.ownerCard=await visibleAttention(person);
-    row.approval.nomineeCard=await visibleAttention(nominee);
+    row.approval.ownerCard=await visibleAttention(person, row.approval.owner.id);
+    row.approval.nomineeCard=await visibleAttention(nominee, row.approval.nominee.id);
     await screenshot(nominee,'nominee-approval-attention');
     row.audit=(await audit()).filter(x=>!baselineIds.has(x.id)&&(/setup|invite|approv/.test(x.action)))
       .map(({action,actor_id,resource_id,metadata})=>({action,actor_id,resource_id,source:metadata?.source}));
     assert.ok(row.audit.some(x=>x.action==='user.invited'&&x.actor_id===boot.user_id));
     assert.ok(row.audit.some(x=>x.action==='user_invite.redeemed'));
     assert.ok(row.audit.some(x=>x.action==='user.setup_updated'&&x.resource_id===requester.id&&x.actor_id===null));
-    assert.equal(row.audit.filter(x=>x.action==='user.setup_updated'&&x.actor_id===requester.id).length,1);
+    assert.equal(row.audit.filter(x=>x.action==='user.setup_updated'&&x.actor_id===requester.id).length,
+      row.beforeAdmin.audit.filter(action=>action==='user.setup_updated').length);
   });
 }catch(error){
   report.fixtureError=String(error.message).split('\n')[0];

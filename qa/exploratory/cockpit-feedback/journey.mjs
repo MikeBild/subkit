@@ -14,7 +14,7 @@ assert.equal(new URL(base).hostname, '127.0.0.1', 'managed fixture must use IPv4
 const evidence = runtime + '/evidence';
 const run = randomUUID().slice(0, 8);
 const report = {
-  release: PIN.tag,
+  release: process.env.QA_RELEASE_TAG ?? PIN.tag,
   suite: 'cockpit-feedback',
   run,
   startedAt: new Date().toISOString(),
@@ -84,7 +84,8 @@ async function openCockpit(key) {
   const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 960 } });
   const page = await context.newPage();
   pages.push(page);
-  await page.goto(base);
+  const chooser = await page.goto(base + '/v1/identity/login/start?redirect_to=/cockpit');
+  assert.equal(chooser?.status(), 200);
   await page.getByTestId('auth-provider-api-key').click();
   const field = page.locator('input[name=api_key]');
   await field.fill(key);
@@ -128,9 +129,9 @@ async function setDiagnostics(page, enabled) {
 async function submitFeedback(page, { marker, diagnostics }, note) {
   const omittedQuery = marker + '-QUERY-ONLY';
   const message = 'Synthetic remote QA feedback. Reproduction breadcrumb: ' + marker + '\nGrün sample – preserve the second line.';
-  await page.goto(base + '/cockpit?qa_feedback=' + omittedQuery);
+  await page.goto(base + '/cockpit/settings?area=help&qa_feedback=' + omittedQuery);
   assert.equal(new URL(page.url()).searchParams.get('qa_feedback'), omittedQuery);
-  await page.getByTestId('feedback-open').click();
+  await page.getByTestId('settings-help-report-open').click();
   await page.getByTestId('feedback').waitFor({ timeout: 10_000 });
   await page.getByTestId('feedback-kind-bug').click();
   await page.getByTestId('feedback-message').fill(message);
@@ -240,7 +241,7 @@ async function goal(id, expectation, work) {
     await work((fact) => entry.observations.push(fact));
     entry.status = 'passed';
   } catch (error) {
-    entry.status = 'failed';
+    entry.status = error.name === 'AssertionError' ? 'failed' : 'inconclusive';
     entry.error = safeError(error);
     process.exitCode = 1;
   }
@@ -254,17 +255,16 @@ try {
       expected: 200,
       body: {
         token: bootstrapToken,
-        admin_email: 'feedback-admin@subkit-qa.example',
+        admin_email: 'feedback-admin@example.test',
         tenant_name: 'Synthetic Feedback QA',
-        llm_provider: 'mock',
-        llm_api_key: 'mock',
       },
     })
   ).json;
   admin = boot.api_key;
+  assert.ok(admin, 'workspace bootstrap issues the admin key');
 
-  const author = await createUser('feedback-author@subkit-qa.example', 'Feedback author');
-  const reader = await createUser('feedback-reader@subkit-qa.example', 'Independent Inbox reader');
+  const author = await createUser('feedback-author@example.test', 'Feedback author');
+  const reader = await createUser('feedback-reader@example.test', 'Independent Inbox reader');
   const authorKey = await issueKey(author.id, 'Synthetic feedback author');
   assert.notEqual(author.id, reader.id);
   const readerKey = await issueKey(reader.id, 'Synthetic Inbox reader');

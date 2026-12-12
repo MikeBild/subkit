@@ -194,10 +194,10 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
   },
   {
     name: "model",
-    help: "Switch the conversation's model",
+    help: "List the chat models or switch this conversation to one — `/model <name or id>`",
     category: "session",
     requires: "conversation:write",
-    argsSchema: z.tuple([z.string().min(1)]),
+    argsSchema: z.union([z.tuple([]), z.tuple([z.string().min(1)]).rest(z.string())]),
   },
   {
     name: "profile",

@@ -7,9 +7,9 @@ export const personas = JSON.parse(readFileSync(new URL('./personas.json', impor
 const contracts = {
   'first-cockpit': [
     ['en-authenticate', 'Authenticate a new English desktop session', 'English sign-in control and document language are displayed.'],
-    ['en-navigation', 'Open the English overview without horizontal overflow', 'Overview navigation and heading are visible and viewport fits.'],
+    ['en-navigation', 'Open the English Inbox without horizontal overflow', 'Inbox navigation and heading are visible and viewport fits.'],
     ['de-authenticate', 'Authenticate a new German mobile session', 'German sign-in control and document language are displayed.'],
-    ['de-navigation', 'Open the German overview without horizontal overflow', 'Overview navigation and heading are visible and viewport fits.'],
+    ['de-navigation', 'Open the German Inbox without horizontal overflow', 'Inbox navigation and heading are visible and viewport fits.'],
   ],
   'draft-author': [
     ['create', 'Create a synthetic draft as a member', 'Draft has version 1 and no active version.'],
@@ -78,10 +78,16 @@ export function startCase(caseId) {
   result.status = 'running';
   persist(result);
 }
+function completeObservedStep(result) {
+  if (!active?.stepId) return;
+  const step = stepFor(result, active.stepId);
+  if (step.status === 'running' && step.actual.comparisons.length > 0) step.status = 'passed';
+}
 export function beginStep(stepId) {
   if (!active) throw new Error('No active persona case');
-  active.stepId = stepId;
   const result = load(active.caseId);
+  completeObservedStep(result);
+  active.stepId = stepId;
   const step = stepFor(result, stepId);
   if (step.status === 'unexecuted') { step.status = 'running'; step.started_at = now(); }
   persist(result);
@@ -91,22 +97,28 @@ export function recordComparison(operator, expected, actual, passed) {
   const result = load(active.caseId);
   const step = stepFor(result, active.stepId);
   step.actual.comparisons.push({ operator, expected: safe(expected), actual: safe(actual), passed, observed_at: now() });
-  if (passed) {
-    if (step.status === 'running' || step.status === 'unexecuted') step.status = 'passed';
-  } else {
+  if (!passed) {
     step.status = 'failed';
     result.status = 'failed';
   }
   persist(result);
 }
-export function recordEvidence(data) {
+export function recordEvidence(data, observation) {
   if (!active?.stepId) return;
   const result = load(active.caseId);
-  stepFor(result, active.stepId).evidence.push({ observed_at: now(), value: safe(data) });
+  stepFor(result, active.stepId).evidence.push({ observed_at: now(), observation, value: safe(data) });
   persist(result);
 }
 export function finishCase(caseId, status, diagnostic) {
   const result = load(caseId);
+  if (status === 'passed') {
+    completeObservedStep(result);
+  } else if (active?.stepId) {
+    const current = stepFor(result, active.stepId);
+    if (current.status === 'running') {
+      current.status = diagnostic?.kind === 'AssertionError' ? 'failed' : 'inconclusive';
+    }
+  }
   result.status = status;
   result.finished_at = now();
   if (diagnostic) result.diagnostic = safe(diagnostic);

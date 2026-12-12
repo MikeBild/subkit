@@ -170,6 +170,7 @@ async function commandPlan(args: string[]) {
     args,
     options: {
       kind: { type: "string" },
+      subject: { type: "string" },
       platform: { type: "string" },
       shards: { type: "string" },
       only: { type: "string" },
@@ -181,7 +182,7 @@ async function commandPlan(args: string[]) {
   const kind = values.kind === "release" ? "release" : "main";
   const planned = selectSuites(catalog, {
     platform: platformOf(values.platform),
-    subject: { kind } as Subject,
+    subject: values.subject ? await readSubject(resolve(values.subject)) : ({ kind } as Subject),
     only: selectionOf(catalog, values.only, values.tier),
     retestFirst: new Set(listOf(values.retest) ?? []),
   });
@@ -208,11 +209,7 @@ async function commandRun(args: string[]) {
     },
   });
   const { catalog, version } = await loadCatalog();
-  const only = selectionOf(
-    catalog,
-    [values.only, values.suites].filter(Boolean).join(" ") || undefined,
-    values.tier,
-  );
+  const only = selectionOf(catalog, values.only, values.tier);
   const workDir = resolve(values.out ?? ".journeys/run");
   await mkdir(workDir, { recursive: true });
   const subjectDir = values.subject ? resolve(values.subject) : join(workDir, "subject");
