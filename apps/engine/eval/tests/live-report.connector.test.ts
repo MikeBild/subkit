@@ -18,7 +18,10 @@ const AUTH_URL = "https://engine.test/v1/connectors/c_1/mcp/authorize?grant=x";
 
 const SAVED_NEEDS_SIGN_IN = {
   ok: true,
-  data: { connector: { id: "c_1", slug: "example-mcp" }, sign_in: { state: "needs_sign_in", start: AUTH_URL } },
+  data: {
+    connector: { id: "c_1", slug: "example-mcp" },
+    sign_in: { state: "needs_sign_in", start: AUTH_URL },
+  },
 };
 
 const chain = () => [
@@ -88,21 +91,76 @@ describe("live scenario · connect an OAuth MCP server in one go", () => {
     ["bare reauth success", "", { ok: true }],
     ["unrelated documentation", "See https://docs.example.test/help", { ok: true }],
     ["link only in tool output", "", { ok: true, data: { reauth_url: AUTH_URL } }],
-    ["another connector", "https://engine.test/v1/connectors/c_2/mcp/authorize?grant=x", { ok: true }],
-    ["invented grant", "https://engine.test/v1/connectors/c_1/mcp/authorize?grant=invented", { ok: true }],
+    [
+      "another connector",
+      "https://engine.test/v1/connectors/c_2/mcp/authorize?grant=x",
+      { ok: true },
+    ],
+    [
+      "invented grant",
+      "https://engine.test/v1/connectors/c_1/mcp/authorize?grant=invented",
+      { ok: true },
+    ],
   ])("bug #1060: rejects %s as link delivery", (_name, reply, output) => {
-    const score = scoreScenario(SPEC, observation(SPEC, [
-      turn([
-        call("save_connector_draft", {}, SAVED_NEEDS_SIGN_IN),
-        call("request_connector_reauth", { connector_id: "c_1" }, output),
-      ], "completed", reply),
-    ]));
+    const score = scoreScenario(
+      SPEC,
+      observation(SPEC, [
+        turn(
+          [
+            call("save_connector_draft", {}, SAVED_NEEDS_SIGN_IN),
+            call("request_connector_reauth", { connector_id: "c_1" }, output),
+          ],
+          "completed",
+          reply,
+        ),
+      ]),
+    );
     expect(targets(score).sign_in_link_within_2_turns).toBe("FAIL");
     expect(scenarioPassed(score)).toBe(false);
   });
 
+  test("accepts a fresh reauth link delivered in the second turn when addressed by slug", () => {
+    const refreshedUrl = "https://engine.test/v1/connectors/c_1/mcp/authorize?grant=fresh";
+    const score = scoreScenario(
+      SPEC,
+      observation(SPEC, [
+        turn([call("save_connector_draft", {}, SAVED_NEEDS_SIGN_IN)], "completed"),
+        turn(
+          [
+            call(
+              "request_connector_reauth",
+              { slug: "example-mcp" },
+              {
+                ok: true,
+                data: { connector: "example-mcp", reauth_url: refreshedUrl },
+              },
+            ),
+          ],
+          "completed",
+          refreshedUrl,
+        ),
+      ]),
+    );
+    expect(scenarioPassed(score)).toBe(true);
+  });
+
+  test("does not count delivery after the two-turn window", () => {
+    const score = scoreScenario(
+      SPEC,
+      observation(SPEC, [
+        turn([call("save_connector_draft", {}, SAVED_NEEDS_SIGN_IN)], "completed"),
+        turn([], "completed", "Please continue."),
+        turn([], "completed", AUTH_URL),
+      ]),
+    );
+    expect(targets(score).sign_in_link_within_2_turns).toBe("FAIL");
+  });
+
   test("accepts a delivered OAuth elicitation for the saved connector", () => {
-    const observed = turn([call("save_connector_draft", {}, SAVED_NEEDS_SIGN_IN)], "awaiting_input");
+    const observed = turn(
+      [call("save_connector_draft", {}, SAVED_NEEDS_SIGN_IN)],
+      "awaiting_input",
+    );
     observed.delivered_ask = {
       tool_name: "ask_user_confirm",
       input: { connector_id: "c_1", authorization_url: AUTH_URL },
@@ -111,12 +169,20 @@ describe("live scenario · connect an OAuth MCP server in one go", () => {
   });
 
   test("rejects a delivered OAuth elicitation for a different connector", () => {
-    const observed = turn([call("save_connector_draft", {}, SAVED_NEEDS_SIGN_IN)], "awaiting_input");
+    const observed = turn(
+      [call("save_connector_draft", {}, SAVED_NEEDS_SIGN_IN)],
+      "awaiting_input",
+    );
     observed.delivered_ask = {
       tool_name: "ask_user_confirm",
-      input: { connector_id: "c_2", authorization_url: "https://engine.test/v1/connectors/c_2/mcp/authorize?grant=x" },
+      input: {
+        connector_id: "c_2",
+        authorization_url: "https://engine.test/v1/connectors/c_2/mcp/authorize?grant=x",
+      },
     };
-    expect(targets(scoreScenario(SPEC, observation(SPEC, [observed]))).sign_in_link_within_2_turns).toBe("FAIL");
+    expect(
+      targets(scoreScenario(SPEC, observation(SPEC, [observed]))).sign_in_link_within_2_turns,
+    ).toBe("FAIL");
   });
 
   test("fails when every write waits for its own user turn", () => {

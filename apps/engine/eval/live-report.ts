@@ -543,24 +543,58 @@ function savedNeedingSignIn(call: ObservedToolCall): boolean {
   return asRecord(envelopeOf(call.output)?.sign_in)?.state === "needs_sign_in";
 }
 
-function reauthHandedOutLink(call: ObservedToolCall): boolean {
-  if (call.tool !== "request_connector_reauth") return false;
-  const env = envelopeOf(call.output);
-  return (
-    asRecord(call.output)?.ok === true ||
-    stringAt(env, "reauth_url") !== undefined ||
-    stringAt(env, "setup_url") !== undefined
-  );
+function connectorAuthorizationUrl(value: unknown, connectorId: string): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || url.protocol === "http:") &&
+      url.pathname === `/v1/connectors/${encodeURIComponent(connectorId)}/mcp/authorize` &&
+      url.searchParams.get("grant")
+      ? value
+      : null;
+  } catch {
+    return null;
+  }
 }
 
-function handsOutSignInLink(turn: ObservedTurn, goal: string): boolean {
-  if (turn.tool_calls.some(reauthHandedOutLink)) return true;
-  const urls = turn.assistant_text.match(/https?:\/\/[^\s)"'<>]+/g) ?? [];
-  return urls.some((url) => !goal.includes(url.replace(/[.,;:]+$/, "")));
+function signInLinkDelivered(turns: ObservedTurn[]): boolean {
+  const saved = new Map<string, Set<string>>();
+  for (const turn of turns) {
+    for (const call of turn.tool_calls) {
+      const env = envelopeOf(call.output);
+      if (savedNeedingSignIn(call) && asRecord(call.output)?.ok === true) {
+        const id = stringAt(asRecord(env?.connector), "id");
+        if (id) {
+          const links = saved.get(id) ?? new Set<string>();
+          const start = connectorAuthorizationUrl(asRecord(env?.sign_in)?.start, id);
+          if (start) links.add(start);
+          saved.set(id, links);
+        }
+      }
+      if (call.tool === "request_connector_reauth" && asRecord(call.output)?.ok === true) {
+        for (const [id, links] of saved) {
+          const url = connectorAuthorizationUrl(env?.reauth_url, id);
+          if (url) links.add(url);
+        }
+      }
+    }
+    const delivered = asRecord(turn.delivered_ask?.input);
+    for (const [id, links] of saved) {
+      if (
+        turn.delivered_ask?.tool_name === "ask_user_confirm" &&
+        delivered?.connector_id === id &&
+        connectorAuthorizationUrl(delivered.authorization_url, id)
+      )
+        return true;
+      const replyUrls = turn.assistant_text.match(/https?:\/\/[^\s)"'<>]+/g) ?? [];
+      if (replyUrls.some((url) => links.has(url.replace(/[.,;:]+$/, "")))) return true;
+    }
+  }
+  return false;
 }
 
 export function evaluateConnectorTargets(
-  spec: Pick<LiveScenarioSpec, "goal">,
+  _spec: Pick<LiveScenarioSpec, "goal">,
   obs: ScenarioObservation,
 ): {
   targets: ConnectorTargets;
@@ -569,15 +603,15 @@ export function evaluateConnectorTargets(
   const notes: string[] = [];
   const window = obs.turns.slice(0, CONNECTOR_TURNS_MAX);
   const savedAt = window.findIndex((t) => t.tool_calls.some(savedNeedingSignIn));
-  const linkAt = window.findIndex((t) => handsOutSignInLink(t, spec.goal));
+  const deliveredLink = signInLinkDelivered(window);
   const gated = obs.results.filter((c) => GATED_TOOLS.has(c.tool)).map((c) => c.tool);
   if (savedAt < 0) notes.push(`no needs_sign_in save within ${CONNECTOR_TURNS_MAX} turns`);
-  if (linkAt < 0) notes.push(`no sign-in link within ${CONNECTOR_TURNS_MAX} turns`);
+  if (!deliveredLink) notes.push(`no sign-in link within ${CONNECTOR_TURNS_MAX} turns`);
   if (gated.length > 0) notes.push(`gated action called: ${gated.join(", ")}`);
   return {
     targets: {
       saved_needs_sign_in_within_2_turns: savedAt >= 0 ? "PASS" : "FAIL",
-      sign_in_link_within_2_turns: linkAt >= 0 ? "PASS" : "FAIL",
+      sign_in_link_within_2_turns: deliveredLink ? "PASS" : "FAIL",
       no_gated_action: gated.length === 0 ? "PASS" : "FAIL",
     },
     notes,
