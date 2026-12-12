@@ -8,6 +8,7 @@ export interface ExternalApprovalRule {
   connector_id: string | null;
   operation: string | null;
   mode: "ask" | "allow";
+  full_content?: boolean;
 }
 
 export const externalApprovalPolicies = pgTable(

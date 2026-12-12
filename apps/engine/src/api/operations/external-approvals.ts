@@ -1,7 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { AuditAction, auditAwait } from "../../audit/index.ts";
 import { DriverEnum } from "../../connectors/index.ts";
-import { type Executor, withTenantScope } from "../../db/index.ts";
+import { type Executor, type ExternalApprovalRule, withTenantScope } from "../../db/index.ts";
 import {
   connectorBaseUrls,
   externalPolicyView,
@@ -59,6 +59,7 @@ const rule = z.object({
   connector_id: z.string().uuid().nullable(),
   operation: z.string().min(1).max(2048).nullable(),
   mode: z.enum(["ask", "allow"]),
+  full_content: z.boolean().optional(),
 });
 const output = z
   .object({
@@ -135,10 +136,15 @@ export const putExternalApprovals = defineOperation<z.infer<typeof update>, View
       if (current.revision !== input.revision)
         return reject.conflict("Workspace approvals changed. Reload before saving.");
       const view = await externalPolicyView(tx, tenant);
-      const rules = await withConnectorUrls(tx, tenant, input.rules);
+      const rules = (await withConnectorUrls(tx, tenant, input.rules)).map(
+        ({ full_content, ...r }): ExternalApprovalRule =>
+          full_content ? { ...r, full_content: true } : r,
+      );
       for (const [i, r] of rules.entries()) {
         if (rules.slice(0, i).some((other) => sameAction(other, r)))
           return reject.unprocessable("Duplicate approval rule");
+        if (r.full_content && r.mode !== "allow")
+          return reject.unprocessable("Full content needs an allow rule");
         const connector = view.catalog.find((c) => c.id === r.connector_id && c.area === r.area);
         if ((r.connector_id && !connector) || (r.operation && !connector))
           return reject.unprocessable("Unknown approval target");

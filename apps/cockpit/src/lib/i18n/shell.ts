@@ -20,6 +20,8 @@ export const shellEn = {
   "workspace.approvals.inheritAsk": "Default · ask before writes",
   "workspace.approvals.ask": "Always ask",
   "workspace.approvals.allow": "Allow without asking",
+  "workspace.approvals.allowFull": "Allow without asking, including full read content",
+  "workspace.approvals.covers.fullContent": "Reads may also return full content to AI clients.",
   "workspace.approvals.help":
     "Applies to everything created after you save. Add existing connectors, workflows and tasks below.",
   "workspace.approvals.search": "Search actions",
@@ -298,6 +300,9 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.inheritAsk": "Standard · vor dem Schreiben fragen",
   "workspace.approvals.ask": "Jedes Mal fragen",
   "workspace.approvals.allow": "Ohne Rückfrage",
+  "workspace.approvals.allowFull": "Ohne Rückfrage, auch vollständige Inhalte beim Lesen",
+  "workspace.approvals.covers.fullContent":
+    "Beim Lesen dürfen KI-Clients auch vollständige Inhalte erhalten.",
   "workspace.approvals.help":
     "Gilt für alles, was nach dem Speichern neu entsteht. Bestehende Konnektoren, Workflows und Aufgaben nimmst du unten dazu.",
   "workspace.approvals.search": "Aktionen suchen",

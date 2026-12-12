@@ -137,7 +137,7 @@ export const probeConnectorTool: ConversationTool = {
   name: "probe_connector",
   external_output: "connector",
   description:
-    "Perform a one-shot authenticated HTTP call against a configured connector. The default response_mode:shape returns field paths and types without values; sample returns a few bounded values; full requires confirmation. Use this to verify an API before authoring a step.",
+    "Perform a one-shot authenticated HTTP call against a configured connector. The default response_mode:shape returns field paths and types without values; sample returns a few bounded values; full asks for confirmation unless a workspace allow rule for this connector is marked for full content. Use this to verify an API before authoring a step.",
   use_case:
     "Call a safe read BEFORE writing `request` step configs or `transform` expressions that depend on a vendor payload shape. For an item route, use a known resource ID. If it is missing, probe the documented list with response_mode:sample first and use an ID from its response. Do not use a write operation as authoring discovery; for a write-only API, use its documented request contract and inspect the held workflow preview instead.",
   important_notes: [

@@ -126,6 +126,7 @@ export async function resolveExternalPolicy(db: Executor, tenant: string, call: 
         mode,
         reason: governing ? ("workspace_external_rule" as const) : ("write_gate" as const),
         ...(governing ? { rule_id: approvalRuleId(governing) } : {}),
+        full_content: governing?.mode === "allow" && governing.full_content === true && !write,
         area,
         write,
         revision: policy.revision,

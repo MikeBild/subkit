@@ -37,6 +37,26 @@ describe("workspace approval rules in plain words", () => {
     expect(lines.map((line) => line.uses)).toEqual([0, 0, 3]);
   });
 
+  test("an allow rule for full content says that reads may return complete content", () => {
+    const [line] = ruleCoverageLines(
+      [
+        {
+          area: "http",
+          connector_id: CONNECTOR,
+          operation: null,
+          mode: "allow",
+          full_content: true,
+        },
+      ],
+      names,
+      {},
+      en,
+    );
+    expect(line?.text).toBe(
+      "Writes to GitHub QA run without asking. Reads may also return full content to AI clients.",
+    );
+  });
+
   test("an HTTP target is a method with a connector path or a URL on its origin", () => {
     const origin = "https://notes.example.test";
     expect(httpRuleTarget("POST /notes", origin)).toBe("POST /notes");

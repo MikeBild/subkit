@@ -211,17 +211,23 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
           className={RULE_SELECT}
           aria-label={label}
           disabled={save.isPending}
-          value={selected?.mode ?? "default"}
+          value={
+            selected?.mode === "allow" && selected.full_content
+              ? "allow_full"
+              : (selected?.mode ?? "default")
+          }
           onChange={(e) => {
             const rules = current.rules.filter((r) => !matches(r));
             const mode = e.target.value;
             if (mode === "allow" || mode === "ask") rules.push({ ...target, mode });
+            if (mode === "allow_full") rules.push({ ...target, mode: "allow", full_content: true });
             setDraft({ ...current, rules });
           }}
         >
           <option value="default">{standard}</option>
           <option value="ask">{t("workspace.approvals.ask")}</option>
           <option value="allow">{t("workspace.approvals.allow")}</option>
+          <option value="allow_full">{t("workspace.approvals.allowFull")}</option>
         </select>
       </label>
     );

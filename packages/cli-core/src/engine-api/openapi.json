@@ -53820,6 +53820,9 @@
                     "ask",
                     "allow"
                   ]
+                },
+                "full_content": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -94726,6 +94729,9 @@
                             "ask",
                             "allow"
                           ]
+                        },
+                        "full_content": {
+                          "type": "boolean"
                         }
                       },
                       "required": [

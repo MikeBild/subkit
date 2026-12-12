@@ -151,7 +151,7 @@ export const callConnectorTool: ConversationTool = {
   name: "call_connector",
   external_output: "connector",
   description:
-    "Invoke an HTTP/GraphQL/Postgres/S3 endpoint against a persisted connector. Read-only calls return a bounded response shape by default; request response_mode:sample for a few short values or response_mode:full for a confirmed full response. Writes and full responses require confirmation. Use this after saving the connector to verify actual field shapes or pagination.",
+    "Invoke an HTTP/GraphQL/Postgres/S3 endpoint against a persisted connector. Read-only calls return a bounded response shape by default; request response_mode:sample for a few short values or response_mode:full for the complete response. Writes ask for confirmation. A full read asks too, unless a workspace allow rule for this connector is marked for full content; then it runs without a card. Use this after saving the connector to verify actual field shapes or pagination.",
   use_case:
     "Reach for this when the connector is saved and the user (or you) needs to see the actual vendor response shape — for endpoint discovery, pagination probing, sampling rows, or field-name verification — without committing to a workflow draft.",
   important_notes: [
@@ -162,6 +162,7 @@ export const callConnectorTool: ConversationTool = {
     "4xx/5xx responses still return `ok:true` with the upstream status — the LLM should inspect the body and decide.",
     "`health` is `ok|auth_failed|endpoint_gone|deprecated|not_found|rate_limited|degraded`. `auth_failed`/`endpoint_gone` mean the connector itself is unusable: an empty body means 'auth failed / endpoint removed', NOT 'no data' — tell the user to fix the connector. `not_found`/`rate_limited` are request-level (wrong path / throttled); `deprecated` means the call SUCCEEDED but the vendor announced removal — surface the migration hint. Always use `health_suggestion` + `next_best_actions`.",
     "Only response_mode:full may produce a raw_ref for a large body; retrieve it with `get_raw_result` under the same caller and conversation scope.",
+    "Reading many records (mails, tickets, rows): `sample` lists only a few items per array, so use `full` for complete results. Prefer one GET per record over a POST batch endpoint: a POST counts as a write and always asks, while a full GET runs without a card when the workspace allows full content for the connector. Paths are relative to the connector's base_url; do not repeat its path prefix.",
     "Postgres: writes (INSERT/UPDATE/DELETE/DROP/…) are rejected unless `allow_writes:true` is passed. `row_limit` defaults to 100; queries with an existing LIMIT pass through unchanged.",
     "S3: `method` is one of GET/PUT/HEAD/LIST/DELETE; `path` is the object key (or prefix for LIST).",
     "Audit row records actor + connector + method + URL host + status; bodies, headers, full SQL, and full request bodies are NEVER logged.",

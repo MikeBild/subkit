@@ -30023,6 +30023,7 @@ export interface paths {
                             operation: string | null;
                             /** @enum {string} */
                             mode: "ask" | "allow";
+                            full_content?: boolean;
                         }[];
                         adopt: string[];
                     };
@@ -46270,6 +46271,7 @@ export interface components {
                 operation: string | null;
                 /** @enum {string} */
                 mode: "ask" | "allow";
+                full_content?: boolean;
             }[];
             areas: ("http" | "postgres" | "s3" | "sftp" | "graphql" | "mcp" | "local_files" | "local_browser" | "local_computer")[];
             catalog: {

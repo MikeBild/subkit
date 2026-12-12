@@ -5,6 +5,7 @@ export interface CoverageRule {
   connector_id: string | null;
   operation: string | null;
   mode: "ask" | "allow";
+  full_content?: boolean;
 }
 
 export interface ExistingResource {
@@ -114,11 +115,11 @@ export function ruleCoverageLines(
       mode: rule.mode,
       uses: uses[id] ?? 0,
       notYet: connectorsNotYetCovered(rule, existing),
-      text: t(COVERS[rule.mode][scope], {
+      text: `${t(COVERS[rule.mode][scope], {
         area: areaLabel(rule.area, t),
         connector: connector ?? areaLabel(rule.area, t),
         operation: rule.operation ?? "",
-      }),
+      })}${rule.mode === "allow" && rule.full_content ? ` ${t("workspace.approvals.covers.fullContent")}` : ""}`,
     };
   });
 }

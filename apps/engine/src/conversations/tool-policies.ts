@@ -253,6 +253,10 @@ function graphqlRequestOf(body: unknown): {
   return { operation, query };
 }
 
+function connectorCallMode(input: unknown): ToolPolicyMode {
+  return callConnectorSideEffect(input) === "write" ? "confirm_before_execution" : "no_confirm";
+}
+
 function callConnectorSideEffect(input: unknown): SideEffect {
   const obj = asObj(input);
   if (typeof obj.sql === "string") {
@@ -525,29 +529,18 @@ export const TOOL_POLICIES: Readonly<Record<string, ToolPolicyDefinition>> = {
   },
   call_connector: {
     defaultMode: "no_confirm",
-    computeModeFromInput: (input) =>
-      callConnectorSideEffect(input) === "write" || asObj(input).response_mode === "full"
-        ? "confirm_before_execution"
-        : "no_confirm",
+    computeModeFromInput: connectorCallMode,
     computeDangerFromInput: (input) => callConnectorSideEffect(input) === "write",
   },
   web_search: { defaultMode: "confirm_before_execution" },
   probe_connector: {
     defaultMode: "no_confirm",
-    computeModeFromInput: (input) => {
-      const probe = asObj(input);
-      return probe.response_mode === "full" || callConnectorSideEffect(input) === "write"
-        ? "confirm_before_execution"
-        : "no_confirm";
-    },
+    computeModeFromInput: connectorCallMode,
     computeDangerFromInput: (input) => callConnectorSideEffect(input) === "write",
   },
   probe_connector_draft: {
     defaultMode: "no_confirm",
-    computeModeFromInput: (input) =>
-      asObj(input).response_mode === "full" || callConnectorSideEffect(input) === "write"
-        ? "confirm_before_execution"
-        : "no_confirm",
+    computeModeFromInput: connectorCallMode,
   },
 };
 
