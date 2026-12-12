@@ -11,9 +11,9 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-3 | Automate 4 CLI journeys | Roadmap |  |
 | QA-4 | Automate the CLI journey for reviewing selected notes | Spec ready | features/QA-4-automate-1-cli-journeys |
 | QA-5 | Automate 4 MCP journeys | Spec ready | features/QA-5-automate-4-mcp-journeys |
-| QA-6 | Automate 1 MCP journey | Roadmap |  |
+| QA-6 | Automate 1 MCP journey | Spec ready | features/QA-6-automate-1-mcp-journeys |
 | QA-7 | Automate 4 HTTP journeys | Roadmap |  |
-| QA-8 | Automate 1 desktop journey | Roadmap |  |
+| QA-8 | Automate 1 desktop journey | Spec ready | features/QA-8-automate-1-desktop-journeys |
 | UI-1 | Chat cards with server state and the act route | Built | features/UI-1-chat-cards-with-server-state |
 | UI-2 | Typed yes completes the single open card | Built | features/UI-2-typed-yes-completes-the-open-card |
 | UI-3 | Support from the chat | Built | features/UI-3-support-from-the-chat |
