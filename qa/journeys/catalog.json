@@ -6061,6 +6061,25 @@
         "chat-cli-starts-review-of-selected-same-category-notes"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa5-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa5/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "branding-member-fetches-mcp-logo-without-inline-metadata-bytes",
+        "chat-mcp-review-keeps-selection-after-http-followup",
+        "integration-catalog-category-counts-cover-full-inventory",
+        "integration-connector-description-search-reconciles-mcp-detail"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -33061,38 +33080,40 @@
       "surface": "mcp",
       "persona": "Workspace MCP author",
       "goal": "Retrieve the logo separately from MCP metadata",
-      "given": "Managed Cloud signed Linux Engine, disposable Compose project and synthetic accounts.",
-      "action": "Read workspace branding metadata without logo bytes, then explicitly retrieve the normalized logo via MCP and verify its identity via independent HTTP.",
+      "given": "Current-main server Engine, synthetic identities, independent credentials and disposable PostgreSQL and S3 storage.",
+      "action": "Read MCP branding metadata, fetch the saved logo explicitly over MCP, and compare it with independent HTTP bytes.",
       "expected": "MCP metadata reports the saved logo without inline bytes. The explicit MCP logo fetch returns the same normalized PNG as an independent HTTP read.",
       "readback": "MCP metadata listed the saved logo without bytes. Explicit MCP read returned an 800-byte PNG matching the independent HTTP SHA-256.",
       "channel": "MCP authoring mode and independent HTTP",
       "source": {
-        "path": "qa/exploratory/settings-round2/journey.mjs",
-        "line": 268
+        "path": "qa/mcp/qa5/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "MCP metadata reports the saved logo without inline bytes. The explicit MCP logo fetch returns the same normalized PNG as an independent HTTP read."
-      ]
+      ],
+      "suite": "launcher-qa5-mcp"
     },
     {
       "id": "chat-mcp-review-keeps-selection-after-http-followup",
       "surface": "mcp",
       "persona": "Workspace member",
-      "goal": "Eine über MCP gestartete Notizprüfung bei einer HTTP-Folgenachricht auf derselben Auswahl halten",
-      "given": "Signed v12.1.6 Engine in Managed Cloud, synthetic workspace and independent HTTP credential.",
-      "action": "Eine über MCP gestartete Notizprüfung bei einer HTTP-Folgenachricht auf derselben Auswahl halten",
+      "goal": "Keep an MCP note review locked to its selection after an HTTP follow-up",
+      "given": "Current-main server Engine, synthetic identities, independent credentials and disposable PostgreSQL and S3 storage.",
+      "action": "Start an MCP review with the first note, send an HTTP follow-up naming the second, then read the same conversation and excluded note through HTTP.",
       "expected": "A review started with one intake ID keeps exactly that locked selection after a later message names a different same-category note. The later message persists in the same conversation and the excluded note is still readable on its own.",
       "readback": "{\"mcp_terminal\":\"completed\",\"followup_status\":200,\"selected\":\"2502bcc0-694e-4375-a0e9-edf166b92b79\",\"other_note\":\"40f19143-da15-4654-b185-bc7d43bf42e3\",\"persisted_ids\":[\"2502bcc0-694e-4375-a0e9-edf166b92b79\"],\"still_locked\":true,\"followup_saved\":true}",
       "channel": "HTTP MCP authoring and independent conversation HTTP API",
       "source": {
-        "path": "qa/chat-package23/r5.mjs",
-        "line": 41
+        "path": "qa/mcp/qa5/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A review started with one intake ID keeps exactly that locked selection after a later message names a different same-category note. The later message persists in the same conversation and the excluded note is still readable on its own."
-      ]
+      ],
+      "suite": "launcher-qa5-mcp"
     },
     {
       "id": "chat-user-connects-local-service-without-key",
@@ -33239,19 +33260,20 @@
       "surface": "mcp",
       "persona": "Workspace member",
       "goal": "A one-row integration page still returns complete category counts that agree with separate MCP lists.",
-      "given": "Synthetic connectors and two isolated workspace identities.",
-      "action": "Read the synthetic workspace through MCP and verify confirmation metrics and connector lists independently through Engine HTTP.",
+      "given": "Current-main server Engine, synthetic identities, independent credentials and disposable PostgreSQL and S3 storage.",
+      "action": "Read a one-row HTTP integration page and compare its full category counts with separate MCP category lists.",
       "expected": "A one-row integration page still returns complete category counts that agree with separate MCP lists.",
       "readback": "{\"counts\": {\"qa-summary-north\": 2, \"qa-summary-south\": 1}, \"mcp\": {\"qa-summary-north\": 2, \"qa-summary-south\": 1}, \"rows\": 1}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-integration-environment-and-counts/journey.mjs",
-        "line": 93
+        "path": "qa/mcp/qa5/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A one-row integration page still returns complete category counts that agree with separate MCP lists."
-      ]
+      ],
+      "suite": "launcher-qa5-mcp"
     },
     {
       "id": "integration-catalog-category-order-keeps-uncategorized-last",
@@ -33278,19 +33300,20 @@
       "surface": "mcp",
       "persona": "Workspace member",
       "goal": "A description-only keyword selects the intended integration and the same description is readable via MCP detail.",
-      "given": "Synthetic connectors and two isolated workspace identities.",
-      "action": "Read the synthetic workspace through MCP and verify confirmation metrics and connector lists independently through Engine HTTP.",
+      "given": "Current-main server Engine, synthetic identities, independent credentials and disposable PostgreSQL and S3 storage.",
+      "action": "Search HTTP integrations for a description-only keyword and compare the result with independent MCP detail.",
       "expected": "A description-only keyword selects the intended integration and the same description is readable via MCP detail.",
       "readback": "{\"control\": [\"8495e0ec-13c6-4609-bd1f-be4691f6e917\"], \"detail\": {\"description\": \"Synthetic dispatch ledger for the Zephyr observatory\", \"id\": \"f8f5f68e-54c1-47c6-bf02-eff0498b1bf3\"}, \"matched\": [\"f8f5f68e-54c1-47c6-bf02-eff0498b1bf3\"], \"total\": 1}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-integration-catalog-discovery/journey.mjs",
-        "line": 98
+        "path": "qa/mcp/qa5/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A description-only keyword selects the intended integration and the same description is readable via MCP detail."
-      ]
+      ],
+      "suite": "launcher-qa5-mcp"
     },
     {
       "id": "integration-connector-disjoint-concurrent-edits-survive",

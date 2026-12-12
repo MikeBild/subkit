@@ -42,7 +42,7 @@ await journey('chat-mcp-review-keeps-selection-after-http-followup', async obser
   const person = await member('mcp-review-followup');
   const { writer, reader } = person;
   const notes = [];
-  for (const title of ['Rückfrage Nord', 'Rückfrage Süd']) {
+  for (const title of ['Follow-up North', 'Follow-up South']) {
     notes.push(await call('/v1/intake/items', { key: writer, method: 'POST', status: 201, body: {
       title, client_request_id: randomUUID(), captured_at: new Date().toISOString(), category: 'handoff',
       body: 'Synthetic note ' + title,

@@ -1,0 +1,26 @@
+# QA-5 design
+
+Scope: qa/ plus the owner-authorized removal of the r5 German-text budget entry.
+
+Reuse qa/lib/launcher.sh for signed subject assets, isolated database/storage,
+server deployment, runtime identity and teardown. Reuse the MCP Client in
+qa/exploratory/mcp-member-task/client.mjs. Register one main-only launcher suite;
+qa/runner/core/plan.ts selectedCases and adapters/suite.ts deliver QA_ONLY.
+The existing exploratory journeys supply HTTP/MCP response shapes and routes;
+the approved spec supplies expectations. No product code changes.
+
+Implement four exercises in cases.mjs with injected HTTP and MCP ports. Assertions
+produce failed verdicts with expected/actual observations; unavailable prerequisites
+produce blocked receipts. Each exercise reads through both channels. The adapter
+creates synthetic identities and separate credentials and writes redacted per-ID
+JSON evidence plus a suite receipt. The launcher verifies request logs.
+
+Tests: AC-1 byte identity/metadata separation, AC-2 locked selection and persisted
+follow-up, AC-3 full counts despite pagination, AC-4 description-only search and
+full detail, AC-5 per-ID planner selection. Inject bad API observations to ensure
+criteria cannot silently pass. Run runner tests and generated-spec check; execute
+each ID against main and use journeys.yml for Docker-backed CI evidence.
+
+Use a shared launcher instead of copying exploratory scripts that execute extra
+journeys. Keep this design under qa/ because the owner forbids other changes
+outside qa/ except the single allowlist deletion.

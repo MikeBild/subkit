@@ -436,7 +436,6 @@ qa/chat-composer-concurrent/journey.mjs                                         
 qa/chat-package23/r2.mjs                                                                                               2
 qa/chat-package23/r3.mjs                                                                                               1
 qa/chat-package23/r4.mjs                                                                                               3
-qa/chat-package23/r5.mjs                                                                                               1
 qa/cli/cross-file-state/journey.mjs                                                                                    3
 qa/cli/notification-rule-text/journey.mjs                                                                              1
 qa/cli/package27/journey.mjs                                                                                           2

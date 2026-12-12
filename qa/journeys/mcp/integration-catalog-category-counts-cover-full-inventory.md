@@ -4,13 +4,13 @@ MCP journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 
 **Goal:** A one-row integration page still returns complete category counts that agree with separate MCP lists.  
 **Who:** Workspace member  
-**Given:** Synthetic connectors and two isolated workspace identities.  
-**When:** Read the synthetic workspace through MCP and verify confirmation metrics and connector lists independently through Engine HTTP.  
+**Given:** Current-main server Engine, synthetic identities, independent credentials and disposable PostgreSQL and S3 storage.  
+**When:** Read a one-row HTTP integration page and compare its full category counts with separate MCP category lists.  
 **Read back through:** MCP and Engine HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa5-mcp`
 
 **Then (acceptance criteria):**
 
 1. A one-row integration page still returns complete category counts that agree with separate MCP lists.
 
-Harness: [`qa/exploratory/mcp-integration-environment-and-counts/journey.mjs`](../../../qa/exploratory/mcp-integration-environment-and-counts/journey.mjs)
+Harness: [`qa/mcp/qa5/journey.mjs`](../../../qa/mcp/qa5/journey.mjs)
