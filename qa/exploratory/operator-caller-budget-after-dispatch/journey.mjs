@@ -1,3 +1,4 @@
+import { retryAfterMatches } from '../../http-budget/decisions.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
@@ -67,7 +68,7 @@ async function call(method, path, key, body, expected) {
   if ((path.startsWith('/v1/executions') || path === '/v1/budget')) wire.push(receipt);
   if (expected) assert.ok(expected.includes(response.status), method + ' ' +
     path.replaceAll(/[a-f0-9-]{36}/g, ':id') + ' HTTP ' + response.status + ' ' + (code ?? ''));
-  return {status: response.status, data};
+  return {status: response.status, data, retryAfter: response.headers.get('retry-after')};
 }
 
 async function launch(who, unit, idempotency = unit) {
@@ -124,7 +125,7 @@ try {
   const created = (await call('POST', '/v1/workflows', personal,
     {id: workflow, ...definition(1)}, [201])).data;
   const {chromium} = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
-  browser = await chromium.launch({executablePath: process.env.QA_CHROMIUM ?? '/usr/bin/chromium'});
+  browser = await chromium.launch({executablePath: process.env.QA_CHROMIUM_EXECUTABLE ?? process.env.QA_CHROMIUM ?? '/usr/bin/chromium'});
   const page = await browser.newPage();
   await page.goto(base, {waitUntil: 'domcontentloaded'});
   await page.getByTestId('auth-provider-api-key').click();
@@ -189,7 +190,16 @@ try {
   const after = await settle('A',await launch('A','after-dispatch'));
   const charged = await readBudget('A');
   const lateRequests = invocations;
+  const reset = (await call('GET', '/v1/budget', callers.A, undefined, [200])).data.resetsAt;
+  const refusalStart = Date.now();
   const refusal = await launch('A','after-quota');
+  const refusalEnd = Date.now();
+  const refusalRequests = invocations;
+  goal('api-caller-gets-retry-after-for-daily-budget-refusal',
+    'Daily quota refusal returns 429 rate_limited with Retry-After seconds until the budget reset and no dispatch',
+    {status: refusal.status, code: refusal.data.code, retryAfter: refusal.retryAfter, resetsAt: reset, refusalRequests, lateRequests},
+    refusal.status === 429 && refusal.data.code === 'rate_limited' && refusalRequests === lateRequests &&
+      retryAfterMatches(refusal.retryAfter, reset, refusalStart, refusalEnd));
   const listed = await history('A');
   const control = await settle('B',await launch('B','control'));
   const controlResult = control.status === 'succeeded' ? await call('GET','/v1/executions/'+control.id+'/result',callers.B) : null;

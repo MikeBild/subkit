@@ -5,7 +5,7 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Goal:** Read the Retry-After header for an exhausted daily caller budget  
 **Who:** Public API caller with a configured daily budget  
 **Read back through:** HTTP  
-**Status:** spec only, waiting for a harness · [#646](https://github.com/MikeBild/subkit/issues/646)
+**Status:** automated · suite `http-budget-after-dispatch` · [#646](https://github.com/MikeBild/subkit/issues/646)
 
 **Then (acceptance criteria):**
 

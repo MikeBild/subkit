@@ -1,0 +1,30 @@
+// Pure receipt and scheduling decisions; the clock and observations are inputs.
+export function marquesasWindow(now) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Pacific/Marquesas', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(now).map(part => [part.type, part.value]));
+  const localDay = `${parts.year}-${parts.month}-${parts.day}`;
+  if (localDay !== now.toISOString().slice(0, 10)) return {status: 'ready'};
+  const next = new Date(now);
+  next.setUTCHours(24, 0, 0, 0);
+  return {status: 'blocked', nextWindow: next.toISOString()};
+}
+
+export function budgetReceipt(ids, observation) {
+  return {cases: ids.map(id => {
+    const row = observation?.journeys?.find(row => row.id === id);
+    if (!row) return {id, status: 'inconclusive', actual: 'No completed observation'};
+    if (row.status === 'passed' && (!Array.isArray(observation.missing) || observation.missing.length))
+      return {id, status: 'inconclusive', actual: 'Engine HTTP correlation incomplete'};
+    return {...row, evidence: ['result.json', 'runtime.jsonl', 'engine-http.jsonl']};
+  })};
+}
+
+export function retryAfterMatches(header, resetsAt, before, after) {
+  if (typeof header !== 'string' || !/^[1-9][0-9]*$/.test(header)) return false;
+  const seconds = Number(header);
+  const reset = Date.parse(resetsAt);
+  return Number.isSafeInteger(seconds) && Number.isFinite(reset) &&
+    seconds >= Math.max(1, Math.ceil((reset - after) / 1000)) &&
+    seconds <= Math.max(1, Math.ceil((reset - before) / 1000));
+}

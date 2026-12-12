@@ -6045,6 +6045,64 @@
       "cases": [
         "cockpit-source-view-query-isolated-first-navigation"
       ]
+    },
+    "http-budget-local-midnight": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-budget/local.sh",
+        "local-midnight"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "cleanupReceipt": true,
+      "cases": [
+        "api-caller-and-operator-agree-on-fractional-timezone-budget-reset"
+      ]
+    },
+    "http-budget-after-dispatch": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-budget/local.sh",
+        "after-dispatch"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "cleanupReceipt": true,
+      "cases": [
+        "api-caller-can-distinguish-budget-refund-before-dispatch-from-charge-after-dispatch",
+        "api-caller-gets-retry-after-for-daily-budget-refusal"
+      ]
+    },
+    "http-budget-utf8-input": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-budget/local.sh",
+        "utf8-input"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "cleanupReceipt": true,
+      "cases": [
+        "api-caller-gets-byte-limit-refusal-before-budget-or-dispatch"
+      ]
     }
   },
   "journeys": [
@@ -23357,17 +23415,18 @@
         "path": "qa/exploratory/operator-caller-budget-local-midnight/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Caller budget and operator app view use the configured IANA date and matching fractional-offset midnight rather than the Engine UTC date. A real billed call updates the expected local day."
-      ]
+      ],
+      "suite": "http-budget-local-midnight"
     },
     {
       "id": "api-caller-can-distinguish-budget-refund-before-dispatch-from-charge-after-dispatch",
       "surface": "http",
       "persona": "Public API caller with a configured daily budget",
       "goal": "Keep a charge for a dispatched failure and refund a failure before dispatch",
-      "given": "Managed Cloud, signed v12.1.6 Engine, synthetic OIDC users, disposable PostgreSQL and S3-compatible store, independent HTTP provider.",
+      "given": "Managed Cloud, signed Engine from the runner-selected subject, synthetic OIDC users, disposable PostgreSQL and S3-compatible store, independent HTTP provider.",
       "action": "Use one failing workflow with a failure before dispatch and a second failure after a successful independent provider receipt. Reopen usage and history and exercise the quota with a fresh unit and a separate caller.",
       "expected": "A failure before billable dispatch refunds the unit. A failure after a billable request is sent retains the charge. A fresh unit at quota receives 429 rate_limited without causing a second dispatch.",
       "readback": "Both executions failed with sandbox_runtime. Before dispatch the provider saw zero requests and usage stayed at 0/1. After dispatch the provider saw one request and usage stayed at 1/1. A new unit received HTTP 429 rate_limited with no execution or provider request. A second caller completed its control and read the result.",
@@ -23376,10 +23435,11 @@
         "path": "qa/exploratory/operator-caller-budget-after-dispatch/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A failure before billable dispatch refunds the unit. A failure after a billable request is sent retains the charge. A fresh unit at quota receives 429 rate_limited without causing a second dispatch."
-      ]
+      ],
+      "suite": "http-budget-after-dispatch"
     },
     {
       "id": "api-caller-gets-byte-limit-refusal-before-budget-or-dispatch",
@@ -23395,10 +23455,11 @@
         "path": "qa/exploratory/operator-caller-budget-utf8-input/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 40-byte UTF-8 string and a 40-byte serialized JSON object are accepted. Their 41-byte variants return HTTP 400 invalid without consuming a unit, creating an execution or dispatching a request."
-      ]
+      ],
+      "suite": "http-budget-utf8-input"
     },
     {
       "id": "api-caller-gets-retry-after-for-daily-budget-refusal",
@@ -23406,11 +23467,12 @@
       "persona": "Public API caller with a configured daily budget",
       "goal": "Read the Retry-After header for an exhausted daily caller budget",
       "channel": "HTTP",
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Read the Retry-After header for an exhausted daily caller budget"
       ],
-      "issue": 646
+      "issue": 646,
+      "suite": "http-budget-after-dispatch"
     },
     {
       "id": "api-caller-keeps-active-turn-after-second-key-conflict",
