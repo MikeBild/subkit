@@ -7,7 +7,7 @@ A failure becomes an issue labelled `found-by-qa` with the evidence attached.
 | Surface | Journeys | Automated | Spec only |
 |---|---:|---:|---:|
 | [Desktop](desktop/README.md) | 87 | 80 | 7 |
-| [CLI](cli/README.md) | 189 | 81 | 108 |
+| [CLI](cli/README.md) | 189 | 82 | 107 |
 | [Web Clipper](clipper/README.md) | 26 | 26 | 0 |
 | [MCP](mcp/README.md) | 184 | 119 | 65 |
 | [Engine HTTP API](http/README.md) | 521 | 203 | 318 |

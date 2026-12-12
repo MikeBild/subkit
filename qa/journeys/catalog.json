@@ -6045,6 +6045,22 @@
       "cases": [
         "cockpit-source-view-query-isolated-first-navigation"
       ]
+    },
+    "launcher-selected-note-review": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/selected-note-review/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "chat-cli-starts-review-of-selected-same-category-notes"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -6201,20 +6217,21 @@
       "id": "chat-cli-starts-review-of-selected-same-category-notes",
       "surface": "cli",
       "persona": "Workspace member",
-      "goal": "Aus der CLI nur ausgewählte Notizen derselben Kategorie im Chat prüfen",
-      "given": "Signed v12.1.6 Engine in Managed Cloud, synthetic workspace and independent HTTP credential.",
-      "action": "Aus der CLI nur ausgewählte Notizen derselben Kategorie im Chat prüfen",
+      "goal": "Review only selected notes from the same category in chat",
+      "given": "Signed Engine and Linux CLI built from current main, isolated synthetic workspace and independent HTTP credential.",
+      "action": "Create three notes in one category, list existing conversations, review two explicit IDs with the CLI, then read the linked conversation and saved scope through HTTP.",
       "expected": "The signed CLI prints a link to one new review conversation. Its persisted scope contains the two explicitly selected note IDs and excludes a third note in the same category.",
-      "readback": "{\"exit\":0,\"launch_error\":null,\"new_conversations\":[\"54d50118-b3a6-4f12-88fc-11b694666784\"],\"receipt_path\":\"/cockpit/chat/54d50118-b3a6-4f12-88fc-11b694666784\",\"expected_ids\":[\"2544d2f1-44b8-466f-9913-af94ce23caa2\",\"64ff2d6f-405a-4f53-a051-b8960d13c3c7\"],\"excluded_id\":\"432c5eee-97b1-4a35-a03b-1de70b77b13b\",\"receipt_ids\":[\"2544d2f1-44b8-466f-9913-af94ce23caa2\",\"64ff2d6f-405a-4f53-a051-b8960d13c3c7\"],\"saved_ids\":[\"2544d2f1-44b8-466f-9913-af94ce23caa2\",\"64ff2d6f-405a-4f53-a051-b8960d13c3c7\"]}",
+      "readback": "Compare the CLI link with the new conversation inventory and independently persisted note IDs.",
       "channel": "Signed Linux CLI and independent HTTP readback",
       "source": {
-        "path": "qa/chat-package23/r4.mjs",
-        "line": 13
+        "path": "qa/cli/selected-note-review/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The signed CLI prints a link to one new review conversation. Its persisted scope contains the two explicitly selected note IDs and excludes a third note in the same category."
-      ]
+      ],
+      "suite": "launcher-selected-note-review"
     },
     {
       "id": "cli-abort-running-workflow-retains-completed-checkpoint",
