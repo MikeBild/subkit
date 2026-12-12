@@ -66,6 +66,11 @@ describe("model failure cause", () => {
     expect(modelFailureCause("llm_provider_unavailable", "other")?.kind).toBe(
       "provider_unreachable",
     );
+    expect(modelFailureCause("llm_provider_unavailable", "model_unsupported")).toMatchObject({
+      kind: "model_unsupported",
+      sentence: "chat.cause.model_unsupported",
+      next: "modelFailure.next.otherModel",
+    });
     expect(modelFailureCause("llm_spend_limit_reached")).toMatchObject({
       kind: "spend_limit_reached",
       next: "modelFailure.next.spendLimit",
@@ -87,6 +92,21 @@ describe("model failure cause", () => {
       timeoutSeconds: null,
       sentence: "chat.cause.provider_timeoutUnknown",
     });
+  });
+
+  test("a model that went silent mid-answer names the silence, not a timeout", () => {
+    expect(
+      modelFailureCause("llm_timeout", null, null, { timeout_ms: 180_000, phase: "chunk" }),
+    ).toMatchObject({
+      kind: "provider_timeout",
+      timeoutSeconds: 180,
+      sentence: "chat.cause.provider_stalled",
+      next: "modelFailure.next.retrySoon",
+    });
+    expect(
+      modelFailureCause("llm_timeout", null, null, { timeout_ms: 120_000, phase: "first_chunk" })
+        ?.sentence,
+    ).toBe("chat.cause.provider_timeout");
   });
 
   test("other failures are not model failures", () => {

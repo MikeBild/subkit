@@ -7,10 +7,10 @@ import tokenizerBin from "../../assets/embeddings/minilm/tokenizer.bin" with { t
 import tokenizerConfigBin from "../../assets/embeddings/minilm/tokenizer_config.bin" with {
   type: "file",
 };
-import ortMjs from "../../assets/embeddings/onnxruntime/ort-wasm-simd-threaded.asyncify.mjs" with {
+import ortMjs from "../../assets/embeddings/onnxruntime/ort-wasm-simd-threaded.mjs" with {
   type: "file",
 };
-import ortWasm from "../../assets/embeddings/onnxruntime/ort-wasm-simd-threaded.asyncify.wasm" with {
+import ortWasm from "../../assets/embeddings/onnxruntime/ort-wasm-simd-threaded.wasm" with {
   type: "file",
 };
 

@@ -1,13 +1,10 @@
 import { Skeleton } from "@ui/atoms/skeleton";
 import type { ComponentProps, ReactNode } from "react";
-import { technicalFactsPlace } from "@/app/side-panel-model";
-import { useI18n } from "@/lib/i18n-context";
 import type { ActionSpec } from "./action-button";
 import { ActionFailureHost } from "./action-failure";
 import { Page } from "./page";
 import { PageHeader } from "./page-header";
 import { type PageTab, PageTabs } from "./page-tabs";
-import { SideDetails, SideSection, useSideDetailsAvailable } from "./side-details";
 import { StatusStrip } from "./status-strip";
 import { TechnicalDetails } from "./tab-body";
 
@@ -29,6 +26,7 @@ export function DetailPage({
   loading,
   loadingPurpose,
   technical,
+  purposeLines = 2,
   children,
 }: {
   testId: string;
@@ -46,12 +44,9 @@ export function DetailPage({
   loading?: boolean;
   loadingPurpose?: boolean;
   technical?: ReactNode;
+  purposeLines?: 1 | 2;
   children?: ReactNode;
 }) {
-  const { t } = useI18n();
-  const side =
-    technicalFactsPlace({ sidePanel: useSideDetailsAvailable(), presentation: "page" }) ===
-    "details";
   return (
     <Page
       kind="detail"
@@ -69,7 +64,7 @@ export function DetailPage({
           menu={menu}
           loading={loading}
           loadingPurpose={loadingPurpose}
-          purposeLines={2}
+          purposeLines={purposeLines}
           testId={`${testId}-header`}
         />
       }
@@ -82,17 +77,10 @@ export function DetailPage({
           <PageTabs tabs={tabs} param="tab" testId={`${testId}-tabs`} defaultValue={defaultTab} />
         ) : null}
         {children}
-        {technical && !side ? (
+        {technical ? (
           <TechnicalDetails testId={`${testId}-technical`}>{technical}</TechnicalDetails>
         ) : null}
       </div>
-      {side && technical ? (
-        <SideDetails>
-          <SideSection title={t("sidePanel.details.technical")} testId="side-details-technical">
-            {technical}
-          </SideSection>
-        </SideDetails>
-      ) : null}
     </Page>
   );
 }
@@ -100,23 +88,63 @@ export function DetailPage({
 export function DetailPageLoading({
   testId,
   back,
+  title = "",
   purpose,
+  purposeLines = 2,
+  strip = true,
+  badge = true,
+  actions = true,
+  tabs = false,
+  children,
 }: {
   testId: string;
   back: { to: string; label: string };
+  title?: string;
   purpose?: boolean;
+  purposeLines?: 1 | 2;
+  strip?: boolean;
+  badge?: boolean;
+  actions?: boolean;
+  tabs?: boolean;
+  children?: ReactNode;
 }) {
   return (
-    <DetailPage
+    <Page
+      kind="detail"
+      surface="detail"
+      scroll="page"
+      failureHost={false}
       testId={testId}
-      back={back}
-      title=""
-      loading
-      loadingPurpose={purpose}
-      strip={{ tone: "info", line: "", loading: true }}
+      header={
+        <PageHeader
+          back={back}
+          title={title}
+          loading
+          loadingPurpose={purpose}
+          loadingSlots={{ badge, actions }}
+          purposeLines={purposeLines}
+          testId={`${testId}-header`}
+        />
+      }
     >
-      <Skeleton className="h-9 w-72 max-w-full" />
-      <Skeleton className="h-64 w-full" />
-    </DetailPage>
+      <div className="@container flex flex-col gap-4" data-slot="detail-body">
+        {strip ? <StatusStrip testId={`${testId}-strip`} tone="info" line="" loading /> : null}
+        {tabs ? (
+          <div className="pt-2" data-slot="detail-tabs-loading">
+            <div className="inline-flex min-h-10 items-center gap-0.5 rounded-control bg-muted p-1">
+              {["w-20", "w-24", "w-16", "w-20"].map((width, index) => (
+                <Skeleton key={index} className={`h-8 ${width} rounded-sm`} />
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {children ?? (
+          <>
+            <Skeleton className="h-9 w-72 max-w-full" />
+            <Skeleton className="h-64 w-full" />
+          </>
+        )}
+      </div>
+    </Page>
   );
 }

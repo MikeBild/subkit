@@ -55,6 +55,32 @@ export class ConnectorPromotionError extends Error {
   }
 }
 
+const PUBLIC_PROMOTION_DRIVERS = new Set(["http", "graphql"]);
+
+export function publicConnectorWithoutSecrets(
+  connector: { auth_type: string; driver: string },
+  credentials: { binding: { primary: unknown; client: unknown } } | null | undefined,
+): boolean {
+  return (
+    connector.auth_type === "none" &&
+    PUBLIC_PROMOTION_DRIVERS.has(connector.driver) &&
+    !credentials?.binding.primary &&
+    !credentials?.binding.client
+  );
+}
+
+export function publiclyPromotable(
+  connector: { environment: "dev" | "prod"; auth_type: string; driver: string },
+  credentials: { binding: { primary: unknown; client: unknown } } | null | undefined,
+  target: "dev" | "prod",
+): boolean {
+  return (
+    target === "prod" &&
+    connector.environment === "dev" &&
+    publicConnectorWithoutSecrets(connector, credentials)
+  );
+}
+
 export interface PromoteConnectorInput {
   tenant_id: string;
   source_connector_id: string;
@@ -277,6 +303,9 @@ export async function promoteConnector(
             circuit_failure_count: source.circuit_failure_count,
             circuit_threshold: source.circuit_threshold,
             circuit_reset_ms: source.circuit_reset_ms,
+            circuit_open_until: source.circuit_open_until,
+            circuit_pause_ms: source.circuit_pause_ms,
+            circuit_probe_until: source.circuit_probe_until,
             needs_reauth: source.needs_reauth,
             auth_failed_at: source.auth_failed_at,
             auth_failed_reason: source.auth_failed_reason,

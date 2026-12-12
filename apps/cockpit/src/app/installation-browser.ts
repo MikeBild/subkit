@@ -1,5 +1,23 @@
 import { cockpitBasePath, installationId } from "./installation-context";
 
+export function desktopHandlesNotifications(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    Boolean((window as unknown as { subkitDesktop?: unknown }).subkitDesktop)
+  );
+}
+
+export async function pushStep<T>(code: string, operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "NotAllowedError") throw error;
+    throw new Error(`${code}: ${error instanceof Error ? error.message : "unknown"}`, {
+      cause: error,
+    });
+  }
+}
+
 export function installationCapabilities() {
   const available = typeof window !== "undefined" && window.isSecureContext;
   return {
@@ -7,6 +25,7 @@ export function installationCapabilities() {
     clipboard: available && Boolean(navigator.clipboard?.readText),
     push:
       available &&
+      !desktopHandlesNotifications() &&
       "serviceWorker" in navigator &&
       "PushManager" in window &&
       "Notification" in window,
@@ -109,10 +128,12 @@ export async function rebindPushSubscription(input: {
     return true;
   }
   await existing.unsubscribe();
-  const renewed = await input.registration.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: serverKey,
-  });
+  const renewed = await pushStep("push_service_unavailable", () =>
+    input.registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: serverKey,
+    }),
+  );
   await input.save(renewed);
   return true;
 }
@@ -226,7 +247,9 @@ export async function enableBrowserPush(input: {
 }): Promise<boolean> {
   if (installationId(input.pathname)) return false;
   if ((await input.requestPermission()) !== "granted") return false;
-  const registration = await registerBrowserPushWorker(input.container, input.pathname);
+  const registration = await pushStep("push_worker_unavailable", () =>
+    registerBrowserPushWorker(input.container, input.pathname),
+  );
   if (!registration) return false;
   const serverKey = vapidApplicationServerKey((await input.prepare()).public_key);
   const existing = await registration.pushManager.getSubscription();
@@ -235,10 +258,12 @@ export async function enableBrowserPush(input: {
   const subscription =
     reusable && existing
       ? existing
-      : await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: serverKey,
-        });
+      : await pushStep("push_service_unavailable", () =>
+          registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: serverKey,
+          }),
+        );
   try {
     await input.save(subscription, input.device());
   } catch (error) {

@@ -67,6 +67,28 @@ describe("cannot_help — the capability claim is checked, not believed", () => 
     expect(await gapRowCount()).toBe(before);
   });
 
+  test("abstaining over a made-up task-run reader points to get_task_run", async () => {
+    const before = await gapRowCount();
+    const result = await cannotHelpTool.execute(makeCtx(new Set(["get_task_run", "find_task"])), {
+      reason: "I cannot read the recorded steps of a task run here.",
+      missing_capability: "tool.inspect_task_run",
+    });
+    expect(result.ok).toBe(false);
+    const data = result.data as { error_code?: string; next_best_actions?: string[] };
+    expect(data.error_code).toBe("capability_claim_false");
+    expect(data.next_best_actions).toEqual(["get_task_run"]);
+    expect(await gapRowCount()).toBe(before);
+  });
+
+  test("a task-run approval abstention still abstains", async () => {
+    const result = await cannotHelpTool.execute(makeCtx(new Set(["get_task_run"])), {
+      reason: "The run waits for an approval on its task page.",
+      missing_capability: "tool.task_run_approval",
+    });
+    expect(result.ok).toBe(true);
+    expect((result.data as { abstained?: boolean }).abstained).toBe(true);
+  });
+
   test("a genuinely absent tool still abstains AND files the gap", async () => {
     const before = await gapRowCount();
     const result = await cannotHelpTool.execute(makeCtx(new Set(["dry_run_workflow"])), {
@@ -94,5 +116,32 @@ describe("cannot_help — the capability claim is checked, not believed", () => 
     });
     expect(result.ok).toBe(true);
     expect((result.data as { abstained?: boolean }).abstained).toBe(true);
+  });
+
+  test("a tool in the turn palette but not in this step's tools may be reported missing (#1059)", async () => {
+    const before = await gapRowCount();
+    const toolCtx = Object.assign(makeCtx(new Set(["save_connector_draft", "cannot_help"])), {
+      stepToolNames: new Set(["cannot_help"]),
+    });
+    const result = await cannotHelpTool.execute(toolCtx, {
+      reason: "I cannot save the connector in this step.",
+      missing_capability: "tool.save_connector_draft",
+    });
+    expect(result.ok).toBe(true);
+    expect((result.data as { abstained?: boolean }).abstained).toBe(true);
+    expect(JSON.stringify(result.data)).not.toContain("IS available");
+    expect(await gapRowCount()).toBe(before);
+  });
+
+  test("a tool in this step's tools is still refused as a false claim (#1059)", async () => {
+    const toolCtx = Object.assign(makeCtx(new Set(["cannot_help"])), {
+      stepToolNames: new Set(["save_connector_draft", "cannot_help"]),
+    });
+    const result = await cannotHelpTool.execute(toolCtx, {
+      reason: "the save_connector_draft tool is not available",
+      missing_capability: "tool.save_connector_draft",
+    });
+    expect(result.ok).toBe(false);
+    expect((result.data as { error_code?: string }).error_code).toBe("capability_claim_false");
   });
 });

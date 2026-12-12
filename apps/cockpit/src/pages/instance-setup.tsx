@@ -1,3 +1,4 @@
+import { Skeleton } from "@ui/atoms/skeleton";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { ApiError } from "@/api/transport";
 import {
@@ -15,6 +16,7 @@ import {
 import { useInstanceSetupComplete, useInstanceSetupStatus } from "@/features/setup";
 import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
+import { FieldSkeleton } from "./welcome";
 
 function downloadMasterKey(value: string): void {
   const blob = new Blob([`${value}\n`], { type: "text/plain;charset=utf-8" });
@@ -59,6 +61,8 @@ function setupError(error: unknown, t: (key: TranslationKey) => string): string 
   }
 }
 
+const SETUP_FORM = "flex flex-col gap-5";
+
 export function InstanceSetupPage() {
   const { t, locale } = useI18n();
   const id = useId();
@@ -75,7 +79,7 @@ export function InstanceSetupPage() {
       {locale.toUpperCase()}&nbsp;&nbsp;{t("settings.tab.system")}
     </span>
   );
-  const setupBrandIcon = <span className="text-[15px] leading-none">⌁</span>;
+  const setupBrandIcon = <span className="text-base leading-none">⌁</span>;
 
   useEffect(() => {
     if (window.location.hash) window.history.replaceState(null, "", window.location.pathname);
@@ -119,14 +123,38 @@ export function InstanceSetupPage() {
     return (
       <StandalonePage
         title={t("instanceSetup.title")}
-        lead={t("instanceSetup.loading")}
+        lead={t("instanceSetup.lead")}
         testId="instance-setup-loading"
         busy
         headerControls={headerControls}
         brandIcon={setupBrandIcon}
         compactHeading
       >
-        <DataState state="loading" />
+        <WizardProgress
+          steps={[t("instanceSetup.step.workspace"), t("instanceSetup.step.signin")]}
+          current={0}
+          testId="instance-setup-progress-loading"
+          completedTone="muted"
+          compactMobile
+        />
+        <DataState
+          state="loading"
+          line={t("instanceSetup.loading")}
+          testId="instance-setup-loading-form"
+          className={SETUP_FORM}
+          skeleton={
+            <>
+              <section className="grid gap-5">
+                <SectionHeading>{t("instanceSetup.step.workspace")}</SectionHeading>
+                <FieldSkeleton className="gap-1.5" />
+                <FieldSkeleton className="gap-1.5" />
+              </section>
+              <div className="flex items-center gap-2 border-t pt-6">
+                <Skeleton className="ml-auto h-10 w-28 rounded-control" />
+              </div>
+            </>
+          }
+        />
       </StandalonePage>
     );
   if (status.isError)
@@ -184,15 +212,10 @@ export function InstanceSetupPage() {
         completedTone="muted"
         compactMobile
       />
-      <form
-        noValidate
-        onSubmit={submit}
-        className="flex flex-col gap-5"
-        data-testid="instance-setup-form"
-      >
+      <form noValidate onSubmit={submit} className={SETUP_FORM} data-testid="instance-setup-form">
         {step === 0 ? (
           <section className="grid gap-5" aria-labelledby={`${id}-workspace`}>
-            <SectionHeading id={`${id}-workspace`} className="text-sm leading-4 font-medium">
+            <SectionHeading id={`${id}-workspace`}>
               {t("instanceSetup.step.workspace")}
             </SectionHeading>
             <Field
@@ -213,9 +236,7 @@ export function InstanceSetupPage() {
               {checked && !tenantName.trim() ? (
                 <FieldError>{t("instanceSetup.workspace.nameError")}</FieldError>
               ) : (
-                <FieldDescription className="text-[13px] leading-[18px]">
-                  {t("instanceSetup.workspace.nameHelp")}
-                </FieldDescription>
+                <FieldDescription>{t("instanceSetup.workspace.nameHelp")}</FieldDescription>
               )}
             </Field>
             <Field
@@ -238,16 +259,14 @@ export function InstanceSetupPage() {
               {checked && !/^\S+@\S+\.\S+$/.test(adminEmail.trim()) ? (
                 <FieldError>{t("instanceSetup.workspace.emailError")}</FieldError>
               ) : (
-                <FieldDescription className="text-[13px] leading-[18px]">
-                  {t("instanceSetup.workspace.emailHelp")}
-                </FieldDescription>
+                <FieldDescription>{t("instanceSetup.workspace.emailHelp")}</FieldDescription>
               )}
             </Field>
           </section>
         ) : null}
         {step === 1 ? (
           <section className="grid gap-5" aria-labelledby={`${id}-password`}>
-            <SectionHeading id={`${id}-password`} className="text-sm leading-4 font-medium">
+            <SectionHeading id={`${id}-password`}>
               {t("instanceSetup.password.title")}
             </SectionHeading>
             <p className="text-sm text-muted-foreground">{t("instanceSetup.password.intro")}</p>
@@ -266,9 +285,7 @@ export function InstanceSetupPage() {
                 aria-invalid={passwordInvalid ? true : undefined}
                 data-testid="instance-setup-password"
               />
-              <FieldDescription className="text-[13px] leading-[18px]">
-                {t("instanceSetup.password.help")}
-              </FieldDescription>
+              <FieldDescription>{t("instanceSetup.password.help")}</FieldDescription>
             </Field>
             <Field className="gap-1.5" data-invalid={passwordInvalid ? true : undefined}>
               <FieldLabel htmlFor={`${id}-confirmation`}>

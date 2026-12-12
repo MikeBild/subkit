@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
 set -euo pipefail
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/release-pin.sh"
 umask 077
@@ -127,8 +128,10 @@ services:
 YAML
 "${compose[@]}" up -d --wait --wait-timeout 180 postgres object-store
 "${compose[@]}" run --rm --no-deps object-store-init
+s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
 if [[ "$journey" == recipes-postgres/journey.mjs ]]; then
   source "$root/qa/exploratory/recipes-postgres/setup.sh"
+  export QA_OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret"
   export QA_PG_ARTIFACT_ORIGIN="http://127.0.0.1:$s3_port"
 fi
 if [[ "$journey" == recipes-dynamodb/journey.mjs ]]; then
@@ -149,7 +152,7 @@ env -i TZ="${QA_HISTORY_ENGINE_TZ:-Europe/Berlin}" PATH="$PATH" HOME="$runtime/h
   DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$SUBKIT_DB_PORT/subkit" \
   MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$bootstrap" LLM_PROVIDER=mock \
   OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3_port" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit \
-  OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY=subkit-object-local-only OBJECT_STORAGE_PATH_STYLE=true \
+  OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
   "$binary" >engine.private.log 2>&1 &
 pid=$!
 export QA_BASE="http://127.0.0.1:$port"

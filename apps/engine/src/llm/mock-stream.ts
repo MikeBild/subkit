@@ -56,6 +56,10 @@ function findSystemLength(prompt: LanguageModelV4CallOptions["prompt"]): number 
   return 0;
 }
 
+function findSystemText(prompt: LanguageModelV4CallOptions["prompt"]): string {
+  return prompt.flatMap((m) => (m.role === "system" ? [m.content] : [])).join("\n");
+}
+
 function wirePromptCachePrefix(options: LanguageModelV4CallOptions): string {
   const head = options.prompt.find((message) => message.role === "system");
   return JSON.stringify({
@@ -153,6 +157,49 @@ export function createMockLanguageModel(modelId = "mock-converse"): MockLanguage
         if (primed === "response_never_arrives") {
           throw responseTimeoutError(PROVIDER_RESPONSE_TIMEOUT_MS);
         }
+        if (primed === "stream_stalls_after_first_chunk") {
+          const abortSignal = options.abortSignal;
+          return {
+            stream: new ReadableStream<LanguageModelV4StreamPart>({
+              start(controller) {
+                controller.enqueue({ type: "stream-start", warnings: [] });
+                controller.enqueue(textStartPart("stall"));
+                controller.enqueue(textDeltaPart("stall", "Here is the first part of the"));
+                if (abortSignal?.aborted) {
+                  controller.error(abortSignal.reason);
+                  return;
+                }
+                abortSignal?.addEventListener("abort", () => controller.error(abortSignal.reason), {
+                  once: true,
+                });
+              },
+            }),
+          };
+        }
+        if (primed === "stream_trickles") {
+          const gapMs = singleton.trickleGapMs;
+          const promptTokens = countPromptTextTokens(options.prompt);
+          const deltas = ["One ", "event ", "at ", "a ", "time."];
+          return {
+            stream: new ReadableStream<LanguageModelV4StreamPart>({
+              async start(controller) {
+                controller.enqueue({ type: "stream-start", warnings: [] });
+                controller.enqueue(textStartPart("trickle"));
+                for (const delta of deltas) {
+                  await new Promise<void>((resolve) => setTimeout(resolve, gapMs));
+                  if (options.abortSignal?.aborted) {
+                    controller.error(options.abortSignal.reason);
+                    return;
+                  }
+                  controller.enqueue(textDeltaPart("trickle", delta));
+                }
+                controller.enqueue(textEndPart("trickle"));
+                controller.enqueue(finishPart("stop", promptTokens, deltas.length));
+                controller.close();
+              },
+            }),
+          };
+        }
         if (primed === "stream_never_answers") {
           const abortSignal = options.abortSignal;
           return {
@@ -184,6 +231,7 @@ export function createMockLanguageModel(modelId = "mock-converse"): MockLanguage
         model: modelId,
         flow: "converse",
         system_length: findSystemLength(options.prompt),
+        system: findSystemText(options.prompt),
         last_user: lastUser,
         prompt_tokens_estimate: countPromptTextTokens(options.prompt),
         included_skill_ids: [],
@@ -199,7 +247,11 @@ export function createMockLanguageModel(modelId = "mock-converse"): MockLanguage
 
       if (step && typeof step === "object" && "tool" in step && typeof step.tool === "string") {
         chunks.push(
-          mockToolCallPart(step.tool, (step.args ?? {}) as Record<string, unknown>, nextId("tc")),
+          mockToolCallPart(
+            step.tool,
+            withSavedIds((step.args ?? {}) as Record<string, unknown>, options.prompt),
+            nextId("tc"),
+          ),
         );
         chunks.push(finishPart("tool-calls", promptTokens, 8));
       } else if (step && typeof step === "object" && "text" in step) {
@@ -232,4 +284,21 @@ export function createMockLanguageModel(modelId = "mock-converse"): MockLanguage
       };
     },
   });
+}
+
+export function withSavedIds(
+  args: Record<string, unknown>,
+  prompt: unknown,
+): Record<string, unknown> {
+  let serialized = JSON.stringify(args);
+  if (!serialized.includes("$saved_")) return args;
+  const seen = JSON.stringify(prompt);
+  for (const key of ["connector_id", "workflow_id"]) {
+    const token = `$saved_${key}`;
+    if (!serialized.includes(token)) continue;
+    const pattern = new RegExp(`${key}\\\\?":\\\\?"([0-9a-f]{8}-[0-9a-f-]{27})`, "g");
+    const id = [...seen.matchAll(pattern)].at(-1)?.[1];
+    if (id) serialized = serialized.replaceAll(token, id);
+  }
+  return JSON.parse(serialized) as Record<string, unknown>;
 }

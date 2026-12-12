@@ -1,7 +1,9 @@
+import { retryAfterHeaderMs } from "@shared/backoff.ts";
 import { normalizeAuditActorId } from "../../../../audit/audit.ts";
 import type { AuditActorType } from "../../../../audit/types.ts";
 import type { ResolvedPrincipal } from "../../../../auth/types.ts";
 import {
+  clearRateLimitHealth,
   persistCircuitState,
   recordCircuitFailure,
 } from "../../../../connectors/circuit-breaker.ts";
@@ -20,6 +22,7 @@ import type {
   resolveStringPlaceholders,
 } from "../../../../llm/substitution/resolver.ts";
 import type { RequestStep } from "../../../../workflows/types.ts";
+import { resolveExecutionCallerActor } from "../../../caller-origin.ts";
 import type { Clock } from "../../../clock.ts";
 import type { MaterializedRequest } from "../../../prepared-request.ts";
 import type {
@@ -130,8 +133,9 @@ export function failedStep(
 
 export function requestEgressActor(
   principal: Pick<ResolvedPrincipal, "kind" | "id"> | null | undefined,
+  run?: { actor_type: AuditActorType; actor_id: string | null },
 ): { actor_type: AuditActorType; actor_id: string | null } {
-  if (!principal) return { actor_type: "unknown", actor_id: null };
+  if (!principal) return run ?? { actor_type: "unknown", actor_id: null };
   return {
     actor_type: principal.kind,
     actor_id: normalizeAuditActorId(principal.id),
@@ -151,7 +155,14 @@ export function egressScope(d: Pick<RequestDispatch, "p">): {
   return {
     executor: d.p.ctx.db,
     tenant_id: d.p.ctx.tenant_id,
-    ...requestEgressActor(d.p.ctx.principal),
+    ...requestEgressActor(
+      d.p.ctx.principal,
+      resolveExecutionCallerActor(
+        d.p.ctx.tenant_id,
+        d.p.ctx.caller_context ?? null,
+        d.p.ctx.caller_origin,
+      ),
+    ),
     source: "execution",
     execution_id: d.p.ctx.execution_id,
     workflow_id: d.p.ctx.workflow_id,
@@ -159,23 +170,48 @@ export function egressScope(d: Pick<RequestDispatch, "p">): {
   };
 }
 
+export interface DriverObservation {
+  readonly started_at_ms: number;
+  readonly now_ms: number;
+  readonly rate_limit?: { readonly retry_after: string | null } | null;
+}
+
 export async function recordDriverOutcome(
   db: Db,
   connector: {
     tenant_id: string;
     id: string;
+    slug?: string;
     circuit_state: string;
     circuit_failure_count: number;
+    health_error_code?: string | null;
   },
   evidence: ConnectorEvidence,
+  observation?: DriverObservation,
 ): Promise<void> {
   if (evidence === "unavailable") {
-    await recordCircuitFailure(db, connector);
+    await recordCircuitFailure(
+      db,
+      connector,
+      observation
+        ? {
+            started_at_ms: observation.started_at_ms,
+            now_ms: observation.now_ms,
+            rate_limited: observation.rate_limit != null,
+            retry_after_ms: retryAfterHeaderMs(
+              observation.rate_limit?.retry_after ?? null,
+              observation.now_ms,
+            ),
+          }
+        : undefined,
+    );
     return;
   }
   if (evidence === "none") return;
   if (connector.circuit_state !== "half-open" && connector.circuit_failure_count === 0) return;
   await persistCircuitState(db, connector, { circuit_state: "closed", circuit_failure_count: 0 });
+  if (connector.slug !== undefined)
+    await clearRateLimitHealth(db, { ...connector, slug: connector.slug });
 }
 
 export function setupFailure(

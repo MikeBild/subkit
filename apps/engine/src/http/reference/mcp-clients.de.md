@@ -31,7 +31,7 @@ Braucht SubKit eine Angabe, bevor es weiterarbeiten kann, fragt es über MCP-Eli
 
 Eine MCP-Task ist der Protokolleintrag für einen einzelnen Aufruf einer Unterhaltung. Sie unterscheidet sich von einer SubKit-Aufgabe, die ein gespeichertes Ziel mit eigenen Runs und einem Zeitplan ist.
 
-SubKit veröffentlicht einen aktiven Skill eines Arbeitsbereichs über Skills over MCP nur, wenn jemand ihn ausdrücklich für die MCP-Veröffentlichung markiert hat. Ein Client sieht nur Skills, die er lesen darf, mit der aktuellen Version und ihren unterstützenden Dateien. Ein Host mit MCP Apps kann das Ergebnis von `get_execution` in der Ergebniskarte aus dem Cockpit anzeigen. Ein Client kann über `execution.finished` das Ende eines für ihn lesbaren Laufs abfragen. Die erste Abfrage verwendet einen Null-Cursor. Für jede weitere Abfrage übergibt der Client den zuletzt empfangenen Cursor.
+SubKit veröffentlicht einen aktiven Skill eines Arbeitsbereichs über Skills over MCP nur, wenn jemand ihn ausdrücklich für die MCP-Veröffentlichung markiert hat. Ein Client sieht nur Skills, die er lesen darf, mit der aktuellen Version und ihren unterstützenden Dateien. Ein Host mit MCP Apps kann das Ergebnis von `get_execution` in der Ergebniskarte aus dem Cockpit anzeigen. Ein Client kann über `execution.finished` das Ende eines für ihn lesbaren Runs abfragen. Die erste Abfrage verwendet einen Null-Cursor. Für jede weitere Abfrage übergibt der Client den zuletzt empfangenen Cursor.
 
 `subkit skills discover-mcp <connector-id>` und `POST /v1/skills/discover-mcp` importieren ausschließlich SDK-verifizierte statische Remote-Skills als inaktive, prüfbare Entwürfe. Derselbe Paket-Hash erzeugt bei einer Wiederholung keinen zweiten Entwurf. Die Discovery veröffentlicht einen Remote-Skill niemals automatisch.
 
@@ -170,7 +170,7 @@ Schreiben braucht immer einen Menschen, und zwar an zwei Stellen:
 
 - **Schreiben in einem Workflow:** Ein Workflow schreibt erst wirklich, wenn eine Person ihn im Cockpit freigegeben hat. Ohne Freigabe ist der Run ein Probe-Run: Schreibzugriffe werden zurückgehalten, nichts wird gesendet.
   Eine neue Version braucht keine neue Freigabe, solange sie nicht mehr Systeme, Adressen oder Schreibrechte anfasst als die freigegebene. Greift sie weiter, fragt SubKit erneut und nennt den Unterschied.
-  Im Chat fragt SubKit mit **Immer vorher fragen** vor jedem Schreiben, außer es gibt eine Freigabe, die genau diesen Run deckt: dieselbe Version, dieselbe Umgebung, noch gültig und mit unveränderter Wirkung. Ein Run, der Daten aus einem früheren Run weitergibt, fragt immer, ebenso eine Unterhaltung, der du gesagt hast, jeden Start zu bestätigen.
+  Im Chat fragt SubKit mit **Vor dem Schreiben fragen** vor jedem Schreiben, außer es gibt eine Freigabe, die genau diesen Run deckt: dieselbe Version, dieselbe Umgebung, noch gültig und mit unveränderter Wirkung. Ein Run, der Daten aus einem früheren Run weitergibt, fragt immer, ebenso eine Unterhaltung, der du gesagt hast, jeden Start zu bestätigen.
 - **Schreibende Tools im Client:** Ein schreibendes Tool hält an und liefert einen Link.
   Öffne ihn, melde dich an, prüfe, was passieren wird, und wähle **Einmal erlauben** oder **Ablehnen**.
   Erst danach kann der Client den Aufruf mit `confirm_tool_call` abschließen.

@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { conversationElicitations, conversationToolCalls } from "../../db/schema/index.ts";
+import { conversationElicitations } from "../../db/schema/index.ts";
+import { cardsOf } from "../cards/act.ts";
+import { PendingElicitationBlockedError } from "../errors.ts";
 import { getConversation } from "../service/index.ts";
 import {
   appendMessageWithTurn,
@@ -20,7 +22,7 @@ afterAll(async () => {
   await ctx.cleanup();
 });
 
-test("a typed yes keeps the open save card when the next turn asks for the same save", async () => {
+test("a typed yes is routed to the one open save card instead of asking again", async () => {
   const outcome = await createConversationWithTurn(
     {
       tenant_id: ctx.tenant_id,
@@ -34,16 +36,27 @@ test("a typed yes keeps the open save card when the next turn asks for the same 
   const elicitationId = outcome.result.pending_elicitation_id;
   if (!elicitationId) throw new Error("no elicitation id");
 
-  const next = await appendMessageWithTurn(
+  const typed = await appendMessageWithTurn(
     {
       tenant_id: ctx.tenant_id,
       conversation_id: outcome.conversation.id,
       actor_id: ctx.user_id,
-      message: "yes",
+      message: "ja, speichern",
       ask_before_writing: true,
     },
     ctx.testDb.db,
+  ).catch((error: unknown) => error);
+  expect(typed).toBeInstanceOf(PendingElicitationBlockedError);
+  expect(typed instanceof PendingElicitationBlockedError && typed.pending_elicitation.id).toBe(
+    elicitationId,
   );
+  expect(typed instanceof PendingElicitationBlockedError && typed.typed_answer).toEqual({
+    confirmed: true,
+  });
+  const scope = { tenant_id: ctx.tenant_id, conversation_id: outcome.conversation.id };
+  expect((await cardsOf(ctx.testDb.db, scope)).map((card) => [card.id, card.state])).toEqual([
+    [elicitationId, "open"],
+  ]);
 
   const rows = await ctx.testDb.db
     .select()
@@ -56,13 +69,6 @@ test("a typed yes keeps the open save card when the next turn asks for the same 
     elicitationId,
   ]);
   expect(rows.some((row) => row.decision_reason === "superseded_by_new_elicitation")).toBe(false);
-  const toolCalls = await ctx.testDb.db
-    .select()
-    .from(conversationToolCalls)
-    .where(eq(conversationToolCalls.conversation_id, outcome.conversation.id));
-  const gatedSave = toolCalls.find((row) => row.tool === "save_workflow_draft");
-  expect(gatedSave?.output).toMatchObject({ pending: true, elicitation_id: elicitationId });
-  expect(next.conversation.status).toBe("awaiting_input");
   const detail = await getConversation(ctx.tenant_id, outcome.conversation.id, ctx.testDb.db);
   expect(detail?.conversation.target_workflow_id).toBeNull();
 
@@ -85,4 +91,9 @@ test("a typed yes keeps the open save card when the next turn asks for the same 
   expect(decided.map((row) => [row.id, row.status, row.output])).toEqual([
     [elicitationId, "resolved", { confirmed: true }],
   ]);
+  expect((await cardsOf(ctx.testDb.db, scope)).map((card) => [card.id, card.state])).toEqual([
+    [elicitationId, "fulfilled"],
+  ]);
+  const saved = await getConversation(ctx.tenant_id, outcome.conversation.id, ctx.testDb.db);
+  expect(saved?.conversation.target_workflow_id).not.toBeNull();
 });

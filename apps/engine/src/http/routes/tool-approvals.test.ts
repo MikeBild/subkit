@@ -158,9 +158,7 @@ describe("GET /v1/tool-approvals/decide?grant=…", () => {
       expect(response.status).toBe(200);
       expectPortalActors(html, locale);
       expect(html).toContain(
-        locale === "de"
-          ? '<h1 data-sk-slot="auth-heading">POST an https://bound-ledger.example.test/entries einmal erlauben?</h1>'
-          : '<h1 data-sk-slot="auth-heading">Allow POST to https://bound-ledger.example.test/entries once?</h1>',
+        `<h1 data-sk-slot="auth-heading">${approvalCopy(locale).titleForWrite.replace("{target}", "Approval title target")}</h1>`,
       );
       expect(html).toContain("bound-ledger.example.test/entries");
       expect(html).not.toContain("caller-text");
@@ -188,39 +186,69 @@ describe("GET /v1/tool-approvals/decide?grant=…", () => {
     expect(html).toContain("post_ledger");
   });
 
-  test("a forged grant token is rejected", async () => {
+  test("a forged grant token is rejected as an invalid link, not an expired one", async () => {
     const res = await fetch(
       `${server.baseUrl}/v1/tool-approvals/decide?grant=${encodeURIComponent("skag_not-a-real-token-0000000000000000")}`,
+      { headers: { "accept-language": "en" } },
     );
     expect(res.status).toBe(400);
     const html = await res.text();
-    expect(html).toContain("expired");
+    expect(html).toContain(approvalCopy("en").result.linkTitle);
+    expect(html).not.toContain("expired");
   });
 
-  test("a cut-short or missing grant shows the dead-link page with one way back", async () => {
+  test("a cut-short or missing grant shows the invalid-link page with one way back", async () => {
     for (const query of ["?grant=skag_cut", "?grant=", ""]) {
       const res = await fetch(`${server.baseUrl}/v1/tool-approvals/decide${query}`, {
-        headers: { accept: "text/html" },
+        headers: { accept: "text/html", "accept-language": "en" },
       });
       expect(res.status).toBe(400);
       expect(res.headers.get("content-type")).toContain("text/html");
       const html = await res.text();
-      expect(html).toContain("expired");
+      expect(html).toContain(approvalCopy("en").result.linkTitle);
       expect(html.match(/<a /g)).toHaveLength(1);
     }
   });
 
-  test("an expired grant is rejected", async () => {
-    const { approval_id, approval_url } = await seedApproval();
-    await server.db
-      .update(toolApprovals)
-      .set({ expires_at: ONE_SECOND_AGO })
-      .where(eq(toolApprovals.id, approval_id));
+  for (const locale of ["de", "en"] as const) {
+    test(`an expired grant says expired and an unknown grant says invalid in ${locale}`, async () => {
+      const copy = approvalCopy(locale);
+      const { approval_id, approval_url } = await seedApproval();
+      await server.db
+        .update(toolApprovals)
+        .set({ expires_at: ONE_SECOND_AGO })
+        .where(eq(toolApprovals.id, approval_id));
 
-    const res = await fetch(approval_url);
-    expect(res.status).toBe(400);
-    const html = await res.text();
-    expect(html).toContain("expired");
+      const expired = await fetch(approval_url, { headers: { "accept-language": locale } });
+      expect(expired.status).toBe(400);
+      const expiredHtml = await expired.text();
+      expect(expiredHtml).toContain(copy.result.expiredTitle);
+      expect(expiredHtml).not.toContain(copy.result.linkTitle);
+
+      const unknown = await fetch(`${approval_url}x`, { headers: { "accept-language": locale } });
+      expect(unknown.status).toBe(400);
+      const unknownHtml = await unknown.text();
+      expect(unknownHtml).toContain(copy.result.linkTitle);
+      expect(unknownHtml).not.toContain(copy.result.expiredTitle);
+    });
+  }
+
+  test("a link pasted with trailing punctuation still opens the decision", async () => {
+    const { approval_url } = await seedApproval();
+    for (const suffix of [")", "].", ",", "%3E", "%22", "%E2%80%9D", "%20"]) {
+      const signedOut = await fetch(`${approval_url}${suffix}`, { redirect: "manual" });
+      expect([302, 200]).toContain(signedOut.status);
+      const location = signedOut.status === 302 ? (signedOut.headers.get("location") ?? "") : "";
+      if (signedOut.status === 302) expect(location).toContain("/v1/identity/login/start");
+
+      const signedIn = await fetch(`${approval_url}${suffix}`, {
+        headers: { cookie: browserCookie, "accept-language": "en" },
+      });
+      expect(signedIn.status).toBe(200);
+      const html = await signedIn.text();
+      expect(html).toContain("post_ledger");
+      expect(html).toContain(`name="grant" value="${grantParam(approval_url)}"`);
+    }
   });
 
   test("an unidentified browser is sent to sign in, and sees no write preview", async () => {

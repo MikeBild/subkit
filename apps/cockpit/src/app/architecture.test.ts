@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 const ROOT = join(import.meta.dir, "../../../..");
 const COCKPIT = join(ROOT, "apps/cockpit/src");
@@ -102,10 +102,42 @@ function unclassified(): string[] {
   return [...out].sort();
 }
 
+const ATOMIC_RANK: Readonly<Record<string, number>> = {
+  hooks: 0,
+  lib: 0,
+  i18n: 0,
+  styles: 0,
+  atoms: 1,
+  molecules: 2,
+  organisms: 3,
+  templates: 4,
+};
+
+const DATA_AND_ROUTING =
+  /^(@tanstack\/(react-)?(router|query|start)|react-router|swr|axios|ky|ofetch|@trpc\/)/;
+
+function uiTarget(file: string, spec: string): string | null {
+  if (spec.startsWith("@ui/")) return spec.slice("@ui/".length);
+  if (spec.startsWith(".")) return relative(UI, join(dirname(file), spec));
+  return null;
+}
+
+function atomicViolations(): string[] {
+  const out = new Set<string>();
+  for (const file of sources(UI)) {
+    const own = ATOMIC_RANK[relative(UI, file).split("/")[0] ?? ""];
+    if (own === undefined || /\.stories\.tsx$/.test(file)) continue;
+    for (const spec of imports(file)) {
+      const target = uiTarget(file, spec);
+      const rank = target === null ? undefined : ATOMIC_RANK[target.split("/")[0] ?? ""];
+      if (rank !== undefined && rank > own) out.add(`${relative(UI, file)} -> ${spec}`);
+    }
+  }
+  return [...out].sort();
+}
+
 const DEBT = new Set<string>([
   "components/cockpit/create-refusal.ts -> @/api/client",
-  "components/cockpit/patterns/data-table.tsx -> @/app/links",
-  "components/cockpit/patterns/detail-page.tsx -> @/app/side-panel-model",
   "components/cockpit/patterns/page-header.tsx -> @/app/links",
   "components/cockpit/patterns/standalone-page.tsx -> @/app/standalone-controls",
   "components/cockpit/patterns/template-card.tsx -> @/app/links",
@@ -116,11 +148,9 @@ const DEBT = new Set<string>([
 const INTERNAL_DEBT = new Set<string>([
   "app/actor-directory-model.ts -> @/features/admin/model",
   "app/actor-directory.ts -> @/features/audit/model",
-  "app/side-panel.tsx -> @/features/audit/model",
   "features/catalog/api/catalog-metadata-api.ts -> @/features/workflows/model",
   "features/catalog/model/catalog-metadata-model.ts -> @/features/workflows/model",
   "features/catalog/ui/catalog-categories.tsx -> @/features/workflows/model",
-  "features/catalog/ui/catalog-grouping.tsx -> @/features/workflows/model",
   "features/catalog/ui/catalog-metadata.tsx -> @/features/workflows/model",
   "features/catalog/ui/metadata-dialog.tsx -> @/features/workflows/model",
   "features/chat/hooks/questions.ts -> @/features/tasks/model",
@@ -141,7 +171,6 @@ const INTERNAL_DEBT = new Set<string>([
   "features/knowledge/hooks/use-source-list.ts -> @/features/workflows/model",
   "features/knowledge/inbox.tsx -> @/features/workflows/model",
   "features/knowledge/intake-dialogs.tsx -> @/features/workflows/model",
-  "features/knowledge/shell.tsx -> @/features/workflows/model",
   "features/knowledge/skills.tsx -> @/features/workflows/model",
   "features/knowledge/ui/source-facts.tsx -> @/features/workflows/model",
   "features/knowledge/ui/sources-list.tsx -> @/features/workflows/model",
@@ -152,7 +181,6 @@ const INTERNAL_DEBT = new Set<string>([
   "features/overview/model/overview-model.ts -> @/features/workflows/model",
   "features/pwa/ui/installation-import-dialog.tsx -> @/features/workflows/model",
   "features/runs/ui/runs-detail.tsx -> @/features/connectors/model",
-  "features/runs/ui/runs-detail.tsx -> @/features/workflows/model",
   "features/settings/ui/package-dialogs.tsx -> @/features/workflows/model",
   "features/setup/invitation.tsx -> @/features/admin/model",
   "features/tasks/model/tasks-history.ts -> @/features/audit/model",
@@ -160,7 +188,6 @@ const INTERNAL_DEBT = new Set<string>([
   "features/tasks/model/tasks-model.ts -> @/features/workflows/model",
   "features/tasks/ui/tasks-detail.tsx -> @/features/workflows/model",
   "features/tasks/ui/tasks-form.tsx -> @/features/workflows/model",
-  "features/tasks/ui/tasks-list.tsx -> @/features/workflows/model",
   "features/usage/breakdown.tsx -> @/features/tasks/model",
   "features/usage/dialogs.tsx -> @/features/settings/model",
   "features/vault/detail-parts.tsx -> @/features/audit/model",
@@ -169,14 +196,12 @@ const INTERNAL_DEBT = new Set<string>([
   "features/workflows/ui/automation-panel.tsx -> @/features/grants/model",
   "features/workflows/ui/workflow-diagnosis.tsx -> @/features/grants/model",
   "features/workflows/ui/workflow-grants.tsx -> @/features/grants/model",
-  "pages/catalog.tsx -> @/features/workflows/model",
   "pages/chat.tsx -> @/features/usage/model",
   "pages/invite.tsx -> @/features/setup/model",
-  "pages/overview.tsx -> @/features/usage/model",
 ]);
 
-const DEBT_CEILING = 8;
-const INTERNAL_DEBT_CEILING = 59;
+const DEBT_CEILING = 7;
+const INTERNAL_DEBT_CEILING = 54;
 
 const INLINE_QUERY = /\buse(?:Query|Mutation)\s*\(/g;
 const INLINE_QUERY_CEILING = 291;
@@ -186,6 +211,27 @@ describe("architecture: dependencies point downward", () => {
     const leaks = sources(UI).flatMap((file) =>
       imports(file)
         .filter((spec) => /^(@\/|@engine|@shared|@cli-core|@chat-ui|\.\.\/\.\.\/\.\.\/)/.test(spec))
+        .map((spec) => `${relative(UI, file)} -> ${spec}`),
+    );
+    expect(leaks).toEqual([]);
+  });
+
+  test("packages/ui imports point down the Atomic levels, relative paths included", () => {
+    expect(atomicViolations()).toEqual([]);
+  });
+
+  test("the Atomic check resolves aliases and relative paths to their level", () => {
+    expect(uiTarget(join(UI, "atoms/pill.tsx"), "../organisms/sheet")).toBe("organisms/sheet");
+    expect(uiTarget(join(UI, "atoms/pill.tsx"), "@ui/templates/onboarding-frame")).toBe(
+      "templates/onboarding-frame",
+    );
+    expect(uiTarget(join(UI, "atoms/pill.tsx"), "react")).toBeNull();
+  });
+
+  test("packages/ui uses no router, no server-state library and no HTTP client", () => {
+    const leaks = sources(UI).flatMap((file) =>
+      imports(file)
+        .filter((spec) => DATA_AND_ROUTING.test(spec))
         .map((spec) => `${relative(UI, file)} -> ${spec}`),
     );
     expect(leaks).toEqual([]);
@@ -294,5 +340,41 @@ describe("architecture: dependencies point downward", () => {
   test("every classified area still has files to check", () => {
     const areas = new Set(sources(COCKPIT).map(areaOf));
     expect(Object.keys(FORBIDDEN).filter((area) => !areas.has(area))).toEqual([]);
+  });
+});
+
+interface BiomeOverride {
+  includes?: string[];
+  linter?: { rules?: { correctness?: Record<string, string> } };
+}
+
+const HOOK_DEBT_CEILING = 35;
+
+function biomeOverrides(): BiomeOverride[] {
+  const config = JSON.parse(readFileSync(join(ROOT, "biome.json"), "utf8")) as {
+    overrides?: BiomeOverride[];
+  };
+  return config.overrides ?? [];
+}
+
+describe("architecture: hook rules", () => {
+  test("Biome checks the hook rules in every React source", () => {
+    const enabled = biomeOverrides().find(
+      (entry) =>
+        entry.linter?.rules?.correctness?.useExhaustiveDependencies === "error" &&
+        entry.linter?.rules?.correctness?.useHookAtTopLevel === "error",
+    );
+    expect(enabled?.includes).toEqual(
+      expect.arrayContaining(["apps/cockpit/src/**", "packages/ui/src/**"]),
+    );
+  });
+
+  test("the exhaustive-deps debt names existing files outside packages/ui and only shrinks", () => {
+    const debt = biomeOverrides()
+      .filter((entry) => entry.linter?.rules?.correctness?.useExhaustiveDependencies === "off")
+      .flatMap((entry) => entry.includes ?? []);
+    expect(debt.filter((file) => !existsSync(join(ROOT, file)))).toEqual([]);
+    expect(debt.filter((file) => file.startsWith("packages/ui/"))).toEqual([]);
+    expect(debt.length).toBeLessThanOrEqual(HOOK_DEBT_CEILING);
   });
 });

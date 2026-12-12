@@ -33,6 +33,7 @@ async function approvalOwnerPrincipal(
   approval_id: string,
   db: Db,
   decision: "approve" | "decline",
+  approver: { user_id: string | null; session_id: string | null },
 ): Promise<ResolvedPrincipal | null> {
   const [owner] = await withTenantScope(db, tenant_id, (tx) =>
     tx
@@ -63,8 +64,35 @@ async function approvalOwnerPrincipal(
     caller = linked[0]?.caller ?? null;
     authorization = linked[0]?.authorization ?? null;
   }
-  const principal = await rehydrateExecutionPrincipal(db, caller, authorization);
-  return principal?.id === owner.principal_id ? principal : null;
+  try {
+    const stored = await rehydrateExecutionPrincipal(db, caller, authorization);
+    if (stored) return stored.id === owner.principal_id ? stored : null;
+  } catch (error) {
+    logger.info({
+      module: "queue",
+      action: "approval_resume.requester_credential_lapsed",
+      msg: "the credential the approval was requested with no longer authenticates",
+      tenant_id,
+      approval_id,
+      ...errorFields(error),
+    });
+  }
+  const session_id = approver.session_id;
+  if (!session_id || approver.user_id !== owner.principal_id || !caller || !authorization)
+    return null;
+  const approverSession = await rehydrateExecutionPrincipal(db, caller, {
+    ...authorization,
+    source: { kind: "browser_session", session_id },
+  });
+  if (approverSession?.id !== owner.principal_id) return null;
+  logger.info({
+    module: "queue",
+    action: "approval_resume.owner_session_used",
+    msg: "the requester's original credential has lapsed; the continuation runs on the browser session in which the same person approved, narrowed to the original grant",
+    tenant_id,
+    approval_id,
+  });
+  return approverSession;
 }
 
 export async function enqueueApprovalElicitationResume(
@@ -74,6 +102,7 @@ export async function enqueueApprovalElicitationResume(
     elicitation_id: string;
     approval_id: string;
     approver_user_id: string | null;
+    approver_session_id?: string | null;
     decision: "approve" | "decline";
   },
   db: Db,
@@ -81,7 +110,10 @@ export async function enqueueApprovalElicitationResume(
 ): Promise<boolean> {
   let runAs: ResolvedPrincipal | null;
   try {
-    runAs = await approvalOwnerPrincipal(p.tenant_id, p.approval_id, db, p.decision);
+    runAs = await approvalOwnerPrincipal(p.tenant_id, p.approval_id, db, p.decision, {
+      user_id: p.approver_user_id,
+      session_id: p.approver_session_id ?? null,
+    });
   } catch (error) {
     logger.warn({
       module: "queue",
@@ -103,6 +135,33 @@ export async function enqueueApprovalElicitationResume(
     });
     return false;
   }
+  return enqueueElicitationResume(
+    {
+      tenant_id: p.tenant_id,
+      conversation_id: p.conversation_id,
+      elicitation_id: p.elicitation_id,
+      approver_user_id: p.approver_user_id,
+      decision: p.decision,
+      principal: runAs,
+    },
+    db,
+    boss,
+  );
+}
+
+export async function enqueueElicitationResume(
+  p: {
+    tenant_id: string;
+    conversation_id: string;
+    elicitation_id: string;
+    approver_user_id: string | null;
+    decision: "approve" | "decline";
+    principal: ResolvedPrincipal;
+  },
+  db: Db,
+  boss: PgBoss,
+): Promise<boolean> {
+  const runAs = p.principal;
   const actor: Actor | null =
     runAs.kind === "user"
       ? actorOf(runAs)
@@ -149,7 +208,7 @@ export async function enqueueApprovalElicitationResume(
           conversation_id: p.conversation_id,
           mcp_task_id: task_id,
           actor_id,
-          ...(runAs ? { principal: runAs } : {}),
+          principal: runAs,
           kind: "respond_elicitation",
           elicitation_id: p.elicitation_id,
           answer_channel: "portal",

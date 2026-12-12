@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { basename } from "node:path";
 import { emitList, printJson } from "@cli-core/format";
+import { formatBytes } from "@shared/file-kinds.ts";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import {
@@ -30,15 +31,7 @@ import {
 import { makeClient, withCommandErrors } from "./command-runtime.ts";
 
 function humanBytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let v = n / 1024;
-  let i = 0;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${v.toFixed(v >= 100 ? 0 : 1)} ${units[i]}`;
+  return formatBytes(n, "en");
 }
 
 export function parseResourceRef(s: string): {

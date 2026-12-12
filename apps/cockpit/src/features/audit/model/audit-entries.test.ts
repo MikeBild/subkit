@@ -156,6 +156,9 @@ describe("audit vocabulary", () => {
 describe("the decision trail is named", () => {
   const MUST_BE_NAMED = [
     "approval.requested",
+    "elicitation.requested",
+    "elicitation.answered",
+    "elicitation.cancelled",
     "approval.granted",
     "approval.rejected",
     "approval.dispatch_denied",

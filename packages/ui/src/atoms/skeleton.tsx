@@ -2,7 +2,7 @@ import { cn } from "@ui/lib/utils";
 import type * as React from "react";
 import type { ReactNode } from "react";
 
-const base = "animate-pulse rounded-md bg-muted motion-reduce:animate-none";
+const base = "animate-pulse rounded-md bg-muted-foreground/15 motion-reduce:animate-none";
 export const Skel = {
   Line: ({ className }: { className?: string }) => (
     <span aria-hidden className={cn(base, "block h-4 w-full", className)} />
@@ -58,7 +58,7 @@ export const Skel = {
 export function PageSkeleton({
   shape,
 }: {
-  shape: "list" | "detail" | "overview" | "chat" | "chart";
+  shape: "list" | "detail" | "overview" | "chat" | "chart" | "settings";
 }) {
   return (
     <div role="status" aria-busy="true">
@@ -112,18 +112,62 @@ export function PageSkeleton({
           <Skel.Block className="mt-8 h-56" />
         </>
       )}
-      {shape === "chat" && (
-        <div className="space-y-3 rounded-xl border p-4">
-          {[2, 3, 1].map((w, i) => (
-            <div key={i} className={cn("flex gap-3", i === 1 && "justify-end")}>
-              {i !== 1 && <Skel.Circle className="size-7 rounded-md" />}
-              <Skel.Line
-                className={cn("h-12 rounded-xl", w === 3 ? "w-1/2" : w === 2 ? "w-2/3" : "w-1/3")}
-              />
-            </div>
-          ))}
+      {shape === "chat" && <TranscriptSkeleton />}
+      {shape === "settings" && <SettingsRowsSkeleton />}
+    </div>
+  );
+}
+
+export function ListRowsSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <div aria-hidden data-slot="list-rows-skeleton" className="rounded-xl border">
+      {Array.from({ length: rows }, (_, i) => (
+        <Skel.Row key={i} />
+      ))}
+    </div>
+  );
+}
+
+export function SettingsRowsSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div aria-hidden data-slot="settings-rows-skeleton" className="rounded-xl border">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex min-h-14 items-center gap-4 border-b px-4 last:border-b-0">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <Skel.Line className="w-40" />
+            <Skel.Line className="h-3 w-64 max-w-full" />
+          </div>
+          <Skel.Line className="h-6 w-11 rounded-full" />
         </div>
-      )}
+      ))}
+    </div>
+  );
+}
+
+export function TranscriptSkeleton() {
+  return (
+    <div aria-hidden data-slot="transcript-skeleton" className="flex flex-col gap-4">
+      {[2, 3, 1].map((w, i) => (
+        <div key={i} className={cn("flex gap-3", i === 1 && "justify-end")}>
+          {i !== 1 && <Skel.Circle className="size-7 rounded-md" />}
+          <Skel.Line
+            className={cn("h-12 rounded-xl", w === 3 ? "w-1/2" : w === 2 ? "w-2/3" : "w-1/3")}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function DetailsPanelSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div aria-hidden data-slot="details-panel-skeleton" className="flex flex-col gap-3">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex flex-col gap-1.5">
+          <Skel.Line className="h-3 w-20" />
+          <Skel.Line className={i % 2 ? "w-1/2" : "w-3/4"} />
+        </div>
+      ))}
     </div>
   );
 }

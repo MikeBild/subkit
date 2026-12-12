@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { SETTING_AREA_IDS } from "@/features/settings/model/settings-areas";
 import { render } from "@/features/settings/model/settings-fixtures";
-import { SettingsAreaFrame } from "@/features/settings/ui/settings-frame";
+import { visibleSettingsNav } from "@/features/settings/model/settings-nav";
 import { ProfileQuestions } from "@/features/settings/ui/settings-profile";
+import { SettingsNavFrame } from "@/features/settings/ui/settings-shell";
 import { WorkspaceQuestions } from "@/features/settings/ui/settings-workspace";
 
 import { settingsPersonalDe } from "@/lib/i18n/settings-personal";
@@ -37,28 +39,38 @@ function profile(overrides: Partial<Parameters<typeof ProfileQuestions>[0]> = {}
 describe("the fixed area list for a hosted owner", () => {
   const frame = (drafted: string[] = [], attention: string[] = []) =>
     render(
-      <SettingsAreaFrame
-        area="profile"
-        areas={["profile", "setup", "notifications", "rules", "workspace", "help"]}
-        expert={false}
-        drafted={new Set(drafted as never[])}
-        attention={new Set(attention as never[])}
+      <SettingsNavFrame
+        active="profile"
+        groups={visibleSettingsNav({
+          permissions: ["notification:read", "connector:read", "knowledge:read"],
+          origin: "self_service",
+          isOwner: true,
+        })}
+        drafted={new Set(SETTING_AREA_IDS.filter((id) => drafted.includes(id)))}
+        attention={new Set(SETTING_AREA_IDS.filter((id) => attention.includes(id)))}
         onNavigate={() => {}}
       >
         <span data-x="body" />
-      </SettingsAreaFrame>,
+      </SettingsNavFrame>,
     );
 
   test("lists every area it may open in the click-dummy's order and opens general", () => {
     const html = frame();
     expect(html).toContain('aria-current="page"');
     expect(html).toMatch(/aria-current="page"[^>]*data-testid="settings-area-nav-profile"/);
-    expect(html).toContain(">Allgemein<");
+    expect(html).toContain(">Profil &amp; Darstellung<");
+    expect(html).toContain(">Verbindungen<");
+    expect(html.indexOf("settings-area-nav-ai")).toBeLessThan(
+      html.indexOf("settings-area-nav-connectors"),
+    );
     expect(html.indexOf("settings-area-nav-profile")).toBeLessThan(
       html.indexOf("settings-area-nav-help"),
     );
+    expect(html).toContain('href="/cockpit/connectors"');
+    expect(html).toContain('href="/cockpit/knowledge"');
+    expect(html).not.toContain("settings-area-nav-files");
     expect(html).toContain('href="/cockpit/settings?area=workspace"');
-    for (const area of ["ai", "access", "connections", "operations"])
+    for (const area of ["access", "channels", "operations", "privacy"])
       expect(html).not.toContain(`settings-area-nav-${area}"`);
   });
 
@@ -79,15 +91,15 @@ describe("the fixed area list for a hosted owner", () => {
 });
 
 describe("Dein Profil", () => {
-  test("asks six questions as row labels, appearance first as in the click-dummy", () => {
+  test("labels the six rows with short statements, appearance first as in the click-dummy", () => {
     const html = profile();
     const questions = [
-      "Hell oder dunkel?",
-      "In welcher Sprache möchtest du SubKit nutzen?",
-      "Wie heißt du?",
-      "Mit welcher Adresse bist du angemeldet?",
-      "Welche Rolle hast du hier?",
-      "Sollen die ersten Schritte auf der Übersicht stehen?",
+      "Darstellung",
+      "Sprache",
+      "Name",
+      "E-Mail-Adresse",
+      "Rolle",
+      "Erste Schritte auf der Übersicht",
     ];
     let at = -1;
     for (const question of questions) {
@@ -96,9 +108,7 @@ describe("Dein Profil", () => {
       at = next;
     }
     expect(count(html, /<h1[\s>]/g)).toBe(0);
-    expect(html).toContain(
-      "Die Adresse kommt von deiner Anmeldung und lässt sich hier nicht ändern.",
-    );
+    expect(html).not.toContain("Die Adresse kommt von deiner Anmeldung");
     expect(html).toContain(">Automatisch<");
     expect(html).toContain(">Deutsch<");
     expect(html).toContain(">English<");
@@ -138,7 +148,7 @@ describe("Dein Profil", () => {
   test("asks for device notifications under Notifications, not here", () => {
     const html = profile();
     expect(html).not.toContain("Auf diesem Gerät benachrichtigen");
-    expect(html).toContain("Sollen die ersten Schritte auf der Übersicht stehen?");
+    expect(html).toContain("Erste Schritte auf der Übersicht");
   });
 
   test("an emptied name says what to enter", () => {
@@ -163,17 +173,17 @@ describe("Arbeitsbereich", () => {
   );
 
   test("asks for the one name and the time zone", () => {
-    expect(html).toContain(">Wie heißt dein Arbeitsbereich?</h2>");
-    expect(html).toContain("Dieser Name steht im Umschalter und in Einladungen.");
-    expect(html).toContain(">In welcher Zeitzone arbeitet ihr?</h2>");
-    expect(html).toContain("Geplante Abläufe und Ruhezeiten richten sich danach.");
+    expect(html).toContain(">Name</h2>");
+    expect(html).toContain('data-testid="settings-question-workspace-name-help"');
+    expect(html).toContain(">Zeitzone</h2>");
+    expect(html).toContain(">Zeitpläne und Ruhezeiten richten sich danach.</p>");
     expect(html).toContain("Europe/Berlin");
     expect(filled(html)).toBe(0);
   });
 
   test("asks for the workspace language as one choice", () => {
-    expect(html).toContain(">Welche Sprache nutzt euer Arbeitsbereich?</h2>");
-    expect(html).toContain("Für Texte ohne eigene Sprache einer Person");
+    expect(html).toContain(">Sprache</h2>");
+    expect(html).toContain("Für Texte, die keiner Person gehören");
     expect(html).toContain('data-testid="settings-workspace-language"');
   });
 

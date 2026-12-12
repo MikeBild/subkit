@@ -173,7 +173,7 @@ async function oneShot(workflow,input) {
   await allow.waitFor({timeout:10000});
   const beforeApproval=wire.length;
   const [decision]=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&
-    /\/elicitations\/[^/]+\/respond$/.test(new URL(r.url()).pathname)),allow.click()]);
+    /\/cards\/[^/]+\/act$/.test(new URL(r.url()).pathname)),allow.click()]);
   assert.equal(decision.status(),200);
   for(let i=0;i<50;i++){
     const list=await api('/v1/executions?workflow_id='+workflow.id);
@@ -241,6 +241,8 @@ async function recipe(slug,input,configured=false) {
 async function openRun(entry) {
   const page=reporter.page;
   await page.goto(base+'/cockpit/runs/'+entry.run.id);
+  await page.getByTestId('run-detail-steps-toggle').waitFor({timeout:12000});
+  const stepsToggle = page.getByTestId('run-detail-steps-toggle'); if (await stepsToggle.getAttribute('aria-expanded') === 'false') await stepsToggle.click();
   await page.getByTestId('run-detail-step-0').click({timeout:12000});
   const technical=page.getByTestId('run-step-technical');
   await technical.getByText('Technical details',{exact:true}).first().click();

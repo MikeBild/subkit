@@ -116,6 +116,22 @@ function makeStepRunCtx(input: {
   };
 }
 
+test("bug #1025: a connectorless request can reach its configured local address", async () => {
+  const { execution_id, step_row_id } = await createExecutionRow();
+  const step: RequestStep = {
+    id: "local-request",
+    kind: "request",
+    method: "GET",
+    url: `${mock.baseUrl}/items`,
+    max_retries: 0,
+  };
+  serverHits = 0;
+  const ctx = makeStepRunCtx({ execution_id, step_row_id, step });
+  const result = await runRequestStep({ ctx, step, scope: {} });
+  expect(result.status).toBe("succeeded");
+  expect(serverHits).toBe(1);
+});
+
 describe("pagination checkpoint", () => {
   test("POST body pagination materializes vendor parameters and concatenates items", async () => {
     const seenBodies: Array<Record<string, unknown>> = [];

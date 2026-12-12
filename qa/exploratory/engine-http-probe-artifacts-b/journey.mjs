@@ -13,7 +13,12 @@ async function get(path,headers={}) {
   const id=randomBytes(16).toString('hex');
   const response=await fetch(url,{headers:{'x-trace-id':id,...headers},redirect:'manual',signal:AbortSignal.timeout(10000)});
   const bytes=Buffer.from(await response.arrayBuffer());
-  report.http.push({at:now(),method:'GET',path:url.pathname,status:response.status,traceId:response.headers.get('x-trace-id')??id});
+  const event={at:now(),method:'GET',path:url.pathname,status:response.status,traceId:response.headers.get('x-trace-id')??id};
+  if (url.pathname === '/health') {
+    report.livenessResponse={...event,logPolicy:'Engine logging middleware suppresses /health'};
+  } else {
+    report.http.push(event);
+  }
   return {status:response.status,headers:response.headers,bytes,body:bytes.toString('utf8')};
 }
 async function goal(id,contract,expected,check) {

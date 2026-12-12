@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
+import { projectTurn } from "../../../eval/live-authoring.ts";
+import { evaluateConnectorTargets } from "../../../eval/live-report.ts";
+import { observation } from "../../../eval/tests/live-report-fixtures.ts";
 import { setConfigKey } from "../../config/loader.ts";
-import { connectors, conversations } from "../../db/schema/index.ts";
+import { auditLog, connectors, conversations } from "../../db/schema/index.ts";
 import { EngineClient } from "../../engine-client/index.ts";
 import { type ConversationTestCtx, createConversationTestCtx } from "../tests/setup.ts";
 import type { ToolContext } from "./index.ts";
@@ -166,6 +170,14 @@ describe("request_connector_reauth — MCP surface routes to a secure setup URL 
     expect(data.status).toBe("awaiting_input");
     expect("setup_url" in data).toBe(false);
     const pauseInput = result.pause?.input as Record<string, unknown>;
+    expect(pauseInput.kind).toBe("authorization");
+    const audits = await ctx.testDb.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.resource_id, result.pause!.elicitation_id));
+    expect(audits.find((row) => row.action === "approval.requested")?.metadata).toMatchObject({
+      confirmation_kind: "authorization",
+    });
     expect(String(pauseInput.setup_url)).toMatch(
       new RegExp(
         `^https://engine\\.test/v1/connectors/${connector_id}/credentials/setup\\?grant=sksg_`,
@@ -222,6 +234,14 @@ describe("request_connector_reauth — MCP surface routes to a secure setup URL 
     expect(data.status).toBe("awaiting_input");
     expect("reauth_url" in data).toBe(false);
     const pauseInput = result.pause?.input as Record<string, unknown>;
+    expect(pauseInput.kind).toBe("authorization");
+    const audits = await ctx.testDb.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.resource_id, result.pause!.elicitation_id));
+    expect(audits.find((row) => row.action === "approval.requested")?.metadata).toMatchObject({
+      confirmation_kind: "authorization",
+    });
     expect(String(pauseInput.authorization_url)).toContain(
       `/v1/connectors/${connector_id}/oauth/start?grant=skog_`,
     );
@@ -262,6 +282,34 @@ describe("request_connector_reauth — the link opens the connector's own sign-i
     expect(url.searchParams.get("grant")).toStartWith("skog_");
   });
 
+  test("in the Cockpit the card carries the link and the model is told not to repeat it", async () => {
+    await setConfigKey("server.public_base_url", "https://engine.test");
+    const connector_id = await seedMcpServer("rr-web-card");
+
+    const result = await requestConnectorReauthTool.execute(makeToolContext(ctx.user_id, "web"), {
+      connector_id,
+    });
+
+    expect(result.ok).toBe(true);
+    const data = result.data as { reauth_url: string; instructions: string };
+    expect(data.reauth_url).toContain(`/v1/connectors/${connector_id}/mcp/authorize`);
+    expect(data.instructions).toContain("card");
+    expect(data.instructions).not.toContain("Present this URL");
+  });
+
+  test("outside the Cockpit the model still presents the bare link", async () => {
+    await setConfigKey("server.public_base_url", "https://engine.test");
+    const connector_id = await seedMcpServer("rr-cli-link");
+
+    const result = await requestConnectorReauthTool.execute(
+      makeToolContext(ctx.user_id, "sk_interactive"),
+      { connector_id },
+    );
+
+    const data = (result as { data: { instructions: string } }).data;
+    expect(data.instructions).toContain("Present this URL");
+  });
+
   test("over MCP the paused elicitation carries the same mcp/authorize link", async () => {
     await setConfigKey("server.public_base_url", "https://engine.test");
     const connector_id = await seedMcpServer("rr-mcp-server-mcp");
@@ -271,9 +319,76 @@ describe("request_connector_reauth — the link opens the connector's own sign-i
     });
 
     const pauseInput = result.pause?.input as Record<string, unknown>;
+    expect(pauseInput.kind).toBe("authorization");
+    const audits = await ctx.testDb.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.resource_id, result.pause!.elicitation_id));
+    expect(audits.find((row) => row.action === "approval.requested")?.metadata).toMatchObject({
+      confirmation_kind: "authorization",
+    });
     expect(String(pauseInput.authorization_url)).toContain(
       `/v1/connectors/${connector_id}/mcp/authorize?grant=skog_`,
     );
+
+    const spec = { goal: "Connect the OAuth MCP server at https://remote.example.test/mcp" };
+    for (const [authorization_url, expected] of [
+      [pauseInput.authorization_url, "PASS"],
+      [String(pauseInput.authorization_url).replace(/grant=[^&]+/, "grant=unissued"), "FAIL"],
+      [String(pauseInput.authorization_url).replace("engine.test", "unrelated.test"), "FAIL"],
+    ] as const) {
+      const projected = projectTurn({
+        status: "awaiting_input",
+        pending_elicitation_id: result.pause!.elicitation_id,
+        events: [
+          {
+            type: "tool_result",
+            call_id: "save",
+            tool: "save_connector_draft",
+            output: {
+              ok: true,
+              data: {
+                connector: { id: connector_id },
+                sign_in: { state: "needs_sign_in" },
+              },
+            },
+          },
+          {
+            type: "tool_result",
+            call_id: "reauth",
+            tool: "request_connector_reauth",
+            output: result.data,
+          },
+          {
+            type: "elicit_request",
+            tool_call_id: "reauth",
+            elicitation_id: result.pause!.elicitation_id,
+            tool_name: "ask_user_confirm",
+            input: pauseInput,
+          },
+        ],
+      });
+      projected.turn.delivered_ask = {
+        tool_name: "ask_user_confirm",
+        input: { ...pauseInput, authorization_url },
+      };
+      const obs = observation(
+        { ...spec, slug: "oauth", kind: "connector", connectors: [], content_checks: [] },
+        [projected.turn],
+        {
+          persisted_connectors: [
+            {
+              id: connector_id,
+              base_url: "https://remote.example.test/mcp",
+              sign_in_state: "needs_sign_in",
+            },
+          ],
+        },
+      );
+      expect(evaluateConnectorTargets(spec, obs).targets.sign_in_link_within_2_turns).toBe(
+        expected,
+      );
+    }
   });
 });
 

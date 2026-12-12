@@ -1,3 +1,4 @@
+import { HANDOFF_CARD_LINES } from "@shared/i18n/handoff-card-lines.ts";
 import { getWorkflowDraft } from "./authoring-state/index.ts";
 import { workflowDefinitionFingerprint } from "./preview-judge.ts";
 import { missingFreshCheckpoints } from "./tools/authoring-contract.ts";
@@ -24,29 +25,29 @@ export interface SaveVerificationEvidence {
 const SAVE_PREVIEW_RESULT: Record<ReplyLocale, Record<SavePreviewEvidence, string>> = {
   de: {
     passed:
-      "Ich habe den Entwurf angepasst und geprüft; der Testlauf ohne Wirkung war erfolgreich.",
+      "Ich habe den Entwurf angepasst und geprüft; der Probe-Run ohne Wirkung war erfolgreich.",
     failed:
-      "Ich habe den Entwurf angepasst; der letzte Testlauf ohne Wirkung ist fehlgeschlagen, das Speichern wäre eine bewusste Ausnahme.",
+      "Ich habe den Entwurf angepasst; der letzte Probe-Run ohne Wirkung ist fehlgeschlagen, das Speichern wäre eine bewusste Ausnahme.",
     passed_metadata:
-      "Ich habe den Entwurf angepasst und geprüft; der Testlauf ohne Wirkung war erfolgreich, Inhalte blieben dabei vertraulich.",
+      "Ich habe den Entwurf angepasst und geprüft; der Probe-Run ohne Wirkung war erfolgreich, Inhalte blieben dabei vertraulich.",
     passed_schema_only:
       "Ich habe den Entwurf angepasst und seine Struktur geprüft; Inhalte wurden nicht geprüft, die Live-Prüfung übernimmt die angemeldete Person im Cockpit.",
     skipped_by_user:
-      "Ich habe den Entwurf angepasst und geprüft; den Testlauf ohne Wirkung habe ich wie gewünscht ausgelassen, die Laufzeitprüfung steht noch aus.",
+      "Ich habe den Entwurf angepasst und geprüft; den Probe-Run ohne Wirkung habe ich wie gewünscht ausgelassen, die Laufzeitprüfung steht noch aus.",
     missing:
-      "Ich habe den Entwurf angepasst; ein Testlauf ohne Wirkung für diese Fassung liegt noch nicht vor.",
+      "Ich habe den Entwurf angepasst; ein Probe-Run ohne Wirkung für diese Fassung liegt noch nicht vor.",
   },
   en: {
-    passed: "I adjusted and checked the draft; the test run without effects succeeded.",
+    passed: "I adjusted and checked the draft; the trial run without effects succeeded.",
     failed:
-      "I adjusted the draft; the latest test run without effects failed, so saving would be a deliberate exception.",
+      "I adjusted the draft; the latest trial run without effects failed, so saving would be a deliberate exception.",
     passed_metadata:
-      "I adjusted and checked the draft; the test run without effects succeeded and its contents stayed confidential.",
+      "I adjusted and checked the draft; the trial run without effects succeeded and its contents stayed confidential.",
     passed_schema_only:
       "I adjusted the draft and checked its structure; its content was not checked, so the signed-in person verifies it live in the Cockpit.",
     skipped_by_user:
-      "I adjusted and checked the draft; as requested I skipped the test run without effects, so runtime verification is still outstanding.",
-    missing: "I adjusted the draft; there is no test run without effects for this version yet.",
+      "I adjusted and checked the draft; as requested I skipped the trial run without effects, so runtime verification is still outstanding.",
+    missing: "I adjusted the draft; there is no trial run without effects for this version yet.",
   },
 };
 
@@ -55,39 +56,12 @@ const SAVE_NEXT_STEP: Record<ReplyLocale, string> = {
   en: "Next step: confirm or decline saving in the card – nothing gets activated.",
 };
 
-const OTHER_HANDOFFS: Record<ReplyLocale, Record<Exclude<HandoffKind, "save_confirm">, string>> = {
-  de: {
-    confirm:
-      "Für diesen Schritt brauche ich deine Bestätigung; ausgeführt wurde noch nichts. Nächster Schritt: In der Karte bestätigen oder ablehnen.",
-    choice:
-      "Hier fehlt noch eine Entscheidung von dir. Nächster Schritt: Wähle in der Karte eine Option, dann mache ich weiter.",
-    input:
-      "Hier fehlen noch Angaben von dir. Nächster Schritt: Ergänze sie in der Karte, dann mache ich weiter.",
-    answer:
-      "Hier fehlt noch eine Antwort von dir. Nächster Schritt: Schreib sie ins Eingabefeld, dann mache ich weiter.",
-    review:
-      "Die Prüfung für den automatischen Betrieb ist vorbereitet; aktiviert wurde nichts. Nächster Schritt: Prüfe die Karte und entscheide dort.",
-  },
-  en: {
-    confirm:
-      "This step needs your confirmation; nothing has run yet. Next step: confirm or decline in the card.",
-    choice:
-      "A decision from you is still missing. Next step: pick an option in the card and I will continue.",
-    input:
-      "Some details from you are still missing. Next step: fill them in the card and I will continue.",
-    answer:
-      "An answer from you is still missing. Next step: type it in the message box and I will continue.",
-    review:
-      "The review for automatic operation is ready; nothing was activated. Next step: review the card and decide there.",
-  },
-};
-
 export function handoffSummary(p: {
   locale: ReplyLocale;
   handoff: HandoffKind;
   evidence?: SaveVerificationEvidence | null;
 }): string {
-  if (p.handoff !== "save_confirm") return OTHER_HANDOFFS[p.locale][p.handoff];
+  if (p.handoff !== "save_confirm") return HANDOFF_CARD_LINES[p.locale][p.handoff];
   const preview = p.evidence?.preview ?? "missing";
   return `${SAVE_PREVIEW_RESULT[p.locale][preview]} ${SAVE_NEXT_STEP[p.locale]}`;
 }

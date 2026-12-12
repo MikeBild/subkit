@@ -11,9 +11,11 @@
 # (QA_EXTERNAL_OBJECT_STORAGE_BUCKET, _ACCESS_KEY_ID, _SECRET_ACCESS_KEY, optional _REGION), emptied
 # before and after the run. Needs Bun for the reset.
 
+source "$(dirname "${BASH_SOURCE[0]}")/compose-object-store-secret.sh"
+
 qa_object_store_up() {
   local results="${1:?results directory is required}"
-  local endpoint bucket=subkit access=subkit secret=subkit-object-local-only region=us-east-1
+  local endpoint bucket=subkit access=subkit secret region=us-east-1
   if [[ -n "${QA_EXTERNAL_OBJECT_STORAGE_ENDPOINT:-}" ]]; then
     QA_OBJECT_STORAGE_MODE=external
     bun "$(dirname "${BASH_SOURCE[0]}")/reset-bucket.mjs" "$results/object-store-before.json"
@@ -23,12 +25,28 @@ qa_object_store_up() {
   else
     QA_OBJECT_STORAGE_MODE=compose
     printf '%s\n' 'services:' '  object-store:' '    ports:' '      - "127.0.0.1::9000"' > "$QA_RUNTIME/object-store-ports.yml"
+    if [[ ${QA_COMPOSE_OBJECT_STORE_NO_PROXY:-0} == 1 ]]; then
+      cat >> "$QA_RUNTIME/object-store-ports.yml" <<'YAML'
+    environment: &local
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      ALL_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+      all_proxy: ""
+      NO_PROXY: localhost,127.0.0.1,object-store
+      no_proxy: localhost,127.0.0.1,object-store
+  object-store-init:
+    environment: *local
+YAML
+    fi
     QA_LAUNCHER_COMPOSE+=(-f "$QA_RUNTIME/object-store-ports.yml")
     "${QA_LAUNCHER_COMPOSE[@]}" up -d --wait --wait-timeout 180 object-store
     "${QA_LAUNCHER_COMPOSE[@]}" run --rm --no-deps object-store-init
+    secret=$(qa_compose_object_store_secret "${QA_LAUNCHER_COMPOSE[@]}")
     endpoint="http://$("${QA_LAUNCHER_COMPOSE[@]}" port object-store 9000)"
   fi
-  QA_OBJECT_STORAGE_ENV=(OBJECT_STORAGE_ENDPOINT="$endpoint" OBJECT_STORAGE_REGION="$region" OBJECT_STORAGE_BUCKET="$bucket"
+  QA_OBJECT_STORAGE_ENV=(OBJECT_STORAGE_BACKEND=s3 OBJECT_STORAGE_ENDPOINT="$endpoint" OBJECT_STORAGE_REGION="$region" OBJECT_STORAGE_BUCKET="$bucket"
     OBJECT_STORAGE_ACCESS_KEY_ID="$access" OBJECT_STORAGE_SECRET_ACCESS_KEY="$secret" OBJECT_STORAGE_PATH_STYLE=true)
   export QA_OBJECT_STORAGE_MODE
 }

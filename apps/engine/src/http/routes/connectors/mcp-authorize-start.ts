@@ -2,6 +2,7 @@ import {
   recordConnectorMcpAuthorizationFailed,
   recordConnectorMcpAuthorizationStarted,
 } from "../../../audit/index.ts";
+import { cockpitInstallationIdFromPath } from "../../../auth/index.ts";
 import {
   connectorSignIn,
   discardMcpOAuthState,
@@ -17,7 +18,6 @@ import { logger } from "../../../logging/index.ts";
 import {
   buildMcpOAuthRedirectUri,
   getMcpConnector,
-  MCP_CREDENTIAL_ENVIRONMENT,
   makeMcpOAuthProvider,
   mcpLocalScope,
   redactUpstreamDetail,
@@ -80,6 +80,8 @@ export async function startMcpAuthorization(p: {
     started_by_actor_id: actor_id,
     started_by_actor_type: p.actor_type,
     origin: p.origin,
+    installation_id:
+      p.origin === "cockpit" ? cockpitInstallationIdFromPath(new URL(p.req.url).pathname) : null,
     expires_at: new Date(now() + STATE_TTL_MS),
   });
 
@@ -91,7 +93,7 @@ export async function startMcpAuthorization(p: {
       db,
       tenant_id,
       connector_id: id,
-      environment: MCP_CREDENTIAL_ENVIRONMENT,
+      environment: connector.environment,
       redirect_uri,
       state,
       auth,

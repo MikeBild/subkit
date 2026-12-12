@@ -39,6 +39,7 @@ const RESOURCE_TYPES_BY_PERMISSION = {
 const LIST_CHANGE_FAMILIES = [
   { permission: "knowledge:read", type: "knowledge_source.changed" },
   { permission: "file:read", type: "file.changed" },
+  { permission: "intake:read", type: "intake.item_changed" },
   { permission: "identity:read", type: "identity.changed" },
   { permission: "rbac:read", type: "rbac.changed" },
   { permission: "api_key:read", type: "api_key.changed" },
@@ -117,6 +118,7 @@ const COCKPIT_STREAM_ID_KEYS = [
   "hook_id",
   "authority_id",
   "knowledge_source_id",
+  "intake_item_id",
   "task_id",
   "task_run_id",
   "task_grant_id",

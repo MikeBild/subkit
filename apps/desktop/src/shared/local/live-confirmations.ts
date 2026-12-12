@@ -42,10 +42,43 @@ export function askedEvent(ask: PendingAsk, at: number): LiveEvent {
   };
 }
 
-export function respondPath(ask: Pick<PendingAsk, "conversation_id" | "confirmation_id">): string {
-  return `/v1/conversations/${encodeURIComponent(ask.conversation_id)}/tool-calls/${encodeURIComponent(ask.confirmation_id)}/respond`;
+export type ConfirmationSend = (
+  method: "GET" | "POST",
+  path: string,
+  body?: string,
+) => Promise<{ status: number; json: unknown }>;
+
+type AskTarget = Pick<PendingAsk, "conversation_id" | "confirmation_id">;
+
+const CardsSchema = z.object({
+  cards: z.array(
+    z.object({ id: z.string().min(1), tool_call_id: z.string().nullable(), state: z.string() }),
+  ),
+});
+
+function conversationPath(ask: AskTarget): string {
+  return `/v1/conversations/${encodeURIComponent(ask.conversation_id)}`;
 }
 
-export function respondBody(decision: LiveDecision): string {
-  return JSON.stringify({ output: { confirmed: decision === "confirm" } });
+export function cardOfAsk(json: unknown, ask: AskTarget): string | null {
+  const parsed = CardsSchema.safeParse(json);
+  if (!parsed.success) return null;
+  const own = parsed.data.cards.filter((card) => card.tool_call_id === ask.confirmation_id);
+  return (own.find((card) => card.state === "open") ?? own.at(-1))?.id ?? null;
+}
+
+export async function answerAsk(
+  send: ConfirmationSend,
+  ask: AskTarget,
+  decision: LiveDecision,
+): Promise<{ status: number }> {
+  const listed = await send("GET", `${conversationPath(ask)}/cards`);
+  const cardId = listed.status < 300 ? cardOfAsk(listed.json, ask) : null;
+  if (!cardId) return { status: listed.status < 300 ? 404 : listed.status };
+  const acted = await send(
+    "POST",
+    `${conversationPath(ask)}/cards/${encodeURIComponent(cardId)}/act`,
+    JSON.stringify({ action: "answer", output: { confirmed: decision === "confirm" } }),
+  );
+  return { status: acted.status };
 }

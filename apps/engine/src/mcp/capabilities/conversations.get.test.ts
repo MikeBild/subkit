@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { conversationElicitations, conversations, mcpTasks } from "../../db/schema/index.ts";
+import { FROZEN_NOW } from "../../test-helpers/determinism/clock.ts";
 import { handleConversationTool } from "./conversations.ts";
 import {
   foreignPrincipal,
@@ -315,6 +316,64 @@ describe("conversation_get — native MCP elicitation delivery", () => {
       .from(mcpTasks)
       .where(eq(mcpTasks.conversation_id, conversation_id));
     expect(tasks.some((task) => task.kind === "respond_elicitation" && task.job_id)).toBe(true);
+  });
+
+  test("a client-cancelled task leaves the pending question answerable and opens no native dialog", async () => {
+    const { conversation_id, elicitation_id } = await seedNativeChoice();
+    await testDb.db
+      .update(mcpTasks)
+      .set({ cancelled_at: new Date(FROZEN_NOW) })
+      .where(eq(mcpTasks.conversation_id, conversation_id));
+    let calls = 0;
+    const got = await handleConversationTool({
+      db: testDb.db,
+      principal,
+      name: "conversation_get",
+      args: { conversation_id },
+      nativeElicitation: {
+        elicitForm: async () => {
+          calls += 1;
+          return { action: "cancel" };
+        },
+      },
+    });
+    expect(got.isError).toBe(false);
+    const body = JSON.parse(got.content[0]?.text ?? "{}") as {
+      status: string;
+      pending_elicitation_id?: string;
+    };
+    expect(body.status).toBe("input_required");
+    expect(body.pending_elicitation_id).toBe(elicitation_id);
+    expect(calls).toBe(0);
+    const [row] = await testDb.db
+      .select()
+      .from(conversationElicitations)
+      .where(eq(conversationElicitations.id, elicitation_id));
+    expect(row?.status).toBe("pending");
+  });
+
+  test("a client-cancelled task without a pending question still reports cancelled", async () => {
+    const { conversation_id, elicitation_id } = await seedNativeChoice();
+    await testDb.db
+      .update(conversationElicitations)
+      .set({ status: "resolved" })
+      .where(eq(conversationElicitations.id, elicitation_id));
+    await testDb.db
+      .update(conversations)
+      .set({ status: "active" })
+      .where(eq(conversations.id, conversation_id));
+    await testDb.db
+      .update(mcpTasks)
+      .set({ cancelled_at: new Date(FROZEN_NOW) })
+      .where(eq(mcpTasks.conversation_id, conversation_id));
+    const got = await handleConversationTool({
+      db: testDb.db,
+      principal,
+      name: "conversation_get",
+      args: { conversation_id },
+    });
+    const body = JSON.parse(got.content[0]?.text ?? "{}") as { status: string };
+    expect(body.status).toBe("cancelled");
   });
 
   test("a concurrent poll sees the durable lease and does not open a second dialog", async () => {

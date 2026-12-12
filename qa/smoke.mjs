@@ -42,8 +42,7 @@ switch (process.argv[2]) {
         token: process.env.SUBKIT_BOOTSTRAP_KEY,
         admin_email: 'admin@subkit-qa.example',
         tenant_name: 'SubKit QA',
-        llm_provider: 'mock',
-        llm_api_key: 'mock',
+        ...(process.argv.includes('--without-model') ? {} : { llm_provider: 'mock', llm_api_key: 'mock' }),
       }),
     });
     assert.equal(typeof result.api_key, 'string');

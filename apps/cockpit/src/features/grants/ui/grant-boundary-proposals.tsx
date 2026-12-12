@@ -86,7 +86,7 @@ export function GrantBoundaryProposals({
               label={t("authorityProposals.trial.start")}
               testId="authority-proposals-trial-help"
             >
-              {t("authorityProposals.trial.what")}
+              {t("authority.trial.what")}
             </ContextHelp>
           </p>
         )}

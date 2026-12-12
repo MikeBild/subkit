@@ -1,3 +1,4 @@
+import { observeBrowserStartup } from '../../lib/browser-readiness.mjs';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -58,8 +59,6 @@ try {
   const [name,...value]=cookie.split('=');
   await c.addCookies([{name,value:value.join('='),url:base}]);
   const page=await c.newPage();
-  await page.goto(base+prefix+'/');
-  await ready(page);
   page.setDefaultTimeout(10000);
   const article = tab => tab.getByTestId('docs-article');
   const root=base+prefix;
@@ -108,10 +107,14 @@ try {
   await goal('cockpit-guide-external-destination-announced-in-accessible-name',
     ui+':440-451; apps/cockpit/src/lib/i18n/shell.ts:129,365; apps/engine/src/http/reference/desktop-sign-in.en.md:20',
     'A guide’s externally opening link announces the new tab in the accessible name in both supported locales.',async row=>{
-    async function describe(tab,words){
+    row.profiles = [];
+    async function describe(tab,words,locale){
+      const profile = { locale };
+      row.profiles.push(profile);
+      const startup = observeBrowserStartup(tab, new URL(base).origin);
       await open(tab,root+'/');
-      await ready(tab);
-      const term=words.source.includes('Lade')?'Desktop-Anmeldung betreiben':'Operate the desktop sign-in';
+      await startup(ready,profile);
+      const term=locale==='de'?'Desktop-Anmeldung betreiben':'Operate the desktop sign-in';
       await listed(tab,term,'desktop-sign-in');
       await bySlug(tab,'desktop-sign-in').click();
       await article(tab).waitFor({timeout:10000});
@@ -120,8 +123,8 @@ try {
       await link.scrollIntoViewIfNeeded();
       return {accessible:(await link.ariaSnapshot()).split('\n')[0],recognized:await tab.getByRole('link',{name:words}).count(),target:await link.getAttribute('target'),href:new URL(await link.getAttribute('href'),tab.url()).pathname};
     }
-    const en=await describe(page,/Download it for Mac.*opens in a new tab/i);
-    const de=await german(tab=>describe(tab,/Lade sie für den Mac herunter.*öffnet in einem neuen Tab/i));
+    const en=await describe(page,/Download it for Mac.*opens in a new tab/i,'en');
+    const de=await german(tab=>describe(tab,/Lade sie für den Mac herunter.*öffnet in einem neuen Tab/i,'de'));
     row.actual={en,de};
     await shot(page,'external-link-announcement');
     assert.match(en.accessible,/opens in a new tab/);assert.match(de.accessible,/öffnet in einem neuen Tab/);

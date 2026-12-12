@@ -7,8 +7,8 @@ audience: public
 ---
 ## Your first workflow
 
-By the end of this chapter you have an approved workflow and a first run whose steps you can read.
-You describe a task in the chat, save the workflow, approve it, start it and read the result.
+By the end of this chapter you have a confirmed workflow and a first run whose steps you can read.
+You describe a task in the chat, let SubKit try it out, confirm it once and read the result.
 It works the same in SubKit Cloud and on a self-hosted engine.
 
 To try the included sample records first, follow the personal setup through your first Test run. [Set SubKit up for yourself](setup.md#set-subkit-up-for-yourself)
@@ -40,53 +40,47 @@ Self-hosted without an identity provider? Select **Sign in with API key** instea
 
 Good to know: a small task is easier to check. You can extend the workflow later in the same chat.
 
-### Save the workflow
+### Try it out
 
-When the workflow is ready, SubKit saves it as an inactive version. Your approval settings determine whether you confirm the save. Saving starts nothing. The workflow now appears under **Workflows**.
-
-With the rule **Always ask first** on, SubKit first shows a card **Save workflow draft**:
-
-1. Open **What will change** and read which steps and targets are included.
-2. Select **Save inactive version**.
-
-[When SubKit asks](setup.md#when-subkit-asks) explains which steps ask and which run without a question.
+When the workflow is ready, SubKit tries it out in a trial run. A trial run reads from your systems for real and holds back every request that would change something, so nothing is written. Up to here SubKit asks nothing, and nothing outside SubKit has changed.
 
 Without the chat, you create a workflow under **Workflows** with **Create workflow**. The wizard guides you through **How**, **What**, **When** and **Check**.
 
-### Approve what it may access
+### Confirm it once
 
-A new version does not touch anything outside SubKit until a person approves it.
-Without an approval, a run starts only as a trial run without effects.
+A new workflow does not touch anything outside SubKit until a person confirms it. After the trial run passes, the chat shows one card for that:
 
-1. Open **Workflows** and click your workflow. Its page opens on the **Overview** tab.
-   The status line shows **Waiting for approval** or **Not approved**.
-2. In the status line, select **Approve**.
-3. Check **Environment**, **Validity** and **Operations and external targets**.
-4. Confirm with **Approve**.
-   **Apply only** applies the version without approving runs.
-
-![Approval dialog for "Invoice export v1" with the environment "Test", the validity "Until revoked", one read on the Sales reporting API, no writes, and the "Apply only" and "Approve" buttons](images/first-workflow-approval.en.webp)
-
-Approving starts no run. It covers one environment and a duration.
-A new version needs no new approval as long as it touches no more systems, addresses or write permissions than the approved one. If it reaches further, SubKit asks again and names the difference.
-You can revoke it at any time under **Overview › Approvals**.
-If an approval still has an end date, **Remove expiry** on the same tab makes it apply until revoked and lifts a run limit as well. If only a run limit is left, the action reads **Remove run limit**.
-If the chat offers an approval, it opens the same dialog.
-
-| Field | What it controls |
+| Line | What it says |
 | --- | --- |
-| **Environment** | Where the runs are allowed, for example **Production**. |
-| **Operations and external targets** | Which services and addresses the workflow reaches. Each service shows its provider's logo. |
-| **Validity** | How long the approval applies: **7 days**, **30 days** or **Until revoked**. **Until revoked** is preset. You get the same choice when you review a saved change in the chat. |
+| **Runs in** | Where the workflow runs: **Production** or **Test**. |
+| **What it does** | Each connector with what the workflow reads or writes there. |
+| **Then runs on its own** | The schedule, if the workflow has one. |
+| “The first run uses the inputs from the trial run.” | The first real run repeats the trial run, this time with its writes. |
 
-**Starting from the chat.** Even with **Always ask first** on, SubKit does not ask before a start when a valid approval covers exactly this run: the same version, the same environment and unchanged effects. The audit trail names the approval that covered the start. SubKit still asks in two cases: when a run passes on data from an earlier run, and when you told the conversation to confirm every start.
+Choose one of three buttons:
 
-**When SubKit asks again without a new version.** An approval is tied to the connectors as they were reviewed. If a connector is signed in again or its configuration changes, the workflow needs a new review today, even though its steps are the same.
+- **Save and run now** saves the workflow, turns it on and starts the first run. The chat carries on with the result.
+- **Only save** saves it as a draft. Nothing runs yet.
+- **Not now** turns nothing on. Ask in the chat to run it later, and the card opens again.
 
-**When Approve is missing.** A step needs a limit before an approval can cover it. A limit says where the step may send or store something, which values may change, and how much it may send. When a limit is missing, the status reads **Change needed before approval** and offers **Set limits**.
+If the trial run left no inputs, the first button reads **Turn on in production** or **Turn on in test**: it saves and turns the workflow on without a run.
+
+In Slack, Google Chat and Telegram, use the button to open the card in the Cockpit. Sign in as the conversation owner to confirm.
+
+You can also answer in the Cockpit chat. When this is the only open card, “yes” or “go” does the same as **Save and run now**, and “only save” does the same as **Only save**. If several cards are open, SubKit asks once which one you mean. An approval rule of your workspace that covers every effect of the workflow confirms it for you. The card then reads “Confirmed by rule ‘…’.” [When SubKit asks](setup.md#when-subkit-asks) explains these rules.
+
+This one confirmation covers saving, turning on, the schedule and the first run, also for a workflow that only reads. A confirmed version keeps running without asking, scheduled runs included, until you revoke it under **Overview › Approvals**. A new version needs no new confirmation as long as it touches no more systems, addresses or write permissions than the confirmed one. If it reaches further, SubKit asks again and names the difference. With two-person approval the card reads “Saved. A second person still has to approve before it runs.”
+
+**Starting from the chat.** If you turn on **Ask before writing**, it adds only one kind of question: SubKit asks before a write that isn’t confirmed yet. A start from the chat therefore runs without a question when the confirmation covers exactly this run: the same version, the same environment and unchanged effects. The audit trail names the confirmation that covered the start. SubKit still asks in two cases: when a run passes on data from an earlier run, and when you told the conversation to confirm every start. [When SubKit asks](setup.md#when-subkit-asks) explains the setting.
+
+**When SubKit asks again without a new version.** A confirmation is tied to the connectors as they were checked. If a connector is signed in again or its configuration changes, the workflow needs a new confirmation, even though its steps are the same.
+
+**A connector that exists only in Test.** If it needs no sign-in, such as a public weather API, the card says “Moves 1 public Connector to production: …”, and your confirmation moves it there together with the workflow. The workflow keeps its version, nothing has to be created twice, and the audit trail records the move. The connector is then no longer in Test, also for other workflows that use it. A new workflow on it still gets its trial run: the trial run reads through the moved connector and holds every write. A Test run that would send a write is refused. A connector with a sign-in or a key stays in Test. The card then says that it exists only in test, and you ask SubKit in the chat to move it to production. Moving it needs the permission `connector:promote`.
+
+**When a step needs a limit.** A step needs a limit before a confirmation can cover it. A limit says where the step may send or store something, which values may change, and how much it may send. When a limit is missing, the status reads **Change needed before approval** and offers **Set limits**.
 
 1. Select **Set limits**. SubKit reads what the step did in earlier runs and lists the limits it suggests.
-2. Check the list and select **Apply limits**. SubKit saves a new version and shows it for approval. Values that a limit lists are saved in the workflow, so check them before you approve.
+2. Check the list and select **Apply limits**. SubKit saves a new version and shows it for confirmation. Values that a limit lists are saved in the workflow, so check them before you confirm.
 3. If the step has never run, select **Start trial run**. A trial run reads from your systems for real and holds back every request that would change something, so nothing is written.
 
 Four kinds of steps can get a limit that they could not get before:
@@ -104,7 +98,7 @@ Some things stay outside every limit, because the limit would no longer say anyt
 - a mail whose recipients come from data,
 - data passed on from an earlier run.
 
-For those steps, select **Fix it in the chat**: SubKit changes exactly those steps, checks them without live effects and saves a draft. Approve the new version afterwards.
+For those steps, select **Fix it in the chat**: SubKit changes exactly those steps, checks them without live effects and saves a draft. Confirm the new version afterwards.
 
 **Removing what the workflow created.** A workflow that creates something and later removes it again cannot list those ids in advance. SubKit keeps a record of what each workflow created instead:
 
@@ -114,15 +108,17 @@ For those steps, select **Fix it in the chat**: SubKit changes exactly those ste
 - An id is removed at most once. When the removal is repeated, by a retry or a later run, SubKit sends nothing and the step succeeds with exactly the output of the first removal. Only the audit trail and the logs mark it as replayed and name the run and step that removed the id; a sensitive workflow stores that output sealed. A removal confirmed before SubKit stored such outputs replays without output and still sends nothing. If the outcome of a removal stays unknown, for example after a timeout or a server error, SubKit refuses every further removal of that id with `delete_target_outcome_unknown`. Check the target system in that case.
 - A trial run holds back both steps and records nothing.
 
-### Start the workflow
+### Run it again
 
-1. On the workflow page, select **Start**.
-2. Fill in the form if the workflow asks for inputs. You only type JSON under **Enter as JSON**.
-3. Select **Start** to confirm. The dialog says **Starts a run of the approved version.**
-   Without an approval, the button reads **Start a trial run**.
+1. On the workflow page, select **Run now**.
+2. Fill in the form if the workflow asks for inputs. To type all inputs at once, use **All inputs as text**.
+3. Select **Start** to confirm. For a confirmed version the dialog says **Runs in production with the confirmed version v… Its writes go out without asking again.**
+   Without a confirmation, the button reads **Start a trial run**. **Confirm for production** next to it opens the approval dialog: check **Environment** and **Operations and external targets**, then select **Approve**.
 
 You see **Run started**. If the button is unavailable, the hint says why, for example
-**Switch the workflow on before starting it.**
+**Switch the workflow on before starting it.** On the page of a finished run, **Run again** starts the same version once more.
+
+**Held runs.** A run whose writes were held back shows **Held · nothing written** in the history. It never counts as succeeded and stays out of the success rate. Once your confirmation covers its version, the run page offers **Send now**: one click sends the held writes once.
 
 ### Check the result
 
@@ -133,7 +129,7 @@ You see **Run started**. If the button is unavailable, the hint says why, for ex
 
    ![Successful run of "CRM contact sync" with one "Query a service" step, the requester "API" and the collapsed "Why it was allowed" and "Technical details" sections](images/first-workflow-run-result.en.webp)
 
-3. Optional: Select **In the audit trail** to see who started and approved the run.
+3. Optional: Select **In the audit trail** to see who started and confirmed the run.
 
 ### Try out a single step
 
@@ -161,9 +157,10 @@ Good to know:
 
 | What you see | What to do |
 | --- | --- |
-| The run result is headed **Trial run result — not written** | The version has no approval yet. Follow "Approve what it may access". |
-| "Not started (…): no valid approval covers this run." | The approval is missing, expired or used up. Approve again or extend it. |
-| "… must be reconnected" | Open the connector under **Connectors** and select **Sign in again**. |
+| The run result is headed **Trial run result — not written** | The version is not confirmed yet. Follow “Confirm it once”. |
+| “Not started (…): no valid approval covers this run.” | The confirmation is missing or was revoked. Ask in the chat to run the workflow, or select **Confirm for production** on the workflow page. |
+| **Held · nothing written** | The writes were held back. Open the run and select **Send now** once your confirmation covers the version. |
+| "… must be reconnected" | Open the connector under **Settings** › **Connectors** and select **Sign in again**. |
 | **You may not start this workflow.** | Ask your administrator for a role that may run workflows. |
 | A step failed | Open the run, read the error and describe it in the same chat. SubKit suggests a fix that you review again. |
 

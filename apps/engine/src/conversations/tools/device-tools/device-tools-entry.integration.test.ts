@@ -75,7 +75,10 @@ async function commandRow(command_id: string) {
 }
 
 async function answer(command_id: string, result: DeviceResult) {
-  await waitFor(async () => (await commandRow(command_id))?.state === "pending", { sleepMs: 20 });
+  await waitFor(async () => (await commandRow(command_id))?.state === "pending", {
+    label: "device command pending",
+    sleepMs: 20,
+  });
   await call(runner, "POST", `/v1/device-runner/commands/${command_id}/claim`, {});
   await call(runner, "POST", `/v1/device-runner/commands/${command_id}/result`, result);
 }
@@ -292,13 +295,16 @@ describe("task runs", () => {
     const tools = await palette(run_.conversation_id, run_.principal, run_.marker);
     expect(Object.keys(tools)).toContain("files_list");
     const listing = run(tools, "files_list", { path: "/Users/anna/Downloads" });
-    const row = await waitFor(async () => {
-      const rows = await harness.server.db
-        .select()
-        .from(conversationToolCalls)
-        .where(eq(conversationToolCalls.conversation_id, run_.conversation_id));
-      return rows.find((entry) => entry.tool === "files_list");
-    });
+    const row = await waitFor(
+      async () => {
+        const rows = await harness.server.db
+          .select()
+          .from(conversationToolCalls)
+          .where(eq(conversationToolCalls.conversation_id, run_.conversation_id));
+        return rows.find((entry) => entry.tool === "files_list");
+      },
+      { label: "task run tool call", sleepMs: 20 },
+    );
     const command_id = conversationCommandId({
       owner_kind: "task_run",
       owner_id: run_.run_id,
@@ -307,7 +313,10 @@ describe("task runs", () => {
     await answer(command_id, { status: "done", output: { entries: [] }, evidence: {} });
     await listing;
     expect((await commandRow(command_id))?.task_run_id).toBe(run_.run_id);
-    expect((await latestCall(run_.conversation_id, "files_list")).outcome).toBe("ok");
+    expect(await latestCall(run_.conversation_id, "files_list")).toMatchObject({
+      id: row.id,
+      outcome: "ok",
+    });
   });
 
   test("a run someone else started is refused before the device", async () => {

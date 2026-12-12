@@ -1,5 +1,13 @@
 import { describe, expect, it } from "bun:test";
+import { changeAlwaysAsks } from "../../../conversations/subkit-changes.ts";
+import { decideToolMode } from "../../../conversations/tool-policies.ts";
 import { basePromptFor } from "../context-assembler.ts";
+
+function bullet(prompt: string, header: string): string {
+  const line = prompt.split("\n").find((l) => l.startsWith(`- ${header}.`));
+  if (!line) throw new Error(`bullet ${header} missing`);
+  return line;
+}
 
 describe("converse base prompt — TURN-ONE DISCIPLINE behaviour skill", () => {
   it("declares the TURN-ONE DISCIPLINE section and marks it as a hard constraint", async () => {
@@ -15,15 +23,74 @@ describe("converse base prompt — TURN-ONE DISCIPLINE behaviour skill", () => {
     expect(p).toContain('"how do I X?"');
   });
 
-  it("requires explicit user confirmation before a subsequent tenant_write", async () => {
-    const p = (await basePromptFor("converse", "sk_interactive")).content;
-    expect(p).toContain("EXPLICIT CONFIRMATION GATES WRITES");
-    expect(p).toMatch(/in their own words/);
+  it("lets the engine gate writes instead of pausing for a go-ahead", async () => {
+    const gate = bullet(
+      (await basePromptFor("converse", "sk_interactive")).content,
+      "THE ENGINE GATES WRITES — NEVER PAUSE FOR A GO-AHEAD",
+    );
+    expect(gate).toContain("Call the requested tool");
+    expect(gate).toContain("Act on stated choices instead of confirming them");
+    expect(gate).toContain("with several open cards, ask once which one it answers");
+    for (const word of ['"ja"', '"mach"', '"los"', '"passt"']) expect(gate).toContain(word);
+    expect(gate).toContain("covers its whole preparatory chain");
   });
 
-  it("caps state-changing tool calls at one per turn", async () => {
+  it("keeps MCP draft preparation in one chain and activate and run on one card", async () => {
+    const once = bullet(
+      (await basePromptFor("converse", "mcp")).content,
+      "CREATION APPROVAL GATES",
+    );
+    expect(once).toContain("a human confirmation at its final run");
+    expect(once).toContain("Activate and run on one card count as one gate");
+    expect(once).toContain("the engine opens that card itself after the green trial");
+    expect(once).toContain("read-only and writing workflows alike");
+    for (const step of [
+      "start",
+      "inspect",
+      "validate",
+      "probe",
+      "save as draft or `needs_sign_in`",
+      "`request_connector_reauth` for the sign-in link",
+    ]) {
+      expect(once).toContain(step);
+    }
+    expect(once).toContain(
+      "continue in the same turn: read the current state, run the active version",
+    );
+  });
+
+  it("bug #1060: MCP promotion requires approval outside the preparatory chain", async () => {
+    const prompt = (await basePromptFor("converse", "mcp")).content;
+    const preparation = prompt.match(/The chain before it runs without asking: ([^.]+)\./)?.[1];
+    expect(preparation).toBeDefined();
+    expect(preparation).toContain("save as draft or `needs_sign_in`");
+    expect(preparation).not.toMatch(/production|promot/i);
+    expect(prompt).toContain(
+      "Moving a connector to production (`promote_connector`) requires a separate human approval",
+    );
+    expect(prompt).toContain("not covered by the final-run confirmation");
+    expect(prompt).not.toContain("exactly one human confirmation");
+    expect(changeAlwaysAsks("promote_connector", "mcp")).toBe(true);
+    const decision = decideToolMode({
+      tool: "promote_connector",
+      category: "tenant_write",
+      input: { connector_id: "connector-policy-test" },
+      overrides: {},
+    });
+    expect(decision.mode).toBe("confirm_before_execution");
+    expect(decision.rule).toBe("write_gate");
+  });
+
+  it("no longer limits a creation to one approval-gated action per turn", async () => {
     const p = (await basePromptFor("converse", "sk_interactive")).content;
-    expect(p).toContain("ONE STATE-CHANGING TOOL PER TURN");
+    expect(p).not.toContain("ONE APPROVAL-GATED ACTION PER TURN");
+    expect(p).not.toContain("EXPLICIT CONFIRMATION GATES WRITES");
+  });
+
+  it("drops the blanket one-write-per-turn rule", async () => {
+    const p = (await basePromptFor("converse", "sk_interactive")).content;
+    expect(p).not.toContain("ONE STATE-CHANGING TOOL PER TURN");
+    expect(p).not.toContain("Never chain two `tenant_write` calls");
   });
 
   it("declares that this block overrides any skill body that says otherwise", async () => {

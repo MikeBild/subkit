@@ -86,7 +86,10 @@ export let serverId: string;
 const origDatabaseUrl = testEnv.DATABASE_URL;
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: () => fakeClient,
+  });
   ctx = await createTestDb("mcp-pool-protocol");
   await closeDb();
   testEnv.DATABASE_URL = ctx.url;

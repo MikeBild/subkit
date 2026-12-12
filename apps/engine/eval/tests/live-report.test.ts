@@ -65,6 +65,14 @@ describe("extraction helpers", () => {
     expect(
       extractLlmPasses([call("author_workflow", {}, { ok: true, data: { attempts: 1 } })]),
     ).toBe(1);
+    const failed = call(
+      "author_workflow",
+      {},
+      { error_code: "authoring_generation_failed", attempts: 2 },
+    );
+    const retry = call("author_workflow", {}, { ok: true, data: { attempts: 2 } });
+    expect(extractLlmPasses([failed, call("load_skill"), retry])).toBe(4);
+    expect(extractLlmPasses([retry, call("author_workflow", {}, {})])).toBeNull();
     expect(extractLlmPasses([call("dry_run_workflow", {}, { attempts: 9 })])).toBeNull();
   });
 
@@ -86,6 +94,29 @@ describe("extraction helpers", () => {
     ]);
     expect(pass).toBe(false);
     expect(failed).toEqual(["has specs"]);
+  });
+
+  test("the repository proof requires every rendered top-five pair in order and excludes sixth", () => {
+    const scenario = LIVE_SCENARIOS.find((item) => item.slug === "gh-org-top-repos-table");
+    expect(scenario).toBeDefined();
+    if (!scenario) return;
+    const valid = `| rank | repository | stars |
+| --- | --- | --- |
+| 1 | atlas | 982 |
+| 2 | beacon | 741 |
+| 3 | compass | 526 |
+| 4 | delta | 318 |
+| 5 | ember | 207 |`;
+    expect(runContentChecks(valid, scenario.content_checks)).toEqual({ pass: true, failed: [] });
+    expect(
+      runContentChecks(`${valid}\n| 6 | fable | 104 |`, scenario.content_checks).failed,
+    ).toContain("sixth repository excluded");
+    expect(
+      runContentChecks(
+        valid.replace("| 3 | compass | 526 |", "| 3 | compass | 318 |"),
+        scenario.content_checks,
+      ).failed,
+    ).toContain("top five exact ranking");
   });
 
   test("previewWasAutoRepaired reads the preview.auto_repaired warning or the auto_repair block", () => {
@@ -317,13 +348,20 @@ describe("live scenario specs", () => {
     expect(LIVE_SCENARIOS.filter(specNeedsRecipient).map((s) => s.slug)).toEqual([
       "droplet-specs-email",
     ]);
+    expect(spec?.connectors).toEqual(["digitalocean", "gmail"]);
+  });
+
+  test("the OAuth connector scenario names the isolated local service", () => {
+    const spec = LIVE_SCENARIOS.find((s) => s.slug === "mcp-oauth-connect-in-one-go");
+    expect(spec?.goal).toContain("http://demo-api:8080/mcp/oauth");
+    expect(spec?.goal).not.toContain("example.test");
   });
 
   test("the placeholder-rejected scenario answers with the placeholder the engine must refuse", () => {
     const spec = LIVE_SCENARIOS.find((s) => s.slug === "underspecified-placeholder-rejected");
     expect(spec?.answer_turns).toEqual([
-      "Send it to test@example.com by a plain HTTP POST to https://hooks.example.com/report with a JSON body {to, subject, rows}. The data is the first 5 posts from https://jsonplaceholder.typicode.com/posts (id and title). Subject: Post report. No schedule, I run it on demand. That is everything, build and preview it now.",
+      "Send it to test@example.com. That is everything; use it as the fixed recipient and continue.",
     ]);
-    expect(spec?.connectors).toEqual([]);
+    expect(spec?.connectors).toEqual(["open-meteo", "mail-sink"]);
   });
 });

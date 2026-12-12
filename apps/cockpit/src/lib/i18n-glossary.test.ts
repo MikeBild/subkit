@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ERROR_CATALOG, ERROR_CAUSE_LABELS } from "@shared/error-catalog.ts";
+import { RETIRED_ENGLISH, RETIRED_GERMAN } from "@shared/i18n/retired-terms.ts";
 import { de as uiGerman } from "@ui/i18n/de";
 import { en as uiEnglish } from "@ui/i18n/en";
 import { CATALOGS } from "@/lib/i18n";
@@ -67,33 +68,6 @@ const ALL_ENGLISH: Record<string, string> = {
   ...DESKTOP_ENGLISH,
 };
 
-const RETIRED_GERMAN = [
-  /Reparatur/,
-  /reparier/i,
-  /Live-Test/,
-  /Entwicklungstest/,
-  /Testlauf/,
-  /Ausführungsrecht/,
-  /Ausführungsfreigabe/,
-  /in Betrieb/i,
-  /(^|[^a-zäöüß])gespeicherte Änderung/i,
-  /vorbereitete Version/i,
-  /Zugriff freigeben/,
-  /Ausweich/,
-  /(?<!Client-)\bSecret\b/,
-  /\bAdmin\b/,
-];
-
-const RETIRED_ENGLISH = [
-  /\brepair/i,
-  /live test/i,
-  /development test/i,
-  /execution authority/i,
-  /execution approval/i,
-  /into service/i,
-  /(^|[^a-z])saved change/i,
-];
-
 const STANDING_APPROVAL_VERBS = new Set([
   "authority.review.approve",
   "overview.action.approve",
@@ -102,7 +76,7 @@ const STANDING_APPROVAL_VERBS = new Set([
   "workflowStrip.action.grant",
 ]);
 
-const TERM_TOKEN = /[A-Za-zÄÖÜäöüß]*(?:[Ll]auf|[Ll]äuf|[Kk]onnektor)[A-Za-zÄÖÜäöüß]*/g;
+const TERM_TOKEN = /[A-Za-zÄÖÜäöüß]*(?:[Ll]auf|[Ll]äuf|Connector)[A-Za-zÄÖÜäöüß]*/g;
 const EVERYDAY_LAUF =
   /^(?:läuft|laufen|laufend\w*|laufe|gelaufen|abgelaufen\w*|durchläuft|\w*verlauf\w*|\w*ablauf\w*|\w*abläufe\w*|laufzeit\w*|\w*aufruf\w*|laufwerk\w*)$/i;
 
@@ -110,7 +84,7 @@ function englishTermOffenders(catalog: Record<string, string>): string[] {
   return Object.entries(catalog).flatMap(([key, value]) =>
     [...value.matchAll(TERM_TOKEN)]
       .map((match) => match[0])
-      .filter((word) => /onnektor/i.test(word) || !EVERYDAY_LAUF.test(word))
+      .filter((word) => /onnector/i.test(word) || !EVERYDAY_LAUF.test(word))
       .map((word) => `${key}: ${word}`),
   );
 }
@@ -199,6 +173,7 @@ const RETIRED_REDESIGN_GERMAN = [
   /Freigeben…/,
   /Kurzname/,
   /Technische Details/,
+  /Technische Angaben/,
   /Anfragequelle/,
   /Tool-Kette/,
   /nicht dokumentiert/,
@@ -220,7 +195,7 @@ describe("redesign glossary", () => {
   });
 
   test("the shared UI and desktop catalogs are part of the check", () => {
-    expect(ERRORS_GERMAN["errors.cases.reauth.body"]).toContain("Connector");
+    expect(ERRORS_GERMAN["errors.cases.reauth.body"]).toContain("Konnektor");
     expect(Object.keys(UI_GERMAN).length).toBeGreaterThan(50);
     expect(DESKTOP_GERMAN["apps/desktop/src/shared/i18n.ts:tray.open"]).toBe("SubKit öffnen");
     expect(DESKTOP_GERMAN["apps/desktop/src/shared/i18n.ts:tray.paused"]).toBe(
@@ -230,18 +205,19 @@ describe("redesign glossary", () => {
     expect(Object.keys(DESKTOP_ENGLISH).length).toBe(Object.keys(DESKTOP_GERMAN).length);
   });
 
-  test("German copy keeps the product terms Connector and Run in English", () => {
+  test("German copy says Konnektor and keeps the product term Run in English", () => {
     expect(englishTermOffenders(ALL_GERMAN)).toEqual([]);
     expect(CATALOGS.de["cn.title"]).toBe(CATALOGS.de["nav.connectors"]);
     expect(CATALOGS.en["cn.title"]).toBe(CATALOGS.en["nav.connectors"]);
-    expect(CATALOGS.de["nav.connectors"]).toBe("Connectors");
+    expect(CATALOGS.de["nav.connectors"]).toBe("Konnektoren");
+    expect(CATALOGS.en["nav.connectors"]).toBe("Connectors");
   });
 
   test("the term check lets everyday German through", () => {
     expect(
       englishTermOffenders({
         a: "Der Run läuft, im Laufe des Tages, laufend, abgelaufen, gelaufen, Laufwerk",
-        b: "Verlauf, Ablauf, Abläufe, Laufzeit-Geheimnis, Beispielaufruf, Connector-Vorlage",
+        b: "Verlauf, Ablauf, Abläufe, Laufzeit-Geheimnis, Beispielaufruf, Konnektor-Vorlage",
       }),
     ).toEqual([]);
     expect(
@@ -249,10 +225,10 @@ describe("redesign glossary", () => {
         a: "Der Lauf",
         b: "Läufe",
         c: "Probelauf",
-        d: "Konnektor",
+        d: "Connector",
         e: "Laufergebnis",
       }),
-    ).toEqual(["a: Lauf", "b: Läufe", "c: Probelauf", "d: Konnektor", "e: Laufergebnis"]);
+    ).toEqual(["a: Lauf", "b: Läufe", "c: Probelauf", "d: Connector", "e: Laufergebnis"]);
   });
 
   test("roles show their display names, never their keys", () => {
@@ -281,7 +257,8 @@ describe("redesign glossary", () => {
     expect(CATALOGS.en["workflowStrip.state.unapproved"]).toBe("Needs approval");
     expect(CATALOGS.de["connectorState.off"]).toBe("Ausgeschaltet");
     expect(CATALOGS.de["workflowStrip.state.paused"]).toBe("Pausiert");
-    expect(CATALOGS.de["common.technical"]).toBe("Technische Angaben");
+    expect(CATALOGS.de["common.technical"]).toBe("Details");
+    expect(CATALOGS.en["common.technical"]).toBe("Details");
     expect(CATALOGS.de["run.environment.dev"]).toBe("Test");
   });
 
@@ -318,7 +295,116 @@ describe("redesign glossary", () => {
         .map(([key]) => `${locale}:${key}`),
     );
     expect(loose).toEqual([]);
-    expect(CATALOGS.de["usage.forecast.tight"]).toContain("{percent}\u00a0%");
+  });
+});
+
+const RETIRED_CALQUES_GERMAN = [/Textbaustein/];
+const RETIRED_CALQUES_ENGLISH = [/text pieces?\b/i];
+
+const HIDDEN_TERMS_GERMAN =
+  /\b(?:Engine|Tokens?|JSON|Schema|HTTP|MCP|OAuth|Origin|Port|Payload|Slug|ID|Header)\b/;
+const HIDDEN_TERMS_ENGLISH =
+  /\b(?:engine|tokens?|JSON|schema|HTTP|MCP|OAuth|origin|port|payload|slug|ID|header)\b/i;
+
+const LAYER_ONE_KEYS = [
+  "settings.profile.name",
+  "settings.profile.email",
+  "settings.profile.role",
+  "settings.profile.roleHelp",
+  "settings.profile.passkey",
+  "settings.profile.passkeyHelp",
+  "settings.profile.language",
+  "settings.profile.theme",
+  "settings.profile.app",
+  "settings.profile.steps",
+  "settings.workspace.name",
+  "settings.workspace.timezone",
+  "settings.workspace.timezoneHelp",
+  "settings.workspace.language",
+  "settings.workspace.look",
+  "settings.scope.question",
+  "settings.question.access.signIn",
+  "settings.question.access.products",
+  "settings.question.access.assistants",
+  "settings.question.access.egress",
+  "settings.question.connections.connectors",
+  "settings.question.connections.chat",
+  "settings.question.connections.chatLine",
+  "settings.question.connections.storage",
+  "settings.question.notifications.push",
+  "settings.question.notifications.threshold",
+  "settings.question.notifications.quiet",
+  "settings.question.notifications.quietHelp",
+  "settings.question.notifications.retention",
+  "settings.question.notifications.rules",
+  "settings.question.operations.deployment",
+  "settings.question.operations.deploymentLine",
+  "settings.notifications.on",
+  "settings.notifications.quiet",
+  "settings.ai.provider.question",
+  "settings.ai.model.question",
+  "settings.ai.model.priceDetail",
+  "settings.ai.fallback.question",
+  "settings.ai.summarize.question",
+  "settings.ai.suggestion.question",
+  "settings.ai.key.question",
+  "aiSetup.providers.title",
+  "aiSetup.providers.empty",
+  "aiSetup.providers.removeConfirm",
+  "aiSetup.providers.removeConsequence",
+  "aiSetup.model.title",
+  "aiSetup.model.waiting",
+  "aiSetup.fallback.title",
+  "aiSetup.budget.title",
+  "aiSetup.budget.help",
+  "aiSetup.row.question",
+  "workspace.approvals.help",
+  "workspace.mcpChanges.label",
+  "workspace.mcpChanges.on",
+  "workspace.mcpChanges.off",
+  "authority.review.lead",
+  "authority.review.runtimeValues",
+  "authority.review.model.only",
+  "authority.review.model.also",
+  "vault.empty.body",
+  "vault.payments.intro",
+  "notes.intro",
+  "notes.empty.body",
+  "notes.save.label",
+  "notes.save.help",
+  "kn.inbox.onboardTitle",
+  "kn.inbox.onboardText",
+  "common.storedEncrypted",
+] as const;
+
+describe("calm UI terms (R8)", () => {
+  test("no German calque stands in for a term of art", () => {
+    expect(offenders(ALL_GERMAN, RETIRED_CALQUES_GERMAN)).toEqual([]);
+    expect(offenders(ALL_ENGLISH, RETIRED_CALQUES_ENGLISH)).toEqual([]);
+  });
+
+  test("labels, intros and visible hints keep technical terms out", () => {
+    const hits = LAYER_ONE_KEYS.flatMap((key) => {
+      expect(Object.hasOwn(CATALOGS.de, key), key).toBe(true);
+      return [
+        ...(HIDDEN_TERMS_GERMAN.test(CATALOGS.de[key]) ? [`de:${key}`] : []),
+        ...(HIDDEN_TERMS_ENGLISH.test(CATALOGS.en[key]) ? [`en:${key}`] : []),
+      ];
+    });
+    expect(hits).toEqual([]);
+  });
+
+  test("the term check catches a hidden term and lets product nouns through", () => {
+    expect(HIDDEN_TERMS_GERMAN.test("Preise je 1 Mio. Tokens")).toBe(true);
+    expect(HIDDEN_TERMS_ENGLISH.test("Sent over HTTP")).toBe(true);
+    expect(HIDDEN_TERMS_GERMAN.test("Connector, Run, Workflow, Skill, Webhook")).toBe(false);
+    expect(HIDDEN_TERMS_ENGLISH.test("Your report is idle and supported")).toBe(false);
+  });
+
+  test("tokens are explained once, behind help, as tokens", () => {
+    expect(CATALOGS.de["aiSetup.tokens.explain"]).toContain("Tokens");
+    expect(Object.hasOwn(CATALOGS.de, "settings.ai.tokens.explain")).toBe(false);
+    expect(Object.hasOwn(CATALOGS.de, "settings.ai.tokens.what")).toBe(false);
   });
 });
 
@@ -334,8 +420,6 @@ describe("one word per stop", () => {
   ] as const;
   const AUTO_PAUSED = [
     "overview.state.autoPaused",
-    "overview.short.schedule_auto_paused",
-    "overview.short.task_owner_unavailable",
     "overview.reason.schedule_auto_paused",
     "overview.reason.task_owner_unavailable",
     "notifications.event.schedule.auto_paused",

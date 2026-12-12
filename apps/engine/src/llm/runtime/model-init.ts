@@ -1,5 +1,5 @@
 import { createAmazonBedrock } from "@ai-sdk/amazon-bedrock";
-import { createAnthropic } from "@ai-sdk/anthropic";
+import { anthropic, createAnthropic } from "@ai-sdk/anthropic";
 import { createAzure } from "@ai-sdk/azure";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createVertex } from "@ai-sdk/google-vertex";
@@ -33,6 +33,11 @@ import {
 import { loadConnectionLanguageModel } from "./connection-model.ts";
 import type { ConnectionQuote } from "./connection-pricing.ts";
 import { connectionProvider } from "./connection-transport.ts";
+import {
+  envOpenAiWireApi,
+  openAiLanguageModel,
+  responsesLanguageModel,
+} from "./openai-language-model.ts";
 import { assertOperatorKeyAllowed, modelTenantContext } from "./operator-key-guard.ts";
 import { fetchWithResponseTimeout } from "./response-timeout.ts";
 
@@ -296,6 +301,10 @@ function missingProviderCredentials(provider: DirectProviderKind, tenantId?: str
   return missing;
 }
 
+export function missingProviderSettings(provider: string, tenantId?: string): string[] {
+  return isDirectProviderKind(provider) ? missingProviderCredentials(provider, tenantId) : [];
+}
+
 function directCandidates(tenantId?: string): DirectProviderKind[] {
   const configured = readConfigByPath(["llm", "model"], tenantId);
   const model = typeof configured === "string" ? configured : undefined;
@@ -471,9 +480,8 @@ export function anthropicWebSearchApplies(
   return provider === "anthropic" && /claude/i.test(modelId) && enabled === true;
 }
 
-export function buildAnthropicWebSearchTool(maxUses: number, tenantId?: string): Tool {
-  const provider = createAnthropic(anthropicOptions(tenantId));
-  return provider.tools.webSearch_20250305({ maxUses }) as unknown as Tool;
+export function buildAnthropicWebSearchTool(maxUses: number): Tool {
+  return anthropic.tools.webSearch_20250305({ maxUses }) as unknown as Tool;
 }
 
 export function readOpenAiBaseUrl(tenantId?: string): string | undefined {
@@ -489,14 +497,15 @@ function resolveOpenAi(
   baseUrlOverride?: string,
 ): ResolvedModel {
   const modelId = modelOverride ?? readEnv("OPENAI_MODEL", tenantId) ?? defaultModel;
-  const openaiOptions: Record<string, unknown> = {
-    apiKey: apiKeyOverride ?? requireEnv("OPENAI_API_KEY", "openai", tenantId),
-    fetch: fetchWithResponseTimeout(),
-  };
   const baseURL = baseUrlOverride ?? (direct ? undefined : readOpenAiBaseUrl(tenantId));
-  openaiOptions.baseURL = baseURL ?? OPENAI_DEFAULT_BASE_URL;
-  const provider = createOpenAI(openaiOptions);
-  const model = (baseURL ? provider.chat(modelId) : provider(modelId)) as unknown as LanguageModel;
+  const apiKey = apiKeyOverride ?? requireEnv("OPENAI_API_KEY", "openai", tenantId);
+  const endpoint = {
+    baseURL: baseURL ?? OPENAI_DEFAULT_BASE_URL,
+    apiKey,
+    fetch: Object.assign(fetchWithResponseTimeout(), { preconnect: () => {} }),
+  };
+  const provider = createOpenAI(endpoint);
+  const model = openAiLanguageModel(provider, endpoint, modelId, envOpenAiWireApi(baseURL));
   return {
     provider: "openai",
     modelId,
@@ -558,7 +567,7 @@ function resolveAzure(
   return {
     provider: "azure",
     modelId,
-    model: provider(modelId) as unknown as LanguageModel,
+    model: responsesLanguageModel(provider.responses(modelId)) as unknown as LanguageModel,
   };
 }
 

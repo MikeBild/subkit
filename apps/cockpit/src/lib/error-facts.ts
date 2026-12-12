@@ -7,12 +7,13 @@ import { modelFailureCause, modelFailureText } from "@/lib/model-failure";
 import { reportsFault } from "@/lib/remedy";
 
 export interface ErrorTechnicalRow {
-  key: "code" | "http" | "request" | "time";
+  key: "code" | "message" | "http" | "request" | "time";
   value: string;
 }
 
 const ROW_LABEL: Record<ErrorTechnicalRow["key"], TranslationKey> = {
   code: "error.code",
+  message: "error.message",
   http: "error.http",
   request: "error.request",
   time: "error.time",
@@ -23,8 +24,14 @@ const MISSING = "–";
 export function errorTechnicalRows(error: unknown, at: Date): ErrorTechnicalRow[] {
   const api = error instanceof ApiError ? error : null;
   const named = error instanceof Error && !api ? error.name : null;
+  const message = api?.message.trim() ?? "";
+  const refusal =
+    message && !/^Request failed \(\d+\)$/.test(message)
+      ? [{ key: "message" as const, value: message }]
+      : [];
   return [
     { key: "code", value: api?.code ?? named ?? MISSING },
+    ...refusal,
     { key: "http", value: api && api.status > 0 ? String(api.status) : MISSING },
     { key: "request", value: api?.traceId ?? MISSING },
     { key: "time", value: at.toISOString() },
@@ -68,6 +75,7 @@ export function errorSentence(
   const details = errorDetails(error);
   const model = modelFailureCause(facts.code, details.kind, details.retry_at, {
     timeout_ms: details.timeout_ms,
+    phase: details.phase,
   });
   if (model) {
     const text = modelFailureText(model, t, formatTime);

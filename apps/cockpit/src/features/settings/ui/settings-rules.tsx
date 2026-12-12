@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Panel, Pill } from "@ui/atoms/pill";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { EmptyState } from "@ui/molecules/empty-state";
 import { ErrorNotice } from "@ui/molecules/error-notice";
 import { BookOpenCheck } from "lucide-react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 import {
   APPROVAL_RULES_KEY,
@@ -19,6 +21,7 @@ import {
   DataState,
   IconTile,
   SectionHeading,
+  SectionSubheading,
   useConfirmTarget,
 } from "@/components/cockpit/patterns";
 import { ruleName } from "@/features/chat";
@@ -27,6 +30,41 @@ import { AskFirstSwitch, namedConnector, RuleFacts, ruleDates, splitRules } from
 import { reportFailure } from "@/lib/action-failure";
 import { errorRows } from "@/lib/error-rows";
 import { useI18n } from "@/lib/i18n-context";
+
+const RULES_AREA = "flex flex-col gap-4";
+const RULES_PANEL = "py-1";
+const RULE_ROW = "grid gap-2.5 py-3";
+const RULE_HEAD = "flex flex-wrap items-start justify-between gap-3";
+
+export function RuleRowsSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <Panel className={RULES_PANEL}>
+      <ul aria-hidden className="divide-y" data-slot="rule-rows-skeleton">
+        {Array.from({ length: rows }, (_, index) => (
+          <li key={index} className={RULE_ROW}>
+            <div className={RULE_HEAD}>
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <Skeleton className="size-8 shrink-0 rounded-lg" />
+                <Skeleton className={index % 2 ? "h-5 w-32" : "h-5 w-48"} />
+                <Skeleton className="h-5 w-16 rounded-full" />
+              </div>
+              <div className="flex gap-2">
+                <Skeleton className="h-10 w-20 rounded-control" />
+                <Skeleton className="h-10 w-20 rounded-control" />
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <Skeleton className="h-6 w-28 rounded-full" />
+              <Skeleton className="h-6 w-36 rounded-full" />
+              <Skeleton className="h-6 w-24 rounded-full" />
+            </div>
+            <Skeleton className="h-3 w-40" />
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
 
 export function RuleRow({
   rule,
@@ -50,19 +88,17 @@ export function RuleRow({
   const expired = active && rule.expired;
   return (
     <li
-      className="grid gap-2.5 py-3"
+      className={RULE_ROW}
       data-testid={`settings-rule-${rule.state}`}
       data-rule-state={rule.state}
       data-rule-expired={expired ? "true" : undefined}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className={RULE_HEAD}>
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <IconTile>
             <BookOpenCheck />
           </IconTile>
-          <SectionHeading className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">
-            {name}
-          </SectionHeading>
+          <SectionHeading className="min-w-0 [overflow-wrap:anywhere]">{name}</SectionHeading>
           <span className="shrink-0" data-testid="settings-rule-state">
             <Pill tone={expired ? "warning" : active ? "success" : "neutral"}>
               {t(expired ? "rules.expired" : active ? "rules.active" : "rules.offered")}
@@ -132,7 +168,7 @@ export function RuleRow({
   );
 }
 
-export function RulesArea() {
+export function RulesArea({ workspace }: { workspace?: ReactNode }) {
   const { t, dateTime } = useI18n();
   const client = useQueryClient();
   const rules = useQuery({
@@ -176,44 +212,77 @@ export function RulesArea() {
   });
   if (rules.isError)
     return (
-      <ErrorNotice
-        testId="settings-rules-load-failed"
-        kind="rulesNotLoaded"
-        title={t("rules.loadFailed")}
-        body={t("setup.loadFailedBody")}
-        primary={{ label: t("pattern.retry"), onClick: () => void rules.refetch() }}
-        rows={errorRows(rules.error, t)}
-      />
+      <div className={RULES_AREA} data-testid="settings-area-rules">
+        <AskFirstSwitch />
+        {workspace}
+        <ErrorNotice
+          testId="settings-rules-load-failed"
+          kind="rulesNotLoaded"
+          title={t("rules.loadFailed")}
+          body={t("setup.loadFailedBody")}
+          primary={{ label: t("pattern.retry"), onClick: () => void rules.refetch() }}
+          rows={errorRows(rules.error, t)}
+        />
+      </div>
     );
-  if (!rules.data) return <DataState state="loading" testId="settings-rules-loading" />;
+  if (!rules.data)
+    return (
+      <div className={RULES_AREA} data-testid="settings-area-rules">
+        <AskFirstSwitch />
+        <DataState
+          state="loading"
+          line={t("platform.inProgress")}
+          testId="settings-rules-loading"
+          skeleton={<RuleRowsSkeleton />}
+        />
+      </div>
+    );
   const { active, offered } = splitRules(
     rules.data.map((rule) => namedConnector(rule, (id) => names.get(id))),
   );
   const busy = revoke.isPending || decide.isPending || renew.isPending;
   return (
-    <div className="flex flex-col gap-4" data-testid="settings-area-rules">
+    <div className={RULES_AREA} data-testid="settings-area-rules">
       <AskFirstSwitch />
-      {active.length + offered.length === 0 ? (
-        <div data-testid="settings-rules-empty">
-          <EmptyState icon={BookOpenCheck} title={t("rules.empty")} text={t("rules.emptyText")} />
-        </div>
-      ) : (
-        <Panel className="py-1">
-          <ul className="divide-y" data-testid="settings-rules-list">
-            {[...offered, ...active].map((rule) => (
-              <RuleRow
-                key={rule.id}
-                rule={rule}
-                busy={busy}
-                renewing={renew.isPending && renew.variables?.id === rule.id}
-                onRevoke={revokingConfirm.ask}
-                onRenew={(target) => renew.mutate(target)}
-                onDecide={(target, accept) => decide.mutate({ rule: target, accept })}
+      <section className="flex flex-col gap-3" data-testid="settings-your-rules">
+        <SectionHeading>{t("approvalSettings.rules.title")}</SectionHeading>
+        <p className="text-sm text-muted-foreground">{t("approvalSettings.rules.hint")}</p>
+        {workspace ?? (
+          <p className="text-sm text-muted-foreground" data-testid="settings-rules-admin-only">
+            {t("approvalSettings.rules.adminOnly")}
+          </p>
+        )}
+        {active.length + offered.length === 0 ? (
+          workspace ? null : (
+            <div data-testid="settings-rules-empty">
+              <EmptyState
+                icon={BookOpenCheck}
+                title={t("rules.empty")}
+                text={t("rules.emptyText")}
               />
-            ))}
-          </ul>
-        </Panel>
-      )}
+            </div>
+          )
+        ) : (
+          <>
+            <SectionSubheading>{t("approvalSettings.offered.title")}</SectionSubheading>
+            <Panel className={RULES_PANEL}>
+              <ul className="divide-y" data-testid="settings-rules-list">
+                {[...offered, ...active].map((rule) => (
+                  <RuleRow
+                    key={rule.id}
+                    rule={rule}
+                    busy={busy}
+                    renewing={renew.isPending && renew.variables?.id === rule.id}
+                    onRevoke={revokingConfirm.ask}
+                    onRenew={(target) => renew.mutate(target)}
+                    onDecide={(target, accept) => decide.mutate({ rule: target, accept })}
+                  />
+                ))}
+              </ul>
+            </Panel>
+          </>
+        )}
+      </section>
       <ConfirmDialog
         {...revokingConfirm.dialog()}
         object={t("rules.revokeObject", { rule: revoking ? ruleName(revoking, t) : "" })}

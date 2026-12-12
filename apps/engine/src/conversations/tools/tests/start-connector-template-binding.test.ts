@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { getBuiltinTemplate } from "../../../connectors/templates.ts";
 import { connectorTemplates } from "../../../db/schema/index.ts";
 import { createEmptyDraftDocument } from "../../authoring-state/index.ts";
 import { createConversation } from "../../service/index.ts";
@@ -237,5 +238,39 @@ describe("start_connector_from_description — template binding", () => {
     expect(data.missing).toEqual(["token"]);
     expect(data.setup_instructions).toBe(CANONICAL_SETUP);
     expect(typeof data.message).toBe("string");
+  });
+
+  test("a public GitHub repository connects without a token through the GitHub template (F011)", async () => {
+    const toolCtx = await createToolCtx();
+    const started = await startConnectorFromDescriptionTool.execute(toolCtx.base, {
+      name: "GitHub (public)",
+      description: "Read open issues of the public repository skorfmann/durableflow",
+      driver: "http",
+      environment: "dev",
+      base_url: "https://api.github.com",
+      auth_type: "none",
+    });
+    expect(started.ok).toBe(true);
+    if (!started.ok) throw new Error("expected ok result");
+    const data = started.data as BindingPayload & { next_phase?: { hint?: string } };
+    expect(data.matched_template?.credential_hints).toEqual([]);
+    expect(data.next_phase?.hint).toContain("No credential needed");
+    const connector = toolCtx.base.getDraft().connector;
+    expect(connector?.template_slug).toBe("github");
+    expect(connector?.auth_type).toBe("none");
+    expect(getBuiltinTemplate("github")?.probe_endpoint?.path).toBe("/rate_limit");
+  });
+
+  test("a URL-matched template still refuses an auth type it does not offer", async () => {
+    const toolCtx = await createToolCtx();
+    const started = await startConnectorFromDescriptionTool.execute(toolCtx.base, {
+      name: "Zephyr Cloud",
+      driver: "graphql",
+      environment: "dev",
+      base_url: "https://zephyr.example.test/api/v2/graphql",
+      auth_type: "none",
+    });
+    expect(started.ok).toBe(true);
+    expect(toolCtx.base.getDraft().connector?.auth_type).toBe("bearer");
   });
 });

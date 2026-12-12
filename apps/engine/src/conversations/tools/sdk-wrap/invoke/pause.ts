@@ -1,5 +1,6 @@
 import { log, logger } from "../../../../logging/index.ts";
 import { pauseInputPayload } from "../../../core/tool-invoke.ts";
+import { logElicitationRequested } from "../../../elicitation-log.ts";
 import { createElicitation } from "../../../elicitations.ts";
 import type { ToolResultPause } from "../../index.ts";
 import { prepareGate } from "../gate-subjects.ts";
@@ -42,7 +43,7 @@ export async function forwardToolPause(
     parent_message_id: call.assistantMessageId,
     ...(pausePending ? { pending_output: pausePending } : {}),
   });
-  log.conversation.approval.requested({
+  logElicitationRequested(pause.tool_name, {
     conversation_id: ctx.conversation_id,
     approval_id: pause.elicitation_id,
     kind: pause.kind ?? pause.tool_name,
@@ -75,6 +76,7 @@ export async function pauseForReview(
   const { inner, ctx, signals, events, db } = env;
   const { rawArgs, toolCallId, assistantMessageId } = call;
   const { result, resultPayload, modelVisibleOutput } = executed;
+  const reviewQuestion = `${inner.name} ran. Keep this result?`;
   const reviewOpening = await createElicitation(
     {
       tenant_id: ctx.tenant_id,
@@ -85,6 +87,7 @@ export async function pauseForReview(
       summary: `Review result of ${inner.name}`,
       input: {
         kind: REVIEW_AFTER_EXECUTION_KIND,
+        question: reviewQuestion,
         summary: `Review result of ${inner.name}`,
         target: { tool: inner.name, args: rawArgs },
         ...confirmationMetadataForTool(inner.name, rawArgs),
@@ -99,7 +102,7 @@ export async function pauseForReview(
   signals.pendingChildElicitationIds.push(reviewElicitationId);
   const reviewInput = () => ({
     kind: REVIEW_AFTER_EXECUTION_KIND,
-    question: `${inner.name} ran. Keep this result?`,
+    question: reviewQuestion,
     target: { tool: inner.name, args: rawArgs },
     ...confirmationMetadataForTool(inner.name, rawArgs),
   });
@@ -113,7 +116,7 @@ export async function pauseForReview(
     parent_message_id: assistantMessageId,
     pending_output: resultPayload as Record<string, unknown>,
   });
-  log.conversation.approval.requested({
+  logElicitationRequested("ask_user_confirm", {
     conversation_id: ctx.conversation_id,
     approval_id: reviewElicitationId,
     kind: REVIEW_AFTER_EXECUTION_KIND,
@@ -143,7 +146,7 @@ export async function pauseForReview(
       elicitation_id: reviewElicitationId,
       input: {
         kind: REVIEW_AFTER_EXECUTION_KIND,
-        question: `${inner.name} ran. Keep this result?`,
+        question: reviewQuestion,
         target: { tool: inner.name, args: rawArgs },
       },
     },

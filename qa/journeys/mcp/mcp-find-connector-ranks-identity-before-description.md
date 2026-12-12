@@ -7,7 +7,7 @@ MCP journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Synthetic local workspace with two independent member identities.  
 **When:** Use MCP and independently reopen the integration through Engine HTTP.  
 **Read back through:** MCP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-mcp-connector-ranking`
 
 **Then (acceptance criteria):**
 

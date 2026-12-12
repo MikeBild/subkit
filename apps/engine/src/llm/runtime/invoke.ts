@@ -38,7 +38,14 @@ import { llmProviderErrorKind, shouldFallBack, usageResultOf } from "../provider
 import type { LlmFlow, LlmProviderKind, ModelRoute, ModelRouteTarget, UserTurn } from "../types.ts";
 import { AiSdkModel, type ModelAttemptFailure } from "./ai-sdk-model.ts";
 import type { SubkitLlmAnsweredBy, SubkitLlmMessage } from "./base-types.ts";
-import { promptCacheSupported, toSystemMessages } from "./cache-blocks.ts";
+import {
+  type CacheBlocks,
+  type CacheSystemMessage,
+  openaiPromptCacheBreakpointSupported,
+  promptCacheKeyForFlow,
+  promptCacheSupported,
+  toSystemMessages,
+} from "./cache-blocks.ts";
 import { type AssembledContext, assembleContext } from "./context-assembler.ts";
 import { maybeWrapForDevtools } from "./devtools-wrap.ts";
 import {
@@ -52,7 +59,12 @@ import {
   validateProviderSetup,
   withToolInputExamples,
 } from "./model-init.ts";
-import { namedModelRoute, routeForTargets } from "./role-route.ts";
+import {
+  namedModelRoute,
+  routeForTargets,
+  routeOffersModel,
+  withSettingsFallbackAccess,
+} from "./role-route.ts";
 import { safeParseJson } from "./safe-json.ts";
 
 export async function resolveLanguageModel(
@@ -205,7 +217,7 @@ export async function resolveModelRoute(
   const db = exec ?? getDb();
 
   const tenantRows = await db
-    .select()
+    .select({ id: tenants.id })
     .from(tenants)
     .where(and(eq(tenants.id, tenant_id)))
     .limit(1);
@@ -229,24 +241,27 @@ export async function resolveModelRoute(
   } catch {}
   const provider = currentProvider(tenant_id, flow);
   const fallback_provider = currentFallbackProvider(provider, tenant_id);
-  const primary =
-    modelForProvider(provider, tenant?.llm_primary || cfgModel, "primary", tenant_id) ?? "";
+  const primary = modelForProvider(provider, cfgModel, "primary", tenant_id) ?? "";
   const fallback =
-    modelForProvider(
-      fallback_provider,
-      tenant?.llm_fallback || cfgFallback,
-      "fallback",
-      tenant_id,
-    ) ?? (fallback_provider === provider ? primary : "");
+    modelForProvider(fallback_provider, cfgFallback, "fallback", tenant_id) ??
+    (fallback_provider === provider ? primary : "");
 
-  return {
+  return withSettingsFallbackAccess(db, {
     tenant_id,
     primary,
     fallback,
     provider,
     fallback_provider,
     context_cap: contextCapFor(primary),
-  };
+  });
+}
+
+export async function chatModelAllowed(
+  db: Executor,
+  tenantId: string,
+  model: string,
+): Promise<boolean> {
+  return routeOffersModel(await resolveModelRoute(tenantId, db, "converse"), model);
 }
 
 function flowEnvKey(flow: LlmFlow): string {
@@ -258,13 +273,16 @@ const ELEVATED_FLOWS: ReadonlySet<LlmFlow> = new Set(["judge", "generate"]);
 export function applyFlowModelElevation(route: ModelRoute, flow: LlmFlow): ModelRoute {
   if (route.targets || !ELEVATED_FLOWS.has(flow)) return route;
   if (!route.fallback || route.fallback === route.primary) return route;
+  const { connection_id, fallback_connection_id, ...rest } = route;
   return {
-    ...route,
+    ...rest,
     primary: route.fallback,
     provider: route.fallback_provider,
     fallback: route.primary,
     fallback_provider: route.provider,
     context_cap: contextCapFor(route.fallback),
+    ...(fallback_connection_id ? { connection_id: fallback_connection_id } : {}),
+    ...(connection_id ? { fallback_connection_id: connection_id } : {}),
   };
 }
 
@@ -284,11 +302,13 @@ export function applyFlowEnvOverrides(route: ModelRoute, flow: LlmFlow): ModelRo
     provider === route.provider
       ? (modelOverride ?? route.primary)
       : (modelForProvider(provider, modelOverride, "primary", route.tenant_id) ?? route.primary);
+  const { connection_id, ...rest } = route;
   return {
-    ...route,
+    ...rest,
     primary: nextPrimary,
     provider,
     context_cap: contextCapFor(nextPrimary),
+    ...(connection_id && provider === route.provider ? { connection_id } : {}),
   };
 }
 
@@ -610,11 +630,40 @@ export function sdkModelForRoute(
     ...(target.connection_id ? { connectionId: target.connection_id } : {}),
   });
   const [first, ...rest] = route.targets ?? [
-    { model: primary, provider: route.provider },
-    { model: route.fallback, provider: route.fallback_provider },
+    {
+      model: primary,
+      provider: route.provider,
+      ...(route.connection_id ? { connection_id: route.connection_id } : {}),
+    },
+    ...(route.fallback
+      ? [
+          {
+            model: route.fallback,
+            provider: route.fallback_provider,
+            ...(route.fallback_connection_id
+              ? { connection_id: route.fallback_connection_id }
+              : {}),
+          },
+        ]
+      : []),
   ];
   if (!first) throw new LlmAccessMissing();
   return new AiSdkModel({ ...select(first), fallback: rest.map(select), onAttemptFailure });
+}
+
+export function dispatchCacheHints(
+  route: Pick<ModelRoute, "provider" | "primary" | "tenant_id">,
+  flow: LlmFlow,
+  blocks: CacheBlocks,
+): { systemMessages: CacheSystemMessage[]; promptCacheKey?: string } {
+  const cacheSupported = promptCacheSupported(route.provider, route.primary);
+  const systemMessages = toSystemMessages(blocks, {
+    enabled: cacheSupported,
+    ttl: "1h",
+    openaiBreakpoint: openaiPromptCacheBreakpointSupported(route.provider, route.primary),
+  });
+  if (cacheSupported || route.provider !== "openai") return { systemMessages };
+  return { systemMessages, promptCacheKey: promptCacheKeyForFlow(route.tenant_id, flow) };
 }
 
 async function dispatchReal<T>(
@@ -625,10 +674,11 @@ async function dispatchReal<T>(
   db: Executor,
   requestedRoute: ModelRoute,
 ): Promise<InvokeResult<T>> {
-  const systemMessages = toSystemMessages(assembled.blocks, {
-    enabled: promptCacheSupported(route.provider, route.primary),
-    ttl: "1h",
-  });
+  const { systemMessages, promptCacheKey } = dispatchCacheHints(
+    route,
+    params.flow,
+    assembled.blocks,
+  );
   const userMessages: SubkitLlmMessage[] = assembled.prompt.messages.map((m) => ({
     role: m.role as "user" | "assistant" | "system" | "tool",
     content: m.content_parts ?? m.content,
@@ -707,6 +757,7 @@ async function dispatchReal<T>(
           ? { maxOutputTokens: params.max_output_tokens }
           : {}),
         ...(params.signal ? { signal: params.signal } : {}),
+        ...(promptCacheKey ? { promptCacheKey } : {}),
       });
       usage = r.usage;
       answeredBy = r;
@@ -726,6 +777,7 @@ async function dispatchReal<T>(
           ? { maxOutputTokens: params.max_output_tokens }
           : {}),
         ...(params.signal ? { signal: params.signal } : {}),
+        ...(promptCacheKey ? { promptCacheKey } : {}),
       });
       usage = r.usage;
       answeredBy = r;
@@ -740,7 +792,7 @@ async function dispatchReal<T>(
     if (!terminalFailureRecorded)
       await recordFailure(
         answeredBy.model_used,
-        answeredBy.connection_id ?? route.targets?.[0]?.connection_id,
+        answeredBy.connection_id ?? route.targets?.[0]?.connection_id ?? route.connection_id,
         err,
         Date.now() - start,
         { usage, connection_cost: answeredBy.connection_cost },

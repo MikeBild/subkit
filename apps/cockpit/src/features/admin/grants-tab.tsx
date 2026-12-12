@@ -1,10 +1,11 @@
+import type { DataTableColumn } from "@ui/lib/table";
+import { RowName } from "@ui/organisms/data-table";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { ApiError } from "@/api/client";
 import { useSession } from "@/app/session";
 import {
   ActionMenu,
-  type CockpitColumn,
   ConfirmDialog,
   ContextHelp,
   FactList,
@@ -12,10 +13,10 @@ import {
   FieldLabel,
   FormDialog,
   RecordSheet,
-  RowName,
   SegmentedControl,
   StatusBadge,
 } from "@/components/cockpit/patterns";
+import { RecordTable } from "@/components/cockpit/record-table";
 import { tableColumns } from "@/components/cockpit/table-columns";
 import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
@@ -38,7 +39,7 @@ import {
   resourceTypeLabel,
 } from "./model/admin-model";
 import { personEmailText } from "./model/apps-model";
-import { AdminTable, ChoiceField, SectionList } from "./parts";
+import { ChoiceField, SectionList } from "./parts";
 
 function useGrantNames(enabled = true) {
   const { t } = useI18n();
@@ -181,12 +182,11 @@ export function GrantsTab({ action }: { action: ReactNode }) {
   const names = useGrantNames();
   const items = query.data?.items ?? [];
   const [openedId, setOpenedId] = useState<string | null>(null);
-  const columns: CockpitColumn<GrantItem>[] = (() => {
+  const columns: DataTableColumn<GrantItem>[] = (() => {
     const column = tableColumns<GrantItem>({ t, dateTime });
     return [
       column.custom(
         "subject",
-        (row) => row.subject_id,
         t("access.grant"),
         (row) => (
           <span className="block truncate">
@@ -197,7 +197,6 @@ export function GrantsTab({ action }: { action: ReactNode }) {
       ),
       column.custom(
         "permission",
-        (row) => row.permission,
         t("access.right"),
         (row) => (
           <span className="block truncate">
@@ -208,7 +207,6 @@ export function GrantsTab({ action }: { action: ReactNode }) {
       ),
       column.custom(
         "expires",
-        (row) => row.expires_at,
         t("access.validity"),
         (row) => (
           <span
@@ -247,9 +245,10 @@ export function GrantsTab({ action }: { action: ReactNode }) {
           },
         )}
       >
-        <AdminTable
+        <RecordTable
           collectionId="grants-list"
           columns={columns}
+          pending={query.isPending}
           data={items}
           onOpen={(row) => setOpenedId(row.id)}
           rowLabel={(row) =>

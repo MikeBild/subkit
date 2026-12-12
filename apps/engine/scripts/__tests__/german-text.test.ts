@@ -101,6 +101,7 @@ describe("isGermanTextScope", () => {
       "apps/clipper/src/i18n.ts",
       "apps/clipper/store/listing.json",
       "apps/engine/src/http/reference/subkit-desktop.de.md",
+      "apps/engine/src/chat/i18n/slack-decisions.ts",
       "apps/engine/src/http/llms/docs.json",
       "vendor/notices/manifest.json",
       "bun.lock",

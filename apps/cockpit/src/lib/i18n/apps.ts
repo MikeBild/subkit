@@ -6,7 +6,6 @@ export const appsEn = {
     "Choose what goes into the package. You download it in the next step.",
   "packages.export.categories": "Categories",
   "packages.export.categorySearch": "Search categories",
-  "packages.export.categoriesLoading": "Loading categories …",
   "packages.export.categoriesNone": "No categories for the selected contents.",
   "packages.export.categoriesAll":
     "No category selected: everything is exported, including entries without a category.",
@@ -144,7 +143,6 @@ export const appsDe: Record<keyof typeof appsEn, string> = {
     "Wähle, was ins Paket kommt. Im nächsten Schritt lädst du es herunter.",
   "packages.export.categories": "Kategorien",
   "packages.export.categorySearch": "Kategorien durchsuchen",
-  "packages.export.categoriesLoading": "Kategorien werden geladen …",
   "packages.export.categoriesNone": "Keine Kategorien für die gewählten Inhalte.",
   "packages.export.categoriesAll":
     "Keine Kategorie gewählt: Alles kommt mit, auch Einträge ohne Kategorie.",
@@ -221,7 +219,7 @@ export const appsDe: Record<keyof typeof appsEn, string> = {
   "apps.users.erase.verb": "Löschen",
   "apps.users.erase.object": "{person} aus {id}",
   "apps.users.erase.consequence":
-    "Entfernt die eigenen Daten von SubKit zu dieser Person: Anmelde-Verknüpfung, Budget-Verbrauch und persönliche Angaben. Das SubKit-Konto der Person wird deaktiviert, alle Sitzungen und API-Schlüssel werden widerrufen. Vorher ausgestellte Tokens werden abgelehnt; eine neue Anmeldung legt einen neuen, leeren Nutzer an. Das Konto beim Anmeldeanbieter bleibt unberührt. Das lässt sich nicht rückgängig machen.",
+    "Entfernt die eigenen Daten von SubKit zu dieser Person: Anmelde-Verknüpfung, Budget-Verbrauch und persönliche Angaben. Das SubKit-Konto der Person wird deaktiviert, alle Sitzungen und API-Keys werden widerrufen. Vorher ausgestellte Tokens werden abgelehnt; eine neue Anmeldung legt einen neuen, leeren Nutzer an. Das Konto beim Anmeldeanbieter bleibt unberührt. Das lässt sich nicht rückgängig machen.",
   "apps.users.erase.done": "Person aus dieser App gelöscht.",
   "apps.users.loadFailed": "Die Nutzer dieser App konnten nicht geladen werden.",
   "apps.budget.none.detail":

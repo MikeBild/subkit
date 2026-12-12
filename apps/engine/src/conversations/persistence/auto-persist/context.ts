@@ -3,6 +3,7 @@ import { resolveActor } from "../../../audit/recorders/types.ts";
 import { conversationToolCalls } from "../../../db/schema/index.ts";
 import { EngineClient } from "../../../engine-client/index.ts";
 import { appendSnapshot, loadDraft } from "../../draft.ts";
+import { secretOnceEvent } from "../../streaming.ts";
 import type { CommitIntent } from "../../tools/ask-user/commit-intent.ts";
 import type { ToolContext, ToolResult } from "../../tools/index.ts";
 import { injectSyntheticToolCall, type SyntheticToolResult } from "./synthetic.ts";
@@ -74,6 +75,14 @@ export async function buildCommitContext(p: AutoPersistInput): Promise<ToolConte
       liveDraft = next;
       await appendSnapshot(p.tenant_id, p.conversation_id, next, p.db);
     },
+    ...(p.emitEvent && p.surface !== "mcp"
+      ? {
+          emitSecretOnce: ({ label, value }: { label: string; value: string }) =>
+            p.emitEvent?.(
+              secretOnceEvent(p.elicitation.tool_call_id ?? p.elicitation.id, label, value),
+            ),
+        }
+      : {}),
   };
 }
 

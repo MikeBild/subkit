@@ -128,6 +128,21 @@ describe("timeouts", () => {
     ).toBe("chunk");
   });
 
+  test("a stream that went silent says the model stopped responding and for how long", () => {
+    const error = new DOMException("Chunk timeout of 180000ms exceeded", "TimeoutError");
+    const failure = describeTurnFailure(error, now);
+    expect(failure).toEqual({
+      code: "llm_timeout",
+      message: "The model stopped responding for 180 s",
+      at: "2026-09-29T15:00:00.000Z",
+      timeout: { phase: "chunk", timeout_ms: 180_000 },
+    });
+    expect(new LlmTimeoutError("chunk", 1_800_000).message).toBe(
+      "The model stopped responding for 1800 s",
+    );
+    expect(failure.message).not.toMatch(/chunk|stream/i);
+  });
+
   test("AbortSignal.timeout's own reason is the total budget, whose size the reason does not carry", async () => {
     const signal = AbortSignal.timeout(1);
     await new Promise<void>((resolve) =>
@@ -210,6 +225,16 @@ describe("providerFailureNotice", () => {
       expect(providerFailureNotice(new Error(message), "en")).toContain("configured AI model");
   });
 
+  test("a model that cannot serve the request asks for another model or a fallback", () => {
+    const refused = new LlmProviderError("model_unsupported", "function tools unsupported");
+    expect(describeTurnFailure(refused, now)).toMatchObject({
+      code: "llm_provider_unavailable",
+      kind: "model_unsupported",
+    });
+    expect(providerFailureNotice(refused, "de", null)).toContain("unterstützt diese Anfrage nicht");
+    expect(providerFailureNotice(refused, "en", null)).toContain("does not support this request");
+  });
+
   test("an unreachable provider points to the provider settings", () => {
     expect(
       providerFailureNotice(new LlmProviderError("other", "connect ECONNREFUSED"), "en"),
@@ -252,7 +277,7 @@ describe("a rejected AI key during a run", () => {
   });
 
   test("asks to replace the key in the AI settings, in German and English", () => {
-    expect(providerFailureNotice(rejected, "de")).toContain("API-Schlüssel");
+    expect(providerFailureNotice(rejected, "de")).toContain("API-Key");
     expect(providerFailureNotice(rejected, "de")).toContain("Einstellungen → KI & Modelle");
     expect(providerFailureNotice(rejected, "en")).toContain("Replace the key");
     expect(providerFailureNotice(rejected, "en")).toContain("Settings → AI & models");
@@ -265,4 +290,13 @@ describe("a rejected AI key during a run", () => {
     );
     expect(providerFailureNotice(rejected, "en", null)).not.toContain("http");
   });
+});
+
+test.each([
+  "Invalid JSON payload received. Unknown name \"const\" at 'tools[0].function_declarations[2].parameters': Cannot find field.",
+  "tools[0].function_declarations[7].parameters.properties[sort].any_of: not supported",
+])("a strict provider tool schema rejection ends as llm_tool_schema_invalid: %s", (message) => {
+  expect(describeTurnFailure(new LlmProviderError("other", message), now).code).toBe(
+    "llm_tool_schema_invalid",
+  );
 });

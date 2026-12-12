@@ -1,7 +1,12 @@
-import type { ReactNode } from "react";
-import { ApiError } from "@/api/client";
-import { CHAT_COLUMN } from "@/app/shell-header";
+import type { HistoryEntry } from "@ui/lib/input-history";
+import { IconButton } from "@ui/molecules/icon-button";
+import { CHAT_COLUMN } from "@ui/templates/chat-layout";
+import { X } from "lucide-react";
+import { type ReactNode, useEffect, useReducer, useRef } from "react";
+import { ApiError, type ConversationDetail } from "@/api/client";
 import { PromptInputProvider } from "@/components/ai-elements/prompt-input";
+import { ContextHelp } from "@/components/cockpit/patterns";
+import { SECTION_HEADING } from "@/components/cockpit/patterns/section";
 import { useI18n } from "@/lib/i18n-context";
 import {
   addAttachments,
@@ -11,17 +16,20 @@ import {
 } from "../api/attachments";
 import { useComposerTray } from "../hooks/tray";
 import type { ChatTurn } from "../hooks/turn";
+import type { ChatModelSelection } from "../model/chat-models";
 import type { AttachmentPreview, RestoreComposer } from "../model/labels";
+import { type QueuedTurn, queueReducer, readyToSend } from "../model/queue";
 import type { ChatText } from "../model/text";
-import { ChatActivityLine } from "./activity-line";
 import { BudgetPill } from "./budget-pill";
+import { ChatModelPicker } from "./chat-model-picker";
 import { ChatComposer } from "./composer";
+import { ModelCheckLine } from "./model-check-line";
 import { ComposerTrayNotice } from "./tray-view";
 import { TrialNotice } from "./trial-notice";
+import { UsageMeter } from "./usage-meter";
 
 export function ChatComposerArea({
   turn,
-  activeId,
   conversationFailed,
   busy,
   status,
@@ -35,15 +43,20 @@ export function ChatComposerArea({
   restoreComposer,
   budget,
   starters,
-  workflowNameFor,
+  models,
+  onModelChange,
+  modelChanging = false,
+  usage = null,
+  autoSend = false,
+  sent,
+  keepHistory = true,
 }: {
   turn: ChatTurn;
-  activeId: string | null;
   conversationFailed: boolean;
   busy: boolean;
   status: "streaming" | "ready";
   runScope: string | null;
-  composerHint: { text: string; visible: boolean } | null;
+  composerHint: { text: string; visible: boolean; question?: boolean } | null;
   initialInput: string;
   pendingText: ChatText | null;
   attachments: PendingAttachment[];
@@ -52,11 +65,33 @@ export function ChatComposerArea({
   restoreComposer: React.RefObject<RestoreComposer | null>;
   budget: "tightening" | "critical" | null;
   starters?: ReactNode;
-  workflowNameFor: (slug: string) => string | null;
+  models: ChatModelSelection;
+  onModelChange?: ((model: string) => void) | undefined;
+  modelChanging?: boolean;
+  usage?: ConversationDetail["usage"] | null;
+  autoSend?: boolean;
+  sent?: readonly HistoryEntry[];
+  keepHistory?: boolean;
 }) {
   const { t } = useI18n();
-  const { sessionKey, cancel, submitTurn } = turn;
+  const { sessionKey, stop, submitTurn } = turn;
   const tray = useComposerTray(sessionKey);
+  const [queued, dispatch] = useReducer(queueReducer, null);
+  const sending = useRef<QueuedTurn | null>(null);
+  const sessionRef = useRef(sessionKey);
+  useEffect(() => {
+    if (sessionRef.current === sessionKey) return;
+    sessionRef.current = sessionKey;
+    dispatch({ type: "remove" });
+  }, [sessionKey]);
+  useEffect(() => {
+    if (!readyToSend(queued, busy) || sending.current === queued) return;
+    sending.current = queued;
+    dispatch({ type: "take" });
+    void submitTurn(queued.message, queued.references, queued.trayIds).then((sent) => {
+      if (!sent) tray.release(queued.trayIds);
+    });
+  }, [queued, busy, submitTurn, tray]);
   return (
     <div
       className="scrollbar-thin shrink-0 overflow-y-auto px-4 sm:px-8 bg-background/95 pt-3 pb-3 supports-[backdrop-filter]:backdrop-blur [scrollbar-gutter:stable]"
@@ -64,22 +99,30 @@ export function ChatComposerArea({
       hidden={conversationFailed}
     >
       <div className={CHAT_COLUMN}>
-        {busy && <ChatActivityLine activity={turn.activity} workflowNameFor={workflowNameFor} />}
-        <div className="mb-2 flex min-h-6 flex-wrap items-center gap-1.5" data-testid="chat-pills">
-          {runScope && !conversationFailed ? (
-            <p className="text-xs text-muted-foreground" data-testid="chat-task-run-scope">
-              {runScope}
-            </p>
-          ) : null}
-        </div>
         <TrialNotice
           accessFailed={
             turn.turnFailure?.code === "ai_access_missing" ||
             (turn.sendError instanceof ApiError && turn.sendError.code === "ai_access_missing")
           }
         />
+        <ModelCheckLine />
         {starters}
-        {composerHint ? (
+        {composerHint?.question ? (
+          <div className="mb-2 flex min-w-0 items-start gap-1" data-testid="chat-composer-question">
+            <p
+              id="chat-composer-hint"
+              className={`${SECTION_HEADING} min-w-0 [overflow-wrap:anywhere]`}
+              data-testid="chat-composer-hint"
+            >
+              {composerHint.text}
+            </p>
+            {runScope ? (
+              <ContextHelp label={t("chat.text.questionHelp")} testId="chat-task-run-scope">
+                {runScope}
+              </ContextHelp>
+            ) : null}
+          </div>
+        ) : composerHint ? (
           <p
             id="chat-composer-hint"
             className={composerHint.visible ? "mb-2 text-sm text-muted-foreground" : "sr-only"}
@@ -93,9 +136,34 @@ export function ChatComposerArea({
           onRemove={(ids) => void tray.remove(ids)}
           onDismiss={tray.dismiss}
         />
+        {queued ? (
+          <div
+            className="mb-2 flex min-w-0 items-center gap-2 rounded-xl border border-dashed px-3 py-1.5 text-sm"
+            data-testid="chat-queued"
+          >
+            <span className="min-w-0 flex-1 truncate" title={queued.message}>
+              {queued.message}
+            </span>
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {t("chat.queue.pending")}
+            </span>
+            <IconButton
+              label={t("chat.queue.remove")}
+              size="icon-xs"
+              onClick={() => {
+                tray.release(queued.trayIds);
+                dispatch({ type: "remove" });
+              }}
+              data-testid="chat-queued-remove"
+            >
+              <X />
+            </IconButton>
+          </div>
+        ) : null}
         <PromptInputProvider key={sessionKey} initialInput={initialInput}>
           <ChatComposer
-            disabled={busy}
+            disabled={false}
+            queueing={busy}
             status={status}
             placeholder={
               pendingText
@@ -118,7 +186,7 @@ export function ChatComposerArea({
                   : { fileId: attachment.id, contentType: attachment.contentType }),
               })
             }
-            onStop={() => cancel.mutate(activeId ?? "")}
+            onStop={stop}
             tray={tray.chips}
             onOpenTray={(chip) =>
               setPreview({
@@ -132,14 +200,31 @@ export function ChatComposerArea({
             onSend={async (message, references) => {
               const ids = tray.chips.map((chip) => chip.id);
               tray.hold(ids);
+              if (busy) {
+                dispatch({ type: "queue", turn: { message, references, trayIds: ids } });
+                return true;
+              }
               const sent = await submitTurn(message, references, ids);
               if (!sent) tray.release(ids);
               return sent;
             }}
             restoreRef={restoreComposer}
+            autoSend={autoSend}
+            sent={sent}
+            keepHistory={keepHistory}
+            tools={
+              <>
+                <BudgetPill budget={budget} />
+                <UsageMeter usage={usage} />
+                <ChatModelPicker
+                  selection={models}
+                  onChange={onModelChange}
+                  disabled={busy || modelChanging}
+                />
+              </>
+            }
           />
         </PromptInputProvider>
-        <BudgetPill budget={budget} />
       </div>
     </div>
   );

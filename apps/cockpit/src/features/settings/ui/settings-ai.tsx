@@ -4,7 +4,7 @@ import { useState } from "react";
 import { settingsHref } from "@/app/links";
 import {
   Chip,
-  CollapsibleSection,
+  ContextHelp,
   Input,
   Select,
   SelectContent,
@@ -144,7 +144,7 @@ function ProviderCards({ ctx }: { ctx: GuidedContext }) {
           >
             <span
               aria-hidden="true"
-              className="row-span-2 inline-grid size-9 place-items-center rounded-md bg-muted text-[11px] font-semibold text-muted-foreground"
+              className="row-span-2 inline-grid size-9 place-items-center rounded-md bg-muted text-xs font-semibold text-muted-foreground"
             >
               {mock ? <FlaskConical className="size-4" /> : PROVIDER_MARK[provider]}
             </span>
@@ -158,7 +158,7 @@ function ProviderCards({ ctx }: { ctx: GuidedContext }) {
                 <Chip>{t("settings.ai.provider.switch")}</Chip>
               ) : null}
             </span>
-            <span className="text-[13px] leading-[18px] text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               {switchFromTest
                 ? t("settings.ai.provider.storedKey", {
                     provider: providerName(provider, t),
@@ -308,7 +308,7 @@ function ModelPriceLine({ ctx, provider }: { ctx: GuidedContext; provider: strin
   const entry = modelsFor(ctx.catalog, provider)?.find((candidate) => candidate.model === model);
   const currency = ctx.catalog?.currency ?? "USD";
   return (
-    <div className="grid gap-1 text-xs text-muted-foreground">
+    <div className="flex items-center gap-1 text-xs text-muted-foreground">
       {entry ? (
         <p data-testid="settings-ai-model-price">
           {t("settings.ai.model.priceSource")} · {priceDetail(entry, currency, locale, t)}
@@ -316,9 +316,12 @@ function ModelPriceLine({ ctx, provider }: { ctx: GuidedContext; provider: strin
       ) : model ? (
         <p data-testid="settings-ai-model-price">{t("settings.ai.model.priceUnknown")}</p>
       ) : null}
-      <CollapsibleSection label={t("settings.ai.tokens.what")} testId="settings-ai-tokens">
-        <p className="text-xs text-muted-foreground">{t("settings.ai.tokens.explain")}</p>
-      </CollapsibleSection>
+      <ContextHelp
+        label={`${t("pattern.help")}: ${t("settings.ai.model.label")}`}
+        testId="settings-ai-tokens"
+      >
+        {t("aiSetup.tokens.explain")}
+      </ContextHelp>
     </div>
   );
 }
@@ -591,7 +594,7 @@ function KeyRow({
       />
       {draft !== undefined ? (
         <p className="text-xs text-muted-foreground">
-          {t("settings.ai.key.security")}
+          {t("common.storedEncrypted")} {t("settings.ai.key.safety")}
           {settingSecretStored(item)
             ? ` ${t("settings.ai.key.replaceNote", { provider: name })}`
             : ""}
@@ -648,7 +651,6 @@ export function AiArea({
           ) : null}
           {extra.length > 0 ? <GuidedRows ctx={ctx} paths={extra} /> : null}
           <OwnValueHint ctx={ctx} path="llm.provider" />
-          <p className="text-sm text-muted-foreground">{t("settings.ai.provider.later")}</p>
         </Question>
       ) : null}
       {provider && !mock ? (

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { _resetConfigForTests, setConfigKey } from "../../config/loader.ts";
-import { auditLog, conversationToolCalls } from "../../db/schema/index.ts";
+import { conversationToolCalls } from "../../db/schema/index.ts";
 import { getConversation } from "../service/index.ts";
 import {
   type ConversationTestCtx,
@@ -38,7 +38,7 @@ afterAll(async () => {
 });
 
 describe("guided authoring conversation loop", () => {
-  test("runs connector-first onboarding, pauses for approvals, then commits workflow", async () => {
+  test("runs connector-first onboarding without a connector card, pauses once, then commits workflow", async () => {
     const created = await createConversationWithTurn(
       {
         tenant_id: ctx.tenant_id,
@@ -59,32 +59,21 @@ describe("guided authoring conversation loop", () => {
         "validate_connector_draft",
         "probe_connector_draft",
         "save_connector_draft",
+        "edit_workflow_patch",
+        "dry_run_step",
       ]),
     );
-    expect(created.result.pending_elicitation_id).toBeDefined();
+    const prompts = created.result.events.filter((event) => event.type === "elicit_request");
+    expect(prompts).toHaveLength(1);
     expect(
-      created.result.events.some(
+      prompts.some(
         (event) =>
           event.type === "elicit_request" &&
           event.tool_name === "ask_user_confirm" &&
-          event.summary.includes("save_connector_draft"),
+          event.summary.toLowerCase().includes("commit"),
       ),
     ).toBe(true);
-
-    const resumedSave = await respondElicitationForTest(
-      {
-        tenant_id: ctx.tenant_id,
-        conversation_id: created.conversation.id,
-        elicitation_id: created.result.pending_elicitation_id!,
-        actor_id: ctx.user_id,
-        ask_before_writing: true,
-        output: { confirmed: true },
-      },
-      ctx.testDb.db,
-    );
-    expect(resumedSave.result.status).toBe("awaiting_input");
-    expect(resumedSave.result.pending_elicitation_id).toBeTruthy();
-    const autoPersistCalls = await ctx.testDb.db
+    const connectorSaves = await ctx.testDb.db
       .select()
       .from(conversationToolCalls)
       .where(
@@ -94,49 +83,9 @@ describe("guided authoring conversation loop", () => {
           eq(conversationToolCalls.tool, "save_connector_draft"),
         ),
       );
-    const harnessCall = autoPersistCalls.find(
-      (row) =>
-        typeof row.output === "object" &&
-        row.output !== null &&
-        (row.output as Record<string, unknown>).source === "harness_auto_persist",
-    );
-    expect(harnessCall).toBeDefined();
-    const autoPersistOutput = harnessCall!.output as Record<string, unknown>;
-    expect(autoPersistOutput.ok).toBe(true);
-    const autoPersistAudit = await ctx.testDb.db
-      .select()
-      .from(auditLog)
-      .where(
-        and(
-          eq(auditLog.tenant_id, ctx.tenant_id),
-          eq(auditLog.reason, "auto_persist_on_confirmation"),
-        ),
-      );
-    const connectorAutoPersist = autoPersistAudit.find(
-      (row) =>
-        typeof row.metadata === "object" &&
-        row.metadata !== null &&
-        (row.metadata as Record<string, unknown>).commit_intent_kind === "save_connector_draft",
-    );
-    expect(connectorAutoPersist).toBeDefined();
-    expect(
-      resumedSave.result.events.some(
-        (event) => event.type === "tool_call_start" && event.tool === "edit_workflow_patch",
-      ),
-    ).toBe(true);
-    expect(
-      resumedSave.result.events.some(
-        (event) => event.type === "tool_call_start" && event.tool === "dry_run_step",
-      ),
-    ).toBe(true);
-    expect(
-      resumedSave.result.events.some(
-        (event) =>
-          event.type === "elicit_request" &&
-          event.tool_name === "ask_user_confirm" &&
-          event.summary.toLowerCase().includes("commit"),
-      ),
-    ).toBe(true);
+    expect(connectorSaves).toHaveLength(1);
+    expect(connectorSaves[0]?.output).toMatchObject({ already_persisted: true });
+    const resumedSave = created;
 
     const resumedCommit = await respondElicitationForTest(
       {

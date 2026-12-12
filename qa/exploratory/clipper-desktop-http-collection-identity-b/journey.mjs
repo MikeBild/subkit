@@ -123,18 +123,40 @@ try {
     assert.deepEqual(row.actual.addedItems,[created.id]);assert.deepEqual(addedFiles,[after.attachment.file_id]);assert.equal(row.actual.content,raw);
   });
   await goal('desktop-http-repeat-content-retains-independent-inbox-items-with-shared-file',input+':53-95; apps/engine/src/api/operations/conversation-attachments.ts:170-194',
-    'Two separately created notes retain independent working titles and reference the one stored file for the identical bytes.',async row=>{
+    'Retrying the same request reopens its item. Identical open collections add evidence, and recollecting after discard creates an independent item backed by the same file.',async row=>{
     const raw='An independently collected fixture may share the same original document.';
+    const categoryName='repeated-attachment';
+    const collect=title=>file('repeat-content.txt','text/plain',raw,{title,category:categoryName});
     const before=await fileIds();
-    const a=await save(file('repeat-content.txt','text/plain',raw,{title:'First collection title',category:'repeated-attachment'}));
-    const b=await save(file('repeat-content.txt','text/plain',raw,{title:'Second collection title',category:'repeated-attachment'}));
+    const request=collect('First collection title');
+    const a=await save(request);
+    const replay=await save(request);
+    row.actual={sameRequestId:replay.id===a.id,sameVersion:replay.version===a.version};
+    assert.ok(row.actual.sameRequestId);
+    assert.ok(row.actual.sameVersion);
+    const initial=await reopen(a.id);
+    assert.equal(initial.evidence_total,0);
+    const open=await save(collect('Second collection title'));
+    const observed=await reopen(a.id);
+    row.actual.openDuplicateId=open.id;
+    assert.equal(open.id,a.id);
+    row.actual.evidenceCounts=[initial.evidence_total,observed.evidence_total];
+    assert.deepEqual(row.actual.evidenceCounts,[0,1]);
+    assert.equal((await edit(observed,{state:'discarded'})).status,200);
+    assert.equal((await reopen(a.id)).state,'discarded');
+    const b=await save(collect('Second collection title'));
     const read=await Promise.all([reopen(a.id),reopen(b.id)]);
     const newFiles=(await fileIds()).filter(id=>!before.includes(id));
-    row.actual={ids:await list({category:'repeated-attachment'}),titles:read.map(x=>x.title),
-      links:read.map(x=>x.attachment.file_id),newFiles,stored:(await download(read[0].attachment.file_id)).toString()};
-    assert.notEqual(a.id,b.id);assert.deepEqual(row.actual.ids,[a.id,b.id].sort());
+    Object.assign(row.actual,{states:read.map(x=>x.state),titles:read.map(x=>x.title),
+      links:read.map(x=>x.attachment.file_id),newFiles,stored:(await download(read[0].attachment.file_id)).toString()});
+    assert.notEqual(a.id,b.id);
+    assert.deepEqual(await list({category:categoryName,state:'collected'}),[b.id]);
+    assert.deepEqual(await list({category:categoryName,state:'discarded'}),[a.id]);
+    assert.deepEqual(row.actual.states,['discarded','collected']);
     assert.deepEqual(row.actual.titles,['First collection title','Second collection title']);
-    assert.equal(row.actual.links[0],row.actual.links[1]);assert.deepEqual(newFiles,[row.actual.links[0]]);assert.equal(row.actual.stored,raw);
+    assert.equal(row.actual.links[0],row.actual.links[1]);
+    assert.deepEqual(newFiles,[row.actual.links[0]]);
+    assert.equal(row.actual.stored,raw);
   });
   await goal('desktop-http-file-intake-is-included-in-note-origin-filter',intake+':61-70,340-353; apps/engine/src/knowledge/intake-redaction.ts:34-61',
     'Desktop file collection appears in note-only inbox inventory and is not classified as a web capture.',async row=>{

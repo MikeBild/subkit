@@ -40,6 +40,80 @@ function jsTransform(expression: string): Record<string, unknown> {
 }
 
 describe("runRecordedEval — javascript transform evaluation", () => {
+  test("output_transform_function evaluates the recorded final step value as input", async () => {
+    const fetch = fetchStep();
+    const report = await runRecordedEval(
+      {
+        steps: [fetch],
+        output_transform_function: "return { names: input.items.map((item) => item.name) };",
+      },
+      { latest_preview: evidenceFor(fetch, { items: [{ name: "Ada" }, { name: "Grace" }] }) },
+    );
+
+    const finding = report.expressions.find((f) => f.site === "output_transform_function");
+    expect(finding?.status).toBe("ok");
+    expect(finding?.value_preview).toEqual({ names: ["Ada", "Grace"] });
+  });
+
+  test("output_transform_function rejects input.scope because it receives only the final value", async () => {
+    const fetch = fetchStep();
+    const report = await runRecordedEval(
+      {
+        steps: [fetch],
+        output_transform_function: "return input.scope.fetch.data.items;",
+      },
+      { latest_preview: evidenceFor(fetch, { items: [{ name: "Ada" }] }) },
+    );
+
+    const finding = report.expressions.find((f) => f.site === "output_transform_function");
+    expect(finding?.status).toBe("eval_error");
+    expect(report.ok).toBe(false);
+  });
+
+  test("output_transform_function remains unevaluated without a recorded final value", async () => {
+    const report = await runRecordedEval(
+      {
+        steps: [fetchStep()],
+        output_transform_function: "return input.items;",
+      },
+      { latest_preview: null },
+    );
+
+    const finding = report.expressions.find((f) => f.site === "output_transform_function");
+    expect(finding?.status).toBe("not_evaluated");
+    expect(finding?.message).toContain(
+      "final workflow step has no fingerprint-valid recorded preview",
+    );
+  });
+
+  test("output_transform_function does not certify a truncated final value", async () => {
+    const fetch = fetchStep();
+    const report = await runRecordedEval(
+      {
+        steps: [fetch],
+        output_transform_function: "return (input.items ?? []).map((item) => item.name);",
+      },
+      { latest_preview: evidenceFor(fetch, { _truncated: true }) },
+    );
+    const finding = report.expressions.find((f) => f.site === "output_transform_function");
+    expect(finding?.status).toBe("not_evaluated");
+    expect(finding?.message).toContain("truncated recorded preview");
+  });
+
+  test("output_transform_function keeps a complete empty final value distinct", async () => {
+    const fetch = fetchStep();
+    const report = await runRecordedEval(
+      {
+        steps: [fetch],
+        output_transform_function: "return (input.items ?? []).map((item) => item.name);",
+      },
+      { latest_preview: evidenceFor(fetch, { items: [] }) },
+    );
+    const finding = report.expressions.find((f) => f.site === "output_transform_function");
+    expect(finding?.status).toBe("empty_result");
+    expect(finding?.against_truncated_evidence).toBeUndefined();
+  });
+
   test("a good function body evaluates against recorded scope via input.scope.<id>.data", async () => {
     const fetch = fetchStep();
     const report = await runRecordedEval(
@@ -221,5 +295,123 @@ describe("runRecordedEval — javascript transform evaluation", () => {
       "ok",
     );
     expect(report.ok).toBe(true);
+  });
+
+  test("validation_function checks a complete final value", async () => {
+    const fetch = fetchStep();
+    const report = await runRecordedEval(
+      { steps: [fetch], validation_function: "return input.items.length === 2;" },
+      { latest_preview: evidenceFor(fetch, { items: [{ name: "Ada" }] }) },
+    );
+    expect(report.expressions.find((f) => f.site === "validation_function")?.status).toBe(
+      "eval_error",
+    );
+  });
+});
+
+describe("recorded final validation", () => {
+  const fetch = fetchStep();
+  const definition = {
+    steps: [fetch],
+    output_transform_function: "return { count: input.items.length };",
+    validation_function: "return input.count === 2;",
+  };
+  const full = evidenceFor(fetch, { items: [1, 2] })!;
+
+  test("checks the transformed output rather than the last step payload", async () => {
+    const report = await runRecordedEval(definition, { latest_preview: full });
+    expect(
+      report.expressions.find((finding) => finding.site === "validation_function")?.status,
+    ).toBe("ok");
+  });
+
+  test("applies the JSONata output transform and output filters in runtime order", async () => {
+    const report = await runRecordedEval(
+      {
+        steps: [fetch],
+        output_transform: '{"count": $count(items), "internal": true}',
+        response_filters: [{ target: "KEYS", action: "REMOVE", pattern: "^internal$" }],
+        validation_function: 'return input.count === 2 && !("internal" in input);',
+      },
+      { latest_preview: full },
+    );
+    expect(
+      report.expressions.find((finding) => finding.site === "validation_function")?.status,
+    ).toBe("ok");
+  });
+
+  test("a failed output transform leaves no final output for validation", async () => {
+    const report = await runRecordedEval(
+      { ...definition, output_transform_function: 'throw new Error("synthetic transform error");' },
+      { latest_preview: full },
+    );
+    expect(
+      report.expressions.find((finding) => finding.site === "validation_function")?.status,
+    ).toBe("not_evaluated");
+  });
+
+  test("does not validate redacted or partial step evidence", async () => {
+    for (const preview of [{ ...full, redacted: true }, evidenceFor(fetch, { _truncated: true })]) {
+      const report = await runRecordedEval(definition, { latest_preview: preview });
+      expect(
+        report.expressions.find((finding) => finding.site === "validation_function")?.status,
+      ).toBe("not_evaluated");
+    }
+  });
+
+  test("does not repair the validation rule or reject permitted non-false returns", async () => {
+    const report = await runRecordedEval(
+      { steps: [fetch], validation_function: "return null;" },
+      { latest_preview: full },
+    );
+    expect(
+      report.expressions.find((finding) => finding.site === "validation_function")?.status,
+    ).toBe("ok");
+  });
+});
+
+describe("recorded output contract", () => {
+  const fetch = fetchStep();
+  const output_schema = { type: "object", required: ["summary"] };
+  const workflow = {
+    steps: [fetch],
+    output_schema,
+    output_transform_function: "return input;",
+    validation_function: "return true;",
+  };
+
+  test("an identity transform can pass validation while violating the output schema", async () => {
+    const report = await runRecordedEval(workflow, {
+      latest_preview: evidenceFor(fetch, { items: [1, 2] }),
+    });
+    expect(report.ok).toBe(false);
+    expect(report.gates.output_contract?.status).toBe("violated");
+    expect(
+      report.expressions.find((finding) => finding.site === "validation_function")?.status,
+    ).toBe("ok");
+    expect(report.summary).toContain("violates output_schema");
+  });
+
+  test("checks the transformed output and distinguishes an invalid contract", async () => {
+    const transformed = { ...workflow, output_transform_function: 'return { summary: "ok" };' };
+    const evidence = { latest_preview: evidenceFor(fetch, { items: [1] }) };
+    expect((await runRecordedEval(transformed, evidence)).gates.output_contract?.status).toBe(
+      "passed",
+    );
+    expect(
+      (await runRecordedEval({ ...transformed, output_schema: { type: "unknown" } }, evidence))
+        .gates.output_contract?.status,
+    ).toBe("invalid_schema");
+  });
+
+  test("reports incomplete or private evidence as unevaluated", async () => {
+    for (const preview of [
+      null,
+      evidenceFor(fetch, { _truncated: true }),
+      { ...evidenceFor(fetch, { summary: "ok" })!, redacted: true },
+    ]) {
+      const report = await runRecordedEval(workflow, { latest_preview: preview });
+      expect(report.gates.output_contract?.status).toBe("not_evaluated");
+    }
   });
 });

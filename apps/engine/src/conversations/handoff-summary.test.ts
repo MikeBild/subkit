@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
+  SAVE_NEXT_STEP_EXPECTATIONS,
+  SAVE_REPLY_CASES,
+  STRUCTURE_ONLY_EXPECTATIONS,
+} from "@shared/i18n/engine-reply.fixtures.ts";
+import {
   withLatestPreview,
   withWorkflowDraft,
   withWorkflowInspection,
@@ -55,6 +60,28 @@ function draftFor(privacy: "sensitive" | null): DraftDocument {
   return withWorkflowValidation(withWorkflowInspection(base), true, "valid");
 }
 
+describe("AC-1: save outcomes preserve their meaning in both locales", () => {
+  for (const [preview, de, en] of SAVE_REPLY_CASES) {
+    for (const locale of ["de", "en"] as const) {
+      test(`${preview} in ${locale}`, () => {
+        const text = handoffSummary({ locale, handoff: "save_confirm", evidence: { preview } });
+        expect(text).toContain(locale === "de" ? de : en);
+        if (preview !== "passed_schema_only")
+          expect(text).toContain(locale === "de" ? "Probe-Run" : "trial run");
+        else expect(text).toContain(STRUCTURE_ONLY_EXPECTATIONS[locale]);
+        expect(text).toContain(SAVE_NEXT_STEP_EXPECTATIONS[locale]);
+      });
+    }
+  }
+  for (const locale of ["de", "en"] as const) {
+    test(`absent evidence is missing in ${locale}`, () => {
+      expect(handoffSummary({ locale, handoff: "save_confirm" })).toBe(
+        handoffSummary({ locale, handoff: "save_confirm", evidence: { preview: "missing" } }),
+      );
+    });
+  }
+});
+
 describe("handoff summary", () => {
   for (const locale of ["de", "en"] as const) {
     for (const preview of PREVIEWS) {
@@ -93,7 +120,7 @@ describe("handoff summary", () => {
       handoff: "save_confirm",
       evidence: { preview: "passed_metadata" },
     });
-    expect(text).toContain("Testlauf ohne Wirkung war erfolgreich");
+    expect(text).toContain("Probe-Run ohne Wirkung war erfolgreich");
     expect(text).toContain("vertraulich");
     expect(text).toContain("aktiviert wird dabei nichts");
   });

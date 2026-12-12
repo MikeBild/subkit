@@ -3,6 +3,7 @@ import { scrubStringsDeep } from "../../../logging/scrub-secrets.ts";
 import { requestApproval } from "../../../tools/approval.ts";
 import { getWorkflowDraft } from "../../authoring-state/index.ts";
 import { getTaskRunMarker } from "../../core/draft.ts";
+import { finalRunDraftDigest } from "../../final-run-draft.ts";
 import {
   authoringIntentFingerprint,
   type ConfirmIntent,
@@ -287,6 +288,11 @@ export const askUserConfirmTool: ConversationTool = {
     const effectiveCommitIntent = approvalBacked.intent;
     const input: Record<string, unknown> = { ...args };
     if (saveVerification) input.verification = saveVerification;
+    const draftDigest =
+      effectiveCommitIntent?.kind === "save_workflow_draft"
+        ? finalRunDraftDigest(ctx.getDraft())
+        : null;
+    if (draftDigest) input.draft_digest = draftDigest;
     if (effectiveCommitIntent !== undefined) input.commit_intent = effectiveCommitIntent;
     if (approvalBacked.approval_url !== undefined) {
       input.approval_url = approvalBacked.approval_url;

@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
+  INBOX_PATH,
+  inboxHref,
   quickCaptureAccelerator,
+  TRAY_ACTIONS,
   type TrayMenuItem,
   type TrayModel,
   trayImage,
@@ -15,16 +18,15 @@ const base: TrayModel = {
   count: 0,
   connection: "online",
   mute: null,
-  update: null,
   quickCapture: "Alt+Space",
-  launchAtLogin: { checked: true, enabled: true },
-  liveView: false,
 };
 
 const at = (hour: number, minute: number) => new Date(2026, 10, 21, hour, minute, 0, 0);
 
 const actions = (items: TrayMenuItem[]) =>
   items.map((item) => (item.kind === "separator" ? "-" : item.action));
+const labels = (items: TrayMenuItem[]) =>
+  items.map((item) => (item.kind === "separator" ? "-" : item.label));
 const item = (items: TrayMenuItem[], action: string) =>
   items.find((entry) => entry.kind === "item" && entry.action === action) as Extract<
     TrayMenuItem,
@@ -32,9 +34,9 @@ const item = (items: TrayMenuItem[], action: string) =>
   >;
 
 describe("tray status and tooltip", () => {
-  test("names the count while connected and the state otherwise", () => {
-    expect(trayStatus({ ...base, count: 3 })).toBe("Braucht dich (3)");
-    expect(trayStatus(base)).toBe("Nichts braucht dich gerade");
+  test("names the inbox count while connected and the connection state otherwise", () => {
+    expect(trayStatus({ ...base, count: 3 })).toBe("Eingang (3)");
+    expect(trayStatus(base)).toBe("Eingang");
     expect(trayStatus({ ...base, connection: "offline", count: 3 })).toBe(
       "Keine Verbindung zum Server",
     );
@@ -43,7 +45,7 @@ describe("tray status and tooltip", () => {
   });
 
   test("the tooltip carries the app name, the status and until when banners are off", () => {
-    expect(trayTooltip("SubKit", { ...base, count: 2 })).toBe("SubKit – Braucht dich (2)");
+    expect(trayTooltip("SubKit", { ...base, count: 2 })).toBe("SubKit – Eingang (2)");
     expect(
       trayTooltip("SubKit Dev", {
         ...base,
@@ -51,7 +53,7 @@ describe("tray status and tooltip", () => {
         count: 1,
         mute: { reason: "paused", until: at(14, 30) },
       }),
-    ).toBe("SubKit Dev – Needs you (1) · Paused until 02:30 PM");
+    ).toBe("SubKit Dev – Inbox (1) · Paused until 02:30 PM");
   });
 
   test("the menu bar shows the count only while it is current", () => {
@@ -64,47 +66,81 @@ describe("tray status and tooltip", () => {
 });
 
 describe("tray menu", () => {
-  test("follows the order of the click-dummy", () => {
-    const menu = trayMenu({ ...base, update: { label: "Nach Updates suchen", enabled: true } });
-    expect(actions(menu)).toEqual([
+  test("holds only open, inbox, quick note, report, pause, settings and quit", () => {
+    expect(actions(trayMenu(base))).toEqual([
       "open",
-      "needsYou",
-      "-",
-      "pause",
-      "launchAtLogin",
-      "update",
+      "inbox",
       "quickCapture",
       "-",
-      "settings",
       "reportProblem",
+      "pause",
+      "settings",
+      "-",
       "quit",
     ]);
-    expect(item(menu, "quickCapture")).toMatchObject({
+    expect(new Set(actions(trayMenu(base)).filter((action) => action !== "-"))).toEqual(
+      new Set(TRAY_ACTIONS.filter((action) => action !== "resume")),
+    );
+  });
+
+  test("reads the same entries in German and English", () => {
+    expect(labels(trayMenu({ ...base, count: 2 }))).toEqual([
+      "SubKit öffnen",
+      "Eingang (2)",
+      "Schnellnotiz …",
+      "-",
+      "Problem melden …",
+      "1 Stunde pausieren",
+      "Einstellungen …",
+      "-",
+      "SubKit beenden",
+    ]);
+    expect(labels(trayMenu({ ...base, locale: "en", count: 2 }))).toEqual([
+      "Open SubKit",
+      "Inbox (2)",
+      "Quick note …",
+      "-",
+      "Report a problem…",
+      "Pause for 1 hour",
+      "Settings…",
+      "-",
+      "Quit SubKit",
+    ]);
+  });
+
+  test("quick note carries its shortcut and is disabled while offline", () => {
+    expect(item(trayMenu(base), "quickCapture")).toMatchObject({
       label: "Schnellnotiz …",
       accelerator: "Alt+Space",
       enabled: true,
     });
+    expect(item(trayMenu({ ...base, connection: "offline" }), "quickCapture").enabled).toBe(false);
   });
 
-  test("keeps “Launch at login” as a checkbox", () => {
-    expect(item(trayMenu(base), "launchAtLogin")).toMatchObject({
-      label: "Beim Anmelden starten",
-      checked: true,
+  test("the inbox opens only while connected and shows the connection state otherwise", () => {
+    expect(item(trayMenu({ ...base, count: 5 }), "inbox")).toMatchObject({
+      label: "Eingang (5)",
       enabled: true,
+    });
+    expect(item(trayMenu({ ...base, connection: "offline" }), "inbox")).toMatchObject({
+      label: "Keine Verbindung zum Server",
+      enabled: false,
     });
   });
 
-  test("“Needs you” carries the count and opens only while connected", () => {
-    expect(item(trayMenu({ ...base, count: 5 }), "needsYou")).toMatchObject({
-      label: "Braucht dich (5)",
-      enabled: true,
-    });
-    expect(item(trayMenu({ ...base, connection: "offline" }), "needsYou").enabled).toBe(false);
-    const approval = { kind: "payment" as const, href: "/settings?area=vault", count: 2 };
-    expect(item(trayMenu({ ...base, approval }), "approval").label).toBe("Zahlung freigeben (2)");
-    expect(trayMenu({ ...base, approval, connection: "offline" }).length).toBe(
-      trayMenu({ ...base, connection: "offline" }).length,
+  test("the inbox opens a pending approval first, otherwise the inbox page", () => {
+    expect(inboxHref(null)).toBe(INBOX_PATH);
+    expect(INBOX_PATH).toBe("/intake");
+    expect(inboxHref({ kind: "payment", href: "/vault?approval=1", count: 1 })).toBe(
+      "/vault?approval=1",
     );
+  });
+
+  test("report a problem, settings and quit stay available without a server", () => {
+    const menu = trayMenu({ ...base, connection: "signed-out", quickCapture: null });
+    expect(actions(menu)).not.toContain("quickCapture");
+    for (const action of ["open", "reportProblem", "settings", "quit"])
+      expect(item(menu, action).enabled).toBe(true);
   });
 
   test("a pause turns into resume and names the time banners come back", () => {
@@ -119,7 +155,7 @@ describe("tray menu", () => {
   test("quiet hours keep the pause item and name their end", () => {
     const menu = trayMenu({ ...base, mute: { reason: "quiet-hours", until: at(7, 0) } });
     expect(item(menu, "pause")).toMatchObject({
-      label: "Benachrichtigungen 1 Stunde pausieren",
+      label: "1 Stunde pausieren",
       sublabel: "Ruhezeit bis 07:00 Uhr",
     });
   });
@@ -136,29 +172,6 @@ describe("tray menu", () => {
         "pause",
       ).sublabel,
     ).toBe("Quiet hours");
-  });
-
-  test("without a signed-in server there is no quick note and no update item", () => {
-    const menu = trayMenu({ ...base, connection: "signed-out", quickCapture: null });
-    expect(actions(menu)).not.toContain("quickCapture");
-    expect(actions(menu)).not.toContain("update");
-  });
-
-  test("a running live session offers its live view right below “Needs you”", () => {
-    const items = trayMenu({ ...base, liveView: true });
-    expect(items[2]).toEqual({
-      kind: "item",
-      action: "liveView",
-      label: "Live-Ansicht öffnen",
-      enabled: true,
-    });
-    expect(trayMenu(base).some((item) => item.kind === "item" && item.action === "liveView")).toBe(
-      false,
-    );
-  });
-
-  test("quick capture is disabled while offline", () => {
-    expect(item(trayMenu({ ...base, connection: "offline" }), "quickCapture").enabled).toBe(false);
   });
 });
 

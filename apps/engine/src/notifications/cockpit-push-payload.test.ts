@@ -53,7 +53,7 @@ describe("cockpit push payload", () => {
               { verb: "open_runs", href: "/cockpit/runs", primary: false, permission: "x" },
               {
                 verb: "review",
-                href: `/cockpit?review=workflow:${WORKFLOW}`,
+                href: `/cockpit/intake?review=workflow:${WORKFLOW}`,
                 primary: true,
                 permission: "workflow:write",
               },
@@ -76,7 +76,7 @@ describe("cockpit push payload", () => {
           id: `workflow:${WORKFLOW}`,
           class: "stopped",
           severity: "critical",
-          href: `/cockpit?review=workflow:${WORKFLOW}`,
+          href: `/cockpit/intake?review=workflow:${WORKFLOW}`,
         },
       ],
       more: 0,

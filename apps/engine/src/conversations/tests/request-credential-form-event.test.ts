@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { FIELD_WORDS } from "@shared/i18n/field-titles.ts";
 import { and, eq } from "drizzle-orm";
 import {
   conversationElicitations,
@@ -224,6 +225,6 @@ describe("POST /v1/conversations/{id}/messages — request_credential_form event
       );
     const input = row?.input as { fields: Array<{ label: string; type: string }> };
     expect(input.fields[0]?.type).toBe("password");
-    expect(input.fields[0]?.label).toBe("credential");
+    expect(input.fields[0]?.label).toBe(FIELD_WORDS.en.credential);
   }, 60_000);
 });

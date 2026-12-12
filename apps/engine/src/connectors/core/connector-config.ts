@@ -1,5 +1,6 @@
 import type { CatalogMetadataPatch } from "../../api/catalog-metadata.ts";
 import type { AuthType, DriverName, Environment } from "../types.ts";
+import { circuitPauseBlocks } from "./circuit-policy.ts";
 import {
   validateConnectorAuthType,
   validateMcpAuthConsistency,
@@ -69,12 +70,14 @@ export function isCircuitOpenBlocking(
     circuit_state: "closed" | "open" | "half-open";
     circuit_opened_at: Date | null;
     circuit_reset_ms: number;
+    circuit_open_until?: Date | null;
   }>,
   nowMs: number,
 ): boolean {
-  if (connector.circuit_state !== "open") return false;
-  if (connector.circuit_opened_at === null) return false;
-  return nowMs - connector.circuit_opened_at.getTime() < connector.circuit_reset_ms;
+  return circuitPauseBlocks(
+    { ...connector, circuit_open_until: connector.circuit_open_until ?? null },
+    nowMs,
+  );
 }
 
 export function connectorEnvironmentKey(connectorId: string, environment: Environment): string {

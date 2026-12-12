@@ -34,7 +34,7 @@ qa_launcher_begin() {
     qa/lib/local-connectors.mjs qa/lib/local-data-services.mjs
     qa/lib/stdio-journey.mjs qa/lib/stdio-cockpit.mjs qa/lib/fixtures/env-dump-mcp.mjs
     qa/release.py qa/release-public-key.pem qa/release-pin.sh qa/lib/database.sh qa/lib/reset-database.mjs
-    qa/lib/object-store.sh qa/lib/reset-bucket.mjs
+    qa/lib/object-store.sh qa/lib/compose-object-store-secret.sh qa/lib/reset-bucket.mjs
     qa/provider-suites/compose-teardown.sh)
   git diff --exit-code HEAD -- "$QA_JOURNEY_DIR" "${shared[@]}"
   git rev-parse HEAD > "$QA_RESULTS/qa-commit.txt"
@@ -47,17 +47,20 @@ qa_launcher_begin() {
   QA_LAUNCHER_PROJECT="qa-$(basename "$QA_JOURNEY_DIR" | cut -c1-40)-$(openssl rand -hex 6)"
   QA_LAUNCHER_COMPOSE=(docker compose -p "$QA_LAUNCHER_PROJECT" -f "$QA_RUNTIME/evidence/docker-compose.yml")
   QA_ENGINE_PID=
+  QA_FIXTURE_PID=
   date -u +%s > "$QA_RUNTIME/started"
   trap qa_launcher_cleanup EXIT
 }
 
 qa_launcher_cleanup() {
-  local remaining=0
-  if [[ -n "$QA_ENGINE_PID" ]]; then
-    kill "$QA_ENGINE_PID" 2>/dev/null || true
-    wait "$QA_ENGINE_PID" 2>/dev/null || true
-    if kill -0 "$QA_ENGINE_PID" 2>/dev/null; then remaining=1; fi
-  fi
+  local remaining=0 child
+  for child in "$QA_ENGINE_PID" "${QA_FIXTURE_PID:-}"; do
+    if [[ -n "$child" ]]; then
+      kill "$child" 2>/dev/null || true
+      wait "$child" 2>/dev/null || true
+      if kill -0 "$child" 2>/dev/null; then remaining=$((remaining + 1)); fi
+    fi
+  done
   printf '{"remaining_processes":%d}\n' "$remaining" > "$QA_RESULTS/process-teardown.json"
   printf '{"runtime_seconds":%d}\n' "$(( $(date -u +%s) - $(cat "$QA_RUNTIME/started") ))" > "$QA_RESULTS/runtime-seconds.json"
   [[ $remaining == 0 ]]
@@ -77,20 +80,82 @@ qa_launcher_assert_release() {
   local commit="${1:?pinned commit is required}"
   cp "$QA_RUNTIME/evidence/release.json" "$QA_RESULTS/release.json"
   [[ $(jq -er .product_commit "$QA_RESULTS/release.json") == "$commit" ]]
-  [[ $(jq -er .release.commit "$QA_LAUNCHER_RESERVATION") == "$commit" ]]
+  if [[ ${2:-} == --legacy-bulk-reservation ]] && jq -e 'type == "object" and (has("release") | not)' "$QA_LAUNCHER_RESERVATION" >/dev/null; then
+    [[ $(jq -er .producer "$QA_LAUNCHER_RESERVATION") == "Bulk retest" ]]
+  else
+    [[ $(jq -er .release.commit "$QA_LAUNCHER_RESERVATION") == "$commit" ]]
+  fi
+}
+
+qa_launcher_prepare_cli() {
+  export QA_RELEASE QA_CLI
+  QA_RELEASE=$(jq -c . "$QA_RESULTS/release.json")
+  python3 qa/release.py download subkit-linux-x64
+  QA_CLI="$QA_RUNTIME/subkit-linux-x64"
+  chmod 700 "$QA_CLI"
+  "$QA_CLI" --version > "$QA_RESULTS/cli-version.txt"
+  [[ $(cat "$QA_RESULTS/cli-version.txt") == "$QA_PIN_VERSION" ]]
+  sha256sum "$QA_CLI" | cut -d ' ' -f1 > "$QA_RESULTS/cli-binary.sha256"
+}
+
+qa_launcher_wait_ready() {
+  local base="${1:?Engine base URL is required}" pid="${2:?Engine or log follower PID is required}"
+  for _ in {1..60}; do
+    if curl -fsS "$base/ready" >/dev/null 2>&1; then break; fi
+    kill -0 "$pid" || return 1
+    sleep 1
+  done
+  curl -fsS "$base/ready" >/dev/null
 }
 
 qa_launcher_start_engine() {
   export SUBKIT_IMAGE="$QA_PIN_ENGINE_IMAGE"
-  local expected binary="$QA_RUNTIME/engine_linux_x64" port
-  expected=$(jq -er '.asset_digests.engine_linux_x64 | sub("^sha256:"; "")' "$QA_RESULTS/release.json")
-  curl -fsSL --retry 2 "https://github.com/MikeBild/subkit/releases/download/$QA_PIN_TAG/engine_linux_x64" -o "$binary"
+  local port expected binary="$QA_RUNTIME/engine_linux_x64"
+  if [[ ${1:-} == --signed-memfd ]]; then
+    local assets=${QA_SIGNED_ASSETS:?Supply the signed release assets}
+    binary=${QA_ENGINE_MEMFD:?Supply the staged Engine executable}
+    mkdir -p "$QA_RUNTIME/evidence"
+    openssl pkeyutl -verify -pubin -inkey "${QA_RELEASE_PUBLIC_KEY:-qa/release-public-key.pem}" -rawin \
+      -in "$assets/SHA256SUMS" -sigfile "$assets/SHA256SUMS.sig" > "$QA_RESULTS/signature.txt"
+    (cd "$assets" && sha256sum --ignore-missing -c SHA256SUMS) > "$QA_RESULTS/asset-verification.txt"
+    grep -Fx 'docker-compose.yml: OK' "$QA_RESULTS/asset-verification.txt"
+    cp "$assets/docker-compose.yml" "$QA_RUNTIME/evidence/"
+    expected=$(awk '$2=="engine_linux_x64" {print $1}' "$assets/SHA256SUMS")
+    jq '.release' "$QA_LAUNCHER_RESERVATION" > "$QA_RESULTS/release.json"
+    [[ -x "$binary" ]]
+  else
+    expected=$(jq -er '.asset_digests.engine_linux_x64 | sub("^sha256:"; "")' "$QA_RESULTS/release.json")
+    local cached="${QA_RELEASE_CACHE:-}/engine_linux_x64"
+    if [[ ${1:-} == --resolved-cache ]]; then
+      SUBKIT_IMAGE=$(jq -er .engine_image "$QA_RESULTS/release.json")
+      if [[ -f "$cached" ]]; then
+        printf '%s  %s\n' "$expected" "$cached" | sha256sum -c -
+      fi
+      local metadata
+      metadata=$(jq -c . "$QA_RESULTS/release.json")
+      QA_RELEASE="$metadata" python3 qa/release.py download engine_linux_x64
+    elif [[ -n ${QA_RELEASE_CACHE:-} && -f "$cached" ]] && printf '%s  %s\n' "$expected" "$cached" | sha256sum -c - >/dev/null; then
+      cp "$cached" "$binary"
+    else
+      curl -fsSL --http1.1 --retry 3 --retry-all-errors "https://github.com/MikeBild/subkit/releases/download/$QA_PIN_TAG/engine_linux_x64" -o "$binary"
+    fi
+  fi
   printf '%s  %s\n' "$expected" "$binary" | sha256sum -c -
-  chmod 700 "$binary"
+  if [[ ${1:-} != --signed-memfd ]]; then chmod 700 "$binary"; fi
   printf '%s\n' "$expected" > "$QA_RESULTS/engine-binary.sha256"
   qa_database_up "$QA_LAUNCHER_PROJECT" "$QA_RESULTS" "${QA_LAUNCHER_COMPOSE[@]}"
   local mode="${QA_DEPLOYMENT_MODE:-local_workspace}" storage=filesystem
   # In small factory jobs the signed Engine can fall back to text search without loading WASM embeddings.
+  # A journey must opt in explicitly; never inherit an ambient SUBKIT_ALLOW_MOCK.
+  local -a mock=()
+  if [[ ${1:-} == --allow-mock ]]; then
+    mock=(SUBKIT_ALLOW_MOCK=1)
+  fi
+  # The legacy multi-user MCP journeys select their provider explicitly.
+  if [[ ${2:-} == --mock-provider ]]; then
+    [[ $mode == server ]]
+    mock+=(LLM_PROVIDER=mock SUBKIT_ALLOW_MOCK=1)
+  fi
   local -a wasm=()
   if [[ ${QA_ENGINE_DISABLE_WASM_SIMD:-0} == 1 ]]; then
     wasm=(BUN_JSC_useWasmSIMD=0)
@@ -116,16 +181,11 @@ qa_launcher_start_engine() {
       NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" SUBKIT_DEPLOYMENT_MODE="$mode" SUBKIT_LOCAL_PORT="$port" \
       ${BUN_JSC_forceRAMSize:+BUN_JSC_forceRAMSize="$BUN_JSC_forceRAMSize"} \
       DATABASE_URL="$QA_DATABASE_URL" MASTER_KEY="$MASTER_KEY" \
-      SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" "${objects[@]}" "${wasm[@]}" "$binary"
+      SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" "${objects[@]}" "${wasm[@]}" "${mock[@]}" "$binary"
   ) <"$QA_RUNTIME/launcher.stdin" 9>&- > "$QA_RUNTIME/engine.raw" 2>&1 &
   QA_ENGINE_PID=$!
   printf '{"launch_secret":"%s"}\n' "$(cat "$QA_LOCAL_LAUNCH")" >&9
-  for _ in {1..60}; do
-    if curl -fsS "$QA_BASE/ready" >/dev/null 2>&1; then break; fi
-    kill -0 "$QA_ENGINE_PID"
-    sleep 1
-  done
-  curl -fsS "$QA_BASE/ready" >/dev/null
+  qa_launcher_wait_ready "$QA_BASE" "$QA_ENGINE_PID"
 }
 
 # Engine in Docker the way the release ships it (QA-9 J10): the release's own Compose stack (Postgres,
@@ -136,8 +196,12 @@ qa_launcher_start_engine() {
 qa_launcher_start_docker_engine() {
   export SUBKIT_IMAGE="$QA_PIN_ENGINE_IMAGE" QA_DOCKER_HOST_GATEWAY QA_BASE
   QA_DATABASE_MODE=compose
+  local -a mock=(env -u SUBKIT_ALLOW_MOCK)
+  if [[ ${1:-} == --allow-mock ]]; then
+    mock=(env SUBKIT_ALLOW_MOCK=1)
+  fi
   jq -n --arg image "$SUBKIT_IMAGE" '{engine:"pinned Engine image in the release Compose stack",image:$image,storage:"release Compose object store",deployment:"server (Docker)",database:"isolated release Compose Postgres"}' > "$QA_RESULTS/runtime.json"
-  "${QA_LAUNCHER_COMPOSE[@]}" up -d --wait --wait-timeout 240 engine
+  "${mock[@]}" "${QA_LAUNCHER_COMPOSE[@]}" up -d --wait --wait-timeout 240 engine
   QA_BASE="http://$("${QA_LAUNCHER_COMPOSE[@]}" port engine 3000)"
   QA_DOCKER_HOST_GATEWAY=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
   [[ $QA_BASE == http://127.0.0.1:* && $QA_DOCKER_HOST_GATEWAY =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]

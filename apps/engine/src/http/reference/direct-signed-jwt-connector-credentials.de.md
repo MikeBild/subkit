@@ -32,7 +32,7 @@ kann außerdem mit `POST /v1/connectors/{id}/docs/ingest` importiert werden, mit
 
 ### Einen Connector mit signiertem JWT einrichten
 
-Wähle im Cockpit unter **Connectors** **Connector hinzufügen → Aus Vorlage → App Store Connect** und öffne dann den
+Wähle im Cockpit unter **Einstellungen** › **Konnektoren** **Connector hinzufügen → Aus Vorlage → App Store Connect** und öffne dann den
 vorhandenen Bearbeitungsdialog des Connectors. Gib die öffentliche Key ID und entweder die Issuer-ID
 (Team-Schlüssel) oder das Subject `user` (individueller Schlüssel) ein. Füge den privaten Schlüssel in das
 Feld für den privaten Schlüssel ein, speichere und führe den Connector-Test aus. Dass ein Schlüssel gespeichert ist,

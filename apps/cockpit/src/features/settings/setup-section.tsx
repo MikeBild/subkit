@@ -1,5 +1,6 @@
 import { IconTile } from "@ui/atoms/icon-tile";
 import { Panel } from "@ui/atoms/pill";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { ErrorNotice } from "@ui/molecules/error-notice";
 import { StatusStrip } from "@ui/molecules/status-strip";
 import { Fragment, type ReactNode, useState } from "react";
@@ -114,6 +115,46 @@ function ApproverStatus({
   );
 }
 
+const SETUP_AREA = "flex flex-col gap-4";
+const SETUP_PANEL = "divide-y py-1";
+const SETUP_ROW = "py-3";
+const SETUP_ROW_LINE = "flex flex-wrap items-center gap-3";
+const SETUP_ROW_TEXT = "min-w-0 flex-1 basis-40 break-words";
+
+function OpenSetupButton() {
+  const { t } = useI18n();
+  return (
+    <Button asChild size="sm" variant="outline" className="self-start">
+      <a data-testid="settings-setup-open" href={absolute("/?setup=1")}>
+        {t("setup.openSetup")}
+      </a>
+    </Button>
+  );
+}
+
+export function SetupSectionSkeleton() {
+  return (
+    <div className={SETUP_AREA} data-slot="settings-setup-skeleton">
+      <OpenSetupButton />
+      <Panel className={SETUP_PANEL}>
+        {SETUP_KEYS.map((k, index) => (
+          <div key={k} aria-hidden className={SETUP_ROW}>
+            <div className={SETUP_ROW_LINE}>
+              <Skeleton className="size-8 shrink-0 rounded-lg" />
+              <div className={`${SETUP_ROW_TEXT} flex flex-col gap-1`}>
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className={index % 2 ? "h-4 w-32" : "h-4 w-48"} />
+                <Skeleton className="h-3 w-56" />
+              </div>
+              <Skeleton className="h-10 w-20 rounded-control" />
+            </div>
+          </div>
+        ))}
+      </Panel>
+    </div>
+  );
+}
+
 export function SetupSection() {
   const { t } = useI18n();
   const a = useSetupSettings();
@@ -133,7 +174,15 @@ export function SetupSection() {
         rows={errorRows(a.query.error, t)}
       />
     );
-  if (!a.stored || !a.setup) return <DataState state="loading" testId="settings-setup-loading" />;
+  if (!a.stored || !a.setup)
+    return (
+      <DataState
+        state="loading"
+        line={t("platform.inProgress")}
+        testId="settings-setup-loading"
+        skeleton={<SetupSectionSkeleton />}
+      />
+    );
   return (
     <>
       <SetupSectionPanel
@@ -209,12 +258,8 @@ export function SetupSectionPanel({
   const s = { setup, stored };
   const a = { saving, saveError, retry, invitation };
   return (
-    <div className="flex flex-col gap-4" data-testid="settings-area-setup">
-      <Button asChild size="sm" variant="outline" className="self-start">
-        <a data-testid="settings-setup-open" href={absolute("/?setup=1")}>
-          {t("setup.openSetup")}
-        </a>
-      </Button>
+    <div className={SETUP_AREA} data-testid="settings-area-setup">
+      <OpenSetupButton />
       {a.saveError ? (
         <ErrorNotice
           testId="settings-setup-save-failed"
@@ -229,16 +274,16 @@ export function SetupSectionPanel({
           rows={errorRows(a.saveError, t)}
         />
       ) : null}
-      <Panel className="divide-y py-1">
+      <Panel className={SETUP_PANEL}>
         {SETUP_KEYS.map((k, index) => (
           <Fragment key={k}>
             {index === 1 ? ai : null}
-            <div className="py-3" data-testid={`settings-question-setup-${k}`}>
-              <div className="flex items-center gap-3">
+            <div className={SETUP_ROW} data-testid={`settings-question-setup-${k}`}>
+              <div className={SETUP_ROW_LINE}>
                 <IconTile icon={SETUP_ICON[k]} size="md" />
-                <div className="min-w-0 flex-1">
+                <div className={SETUP_ROW_TEXT}>
                   <p className="text-sm font-medium">{t(`setup.question.${k}`)}</p>
-                  <p className="truncate text-sm" data-testid={`settings-setup-value-${k}`}>
+                  <p className="line-clamp-2 text-sm" data-testid={`settings-setup-value-${k}`}>
                     {setupValue(k, s.setup, t)}
                   </p>
                   <p

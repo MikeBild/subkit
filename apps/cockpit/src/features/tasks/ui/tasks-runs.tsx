@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { DataTableColumn } from "@ui/lib/table";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ApiError } from "@/api/client";
@@ -7,9 +8,7 @@ import {
   ActionButton,
   ActionMenu,
   Button,
-  type CockpitColumn,
   DataState,
-  DataTable,
   type DialogError,
   dialogFailure,
   type Fact,
@@ -20,6 +19,7 @@ import {
   TabBody,
   TechnicalDetails,
 } from "@/components/cockpit/patterns";
+import { RecordTable } from "@/components/cockpit/record-table";
 import { MISSING, tableColumns } from "@/components/cockpit/table-columns";
 import { useI18n } from "@/lib/i18n-context";
 import { completeTaskRun, refreshTask, rejectTaskRun } from "../api/tasks-queries";
@@ -63,23 +63,18 @@ export function TaskRunsTab({
   onOpen(run: TaskRun): void;
 }) {
   const { t, tn, dateTime } = useI18n();
-  const columns = useMemo<CockpitColumn<TaskRun>[]>(() => {
+  const columns = useMemo<DataTableColumn<TaskRun>[]>(() => {
     const column = tableColumns<TaskRun>({ t, dateTime });
     return [
       column.date("created_at", (row) => row.created_at, t("tasks.runs.column.started"), {
         width: "w-[30%]",
         cardLabel: false,
       }),
-      column.custom(
-        "state",
-        (row) => row.state,
-        t("tasks.runs.column.state"),
-        (row) => <RunStateBadge run={row} />,
-        { width: "w-[28%]" },
-      ),
+      column.custom("state", t("tasks.runs.column.state"), (row) => <RunStateBadge run={row} />, {
+        width: "w-[28%]",
+      }),
       column.custom(
         "trigger",
-        (row) => row.trigger,
         t("tasks.runs.column.trigger"),
         (row) => t(triggerKey(row.trigger)),
         { width: "w-[20%]", priority: "low" },
@@ -95,41 +90,17 @@ export function TaskRunsTab({
       testId="task-runs"
       summary={pending || failed ? undefined : tn("tasks.runs.summary", total ?? runs.length)}
     >
-      <DataTable
+      <RecordTable
         columns={columns}
         data={runs}
-        sorting={[]}
-        onSortingChange={() => undefined}
         onOpen={onOpen}
         rowLabel={(row) => t("tasks.runs.open", { date: dateTime(row.created_at) })}
         getRowId={(row) => row.id}
         pending={pending}
-        error={
-          failed
-            ? {
-                title: t("tasks.runs.loadFailed"),
-                description: t("resource.loadFailedDescription"),
-                retryLabel: t("session.retry"),
-                onRetry,
-              }
-            : null
-        }
-        emptyState={{
-          zero: { title: t("tasks.runs.none") },
-          filtered: {
-            title: t("tasks.runs.none"),
-            description: t("resource.broaderSearch"),
-            resetLabel: t("catalog.clearFilters"),
-            onReset: () => undefined,
-          },
-        }}
-        hasActiveFilters={false}
         total={total}
-        columnsLabel={t("catalog.columns")}
-        actionsLabel={t("common.actions")}
         collectionId="task-runs"
-        collectionTier="embedded"
-        pickColumns={false}
+        error={failed ? { line: t("tasks.runs.loadFailed"), onRetry } : null}
+        emptyLine={t("tasks.runs.none")}
       />
     </TabBody>
   );

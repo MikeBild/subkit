@@ -1,6 +1,5 @@
 import { z } from "@hono/zod-openapi";
 import {
-  recordConnectorCreated,
   recordConnectorSavedOverride,
   recordConnectorUpdated,
 } from "../../audit/recorders/index.ts";
@@ -17,7 +16,7 @@ import {
 } from "../persistence/save-connector.ts";
 import { readConversationTargets } from "../service/tool-state.ts";
 import { auditActorFromToolContext } from "./audit-actor.ts";
-import type { ConversationTool, ToolResult } from "./index.ts";
+import type { ConversationTool, ToolContext, ToolResult } from "./index.ts";
 import { buildConnectorUsage } from "./usage-guidance.ts";
 
 const bearerCredentialInput = z.object({
@@ -104,11 +103,17 @@ type Credential = z.infer<typeof credentialInput>;
 export const saveConnectorDraftTool: ConversationTool = {
   name: "save_connector_draft",
   description:
-    "Diagnostic re-issue: persist the draft atomically with an optionally-rotated credential. The normal commit path is the harness auto-persist on `ask_user_form` submit — only call this tool when the operator wants to re-save (rotate credential, recover from a partial write, or save with `force_save: true` after a failed probe).",
+    "Save an inspected/validated MCP OAuth draft before sign-in (returns needs_sign_in and a sign_in link), or diagnostic re-issue: persist the draft atomically with an optionally-rotated credential. For other connectors the normal commit path is harness auto-persist on `ask_user_form` submit; use this tool when the operator wants to re-save (rotate credential, recover from a partial write, or save with `force_save: true` after a failed probe).",
   inputSchema,
   category: "tenant_write",
   authoring_resource: "connector",
   requires_draft: true,
+  async precheck(ctx, rawArgs) {
+    const parsed = inputSchema.safeParse(rawArgs);
+    if (!parsed.success || parsed.data.force_save) return { ok: true };
+    const unchanged = await alreadyPersisted(ctx, parsed.data.environment, parsed.data.credential);
+    return unchanged ? { ok: false, result: unchanged } : { ok: true };
+  },
   async execute(ctx, rawArgs): Promise<ToolResult> {
     const args = inputSchema.parse(rawArgs);
     logger.info({
@@ -144,6 +149,8 @@ export const saveConnectorDraftTool: ConversationTool = {
     if (existingSavedId) {
       const existing = await getConnector(ctx.tenant_id, existingSavedId, ctx.db);
       if (existing) {
+        const unchanged = await alreadyPersisted(ctx, args.environment, supplied);
+        if (unchanged) return unchanged;
         const credentialMatches = await existingCredentialMatches({
           tenant_id: ctx.tenant_id,
           connector_id: existing.id,
@@ -153,39 +160,6 @@ export const saveConnectorDraftTool: ConversationTool = {
         });
         const fieldPatch = connectorFieldPatch(connector, existing);
         const fieldsChanged = Object.keys(fieldPatch).length > 0;
-        if (credentialMatches && !fieldsChanged) {
-          logger.info({
-            module: "conversation_tool",
-            action: "save_connector_draft.already_persisted",
-            tenant_id: ctx.tenant_id,
-            conversation_id: ctx.conversation_id,
-            connector_id: existing.id,
-          });
-          const usage = buildConnectorUsage({
-            id: existing.id,
-            slug: existing.slug,
-            display_name: existing.display_name,
-            environment: existing.environment,
-            driver: existing.driver,
-          });
-          return {
-            ok: true,
-            data: {
-              already_persisted: true,
-              connector_id: existing.id,
-              connector: {
-                id: existing.id,
-                slug: existing.slug,
-                display_name: existing.display_name,
-                environment: existing.environment,
-                driver: existing.driver,
-              },
-              usage,
-              next_best_actions: ["inspect_connector", "list_connectors"],
-              next_prompt: usage.follow_up,
-            },
-          };
-        }
         const reissueKind = !credentialMatches ? "credential_rotated" : "field_edit";
         const result = await saveConnectorAtomic({
           ctx,
@@ -299,37 +273,22 @@ export const saveConnectorDraftTool: ConversationTool = {
       });
       connector_id = targets?.target_connector_id ?? null;
     }
-    if (connector_id) {
-      if (probeFailed) {
-        await recordConnectorSavedOverride({
-          tenant_id: ctx.tenant_id,
-          ...auditActorFromToolContext(ctx),
-          executor: ctx.db,
-          connector_id,
-          slug: connector?.slug ?? "",
-          driver: connector?.driver ?? "",
-          environment: args.environment,
-          reason: "manual_re_issue",
-          source: "tool_call",
-          tool: "save_connector_draft",
-          kind: "probe_override",
-          latest_probe: connector?.latest_probe ?? null,
-          probe_failure_code: connector?.latest_probe?.failure_code ?? null,
-        });
-      } else {
-        await recordConnectorCreated({
-          tenant_id: ctx.tenant_id,
-          ...auditActorFromToolContext(ctx),
-          executor: ctx.db,
-          connector_id,
-          slug: connector?.slug ?? "",
-          driver: connector?.driver ?? "",
-          environment: args.environment,
-          reason: "manual_re_issue",
-          source: "tool_call",
-          ...(supplied ? { credential_persisted: true } : {}),
-        });
-      }
+    if (connector_id && probeFailed) {
+      await recordConnectorSavedOverride({
+        tenant_id: ctx.tenant_id,
+        ...auditActorFromToolContext(ctx),
+        executor: ctx.db,
+        connector_id,
+        slug: connector?.slug ?? "",
+        driver: connector?.driver ?? "",
+        environment: args.environment,
+        reason: "manual_re_issue",
+        source: "tool_call",
+        tool: "save_connector_draft",
+        kind: "probe_override",
+        latest_probe: connector?.latest_probe ?? null,
+        probe_failure_code: connector?.latest_probe?.failure_code ?? null,
+      });
     }
     logger.info({
       module: "conversation_tool",
@@ -356,6 +315,58 @@ export const saveConnectorDraftTool: ConversationTool = {
     };
   },
 };
+
+async function alreadyPersisted(
+  ctx: ToolContext,
+  environment: "dev" | "prod",
+  supplied: Credential | undefined,
+): Promise<ToolResult | null> {
+  const connector = ctx.getDraft().connector;
+  const savedId = connector?.saved_connector_id ?? null;
+  if (!savedId) return null;
+  const existing = await getConnector(ctx.tenant_id, savedId, ctx.db);
+  if (!existing) return null;
+  const credentialMatches = await existingCredentialMatches({
+    tenant_id: ctx.tenant_id,
+    connector_id: existing.id,
+    environment,
+    supplied,
+    db: ctx.db as Db,
+  });
+  if (!credentialMatches || Object.keys(connectorFieldPatch(connector, existing)).length > 0)
+    return null;
+  logger.info({
+    module: "conversation_tool",
+    action: "save_connector_draft.already_persisted",
+    tenant_id: ctx.tenant_id,
+    conversation_id: ctx.conversation_id,
+    connector_id: existing.id,
+  });
+  const usage = buildConnectorUsage({
+    id: existing.id,
+    slug: existing.slug,
+    display_name: existing.display_name,
+    environment: existing.environment,
+    driver: existing.driver,
+  });
+  return {
+    ok: true,
+    data: {
+      already_persisted: true,
+      connector_id: existing.id,
+      connector: {
+        id: existing.id,
+        slug: existing.slug,
+        display_name: existing.display_name,
+        environment: existing.environment,
+        driver: existing.driver,
+      },
+      usage,
+      next_best_actions: ["inspect_connector", "list_connectors"],
+      next_prompt: usage.follow_up,
+    },
+  };
+}
 
 async function existingCredentialMatches(p: {
   tenant_id: string;

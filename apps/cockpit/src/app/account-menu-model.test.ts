@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { visibleSettingAreas } from "@/features/settings";
 import { ACCOUNT_MENU_HREF, accountMenu, HEADER_ACTIONS } from "./account-menu-model";
-import { visibleSidebarNavigation } from "./navigation";
+import { navigationTarget, visibleRail } from "./navigation";
 
 const ROLES = {
   admin: {
@@ -42,11 +42,12 @@ const everyone = (Object.keys(ROLES) as (keyof typeof ROLES)[]).flatMap((role) =
 ]);
 
 describe("the account menu", () => {
-  test("an admin reaches the pause and API access in Settings, so the menu shows neither", () => {
+  test("an admin reaches API access in Settings, the pause stays in the menu", () => {
     expect(menuFor("admin", true)).toEqual([
       ["profile"],
       ["language", "theme"],
-      ["docs", "releaseNotes", "install"],
+      ["pause"],
+      ["docs", "releaseNotes", "reportProblem", "install"],
       ["signOut"],
     ]);
   });
@@ -55,18 +56,18 @@ describe("the account menu", () => {
     expect(menuFor("member")).toEqual([
       ["profile"],
       ["language", "theme"],
-      ["apiAccess"],
-      ["docs", "releaseNotes"],
+      ["apiAccess", "pause"],
+      ["docs", "releaseNotes", "reportProblem"],
       ["signOut"],
     ]);
   });
 
-  test("an enduser without the notifications area finds the pause in the menu, and no API access", () => {
+  test("an enduser finds the pause in the menu, and no API access", () => {
     expect(menuFor("enduser")).toEqual([
       ["profile"],
       ["language", "theme"],
       ["pause"],
-      ["docs", "releaseNotes"],
+      ["docs", "releaseNotes", "reportProblem"],
       ["signOut"],
     ]);
   });
@@ -85,10 +86,8 @@ describe("the account menu", () => {
         expect((HEADER_ACTIONS as readonly string[]).includes(entry)).toBe(false);
   });
 
-  test("no entry leads to a page the sidebar already offers", () => {
-    const sidebar = visibleSidebarNavigation(ROLES.admin.permissions).flatMap((group) =>
-      group.items.map((item) => item.path),
-    );
+  test("no entry leads to a page the rail already offers", () => {
+    const sidebar = visibleRail(ROLES.admin.permissions).map(navigationTarget);
     for (const href of Object.values(ACCOUNT_MENU_HREF)) expect(sidebar).not.toContain(href);
   });
 });

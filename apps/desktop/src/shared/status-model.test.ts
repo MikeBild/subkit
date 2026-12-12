@@ -85,7 +85,7 @@ describe("banner for the Cockpit", () => {
       kind: "server-too-old",
       tone: "warning",
       title: "Version 9.2.0 wird nicht unterstützt",
-      body: "Diese App braucht 11.0.0 oder neuer. Geändert wurde nichts.",
+      body: "Diese App braucht 11.0.0 oder neuer. Nichts wurde geändert.",
       ask: "Bitte aktualisiere den SubKit-Server subkit.example.com von Version 9.2.0 auf 11.0.0 oder neuer, damit SubKit Desktop sich verbinden kann.",
     });
     expect(shellBanner("offline", "de", ask)?.kind).toBe("offline");

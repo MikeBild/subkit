@@ -206,21 +206,21 @@ test("real MCP transport binds the selected token generation before and after SD
   expect(JSON.stringify(observed)).not.toContain("refresh-prod");
 });
 
-test("the initial SDK authorization code exchange retains the token endpoint subject", async () => {
-  const connector = await seedMcpConnector(db.db, {
-    tenant_id: tenantId,
-    slug: "initial-credential-transport",
-    url: `${remote.baseUrl}/mcp`,
-    auth: { kind: "oauth2", issuer: oauth.baseUrl, client_id: "fixture-client" },
-  });
-  const redirectUri = "https://engine.example.test/v1/connectors/mcp/oauth/callback";
-  await db.db.insert(mcpOauthStates).values({
-    tenant_id: tenantId,
-    connector_id: connector.id,
-    state: "initial-identity-state",
-    code_verifier: "fixture-code-verifier",
-    redirect_uri: redirectUri,
-    discovery_state: {
+test.each(["stored", "callback"] as const)(
+  "bug #1025: %s discovery retains the initial token endpoint subject",
+  async (source) => {
+    const connector = await seedMcpConnector(db.db, {
+      tenant_id: tenantId,
+      slug: `initial-credential-transport-${source}`,
+      url: `${remote.baseUrl}/mcp`,
+      auth: { kind: "oauth2", issuer: oauth.baseUrl, client_id: "fixture-client" },
+    });
+    const redirectUri = "https://engine.example.test/v1/connectors/mcp/oauth/callback";
+    const discoveryState = {
+      resourceMetadata: {
+        resource: `${remote.baseUrl}/mcp`,
+        authorization_servers: [oauth.baseUrl],
+      },
       authorizationServerUrl: oauth.baseUrl,
       authorizationServerMetadata: {
         issuer: oauth.baseUrl,
@@ -228,51 +228,66 @@ test("the initial SDK authorization code exchange retains the token endpoint sub
         token_endpoint: `${oauth.baseUrl}/token`,
         response_types_supported: ["code"],
       },
-    },
-    expires_at: new Date("2999-01-01T00:00:00.000Z"),
-  });
-  const provider = makeMcpOAuthProvider({
-    db: db.db,
-    tenant_id: tenantId,
-    connector_id: connector.id,
-    environment: "prod",
-    redirect_uri: redirectUri,
-    state: "initial-identity-state",
-    auth: { kind: "oauth2", issuer: oauth.baseUrl, client_id: "fixture-client" },
-    interactive: true,
-    request_source: "api",
-  });
-  expect(
-    await sdkAuth(provider, {
-      serverUrl: `${remote.baseUrl}/mcp`,
-      authorizationCode: "fixture-code",
-      fetchFn: provider.fetch,
-    }),
-  ).toBe("AUTHORIZED");
-  expect(oauth.lastGrantType()).toBe("authorization_code");
-  const [stored] = await db.db
-    .select()
-    .from(vaultItems)
-    .where(
-      and(
-        eq(vaultItems.tenant_id, tenantId),
-        eq(vaultItems.connector_id, connector.id),
-        eq(vaultItems.environment, "prod"),
-        eq(vaultItems.mode, "oauth2"),
-      ),
+    };
+    await db.db.insert(mcpOauthStates).values({
+      tenant_id: tenantId,
+      connector_id: connector.id,
+      state: `initial-identity-state-${source}`,
+      code_verifier: "fixture-code-verifier",
+      redirect_uri: redirectUri,
+      discovery_state: discoveryState,
+      expires_at: new Date("2999-01-01T00:00:00.000Z"),
+    });
+    const provider = makeMcpOAuthProvider({
+      ...(source === "callback"
+        ? {
+            callback_discovery_state: discoveryState,
+            callback_code_verifier: "fixture-code-verifier",
+          }
+        : {}),
+      local_mcp: { origin: `${remote.baseUrl}/mcp` },
+      db: db.db,
+      tenant_id: tenantId,
+      connector_id: connector.id,
+      environment: "prod",
+      redirect_uri: redirectUri,
+      state: `initial-identity-state-${source}`,
+      auth: { kind: "oauth2", issuer: oauth.baseUrl, client_id: "fixture-client" },
+      interactive: true,
+      request_source: "api",
+    });
+    expect(
+      await sdkAuth(provider, {
+        serverUrl: `${remote.baseUrl}/mcp`,
+        authorizationCode: "fixture-code",
+        fetchFn: provider.fetch,
+      }),
+    ).toBe("AUTHORIZED");
+    expect(oauth.lastGrantType()).toBe("authorization_code");
+    const [stored] = await db.db
+      .select()
+      .from(vaultItems)
+      .where(
+        and(
+          eq(vaultItems.tenant_id, tenantId),
+          eq(vaultItems.connector_id, connector.id),
+          eq(vaultItems.environment, "prod"),
+          eq(vaultItems.mode, "oauth2"),
+        ),
+      );
+    expect(stored?.credential_generation).toBe(1);
+    expect(stored?.verified_identity).toEqual({
+      issuer: oauth.baseUrl,
+      subject: "refreshed-provider-account",
+      source: "token_endpoint",
+    });
+    const tokens = await provider.tokens();
+    expect(tokens).toBeDefined();
+    expect(provider.credentialSnapshot(tokens?.access_token ?? "")?.identity).toEqual(
+      stored?.verified_identity,
     );
-  expect(stored?.credential_generation).toBe(1);
-  expect(stored?.verified_identity).toEqual({
-    issuer: oauth.baseUrl,
-    subject: "refreshed-provider-account",
-    source: "token_endpoint",
-  });
-  const tokens = await provider.tokens();
-  expect(tokens).toBeDefined();
-  expect(provider.credentialSnapshot(tokens?.access_token ?? "")?.identity).toEqual(
-    stored?.verified_identity,
-  );
-});
+  },
+);
 
 test("M2M transports bind both client-secret and private-key tokens to their selected credential row", async () => {
   const privateKey = generateKeyPairSync("rsa", {
@@ -423,6 +438,7 @@ for (const replacement of ["rotate", "recreate"] as const)
       );
     await store("original-before-refresh");
     const provider = makeMcpOAuthProvider({
+      local_mcp: { origin: `${remote.baseUrl}/mcp` },
       db: db.db,
       tenant_id: tenantId,
       connector_id: connector.id,
@@ -508,6 +524,7 @@ test("SDK refresh without a provider subject rotates with unknown identity", asy
     db.db,
   );
   const provider = makeMcpOAuthProvider({
+    local_mcp: { origin: `${remote.baseUrl}/mcp` },
     db: db.db,
     tenant_id: tenantId,
     connector_id: connector.id,

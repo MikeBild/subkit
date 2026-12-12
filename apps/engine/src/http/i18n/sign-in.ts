@@ -62,7 +62,7 @@ export const SIGN_IN_COPY: Record<AuthLocale, SignInCopy> = {
       oidc: "Mit Konto anmelden",
       password: "Mit E-Mail und Passwort anmelden",
       passkey: "Mit Passkey anmelden",
-      api_key: "Mit API-Schlüssel anmelden",
+      api_key: "Mit API-Key anmelden",
     },
     namedAccount: (name) => `Mit ${name} anmelden`,
     intro: {

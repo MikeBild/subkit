@@ -25,7 +25,7 @@ function criterionLabel(step: PlaybookStep, locale: WorkspaceLanguage): string {
     case "execution_succeeded":
       return locale === "en"
         ? `A new successful run of the current workflow version in ${step.criterion.environment.toUpperCase()} after ${step.criterion.after}.`
-        : `Ein neuer erfolgreicher Lauf der aktuellen Workflow-Version in ${step.criterion.environment.toUpperCase()} nach ${step.criterion.after}.`;
+        : `Ein neuer erfolgreicher Run der aktuellen Workflow-Version in ${step.criterion.environment.toUpperCase()} nach ${step.criterion.after}.`;
     case "human_confirmation":
       return step.criterion.question;
   }
@@ -238,10 +238,10 @@ export function projectPlaybook(
             ? complete && !document.plan.cancelled
               ? en
                 ? "The required new successful run is evidenced."
-                : "Der verlangte neue erfolgreiche Lauf ist belegt."
+                : "Der verlangte neue erfolgreiche Run ist belegt."
               : en
                 ? "Provide evidence of the required new successful run."
-                : "Den verlangten neuen erfolgreichen Lauf nachweisen."
+                : "Den verlangten neuen erfolgreichen Run nachweisen."
             : en
               ? "Provide results for further review."
               : "Ergebnisse zur weiteren Prüfung bereitstellen.",

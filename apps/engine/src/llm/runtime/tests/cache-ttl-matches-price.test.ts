@@ -36,7 +36,7 @@ describe("prompt cache TTL", () => {
       { stable: "stable head", volatile: "", token_counts: { stable: 1, volatile: 0 } },
       { enabled: true },
     );
-    expect(head?.providerOptions?.anthropic.cacheControl.ttl).toBe("1h");
+    expect(head?.providerOptions?.anthropic?.cacheControl.ttl).toBe("1h");
   });
 
   test("every TTL literal in engine source is one hour", () => {

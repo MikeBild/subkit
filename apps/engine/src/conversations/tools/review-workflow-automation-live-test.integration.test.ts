@@ -4,6 +4,7 @@ import type { ResolvedPrincipal } from "../../auth/types.ts";
 import {
   conversationMessages,
   conversations,
+  webhooksInbound,
   workflows,
   workflowsSchedules,
   workflowVersions,
@@ -197,14 +198,14 @@ async function review(prepared: Awaited<ReturnType<typeof fixture>>) {
   );
 }
 
-test("seeds one DEV test intent for the fresh saved version and preview input", async () => {
+test("seeds one test intent without an environment for the fresh saved version and preview input", async () => {
   const f = await fixture();
   expect(await review(f)).toMatchObject({ ok: true });
   const liveTest = f.draft().session?.live_test;
+  expect(liveTest?.environment).toBeUndefined();
   expect(liveTest).toMatchObject({
     workflow_id: f.workflow.id,
     workflow_version_id: f.draftVersion.id,
-    environment: "dev",
     input: { recipient: "one@example.test" },
     input_digest: workflowJsonDigest({ recipient: "one@example.test" }),
     state: "pending",
@@ -214,16 +215,25 @@ test("seeds one DEV test intent for the fresh saved version and preview input", 
   );
 });
 
-test("does not seed an intent from a stale preview or a PROD saved change", async () => {
+test("does not seed an intent from a stale preview", async () => {
   const stale = await fixture({ preview_mutation_seq: 1 });
   expect(await review(stale)).toMatchObject({ ok: true });
   expect(stale.draft().session?.live_test).toBeUndefined();
-  const prod = await fixture({ prod: true });
-  expect(await review(prod)).toMatchObject({ ok: true });
-  expect(prod.draft().session?.live_test).toBeUndefined();
 });
 
-test("binds a renewed DEV test intent to the changed preview input", async () => {
+test("seeds the same intent for a saved change of a production workflow", async () => {
+  const prod = await fixture({ prod: true });
+  expect(await review(prod)).toMatchObject({ ok: true });
+  const liveTest = prod.draft().session?.live_test;
+  expect(liveTest?.environment).toBeUndefined();
+  expect(liveTest).toMatchObject({
+    workflow_id: prod.workflow.id,
+    workflow_version_id: prod.draftVersion.id,
+    state: "pending",
+  });
+});
+
+test("binds a renewed test intent to the changed preview input", async () => {
   const f = await fixture();
   await review(f);
   const first = f.draft().session?.live_test;
@@ -242,7 +252,7 @@ test("binds a renewed DEV test intent to the changed preview input", async () =>
   });
 });
 
-test("a no-live-effects preparation never seeds a DEV test intent", async () => {
+test("a no-live-effects preparation never seeds a test intent", async () => {
   const f = await fixture();
   await ctx.testDb.db.insert(conversationMessages).values({
     tenant_id: ctx.tenant_id,
@@ -253,4 +263,33 @@ test("a no-live-effects preparation never seeds a DEV test intent", async () => 
   });
   expect(await review(f)).toMatchObject({ ok: true });
   expect(f.draft().session?.live_test).toBeUndefined();
+});
+
+test("a workflow started in both environments still reports its waiting saved change", async () => {
+  const f = await fixture();
+  await ctx.testDb.db.insert(workflowsSchedules).values({
+    tenant_id: ctx.tenant_id,
+    workflow_id: f.workflow.id,
+    cron: "0 10 * * *",
+    execution_mode: "dev",
+  });
+  await ctx.testDb.db.insert(webhooksInbound).values({
+    tenant_id: ctx.tenant_id,
+    workflow_id: f.workflow.id,
+    slug: `${f.workflow.slug}-hook`,
+    verifier: "standard",
+    secret_ciphertext: Buffer.alloc(1),
+    secret_iv: Buffer.alloc(1),
+    secret_auth_tag: Buffer.alloc(1),
+    active: true,
+  });
+  const result = (await review(f)) as {
+    ok: boolean;
+    data?: { saved_change: { workflow_version_id: string; environment: string } | null };
+  };
+  expect(result.ok).toBe(true);
+  expect(result.data?.saved_change).toMatchObject({
+    workflow_version_id: f.draftVersion.id,
+    environment: "prod",
+  });
 });

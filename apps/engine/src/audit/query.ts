@@ -3,7 +3,9 @@ import type { Db } from "../db/client.ts";
 import { auditLog } from "../db/schema/audit.ts";
 import { scrubSecrets } from "../logging/scrub-secrets.ts";
 import type { RequestSource } from "../observability/service-metadata.ts";
+import { type AuditKindFacet, auditKindFacet } from "./kind-facets.ts";
 import { projectAuditEntry } from "./projection.ts";
+import { type AuditRunContext, auditEntryExecutionId } from "./run-context.ts";
 import { sanitizeForAudit } from "./sanitize.ts";
 import type { AuditActorType, AuditEntry, AuditResult } from "./types.ts";
 
@@ -32,6 +34,7 @@ export interface AuditQueryFilters {
   correlation_id?: string;
   ts_from?: Date;
   ts_to?: Date;
+  search?: string;
 }
 
 interface AuditQueryOptions {
@@ -157,6 +160,12 @@ function buildWhere(filters: AuditQueryFilters, before?: AuditKeysetCursor) {
   if (filters.correlation_id) {
     tenantConds.push(sql`${auditLog.metadata}->>'audit_trace_id' = ${filters.correlation_id}`);
   }
+  if (filters.search) {
+    const pattern = `%${filters.search.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+    tenantConds.push(
+      sql`(${auditLog.action} ILIKE ${pattern} OR ${auditLog.resource_type} ILIKE ${pattern} OR ${auditLog.resource_id}::text ILIKE ${pattern} OR coalesce(${auditLog.reason}, '') ILIKE ${pattern} OR ${auditLog.metadata}::text ILIKE ${pattern})`,
+    );
+  }
   if (filters.ts_from) tenantConds.push(gte(auditLog.ts, filters.ts_from));
   if (filters.ts_to) tenantConds.push(lt(auditLog.ts, filters.ts_to));
   if (before) {
@@ -207,6 +216,19 @@ export async function queryAuditLog(
   const next_cursor =
     rows.length > requested && last ? formatAuditCursor({ ts: last.ts_cursor, id: last.id }) : null;
   return { items, next_cursor };
+}
+
+export async function countAuditKinds(db: Db, filters: AuditQueryFilters): Promise<AuditKindFacet> {
+  const rows = await db
+    .select({
+      action: auditLog.action,
+      result: auditLog.result,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(auditLog)
+    .where(buildWhere(filters))
+    .groupBy(auditLog.action, auditLog.result);
+  return auditKindFacet(rows);
 }
 
 export async function getAuditRowById(
@@ -365,6 +387,10 @@ export async function* streamAuditLog(
   }
 }
 
-export function serializeAuditEntry(entry: AuditEntry): Record<string, unknown> {
-  return projectAuditEntry(entry);
+export function serializeAuditEntry(
+  entry: AuditEntry,
+  runs: ReadonlyMap<string, AuditRunContext> = new Map(),
+): Record<string, unknown> {
+  const executionId = auditEntryExecutionId(entry);
+  return projectAuditEntry(entry, executionId ? (runs.get(executionId) ?? null) : null);
 }

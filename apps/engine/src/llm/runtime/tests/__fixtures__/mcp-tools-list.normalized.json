@@ -1,0 +1,211 @@
+{
+  "create_issue": {
+    "type": "object",
+    "properties": {
+      "project": {
+        "type": "string",
+        "minLength": 1
+      },
+      "title": {
+        "type": "string"
+      },
+      "priority": {
+        "description": "Issue priority",
+        "type": "string",
+        "enum": ["low", "medium", "high", "urgent"]
+      },
+      "labels": {
+        "items": {
+          "enum": ["bug", "feature", "docs"],
+          "type": "string"
+        },
+        "uniqueItems": true,
+        "type": "array"
+      },
+      "assignee": {
+        "properties": {
+          "kind": {
+            "enum": ["user"],
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["kind", "id"],
+        "type": "object"
+      },
+      "__policy_confirmed": {
+        "type": "boolean",
+        "description": "Set to true ONLY when re-issuing a call the operator explicitly approved. Must accompany __policy_confirm_id."
+      },
+      "__policy_confirm_id": {
+        "type": "string",
+        "description": "The confirm_id the engine returned with the pending or preview envelope. The engine replays the arguments it already holds under this id."
+      }
+    },
+    "required": ["project", "title"],
+    "additionalProperties": false
+  },
+  "search_records": {
+    "type": "object",
+    "properties": {
+      "filter": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": ["eq"]
+              },
+              "field": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": ["op", "field", "value"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "op": {
+                "enum": ["in"],
+                "type": "string"
+              },
+              "field": {
+                "type": "string"
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["op", "field", "values"]
+          }
+        ]
+      },
+      "sort": {
+        "default": "asc",
+        "type": "string",
+        "enum": ["asc", "desc"]
+      },
+      "page_size": {
+        "type": "integer",
+        "enum": [10, 25, 50]
+      },
+      "cursor": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "deleted": {
+        "enum": [null]
+      },
+      "__policy_confirmed": {
+        "type": "boolean",
+        "description": "Set to true ONLY when re-issuing a call the operator explicitly approved. Must accompany __policy_confirm_id."
+      },
+      "__policy_confirm_id": {
+        "type": "string",
+        "description": "The confirm_id the engine returned with the pending or preview envelope. The engine replays the arguments it already holds under this id."
+      }
+    }
+  },
+  "upsert_document": {
+    "type": "object",
+    "$defs": {
+      "Visibility": {
+        "enum": ["private", "team", "public"],
+        "title": "Visibility",
+        "type": "string"
+      },
+      "Block": {
+        "properties": {
+          "type": {
+            "enum": ["paragraph"],
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": ["type"],
+        "type": "object"
+      }
+    },
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "visibility": {
+        "$ref": "#/$defs/Visibility"
+      },
+      "blocks": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Block"
+        }
+      },
+      "metadata": {
+        "type": "object",
+        "patternProperties": {
+          "^x-": {
+            "enum": [1, 2, 3],
+            "type": "integer"
+          }
+        },
+        "properties": {
+          "const": {
+            "type": "string"
+          },
+          "anyOf": {
+            "type": "boolean"
+          },
+          "type": {
+            "enum": ["note", "page"],
+            "type": "string"
+          }
+        }
+      },
+      "position": {
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array"
+      },
+      "weight": {
+        "enum": [1, 1.5, 2],
+        "type": "number"
+      },
+      "flags": {
+        "enum": ["a", 1, true]
+      },
+      "__policy_confirmed": {
+        "type": "boolean",
+        "description": "Set to true ONLY when re-issuing a call the operator explicitly approved. Must accompany __policy_confirm_id."
+      },
+      "__policy_confirm_id": {
+        "type": "string",
+        "description": "The confirm_id the engine returned with the pending or preview envelope. The engine replays the arguments it already holds under this id."
+      }
+    },
+    "required": ["id"]
+  }
+}

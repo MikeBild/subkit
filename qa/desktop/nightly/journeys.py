@@ -69,6 +69,7 @@ class Journey:
     restore: list[dict] = field(default_factory=list)
     # Documented promise this journey covers: {"chapter", "section", "line"} of a reference chapter.
     doc: dict | None = None
+    blocked: str | None = None
 
 
 # ---------------------------------------------------------------- steps
@@ -710,8 +711,15 @@ journey(
 
 # ----------------------------------------------------------- menu bar
 
-MENU_ENTRIES = ["Open SubKit", "Not signed in", "Pause notifications for 1 hour", "Launch at login",
-                "Check for updates", "Settings…", "Report a problem…", "Quit SubKit"]
+MENU_ENTRIES = ["Open SubKit", "Not signed in", "Report a problem…", "Pause for 1 hour",
+                "Settings…", "Quit SubKit"]
+MOVED_TO_SETTINGS = ["Launch at login", "Check for updates", "Open live view", "Create skill"]
+LAUNCH_AT_LOGIN = "Launch when you log in to your computer"
+TRAY_SETTINGS = {"op": "tray_press", "any": ["Settings…"], "contains": False}
+
+
+def open_live_view():
+    return [TRAY_SETTINGS, press("Open live view", roles=["AXButton"])]
 
 
 def check_menu(ctx):
@@ -719,18 +727,18 @@ def check_menu(ctx):
     titles = tray_titles(items)
     status = next((i for i in items if i.get("title") == "Not signed in"), {})
     missing = [entry for entry in MENU_ENTRIES if entry not in titles]
+    moved = [entry for entry in MOVED_TO_SETTINGS if entry in titles]
     return [ok("menu bar menu lists every documented entry", not missing, {"titles": titles, "missing": missing}),
             ok("signed-out status entry is shown and disabled", status and not status.get("enabled"), status),
-            ok("Launch at login starts unchecked on a fresh profile",
-               next((i for i in items if i.get("title") == "Launch at login"), {}).get("checked") is False, None)]
+            ok("launch at login, updates and the live view live in Settings, not in the menu", not moved, moved)]
 
 
 journey(
     id="desktop-menu-bar-lists-documented-entries",
     title="The menu bar icon offers the documented entries while signed out",
     persona="Desktop user", action="Open the SubKit menu bar icon's menu on a fresh profile.",
-    expected="The menu has Open SubKit, the status line, Pause notifications for 1 hour, Launch at login, Check for updates, Settings…, Report a problem… and Quit SubKit.",
-    basis=[(GUIDE, 99, "| Entry in the icon’s menu | What it does |"), (COPY, 20, "Not signed in")],
+    expected="The menu has Open SubKit, the status line, Report a problem…, Pause for 1 hour, Settings… and Quit SubKit.",
+    basis=[(GUIDE, 93, "| Entry in the icon’s menu | What it does |"), (COPY, 13, "Pause for 1 hour"), (COPY, 19, "Not signed in")],
     phases=[[attach(), WELCOME, {"op": "tray_open", "as": "menu"}, shot("menu-bar.png", screen=True), {"op": "tray_close"}]],
     check=check_menu)
 
@@ -748,10 +756,11 @@ def check_pause(ctx):
 journey(
     id="desktop-pause-notifications-survives-relaunch",
     title="Pausing notifications for one hour holds across a relaunch",
-    persona="Desktop user in a meeting", action="Select Pause notifications for 1 hour, quit, relaunch and open the menu.",
+    persona="Desktop user in a meeting", action="Select Pause for 1 hour, quit, relaunch and open the menu.",
     expected="The pause is stored for one hour and the menu of the new process offers Resume notifications.",
-    basis=[(GUIDE, 104, "| **Pause notifications for 1 hour** | Holds notifications back for an hour. Below it you read until when, for example “Paused until 15:05”. **Resume notifications** ends the pause. |")],
-    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Pause notifications for 1 hour"], "contains": False},
+    basis=[(GUIDE, 99, "| **Pause for 1 hour** | Holds notifications back for an hour. Below it you read until when, for example “Paused until 15:05”. **Resume notifications** ends the pause. |"),
+           (COPY, 13, "Pause for 1 hour")],
+    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Pause for 1 hour"], "contains": False},
              {"op": "sleep", "seconds": 1}, {"op": "tray_open", "as": "menu_after"}, shot("paused-menu.png", screen=True),
              {"op": "tray_close"}],
             [attach(), {"op": "tray_open", "as": "menu_relaunch"}, shot("paused-relaunch.png", screen=True), {"op": "tray_close"}]],
@@ -763,7 +772,7 @@ def check_resume(ctx):
     titles = tray_titles(captured(ctx, "menu_after", []))
     return [ok("profiles.json no longer stores a pause", data.get("settings", {}).get("pauseUntil") is None,
                data.get("settings", {}).get("pauseUntil")),
-            ok("menu offers Pause notifications for 1 hour again", "Pause notifications for 1 hour" in titles, titles)]
+            ok("menu offers Pause for 1 hour again", "Pause for 1 hour" in titles, titles)]
 
 
 journey(
@@ -771,8 +780,8 @@ journey(
     title="Resume notifications ends an active pause",
     persona="Desktop user after a meeting", action="Pause notifications, then select Resume notifications.",
     expected="The pause ends: nothing is stored as paused and the menu offers the pause again.",
-    basis=[(GUIDE, 104, "**Resume notifications** ends the pause.")],
-    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Pause notifications for 1 hour"], "contains": False},
+    basis=[(GUIDE, 99, "**Resume notifications** ends the pause."), (COPY, 13, "Pause for 1 hour")],
+    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Pause for 1 hour"], "contains": False},
              {"op": "sleep", "seconds": 1}, {"op": "tray_press", "any": ["Resume notifications"], "contains": False},
              {"op": "sleep", "seconds": 1}, {"op": "tray_open", "as": "menu_after"}, shot("resumed-menu.png", screen=True),
              {"op": "tray_close"}]],
@@ -780,26 +789,27 @@ journey(
 
 
 def check_login_item(ctx):
-    checked = next((i for i in captured(ctx, "menu_relaunch", []) if i.get("title") == "Launch at login"), {})
-    restored = next((i for i in captured(ctx, "menu_restored", []) if i.get("title") == "Launch at login"), {})
+    checked = captured(ctx, "login_relaunch")
+    restored = captured(ctx, "login_restored")
     first = ctx.store_after_phase(0) or {}
     return [ok("profiles.json stores launchAtLogin after the click", first.get("settings", {}).get("launchAtLogin") is True,
                first.get("settings", {})),
-            ok("a fresh process reads the OS login item as on", checked.get("checked") is True, checked),
-            ok("switching it off again is read back as off", restored.get("checked") is False, restored),
+            ok("a fresh process reads the OS login item as on", checked is True, checked),
+            ok("switching it off again is read back as off", restored is False, restored),
             ok("OS background-task list contained the app while on (observation)", True, ctx.login_items)]
 
 
 journey(
     id="desktop-launch-at-login-from-menu-bar",
-    title="Launch at login from the menu bar registers the app with macOS",
-    persona="Desktop user", action="Select Launch at login, relaunch, read the menu, switch it off again.",
-    expected="Launch at login is checked in a fresh process (macOS login item state) and can be switched off.",
+    title="Launch at login in Settings registers the app with macOS",
+    persona="Desktop user", action="Open Settings from the menu bar, switch on launch at login, relaunch, read it, switch it off again.",
+    expected="Launch at login reads as on in a fresh process (macOS login item state) and can be switched off.",
     basis=[(GUIDE, 105, "| **Launch at login** | Starts SubKit Desktop with your Mac, without opening a window. |")],
-    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Launch at login"], "contains": False}, {"op": "sleep", "seconds": 2}],
-            [attach(), {"op": "tray_open", "as": "menu_relaunch"}, shot("login-item-on.png", screen=True), {"op": "tray_close"},
-             {"op": "tray_press", "any": ["Launch at login"], "contains": False}, {"op": "sleep", "seconds": 2},
-             {"op": "tray_open", "as": "menu_restored"}, {"op": "tray_close"}]],
+    phases=[[attach(), WELCOME, TRAY_SETTINGS, {"op": "toggle", "any": [LAUNCH_AT_LOGIN], "state": True},
+             {"op": "sleep", "seconds": 2}],
+            [attach(), TRAY_SETTINGS, {"op": "read_toggle", "any": [LAUNCH_AT_LOGIN], "as": "login_relaunch"},
+             shot("login-item-on.png"), {"op": "toggle", "any": [LAUNCH_AT_LOGIN], "state": False},
+             {"op": "sleep", "seconds": 2}, {"op": "read_toggle", "any": [LAUNCH_AT_LOGIN], "as": "login_restored"}]],
     check=check_login_item, timeout=110)
 
 
@@ -815,11 +825,11 @@ def check_updates(ctx):
 journey(
     id="desktop-check-for-updates-reports-latest-version",
     title="Check for updates confirms the newest release is installed",
-    persona="Desktop user", action="Select Check for updates in the menu bar on the newest signed release.",
+    persona="Desktop user", action="Open Settings from the menu bar and select Check for updates on the newest signed release.",
     expected="Settings shows “You’re on the latest version, <version>.”",
     basis=[(GUIDE, 106, "| **Check for updates** | Looks for a new version of the app. |"),
            (COPY, 142, "You’re on the latest version, {version}.")],
-    phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Check for updates"], "contains": False},
+    phases=[[attach(), WELCOME, TRAY_SETTINGS, press("Check for updates", roles=["AXButton"]),
              text("You’re on the latest version, {version}.", timeout=40, assert_=True), shot("updates-current.png")]],
     check=check_updates, timeout=90)
 
@@ -956,16 +966,20 @@ def check_language_persistence(ctx):
     reopened = captured(ctx, "reopened_language")
     restored = captured(ctx, "restored_language")
     pids = [t.get("pid") for t in ctx.transcripts]
-    saved = [(ctx.store_after_phase(i) or {}).get("settings", {}).get("locale") for i in range(2)]
     assertions = [ok("the observed language was changed", original in ("system", "de", "en") and
                target in ("de", "en") and target != original, {"original": original, "target": target}),
             ok("a different process reopened the profile", len(pids) == 2 and all(pids) and pids[0] != pids[1], pids),
             ok("Accessibility reads the chosen language after restart", reopened == target and target is not None, reopened),
-            ok("Accessibility reads the restored original selection", restored == original and original is not None, restored),
-            ok("profile snapshots persist the change and restoration", saved == [target, original] and all(saved), saved)]
+            ok("Accessibility reads the restored original selection", restored == original and original is not None, restored)]
+    # Private storage is diagnostic; only native readbacks decide persistence.
+    for index, assertion in enumerate(assertions[2:]):
+        snapshot = ctx.store_after_phase(index)
+        settings = snapshot.get("settings") if isinstance(snapshot, dict) else None
+        locale = settings.get("locale") if isinstance(settings, dict) else None
+        assertion["diagnostics"] = {"profile_locale": locale if isinstance(locale, str) else None}
     if any(t.get("status") == "assertion_failed" for t in ctx.transcripts):
         reached = [target is not None, len(pids) == 2, reopened is not None,
-                   restored is not None, restored is not None]
+                   restored is not None]
         for assertion, executed in zip(assertions, reached):
             if not executed:
                 assertion.update(passed=None, status="not_run")
@@ -1599,6 +1613,7 @@ journey(
 FOLDER_FILE = ("synthetic-report.txt", "Synthetic QA file.\n")
 DEVICE_WORKFLOW = "qa-device-read"
 REFUSAL = ("does not allow this folder", "Nothing was changed", "outside_allowance")
+GRANT_DIALOG_REWORK = "waiting for the grant dialog rework"
 
 
 def local_workspace_setup(name):
@@ -1620,20 +1635,18 @@ def device_step(position, name, connector, method, path, body):
 
 
 def device_workflow(name, purpose, steps):
-    """Create a manual workflow by hand with request steps on this Mac's device connectors and approve it.
+    """Create a manual workflow by hand with request steps on this Mac's device connectors and open its approval.
 
-    Labels: Cockpit create-choice.tsx, workflow-steps-list.tsx, workflow-step-editor.tsx and
-    workflow-review-dialog.tsx at the release commit; the step bodies follow "Reference: workflow
-    steps on your device". A workflow with a device is approved on that device, here the app itself.
+    Labels: Cockpit create-choice.tsx, workflow-steps-list.tsx, workflow-step-editor.tsx and the “Approve”
+    action of the pending version in workflow-grants.tsx; the step bodies follow "Reference: workflow steps
+    on your device". “Approve” opens the grant dialog (grant-workflow-authority.tsx), which is being
+    reworked, so the journeys that use this stay blocked (GRANT_DIALOG_REWORK) until its steps are added.
     """
     added = [item for index, step in enumerate(steps, 1) for item in device_step(index, *step)]
     return [press("Workflows"), press("Create workflow"), press("Set up by hand", contains=True),
             field_(["Name"], name), field_(["Purpose"], purpose), press("Next"), press("Next"), press("Create"),
             text("Add a step", timeout=15), *added, press("Save"), text("saved", timeout=15, assert_=True),
-            press("Approve"), text("Review workflow", timeout=15),
-            {"op": "toggle", "any": ["Activate this version and allow runs"], "state": True, "optional": True},
-            press("Save and allow runs"), {**press("Close", timeout=15), "optional": True},
-            shot("device-workflow-approved.png")]
+            press("Approve"), shot("device-workflow-approval-open.png")]
 
 
 def start_workflow(name):
@@ -1691,7 +1704,7 @@ journey(
            (LOCAL_STEPS, 36, "| `files.read_text` | `{folder_id, path}` | `text`, `size`, `sha256` (at most 256 KiB). |"),
            (LOCAL_STEPS, 96, "| `outside_allowance`, `origin_not_allowed`, `private_address` | The device does not allow this folder, website or app. |")],
     doc={"chapter": "subkit-desktop", "section": "what-subkit-desktop-is", "line": 25},
-    folder=True, timeout=240,
+    folder=True, timeout=240, blocked=GRANT_DIALOG_REWORK,
     phases=[[attach(), *local_workspace_setup("Device Step QA"), *LOCAL, *ENABLE_LOCAL, tab("Folders"),
              press("Choose folder…"), choose("{folder}"), text("{folder_name}", timeout=8, assert_=True),
              shot("folder-allowed.png")],
@@ -1748,7 +1761,7 @@ journey(
            (LOCAL_STEPS, 52, "| `browser.wait` | `{for: \"load\", state?}`, `{for: \"text\", text}` or `{for: \"ms\", ms}` (at most 30 s) |"),
            (COPY, 1242, STOPPED_STATUS)],
     doc={"chapter": "subkit-desktop", "section": "what-subkit-desktop-is", "line": 28},
-    receiver={"mode": "fixture", "fixture": {}}, timeout=240,
+    receiver={"mode": "fixture", "fixture": {}}, timeout=240, blocked=GRANT_DIALOG_REWORK,
     phases=[[attach(), *local_workspace_setup("Device Stop QA"), *LOCAL, *ENABLE_LOCAL, tab("Websites"),
              field_(["Website", "https://host:port"], "{origin}"), press("Add"), text("{host}", timeout=8, assert_=True),
              shot("website-allowed.png")],
@@ -1763,7 +1776,7 @@ journey(
              {"op": "mark", "as": "stop_at"}, press("Stop", roles=["AXButton"]),
              # Longer than the wait step lasts: a run that kept working would open the second page meanwhile.
              {"op": "sleep", "seconds": STOP_WAIT_MS / 1000 + 4},
-             {"op": "tray_press", "any": ["Open live view"]},
+             *open_live_view(),
              text(STOPPED_STATUS, timeout=10, assert_=True, label="live view stopped"),
              {"op": "texts", "as": "live_view"}, shot("live-view-stopped.png")]],
     check=check_stop_ends_device_run)

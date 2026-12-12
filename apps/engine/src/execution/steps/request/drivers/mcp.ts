@@ -222,6 +222,7 @@ async function executeMcp(d: RequestDispatch): Promise<StepResult> {
             }),
         ),
       step: p.step,
+      ...(p.ctx.run_writes ? { run_writes: p.ctx.run_writes } : {}),
       signal: d.signal,
       start: d.start,
       clock: d.clock,

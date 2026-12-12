@@ -110,7 +110,7 @@ export async function autoCommitResult(env: DryRunEnv, report: PreviewReport): P
     execution_id: run.execution_id,
     warnings_count: report.runWarnings.length,
   });
-  const done = judge.judgeDoneSignal;
+  const heldReadHint = heldReadHintOf(run.steps);
   return {
     ok: true,
     data: {
@@ -118,16 +118,7 @@ export async function autoCommitResult(env: DryRunEnv, report: PreviewReport): P
       auto_committed: versionChanged,
       auto_commit_reason: "auto_persist_on_green_dry_run",
       ...judgeFields(judge),
-      ...(done
-        ? {
-            judge_done: {
-              committed_as_is: true,
-              attempts: done.attempts,
-              missing: done.missing,
-              next_action: done.guidance,
-            },
-          }
-        : {}),
+      ...(heldReadHint ? { held_read_hint: heldReadHint } : {}),
       dry_run_summary: summaryOf(run, totalDryRunMs),
       preview_evidence: previewEvidence(run.steps),
       step_trace: report.stepTrace,
@@ -194,10 +185,7 @@ export async function needsRepairResult(
     db: ctx.db,
     ...(env.signal ? { signal: env.signal } : {}),
   });
-  const done = judge.judgeDoneSignal;
   const errorCode = previewErrorCode({
-    judgeEscalate: judge.judgeEscalate,
-    judgeBlocked: judge.judgeBlocked,
     runStatus: run.status,
     steps: run.steps,
   });
@@ -208,14 +196,11 @@ export async function needsRepairResult(
     stoppedMessage: report.stoppedMessage,
     lastStepSummary: lastStep?.summary,
     runErrorMessage: run.error?.message,
-    judgeOutcome: judge.judgeOutcome,
-    judgeBlocked: judge.judgeBlocked,
-    doneAttempts: done?.attempts ?? null,
     repairCount: report.repairCount,
   });
   const heldReadHint = heldReadHintOf(run.steps);
   const warningsBanner = warningsBannerOf(runWarnings);
-  const needsRepair = report.dryRunRequiresRepair || judge.judgeBlocked;
+  const needsRepair = report.dryRunRequiresRepair;
   return {
     ok: false,
     error_code: errorCode,
@@ -237,17 +222,6 @@ export async function needsRepairResult(
         next_best_actions: decision.nextActions,
         next_prompt: decision.nextPrompt,
         ...judgeFields(judge),
-        ...(done
-          ? {
-              judge_done: {
-                committed_as_is: false,
-                escalate: judge.judgeEscalate,
-                attempts: done.attempts,
-                missing: done.missing,
-                next_action: done.guidance,
-              },
-            }
-          : {}),
         ...(warningsBanner ? { warning_summary: warningsBanner.summary } : {}),
         ...(warningsBanner ? { warnings_banner: warningsBanner } : {}),
         ...(runWarnings.length > 0 ? { warnings: runWarnings } : {}),

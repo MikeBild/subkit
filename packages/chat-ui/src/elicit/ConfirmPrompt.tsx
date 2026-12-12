@@ -6,7 +6,7 @@ import { renderTextWithLinks } from "../hyperlink.ts";
 import { useTheme } from "../theme/Provider.tsx";
 import { ControlledTextField } from "./ControlledTextField.tsx";
 
-export type ConfirmKind = "save_workflow_draft" | "external_write" | "generic";
+export type ConfirmKind = "save_workflow_draft" | "external_write" | "authorization" | "generic";
 
 export interface ConfirmPromptProps {
   question: string;

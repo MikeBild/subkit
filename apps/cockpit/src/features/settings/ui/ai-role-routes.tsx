@@ -1,6 +1,15 @@
-import { AI_MODEL_ROLES, type AiModelRole } from "@shared/llm-providers.ts";
+import { readableModelName } from "@shared/ai-setup.ts";
+import { AI_MODEL_ROLES, type AiConnectionKind, type AiModelRole } from "@shared/llm-providers.ts";
+import {
+  type ModelCapability,
+  modelFitsRole,
+  roleCapability,
+} from "@shared/model-role-capability.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { KindIcon } from "@ui/atoms/kind-icon";
+import type { EntityKind } from "@ui/lib/flow-vocabulary";
 import { IconButton } from "@ui/molecules/icon-button";
+import { SelectLabel } from "@ui/molecules/select";
 import { ChevronDown, ChevronUp, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { apiCall } from "@/api/call";
@@ -12,6 +21,7 @@ import {
   SectionHeading,
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -36,6 +46,28 @@ export function roleOptions(operator: boolean): Role[] {
   return ROLES.filter((value) => value !== "pilot" || operator);
 }
 
+export const ROLE_ICON = {
+  chat: "chat",
+  authoring: "doc",
+  judge: "check",
+  background: "agent",
+  summarize: "collected",
+  embeddings: "library",
+  transcription: "send",
+  pilot: "ai",
+} as const satisfies Record<Role, EntityKind>;
+
+const CAPABILITY_ORDER: readonly ModelCapability[] = ["chat", "embeddings", "transcription"];
+
+export function roleGroups(
+  roles: readonly Role[],
+): { capability: ModelCapability; roles: Role[] }[] {
+  return CAPABILITY_ORDER.map((capability) => ({
+    capability,
+    roles: roles.filter((role) => roleCapability(role) === capability),
+  })).filter((group) => group.roles.length > 0);
+}
+
 export function PilotNotice({ status, locale }: { status: PilotStatus; locale: "de" | "en" }) {
   return (
     <div className="grid gap-1 text-sm" data-testid="ai-role-pilot">
@@ -51,7 +83,25 @@ export function testedModels(connection: Connection): string[] {
   return connection.last_test_result?.model ? [connection.last_test_result.model] : [];
 }
 
-function errorMessage(error: unknown, locale: "de" | "en", action: "load" | "save") {
+export function modelsForRole(
+  role: Role,
+  kind: AiConnectionKind | undefined,
+  models: readonly string[],
+): string[] {
+  return kind ? models.filter((model) => modelFitsRole(role, kind, model)) : [...models];
+}
+
+export function errorMessage(
+  error: unknown,
+  locale: "de" | "en",
+  action: "load" | "save",
+  role?: Role,
+) {
+  if (error instanceof ApiError && error.code === "ai_role_capability_missing" && role)
+    return aiRoleCopy[locale].capabilityMissing(
+      aiRoleCopy[locale].roles[role],
+      aiRoleCopy[locale].capability[roleCapability(role)],
+    );
   if (error instanceof ApiError) return error.message;
   if (action === "load") return aiRoleCopy[locale].loadError;
   return aiRoleCopy[locale].saveError;
@@ -87,13 +137,14 @@ export function AiRoleRoutes({
     retry: false,
   });
   const availableModels = useMemo(
-    () => [
-      ...new Set([
-        ...(remoteModels.data?.models ?? []),
-        ...(selected ? testedModels(selected) : []),
+    () =>
+      modelsForRole(role, selected?.kind, [
+        ...new Set([
+          ...(remoteModels.data?.models ?? []),
+          ...(selected ? testedModels(selected) : []),
+        ]),
       ]),
-    ],
-    [remoteModels.data?.models, selected],
+    [remoteModels.data?.models, selected, role],
   );
   const saved = useMemo(() => {
     const grouped: Partial<Record<Role, Target[]>> = {};
@@ -127,7 +178,12 @@ export function AiRoleRoutes({
   const duplicate = targets.some(
     (target) => target.connection_id === connectionId && target.model === model,
   );
-  const canAdd = Boolean(connectionId && model.trim() && !duplicate && targets.length < 3);
+  const unfit = Boolean(
+    selected && model.trim() && !modelFitsRole(role, selected.kind, model.trim()),
+  );
+  const canAdd = Boolean(
+    connectionId && model.trim() && !duplicate && !unfit && targets.length < 3,
+  );
   const resetSelection = (value: string) => {
     setConnectionId(value);
     setModel("");
@@ -154,12 +210,7 @@ export function AiRoleRoutes({
       data-testid="settings-ai-role-routes"
     >
       <div>
-        <SectionHeading
-          id="ai-roles-title"
-          className="text-lg leading-6 font-semibold tracking-tight"
-        >
-          {aiRoleCopy[locale].title}
-        </SectionHeading>
+        <SectionHeading id="ai-roles-title">{aiRoleCopy[locale].title}</SectionHeading>
         <p className="mt-1 text-sm text-muted-foreground">{aiRoleCopy[locale].choose}</p>
       </div>
       {connections.data?.items.length === 0 ? (
@@ -180,13 +231,29 @@ export function AiRoleRoutes({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {visibleRoles.map((value) => (
-                  <SelectItem data-testid={`ai-role-option-${value}`} key={value} value={value}>
-                    {labels[value]}
-                  </SelectItem>
+                {roleGroups(visibleRoles).map((group) => (
+                  <SelectGroup key={group.capability}>
+                    <SelectLabel>{aiRoleCopy[locale].capability[group.capability]}</SelectLabel>
+                    {group.roles.map((value) => (
+                      <SelectItem data-testid={`ai-role-option-${value}`} key={value} value={value}>
+                        <span className="inline-flex items-center gap-2">
+                          <KindIcon kind={ROLE_ICON[value]} size="xs" />
+                          {labels[value]}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 ))}
               </SelectContent>
             </Select>
+            <span
+              className="text-xs font-normal text-muted-foreground"
+              data-testid="ai-role-capability"
+            >
+              {aiRoleCopy[locale].capabilityLine(
+                aiRoleCopy[locale].capability[roleCapability(role)],
+              )}
+            </span>
           </div>
           {role === "pilot" && pilot ? <PilotNotice status={pilot.status} locale={locale} /> : null}
           <div className="grid gap-2 rounded-xl border p-3">
@@ -255,7 +322,7 @@ export function AiRoleRoutes({
                 />
                 <datalist id="ai-role-models">
                   {availableModels.map((value) => (
-                    <option value={value} key={value} />
+                    <option value={value} label={readableModelName(value)} key={value} />
                   ))}
                 </datalist>
               </div>
@@ -273,6 +340,11 @@ export function AiRoleRoutes({
               </Button>
             </div>
           ) : null}
+          {unfit ? (
+            <p className="text-sm text-destructive" data-testid="ai-role-model-unfit">
+              {aiRoleCopy[locale].modelUnfit}
+            </p>
+          ) : null}
           {remoteModels.isError && connectionId ? (
             <p className="text-sm text-muted-foreground" data-testid="ai-role-manual-model-help">
               {aiRoleCopy[locale].manualModel}
@@ -280,7 +352,7 @@ export function AiRoleRoutes({
           ) : null}
           {save.isError ? (
             <p role="alert" className="text-sm text-destructive">
-              {errorMessage(save.error, locale, "save")}
+              {errorMessage(save.error, locale, "save", save.variables?.role)}
             </p>
           ) : null}
           {canWrite ? (
@@ -325,8 +397,12 @@ function RoleTarget({
         {index + 1}
       </span>
       <span className="min-w-0 flex-1">
-        <strong className="block truncate text-sm">{target.model}</strong>
+        <strong className="block truncate text-sm" title={target.model}>
+          {readableModelName(target.model)}
+        </strong>
         <small className="block truncate text-muted-foreground">
+          <span className="font-mono">{target.model}</span>
+          {" · "}
           {connection?.name ?? aiRoleCopy[locale].unavailable}
         </small>
       </span>

@@ -38,7 +38,13 @@ import {
   supportsTransactionalDelivery,
   TransactionalDeliveryBoundarySchema,
 } from "../transactional-delivery-boundary.ts";
-import { type CallStep, JsonValueSchema, type RequestStep, WorkflowDefSchema } from "../types.ts";
+import {
+  type CallStep,
+  JsonValueSchema,
+  type RequestStep,
+  type WorkflowDef,
+  WorkflowDefSchema,
+} from "../types.ts";
 import { deviceListsCanonical } from "./device-uses.ts";
 import {
   type ModelCallEffect,
@@ -342,9 +348,10 @@ export function compileWorkflowEffectManifest(raw: unknown): {
         bindings: resolvedCall.bindings,
       });
       const call_path: CallPath = [step.id];
+      const childSteps = WorkflowDefSchema.parse(resolvedCall.definition).steps;
       for (const effect of child.manifest.effects) {
         if (
-          effect.report_delivery ||
+          (effect.report_delivery && !declaredReportDelivery(childSteps, effect)) ||
           effect.transactional_delivery ||
           effect.outbox_delivery ||
           effect.content_publication
@@ -592,6 +599,18 @@ function compareText(a: string, b: string): number {
 
 function comparePath(a: CallPath | undefined, b: CallPath | undefined): number {
   return compareText(a?.[0] ?? "", b?.[0] ?? "");
+}
+
+function declaredReportDelivery(
+  steps: WorkflowDef["steps"],
+  effect: Pick<ResolvedEffectBinding, "step_id" | "report_delivery">,
+): boolean {
+  const step = steps.find((candidate) => candidate.id === effect.step_id);
+  return (
+    step?.kind === "request" &&
+    step.report_delivery !== undefined &&
+    workflowJsonDigest(step.report_delivery) === workflowJsonDigest(effect.report_delivery)
+  );
 }
 
 function callRefusalFor(step: CallStep, call: ResolvedCall | undefined): CallRefusalReason | null {

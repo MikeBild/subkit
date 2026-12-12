@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, globSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url))))));
@@ -70,23 +70,86 @@ describe("token sync", () => {
     let localCss = css;
     for (const name of regions) localCss = localCss.replace(region(css, name), "");
     const names = [...localCss.matchAll(/^\s*--([a-z0-9-]+):/gm)].map((match) => match[1]);
-    const allowed = new Set([
-      "font-sans",
-      "font-mono",
-      "font-heading",
-      "radius-sm",
-      "radius-md",
-      "radius-lg",
-      "radius-xl",
-      "radius-2xl",
-      "text-lg",
-      "text-lg--line-height",
-      "text-3xl",
-      "text-3xl--line-height",
-    ]);
+    const allowed = new Set(["text-3xl", "text-3xl--line-height"]);
     expect(names.filter((name) => name && !allowed.has(name) && !name.startsWith("sk-"))).toEqual(
       [],
     );
+  });
+
+  test("defines each radius once: control 8px, panel 12px, dialog 16px", () => {
+    const map = declarations(region(tokensCss, "theme-map"));
+    expect(map.get("radius-sm")).toBe("8px");
+    expect(map.get("radius-md")).toBe("8px");
+    expect(map.get("radius-lg")).toBe("var(--radius)");
+    expect(map.get("radius-xl")).toBe("var(--radius)");
+    expect(map.get("radius-2xl")).toBe("16px");
+    expect(declarations(region(tokensCss, "tokens-light")).get("radius")).toBe("12px");
+    expect(css).not.toMatch(/--sk-radius-/);
+    expect(css).not.toMatch(/^\s*--text-lg(?:--line-height)?:/m);
+  });
+
+  describe("Calm UI R1: one font source", () => {
+    const FONTS = "packages/ui/src/styles/fonts.css";
+    const ENTRIES = [
+      "apps/cockpit/src/index.css",
+      "apps/desktop/src/connect/styles.css",
+      "apps/desktop/src/shell/shell.css",
+      "apps/desktop/src/live/live.css",
+    ];
+    const fontsCss = readFileSync(join(root, FONTS), "utf8");
+    const fontStacks = (source: string) =>
+      new Map(
+        [...source.matchAll(/--(font-[a-z]+):\s*([^;]+);/g)].map((match) => [
+          match[1] ?? "",
+          (match[2] ?? "").replace(/\s+/g, " ").trim(),
+        ]),
+      );
+
+    test("the shared fonts.css bundles Inter with font-display swap and states every stack", () => {
+      const faces = [...fontsCss.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1] ?? "");
+      expect(faces.length).toBeGreaterThan(0);
+      for (const face of faces) {
+        expect(face).toMatch(/font-family:\s*Inter;/);
+        expect(face).toMatch(/font-display:\s*swap;/);
+      }
+      expect([...fontStacks(fontsCss).keys()].sort()).toEqual([
+        "font-heading",
+        "font-mono",
+        "font-sans",
+      ]);
+      expect(fontStacks(fontsCss).get("font-sans")).toStartWith("Inter,");
+      expect(fontStacks(fontsCss).get("font-mono")).toStartWith("ui-monospace,");
+    });
+
+    test("every font file fonts.css names is in the repo and is the one the desktop build copies", () => {
+      const urls = [...fontsCss.matchAll(/url\("([^"]+)"\)/g)].map((match) => match[1] ?? "");
+      expect(urls.length).toBeGreaterThan(0);
+      for (const url of urls) {
+        expect(url).toMatch(/^[a-z][a-z0-9./-]*$/);
+        expect(url).not.toContain("..");
+        expect(existsSync(resolve(dirname(join(root, FONTS)), url))).toBe(true);
+      }
+      const desktopFonts = readFileSync(join(root, "apps/desktop/scripts/fonts.ts"), "utf8");
+      const copied = [...desktopFonts.matchAll(/"([^"]+\.woff2)"/g)].map((match) => match[1] ?? "");
+      expect(urls.map((url) => basename(url)).sort()).toEqual(copied.sort());
+    });
+
+    test("the Cockpit and the three desktop windows import it and declare no font of their own", () => {
+      const shared = fontStacks(fontsCss);
+      for (const file of ENTRIES) {
+        const source = readFileSync(join(root, file), "utf8");
+        const imports = [...source.matchAll(/@import\s+"([^"]+)"/g)].map((match) =>
+          resolve(dirname(join(root, file)), match[1] ?? ""),
+        );
+        expect(`${file} imports ${imports.includes(join(root, FONTS))}`).toBe(
+          `${file} imports true`,
+        );
+        expect(source).not.toContain("@font-face");
+        expect(source).not.toContain("JetBrains Mono");
+        const effective = new Map([...shared, ...fontStacks(source)]);
+        expect(Object.fromEntries(effective)).toEqual(Object.fromEntries(shared));
+      }
+    });
   });
 
   test("keeps exactly one blocking inline theme script", () => {
@@ -124,13 +187,16 @@ describe("token sync", () => {
       "apps/cockpit/src/features/admin/ui/admin.tsx",
       "apps/cockpit/src/pages/settings.tsx",
       "apps/cockpit/src/pages/chat.tsx",
-      "apps/cockpit/src/pages/catalog.tsx",
+      "apps/cockpit/src/pages/workflows.tsx",
+      "apps/cockpit/src/pages/inbox.tsx",
+      "apps/cockpit/src/pages/agents.tsx",
+      "apps/cockpit/src/pages/agent-detail.tsx",
       "apps/cockpit/src/features/runs/ui/run-overlays.tsx",
       "apps/cockpit/src/pages/audit.tsx",
       "apps/cockpit/src/features/usage/breakdown.tsx",
       "apps/cockpit/src/components/cockpit/patterns/page.tsx",
       "apps/cockpit/src/components/cockpit/patterns/page-header.tsx",
-      "apps/cockpit/src/components/cockpit/patterns/data-table.tsx",
+      "packages/ui/src/organisms/data-table.tsx",
       "apps/cockpit/src/components/cockpit/table-columns.tsx",
       "apps/cockpit/src/components/ai-elements/tool.tsx",
       "apps/cockpit/src/components/ai-elements/prompt-input.tsx",

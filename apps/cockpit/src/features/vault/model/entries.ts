@@ -23,6 +23,16 @@ export const ENTRY_KINDS = [
 ] as const;
 export type EntryKind = (typeof ENTRY_KINDS)[number];
 
+export const NAME_EXAMPLE: Readonly<Record<EntryKind, string>> = {
+  secret: "crm-token",
+  login: "crm-login",
+  card: "company-card",
+  bank_account: "business-account",
+  identity: "passport",
+  address: "office-address",
+  note: "recovery-codes",
+};
+
 export const PERSONAL_ONLY_KINDS = ["card", "bank_account", "identity"] as const;
 export const FRESH_AUTH_KINDS = ["card", "bank_account"] as const;
 

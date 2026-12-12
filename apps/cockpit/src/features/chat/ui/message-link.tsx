@@ -35,4 +35,26 @@ function ChatMessageLink({ href, children, ...props }: ComponentProps<"a">) {
     </a>
   );
 }
-export const CHAT_MARKDOWN_COMPONENTS = { a: ChatMessageLink };
+type HeadingProps = ComponentProps<"h1"> & { node?: unknown };
+
+function headingIn(level: "h1" | "h2" | "h3" | "h4" | "h5" | "h6", role: string) {
+  const Heading = ({ node: _node, className: _className, ...props }: HeadingProps) => {
+    const Tag = level;
+    return <Tag {...props} className={role} data-chat-heading={level} />;
+  };
+  Heading.displayName = `ChatHeading${level.toUpperCase()}`;
+  return Heading;
+}
+
+const SECTION_ROLE = "mt-4 mb-2 text-base font-semibold first:mt-0";
+const BODY_ROLE = "mt-3 mb-1 text-sm font-semibold first:mt-0";
+
+export const CHAT_MARKDOWN_COMPONENTS = {
+  a: ChatMessageLink,
+  h1: headingIn("h1", SECTION_ROLE),
+  h2: headingIn("h2", SECTION_ROLE),
+  h3: headingIn("h3", BODY_ROLE),
+  h4: headingIn("h4", BODY_ROLE),
+  h5: headingIn("h5", BODY_ROLE),
+  h6: headingIn("h6", BODY_ROLE),
+};

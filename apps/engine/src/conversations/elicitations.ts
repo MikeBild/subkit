@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { localConfirmationOf } from "@shared/device/confirmation.ts";
+import { titledFormInput } from "@shared/i18n/field-titles.ts";
 import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { auditAwait } from "../audit/audit.ts";
@@ -16,12 +17,20 @@ import {
 } from "../db/index.ts";
 import { LocalConfirmationForbiddenError } from "../devices/confirmation-errors.ts";
 import { grantsConfirmation, NOTHING_CHANGED } from "../devices/core/local-confirmation.ts";
+import { workspaceLanguage } from "../identity/index.ts";
 import { logger } from "../logging/index.ts";
 import { APPROVAL_TTL_MS, openApprovalCoversRequest } from "../tools/approval.ts";
 import { type CONVERSATION_ABANDONED, canOpenElicitation } from "./core/conversation-status.ts";
 import { type ElicitationStatus, elicitationSources } from "./core/elicitation-status.ts";
 import { type DecidedBy, decidedByAuditActor } from "./decided-by.ts";
+import {
+  elicitationDecidedAction,
+  elicitationRequestedAction,
+  elicitationRequestMetadata,
+} from "./elicitation-log.ts";
 import { transitionConversation } from "./persistence/conversation-status.ts";
+import { consumeFinalRunLink } from "./persistence/final-run-link-store.ts";
+import { pickedChoiceLabel } from "./picked-option.ts";
 import { applyPlaybookDecision } from "./playbook.ts";
 import { humanConfirmationContextFingerprint } from "./playbook-evidence.ts";
 import { approvalHandleOf, asksForSameApproval } from "./same-approval.ts";
@@ -289,8 +298,13 @@ async function openElicitation(
     .limit(1)
     .for("update");
   const admission = conversation ? canOpenElicitation(conversation.status) : { ok: true as const };
-  if (admission.ok)
-    return { ok: true, elicitation: await insertElicitation(p, protocolNative, exec) };
+  if (admission.ok) {
+    const titled =
+      p.tool_name === "ask_user_form"
+        ? { ...p, input: titledFormInput(p.input, await workspaceLanguage(p.tenant_id, exec)) }
+        : p;
+    return { ok: true, elicitation: await insertElicitation(titled, protocolNative, exec) };
+  }
   logger.info({
     module: "conversation",
     action: "elicitation.refused",
@@ -457,18 +471,12 @@ async function insertElicitation(
         actor_id: p.actor_id,
         actor_type: p.actor_type ?? (p.actor_id === null ? "system" : "unknown"),
       }),
-      action: isWorkflowInputForm(p.tool_name, p.input)
-        ? AuditAction.CONVERSATION_UPDATED
-        : AuditAction.APPROVAL_REQUESTED,
+      action: requestAuditAction(p.tool_name, p.input),
       ...(isWorkflowInputForm(p.tool_name, p.input) ? { reason: "workflow_input_requested" } : {}),
       resource_type: "conversation_elicitation",
       resource_id: inserted.id,
       result: "success",
-      metadata: {
-        tool_name: p.tool_name,
-        summary: p.summary,
-        conversation_id: p.conversation_id,
-      },
+      metadata: elicitationRequestMetadata(p),
     },
     exec,
   );
@@ -673,24 +681,9 @@ export async function cancelPendingElicitations(
   return cancelled;
 }
 
-function selectedChoiceLabel(input: unknown, output: unknown): string | null {
-  const value =
-    output && typeof output === "object" && !Array.isArray(output)
-      ? (output as { value?: unknown }).value
-      : null;
-  const options =
-    input && typeof input === "object" && !Array.isArray(input)
-      ? (input as { options?: unknown }).options
-      : null;
-  if (typeof value !== "string" || !Array.isArray(options)) return null;
-  const option = options.find(
-    (item): item is { value: string; label: string } =>
-      item !== null &&
-      typeof item === "object" &&
-      (item as { value?: unknown }).value === value &&
-      typeof (item as { label?: unknown }).label === "string",
-  );
-  return option?.label ?? null;
+function requestAuditAction(tool_name: string, input: unknown): AuditActionValue {
+  if (isWorkflowInputForm(tool_name, input)) return AuditAction.CONVERSATION_UPDATED;
+  return elicitationRequestedAction(tool_name);
 }
 
 function resolveAuditAction(
@@ -699,15 +692,9 @@ function resolveAuditAction(
   input: unknown,
   output: unknown,
 ): AuditActionValue {
-  if (status === "timeout") return AuditAction.ELICITATION_EXPIRED;
-  if (isWorkflowInputForm(tool_name, input)) return AuditAction.CONVERSATION_UPDATED;
-  if (tool_name === "ask_user_confirm")
-    return status === "resolved" && interpretConfirmDecision(output) !== "declined"
-      ? AuditAction.APPROVAL_APPROVED
-      : AuditAction.APPROVAL_REJECTED;
-  return status === "resolved"
-    ? AuditAction.ELICITATION_ANSWERED
-    : AuditAction.ELICITATION_CANCELLED;
+  if (status !== "timeout" && isWorkflowInputForm(tool_name, input))
+    return AuditAction.CONVERSATION_UPDATED;
+  return elicitationDecidedAction(status, tool_name, output);
 }
 
 async function resolveElicitationWithin(
@@ -802,10 +789,15 @@ async function resolveElicitationWithin(
     if (!existing) return { kind: "not_found" };
     return { kind: "already_resolved", existing: rowToRecord(existing) };
   }
-  if (row.tool_name === "ask_user_confirm" || row.tool_name === "ask_user_choice") {
+  await consumeFinalRunLink(exec, p.tenant_id, row.input);
+  if (
+    row.tool_name === "ask_user_confirm" ||
+    row.tool_name === "ask_user_choice" ||
+    row.tool_name === "ask_user_multi"
+  ) {
     const accepted =
       status === "resolved" &&
-      (row.tool_name === "ask_user_choice" || interpretConfirmDecision(p.output) === "confirmed");
+      (row.tool_name !== "ask_user_confirm" || interpretConfirmDecision(p.output) === "confirmed");
     await exec
       .update(conversationToolCalls)
       .set({ outcome: accepted ? "ok" : "denied" })
@@ -816,7 +808,7 @@ async function resolveElicitationWithin(
       row.input && typeof row.input === "object" && !Array.isArray(row.input)
         ? (row.input as { question?: unknown; playbook_step_id?: unknown })
         : {};
-    const answerLabel = selectedChoiceLabel(row.input, p.output);
+    const answerLabel = pickedChoiceLabel(row.input, p.output);
     if (answerLabel && typeof input.question === "string") {
       const revision = await applyPlaybookDecision(
         exec,

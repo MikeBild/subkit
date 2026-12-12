@@ -2,8 +2,10 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { knowledgeChunks } from "../../db/schema/index.ts";
 import type { QueryEmbedder } from "../../embeddings/index.ts";
+import { tenantWorkSnapshot } from "../../execution/tenant-work.ts";
 import { updateWorkspaceSettings } from "../../identity/index.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
+import { waitFor } from "../../test-helpers/determinism/wait.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
 import { KNOWLEDGE_CHUNK_TARGET_BYTES } from "../core/chunking.ts";
 import { workspaceFtsConfig } from "../persistence/chunks.ts";
@@ -20,7 +22,7 @@ let germanTenantId: string;
 const DELIVERY_NOTE = "# Lieferungen\n\nAlle Lieferungen kommen montags im Lager an.";
 
 async function addNote(tenant_id: string, name: string, text: string) {
-  return createKnowledgeSource(
+  const source = await createKnowledgeSource(
     {
       tenant_id,
       input: { name, scope: "global" },
@@ -29,6 +31,12 @@ async function addNote(tenant_id: string, name: string, text: string) {
     },
     ctx.testDb.db,
   );
+  await waitFor(() => tenantWorkSnapshot(tenant_id).in_flight === 0, {
+    tries: 25_000,
+    sleepMs: 2,
+    label: `search-german ${name} background work`,
+  });
+  return source;
 }
 
 async function ftsConfigs(tenant_id: string): Promise<string[]> {
@@ -46,6 +54,10 @@ beforeAll(async () => {
   germanTenantId = german.id;
   await addNote(germanTenantId, "lieferungen", DELIVERY_NOTE);
   await addNote(ctx.tenantId, "lieferungen", DELIVERY_NOTE);
+  await waitFor(
+    () => [germanTenantId, ctx.tenantId].every((id) => tenantWorkSnapshot(id).in_flight === 0),
+    { tries: 25_000, sleepMs: 2, label: "search-german seeded notes background work" },
+  );
 }, 60_000);
 
 afterAll(async () => {

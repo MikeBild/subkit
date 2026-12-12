@@ -251,6 +251,16 @@ describe("authoring lifecycle and next-step projections", () => {
         { ok: true, summary: "ok", step_traces: [] },
         workflow(),
       ),
+    ).toEqual(["dry_run_workflow"]);
+    state.checkpoints.workflow_previewed!.verified_by_tool = "dry_run_workflow";
+    expect(
+      computeBlockedBy(
+        state,
+        null,
+        draft(),
+        { ok: true, summary: "ok", step_traces: [] },
+        workflow(),
+      ),
     ).toEqual([]);
     state.latest_execution = {
       execution_id: "e",

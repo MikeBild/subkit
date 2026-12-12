@@ -1,4 +1,5 @@
 import { INBOUND_CHAT_PLATFORMS } from "@shared/chat-platforms.ts";
+import type { CardElement } from "chat";
 
 export { INBOUND_CHAT_PLATFORMS };
 export type InboundChatPlatform = (typeof INBOUND_CHAT_PLATFORMS)[number];
@@ -9,15 +10,21 @@ export type OutboundSendResult = { platform_message_id: string } | { skipped: Ou
 
 export type OutboundSkipReason = "not_actionable";
 
-export interface VerifiedEvent {
-  platform: InboundChatPlatform;
-  raw: unknown;
-}
-
 export type ChatCommand =
   | { verb: "chat"; prompt: string }
   | { verb: "run"; workflow: string; args: Record<string, string> }
-  | { verb: "help"; topic?: string };
+  | { verb: "help" }
+  | { verb: "new" }
+  | { verb: "status" }
+  | { verb: "support"; problem: string };
+
+export interface ChatFile {
+  name: string;
+  mime_type?: string;
+  size?: number;
+  url?: string;
+  fetch_metadata?: Record<string, string>;
+}
 
 export interface ChatInteractionAction {
   action_id: string;
@@ -25,45 +32,20 @@ export interface ChatInteractionAction {
   form_values?: Record<string, unknown>;
 }
 
-export type ElicitationKind = "confirm" | "choice" | "multi" | "text" | "form";
-
-export interface ElicitationField {
-  name: string;
-  label?: string;
-  type?: "text" | "textarea" | "number" | "email" | "date" | "select";
-  options?: Array<{ value: string; label?: string }>;
-  required?: boolean;
-  placeholder?: string;
-  default?: string;
-}
-
-export interface ChatElicitation {
-  id: string;
-  conversation_id: string;
-  kind: ElicitationKind;
-  summary: string;
-  body?: string;
-  options?: Array<{ value: string; label?: string }>;
-  fields?: ElicitationField[];
-}
-
-export interface ChatAdapterCapabilities {
-  interactive: ElicitationKind[];
-}
-
 export interface ChatEvent {
   platform: InboundChatPlatform;
   workspace_id: string;
   channel_id: string;
-  thread_id?: string;
+  thread_id?: string | undefined;
   user_id: string;
   kind: "mention" | "slash_command" | "interaction" | "system";
+  message_id?: string;
   text?: string;
-  command?: ChatCommand;
+  attachments?: ChatFile[];
   interaction?: ChatInteractionAction;
   system_event?: string;
-  is_direct_message?: boolean;
-  space_display_name?: string;
+  is_direct_message?: boolean | undefined;
+  space_display_name?: string | undefined;
   event_key?: string;
   traffic_class?: "organic" | "synthetic" | "internal";
   raw: unknown;
@@ -73,27 +55,16 @@ export interface ChatDelivery {
   tenant_id: string;
   workspace_id: string;
   channel_id: string;
-  thread_id?: string;
-  kind: "message" | "ephemeral" | "approval";
+  thread_id?: string | undefined;
+  user_id?: string;
+  kind: "message" | "ephemeral";
   text?: string;
-  blocks?: unknown;
-  card?: ApprovalCard;
+  card?: CardElement;
   notification?: {
     severity: string;
     event_type: string;
     event_payload?: Record<string, unknown> | null;
   };
-}
-
-export interface ApprovalCard {
-  tenant_id: string;
-  workspace_id: string;
-  channel_id: string;
-  thread_id?: string;
-  conversation_id: string;
-  approval_id: string;
-  summary: string;
-  body?: string;
 }
 
 export const PLATFORM_HAS_GLOBAL_USER_IDS: Record<ChatPlatform, boolean> = {

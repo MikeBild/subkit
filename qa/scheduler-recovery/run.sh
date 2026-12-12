@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/release-pin.sh"
 umask 077
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -74,6 +75,7 @@ cd "$runtime"
 export QA_BASE="http://127.0.0.1:$port"
 export QA_ENGINE="$binary" QA_MODE="$mode"
 export QA_DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$SUBKIT_DB_PORT/subkit"
+export QA_OBJECT_STORAGE_SECRET_ACCESS_KEY=$(qa_compose_object_store_secret "${compose[@]}")
 export QA_OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3_port"
 export QA_MASTER_KEY="$master"
 : >engine.private.log

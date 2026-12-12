@@ -59,3 +59,22 @@ test("makes an intentionally empty draft input visible while still showing outpu
   expect(markup).toContain("run_id");
   expect(markup).not.toContain('data-testid="workflow-input-where"');
 });
+
+test("pending invocation data shows the input and output sections as fact placeholders", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  try {
+    const markup = render(
+      <QueryClientProvider client={client}>
+        <WorkflowInputOutput workflowId="workflow-1" byWebhook={false} />
+      </QueryClientProvider>,
+    );
+    expect(markup).toContain('data-testid="workflow-io-loading"');
+    expect(markup).toContain('aria-busy="true"');
+    expect(markup).toContain("Eingabe");
+    expect(markup.match(/data-slot="fact-list"/g)?.length).toBe(2);
+    expect(markup).not.toContain('data-testid="workflow-input-none"');
+    expect(markup).not.toContain('data-testid="workflow-output-none"');
+  } finally {
+    client.clear();
+  }
+});

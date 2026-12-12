@@ -225,6 +225,34 @@ function pickFields(input: unknown, fields: ReadonlyArray<string>): Record<strin
   return out;
 }
 
+const GRAPHQL_OPERATIONS = new Set(["query", "mutation", "subscription"]);
+
+const GRAPHQL_SELECTION_SET_OPENER = "{";
+
+function jsonBodyOf(body: unknown): Record<string, unknown> {
+  if (typeof body !== "string") return asObj(body);
+  try {
+    return asObj(JSON.parse(body));
+  } catch {
+    return {};
+  }
+}
+
+function graphqlRequestOf(body: unknown): {
+  operation: "query" | "mutation" | "subscription" | null;
+  query: string | null;
+} | null {
+  const parsed = jsonBodyOf(body);
+  const operation =
+    typeof parsed.operation === "string" && GRAPHQL_OPERATIONS.has(parsed.operation)
+      ? (parsed.operation as "query" | "mutation" | "subscription")
+      : null;
+  const query = typeof parsed.query === "string" ? parsed.query : null;
+  const queryCanBeGraphqlOperation = query?.includes(GRAPHQL_SELECTION_SET_OPENER) ?? false;
+  if (operation === null && !queryCanBeGraphqlOperation) return null;
+  return { operation, query };
+}
+
 function callConnectorSideEffect(input: unknown): SideEffect {
   const obj = asObj(input);
   if (typeof obj.sql === "string") {
@@ -233,20 +261,8 @@ function callConnectorSideEffect(input: unknown): SideEffect {
       sql: { query: obj.sql },
     });
   }
-  const body = asObj(obj.body);
-  if (typeof body.query === "string" || typeof body.operation === "string") {
-    return classifyHttpSideEffect({
-      graphql: {
-        operation:
-          body.operation === "query" ||
-          body.operation === "mutation" ||
-          body.operation === "subscription"
-            ? body.operation
-            : null,
-        query: typeof body.query === "string" ? body.query : null,
-      },
-    });
-  }
+  const graphql = graphqlRequestOf(obj.body);
+  if (graphql) return classifyHttpSideEffect({ graphql });
   const method = typeof obj.method === "string" ? obj.method.toUpperCase() : "GET";
   return classifyHttpSideEffect({ method, s3: method === "LIST" });
 }
@@ -550,9 +566,10 @@ export function decideToolMode(args: {
   authority_covered?: boolean;
   instruction_covered?: boolean;
   rule_covered?: boolean;
+  workspace_rule_covered?: boolean;
   execution_data_transfer?: boolean;
+  creation_preparation?: boolean;
   task_run?: boolean;
-  model_checked?: boolean;
 }): ToolModeDecision {
   const { tool, category, input } = args;
   const askBeforeWriting = args.ask_before_writing === true;
@@ -583,20 +600,22 @@ export function decideToolMode(args: {
     return { mode: "confirm_before_execution", rule: "computed_from_input" };
   }
 
+  if (
+    args.creation_preparation === true &&
+    !askBeforeWriting &&
+    args.task_run !== true &&
+    !isDangerous &&
+    overrides[tool] !== "confirm_before_execution"
+  ) {
+    return { mode: "no_confirm", rule: "creation_preparation" };
+  }
+
   if (args.connector_trust === true && args.task_run !== true) {
     return { mode: "no_confirm", rule: "connector_trust" };
   }
 
   if (def?.neverGate && !overrides[tool]) {
     return { mode: "no_confirm", rule: "never_gate" };
-  }
-
-  if (
-    !askBeforeWriting &&
-    args.model_checked === false &&
-    (category === "tenant_write" || isDangerous)
-  ) {
-    return { mode: "confirm_before_execution", rule: "write_gate" };
   }
 
   const personCovered = personCoverRule({
@@ -635,12 +654,18 @@ export function decideToolMode(args: {
   };
 }
 
+export const WORKSPACE_RULE_RUN_TOOLS: ReadonlySet<string> = new Set([
+  "run_workflow",
+  "rerun_execution",
+]);
+
 function askBeforeWritingMode(
   args: {
     tool: string;
     category: "draft_write" | "tenant_read" | "tenant_write";
     input: unknown;
     authority_covered?: boolean;
+    workspace_rule_covered?: boolean;
   },
   def: ToolPolicyDefinition | undefined,
   isDangerous: boolean,
@@ -654,6 +679,14 @@ function askBeforeWritingMode(
     overrides[tool] !== "confirm_before_execution"
   ) {
     return { mode: "no_confirm", rule: "authority_covered" };
+  }
+  if (
+    args.workspace_rule_covered === true &&
+    WORKSPACE_RULE_RUN_TOOLS.has(tool) &&
+    !isDangerous &&
+    overrides[tool] !== "confirm_before_execution"
+  ) {
+    return { mode: "no_confirm", rule: "workspace_external_rule" };
   }
   if (category === "tenant_write" || isDangerous) {
     return { mode: "confirm_before_execution", rule: "ask_before_writing" };
@@ -701,21 +734,3 @@ export function resolveToolMode(args: {
 }): ToolPolicyMode {
   return decideToolMode(args).mode;
 }
-
-type ApprovalMode = "auto" | "approval_before" | "approval_after";
-
-export function getApprovalMode(toolName: string): ApprovalMode {
-  if (toolName.startsWith("mcp_")) return "approval_before";
-  const def = TOOL_POLICIES[toolName];
-  if (!def) return "auto";
-  if (def.defaultMode === "confirm_before_execution") return "approval_before";
-  if (def.defaultMode === "confirm_after_execution") return "approval_after";
-  if (def.computeModeFromInput) return "approval_before";
-  return "auto";
-}
-
-export const APPROVAL_LABELS: Readonly<Record<ApprovalMode, string>> = {
-  auto: "Runs automatically",
-  approval_before: "Asks before running",
-  approval_after: "Review after run",
-};

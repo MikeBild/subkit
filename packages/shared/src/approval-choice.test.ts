@@ -31,6 +31,7 @@ test("approval uses the complete public environment and explanation vocabularies
     "schedule",
     "inbound_hook",
     "existing_approval",
+    "previous_approval",
     "started_manually",
     "none_possible",
   ]);
@@ -138,9 +139,9 @@ describe("recommended environment", () => {
     });
   });
 
-  test("a manual workflow possible in both starts in Test", () => {
+  test("a manual workflow possible in both starts in Production", () => {
     expect(recommendEnvironment(null, assess([], []))).toEqual({
-      environment: "dev",
+      environment: "prod",
       reason: "started_manually",
     });
   });
@@ -210,14 +211,11 @@ describe("approval choice", () => {
     ).toEqual({ kind: "single", environment: "prod", reason: "existing_approval" });
   });
 
-  test("both possible without context is a real choice recommending Test", () => {
-    expect(approvalChoice(preview(assess([], [])))).toEqual({
-      kind: "choice",
-      recommended: "dev",
-      options: [
-        { environment: "dev" as const, possible: true },
-        { environment: "prod" as const, possible: true },
-      ],
+  test("both possible without context uses Production", () => {
+    expect(approvalChoice(preview(assess([], [])), "prod", true)).toEqual({
+      kind: "single",
+      environment: "prod",
+      reason: "started_manually",
     });
   });
 
@@ -391,7 +389,7 @@ describe("an engine without environment assessments", () => {
         { environment: "prod" as const, possible: true },
       ],
     });
-    expect(approvalChoice({})).toEqual(expected("dev"));
+    expect(approvalChoice({})).toEqual(expected("prod"));
     expect(approvalChoice({}, "prod")).toEqual(expected("prod"));
     expect(
       approvalChoice(

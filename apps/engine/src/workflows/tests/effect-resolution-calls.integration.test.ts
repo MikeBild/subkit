@@ -14,7 +14,11 @@ afterAll(async () => {
 });
 
 async function fixture(
-  opts: { childSteps?: unknown[]; parentCall?: Record<string, unknown> } = {},
+  opts: {
+    childSteps?: unknown[] | ((connector_id: string) => unknown[]);
+    parentCall?: Record<string, unknown>;
+    base_url?: string;
+  } = {},
 ) {
   const slug = `calls-${++counter}`;
   const [tenant] = await ctx.db.insert(tenants).values({ slug, display_name: slug }).returning();
@@ -28,7 +32,7 @@ async function fixture(
       driver: "http",
       environment: "dev",
       auth_type: "none",
-      base_url: "https://example.test/api/v1",
+      base_url: opts.base_url ?? "https://example.test/api/v1",
     })
     .returning();
   if (!connector) throw new Error("missing connector fixture");
@@ -56,16 +60,18 @@ async function fixture(
   };
   const child = await make(
     "child",
-    opts.childSteps ?? [
-      {
-        id: "publish",
-        kind: "request",
-        method: "POST",
-        connector_id: connector.id,
-        path: "/api/v1/publish",
-        body: { text: "Hello" },
-      },
-    ],
+    typeof opts.childSteps === "function"
+      ? opts.childSteps(connector.id)
+      : (opts.childSteps ?? [
+          {
+            id: "publish",
+            kind: "request",
+            method: "POST",
+            connector_id: connector.id,
+            path: "/api/v1/publish",
+            body: { text: "Hello" },
+          },
+        ]),
     "active",
   );
   const parent = await make(
@@ -250,4 +256,53 @@ test("a child never inherits the parent's proposal-derived permissions", async (
     expect(effect.report_delivery).toBeUndefined();
     expect(effect.content_publication).toBeUndefined();
   }
+});
+
+test("a child's declared report profile passes through its caller's review", async () => {
+  const report_delivery = {
+    kind: "gmail_report",
+    to: "reviewed@example.test",
+    from: "robot@example.test",
+    content_type: "text/plain",
+  };
+  const f = await fixture({
+    base_url: "https://gmail.googleapis.com/gmail/v1",
+    parentCall: { workflow_id: undefined, workflow_slug: `calls-${counter + 1}-child` },
+    childSteps: (connector_id) => [
+      {
+        id: "build_report",
+        kind: "transform",
+        language: "javascript",
+        expression: "return input;",
+      },
+      {
+        id: "send_mail",
+        kind: "request",
+        method: "POST",
+        connector_id,
+        path: "/users/me/messages/send",
+        depends_on: ["build_report"],
+        body: { raw: "${steps.build_report.data.raw}" },
+        report_delivery,
+      },
+    ],
+  });
+  const callee = await resolveWorkflowEffectManifest(
+    { ...f.input, workflow_id: f.child.workflow.id, workflow_version_id: f.child.version.id },
+    ctx.db,
+  );
+  expect(callee.manifest.issues).toEqual([]);
+  const caller = await resolveWorkflowEffectManifest(
+    {
+      ...f.input,
+      workflow_id: f.parent.workflow.id,
+      workflow_version_id: f.parent.version.id,
+    },
+    ctx.db,
+  );
+  expect(caller.manifest.issues).toEqual([]);
+  expect(caller.manifest.effects.find((e) => e.step_id === "send_mail")).toMatchObject({
+    call_path: ["run_child"],
+    report_delivery,
+  });
 });

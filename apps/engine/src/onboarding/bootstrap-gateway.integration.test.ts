@@ -9,7 +9,7 @@ import { listAiConnections } from "../llm/persistence/connections.ts";
 import { readAiRoleRoutes } from "../llm/persistence/role-routes.ts";
 import { resolveModelRoute } from "../llm/runtime/invoke.ts";
 import { initializeModel } from "../llm/runtime/model-init.ts";
-import { workspaceChatSetup } from "../llm/runtime/workspace-access.ts";
+import { workspaceAccessFor } from "../llm/runtime/workspace-access.ts";
 import { startBootstrapTestRuntime } from "../test-helpers/bootstrap-runtime.ts";
 import { _resetRateLimitForTests, run } from "./bootstrap.ts";
 
@@ -107,10 +107,14 @@ test.each([true, false])(
       const response = await submit(key, "deepseek");
       expect(response.status).toBe(200);
       const owner = (await response.json()) as { tenant_id: string; api_key: string };
-      const { access } = await workspaceChatSetup(database.db, {
-        id: owner.tenant_id,
-        origin: "self_hosted",
-      });
+      const { access } = await workspaceAccessFor(
+        database.db,
+        {
+          id: owner.tenant_id,
+          origin: "self_hosted",
+        },
+        "chat",
+      );
       expect(access).toMatchObject({
         configured: true,
         provider: "openai_compatible",
@@ -165,7 +169,7 @@ test.each([true, false])(
         });
       const invalid = await connectInSettings("missing-model");
       expect(invalid.status).toBe(422);
-      expect(await invalid.json()).toMatchObject({ code: "ai_connection_model_refused" });
+      expect(await invalid.json()).toMatchObject({ code: "ai_connection_model_not_found" });
       expect(await workspaceUsage()).toEqual(setupUsage);
       const selection = await connectInSettings();
       expect(selection.status).toBe(422);
@@ -188,10 +192,14 @@ test.each([true, false])(
           .update(llmConnections)
           .set({ kind: "openai", base_url: WORKSPACE_AI_PRESETS.openai.defaultBaseUrl })
           .where(eq(llmConnections.id, target.connection_id));
-        const direct = await workspaceChatSetup(database.db, {
-          id: owner.tenant_id,
-          origin: "self_hosted",
-        });
+        const direct = await workspaceAccessFor(
+          database.db,
+          {
+            id: owner.tenant_id,
+            origin: "self_hosted",
+          },
+          "chat",
+        );
         expect(direct.access.configured).toBe(false);
         expect(direct.setup.missing).toContain("api_key");
       }

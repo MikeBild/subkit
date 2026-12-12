@@ -187,7 +187,7 @@ describe("a setting's row", () => {
     expect(html).not.toContain("<details");
     expect(html).not.toContain("setting-technical-");
     expect(html).not.toContain("Hard cap on tokens");
-    expect(html).not.toContain("Wortlaut der Engine");
+    expect(html).not.toContain('data-slot="technical-details"');
     expect(html).toContain('data-setting-path="connectors.mcp.tools_list_max_pages"');
     expect(html.replace(/data-setting-path="[^"]*"/, "")).not.toContain(
       "connectors.mcp.tools_list_max_pages",

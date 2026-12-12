@@ -2,8 +2,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   answerForElicitation,
+  cardAnswerRequest,
   createEngineClient,
   type EngineClient,
+  outcomeOfCardAnswer,
   type PendingElicitation,
   projectTurn,
   type TurnOutcomeJson,
@@ -214,12 +216,10 @@ export async function runTrial(
           granted: task.approve.confirmations,
           at: Date.now(),
         });
-      const answer = await client.request(
-        `/v1/conversations/${id}/elicitations/${pending.id}/respond`,
-        { method: "POST", body: JSON.stringify({ output: confirmAnswer(task, pending) }) },
-      );
-      if (!answer.ok) throw new Error(`respond → ${answer.status}`);
-      pending = absorb((await answer.json()) as TurnOutcomeJson);
+      const request = cardAnswerRequest(id, pending.id, confirmAnswer(task, pending));
+      const answer = await client.request(request.path, { method: "POST", body: request.body });
+      if (!answer.ok) throw new Error(`card act → ${answer.status}`);
+      pending = absorb(outcomeOfCardAnswer(await answer.json()));
     }
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);

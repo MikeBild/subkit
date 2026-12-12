@@ -27,7 +27,6 @@ export function renderBrowserRefusalPage(opts: {
   return renderSinglePage({
     look: opts.look,
     surface: "auth",
-    context: copy.context,
     body: `<div class="stack" role="alert" data-testid="browser-refusal" data-refusal-kind="${kind}">${pageHead(
       {
         title: text.title,

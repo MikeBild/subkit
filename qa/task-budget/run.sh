@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/release-pin.sh"
 umask 077
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -40,6 +41,7 @@ case "${2:-round-budget}" in
   direct-skill-library) journey=qa/exploratory/direct-skill-library/journey.mjs ;;
   owner-invitation) journey=qa/owner-invitation/journey.mjs ;;
   cockpit-file-history) journey=qa/exploratory/cockpit-file-history/journey.mjs ;;
+  cockpit-feedback) journey=qa/exploratory/cockpit-feedback/journey.mjs ;;
   feedback-offline) journey=qa/exploratory/feedback-offline/journey.mjs ;;
   workspace-preferences) journey=qa/exploratory/workspace-preferences/journey.mjs ;;
   solution-lifecycle) journey=qa/exploratory/solution-lifecycle/journey.mjs ;;
@@ -158,8 +160,7 @@ stage=compose-dependencies
 "${compose[@]}" up -d --wait --wait-timeout 180 postgres object-store
 stage=object-store-initialization
 "${compose[@]}" run --rm --no-deps object-store-init
-s3_secret=$("${compose[@]}" exec -T object-store cat /data/.subkit/s3.json 2>/dev/null | jq -er '.identities[0].credentials[0].secretKey') ||
-  s3_secret=subkit-object-local-only
+s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
 if [[ "$journey" == qa/usage-series/journey.mjs || "$journey" == qa/usage-query/journey.mjs || ( "$journey" == qa/clipper-managed/journey.mjs && "${QA_CLIPPER_PROBE_ONLY:-0}" != 1 ) ||
       "$journey" == qa/intake-decision-tranche/journey.mjs ||
       "$journey" == qa/knowledge-intake/journey.mjs ||
@@ -179,6 +180,7 @@ stage=local-provider
 llm_provider=openai
 if [[ "$journey" == qa/knowledge-intake/journey.mjs || "$journey" == qa/knowledge-search/journey.mjs ]]; then llm_provider=mock; fi
 provider=qa/task-budget/provider.mjs
+if [[ "$journey" == qa/exploratory/first-time-settings/journey.mjs ]]; then provider=qa/task-personas/provider.mjs; fi
 if [[ "$journey" == qa/usage-investigation/journey.mjs ]]; then provider=qa/usage-investigation/provider.mjs; fi
 export QA_COMPOSE_PROJECT="$project"
 if [[ "$journey" == qa/execution-identity/journey.mjs ]]; then export QA_EXECUTION_IDENTITY_PROVIDER=1; fi
@@ -314,7 +316,7 @@ python3 "$root/qa/evidence.py" events <engine.private.log >evidence/engine.jsonl
 if [[ "$journey" == qa/exploratory/intake-cli-recovery/journey.mjs ]]; then
   python3 "$root/qa/cloud/audit-engine-evidence.py" <engine.private.log >"$output/engine-http.jsonl"
 fi
-for artifact in evidence/release.json evidence/observations.json evidence/evidence.json evidence/provider.json evidence/engine.jsonl evidence/engine-requests.jsonl evidence/cases.json evidence/protocol.json evidence/canonical-workflow.json evidence/fixture.json evidence/journey.json evidence/result.json evidence/operation-engine.jsonl evidence/workflow-lifecycle.jsonl evidence/task-restart-supervisor.json evidence/task-restart-lifecycle.jsonl evidence/task-effect-receiver.json evidence/runtime.jsonl evidence/workspace-preferences.json evidence/usage-export.csv evidence/feedback-offline.json evidence/mcp-signed-executable-fallback.json evidence/spec-results.json evidence/*.png; do
+for artifact in evidence/release.json evidence/observations.json evidence/evidence.json evidence/provider.json evidence/engine.jsonl evidence/engine-requests.jsonl evidence/cases.json evidence/protocol.json evidence/canonical-workflow.json evidence/fixture.json evidence/journey.json evidence/result.json evidence/operation-engine.jsonl evidence/workflow-lifecycle.jsonl evidence/task-restart-supervisor.json evidence/task-restart-lifecycle.jsonl evidence/task-effect-receiver.json evidence/runtime.jsonl evidence/workspace-preferences.json evidence/usage-export.csv evidence/feedback-offline.json evidence/feedback-journey.json evidence/mcp-signed-executable-fallback.json evidence/spec-results.json evidence/*.png; do
   if [ -f "$artifact" ]; then cp "$artifact" "$output/"; fi
 done
 if [[ "$journey" == qa/task-budget/journey.mjs && -s "$output/observations.json" ]]; then

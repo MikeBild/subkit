@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { ConversationDetail } from "@/api/client";
 import { choiceAnswerBody } from "@/api/client";
-import { canSendMany, chatChoice } from "./choice";
+import { canSendMany, chatChoice, isQuestionTool } from "./choice";
 
 function fixture() {
   return {
@@ -82,10 +82,20 @@ test("a multi-select question becomes a choice that takes several answers within
 });
 test("each answer kind is sent in the shape the engine validates; skipping cancels", () => {
   expect(choiceAnswerBody({ kind: "one", value: "preview" })).toEqual({
+    action: "answer",
     output: { value: "preview" },
   });
   expect(choiceAnswerBody({ kind: "many", values: ["mail", "sms"] })).toEqual({
+    action: "answer",
     output: { values: ["mail", "sms"] },
   });
-  expect(choiceAnswerBody({ kind: "dismiss" })).toEqual({ output: null, status: "cancelled" });
+  expect(choiceAnswerBody({ kind: "dismiss" })).toEqual({ action: "cancel" });
+});
+
+test("an answered multi-select question reads as answered like the other question kinds", () => {
+  for (const tool of ["ask_user_text", "ask_user_choice", "ask_user_multi", "ask_user_form"]) {
+    expect(isQuestionTool(tool)).toBe(true);
+  }
+  expect(isQuestionTool("ask_user_confirm")).toBe(false);
+  expect(isQuestionTool("run_workflow")).toBe(false);
 });

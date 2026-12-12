@@ -247,7 +247,12 @@ try {
       assert.equal(activation.http, 200, JSON.stringify(activation));
       await page.goto(base + '/cockpit/workflows/' + draft.workflow_id);
       const scheduleTab = test(page, 'workflow-invocation-tab-schedule');
-      if (!await scheduleTab.isVisible()) await test(page, 'workflow-section-use-toggle').click();
+      if (!await scheduleTab.isVisible()) {
+        const section = test(page, 'workflow-section-use-toggle');
+        if (await section.isVisible()) await section.click();
+        const technical = test(page, 'workflow-use-technical-toggle');
+        if (!await scheduleTab.isVisible() && await technical.isVisible()) await technical.click();
+      }
       await scheduleTab.click();
       await test(page, 'schedule-create').click();
       const dialog = test(page, 'schedule-dialog');

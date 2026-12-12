@@ -81,14 +81,14 @@ try {
 
   await goal('cockpit-branding-normalizes-wide-logo-and-drops-source-metadata',
     'cockpit-branding.en.md:22: a wide PNG becomes a still PNG with maximum edge 512 and source metadata removed.', async row => {
-      const fixture = execFileSync('python3', ['-c', `
+      const fixture = execFileSync(env.QA_IMAGE_PYTHON ?? 'python3', ['-c', `
 import sys
 from PIL import Image, PngImagePlugin
 metadata = PngImagePlugin.PngInfo()
 metadata.add_text("QA-Metadata", "synthetic-only-marker")
 Image.new("RGB", (1024, 256), "#118877").save(sys.stdout.buffer, format="PNG", pnginfo=metadata)
 `]);
-      const inspect = buffer => JSON.parse(execFileSync('python3', ['-c', `
+      const inspect = buffer => JSON.parse(execFileSync(env.QA_IMAGE_PYTHON ?? 'python3', ['-c', `
 import json, sys
 from PIL import Image
 image = Image.open(sys.stdin.buffer)

@@ -17,6 +17,7 @@ export function connectorSignIn(
 const FAILURES: Readonly<Record<string, TranslationKey>> = {
   engine_public_url_missing: "signIn.failed.publicUrl",
   oauth_start_failed: "signIn.failed.service",
+  oauth_client_secret_missing: "signIn.failed.clientSecret",
   mcp_authorization_failed: "signIn.failed.mcp",
 };
 

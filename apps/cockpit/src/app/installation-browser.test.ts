@@ -176,3 +176,32 @@ describe("worker scopes", () => {
     expect(installationWorkerController(null, installed, origin)).toBeNull();
   });
 });
+
+test("bug #1044: desktop bridge excludes Web Push even when Chromium exposes its APIs", async () => {
+  const { installationCapabilities } = await import("./installation-browser");
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const nav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  try {
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: { serviceWorker: {} },
+    });
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: {
+        isSecureContext: true,
+        PushManager: {},
+        Notification: {},
+        subkitDesktop: {},
+      },
+    });
+    expect(installationCapabilities().push).toBe(false);
+    delete (window as unknown as { subkitDesktop?: unknown }).subkitDesktop;
+    expect(installationCapabilities().push).toBe(true);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else Reflect.deleteProperty(globalThis, "window");
+    if (nav) Object.defineProperty(globalThis, "navigator", nav);
+    else Reflect.deleteProperty(globalThis, "navigator");
+  }
+});

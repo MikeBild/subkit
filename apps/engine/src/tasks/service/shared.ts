@@ -18,17 +18,10 @@ import {
   cancelConversationAbort,
 } from "../../conversations/public/lifecycle.ts";
 import type { Db, Executor, Transaction } from "../../db/client.ts";
-import {
-  roles,
-  type taskGrants,
-  type taskRuns,
-  tasks,
-  tenants,
-  users,
-} from "../../db/schema/index.ts";
+import { roles, type taskGrants, type taskRuns, tasks, users } from "../../db/schema/index.ts";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../http/errors.ts";
 import { checkAndDecrement } from "../../llm/accounting/budget.ts";
-import { workspaceAiAccess } from "../../llm/runtime/workspace-access.ts";
+import { aiAccessFor } from "../../llm/index.ts";
 import { errorFields, logger } from "../../logging/index.ts";
 import { recordTaskAdmission, recordTaskRunOutcome } from "../../observability/task-metrics.ts";
 import { hasBuiltinAdminRole } from "../../rbac/evaluator.ts";
@@ -285,14 +278,7 @@ export async function loadTaskOwner(
 }
 
 export async function tenantAiAccessConfigured(db: Executor, tenant_id: string): Promise<boolean> {
-  const [tenant] = await db
-    .select({ origin: tenants.origin })
-    .from(tenants)
-    .where(eq(tenants.id, tenant_id))
-    .limit(1);
-  if (!tenant) return false;
-  if (tenant.origin !== "self_service") return true;
-  return workspaceAiAccess({ id: tenant_id, origin: tenant.origin }).configured;
+  return (await aiAccessFor(db, tenant_id, "background")).configured;
 }
 
 export const TASK_TURN_COMPLETION_ALLOWANCE = 1024;

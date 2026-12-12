@@ -223,10 +223,10 @@ describe("parity with the operational overview's decision buckets", () => {
       overview.core.overdue,
       overview.core.other_decisions,
     ]) {
-      expect(metric.drilldown.path).toBe("/cockpit");
+      expect(metric.drilldown.path).toBe("/cockpit/intake");
     }
     const held = overview.core.health.causes.find((c) => c.kind === "held_schedule");
-    expect(held?.drilldown.path).toBe(`/cockpit?review=workflow:${wf.held}`);
+    expect(held?.drilldown.path).toBe(`/cockpit/intake?review=workflow:${wf.held}`);
     const paths = JSON.stringify(overview);
     expect(paths).not.toContain("/cockpit/decisions");
     expect(paths).not.toContain("/cockpit/operations");

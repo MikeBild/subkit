@@ -1,7 +1,7 @@
 ---
 slug: local-workflow-steps
 scope: global
-title: Workflow Steps On A Device
+title: Workflow steps on a device
 description: How to author request steps on a device connector (`local_files`, `local_browser`, `local_computer`): the path names the action, the body shape per action, elements by role and name instead of refs, signing in and paying with the vault (`browser.sign_in`, `browser.pay`), and what the approval binds.
 activates_when: [{"kind":"intent_keyword","word":"local_files"},{"kind":"intent_keyword","word":"local_browser"},{"kind":"intent_keyword","word":"local_computer"},{"kind":"intent_keyword","word":"this device"},{"kind":"intent_keyword","word":"on my mac"},{"kind":"intent_keyword","word":"local folder"},{"kind":"intent_keyword","word":"auf meinem mac"},{"kind":"intent_keyword","word":"auf diesem gerät"},{"kind":"intent_keyword","word":"lokalen ordner"},{"kind":"intent_keyword","word":"files.write"},{"kind":"intent_keyword","word":"browser.open"},{"kind":"intent_keyword","word":"browser.sign_in"},{"kind":"intent_keyword","word":"browser.pay"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [driver:local_files, driver:local_browser, driver:local_computer]
 version: 2
 ---
 
-# Workflow Steps On A Device
+# Workflow steps on a device
 
 A step that works on the person's Mac is an ordinary `request` step on a device connector. Each device has one connector per capability it turned on, named like “MacBook Pro (Mike): Files” or „MacBook Pro (Mike): Dateien“ in the language of the device, with driver `local_files`, `local_browser` or `local_computer`. Bind the step to that connector with `connector_id`; never invent a device id.
 

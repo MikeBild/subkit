@@ -7,6 +7,7 @@ import {
   _resetConfigForTests,
   getConfig,
   getDiagnostics,
+  installRuntimeConfig,
   loadConfig,
   RestartRequiredError,
   ScopeViolationError,
@@ -118,6 +119,26 @@ describe("loadConfig", () => {
         SUBKIT_DEPLOYMENT_MODE: "desktop",
       }),
     ).rejects.toThrow(/server or local_workspace/);
+  });
+
+  test("SUBKIT_DEVICE_PROFILE=light keeps the smaller pool across runtime revisions", async () => {
+    await loadFresh({
+      DATABASE_URL: "postgres://localhost/test",
+      NODE_ENV: "test",
+      SUBKIT_DEPLOYMENT_MODE: "local_workspace",
+      SUBKIT_DEVICE_PROFILE: "light",
+    });
+    expect(getConfig().database.pool_max).toBe(4);
+    installRuntimeConfig({ database: { url: "postgres://localhost/test", pool_max: 10 } });
+    expect(getConfig().database.pool_max).toBe(4);
+    _resetConfigForTests();
+    await expect(
+      loadFresh({
+        DATABASE_URL: "postgres://localhost/test",
+        NODE_ENV: "test",
+        SUBKIT_DEVICE_PROFILE: "tiny",
+      }),
+    ).rejects.toThrow(/standard or light/);
   });
 
   test("conflicting path-style bootstrap aliases fail closed", async () => {

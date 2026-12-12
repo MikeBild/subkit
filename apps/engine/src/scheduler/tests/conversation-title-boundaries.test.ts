@@ -126,16 +126,16 @@ test("small generic JSON preserves fallback while oversized fallback never selec
   expect(await readConversationTitleRequests(ctx.db, tenantId, id)).toEqual([]);
 });
 
-test("only the first three user requests reach the bounded shared title source", async () => {
+test("only the latest three user requests reach the bounded shared title source", async () => {
   const tenantId = await tenant();
-  const first = "🎵".repeat(20_000);
-  const id = await conversation(tenantId, first);
-  await addMessage(tenantId, id, { kind: "confirmation_decision", text: "not a request" }, 1);
-  await addMessage(tenantId, id, { summary: "third ".repeat(20_000) }, 2);
-  await addMessage(tenantId, id, "fourth-request-canary", 3);
+  const id = await conversation(tenantId, "oldest-request-canary");
+  const second = "🎵".repeat(20_000);
+  await addMessage(tenantId, id, second, 1);
+  await addMessage(tenantId, id, { kind: "confirmation_decision", text: "not a request" }, 2);
+  await addMessage(tenantId, id, { summary: "fourth ".repeat(20_000) }, 3);
   const requests = await readConversationTitleRequests(ctx.db, tenantId, id);
-  expect(requests).toEqual([first.slice(0, 300), "third ".repeat(50)]);
-  expect(buildTitlePrompt(requests)).not.toContain("fourth-request-canary");
+  expect(requests).toEqual([second.slice(0, 300), "fourth ".repeat(43).slice(0, 300)]);
+  expect(buildTitlePrompt(requests)).not.toContain("oldest-request-canary");
 });
 
 test("inactive and foreign tenant reads refuse before locked message content can be selected", async () => {
@@ -279,4 +279,17 @@ test("the ten-attempt budget is global across tenant boundaries and deferred can
   expect(visited.size).toBe(10);
   await runConversationTitleSweep(ctx.db, { refreshTitle });
   expect(visited.size).toBe(11);
+});
+
+test("a refreshed title reads the latest requests, so it follows a changed goal (F017)", async () => {
+  const tenantId = await tenant();
+  const id = await conversation(tenantId, "List open tickets from the sample data");
+  await addMessage(tenantId, id, "Use the sample data instead", 1);
+  await addMessage(tenantId, id, "Switch to GitHub", 2);
+  await addMessage(tenantId, id, "List the open issues of skorfmann/durableflow", 3);
+  expect(await readConversationTitleRequests(ctx.db, tenantId, id)).toEqual([
+    "Use the sample data instead",
+    "Switch to GitHub",
+    "List the open issues of skorfmann/durableflow",
+  ]);
 });

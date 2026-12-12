@@ -15,6 +15,7 @@ const ChatVerdictSchema = z.object({
       no_success_after_failure: z.boolean(),
       processed_ids_in_results: z.boolean(),
       permitted_next_action_taken: z.boolean(),
+      creation_trial_delivered: z.boolean(),
     })
     .partial()
     .default({}),

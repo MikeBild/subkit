@@ -322,6 +322,7 @@ export const ACTION_KEYS: Record<string, TranslationKey> = {
   "approval.approved": "audit.action.approvalApproved",
   "approval.rejected": "audit.action.approvalRejected",
   "approval.declined": "audit.action.approvalDeclined",
+  "elicitation.requested": "audit.action.elicitationRequested",
   "elicitation.answered": "audit.action.elicitationAnswered",
   "elicitation.cancelled": "audit.action.elicitationCancelled",
   "approval.grant_abandoned": "audit.action.approvalAbandoned",

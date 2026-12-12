@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { SuggestNextKind, SuggestNextReason } from "@shared/suggest-next-reasons.ts";
-import { eq } from "drizzle-orm";
-import { tenants } from "../../db/schema/index.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { adminHeaders } from "../../test-helpers/seed.ts";
+import { setWorkspaceModel } from "../../test-helpers/workspace-model.ts";
 import { createHttpTestServer, type HttpTestServer } from "./setup.ts";
 
 let srv: HttpTestServer;
@@ -13,10 +12,7 @@ beforeAll(async () => {
   testEnv.LLM_PROVIDER = "mock";
   resetMockProvider();
   srv = await createHttpTestServer("conv-client-suppress");
-  await srv.db
-    .update(tenants)
-    .set({ llm_primary: "client-suppress-primary", llm_fallback: "client-suppress-fallback" })
-    .where(eq(tenants.id, srv.tenantId));
+  await setWorkspaceModel(srv.tenantId, "client-suppress-primary", "client-suppress-fallback");
 });
 
 afterAll(async () => {

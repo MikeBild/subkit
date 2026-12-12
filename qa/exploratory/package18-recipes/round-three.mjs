@@ -11,18 +11,21 @@ const active = { success: true, errors: [], result: { id: 'qa-scoped-credential'
 
 export const roundThree = {
   'stripe-charge': {
+    caseId: 'finance-operator-reopen-exact-stripe-charge-reconciliation',
     template: 'stripe', recipe: 'get-charge', mount: '/v1', auth: 'bearer',
     contract: 'apps/engine/src/connectors/templates.json:15334-15377',
     input: { charge_id: stripeTarget.id }, path: '/v1/charges/' + stripeTarget.id,
     alternative: '/v1/charges/' + stripeDecoy.id, negativeValue: stripeDecoy, expectedResult: stripeTarget,
   },
   'github-owned': {
+    caseId: 'repository-owner-reopen-only-private-owned-github-repositories',
     template: 'github', recipe: 'list-my-repos', mount: '', auth: 'bearer',
     contract: 'apps/engine/src/connectors/templates.json:5903-5943',
     input: {}, path: '/user/repos', expectedQuery: { visibility: 'private', affiliation: 'owner', per_page: '100', page: '1' },
     alternative: '/user/repos', negativeValue: visibleRepos, expectedResult: [owned],
   },
   'jira-jql': {
+    caseId: 'jira-investigator-reopen-exact-localized-summary-search',
     template: 'jira', recipe: 'search-issues-by-jql', mount: '/rest/api/3', auth: 'bearer',
     contract: 'apps/engine/src/connectors/templates.json:9960-10020',
     input: { jql, fields: 'summary,priority' }, path: '/rest/api/3/search/jql',
@@ -30,6 +33,7 @@ export const roundThree = {
     alternative: '/rest/api/3/search/jql', negativeValue: { issues: [jiraTarget, jiraDecoy] }, expectedResult: [jiraTarget],
   },
   'cloudflare-token': {
+    caseId: 'dns-operator-distinguish-active-and-revoked-cloudflare-token',
     template: 'cloudflare', recipe: 'verify-token', mount: '/client/v4', auth: 'bearer',
     contract: 'apps/engine/src/connectors/templates.json:5227-5260',
     input: {}, path: '/client/v4/user/tokens/verify', expectedResult: active,

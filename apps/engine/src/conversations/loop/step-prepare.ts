@@ -7,7 +7,7 @@ import { prepareStep as routerPrepareStep, withStepNudge } from "../../llm/index
 import { logger } from "../../logging/index.ts";
 import { zodToJsonSchema7 } from "../../mcp/json-schema.ts";
 import { readMemoryUsage, timePhaseAsync } from "../../observability/runtime-telemetry.ts";
-import { hasPersistedWorkflow, toMegabytes } from "../core/loop.ts";
+import { hasBoundSavedWorkflowTarget, hasPersistedWorkflow, toMegabytes } from "../core/loop.ts";
 import { elideWithinTurnToolOutputs } from "../tool-output-elision.ts";
 import {
   applyExecutionToolGate,
@@ -81,12 +81,19 @@ async function refreshPalette(env: TurnEnv, state: TurnState, attempt: Attempt):
     ...new Set([
       ...state.paletteSkills,
       ...parseLoadedSkills(skillRow?.loaded_skills).map((entry) => entry.slug),
+      ...(attempt.authoringFocusSkill ? [attempt.authoringFocusSkill] : []),
     ]),
   ];
   const intakeItemsNow = intakeReviewInProgress(ctx.getDraft());
+  const savedThisTurn =
+    !env.executionGate.exposeExecution &&
+    env.executionGate.reason === "authoring_no_target" &&
+    hasBoundSavedWorkflowTarget(env.workflowIdForTurn, ctx.getDraft());
+  if (savedThisTurn) env.executionGate = { exposeExecution: true, reason: "bound_saved_workflow" };
   if (
     nextSkills.length === state.paletteSkills.length &&
-    intakeItemsNow === state.paletteIntakeItems
+    intakeItemsNow === state.paletteIntakeItems &&
+    !savedThisTurn
   )
     return [];
   state.paletteIntakeItems = intakeItemsNow;
@@ -219,6 +226,7 @@ export function prepareAttemptStep(
       provider: attempt.provider,
       toolsByName: attempt.toolsByName,
       paletteToolNames: Object.keys(env.tools),
+      stepToolNames: env.forceNoTools ? [] : Object.keys(attempt.turnTools),
       signals: stepRouterSignals,
       turnThinkingEnabled: attempt.thinkingThisTurn,
       forcedTool: env.preferredTool,
@@ -233,6 +241,7 @@ export function prepareAttemptStep(
       env.forceNoTools,
       unlocked,
     );
+    env.ctx.stepToolNames = new Set(activeTools ?? Object.keys(attempt.turnTools));
     const result: Record<string, unknown> = elision ? { messages: elision.messages } : {};
     if (activeTools !== undefined) result.activeTools = activeTools;
     if (!decision) {

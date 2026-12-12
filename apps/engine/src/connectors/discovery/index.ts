@@ -10,7 +10,8 @@ import {
   resolveTenantEgressContext,
 } from "../egress-guard.ts";
 import type { LocalMcpScope } from "../local-egress.ts";
-import { getBuiltinTemplate } from "../templates.ts";
+import { matchTemplateByUrl } from "../template-url-match.ts";
+import { type ConnectorTemplate, getBuiltinTemplate } from "../templates.ts";
 import { graphqlIntrospectStrategy } from "./graphql-introspect.ts";
 import { htmlScrapeStrategy } from "./html-scrape.ts";
 import { llmsTxtStrategy } from "./llms-txt.ts";
@@ -18,6 +19,7 @@ import { openApiDirectStrategy } from "./openapi-direct.ts";
 import { PLAYWRIGHT_UNAVAILABLE_MESSAGE, playwrightCrawlStrategy } from "./playwright-crawl.ts";
 import { postgresIntrospectStrategy } from "./postgres-introspect.ts";
 import { swaggerUiScrapeStrategy } from "./swagger-ui-scrape.ts";
+import { templateDocumentedStrategy } from "./template-documented.ts";
 import {
   DiscoveryError,
   type DiscoveryResult,
@@ -86,6 +88,14 @@ function reorderStrategiesForTemplate(
   return base;
 }
 
+function documentedTemplateFor(
+  templateId: string | undefined,
+  url: string,
+): ConnectorTemplate | null {
+  const template = templateId ? getBuiltinTemplate(templateId) : matchTemplateByUrl(url)?.template;
+  return template && template.documented_endpoints.length > 0 ? template : null;
+}
+
 function resolveSourceUrl(input: DiscoverConnectorEndpointsInput): string {
   if (input.ingestion_url) return input.ingestion_url;
   if (input.template_id) {
@@ -117,8 +127,11 @@ export async function discoverConnectorEndpoints(
   if (input.headers !== undefined) {
     validateOutboundHeaders(input.headers);
   }
+  const documented = input.strategies ? null : documentedTemplateFor(input.template_id, url);
+  const ordered = reorderStrategiesForTemplate(input.template_id, DEFAULT_STRATEGIES);
   const strategies =
-    input.strategies ?? reorderStrategiesForTemplate(input.template_id, DEFAULT_STRATEGIES);
+    input.strategies ??
+    (documented ? [templateDocumentedStrategy(documented), ...ordered] : ordered);
   const scope: EgressGuardContext = input.tenant_id
     ? {
         tenant_id: input.tenant_id,
@@ -134,12 +147,18 @@ export async function discoverConnectorEndpoints(
 
   const warnings: DiscoveryWarning[] = [];
   const context = await resolveTenantEgressContext(scope);
-  const transport = guardedFetch(context, getDriverFetch());
+  const transportContext = context.local_mcp_granted
+    ? { ...context, mode: "strict" as const }
+    : context;
+  const transport = guardedFetch(transportContext, getDriverFetch());
   let authRequired: DiscoveryWarning | null = null;
 
   for (const strategy of strategies) {
     try {
-      if (strategy.name === "playwright-crawl" && resolveEgressGuardMode(context) === "strict") {
+      if (
+        strategy.name === "playwright-crawl" &&
+        resolveEgressGuardMode(transportContext) === "strict"
+      ) {
         throw new DiscoveryError(
           "strategy_failed",
           "Browser discovery requires an operator-reviewed network boundary; use a public API specification or HTTP discovery instead",

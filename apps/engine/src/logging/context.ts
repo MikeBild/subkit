@@ -40,6 +40,12 @@ export type LogContext = {
   audit_oauth_client_id?: string;
   audit_credential_origin?: "cli_oauth_session";
   auth_via?: "token_exchange" | undefined;
+  audit_run_actor?:
+    | {
+        actor_type: "user" | "system_account" | "system" | "unknown";
+        actor_id: string | null;
+      }
+    | undefined;
 };
 
 const storage = new AsyncLocalStorage<LogContext>();

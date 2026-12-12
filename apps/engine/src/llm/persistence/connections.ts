@@ -429,6 +429,7 @@ export async function saveAiConnectionTest(
   },
   report: AiConnectionTestResult,
   actor: Omit<ConnectionActor, "tenant_id">,
+  auditNote: Readonly<Record<string, unknown>> = {},
 ) {
   return withTenantScope(db, tenantId, (scoped) =>
     scoped.transaction(async (tx) => {
@@ -457,7 +458,12 @@ export async function saveAiConnectionTest(
           action: AuditAction.SETTINGS_CHANGED,
           resource_type: "llm_connection",
           resource_id: id,
-          metadata: { operation: "test", model: report.model, results: report.results },
+          metadata: {
+            operation: "test",
+            model: report.model,
+            results: report.results,
+            ...auditNote,
+          },
         },
         tx,
       );

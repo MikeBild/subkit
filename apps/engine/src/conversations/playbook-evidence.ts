@@ -547,10 +547,10 @@ export async function resolvePlaybookEvidence(
     reason: fresh
       ? scope.locale === "en"
         ? "A new successful run of the current workflow version in the required environment is evidenced."
-        : "Ein neuer erfolgreicher Lauf der aktuellen Workflow-Version in der verlangten Umgebung ist belegt."
+        : "Ein neuer erfolgreicher Run der aktuellen Workflow-Version in der verlangten Umgebung ist belegt."
       : scope.locale === "en"
         ? "The run does not yet meet the required version, environment, time, or success criteria."
-        : "Der Lauf erfüllt die verlangte Version, Umgebung, Zeit oder den Erfolg noch nicht.",
+        : "Der Run erfüllt die verlangte Version, Umgebung, Zeit oder den Erfolg noch nicht.",
     evidence: {
       id: evidenceId,
       kind: "execution",

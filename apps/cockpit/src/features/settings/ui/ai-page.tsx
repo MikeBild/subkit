@@ -14,7 +14,9 @@ import {
   useReloadAiSetup,
   useRemoveAiConnection,
 } from "../hooks/use-ai-setup";
+import { modelCheckFailure } from "../model/model-check";
 import { AiConnectionForm, type ConnectionForForm } from "./ai-connection-setup";
+import { ModelCheckNotice } from "./model-check-notice";
 import { ModelCombobox, modelMillionLine } from "./model-combobox";
 import { Question } from "./settings-guided";
 
@@ -76,7 +78,7 @@ function ProviderCard({
           {inUse ? null : (
             <ConfirmDialog
               title={t("aiSetup.providers.removeConfirm", { name: connection.name })}
-              consequence={t("aiSetup.providers.removeConfirm", { name: connection.name })}
+              consequence={t("aiSetup.providers.removeConsequence")}
               confirmLabel={t("aiSetup.providers.remove")}
               destructive
               pending={remove.isPending}
@@ -112,7 +114,7 @@ function ProvidersSection({ setup, canWrite }: { setup: AiSetup | undefined; can
   return (
     <Question
       title={t("aiSetup.providers.title")}
-      help={items.length ? undefined : t("aiSetup.providers.empty")}
+      note={items.length ? undefined : t("aiSetup.providers.empty")}
       testId="ai-setup-providers"
       aside={
         canWrite && items.length && !form ? (
@@ -184,9 +186,22 @@ function ModelSection({
   const reloadSetup = useReloadAiSetup();
   const save = useAiSelection();
   const [reloading, setReloading] = useState(false);
+  const [attempt, setAttempt] = useState<{ connection_id: string; model: string } | null>(null);
   const primary = setup?.selection.primary ?? null;
   const fallback = setup?.selection.fallback ?? null;
   const models = setup?.models ?? [];
+  const failure = save.isError ? modelCheckFailure(save.error) : null;
+  function choose(
+    next: { connection_id: string; model: string },
+    options: { check?: "skip"; switched_from?: string } = {},
+  ) {
+    setAttempt(next);
+    save.mutate({
+      primary: next,
+      fallback: sameTarget(next, fallback) ? null : fallback,
+      ...options,
+    });
+  }
   const chosen = primary ? models.find((model) => sameTarget(model, primary)) : undefined;
   const million = chosen ? modelMillionLine(chosen, locale, t) : null;
   const waiting = !setup?.connections.length;
@@ -201,7 +216,16 @@ function ModelSection({
   return (
     <Question
       title={t("aiSetup.model.title")}
-      help={waiting ? t("aiSetup.model.waiting") : t("aiSetup.model.help")}
+      note={waiting ? t("aiSetup.model.waiting") : undefined}
+      help={
+        waiting ? undefined : (
+          <>
+            {t("aiSetup.model.help")}
+            {million ? <span className="mt-1 block">{million}</span> : null}
+            <span className="mt-1 block">{t("aiSetup.tokens.explain")}</span>
+          </>
+        )
+      }
       testId="ai-setup-model"
       aside={
         waiting ? null : (
@@ -225,17 +249,11 @@ function ModelSection({
           connections={setup?.connections ?? []}
           value={primary}
           disabled={!canWrite || save.isPending}
-          onChange={(next) =>
-            save.mutate({
-              primary: next,
-              fallback: sameTarget(next, fallback) ? null : fallback,
-            })
-          }
+          onChange={(next) => choose(next)}
           testId="ai-setup-primary"
           label={t("aiSetup.model.title")}
         />
       )}
-      {million ? <p className="text-xs text-muted-foreground">{million}</p> : null}
       {(setup?.connections ?? [])
         .filter((connection) => connection.status === "unsupported")
         .map((connection) => (
@@ -249,20 +267,73 @@ function ModelSection({
           {t("aiSetup.model.overrides")}
         </p>
       ) : null}
-      {save.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t("aiSetup.model.saveFailed")}
-        </p>
-      ) : save.isSuccess ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("aiSetup.model.saved")}
-        </p>
-      ) : null}
-      <CollapsibleSection label={t("aiSetup.tokens.what")} testId="ai-setup-tokens">
-        <p className="text-sm text-muted-foreground">{t("aiSetup.tokens.explain")}</p>
-      </CollapsibleSection>
+      <ModelSaveState
+        failure={failure}
+        failed={save.isError}
+        pending={save.isSuccess && save.data.check.status === "pending"}
+        saved={save.isSuccess}
+        busy={save.isPending || !canWrite}
+        onSwitch={(model) =>
+          attempt &&
+          choose({ connection_id: attempt.connection_id, model }, { switched_from: attempt.model })
+        }
+        onContinue={() => attempt && choose(attempt, { check: "skip" })}
+      />
     </Question>
   );
+}
+
+export function ModelSaveState({
+  failure,
+  failed,
+  pending,
+  saved,
+  busy,
+  onSwitch,
+  onContinue,
+}: {
+  failure: ReturnType<typeof modelCheckFailure>;
+  failed: boolean;
+  pending: boolean;
+  saved: boolean;
+  busy: boolean;
+  onSwitch(model: string): void;
+  onContinue(): void;
+}) {
+  const { t } = useI18n();
+  if (failure)
+    return (
+      <ModelCheckNotice
+        failure={failure}
+        busy={busy}
+        onSwitch={onSwitch}
+        onContinue={onContinue}
+        testId="ai-setup-model-check"
+      />
+    );
+  if (failed)
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {t("aiSetup.model.saveFailed")}
+      </p>
+    );
+  if (pending)
+    return (
+      <p
+        role="status"
+        className="text-sm text-muted-foreground"
+        data-testid="ai-setup-check-pending"
+      >
+        {t("modelCheck.pending")}
+      </p>
+    );
+  if (saved)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        {t("aiSetup.model.saved")}
+      </p>
+    );
+  return null;
 }
 
 function FallbackSection({ setup, canWrite }: { setup: AiSetup | undefined; canWrite: boolean }) {
@@ -328,14 +399,13 @@ export function AiPage({
   const setup = useAiSetup();
   return (
     <div className="grid gap-5" data-testid="ai-setup">
-      <p className="text-sm text-muted-foreground">{t("aiSetup.intro")}</p>
       <ProvidersSection setup={setup.data} canWrite={canWrite} />
       <ModelSection setup={setup.data} canWrite={canWrite} priceAction={priceAction} />
       <FallbackSection setup={setup.data} canWrite={canWrite} />
       {budget ? (
         <Question
           title={t("aiSetup.budget.title")}
-          help={t("aiSetup.budget.help")}
+          note={t("aiSetup.budget.help")}
           testId="ai-setup-budget"
         >
           {budget}
@@ -343,8 +413,7 @@ export function AiPage({
       ) : null}
       {advanced ? (
         <CollapsibleSection label={t("aiSetup.advanced")} testId="ai-setup-advanced">
-          <p className="text-sm text-muted-foreground">{t("aiSetup.advanced.help")}</p>
-          <div className="mt-4 grid gap-5">{advanced}</div>
+          <div className="grid gap-5">{advanced}</div>
         </CollapsibleSection>
       ) : null}
     </div>
@@ -392,7 +461,6 @@ export function AiSetupRow() {
           <p className="truncate text-sm" data-testid="settings-setup-value-ai">
             {parts.join(" · ")}
           </p>
-          <p className="text-xs text-muted-foreground">{t("aiSetup.row.hint")}</p>
         </div>
         <Button asChild size="sm" variant="outline">
           <a

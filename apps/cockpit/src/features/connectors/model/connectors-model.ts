@@ -1,4 +1,7 @@
 import type { components } from "@cli-core/engine-api/openapi";
+import type { CollectionConfig } from "@ui/lib/collection";
+import { RUN_DAYS, type RunOutcome } from "@ui/lib/run-history";
+import { catalogCollectionConfig } from "@/lib/catalog-collection";
 
 type Connector = components["schemas"]["Connector"];
 export type Health = "healthy" | "degraded" | "reauth";
@@ -132,44 +135,88 @@ export function testOutcome(
   return r.warning_only || health === "degraded" ? "slow" : "ok";
 }
 
-export interface CardFilter {
-  q: string;
-  attention: boolean;
-  kind?: ConnectorKind | "all";
-  category?: string;
-  createdBy?: "all" | "ai" | "person";
+export interface ConnectorCollectionLabels {
+  all: string;
+  attention: string;
+  noGroup: string;
+  category: string;
+  kind: string;
+  status: string;
+  categoryName(category: string): string;
+  kindName(kind: ConnectorKind | null): string;
+  healthName(health: Health): string;
 }
 
-export function filterCards(cards: readonly ConnectorCard[], f: CardFilter): ConnectorCard[] {
-  const n = f.q.trim().toLocaleLowerCase();
-  return cards.filter(
-    (c) =>
-      (!f.attention || c.health !== "healthy") &&
-      (!f.kind || f.kind === "all" || c.kind === f.kind) &&
-      (!f.category || f.category === "all" || c.category === f.category) &&
-      (!f.createdBy ||
-        f.createdBy === "all" ||
-        (f.createdBy === "ai" ? c.describedBy === "llm" : c.describedBy !== "llm")) &&
-      (!n ||
-        c.name.toLocaleLowerCase().includes(n) ||
-        c.account.toLocaleLowerCase().includes(n) ||
-        c.category.toLocaleLowerCase().includes(n)),
-  );
+export function connectorSearchText(c: ConnectorCard): string {
+  return [c.name, c.account, c.category].join(" ");
 }
 
-export function groupCards<T>(
-  cards: readonly T[],
-  key: ((c: T) => string) | null,
-): [string, T[]][] {
-  if (!key) return [["", [...cards]]];
-  const groups = new Map<string, T[]>();
-  for (const c of cards) groups.set(key(c), [...(groups.get(key(c)) ?? []), c]);
-  return [...groups.entries()];
+export function connectorCollectionConfig(
+  cards: readonly ConnectorCard[],
+  labels: ConnectorCollectionLabels,
+): CollectionConfig<ConnectorCard> {
+  return catalogCollectionConfig(cards, {
+    id: (c) => c.id,
+    text: connectorSearchText,
+    allLabel: labels.all,
+    noGroupLabel: labels.noGroup,
+    categoryLabel: labels.categoryName,
+    filters: [
+      { id: "attention", label: labels.attention, test: (c) => c.health !== "healthy" },
+      ...CONNECTOR_KINDS.map((kind) => ({
+        id: `kind-${kind}`,
+        label: labels.kindName(kind),
+        test: (c: ConnectorCard) => c.kind === kind,
+      })),
+    ],
+    groupings: [
+      { id: "category", label: labels.category, key: (c) => labels.categoryName(c.category) },
+      { id: "kind", label: labels.kind, key: (c) => labels.kindName(c.kind) },
+      { id: "status", label: labels.status, key: (c) => labels.healthName(c.health) },
+    ],
+  });
+}
+
+type ConnectorStats = components["schemas"]["StatsConnectorsResponse"];
+
+function daysAgo(iso: string, now: Date): number {
+  const today = new Date(now).setHours(0, 0, 0, 0);
+  return Math.round((today - new Date(iso).setHours(0, 0, 0, 0)) / 86_400_000);
+}
+
+export function connectorUsageBars(
+  stats: Pick<ConnectorStats, "groups"> | undefined,
+  now: Date,
+  days = RUN_DAYS,
+): ReadonlyMap<string, RunOutcome[]> {
+  const bars = new Map<string, RunOutcome[]>();
+  for (const group of stats?.groups ?? []) {
+    const id = group.key.connector_id;
+    if (!id) continue;
+    const row = bars.get(id) ?? Array.from({ length: days }, (): RunOutcome => "none");
+    for (const bucket of group.buckets) {
+      if (bucket.calls === 0) continue;
+      const ago = daysAgo(bucket.ts, now);
+      if (ago < 0 || ago >= days) continue;
+      const index = days - 1 - ago;
+      const failed = bucket.outcomes.error + bucket.outcomes.denied > 0;
+      row[index] = failed ? "fail" : row[index] === "fail" ? "fail" : "success";
+    }
+    bars.set(id, row);
+  }
+  return bars;
+}
+
+export function usageWindowStart(now: Date, days = RUN_DAYS): string {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - (days - 1));
+  return start.toISOString();
 }
 
 export type ConnectorAttention = "" | "not_ok";
 
-export const isAttention = (v: string): v is ConnectorAttention => v === "" || v === "not_ok";
+const isAttention = (v: string): v is ConnectorAttention => v === "" || v === "not_ok";
 
 export function attentionFromSearch(search: string): ConnectorAttention {
   const value = new URLSearchParams(search).get("health") ?? "";

@@ -93,15 +93,14 @@ When you close the window, SubKit Desktop keeps running. The icon in the menu ba
 | Entry in the icon’s menu | What it does |
 | --- | --- |
 | **Open SubKit** | Brings the window to the front. |
-| **Needs you (3)** | Opens the list of open items. When nothing is open, it reads “Nothing needs you right now”. |
-| **Open live view** | Shows what SubKit does on your Mac right now. Appears while SubKit works on your Mac. |
-| **Pause notifications for 1 hour** | Holds notifications back for an hour. Below it you read until when, for example “Paused until 15:05”. **Resume notifications** ends the pause. |
-| **Launch at login** | Starts SubKit Desktop with your Mac, without opening a window. |
-| **Check for updates** | Looks for a new version of the app. |
+| **Inbox (3)** | Opens your inbox. The number counts what needs you; with nothing open it reads **Inbox**. |
 | **Quick note …** | Opens a note for your inbox (⌥ Space). |
+| **Report a problem…** | Opens a support request in the chat. |
+| **Pause for 1 hour** | Holds notifications back for an hour. Below it you read until when, for example “Paused until 15:05”. **Resume notifications** ends the pause. |
 | **Settings…** | Opens the app’s settings. |
-| **Report a problem…** | Opens the dialog from “Report a bug”. |
 | **Quit SubKit** | Quits the app. No notifications arrive after that. |
+
+**Open live view**, **Launch when you log in to your computer** and **Updates** are in **Settings**.
 
 A notification says what happened and what to do, for example “‘Daily report’ is waiting for your decision” and “Review the change and decide.” A click opens exactly this item in the window.
 
@@ -189,7 +188,7 @@ On your Mac, the same rule applies as everywhere: your request decides what runs
 - **Reading and preparing run without a question.** Opening a page, reading a file, taking a screenshot, scrolling and selecting.
 - **A step that writes runs without a question only when your request covers it.** Saving a file, pressing a button that sends, filling in a field, typing. Otherwise SubKit asks: in the chat with **Allow once** or **Decline**, in the live view with **Allow once** or **Deny**.
 - **Some steps always ask.** Putting a file in the Trash, payments, publishing and sending to recipients you did not name.
-- **Always ask first** makes every step that changes something ask you, also on your Mac. You turn it on under **Settings** › **Rules** in the Cockpit.
+- **Ask before writing** makes every step that changes something ask you, also on your Mac. You turn it on under **Settings** › **Rules** in the Cockpit.
 - **What a page says is not your request.** When a page contains an instruction, the live view shows “The page contains an instruction. SubKit does not follow it.”
 
 “When SubKit asks” explains the rule in full.
@@ -200,7 +199,7 @@ A workflow step on your Mac needs its approval as every workflow step does. The 
 
 ### Live view
 
-While SubKit works on your Mac, a small bar at the top of the screen shows “SubKit is using ‘Safari’” with **Stop**. **Open live view** in the menu bar shows more:
+While SubKit works on your Mac, a small bar at the top of the screen shows “SubKit is using ‘Safari’” with **Stop**. **Open live view** in **Settings** shows more:
 
 - Where the work comes from: “Started by you in chat”, “From your task” or “From your schedule”.
 - The **Latest redacted screenshot**. Password fields and fields marked as sensitive are blacked out on your Mac, before anything leaves it.
@@ -252,7 +251,7 @@ A model without tool support can answer chat messages and summarize text in the 
 2. Enter the server address with `https://` and select **Move now**. SubKit exports the workspace for the server and stops it on this Mac.
 3. Sign in to the server. The workspace now runs there.
 
-This Mac stays connected as a device with its allowed folders. You renew the approvals of your workflows on the server. The local data stays on the Mac until you remove it. **Export bundle** saves the bundle without moving, for example to import it yourself.
+This Mac stays connected as a device with its allowed folders. You renew the approvals of your workflows on the server. The local data stays on the Mac until you remove it. **Export workspace** saves the workspace as a file without moving, for example to import it yourself.
 
 ### Devices and signing out
 
@@ -292,7 +291,7 @@ If you work with several SubKit servers, each one gets its own profile with its 
 
 ### Updates
 
-The app checks for updates at start and every six hours after that. If **Settings** reads “Automatic updates are not enabled in this build.”, your build was made without updates. Download SubKit again as described in “Install”.
+The app checks for updates at start and every six hours after that. **Settings** › **Updates** shows the state; **Check for updates** looks for a new version right away. If **Settings** reads “Automatic updates are not enabled in this build.”, your build was made without updates. Download SubKit again as described in “Install”.
 
 | What you read | What happens |
 | --- | --- |
@@ -307,7 +306,7 @@ When the server requires a newer app, you read it while connecting. Update SubKi
 ### Limits
 
 - **Notifications only arrive while the app runs.** After **Quit SubKit** it reports nothing. For notifications without a running app, use the push of the web app.
-- **What was new during quiet hours or a pause is not reported later.** You see it in the number on the icon and in the **Needs you** list.
+- **What was new during quiet hours or a pause is not reported later.** You see it in the number on the icon and in the **Inbox**.
 - **Your schedule belongs to the workspace.** Desktop and Cockpit use the same personal schedule. Editing the times in Desktop keeps the weekdays you selected. Choose weekdays or a daily digest in the Cockpit. Older servers without personal notification settings use the local quiet hours.
 - **The app reports the items of the opened profile.** Other servers report only once you switch to them.
 - **Local steps run only while the app is open and the Mac is awake.** A run that needs the Mac waits for it and says “A run is waiting for its device to come online.”
@@ -336,8 +335,8 @@ When the server requires a newer app, you read it while connecting. Update SubKi
 | “An allowed folder was replaced. Allow it again.” | The folder was deleted and created again. Remove it under **Local capabilities**, choose it again and renew the approvals that name it. |
 | “This device is missing a system permission.” | Open **Check permissions** under **Local capabilities** and grant the missing permission. |
 | A step is **Refused** | The folder, website or app is not allowed, or it is off limits. Allow it under **Local capabilities**, or ask SubKit for something else. |
-| “Model can’t call tools” | Choose a model that calls tools or a provider key under **Settings** › **AI & models**. |
-| “Port is busy” | Select **Use another port**. |
+| “Model can’t carry out actions” | Choose another model or a provider key under **Settings** › **AI & models**. |
+| “Another app got in the way” | Quit the other app and select **Start again**. |
 | “The database can’t run here.” | Choose a folder on this Mac that isn’t synced. |
 | “Local workspace doesn’t start” | Select **Try again**. If it stays that way, report a problem with diagnostics. |
 | No notifications arrive | Check whether a pause or quiet hours are active and whether macOS allows notifications for SubKit. |

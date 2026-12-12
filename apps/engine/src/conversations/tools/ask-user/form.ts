@@ -1,5 +1,6 @@
 import { z } from "@hono/zod-openapi";
 import { resolveConnectorTemplate } from "../../../connectors/template-resolver.ts";
+import { hasCurrentWorkflowPreview } from "../../core/authoring-summary.ts";
 import {
   resolveDraftCredentialSeedMode,
   validateCredentialFormFields,
@@ -7,6 +8,7 @@ import {
 import type { ConversationTool, ToolResult } from "../index.ts";
 import { commitIntentSchema } from "./commit-intent.ts";
 import { pauseForUserInput } from "./common.ts";
+import { destinationQuestionBeforePreview } from "./destination-first.ts";
 
 export const FORM_FIELD_TYPES = [
   "text",
@@ -171,11 +173,18 @@ export function validateFormFieldValue(
 export const askUserFormTool: ConversationTool = {
   name: "ask_user_form",
   description:
-    'Ask the user to fill in a small form of typed fields. A resolved form with response.values contains the submitted field answers. Use those answers to continue. A decline is explicit. Before author_workflow, collect every missing business input (for example the destination, the data source and the schedule of a report) in ONE ask_user_form call: one field each, with a default wherever a sensible value is known. Never ask for them one per turn. Credential field names are canonical: bearer uses `token`; basic uses `username` + `password`; header uses `header_name` + `header_value`; query uses `param_name` + `param_value`; signed_jwt uses only the sensitive `private_key` field; configure public claims in config.signed_jwt first. Never ask for a generated JWT. aws_sigv4 uses `access_key_id` + `secret_access_key` with optional `session_token`. Pre-fill every value you already know via the field `default` (never on password/sensitive fields) so the user confirms instead of retyping. If you pass `commit_intent`, the harness applies the intended write atomically when the operator submits — the form value (e.g. credential) flows directly into the commit. You DO NOT need to call save_connector_draft afterward; the next turn will already see a synthetic tool result describing the persistence with source="harness_auto_persist".',
+    'Ask the user to fill in a small form of typed fields. A resolved form with response.values contains the submitted field answers. Use those answers to continue. A decline is explicit. Before author_workflow, collect only a missing secret or login in ONE ask_user_form call: one field each. A missing destination (recipient, channel, webhook) is asked after dry_run_workflow, on the result, with one field per destination. Fill other inputs with stated defaults instead of asking. Never ask for them one per turn. Credential field names are canonical: bearer uses `token`; basic uses `username` + `password`; header uses `header_name` + `header_value`; query uses `param_name` + `param_value`; signed_jwt uses only the sensitive `private_key` field; configure public claims in config.signed_jwt first. Never ask for a generated JWT. aws_sigv4 uses `access_key_id` + `secret_access_key` with optional `session_token`. Pre-fill every value you already know via the field `default` (never on password/sensitive fields) so the user confirms instead of retyping. If you pass `commit_intent`, the harness applies the intended write atomically when the operator submits — the form value (e.g. credential) flows directly into the commit. You DO NOT need to call save_connector_draft afterward; the next turn will already see a synthetic tool result describing the persistence with source="harness_auto_persist".',
   inputSchema,
   category: "draft_write" as const,
   async execute(ctx, rawArgs): Promise<ToolResult> {
     let args = inputSchema.parse(rawArgs);
+    const askedTooEarly = destinationQuestionBeforePreview({
+      tool: "ask_user_form",
+      input: args,
+      userMessage: ctx.recentUserMessage,
+      previewed: hasCurrentWorkflowPreview(ctx.getDraft()),
+    });
+    if (askedTooEarly) return askedTooEarly;
     const hasSensitiveField = args.fields.some(
       (f) => f.type === "password" || f.sensitive === true,
     );

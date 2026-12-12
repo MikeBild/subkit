@@ -47,7 +47,26 @@ function toMarkdown(html: string, sourceUrl: string): string {
       } catch {}
     }
   }
-  return createMarkdownContent(parsed.body.innerHTML, sourceUrl).trim();
+  for (const image of parsed.querySelectorAll("img[alt]")) {
+    image.setAttribute("alt", (image.getAttribute("alt") ?? "").replace(/\s+/g, " ").trim());
+  }
+  for (const media of parsed.querySelectorAll("video, audio")) {
+    const source =
+      media.getAttribute("src") || media.querySelector("source[src]")?.getAttribute("src");
+    if (!source) {
+      media.remove();
+      continue;
+    }
+    const link = parsed.createElement("a");
+    link.setAttribute("href", source);
+    link.textContent = media.tagName.toLowerCase() === "audio" ? "Audio" : "Video";
+    const paragraph = parsed.createElement("p");
+    paragraph.append(link);
+    media.replaceWith(paragraph);
+  }
+  return createMarkdownContent(parsed.body.innerHTML, sourceUrl)
+    .replace(/!\[([^\]]*)\]\(/g, (_match, alt: string) => `![${alt.replace(/\s+/g, " ").trim()}](`)
+    .trim();
 }
 
 function isYoutube(sourceUrl: string): boolean {

@@ -188,7 +188,9 @@ export const startConnectorFromDescriptionTool: ConversationTool = {
     const localTarget = resolvedBaseUrl ? classifyLocalTarget(resolvedBaseUrl) : null;
     const defaultsToNoAuth = isStdio || localTarget !== null;
     const chainedAuthType: string | null = urlPickedTemplate
-      ? template.auth_type
+      ? args.auth_type && allowedTemplateAuthTypes(template).includes(args.auth_type)
+        ? args.auth_type
+        : template.auth_type
       : (args.auth_type ??
         inferAuthTypeFromDescription(args.description) ??
         (template && !defaultsToNoAuth ? defaultTemplateAuthType(template) : null));
@@ -323,7 +325,7 @@ export const startConnectorFromDescriptionTool: ConversationTool = {
             template_source: connector.template_source ?? null,
             validation,
           },
-          next_phase: buildAuthNextPhase(connector.auth_type),
+          next_phase: buildAuthNextPhase(connector.auth_type, connector),
           validation,
           ...(localTarget ? { local_target: localTarget } : {}),
           ...(isStdio && commandPlan?.ok
@@ -377,7 +379,7 @@ export const startConnectorFromDescriptionTool: ConversationTool = {
                     : ("text" as const),
                 required_fields: inferTemplateRequiredFields(template),
                 setup_instructions: template.setup_instructions,
-                credential_hints: template.credential_hints,
+                credential_hints: connector.auth_type === "none" ? [] : template.credential_hints,
                 template_base_url: template.base_url,
               }
             : null,

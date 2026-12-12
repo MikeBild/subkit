@@ -118,18 +118,6 @@ describe("recordTransition — one entry per user_* state", () => {
     expect(meta.selected).toEqual(["a", "b"]);
     expect(meta.actor_id).toBe("00000000-0000-0000-0000-000000000001");
   });
-
-  test("user_auto_declined keeps the user_declined transition available for explicit cancellations", async () => {
-    const id = await seedToolCall("ask_user_confirm");
-    await recordTransition(ctx.db, {
-      tool_call_id: id,
-      tenant_id,
-      to_state: "auto_declined",
-      tool: "ask_user_confirm",
-    });
-    const log = await readLog(id);
-    expect(log[0]!.type).toBe("user_auto_declined");
-  });
 });
 
 describe("interaction_log — append-only semantics", () => {

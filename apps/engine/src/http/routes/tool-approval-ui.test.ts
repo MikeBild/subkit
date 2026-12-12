@@ -1,11 +1,14 @@
 import { expect, test } from "bun:test";
-import type { ApprovalPortalView } from "../../tools/index.ts";
+import type { ApprovalAction, ApprovalPortalView } from "../../tools/index.ts";
 import { approvalCopy, approvalDenialCopy } from "./tool-approval-copy.ts";
 import {
-  alreadyDecidedPage,
+  answeredResult,
   approvalDisplayTarget,
-  approvalStatusPage,
   buildApprovalDecisionHtml,
+  decisionResultPage,
+  decisionSubject,
+  expiredResult,
+  problemResult,
 } from "./tool-approval-ui.ts";
 
 const view: ApprovalPortalView = {
@@ -79,11 +82,73 @@ for (const locale of ["de", "en"] as const) {
     expect(html).toContain("ledger.example.test/entries");
     expect(html).not.toContain("wrong.example.test");
     expect(html).not.toContain(copy.limitations);
-    expect(html).toContain(
-      copy.titleForTarget
-        .replace("{operation}", "POST")
-        .replace("{target}", "https://ledger.example.test/entries"),
+    expect(html).toContain(copy.titleForWrite.replace("{target}", "ledger.example.test"));
+    expect(html).not.toContain(copy.titleForTarget.replace("{operation}", "POST"));
+  });
+  test(`${locale} names a connector request by the connector and what it does, not by its URL`, () => {
+    const copy = approvalCopy(locale);
+    const gmailAction: ApprovalAction = {
+      reason: "tool_default",
+      always_asks: false,
+      environment_bound: true,
+      target: {
+        kind: "connector",
+        id: null,
+        name: "Gmail",
+        slug: "gmail",
+        environment: "prod",
+      },
+      inputs: [],
+      omitted_inputs: 0,
+    };
+    const gmail: ApprovalPortalView = {
+      ...view,
+      tool: "call_connector",
+      preview: {
+        would_write: [],
+        direct_connector: {
+          schema_version: 1,
+          tool: "call_connector",
+          references: [],
+          target: {
+            connector_id: "00000000-0000-4000-8000-000000000001",
+            environment: "prod",
+            configuration_digest: "a".repeat(64),
+            credential_binding_digest: null,
+            credential_id: null,
+            credential_revision: null,
+            connection_authority: null,
+          },
+          review: {
+            step: "call_connector: gmail (prod)",
+            method: "GET",
+            url: "https://gmail.googleapis.com/gmail/v1/users/me/messages",
+          },
+        },
+        action: gmailAction,
+      },
+    };
+    expect(decisionSubject(gmail, copy)).toBe(copy.result.whatRead.replace("{target}", "Gmail"));
+    const html = buildApprovalDecisionHtml(
+      gmail,
+      "grant",
+      { email: "operator@example.test" },
+      "csrf",
+      { locale, scheme: null },
     );
+    expect(html).toContain(copy.titleForRead.replace("{target}", "Gmail"));
+    expect(
+      decisionSubject(
+        {
+          ...gmail,
+          preview: {
+            action: gmailAction,
+            would_write: [{ step: "x", method: "DELETE", url: "https://gmail.googleapis.com/x" }],
+          },
+        },
+        copy,
+      ),
+    ).toBe(copy.result.whatDelete.replace("{target}", "Gmail"));
   });
   test(`${locale} shows persisted prepared content, version and retry limits without trusting caller prose`, () => {
     const copy = approvalCopy(locale);
@@ -136,14 +201,15 @@ for (const locale of ["de", "en"] as const) {
 
   test(`${locale} does not invent successful execution from a consumed approval`, () => {
     const copy = approvalCopy(locale);
-    const page = alreadyDecidedPage({ ...view, state: "consumed" }, { locale, scheme: null });
-    expect(page.html).toContain(copy.consumedTitle);
+    const look = { locale, scheme: null };
+    const page = decisionResultPage(look, answeredResult({ ...view, state: "consumed" }, look));
+    expect(page.html).toContain(copy.result.answeredUsed);
     expect(page.html).not.toContain("has already been carried out");
     expect(page.html).not.toContain("<form");
     expect(page.html).not.toContain("ledger.example.test");
     expect(page.html).not.toContain(view.approval_id);
-    expect(approvalDenialCopy("approval_already_used", locale)).toBe(copy.consumedMessage);
-    expect(approvalDenialCopy("approval_expired", locale)).toBe(copy.deadMessage);
+    expect(approvalDenialCopy("approval_already_used", locale)).toBe(copy.result.answeredUsed);
+    expect(approvalDenialCopy("approval_expired", locale)).toBe(copy.result.expired);
   });
 
   test(`${locale} absence of a preview does not mean the tool is read-only`, () => {
@@ -183,9 +249,12 @@ test("all untrusted preview fields and status copy are escaped", () => {
   expect(html).not.toContain("<img src=x>");
   expect(html).not.toContain("secret=short");
   expect(html).toContain("&lt;operator&gt;");
-  expect(approvalStatusPage({ locale: "de", scheme: null }, "<title>", "<message>").html).toContain(
-    "&lt;message&gt;",
-  );
+  expect(
+    decisionResultPage(
+      { locale: "de", scheme: null },
+      problemResult({ locale: "de", scheme: null }, { title: "<title>", sentence: "<message>" }),
+    ).html,
+  ).toContain("&lt;message&gt;");
 });
 
 const PENDING_HTML = (locale: "de" | "en") =>
@@ -203,22 +272,22 @@ test("the decision page is one wide single page with a status chip and the §8.4
   expect(html).toContain('<span class="dot warning"></span>Entscheidung ausstehend</span>');
   expect(html).toContain('value="approve">Einmal erlauben</button>');
   expect(html).toContain('value="decline">Ablehnen</button>');
-  expect(html.match(/SubKit · Einmal erlauben/g)?.length).toBe(1);
+  expect(html).toContain('<footer class="foot" data-sk-slot="auth-meta"><span>SubKit</span>');
+  expect(html).not.toContain("SubKit · ");
   expect(html).not.toContain("<a ");
 });
 
 test("every status page ends with exactly one way back to the cockpit", () => {
   for (const locale of ["de", "en"] as const) {
-    const copy = approvalCopy(locale);
     const look = { locale, scheme: null };
     const pages = [
-      approvalStatusPage(look, copy.deadTitle, copy.deadMessage).html,
-      approvalStatusPage(look, copy.invalidTitle, copy.invalidMessage).html,
-      approvalStatusPage(look, copy.signTitle, copy.signMessage).html,
-      approvalStatusPage(look, copy.csrfTitle, copy.csrfMessage).html,
-      approvalStatusPage(look, copy.refusedTitle, copy.unchanged).html,
+      decisionResultPage(look, expiredResult(look)).html,
+      decisionResultPage(look, problemResult(look, "link")).html,
+      decisionResultPage(look, problemResult(look, "sign")).html,
+      decisionResultPage(look, problemResult(look, "check")).html,
+      decisionResultPage(look, problemResult(look, { sentence: "x" })).html,
       ...(["granted", "declined", "consumed"] as const).map(
-        (state) => alreadyDecidedPage({ ...view, state }, look).html,
+        (state) => decisionResultPage(look, answeredResult({ ...view, state }, look)).html,
       ),
     ];
     for (const html of pages) {
@@ -234,11 +303,20 @@ test("the German portal carries none of the English copy", () => {
   const english = approvalCopy("en");
   const german = [
     PENDING_HTML("de"),
-    alreadyDecidedPage({ ...view, state: "declined" }, { locale: "de", scheme: null }).html,
+    decisionResultPage(
+      { locale: "de", scheme: null },
+      answeredResult({ ...view, state: "declined" }, { locale: "de", scheme: null }),
+    ).html,
   ].join("");
-  const leaks = Object.entries(english)
-    .filter(([key]) => !["tool", "workflow", "method", "language"].includes(key))
-    .filter(([, text]) => german.includes(text.split("{")[0] ?? text));
+  const leaks = [...Object.entries(english), ...Object.entries(english.result)]
+    .filter(
+      ([key]) =>
+        !["tool", "workflow", "method", "language", "details", "result", "whatTool"].includes(key),
+    )
+    .flatMap(([key, text]): [string, string][] =>
+      typeof text === "string" ? [[key, text.split("{")[0] ?? ""]] : [],
+    )
+    .filter(([, prefix]) => prefix !== "" && german.includes(prefix));
   expect(leaks).toEqual([]);
 });
 

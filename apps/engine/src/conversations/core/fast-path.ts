@@ -152,8 +152,8 @@ export function runReply(
       : null;
   if (held_preview) {
     const reply = GERMAN_RUN_RE.test(userMessage.trim())
-      ? `Vorschau für ${slug}: Es wurde nichts geschrieben. Prüfe vor einem Live-Lauf die Ausführungsfreigabe des Workflows.`
-      : `Preview of ${slug}: Nothing was written. Review the workflow's execution authority before a live run.`;
+      ? `Vorschau für ${slug}: Es wurde nichts geschrieben. Prüfe vor einem Run die Freigabe des Workflows.`
+      : `Preview of ${slug}: Nothing was written. Review the workflow's approval before a live run.`;
     return { ok, held_preview, reply };
   }
   if (ok) {

@@ -93,7 +93,26 @@ export async function overviewPage({ browser, base, admin, language = 'en', reco
   return { context, page };
 }
 
-export async function openOverviewNavigation(page) {
+export async function openAttentionSurface(page) {
+  const overview = page.getByTestId('nav-overview');
+  const toggle = page.getByTestId('sidebar-trigger');
+  const inbox = page.getByTestId('nav-intake');
+  await overview.or(toggle).or(inbox).first().waitFor({ state: 'attached' });
+  if (await overview.count() || await toggle.count()) {
+    return { surface: 'overview', readRows: () => overviewRows(page), isLoaded: () => overviewLoaded(page) };
+  }
+  await inbox.click();
+  await page.getByTestId('inbox-page').waitFor();
+  // Both callers seed connector incidents before opening the collection.
+  const readRows = () => inboxRows(page);
+  return { surface: 'inbox', readRows, isLoaded: async () => (await readRows()).length > 0 };
+}
+
+export async function openOverviewNavigation(page, surface = 'overview') {
+  if (surface === 'inbox') {
+    await page.getByTestId('nav-intake').waitFor({ state: 'visible' });
+    return async () => {};
+  }
   const toggle = page.getByTestId('sidebar-trigger');
   const nav = page.getByTestId('nav-overview');
   const hidden = !await nav.isVisible();
@@ -114,11 +133,13 @@ export async function openOverviewNavigation(page) {
 // Runs inside Chromium. An absent badge means zero only when its navigation
 // link is visible. Sample more frequently than 50 ms so scheduler jitter can
 // be measured against the fixed maximum gap in the receipt.
-export function renderedOverviewCount(sample = false) {
+export function renderedOverviewCount(options = false) {
+  const sample = options === true || options.sample === true;
+  const selector = options.surface === 'inbox' ? 'nav-intake' : 'nav-overview';
   function read() {
-    const nav = document.querySelector('[data-testid="nav-overview"]');
+    const nav = document.querySelector('[data-testid="' + selector + '"]');
     if (!nav?.checkVisibility()) return null;
-    const badge = nav.querySelector('[data-testid="nav-overview-count"]');
+    const badge = nav.querySelector('[data-testid="' + selector + '-count"]');
     if (!badge) return 0;
     return badge.checkVisibility() && /^\d+$/.test(badge.innerText.trim()) ? Number(badge.innerText.trim()) : null;
   }
@@ -254,6 +275,23 @@ export async function connectorState({ http }, readerKey, connectorId) {
 
 export const engineLogLines = file => readFileSync(file, 'utf8').split('\n').filter(Boolean);
 
+// InboxPage maps attention subjects to Collection titles and status sentences to subtitles
+// (apps/cockpit/src/features/inbox/model/inbox-items.ts). Opted-in journeys use this reader.
+export async function inboxRows(page) {
+  return page.evaluate(() => [...document.querySelectorAll('[data-testid="inbox-page"] [data-slot="collection"] li[id*="-attention:connector:"]')]
+    .map(e => {
+      const title = e.querySelector('span[title]');
+      const heading = title?.closest('button') ?? title?.parentElement;
+      const sections = [];
+      for (let p = e.parentElement; p; p = p.parentElement) if (p.dataset?.testid) sections.push(p.dataset.testid);
+      return { testid: e.id, name: title?.textContent?.trim() ?? null,
+        hint: heading?.nextElementSibling?.textContent?.trim() ?? null,
+        text: e.innerText ?? [...e.querySelectorAll("span")].filter(part => !part.querySelector("span")).map(part => part.textContent).join("\n"), sections,
+        attributes: Object.fromEntries([...e.attributes].map(a => [a.name, a.value])) };
+
+    }));
+}
+
 // The Cockpit overview rows under "Needs you" (data-testid attention-item-<n>, pages/overview.tsx at
 // the pinned commit): link text, hint and the whole visible row text including the badge.
 export async function overviewRows(page) {
@@ -269,17 +307,20 @@ export async function overviewRows(page) {
     }));
 }
 
-// Opens the overview in a browser context with the session cookie, UI language and UTC clock and
+// Opens the selected surface (Overview by default) in a browser context with the session cookie, UI language and UTC clock and
 // waits until every expected connector name is listed (or the time is up), then returns the rows.
-export async function readOverview({ browser, base, admin, language, names, results, shot }) {
+export async function readOverview({ browser, base, admin, language, names, results, shot, surface = "overview" }) {
   const { page, context } = await overviewPage({ browser, base, admin, language });
   try {
-    await page.goto(base + admin.cockpit);
+    const path = surface === "inbox"
+      ? (admin.cockpit.match(/^\/cockpit\/i\/[^/]+/)?.[0] ?? "/cockpit") + "/intake"
+      : admin.cockpit;
+    await page.goto(base + path);
     const skip = page.getByTestId('setup-skip');
     if (await skip.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) await skip.click();
     let rows = [];
     for (let attempt = 0; attempt < 20; attempt++) {
-      rows = await overviewRows(page);
+      rows = await (surface === "inbox" ? inboxRows(page) : overviewRows(page));
       if (names.every(name => rowByName(rows, name))) break;
       await pause(500);
       if (attempt % 6 === 5) await page.reload();

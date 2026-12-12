@@ -28,6 +28,7 @@ export const APPROVAL_REASONS = [
   "tool_default",
   "category_default",
   "held_writes",
+  "creation_preparation",
 ] as const satisfies readonly ConfirmReason[];
 
 const DIRECT_REQUEST_TOOLS = new Set(["call_connector", "probe_connector"]);

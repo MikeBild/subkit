@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { DEFAULT_REDACTED } from "@shared/redaction.ts";
+import { contextualHref } from "@/app/installation-context";
 import { absolute, connectorHref } from "@/app/links";
 import { CATALOGS, type TranslationKey, translate } from "@/lib/i18n";
 import {
@@ -167,7 +168,7 @@ describe("coming back from a sign-in", () => {
     );
   });
 
-  test("the provider's code comes along when it is a code, and is named in the strip", () => {
+  test("the provider's code comes along when it is a code, and the strip names only the human reason", () => {
     const failed = signInReturn("?signin_failed=provider_declined&signin_code=invalid_scope");
     expect(failed).toEqual({
       kind: "signin_failed",
@@ -178,17 +179,13 @@ describe("coming back from a sign-in", () => {
       expect(signInReturn(`?signin_failed=provider_declined&signin_code=${hostile}`)).toMatchObject(
         { code: null },
       );
-    const line = (locale: "de" | "en", code: string | null) =>
-      signInFailureLine({ failure: "provider_declined", code }, (key, values) =>
-        translate(locale, key, values),
-      );
-    expect(line("de", "invalid_scope")).toBe(
-      "Der Anbieter hat die Anmeldung nicht bestätigt · Anbietercode: invalid_scope",
-    );
-    expect(line("en", "invalid_scope")).toBe(
-      "The provider did not confirm the sign-in · Provider code: invalid_scope",
-    );
-    expect(line("de", null)).toBe("Der Anbieter hat die Anmeldung nicht bestätigt");
+    const line = (locale: "de" | "en", failed: { failure: string; code: string | null }) =>
+      signInFailureLine(failed, (key, values) => translate(locale, key, values));
+    const declined = { failure: "provider_declined", code: "invalid_scope" };
+    expect(line("de", declined)).toBe("Der Anbieter hat die Anmeldung nicht bestätigt");
+    expect(line("en", declined)).toBe("The provider did not confirm the sign-in");
+    expect(line("de", declined)).not.toContain("invalid_scope");
+    expect(translate("de", "connectorStrip.providerCode")).toBe("Anbietercode");
   });
 
   test("every failure the engine sends has its own reason in both languages", () => {
@@ -218,8 +215,9 @@ describe("coming back from a sign-in", () => {
     expect(engine).toContain(`export const SIGNED_IN_MARKER = "${SIGNED_IN_PARAM}";`);
     const id = "018f4b4a-6d33-7b3a-9c2d-1234567890c1";
     expect(absolute(connectorHref(id))).toBe(`/cockpit/connectors/${id}`);
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: the source text is checked, not its result
-    expect(engine).toContain("/cockpit/connectors/${p.connector_id.toLowerCase()}");
+    const installationId = "018f4b4a-6d33-7b3a-9c2d-1234567890c2";
+    const path = `/cockpit/i/${installationId}`;
+    expect(contextualHref(absolute(connectorHref(id)), path)).toBe(`${path}/connectors/${id}`);
   });
 
   test("a return the connector bears out is confirmed once", () => {

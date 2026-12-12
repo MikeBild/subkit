@@ -437,6 +437,7 @@ export async function assertExecutionAuthorityCurrent(
     });
     const caller = execution.caller_context;
     const personalAsk =
+      !execution.execution_authority_id &&
       rule?.mode === "allow" &&
       admission?.dispatch_effect === "write" &&
       caller?.principalKind === "user" &&

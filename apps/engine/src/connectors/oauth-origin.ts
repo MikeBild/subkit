@@ -48,6 +48,7 @@ export function cockpitConnectorUrl(p: {
   connector_id: string;
   redirect_uri: string | null;
   outcome?: SignInReturn;
+  installation_id?: string | null;
 }): string | null {
   if (!isUuid(p.connector_id)) return null;
   const configured = resolvePublicOrigin();
@@ -57,7 +58,9 @@ export function cockpitConnectorUrl(p: {
       : null
     : httpOrigin(p.redirect_uri);
   if (!base) return null;
-  const url = `${base}/cockpit/connectors/${p.connector_id.toLowerCase()}`;
+  if (p.installation_id && !isUuid(p.installation_id)) return null;
+  const cockpit = p.installation_id ? `/cockpit/i/${p.installation_id.toLowerCase()}` : "/cockpit";
+  const url = `${base}${cockpit}/connectors/${p.connector_id.toLowerCase()}`;
   if (!p.outcome) return url;
   if (p.outcome.kind === "signed_in") return `${url}?${SIGNED_IN_MARKER}=1`;
   const code = p.outcome.provider_code;

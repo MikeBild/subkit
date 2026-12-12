@@ -1,12 +1,27 @@
 import { useQuery } from "@tanstack/react-query";
-import { Pill } from "@ui/atoms/pill";
+import { DetailsPanelSkeleton } from "@ui/atoms/skeleton";
+import { cn } from "@ui/lib/utils";
 import { TechDetail } from "@ui/molecules/error-notice";
-import { CalendarDays, ExternalLink, Filter, Search } from "lucide-react";
+import { FilterChips } from "@ui/molecules/filter-chips";
+import { SearchInput } from "@ui/molecules/search-input";
+import { Timeline, TimelineSkeleton } from "@ui/organisms/timeline";
+import {
+  Check,
+  ChevronDown,
+  Eye,
+  Filter,
+  type LucideIcon,
+  Pencil,
+  Play,
+  Plus,
+  Search,
+  TriangleAlert,
+} from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
 import { ApiError } from "@/api/client";
-import { useLiveQueryOptions, useLiveStatus } from "@/app/live-events";
+import { useLiveQueryOptions } from "@/app/live-events";
 import { useSession } from "@/app/session";
 import {
   Button,
@@ -14,15 +29,12 @@ import {
   FactList,
   FilterSheet,
   Page,
-  RecordSheet,
   SectionHeading,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Skeleton,
-  StatusBadge,
   TopPageHeader,
 } from "@/components/cockpit/patterns";
 import { Receipt } from "@/components/cockpit/receipt";
@@ -31,11 +43,8 @@ import { API_KEYS_QUERY } from "@/features/admin";
 import { auditReceiptQuote } from "@/features/audit/api/receipt";
 import {
   actorTypeLabel,
-  auditActionLabel,
   auditReasonLabel,
-  auditResourceHref,
   auditResourceLabel,
-  auditResourcePermission,
   auditResultLabel,
   auditScopeParams,
   canReadDirectory,
@@ -44,22 +53,33 @@ import {
 } from "@/features/audit/model/audit-entries";
 import type { Locale, TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
-import { type ListParams, useInfiniteList } from "@/lib/use-infinite-list";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { type CursorPage, type ListParams, useInfiniteList } from "@/lib/use-infinite-list";
 import {
   auditFilterFromSearch,
   EMPTY,
   type FilterState,
   validUrlUuid,
 } from "../model/audit-filter-state";
+import {
+  AUDIT_KIND_DOT,
+  AUDIT_KIND_LABEL,
+  AUDIT_KIND_TONE,
+  AUDIT_KINDS,
+  type AuditKind,
+  type AuditKindFacet,
+  auditChipCounts,
+  auditSentence,
+  entryKind,
+} from "../model/audit-kinds";
 import { accessLabel, sourceLabel } from "../model/audit-labels";
-import { auditKind, auditTone } from "../model/audit-model";
+import { auditActorLine, auditRunFacts } from "../model/audit-run-actor";
 import { auditTaskFacts } from "../model/audit-task";
 import {
   AUDIT_GROUPS,
   type AuditGroup,
   type AuditNameBook,
   auditAccessSubject,
-  auditActorDisplay,
   auditExecutionSubject,
   auditIdentityOptions,
   auditInitiatingSource,
@@ -73,7 +93,8 @@ import {
   utcFromLocalInputPreservingInstant,
   validAuditCorrelationId,
 } from "../model/audit-timeline-model";
-import { FilterForm, FocusFields } from "./audit-filter-form";
+import { FilterForm } from "./audit-filter-form";
+import { AuditKindDetail, useRunSteps } from "./audit-kind-detail";
 
 const GROUP_KEYS: Record<AuditGroup, TranslationKey> = {
   day: "audit.timeline.day",
@@ -87,6 +108,10 @@ const GROUP_KEYS: Record<AuditGroup, TranslationKey> = {
   operation: "audit.timeline.operation",
   result: "audit.timeline.result",
 };
+interface AuditPage extends CursorPage<TimelineEntry> {
+  facets?: { kind: AuditKindFacet } | undefined;
+}
+
 function fromUrl(): FilterState {
   return auditFilterFromSearch(
     typeof window === "undefined" ? "" : window.location.search,
@@ -95,8 +120,15 @@ function fromUrl(): FilterState {
   );
 }
 function actionLabel(action: string, t: ReturnType<typeof useI18n>["t"]): string {
-  const label = auditActionLabel(action);
-  return label.kind === "named" ? t(label.key) : t("audit.action.other");
+  return auditSentence(
+    {
+      action,
+      result: "success",
+      resource_type: action.slice(0, action.indexOf(".")),
+      resource_name: null,
+    },
+    t,
+  );
 }
 function changeFieldLabel(field: string, t: ReturnType<typeof useI18n>["t"]): string {
   if (field === "name" || field === "display_name" || field === "title")
@@ -139,16 +171,11 @@ export function unverifiedApiKeyClient(entry: TimelineEntry): boolean {
   );
 }
 function actorName(
-  entry: Pick<TimelineEntry, "actor_type" | "actor_id">,
+  entry: Pick<TimelineEntry, "actor_type" | "actor_id" | "run">,
   identities: readonly IdentityOption[],
   t: ReturnType<typeof useI18n>["t"],
 ): string {
-  return auditActorDisplay(
-    entry,
-    identities,
-    (kind) => actorTypeLabel(kind, t).text,
-    t("audit.timeline.notRecorded"),
-  );
+  return auditActorLine(entry, identities, t);
 }
 function objectName(
   entry: Pick<TimelineEntry, "resource_type" | "resource_name">,
@@ -159,25 +186,16 @@ function objectName(
     ? `${name} · ${auditResourceLabel(entry.resource_type, t).text}`
     : name;
 }
-function TimelineSkeleton() {
+function AuditSkeleton({ rows = 4 }: { rows?: number }) {
   const { t } = useI18n();
   return (
-    <div
-      className="relative ml-14 border-l-2 border-border pl-7"
-      data-testid="audit-timeline-skeleton"
-      aria-busy="true"
-    >
-      <span className="sr-only">{t("platform.inProgress")}</span>
-      <Skeleton className="mb-7 h-4 w-44" />
-      {[0, 1, 2].map((index) => (
-        <div key={index} className="relative mb-6 rounded-lg border p-4">
-          <span className="absolute -left-[39px] top-6 size-4 rounded-full border-4 border-background bg-border" />
-          <Skeleton className="mb-3 h-3 w-20" />
-          <Skeleton className="mb-3 h-4 w-2/3" />
-          <Skeleton className="h-3 w-1/2" />
-        </div>
-      ))}
-    </div>
+    <TimelineSkeleton
+      plain
+      boxed
+      rows={rows}
+      label={t("platform.inProgress")}
+      testId="audit-timeline-skeleton"
+    />
   );
 }
 interface GroupNames {
@@ -222,70 +240,81 @@ function groupLabel(
   if (group === "result") return auditResultLabel(key, t).text;
   if (key === "unknown") return t("audit.timeline.notRecorded");
   if (group === "execution")
-    return `${auditExecutionSubject(entry, names.book) ?? t("au.kind.run")} · ${names.time(entry.ts)}`;
+    return `${auditExecutionSubject(entry, names.book) ?? t("audit.kind.run")} · ${names.time(entry.ts)}`;
   return `${actionLabel(entry.action, t)} · ${names.time(entry.ts)}`;
 }
-function EventCard({
+const KIND_ICON = {
+  approval: Check,
+  run: Play,
+  change: Pencil,
+  created: Plus,
+  error: TriangleAlert,
+  access: Eye,
+} as const satisfies Record<AuditKind, LucideIcon>;
+
+function AuditEntryButton({
   entry,
-  selected,
   open,
-  zone,
+  onToggle,
   identities,
+  zone,
+  onOperation,
 }: {
   entry: TimelineEntry;
-  selected: boolean;
-  open(): void;
-  zone: string;
+  open: boolean;
+  onToggle(): void;
   identities: readonly IdentityOption[];
+  zone: string;
+  onOperation(correlationId: string): void;
 }) {
-  const { t, dateTime, locale } = useI18n();
-  const actor = actorName(entry, identities, t);
-  const label = actionLabel(entry.action, t);
-  const local = new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-US", {
-    timeZone: zone,
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(entry.ts));
+  const { t } = useI18n();
+  const kind = entryKind(entry);
   return (
-    <div className="relative mb-5 pl-6 sm:pl-8" data-testid="audit-timeline-event">
+    <div data-testid="audit-timeline-event" data-kind={kind}>
       <button
         type="button"
         data-testid="audit-timeline-entry-open"
-        onClick={open}
-        aria-label={t("audit.openEntry", {
-          action: label,
-          resource: auditResourceLabel(entry.resource_type, t).text,
-          time: dateTime(entry.ts),
-        })}
-        aria-current={selected ? "true" : undefined}
-        className={`relative w-full rounded-lg border bg-card p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected ? "border-foreground/40" : "border-border"}`}
+        aria-expanded={open}
+        onClick={onToggle}
+        className={cn(
+          "flex w-full items-center justify-between gap-3 border bg-card px-3 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          open ? "rounded-t-panel border-foreground/30" : "rounded-panel",
+        )}
       >
-        <span
-          aria-hidden
-          className={`absolute -left-[35px] top-5 size-4 rounded-full border-[3px] border-background ${entry.result === "denied" || entry.result === "error" ? "bg-destructive" : "bg-success"}`}
-        />
-        <time
-          dateTime={entry.ts}
-          className="absolute -left-[78px] top-5 w-10 whitespace-nowrap text-right text-[11px] font-medium tabular-nums text-muted-foreground sm:-left-[84px] sm:w-12"
-        >
-          {local}
-        </time>
-        <div className="flex flex-wrap items-center gap-2">
-          <Pill tone={auditTone(entry)}>{t(`au.kind.${auditKind(entry)}`)}</Pill>
-          <span className="text-xs text-muted-foreground">{t("au.by", { name: actor })}</span>
-          <span className="ml-auto">
-            <StatusBadge state={entry.result} label={auditResultLabel(entry.result, t).text} />
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="line-clamp-2 hyphens-auto text-sm font-semibold leading-5 break-words">
+            {auditSentence(entry, t)}
           </span>
-        </div>
-        <div className="mt-2 text-sm font-semibold">{label}</div>
-        <div className="mt-1 text-sm text-muted-foreground">{objectName(entry, t)}</div>
-        <div className="mt-3 grid gap-x-4 gap-y-1 border-t pt-3 text-xs sm:grid-cols-2">
-          <div>
-            <span className="text-muted-foreground">{t("audit.timeline.initiated")}: </span>
-            {sourceLabel(auditInitiatingSource(entry), t)}
-          </div>
-        </div>
+          <span className="truncate text-xs text-muted-foreground">
+            {t(AUDIT_KIND_LABEL[kind])} · {actorName(entry, identities, t)}
+          </span>
+        </span>
+        <ChevronDown
+          aria-hidden
+          className={cn("size-4 shrink-0 text-muted-foreground", open && "rotate-180")}
+        />
       </button>
+      {open ? (
+        <div
+          className="flex flex-col gap-3 rounded-b-panel border border-t-0 bg-muted/30 p-3"
+          data-testid="audit-entry-details"
+        >
+          <AuditKindDetail entry={entry} kind={kind} />
+          <details className="text-sm">
+            <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+              {t("audit.detail.all")}
+            </summary>
+            <div className="mt-3">
+              <AuditDetail
+                entry={entry}
+                zone={zone}
+                identities={identities}
+                onOperation={onOperation}
+              />
+            </div>
+          </details>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -307,6 +336,8 @@ function AuditDetail({
     retry: false,
   });
   const current = detail.data && isAuditEntry(detail.data) ? detail.data : entry;
+  const runSteps = useRunSteps(entryKind(entry) === "run" ? entry.execution_id : null);
+  const stepKeys = (runSteps.data?.items ?? []).map((step) => step.step_key).join(", ");
   if (detail.error instanceof ApiError && detail.error.status === 403) return <ForbiddenState />;
   if (detail.error instanceof ApiError && detail.error.status === 404)
     return (
@@ -318,6 +349,7 @@ function AuditDetail({
     );
   const missing = t("audit.timeline.notRecorded");
   const actor = actorName(current, identities, t);
+  const runFacts = auditRunFacts(current, identities, t);
   const reason = auditReasonLabel(current.reason, t);
   const recordedAccess = auditRecordedAccess(current);
   const facts: { label: string; value: string; tech?: boolean }[] = [
@@ -325,13 +357,17 @@ function AuditDetail({
     { label: t("audit.timeline.local"), value: `${dateTime(current.ts)} · ${zone}` },
     { tech: true, label: t("audit.timeline.utc"), value: new Date(current.ts).toISOString() },
     { tech: true, label: t("audit.timeline.eventId"), value: current.id },
-    { label: t("audit.column.actor"), value: actor },
-    {
-      label: t("audit.timeline.actorType"),
-      value: current.actor_type ? actorTypeLabel(current.actor_type, t).text : missing,
-    },
+    ...(runFacts ?? [
+      { label: t("audit.column.actor"), value: actor },
+      {
+        label: t("audit.timeline.actorType"),
+        value: current.actor_type ? actorTypeLabel(current.actor_type, t).text : missing,
+      },
+    ]),
     { tech: true, label: t("audit.timeline.actorId"), value: current.actor_id || missing },
-    { label: t("audit.timeline.accessType"), value: accessLabel(current.access_type, t) },
+    ...(runFacts && !current.access_type
+      ? []
+      : [{ label: t("audit.timeline.accessType"), value: accessLabel(current.access_type, t) }]),
     { tech: true, label: t("audit.timeline.apiKey"), value: current.api_key_id || missing },
     ...(recordedAccess.apiKeyId
       ? [{ tech: true, label: t("audit.timeline.recordedApiKey"), value: recordedAccess.apiKeyId }]
@@ -351,13 +387,17 @@ function AuditDetail({
       label: t("audit.timeline.oauthClient"),
       value: current.oauth_client_id || missing,
     },
-    {
-      label: t("audit.timeline.credentialOrigin"),
-      value:
-        current.credential_origin === "cli_oauth_session"
-          ? t("audit.timeline.credentialOrigin.cliOAuthSession")
-          : missing,
-    },
+    ...(runFacts && !current.credential_origin
+      ? []
+      : [
+          {
+            label: t("audit.timeline.credentialOrigin"),
+            value:
+              current.credential_origin === "cli_oauth_session"
+                ? t("audit.timeline.credentialOrigin.cliOAuthSession")
+                : missing,
+          },
+        ]),
     ...(unverifiedApiKeyClient(current)
       ? [
           {
@@ -367,6 +407,7 @@ function AuditDetail({
         ]
       : []),
     { tech: true, label: t("audit.timeline.execution"), value: current.execution_id || missing },
+    ...(stepKeys ? [{ tech: true, label: t("audit.timeline.stepIds"), value: stepKeys }] : []),
     {
       tech: true,
       label: t("audit.timeline.conversation"),
@@ -404,7 +445,7 @@ function AuditDetail({
   ];
   return (
     <div className="flex flex-col gap-5" data-testid="audit-detail-facts">
-      {detail.isPending && <TimelineSkeleton />}
+      {detail.isPending && <DetailsPanelSkeleton rows={3} />}
       {detail.error && (
         <DataState
           state="error"
@@ -421,16 +462,14 @@ function AuditDetail({
         <div className="mt-1 text-xs">{actionLabel(current.action, t)}</div>
       </div>
       <section className="rounded-lg border p-4" data-testid="audit-change-summary">
-        <SectionHeading className="mb-3 text-sm font-semibold">
-          {t("audit.timeline.changeSummary")}
-        </SectionHeading>
+        <SectionHeading className="mb-3">{t("audit.timeline.changeSummary")}</SectionHeading>
         {current.changes?.length ? (
           <div className="flex flex-col gap-3">
             {current.changes.map((change) => (
               <div key={change.field} className="border-t pt-2 text-xs">
                 <div className="font-medium">{changeFieldLabel(change.field, t)}</div>
                 <code
-                  className="mt-0.5 block text-[11px] text-muted-foreground"
+                  className="mt-0.5 block text-xs text-muted-foreground"
                   title={t("audit.timeline.fieldId")}
                 >
                   {change.field}
@@ -461,7 +500,7 @@ function AuditDetail({
           .filter((fact) => !fact.tech)
           .map((fact) => ({
             label: fact.label,
-            value: <span className="break-all">{fact.value}</span>,
+            value: <span className="break-words">{fact.value}</span>,
           }))}
       />
       <TechDetail
@@ -487,7 +526,7 @@ function AuditDetail({
   );
 }
 export function AuditTimelinePage() {
-  const { t, dateTime, locale } = useI18n();
+  const { t, locale } = useI18n();
   const session = useSession();
   const allowed = session.permissions.includes("audit:read");
   const zone = useMemo(localTimeZone, []);
@@ -501,8 +540,14 @@ export function AuditTimelinePage() {
   const [selectedId, setSelectedId] = useState<string | null>(
     () => validUrlUuid(new URLSearchParams(window.location.search).get("entry")) || null,
   );
-  const [manualClose, setManualClose] = useState(false);
-  const [wide, setWide] = useState(() => window.matchMedia("(min-width: 1600px)").matches);
+  const [kindFilter, setKindFilter] = useState<AuditKind | "all">(() => {
+    const value = new URLSearchParams(window.location.search).get("kind");
+    return AUDIT_KINDS.find((kind) => kind === value) ?? "all";
+  });
+  const [query, setQuery] = useState(
+    () => new URLSearchParams(window.location.search).get("q") ?? "",
+  );
+  const search = useDebouncedValue(query.trim().slice(0, 100), 250);
   const [newEvents, setNewEvents] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -513,7 +558,6 @@ export function AuditTimelinePage() {
     height: 0,
   });
   const live = useLiveQueryOptions();
-  const liveStatus = useLiveStatus();
   const readable = canReadDirectory(session);
   const people = useQuery({
     queryKey: ["audit-directory", "people"],
@@ -611,10 +655,12 @@ export function AuditTimelinePage() {
             ),
           }
         : {}),
+      ...(search ? { q: search } : {}),
+      facets: "true",
     }),
-    [filter, zone],
+    [filter, zone, search],
   );
-  const list = useInfiniteList<TimelineEntry>("/v1/audit-log", params, {
+  const list = useInfiniteList<TimelineEntry, AuditPage>("/v1/audit-log", params, {
     enabled: allowed && !invalidAppliedCorrelation,
   });
   useEffect(() => {
@@ -738,7 +784,6 @@ export function AuditTimelinePage() {
       toInstant: to ?? "",
     });
     openEntry(null);
-    setManualClose(false);
     setFilterOpen(false);
     setNewEvents(0);
     const url = new URL(window.location.href);
@@ -803,12 +848,13 @@ export function AuditTimelinePage() {
     setDraft(EMPTY);
     setFilter(EMPTY);
     openEntry(null);
-    setManualClose(false);
     setFilterError(null);
     setFilterOpen(false);
     setNewEvents(0);
+    setQuery("");
     const url = new URL(window.location.href);
     for (const key of [
+      "q",
       "resource_type",
       "resource_id",
       "actor_type",
@@ -839,18 +885,6 @@ export function AuditTimelinePage() {
       `${url.pathname}${url.search}${url.hash}`,
     );
   };
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 1600px)");
-    const update = () => {
-      setWide(media.matches);
-      if (media.matches) setManualClose(false);
-    };
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-  useEffect(() => {
-    if (wide && rows.length && !selectedId && !manualClose) openEntry(rows[0]!.id);
-  }, [wide, rows, selectedId, manualClose, openEntry]);
   useEffect(() => {
     previousFirst.current = null;
     setNewEvents(0);
@@ -935,11 +969,6 @@ export function AuditTimelinePage() {
     );
     scrollRef.current?.scrollTo({ top: 0 });
   };
-  const permission = current ? auditResourcePermission(current.resource_type) : null;
-  const href =
-    current && permission && session.permissions.includes(permission)
-      ? auditResourceHref(current.resource_type, current.resource_id, current.task_id)
-      : null;
   if (!allowed || forbidden)
     return (
       <Page
@@ -952,229 +981,237 @@ export function AuditTimelinePage() {
         <ForbiddenState />
       </Page>
     );
+  const counts = auditChipCounts(rows, list.first?.facets?.kind);
+  const shown = kindFilter === "all" ? rows : rows.filter((row) => entryKind(row) === kindFilter);
+  const loose = current && !rows.some((row) => row.id === current.id) ? current : null;
+  const chooseKind = (id: string) => {
+    const next = AUDIT_KINDS.find((kind) => kind === id) ?? "all";
+    setKindFilter(next);
+    const url = new URL(window.location.href);
+    if (next === "all") url.searchParams.delete("kind");
+    else url.searchParams.set("kind", next);
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  };
+  const changeQuery = (value: string) => {
+    setQuery(value);
+    const url = new URL(window.location.href);
+    if (value.trim()) url.searchParams.set("q", value);
+    else url.searchParams.delete("q");
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  };
+  const toggle = (id: string) => openEntry(selectedId === id ? null : id);
+  const timeOf = (at: string) =>
+    new Intl.DateTimeFormat(locale === "de" ? "de-DE" : "en-US", {
+      timeZone: zone,
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(at));
+  const groupOf = (item: { id: string }) => {
+    const entry = shown.find((row) => row.id === item.id) ?? rows[0]!;
+    const bucket = groups.find((candidate) => candidate.entries.some((row) => row.id === item.id));
+    const key = bucket?.key ?? "unknown";
+    return { key, label: groupLabel(key, group, entry, zone, locale, groupNames, t) };
+  };
   return (
     <Page
-      kind="workspace"
+      kind="list"
       surface="audit"
       testId="resource-audit"
-      scroll="content"
+      scroll="page"
       header={<TopPageHeader title={t("nav.audit")} />}
     >
-      <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden" data-testid="audit-workspace">
-        <aside
-          className="hidden w-[280px] shrink-0 overflow-y-auto border-r bg-muted/10 min-[1600px]:block min-[1920px]:w-[320px]"
-          aria-label={t("audit.timeline.filters")}
-        >
-          <FilterForm
-            draft={draft}
-            setDraft={setDraft}
-            apply={apply}
-            clear={clear}
-            error={filterError}
-            zone={zone}
-            identities={identities}
+      <div className="flex w-full flex-col gap-4 py-6" data-testid="audit-workspace">
+        <div className="flex flex-wrap items-center gap-3">
+          <SearchInput
+            value={query}
+            onChange={changeQuery}
+            label={t("audit.timeline.search")}
+            testId="audit-search"
+            className="sm:w-80"
           />
-        </aside>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex shrink-0 flex-col gap-3 border-b px-4 py-3 sm:px-8">
-            <div className="flex items-center gap-3">
+          <FilterChips
+            label={t("audit.kind.chips")}
+            onChange={chooseKind}
+            chips={[
+              {
+                id: "all",
+                label: t("audit.kind.all"),
+                count: counts.all,
+                pressed: kindFilter === "all",
+                dot: "bg-foreground",
+              },
+              ...AUDIT_KINDS.filter((kind) => counts[kind] > 0 || kindFilter === kind).map(
+                (kind) => ({
+                  id: kind,
+                  label: t(AUDIT_KIND_LABEL[kind]),
+                  count: counts[kind],
+                  pressed: kindFilter === kind,
+                  dot: AUDIT_KIND_DOT[kind],
+                }),
+              ),
+            ]}
+          />
+          <span className="ml-auto flex items-center gap-2">
+            <Select value={group} onValueChange={(value) => setGroup(value as AuditGroup)}>
+              <SelectTrigger
+                size="sm"
+                aria-label={t("audit.timeline.group")}
+                data-testid="audit-group"
+                className="w-auto"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {AUDIT_GROUPS.map((value) => (
+                  <SelectItem key={value} value={value} data-testid={`audit-group-${value}`}>
+                    {t(GROUP_KEYS[value])}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setFilterOpen(true)}
+              data-testid="audit-filter-open"
+            >
+              <Filter className="size-4" />
+              {t("audit.timeline.filters")}
+            </Button>
+          </span>
+        </div>
+        <div ref={scrollRef} data-testid="audit-timeline-scroll">
+          {list.query.isError && rows.length > 0 && (
+            <DataState
+              state="error"
+              line={t("audit.timeline.refreshFailed")}
+              onRetry={() => void list.query.refetch()}
+              testId="audit-refresh-failed"
+            />
+          )}
+          {loose ? (
+            <div className="mb-6" data-testid="audit-detail">
+              <AuditEntryButton
+                entry={loose}
+                open
+                onToggle={() => openEntry(null)}
+                identities={identities}
+                zone={zone}
+                onOperation={onOperation}
+              />
+            </div>
+          ) : detailUnavailable ? (
+            <DataState
+              state="empty"
+              line={t("audit.timeline.detailUnavailable")}
+              testId="audit-detail-unavailable"
+            />
+          ) : null}
+          {invalidAppliedCorrelation ? (
+            <p className="py-12 text-center text-sm text-destructive">
+              {t("audit.timeline.invalidCorrelationId")}
+            </p>
+          ) : list.query.isPending ? (
+            <AuditSkeleton />
+          ) : list.query.isError && rows.length === 0 ? (
+            <DataState
+              state="error"
+              line={t("resource.loadFailed", { resource: t("nav.audit") })}
+              onRetry={() => void list.query.refetch()}
+              testId="audit-timeline-error"
+            />
+          ) : shown.length === 0 ? (
+            <div className="py-12 text-center">
+              <Search aria-hidden className="mx-auto mb-3 size-7 text-muted-foreground" />
+              <p className="text-sm">
+                {t(
+                  active || search || kindFilter !== "all"
+                    ? "audit.timeline.filteredEmpty"
+                    : "audit.timeline.empty",
+                )}
+              </p>
+              {active || search || kindFilter !== "all" ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-4"
+                  onClick={() => {
+                    clear();
+                    chooseKind("all");
+                  }}
+                  data-testid="audit-empty-clear"
+                >
+                  {t("catalog.clearFilters")}
+                </Button>
+              ) : (
+                <p className="mt-1 text-sm text-muted-foreground">{t("audit.emptyHelp")}</p>
+              )}
+            </div>
+          ) : (
+            <Timeline
+              headingLevel={2}
+              lang={locale === "de" ? "de" : "en"}
+              time={timeOf}
+              groupOf={groupOf}
+              items={shown.map((entry) => {
+                const kind = entryKind(entry);
+                return {
+                  id: entry.id,
+                  at: entry.ts,
+                  tone: AUDIT_KIND_TONE[kind],
+                  accent: AUDIT_KIND_TONE[kind],
+                  icon: KIND_ICON[kind],
+                  plain: true,
+                  content: (
+                    <AuditEntryButton
+                      entry={entry}
+                      open={selectedId === entry.id}
+                      onToggle={() => toggle(entry.id)}
+                      identities={identities}
+                      zone={zone}
+                      onOperation={onOperation}
+                    />
+                  ),
+                };
+              })}
+            />
+          )}
+          {list.infinite.hasNextPage && (
+            <div ref={sentinelRef} className="py-6 text-center">
+              {list.infinite.isFetchingNextPage && (
+                <div className="text-left">
+                  <AuditSkeleton rows={2} />
+                </div>
+              )}
+              {list.query.isFetchNextPageError && (
+                <p role="alert" className="mb-2 text-xs text-destructive">
+                  {t("audit.timeline.moreFailed")}
+                </p>
+              )}
               <Button
                 variant="outline"
                 size="sm"
-                className="min-[1600px]:hidden"
-                onClick={() => setFilterOpen(true)}
-                data-testid="audit-filter-open"
+                data-testid="audit-load-more"
+                disabled={list.infinite.isFetchingNextPage}
+                onClick={() => void list.infinite.fetchNextPage()}
               >
-                <Filter className="size-4" />
-                {t("audit.timeline.filters")}
-              </Button>
-              <Select value={group} onValueChange={(value) => setGroup(value as AuditGroup)}>
-                <SelectTrigger
-                  size="sm"
-                  aria-label={t("audit.timeline.group")}
-                  data-testid="audit-group"
-                  className="w-auto"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {AUDIT_GROUPS.map((value) => (
-                    <SelectItem key={value} value={value} data-testid={`audit-group-${value}`}>
-                      {t(GROUP_KEYS[value])}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <span className="truncate text-xs text-muted-foreground">
-                <CalendarDays className="mr-1 inline size-3" />
-                {zone}
-              </span>
-              <Button
-                className="ml-auto sm:hidden"
-                size="sm"
-                type="submit"
-                form="audit-quick-filters"
-                data-testid="audit-quick-apply"
-              >
-                {t("audit.timeline.apply")}
+                {t("audit.timeline.earlier")}
               </Button>
             </div>
-            <form
-              id="audit-quick-filters"
-              className="sm:hidden"
-              data-testid="audit-quick-filters"
-              onSubmit={(event) => {
-                event.preventDefault();
-                apply();
-              }}
-            >
-              <FocusFields draft={draft} setDraft={setDraft} zone={zone} compact />
-              {filterError && (
-                <p role="alert" className="mt-3 text-xs text-destructive">
-                  {filterError}
-                </p>
-              )}
-            </form>
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2 text-xs text-muted-foreground sm:px-8">
-            <span>
-              {t(liveStatus.status === "live" ? "audit.timeline.live" : "audit.timeline.offline")}
-            </span>
-            {list.query.dataUpdatedAt ? (
-              <span>
-                {t("audit.timeline.lastUpdated", {
-                  time: dateTime(new Date(list.query.dataUpdatedAt)),
-                })}
-              </span>
-            ) : null}
-          </div>
-          <div
-            ref={scrollRef}
-            className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8"
-            data-testid="audit-timeline-scroll"
-          >
-            <div style={{ maxWidth: "56rem" }}>
-              {list.query.isError && rows.length > 0 && (
-                <DataState
-                  state="error"
-                  line={t("audit.timeline.refreshFailed")}
-                  onRetry={() => void list.query.refetch()}
-                  testId="audit-refresh-failed"
-                />
-              )}
-              {invalidAppliedCorrelation ? (
-                <p className="py-12 text-center text-sm text-destructive">
-                  {t("audit.timeline.invalidCorrelationId")}
-                </p>
-              ) : list.query.isPending ? (
-                <TimelineSkeleton />
-              ) : list.query.isError && rows.length === 0 ? (
-                <DataState
-                  state="error"
-                  line={t("resource.loadFailed", { resource: t("nav.audit") })}
-                  onRetry={() => void list.query.refetch()}
-                  testId="audit-timeline-error"
-                />
-              ) : rows.length === 0 ? (
-                <div className="py-12 text-center">
-                  <Search aria-hidden className="mx-auto mb-3 size-7 text-muted-foreground" />
-                  <p className="text-sm">
-                    {t(active ? "audit.timeline.filteredEmpty" : "audit.timeline.empty")}
-                  </p>
-                  {active ? null : (
-                    <p className="mt-1 text-sm text-muted-foreground">{t("audit.emptyHelp")}</p>
-                  )}
-                  {active && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="mt-4"
-                      onClick={clear}
-                      data-testid="audit-empty-clear"
-                    >
-                      {t("catalog.clearFilters")}
-                    </Button>
-                  )}
-                </div>
-              ) : (
-                <div className="flex flex-col gap-7">
-                  {groups.map((bucket) => (
-                    <section
-                      key={bucket.key}
-                      className="relative ml-14 border-l-2 border-border pl-0"
-                      aria-label={groupLabel(
-                        bucket.key,
-                        group,
-                        bucket.entries[0]!,
-                        zone,
-                        locale,
-                        groupNames,
-                        t,
-                      )}
-                    >
-                      <span
-                        aria-hidden
-                        className="absolute -left-[9px] top-0 size-4 rounded-full border-[3px] border-background bg-slate-400"
-                      />
-                      <SectionHeading className="mb-4 flex flex-wrap items-baseline gap-2 pl-6 text-sm font-semibold text-muted-foreground sm:pl-8">
-                        {groupLabel(
-                          bucket.key,
-                          group,
-                          bucket.entries[0]!,
-                          zone,
-                          locale,
-                          groupNames,
-                          t,
-                        )}
-                        {list.infinite.hasNextPage && (
-                          <span className="text-xs font-normal">
-                            {t("audit.timeline.groupPartial")}
-                          </span>
-                        )}
-                      </SectionHeading>
-                      {bucket.entries.map((entry) => (
-                        <EventCard
-                          key={entry.id}
-                          entry={entry}
-                          selected={selectedId === entry.id}
-                          open={() => {
-                            setManualClose(false);
-                            openEntry(entry.id);
-                          }}
-                          zone={zone}
-                          identities={identities}
-                        />
-                      ))}
-                    </section>
-                  ))}
-                </div>
-              )}
-              {list.infinite.hasNextPage && (
-                <div ref={sentinelRef} className="py-6 text-center">
-                  {list.infinite.isFetchingNextPage && <TimelineSkeleton />}
-                  {list.query.isFetchNextPageError && (
-                    <p role="alert" className="mb-2 text-xs text-destructive">
-                      {t("audit.timeline.moreFailed")}
-                    </p>
-                  )}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    data-testid="audit-load-more"
-                    disabled={list.infinite.isFetchingNextPage}
-                    onClick={() => void list.infinite.fetchNextPage()}
-                  >
-                    {t("audit.timeline.earlier")}
-                  </Button>
-                </div>
-              )}
-              {rows.length > 0 && !list.infinite.hasNextPage && (
-                <p className="py-8 text-center text-xs text-muted-foreground">
-                  {t("audit.timeline.end")}
-                </p>
-              )}
-            </div>
-          </div>
+          )}
+          {rows.length > 0 && !list.infinite.hasNextPage && (
+            <p className="py-8 text-center text-xs text-muted-foreground">
+              {t("audit.timeline.end")}
+            </p>
+          )}
         </div>
         <FilterSheet
           open={filterOpen}
@@ -1191,64 +1228,6 @@ export function AuditTimelinePage() {
             identities={identities}
           />
         </FilterSheet>
-        <RecordSheet
-          dock={wide}
-          open={Boolean(selectedId)}
-          onOpenChange={(open) => {
-            if (!open) {
-              setManualClose(true);
-              openEntry(null);
-            }
-          }}
-          testId="audit-detail"
-          closeTestId="audit-detail-close"
-          titleTestId="audit-detail-title"
-          title={current ? actionLabel(current.action, t) : t("audit.timeline.detail")}
-          badge={
-            current ? (
-              <StatusBadge
-                state={current.result}
-                label={auditResultLabel(current.result, t).text}
-              />
-            ) : null
-          }
-          menu={
-            href ? (
-              <a
-                href={href}
-                aria-label={t("audit.timeline.openResource")}
-                title={t("audit.timeline.openResource")}
-                className="rounded p-1 text-muted-foreground hover:text-foreground"
-                data-testid="audit-detail-open"
-              >
-                <ExternalLink className="size-4" />
-              </a>
-            ) : null
-          }
-        >
-          {current ? (
-            <AuditDetail
-              entry={current}
-              zone={zone}
-              identities={identities}
-              onOperation={onOperation}
-            />
-          ) : detailUnavailable ? (
-            <DataState
-              state="empty"
-              line={t("audit.timeline.detailUnavailable")}
-              testId="audit-detail-unavailable"
-            />
-          ) : standalone.isError ? (
-            <DataState
-              state="error"
-              line={t("audit.detail.refreshFailed")}
-              onRetry={() => void standalone.refetch()}
-            />
-          ) : (
-            <TimelineSkeleton />
-          )}
-        </RecordSheet>
       </div>
     </Page>
   );

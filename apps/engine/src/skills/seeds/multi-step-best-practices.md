@@ -1,7 +1,7 @@
 ---
 slug: multi-step-best-practices
 scope: global
-title: Multi-Step Workflow Best Practices
+title: Multi-step workflow best practices
 description: Best practices for orchestrating multi-step workflows with branches, loops, and error handling.
 activates_when: [{"kind":"baseline"},{"kind":"intent_keyword","word":"multi-step"},{"kind":"intent_keyword","word":"orchestration"},{"kind":"intent_keyword","word":"workflow"},{"kind":"intent_keyword","word":"branch"},{"kind":"intent_keyword","word":"loop"},{"kind":"intent_keyword","word":"parallel"},{"kind":"intent_keyword","word":"error-handling"},{"kind":"intent_keyword","word":"retry"}]
 side_effects: read
@@ -12,7 +12,7 @@ audience: [authoring]
 version: 3
 ---
 
-# Multi-Step Workflow Best Practices
+# Multi-step workflow best practices
 
 ## Always include error branches for external API calls
 

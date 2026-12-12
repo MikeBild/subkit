@@ -1,22 +1,24 @@
 import { type LocalConfirmation, localConfirmationOf } from "@shared/device/confirmation.ts";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { finalRunLinkUrl } from "@shared/final-run-link.ts";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { auditAwait } from "../../audit/audit.ts";
 import { AuditAction } from "../../audit/types.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { Db } from "../../db/client.ts";
-import { conversationToolCalls, users } from "../../db/schema/index.ts";
+import { conversationToolCalls, users, workflowReviewReceipts } from "../../db/schema/index.ts";
 import {
   type LocalConfirmationPort,
   NO_LOCAL_CONFIRMATION_PORT,
 } from "../../devices/confirmation-port.ts";
 import { askBeforeWritingFor } from "../../identity/index.ts";
+import { isBusinessDecisionTool } from "../../llm/index.ts";
 import { withContext } from "../../logging/context.ts";
-import { log } from "../../logging/index.ts";
 import { rehydrateApprovalRequester } from "../../tools/approval-requester.ts";
 import type { AnswerActor } from "../answer-actor.ts";
 import { decidedByAuditActor, decidedByFor } from "../decided-by.ts";
 import type { ElicitationBridge } from "../elicitation-bridge.ts";
+import { logElicitationDecided } from "../elicitation-log.ts";
 import type { ElicitationRecord } from "../elicitations.ts";
 import {
   ElicitationActorMismatchError,
@@ -24,17 +26,19 @@ import {
   ElicitationNotFoundError,
   ElicitationValidationError,
 } from "../errors.ts";
+import { confirmPickedFinalRun, finalRunFollowUp, isFinalRunPick } from "../final-run-confirm.ts";
 import { checkLocalDecision, recordLocalDecision } from "../local-confirmation.ts";
 import { runLoop } from "../loop/index.ts";
+import type { ResumedDecision } from "../loop/types.ts";
 import { applyElicitationOutcome } from "../persistence/apply-outcome.ts";
+import type { AutoPersistDispatch } from "../persistence/auto-persist/index.ts";
 import { transitionConversation } from "../persistence/conversation-status.ts";
-import { isProseQuestionElicitation } from "../prose-question-answer.ts";
 import {
   interpretConfirmDecision,
   normalizeConfirmOutput,
 } from "../tools/ask-user/interpret-confirm.ts";
 import { conversationTurnId, markConversationTurnFailed } from "../turns.ts";
-import type { TaskRunMarker } from "../types.ts";
+import type { TaskRunMarker, TurnEvent } from "../types.ts";
 import { getConversation } from "./get.ts";
 import {
   ConversationNotFoundError,
@@ -67,6 +71,7 @@ export interface RespondElicitationParams {
   surface?: Parameters<typeof runLoop>[0]["surface"];
   locale?: "de" | "en";
   local_confirmations?: LocalConfirmationPort;
+  boss?: Parameters<typeof finalRunFollowUp>[1];
   now?: Date;
 }
 
@@ -131,6 +136,18 @@ async function driveElicitation(
   const pendingRow = await getElicitation(p.tenant_id, p.elicitation_id, exec);
   if (!pendingRow || pendingRow.conversation_id !== p.conversation_id)
     throw new ElicitationNotFoundError(p.elicitation_id);
+  const linked = pendingRow.status === "pending" ? finalRunLinkUrl(pendingRow.input) : null;
+  if (linked && interpretConfirmDecision(p.output) === "confirmed")
+    throw new ElicitationValidationError(
+      pendingRow.id,
+      [{ name: "confirmed", message: `confirm this final run on its card in SubKit: ${linked}` }],
+      {
+        id: pendingRow.id,
+        tool_name: pendingRow.tool_name,
+        summary: pendingRow.summary,
+        input: pendingRow.input,
+      },
+    );
   const confirmation =
     pendingRow.status === "pending" ? localConfirmationOf(pendingRow.input) : null;
   const local = confirmation
@@ -198,6 +215,24 @@ async function settleElicitation(
       .limit(1);
     if (!answerUser) throw new ElicitationAnswerActorUnavailableError(p.answer_actor.user_id);
   }
+  if (await reviewedSaveResume(exec, p, pendingRow)) {
+    await transitionConversation(exec, {
+      tenant_id: p.tenant_id,
+      conversation_id: p.conversation_id,
+      to: "active",
+      set: { updated_at: new Date() },
+    });
+    return continueAfterDecision(p, exec, {
+      principal,
+      run_actor_id,
+      resolved: pendingRow,
+      decided_by: decidedByFor(p.actor_id, p.tenant_id, p.principal, p.answer_actor),
+      shownOnce: [],
+      autoPersist: { dispatched: false },
+    });
+  }
+  const picked = run_as || taskRun ? null : await settleFinalRunPick(p, exec, pendingRow);
+  if (picked) return picked;
   const output =
     pendingRow?.tool_name === "ask_user_confirm" ? normalizeConfirmOutput(p.output) : p.output;
   if (pendingRow && pendingRow.status === "pending") {
@@ -266,23 +301,6 @@ async function settleElicitation(
       )
       .limit(1);
     originatingToolCall = toolCall ?? null;
-  } else if (isAskUserToolName(resolved.tool_name) && !isProseQuestionElicitation(resolved)) {
-    const [toolCall] = await exec
-      .select({
-        id: conversationToolCalls.id,
-        tool: conversationToolCalls.tool,
-      })
-      .from(conversationToolCalls)
-      .where(
-        and(
-          eq(conversationToolCalls.tenant_id, p.tenant_id),
-          eq(conversationToolCalls.conversation_id, p.conversation_id),
-          eq(conversationToolCalls.tool, resolved.tool_name),
-        ),
-      )
-      .orderBy(desc(conversationToolCalls.created_at))
-      .limit(1);
-    originatingToolCall = toolCall ?? null;
   }
 
   if (originatingToolCall) {
@@ -323,11 +341,10 @@ async function settleElicitation(
     approval_id: p.elicitation_id,
     actor_id: p.actor_id,
   };
-  if (resolved.status === "resolved" && interpretConfirmDecision(output) !== "declined") {
-    log.conversation.approval.approved(decisionLog);
-  } else {
-    log.conversation.approval.rejected({ ...decisionLog, reason: p.reason });
-  }
+  logElicitationDecided(resolved.status, resolved.tool_name, output, {
+    ...decisionLog,
+    ...(p.reason ? { reason: p.reason } : {}),
+  });
 
   await transitionConversation(exec, {
     tenant_id: p.tenant_id,
@@ -336,6 +353,7 @@ async function settleElicitation(
     set: { updated_at: new Date() },
   });
 
+  const shownOnce: TurnEvent[] = [];
   const autoPersist = await applyElicitationOutcome({
     tenant_id: p.tenant_id,
     conversation_id: p.conversation_id,
@@ -343,6 +361,10 @@ async function settleElicitation(
     answer_actor: p.answer_actor,
     ...(principal !== undefined ? { principal } : {}),
     ...(p.surface ? { surface: p.surface } : {}),
+    emitEvent: (event) => {
+      if (p.onEvent) p.onEvent(event);
+      else shownOnce.push(event);
+    },
     output,
     elicitation: {
       id: resolved.id,
@@ -353,6 +375,103 @@ async function settleElicitation(
     db: exec,
   });
 
+  return continueAfterDecision(p, exec, {
+    principal,
+    run_actor_id,
+    resolved,
+    decided_by,
+    shownOnce,
+    autoPersist,
+  });
+}
+
+async function settleFinalRunPick(
+  p: RespondElicitationParams,
+  exec: Db,
+  row: ElicitationRecord,
+): Promise<ConversationTurnOutcome | null> {
+  if (row.status !== "pending" || !isFinalRunPick(row) || p.resolution_status === "cancelled")
+    return null;
+  const principal = p.principal;
+  if (p.answer_actor.kind !== "human" || !principal) return null;
+  const value = (p.output as { value?: unknown } | null)?.value;
+  if (typeof value !== "string") return null;
+  const receipt = await confirmPickedFinalRun(
+    {
+      tenant_id: p.tenant_id,
+      conversation_id: p.conversation_id,
+      pick: row,
+      picked: value,
+      principal,
+    },
+    exec,
+    await finalRunFollowUp(exec, p.boss),
+  );
+  if (!receipt) return null;
+  const { resolveElicitation } = await import("../elicitations.ts");
+  await resolveElicitation(
+    {
+      tenant_id: p.tenant_id,
+      id: row.id,
+      output: { value },
+      decided_by: { kind: "user", id: principal.id },
+    },
+    exec,
+  );
+  if (row.tool_call_id)
+    await exec
+      .update(conversationToolCalls)
+      .set({ output: { ok: true, data: { value } }, outcome: "ok" })
+      .where(
+        and(
+          eq(conversationToolCalls.tenant_id, p.tenant_id),
+          eq(conversationToolCalls.id, row.tool_call_id),
+        ),
+      );
+  const conv = await getConversation(p.tenant_id, p.conversation_id, exec);
+  if (!conv) throw new ConversationNotFoundError(p.conversation_id);
+  return { conversation: conv.conversation, result: { events: [], status: "active" } };
+}
+
+interface DecidedTurn {
+  principal: ResolvedPrincipal | null | undefined;
+  run_actor_id: string | null;
+  resolved: ElicitationRecord;
+  decided_by: ReturnType<typeof decidedByFor>;
+  shownOnce: TurnEvent[];
+  autoPersist: AutoPersistDispatch;
+}
+
+async function reviewedSaveResume(
+  exec: Db,
+  p: RespondElicitationParams,
+  row: ElicitationRecord,
+): Promise<boolean> {
+  if (row.status !== "resolved" || row.tool_name !== "ask_user_confirm") return false;
+  if (p.answer_actor.kind !== "human" || p.answer_actor.via !== "portal") return false;
+  const output = row.output as { receipt_id?: unknown } | null;
+  const receipt_id = typeof output?.receipt_id === "string" ? output.receipt_id : null;
+  if (!receipt_id || !p.principal) return false;
+  const [receipt] = await exec
+    .select({ prepared_by: workflowReviewReceipts.prepared_by })
+    .from(workflowReviewReceipts)
+    .where(
+      and(
+        eq(workflowReviewReceipts.tenant_id, p.tenant_id),
+        eq(workflowReviewReceipts.conversation_id, p.conversation_id),
+        eq(workflowReviewReceipts.id, receipt_id),
+        eq(workflowReviewReceipts.status, "completed"),
+      ),
+    )
+    .limit(1);
+  return receipt?.prepared_by === p.principal.id;
+}
+
+async function continueAfterDecision(
+  p: RespondElicitationParams,
+  exec: Db,
+  { principal, run_actor_id, resolved, decided_by, shownOnce, autoPersist }: DecidedTurn,
+): Promise<ConversationTurnOutcome> {
   const conv = await getConversation(p.tenant_id, p.conversation_id, exec);
   if (!conv) throw new Error("conversation not found");
   const askBeforeWriting = await askBeforeWritingFor(exec, {
@@ -426,6 +545,11 @@ async function settleElicitation(
     connector_id: conv.conversation.target_connector_id,
     workflow_id: conv.conversation.target_workflow_id,
     user_message: null,
+    ...(resolved.status === "resolved" && isBusinessDecisionTool(resolved.tool_name)
+      ? { resumed_answer: true }
+      : {
+          resumed_decision: resumedDecision(resolved.tool_name, resolved.status, resolved.output),
+        }),
     turn_abort_ctrl: p.turn_abort_ctrl,
     ...(p.surface ? { surface: p.surface } : {}),
     ...(p.locale ? { locale: p.locale } : {}),
@@ -449,7 +573,23 @@ async function settleElicitation(
       exec,
     );
   }
-  return { conversation: updated.conversation, result };
+  return {
+    conversation: updated.conversation,
+    result: shownOnce.length > 0 ? { ...result, events: [...shownOnce, ...result.events] } : result,
+  };
+}
+
+function resumedDecision(tool_name: string, recorded: string, output: unknown): ResumedDecision {
+  const status = recorded === "cancelled" || recorded === "timeout" ? recorded : "resolved";
+  const confirmed =
+    output !== null && typeof output === "object" && "confirmed" in output
+      ? (output as { confirmed?: unknown }).confirmed
+      : undefined;
+  return {
+    tool_name,
+    status,
+    confirmed: typeof confirmed === "boolean" ? confirmed : status === "resolved" ? null : false,
+  };
 }
 
 export {

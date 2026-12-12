@@ -1,3 +1,4 @@
+import { GERMAN_PRODUCT_VOCABULARY } from "@shared/i18n/conversation-prompts.ts";
 import type { AuthoringPromptHint } from "../../llm/types.ts";
 import type { AuthoringSurfaceMode } from "../types.ts";
 import {
@@ -62,7 +63,9 @@ function summarizeNextSuggestedTool(hint: AuthoringPromptHint): string {
 
 function summarizeAccess(hint: AuthoringPromptHint): string[] {
   const lines = hint.ask_before_writing
-    ? ["- The person's rule: ask before every step that writes."]
+    ? [
+        "- The person's rule: ask before a write that isn't confirmed yet. A confirmed workflow version runs without asking.",
+      ]
     : [];
   for (const { skill, tools } of hint.locked_tools ?? []) {
     lines.push(`- Hidden until load_skill("${skill}"): ${tools.join(", ")}.`);
@@ -172,6 +175,7 @@ export async function generateMainAgentSystemPrompt(
   const sections: string[] = [
     personaFor(input.surface, mode, scope),
     GENERAL_RULES,
+    GERMAN_PRODUCT_VOCABULARY,
     SKILL_LOADING_INSTRUCTIONS,
     `VERBOSITY:\n- ${verbosityFor(input.surface)}`,
   ];

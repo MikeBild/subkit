@@ -78,7 +78,13 @@ export const callConnectorOperation = defineOperation<CallInput, CallBody>({
                   resource_type: "connector",
                   resource_id: body.id,
                   result: "success",
-                  metadata: { revision: policy.revision, operation: policy.operation },
+                  metadata: {
+                    ...(policy.mode === "allow"
+                      ? { approval_kind: "rule", rule_ids: policy.rule_id ? [policy.rule_id] : [] }
+                      : {}),
+                    revision: policy.revision,
+                    operation: policy.operation,
+                  },
                 },
                 scope.db,
               );

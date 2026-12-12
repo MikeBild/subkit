@@ -33,6 +33,7 @@ export {
   windowSpend,
   windowStatsQuery,
 } from "./operations-figures";
+export { chartOrigins, originChartSpec } from "./origin-chart-spec";
 export {
   AREA_OF,
   AREAS,

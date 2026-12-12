@@ -2,12 +2,16 @@ import { csvPreview, fileKindOf, formatBytes } from "@shared/file-kinds.ts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { IconTile } from "@ui/atoms/icon-tile";
+import { Skeleton } from "@ui/atoms/skeleton";
 import { listPageFailure } from "@ui/lib/errors";
 import { FILE_ICON } from "@ui/lib/files";
+import type { EntityKind } from "@ui/lib/flow-vocabulary";
+import { cn } from "@ui/lib/utils";
 import { DropZone } from "@ui/molecules/drop-zone";
 import { DropdownMenuItem } from "@ui/molecules/dropdown-menu";
 import { ErrorNotice, ErrorState } from "@ui/molecules/error-notice";
 import { IconButton } from "@ui/molecules/icon-button";
+import { Collection, type CollectionEntry } from "@ui/organisms/collection";
 import {
   Dialog,
   DialogContent,
@@ -17,7 +21,16 @@ import {
   DialogTitle,
 } from "@ui/organisms/dialog";
 import { CodeBlock, MarkdownDocument } from "@ui/organisms/markdown-document";
-import { AlertTriangle, Download, FileText, FileType2, Trash2, Upload, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Download,
+  FilePen,
+  FileText,
+  FileType2,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
@@ -42,43 +55,37 @@ import {
   dropQueued,
   type FileView,
   fileView,
-  groupBy,
   type Incoming,
-  matches,
   previewedUpload,
 } from "@/features/knowledge/model/knowledge";
 import { humanizeCategory } from "@/features/workflows/model";
 import { reportFailure } from "@/lib/action-failure";
+import { categoryOfFilter } from "@/lib/catalog-collection";
 import { readClipboardText } from "@/lib/clipboard";
-import { LOCALE_TAGS } from "@/lib/i18n";
+import { LOCALE_TAGS, type Translate } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { plural } from "@/lib/plural";
-import { categoryCounts, createdByMatches, dayGroup, sortRows, sortValueOf } from "./list-model";
+import { type KnowledgeGroupings, useKnowledgeCollection } from "./hooks/use-knowledge-collection";
+import { dayGroup } from "./list-model";
 import { LocalImagePreview } from "./local-image-preview";
 import { KEYS, useFiles, useRefreshKnowledge } from "./queries";
 import {
   ChatMenu,
   ConfirmDelete,
   DetailShell,
-  GroupedTable,
-  type Head,
-  ListSkeleton,
+  DetailShellSkeleton,
+  KNOWLEDGE_LIST_SKELETON,
   ListSummary,
   Loaded,
-  NameCell,
-  NoMatch,
   OnboardingCard,
-  Row,
-  Toolbar,
   UsageList,
   type Use,
-  useColumnChoice,
-  useListState,
   useMetadataMenu,
   usePageMenu,
   useRel,
   VersionsTab,
 } from "./shell";
+import { FileTextDialog, textBase64 } from "./ui/file-text-dialog";
 
 type StoredFile = NonNullable<ReturnType<typeof useFiles>["data"]>["items"][number];
 const KIND_KEY = {
@@ -271,7 +278,7 @@ function UploadQueue({
   return (
     <section aria-label={t("kn.up.queue")} className="mb-6 rounded-xl border">
       <div className="flex h-12 items-center justify-between border-b px-4">
-        <SectionHeading className="text-sm font-semibold">{t("kn.up.queue")}</SectionHeading>
+        <SectionHeading>{t("kn.up.queue")}</SectionHeading>
         <Button
           data-testid="kn-up-clear"
           size="sm"
@@ -371,40 +378,35 @@ export function FilesPage() {
   const canWrite = session.permissions.includes("file:write");
   const canStage =
     installation.available && canWrite && session.permissions.includes("intake:write");
-  const st = useListState();
-  const menu = usePageMenu({ pkg: "file", categories: "file", category: st.cat });
   const query = useFiles();
   const stored = query.data?.items ?? [];
   const up = useUploads(stored);
   const picker = useRef<HTMLInputElement>(null);
   const views = useMemo(() => stored.map(fileView), [stored]);
-  const items = sortRows(
-    views.filter(
-      (x) =>
-        (st.cat === "all" || x.category === st.cat) &&
-        createdByMatches(x.describedBy, st.createdBy) &&
-        matches(st.q, x.name, t(KIND_KEY[x.kind]), x.category),
-    ),
-    sortValueOf(FILE_SORT, st.sort.key),
-    st.sort.order,
-  );
+  const groups = useMemo(() => fileGroups(LOCALE_TAGS[locale]), [locale]);
+  const model = useKnowledgeCollection(views, groups, fileWords);
+  const menu = usePageMenu({
+    pkg: "file",
+    categories: "file",
+    category: categoryOfFilter(model.state.filter),
+  });
+  const items = model.result.shown;
   const other = t("catalog.categoryOther");
-  const key =
-    st.group === "kind"
-      ? (x: FileView) => t(KIND_KEY[x.kind])
-      : st.group === "category"
-        ? (x: FileView) => humanizeCategory(x.category, other)
-        : st.group === "date"
-          ? (x: FileView) => dayGroup(x.uploaded, LOCALE_TAGS[locale])
-          : null;
   const total = items.reduce((n, x) => n + x.size, 0);
-  const head: Head[] = [
-    { label: t("kn.files.col.file"), sort: "name" },
-    { label: t("kn.col.category"), sort: "category" },
-    { label: t("kn.col.kind"), sort: "kind" },
-    { label: t("kn.files.col.uploaded"), sort: "uploaded", priority: "low" },
-  ];
-  const columns = useColumnChoice(head);
+  const entry = (x: FileView): CollectionEntry => ({
+    title: x.name,
+    sub: [
+      humanizeCategory(x.category, other),
+      t(KIND_KEY[x.kind]),
+      formatBytes(x.size, locale),
+      x.usedBy ? plural(t, "kn.files.usedIn", x.usedBy) : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    lead: FILE_ENTITY[x.kind],
+    meta: `${dateTime(x.uploaded)}${x.by ? ` · ${x.by}` : ""}`,
+    onOpen: () => void navigate({ to: recordHref("files", x.id) }),
+  });
   const stage = (files: File[], text = "") =>
     installation.stageIncoming({ title: "", text, url: "", files });
   const stageItems: ActionMenuItem[] = canStage
@@ -445,6 +447,17 @@ export function FilesPage() {
       <TopPageHeader
         title={t("nav.files")}
         help={t("kn.files.help")}
+        summary={
+          <ListSummary
+            testId="kn-files-summary"
+            kind="file"
+            loaded={query.data}
+            pending={!query.data}
+            parts={[
+              plural(t, "kn.files.count", items.length, { size: formatBytes(total, locale) }),
+            ]}
+          />
+        }
         action={
           <div className="flex items-center gap-2">
             <ChatMenu items={[...stageItems, ...menu.items]} prompts={PROMPTS.map((k) => t(k))} />
@@ -476,75 +489,45 @@ export function FilesPage() {
         onRemove={up.remove}
         onPick={() => picker.current?.click()}
       />
-      <Loaded query={query}>
-        {() => (
-          <>
-            <Toolbar
-              st={st}
-              groups={["category", "kind", "date"]}
-              categories={categoryCounts(views)}
-              createdBy
-              columns={columns}
-            />
-            <ListSummary
-              testId="kn-files-summary"
-              kind="file"
-              loaded={query.data}
-              parts={[
-                plural(t, "kn.files.count", items.length, { size: formatBytes(total, locale) }),
-              ]}
-            />
-            {items.length ? (
-              <GroupedTable
-                head={head}
-                hidden={columns.hidden}
-                sort={st.sort}
-                onSort={st.sortBy}
-                groups={groupBy(items, key)}
-                row={(x) => (
-                  <Row
-                    key={x.id}
-                    onOpen={() => void navigate({ to: recordHref("files", x.id) })}
-                    label={x.name}
-                  >
-                    <td>
-                      <NameCell
-                        icon={<IconTile icon={FILE_ICON[x.kind]} size="sm" />}
-                        title={x.name}
-                        sub={[
-                          formatBytes(x.size, locale),
-                          x.usedBy ? plural(t, "kn.files.usedIn", x.usedBy) : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      />
-                    </td>
-                    <td>{humanizeCategory(x.category, other)}</td>
-                    <td>{t(KIND_KEY[x.kind])}</td>
-                    <td className="whitespace-nowrap text-muted-foreground">
-                      {dateTime(x.uploaded)}
-                      {x.by ? ` · ${x.by}` : ""}
-                    </td>
-                  </Row>
-                )}
-              />
-            ) : views.length ? (
-              <NoMatch onReset={st.reset} />
-            ) : null}
-          </>
-        )}
-      </Loaded>
+      {!query.data || views.length > 0 ? (
+        <Collection
+          model={model}
+          entry={entry}
+          views={false}
+          loading={!query.data}
+          skeleton={KNOWLEDGE_LIST_SKELETON}
+        />
+      ) : null}
       {menu.dialogs}
     </div>
   );
 }
 
-const FILE_SORT: Record<string, (x: FileView) => string | number> = {
-  name: (x) => x.name,
-  category: (x) => x.category,
-  kind: (x) => x.kind,
-  uploaded: (x) => x.uploaded,
-};
+const FILE_ENTITY = {
+  image: "image",
+  pdf: "doc",
+  csv: "table",
+  md: "doc",
+  text: "doc",
+} as const satisfies Record<FileView["kind"], EntityKind>;
+
+const fileGroups =
+  (localeTag: string): KnowledgeGroupings<FileView> =>
+  (t, other) => [
+    {
+      id: "category",
+      label: t("kn.groups.category"),
+      key: (x) => humanizeCategory(x.category, other),
+    },
+    { id: "kind", label: t("kn.groups.kind"), key: (x) => t(KIND_KEY[x.kind]) },
+    {
+      id: "date",
+      label: t("kn.groups.date"),
+      key: (x) => dayGroup(x.uploaded, localeTag),
+    },
+  ];
+
+const fileWords = (t: Translate, x: FileView) => [t(KIND_KEY[x.kind])];
 
 function pickInstallationFiles(onFiles: (files: File[]) => void) {
   const input = document.createElement("input");
@@ -553,6 +536,49 @@ function pickInstallationFiles(onFiles: (files: File[]) => void) {
   input.multiple = true;
   input.onchange = () => onFiles([...(input.files ?? [])]);
   input.click();
+}
+
+const MD_PREVIEW = "rounded-xl border p-6";
+const CSV_FRAME = "overflow-x-auto rounded-lg ring-1 ring-inset ring-border";
+const PREVIEW_LINES = ["w-full", "w-11/12", "w-4/5", "w-full", "w-2/3", "w-3/4"] as const;
+const CSV_SKELETON_ROWS = 6;
+
+function PreviewSkeleton({ kind }: { kind: FileView["kind"] }) {
+  const { t } = useI18n();
+  const lines = PREVIEW_LINES.map((width, index) => (
+    <Skeleton key={index} className={cn("h-4", width)} />
+  ));
+  return (
+    <div role="status" aria-busy="true" data-testid="kn-files-preview-loading">
+      <span className="sr-only">{t("platform.inProgress")}</span>
+      {kind === "md" ? (
+        <div aria-hidden className={cn(MD_PREVIEW, "flex flex-col gap-3")}>
+          <Skeleton className="mb-2 h-7 w-1/2" />
+          {lines}
+        </div>
+      ) : kind === "csv" ? (
+        <div aria-hidden className="flex flex-col gap-3">
+          <Skeleton className="h-5 w-48" />
+          <div className={CSV_FRAME}>
+            {Array.from({ length: CSV_SKELETON_ROWS }, (_, row) => (
+              <div key={row} className="flex h-10 items-center gap-6 border-b px-4 last:border-0">
+                <Skeleton className={cn("w-24", row === 0 ? "h-3" : "h-3.5")} />
+                <Skeleton className={cn("w-32", row === 0 ? "h-3" : "h-3.5")} />
+                <Skeleton className={cn("w-20", row === 0 ? "h-3" : "h-3.5")} />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div aria-hidden className="overflow-hidden rounded-lg border bg-muted">
+          <div className="flex h-10 items-center border-b px-4">
+            <Skeleton className="h-3 w-10" />
+          </div>
+          <div className="flex flex-col gap-1 p-4">{lines}</div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function PreviewBody({ f, file }: { f: FileView; file: StoredFile }) {
@@ -581,11 +607,11 @@ function PreviewBody({ f, file }: { f: FileView; file: StoredFile }) {
     return text.isError ? (
       <p className="text-sm text-muted-foreground">{t("kn.files.noPreview")}</p>
     ) : (
-      <ListSkeleton />
+      <PreviewSkeleton kind={f.kind} />
     );
   if (f.kind === "md")
     return (
-      <div className="rounded-xl border p-6">
+      <div className={MD_PREVIEW}>
         <MarkdownDocument text={text.data} underTitle={f.name} />
       </div>
     );
@@ -597,7 +623,7 @@ function PreviewBody({ f, file }: { f: FileView; file: StoredFile }) {
         <p className="text-sm text-muted-foreground">
           {t("kn.files.firstRows", { n: rows.length, total: Math.max(0, preview.total - 1) })}
         </p>
-        <div className="overflow-x-auto rounded-lg ring-1 ring-inset ring-border">
+        <div className={CSV_FRAME}>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b">
@@ -635,9 +661,8 @@ export function FilePage({ id }: { id: string }) {
     queryKey: KEYS.file(id),
     queryFn: () => apiCall("get", "/v1/files/{id}", { path: { id } }),
   });
-  if (!query.data && !query.isError) return <ListSkeleton />;
   return (
-    <Loaded query={query}>
+    <Loaded query={query} skeleton={<DetailShellSkeleton />}>
       {(file) => <FileDetail key={file.id} file={file as StoredFile} />}
     </Loaded>
   );
@@ -665,6 +690,7 @@ function FileDetail({ file }: { file: StoredFile }) {
   const [del, setDel] = useState(false);
   const replaceInput = useRef<HTMLInputElement>(null);
   const [replacing, setReplacing] = useState<File | null>(null);
+  const [editingText, setEditingText] = useState(false);
   const usage = useQuery({
     queryKey: [...KEYS.file(f.id), "usage"],
     queryFn: () => apiCall("get", "/v1/files/{id}/usage", { path: { id: f.id } }),
@@ -785,6 +811,21 @@ function FileDetail({ file }: { file: StoredFile }) {
             extra={
               <>
                 {canWrite && meta.items}
+                {canWrite && (f.kind === "md" || f.kind === "text") && (
+                  <DropdownMenuItem
+                    data-testid="kn-files-edit-text"
+                    onSelect={() => setEditingText(true)}
+                    className="flex-col items-start gap-0"
+                  >
+                    <span className="flex items-center gap-2">
+                      <FilePen className="size-4" aria-hidden />
+                      {t("kn.files.editText")}
+                    </span>
+                    <span className="pl-6 text-xs text-muted-foreground">
+                      {t("kn.files.editTextHint")}
+                    </span>
+                  </DropdownMenuItem>
+                )}
                 {canWrite && (
                   <DropdownMenuItem
                     data-testid="kn-files-replace"
@@ -901,6 +942,31 @@ function FileDetail({ file }: { file: StoredFile }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {canWrite && (f.kind === "md" || f.kind === "text") ? (
+        <FileTextDialog
+          open={editingText}
+          fileId={f.id}
+          name={f.name}
+          load={() => apiText(contentPath(f.id))}
+          save={async (text) => {
+            await apiUpload(
+              `/v1/files/${encodeURIComponent(f.id)}/replace`,
+              {
+                filename: f.name,
+                content_type: file.content_type ?? undefined,
+                content_base64: textBase64(text),
+              },
+              () => undefined,
+            );
+          }}
+          onClose={() => setEditingText(false)}
+          onSaved={() => {
+            setEditingText(false);
+            toast.success(t("kn.files.textSaved", { name: f.name }));
+            after();
+          }}
+        />
+      ) : null}
       {canWrite && meta.dialog}
       <ConfirmDelete
         open={del}

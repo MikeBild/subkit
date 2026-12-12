@@ -102,6 +102,11 @@ function saveApprovalOf(input: unknown): SaveApproval | null {
   };
 }
 
+function approvalCard(question: OpenQuestion): boolean {
+  const kind = questionClass(question);
+  return kind === "authority" || kind === "button_only";
+}
+
 export function asksForSameApproval(
   open: OpenApprovalCard,
   next: OpenQuestion,
@@ -109,7 +114,7 @@ export function asksForSameApproval(
 ): boolean {
   if (open.tool_name !== CONFIRM_TOOL || next.tool_name !== CONFIRM_TOOL) return false;
   if (open.expires_at.getTime() <= now.getTime()) return false;
-  if (questionClass(open) !== "button_only" || questionClass(next) !== "button_only") return false;
+  if (!approvalCard(open) || !approvalCard(next)) return false;
   if (record(record(next.input)?.target)?.tool !== SAVE_WORKFLOW_DRAFT) return false;
   const openApproval = saveApprovalOf(open.input);
   const nextApproval = saveApprovalOf(next.input);

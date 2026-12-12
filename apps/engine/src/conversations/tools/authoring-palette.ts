@@ -1,4 +1,5 @@
 import { explicitProbeRequest } from "@shared/i18n/probe-command.ts";
+import type { CreationKind } from "../../llm/index.ts";
 import { REVIEW_DECISIONS } from "../../llm/runtime/step-router.ts";
 import {
   detectAuthoringIntent,
@@ -21,6 +22,7 @@ const ALWAYS_VISIBLE: ReadonlySet<string> = new Set([
   "ask_user_multi",
   "ask_user_text",
   "cannot_help",
+  "report_problem",
   "discover_connector_endpoints",
   "discover_systems_from_files",
   "fetch_connector_docs",
@@ -185,6 +187,16 @@ interface AuthoringTurnSignals {
   boundWorkflow: boolean;
 }
 
+const CREATION_SKILLS: Record<CreationKind, readonly string[]> = {
+  workflow: [WORKFLOW_AUTHORING_SKILL],
+  agent: [WORKFLOW_AUTHORING_SKILL],
+  connector: [CONNECTOR_AUTHORING_SKILL],
+};
+
+export function creationAuthoringSkills(kind: CreationKind | null): readonly string[] {
+  return kind === null ? [] : CREATION_SKILLS[kind];
+}
+
 export function authoringSkillsForTurn(signals: AuthoringTurnSignals): string[] {
   if (signals.surface === "chat") return [];
   const nextAction = nextRecommendedAction({ draft: signals.draft }).kind;
@@ -222,6 +234,7 @@ export const CHAT_READONLY_TOOLS: ReadonlySet<string> = new Set([
   "ask_user_multi",
   "ask_user_text",
   "cannot_help",
+  "report_problem",
   "list_skills",
   "load_skill",
   "list_attachments",

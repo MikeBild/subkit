@@ -66,6 +66,7 @@ function main(base: Partial<ConnectState>, view: ConnectView): ConnectState {
     local: LOCAL_UNAVAILABLE,
     platform: platformCapabilities("darwin", "arm64"),
     defaultServer: "https://work.example.com",
+    liveActive: false,
     report: { ...CLOSED_REPORT, host: "work.example.com" },
     ...base,
   };

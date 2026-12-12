@@ -7,7 +7,7 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Signed Linux Engine, isolated Compose workspace and independent synthetic HTTP receiver.  
 **When:** Run the unmodified published Jina URL-to-Markdown workflow for a Unicode page URL with a percent-encoded query.  
 **Read back through:** HTTP with signed Chromium session for activation  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-recipe-jina-markdown`
 
 **Then (acceptance criteria):**
 

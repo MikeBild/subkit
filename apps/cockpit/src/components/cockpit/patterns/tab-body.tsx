@@ -1,22 +1,30 @@
+import { QuietDisclosure } from "@ui/molecules/quiet-disclosure";
 import { isValidElement, type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n-context";
-import { CollapsibleSection } from "./section";
 import { SummaryLine } from "./summary-line";
 
 export function TechnicalDetails({
   children,
+  defaultOpen = false,
+  more = false,
   testId = "technical-details",
 }: {
   children: ReactNode;
+  defaultOpen?: boolean;
+  more?: boolean;
   testId?: string;
 }) {
   const { t } = useI18n();
   return (
-    <CollapsibleSection label={t("common.technical")} testId={testId}>
+    <QuietDisclosure
+      label={t(more ? "common.technicalMore" : "common.technical")}
+      defaultOpen={defaultOpen}
+      testId={testId}
+    >
       <div className="flex flex-col gap-3" data-slot="technical-details">
         {children}
       </div>
-    </CollapsibleSection>
+    </QuietDisclosure>
   );
 }
 
@@ -25,12 +33,14 @@ export function TabBody({
   children,
   more,
   technical,
+  technicalOpen = false,
   testId,
 }: {
   summary?: ReactNode;
   children: ReactNode;
   more?: ReactNode;
   technical?: ReactNode;
+  technicalOpen?: boolean;
   testId?: string;
 }) {
   return (
@@ -49,7 +59,10 @@ export function TabBody({
         </div>
       ) : null}
       {technical ? (
-        <TechnicalDetails testId={testId ? `${testId}-technical` : undefined}>
+        <TechnicalDetails
+          defaultOpen={technicalOpen}
+          testId={testId ? `${testId}-technical` : undefined}
+        >
           {technical}
         </TechnicalDetails>
       ) : null}

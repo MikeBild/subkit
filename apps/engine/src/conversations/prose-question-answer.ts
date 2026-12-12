@@ -1,4 +1,5 @@
 import type { conversationElicitations } from "../db/schema/index.ts";
+import { pickedOptionsText, pickedOptionText } from "./picked-option.ts";
 
 type Elicitation = typeof conversationElicitations.$inferSelect;
 
@@ -34,5 +35,18 @@ export function resolvedChoiceAnswer(
   const input = row.input as { options?: unknown } | null;
   if (typeof output?.value !== "string" || !Array.isArray(input?.options)) return null;
   const option = input.options.find((item) => item?.value === output.value);
-  return typeof option?.label === "string" ? option.label : null;
+  return typeof option?.label === "string" ? pickedOptionText(input.options, output.value) : null;
+}
+
+export function resolvedMultiAnswer(
+  row: Pick<Elicitation, "tool_name" | "status" | "input" | "output">,
+): string | null {
+  if (row.tool_name !== "ask_user_multi" || row.status !== "resolved") return null;
+  const output = row.output as { values?: unknown } | null;
+  const input = row.input as { options?: unknown } | null;
+  if (!Array.isArray(output?.values)) return null;
+  return pickedOptionsText(
+    Array.isArray(input?.options) ? input.options : [],
+    output.values.filter((value): value is string => typeof value === "string"),
+  );
 }

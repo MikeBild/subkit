@@ -370,7 +370,7 @@ test("portal approval that arrives while the asking turn still runs is queued on
         );
       return task?.job_id ?? null;
     },
-    { label: "continuation prepared while the asking turn runs" },
+    { sleepMs: 20, label: "continuation prepared while the asking turn runs" },
   );
   expect(sent).toBe(0);
   await finishConversationTurn(ctx.testDb.db, ctx.tenantId, f.data.conversation_id, asking);

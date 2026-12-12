@@ -32,7 +32,10 @@ const { fakeClient, remote, resetRemote, run, runDef } = mcpRequestStepFixtures(
 });
 
 beforeAll(async () => {
-  __setMcpPoolFactoriesForTests({ makeClient: () => fakeClient });
+  __setMcpPoolFactoriesForTests({
+    lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    makeClient: () => fakeClient,
+  });
   ctx = await createEngineCtx("mcp-request-step");
   await closeDb();
   testEnv.DATABASE_URL = ctx.testDb.url;
@@ -158,7 +161,7 @@ describe("an external tool call is a WRITE", () => {
 
 describe("for_each: one step, one call per item", () => {
   test("a read fans out, and the results still come back in item order", async () => {
-    remote.rendezvous = 3;
+    remote.readRendezvous = 3;
     const result = await runDef("mcp-for-each-read", [
       { id: "targets", kind: "transform", language: "javascript", expression: ITEMS },
       {

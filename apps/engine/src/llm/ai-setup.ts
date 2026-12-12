@@ -256,11 +256,19 @@ export function aiSetupCurrency(tenantId: string): string {
   return getConfig(tenantId).tokens.currency || "USD";
 }
 
+export async function readAiPrimary(db: Executor, tenantId: string): Promise<AiSetupTarget | null> {
+  const [primary] = (await readAiRoleRoutes(db, tenantId)).filter(
+    (route) => route.role === SELECTION_ROLE,
+  );
+  return primary ? { connection_id: primary.connection_id, model: primary.model } : null;
+}
+
 export async function writeAiSelection(
   db: Executor,
   actor: ConnectionActor,
   selection: { primary: AiSetupTarget; fallback: AiSetupTarget | null },
+  auditNote: Readonly<Record<string, unknown>> = {},
 ) {
   const targets = [selection.primary, ...(selection.fallback ? [selection.fallback] : [])];
-  return replaceAiRoleRoute(db, actor, SELECTION_ROLE, targets);
+  return replaceAiRoleRoute(db, actor, SELECTION_ROLE, targets, auditNote);
 }
