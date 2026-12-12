@@ -15,6 +15,7 @@ const ACTION_INPUT_LIMIT = 8;
 export const APPROVAL_REASONS = [
   "inline_credential",
   "workspace_external_rule",
+  "full_read_content",
   "workspace_change_rule",
   "connector_trust",
   "authority_covered",

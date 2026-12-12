@@ -471,12 +471,19 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       const personalAsk =
         chosenAsk && !(decision.kind === "proceed" && decision.rule === "standing_rule");
       const fullContentCovered = workspaceRule.mode === "allow" && workspaceRule.full_content;
+      const fullReadAsks = input.args.response_mode === "full" && !write && !fullContentCovered;
       const protectedCall =
         (write && personalAsk) ||
         input.execution_data_transfer ||
         (input.args.response_mode === "full" && !fullContentCovered) ||
         decision.rule === "inline_credential" ||
         input.overrides?.[input.tool] === "confirm_before_execution";
+      const onlyFullRead =
+        fullReadAsks &&
+        workspaceRule.mode === "allow" &&
+        !input.execution_data_transfer &&
+        decision.rule !== "inline_credential" &&
+        input.overrides?.[input.tool] !== "confirm_before_execution";
       if (
         protectedCall ||
         (workspaceRule.mode === "ask" &&
@@ -485,7 +492,11 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         decision = {
           kind: "needs_confirm",
           mode: "confirm_before_execution",
-          rule: personalAsk ? "ask_before_writing" : workspaceRule.reason,
+          rule: personalAsk
+            ? "ask_before_writing"
+            : onlyFullRead
+              ? "full_read_content"
+              : workspaceRule.reason,
         };
       } else if (workspaceRule.mode === "allow") {
         decision = {

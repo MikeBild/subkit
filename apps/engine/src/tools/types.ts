@@ -11,6 +11,7 @@ export interface ToolPolicies {
 export type ToolModeRule =
   | "inline_credential"
   | "workspace_external_rule"
+  | "full_read_content"
   | "workspace_change_rule"
   | "connector_trust"
   | "creation_preparation"

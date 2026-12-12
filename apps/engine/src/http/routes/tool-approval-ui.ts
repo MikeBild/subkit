@@ -90,6 +90,8 @@ export function approvalReason(
       };
     case "workspace_external_rule":
       return { text: copy.reasonWorkspaceRule, link: workspace };
+    case "full_read_content":
+      return { text: copy.reasonFullReadContent, link: workspace };
     case "write_gate":
       return isExternalRequestTool(tool)
         ? { text: copy.reasonExternalDefault, link: workspace }

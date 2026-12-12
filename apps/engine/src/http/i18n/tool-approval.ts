@@ -40,6 +40,8 @@ const en = {
   reasonAskFirst:
     "“Ask before writing” is on for you. It applies to every write, even when the workspace allows requests without asking.",
   reasonWorkspaceRule: "One of your rules asks before this request.",
+  reasonFullReadContent:
+    "This read returns the full content to an AI client. “Allow without asking” covers bounded reads only; to skip this question, choose “Allow without asking, including full read content” for this connector.",
   reasonInput:
     "The inputs need a decision, for example a write, a connector’s full response or passing run data on.",
   reasonCredential: "The inputs contain credentials. This always asks.",
@@ -188,6 +190,8 @@ const de: typeof en = {
   reasonAskFirst:
     "Bei dir ist „Vor dem Schreiben fragen“ eingeschaltet. Das gilt für jeden Schreibzugriff, auch wenn der Arbeitsbereich Anfragen ohne Rückfrage erlaubt.",
   reasonWorkspaceRule: "Eine deiner Regeln verlangt für diese Anfrage eine Rückfrage.",
+  reasonFullReadContent:
+    "Dieser Lesezugriff gibt den vollständigen Inhalt an einen KI-Client. „Ohne Rückfrage“ deckt nur gekürzte Lesezugriffe ab. Damit diese Frage entfällt, wähle für diesen Connector „Ohne Rückfrage, auch vollständige Inhalte beim Lesen“.",
   reasonInput:
     "Die Eingaben verlangen eine Entscheidung, etwa ein Schreibzugriff, die vollständige Antwort eines Connectors oder die Weitergabe von Run-Daten.",
   reasonCredential: "Die Eingaben enthalten Zugangsdaten. Das fragt immer.",

@@ -131,6 +131,7 @@ describe("full read content under workspace approval rules", () => {
     const { gate } = await workspace(() => [workspaceAllow()]);
     const result = await gate(fullRead);
     expect(result.kind).toBe("needs_confirm");
+    expect(result.kind === "needs_confirm" && result.rule).toBe("full_read_content");
   });
 
   test("the plain allow rule still lets bounded reads through", async () => {
@@ -150,6 +151,7 @@ describe("full read content under workspace approval rules", () => {
       response_mode: "full",
     });
     expect(result.kind).toBe("needs_confirm");
+    expect(result.kind === "needs_confirm" && result.rule).not.toBe("full_read_content");
   });
 
   test("without any rule a full read asks", async () => {
@@ -162,6 +164,8 @@ describe("full read content under workspace approval rules", () => {
       workspaceAllow(true),
       { area: "http", connector_id: id, operation: null, mode: "ask" },
     ]);
-    expect((await gate(fullRead)).kind).toBe("needs_confirm");
+    const result = await gate(fullRead);
+    expect(result.kind).toBe("needs_confirm");
+    expect(result.kind === "needs_confirm" && result.rule).toBe("workspace_external_rule");
   });
 });
