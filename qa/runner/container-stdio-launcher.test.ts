@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { beforeAll, expect, test } from "bun:test";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -51,9 +51,22 @@ case "$1 $2" in 'ps -aq'|'volume ls'|'network ls') exit 0 ;; esac
 exit 93
 `;
 
+let compose: string;
+beforeAll(() => {
+  const installed = Bun.which("docker-compose");
+  expect(installed, "QA setup must supply standalone Compose on a fresh worker").not.toBeNull();
+  compose = installed!;
+});
+
+test("bug #1039: QA setup provides the pinned resolver without a Docker daemon", () => {
+  const result = Bun.spawnSync([compose, "version", "--short"], {
+    env: { ...process.env, DOCKER_HOST: "unix:///nonexistent-qa-docker.sock" },
+  });
+  expect(result.exitCode, result.stderr.toString()).toBe(0);
+  expect(result.stdout.toString().trim()).toBe("2.39.4");
+});
+
 test("bug #1039: normal stdio launcher resolves the Engine mock opt-in only for its Compose start", async () => {
-  const compose = Bun.which("docker-compose") ?? Bun.which("docker");
-  expect(compose, "Install Docker Compose (config works offline without a daemon)").not.toBeNull();
   const dir = await mkdtemp(join(tmpdir(), "stdio-launcher-"));
   try {
     const checkout = join(dir, "repo");
