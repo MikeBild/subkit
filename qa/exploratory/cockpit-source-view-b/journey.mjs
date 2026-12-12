@@ -226,6 +226,7 @@ if (JSON.parse(readFileSync(out + '/reservation.json', 'utf8')).selectedCases?.i
       const transfer = await fresh.newCDPSession(reopened);
       const documents = new Map();
       const requests = new Map();
+      const imageLoads = new Map();
       observation.network = [];
       await transfer.send('Network.enable');
       transfer.on('Network.requestWillBeSent', event => {
@@ -241,6 +242,15 @@ if (JSON.parse(readFileSync(out + '/reservation.json', 'utf8')).selectedCases?.i
       });
       transfer.on('Network.responseReceived', event => {
         const document = requests.get(event.requestId);
+        if (document && new URL(event.response.url).pathname.endsWith('.svg')) {
+          const image = {
+            kind: new URL(event.response.url).pathname.endsWith('/favicon.svg') ? 'favicon' : 'svg',
+            status: event.response.status,
+            finished: false,
+          };
+          (document.svgLoads ??= []).push(image);
+          imageLoads.set(event.requestId, image);
+        }
         if (document && event.response.status === 429) {
           document.responses429++;
           const match = new URL(event.response.url).pathname.match(/\.(woff2?|ttf|css|js|png|svg|json)$/i);
@@ -252,6 +262,8 @@ if (JSON.parse(readFileSync(out + '/reservation.json', 'utf8')).selectedCases?.i
       transfer.on('Network.loadingFinished', event => {
         const document = requests.get(event.requestId);
         if (!document) return;
+        const image = imageLoads.get(event.requestId);
+        if (image) image.finished = true;
         document.encodedBytes += event.encodedDataLength;
         document.finished++;
       });
