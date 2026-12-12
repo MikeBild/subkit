@@ -10,16 +10,16 @@ test("AC-1: the date-difference window includes midnight but excludes 09:30 UTC"
   });
 });
 test("AC-5: missing observations and failed log correlation cannot produce a pass", () => {
-  expect(budgetReceipt(["one"], null).cases[0].status).toBe("inconclusive");
+  expect(budgetReceipt(["one"], null).cases[0]?.status).toBe("inconclusive");
   expect(
     budgetReceipt(["one"], { journeys: [{ id: "one", status: "passed" }], missing: ["trace"] })
-      .cases[0].status,
+      .cases[0]?.status,
   ).toBe("inconclusive");
   expect(
     budgetReceipt(["one"], {
       journeys: [{ id: "one", status: "passed", actual: { used: 1 } }],
       missing: [],
-    }).cases[0].status,
+    }).cases[0]?.status,
   ).toBe("passed");
 });
 test("AC-2: observed product failures retain expected and actual readbacks", () => {
