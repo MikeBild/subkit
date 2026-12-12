@@ -45,7 +45,7 @@ export function noteTitle(text: string): string {
 }
 
 export interface IntakeNote {
-  independent_note: true;
+  independent_note?: true;
   client_request_id: string;
   title: string;
   body: string;
