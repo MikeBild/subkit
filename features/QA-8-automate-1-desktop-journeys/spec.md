@@ -30,7 +30,8 @@ Turn 1 specified desktop journeys into automated journeys that the nightly runne
 
 - Redeeming a valid invitation or connecting to a real server.
 - Windows and Linux desktop builds.
-- Product changes under `apps/`, `packages/` or `scripts/`.
+- Product changes under `apps/`, `packages/` or `scripts/`, except lowering the `qa/journeys/catalog.json` row in `apps/engine/scripts/audit/allowlists/german-text.txt` after the journey text is translated.
+- Building a signed desktop DMG from an unreleased `main` commit.
 
 ## Rules
 
@@ -44,5 +45,5 @@ Turn 1 specified desktop journeys into automated journeys that the nightly runne
 
 ## Acceptance criteria
 
-- AC-1: `desktop-correct-malformed-invitation-input` runs in a suite listed in `qa/journeys/catalog.json`, reads its effect back through an independent channel and reports `passed` on the current `main`, or `failed` with the observed behaviour when SubKit violates a criterion above.
-- AC-2: `bun qa/runner/cli.ts run --target main --only <id>` runs each journey locally and writes its verdict.
+- AC-1: `desktop-correct-malformed-invitation-input` runs in the macOS desktop suite listed in `qa/journeys/catalog.json` against the latest signed release DMG (the existing signed-release desktop runner), reads its effect back through native accessibility, and records the release tag and its commit. It reports `passed`, or `failed` with the observed behaviour when SubKit violates a criterion above, or `blocked` with a reason when the signed DMG or the native macOS prerequisites are missing.
+- AC-2: `bun qa/runner/cli.ts run --target <signed-tag> --platform macos-arm64 --only desktop-correct-malformed-invitation-input` runs the journey locally on macOS arm64 and writes its verdict.
