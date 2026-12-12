@@ -45,6 +45,7 @@ export async function exercise(id,{request,cli,readExport}) {
   const reset=await edit(name,null,['dispatch']);
   const after=await summary(name),saved=await ok(intake+'/'+item.id),listed=await cliCategory(name);
   assert.equal(reset.status,200,JSON.stringify(reset));
+  assert.equal(after.total,1);assert.equal(after.counts.intake,1);
   return purpose({...after,category:saved.category,id:saved.id,total:listed?.total,intake:listed?.intake},name,item.id);
  }
  if(id===ids[2]){

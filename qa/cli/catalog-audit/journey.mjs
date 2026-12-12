@@ -15,6 +15,9 @@ try{
  const boot=await request('/v1/bootstrap/complete','POST',{token:env.QA_BOOTSTRAP_KEY,admin_email:'qa-owner@example.test',tenant_name:'QA catalog audit',llm_provider:'mock',llm_api_key:'mock'});
  if(boot.status!==200)throw new Error('Bootstrap HTTP '+boot.status);
  writer=boot.data.api_key;secrets.push(writer);
+ const author=await request('/v1/identity/api-keys','POST',{owner_kind:'user',owner_id:boot.data.user_id,name:'Journey author'});
+ if(author.status!==201)throw new Error('Author key HTTP '+author.status);
+ writer=author.data.plaintext_key;secrets.push(writer);
  const user=await request('/v1/identity/users','POST',{email:'qa-reader@example.test',display_name:'Independent reader',role:'admin',invite:{}});
  if(user.status!==201)throw new Error('Reader creation HTTP '+user.status);
  const redeemed=await request('/v1/identity/invites/redeem','POST',{token:user.data.invite.plaintext_token});

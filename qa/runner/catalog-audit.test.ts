@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import catalog from "../journeys/catalog.json";
-import { selectedCases } from "./core/plan.ts";
 import type { Catalog } from "./core/catalog.ts";
+import { selectedCases } from "./core/plan.ts";
 import type { Subject } from "./core/subject.ts";
+
 const ids = [
   "auditor-exports-complete-ledger-beyond-list-ceiling",
   "catalog-category-clear-purpose-without-moving-members",
@@ -75,4 +76,50 @@ test("AC-4: accept 80 code points, refuse 81 and retain saved value", async () =
     { after: [] },
   ])
     expect(alias({ ...good, ...change }).status).toBe("failed");
+});
+
+test("AC-1: the exercise reconciles page two and reports its divergent ID", async () => {
+  const { exercise } = await import(
+    new URL("../cli/catalog-audit/exercise.mjs", import.meta.url).href
+  );
+  for (const corrupt of [false, true]) {
+    const events = Array.from({ length: 501 }, (_, i) => ({ id: `event-${i}` }));
+    const reads: string[] = [];
+    let creates = 0,
+      updates = 0;
+    const result = await exercise(ids[0], {
+      request: async (path: string, method: string) => {
+        if (method === "POST")
+          return { status: 201, data: { id: ++creates === 1 ? "target" : "control", revision: 1 } };
+        if (method === "PUT") {
+          updates++;
+          return { status: 200, data: { id: path.split("/").at(-1), revision: updates } };
+        }
+        reads.push(path);
+        const params = new URL(path, "http://fixture").searchParams;
+        expect(params.get("resource_id")).toBe("target");
+        expect(params.get("limit")).toBe("500");
+        return {
+          status: 200,
+          data: {
+            items: params.has("cursor") ? events.slice(500) : events.slice(0, 500),
+            next_cursor: params.has("cursor") ? null : "page-two",
+          },
+        };
+      },
+      cli: async (args: string[]) => {
+        expect(args).toContain("--resource-id=target");
+        return { exit: 0 };
+      },
+      readExport: () =>
+        [...events.slice(0, 500), corrupt ? { id: "wrong" } : events[500]]
+          .map((x) => JSON.stringify(x))
+          .join("\n") + "\n",
+    });
+    expect(updates).toBe(502);
+    expect(reads).toHaveLength(2);
+    expect(reads[1]).toContain("cursor=page-two");
+    expect(result.status).toBe(corrupt ? "failed" : "passed");
+    if (corrupt) expect(result.actual.firstDivergence).toBe(500);
+  }
 });
