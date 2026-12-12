@@ -22,7 +22,7 @@ for (const provider of [
     test(`AC-2: ${provider.slug} recorded contract is available without docs via ${Object.keys(input)[0]}`, async () => {
       let calls = 0;
       await withSelfHostedDriverFetchForTests(
-        (async () => {
+        (async (_input: RequestInfo | URL, _init?: RequestInit) => {
           calls++;
           return new Response("Unavailable", { status: 421 });
         }) as typeof fetch,
