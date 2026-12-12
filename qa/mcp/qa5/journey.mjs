@@ -35,7 +35,7 @@ try {
    const writer=await credential(person.id,'Fixture writer');
    const observer=index===1?person:await identity('qa5-observer-'+index);
    const reader=await credential(observer.id,'Independent HTTP reader');
-   const key=await credential(person.id,'MCP author',['*','mcp:authoring']);
+   const key=await credential(observer.id,'MCP author',['*','mcp:authoring']);
    const client=new Client(env.QA_BASE,'QA5 MCP author',key,{push:entry=>http.push({method:'POST',path:'/mcp',status:entry.http})});
    await client.initialize();await client.refresh();
    row=await exercise(index,{
