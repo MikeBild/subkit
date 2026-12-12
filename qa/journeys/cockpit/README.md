@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-679 journeys, 308 automated. Generated from `qa/journeys/catalog.json`.
+680 journeys, 309 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -683,3 +683,4 @@
 | [account-sign-out-asks-for-credentials-again](account-sign-out-asks-for-credentials-again.md) | Sign out so that the next person must sign in | spec only |
 | [chat-first-turn-builds-previews-and-shows-output](chat-first-turn-builds-previews-and-shows-output.md) | Get a working workflow with its real output in the first answer | spec only |
 | [chat-first-turn-builds-agent-and-shows-first-result](chat-first-turn-builds-agent-and-shows-first-result.md) | Get a working agent with its first result in the first answer | spec only |
+| [cockpit-source-view-query-isolated-first-navigation](cockpit-source-view-query-isolated-first-navigation.md) | Open the copied query on the first navigation after an isolated Engine restart. | automated |

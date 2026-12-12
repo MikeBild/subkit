@@ -254,6 +254,9 @@ jobs:
           retry sudo apt-get install -y -qq xdotool imagemagick python3-pyatspi at-spi2-core libglib2.0-bin openbox >/dev/null
           retry npm ci --no-audit --no-fund --prefix qa/exploratory/clipper-hosted
           retry qa/exploratory/clipper-hosted/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify the isolated Linux restart
+        if: ${{ contains(matrix.suites, 'launcher-cockpit-source-query-isolated') }}
+        run: bun test qa/runner/source-restart.test.mjs
       - name: Run shard ${{ matrix.shard }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -277,6 +280,10 @@ jobs:
           name: journeys-linux-${{ matrix.shard }}
           path: |
             ${{ env.REPORT_DIR }}/run/reports.json
+            ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-view-b/evidence/fresh-query-first-view.jpg
+            ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-view-b/evidence/fresh-query-after-reload.jpg
+            ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-query-isolated/evidence/isolated-first-view.jpg
+            ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-query-isolated/evidence/restart.json
             ${{ env.REPORT_DIR }}/run/*/evidence/result.json
             ${{ env.REPORT_DIR }}/run/*/evidence/spec-results.json
             ${{ env.REPORT_DIR }}/run/*/evidence/cases.json
