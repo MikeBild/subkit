@@ -22,3 +22,14 @@ export function retryAfterMatches(
   before: number,
   after: number,
 ): boolean;
+
+export type RequestEffects = {
+  usage: number;
+  receiver: number;
+  history: { id: string; status: string }[];
+};
+export function requestEffectsMatch(
+  before: RequestEffects,
+  after: RequestEffects,
+  executionId: string | null,
+): boolean;

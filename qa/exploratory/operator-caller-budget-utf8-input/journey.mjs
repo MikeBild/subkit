@@ -1,3 +1,4 @@
+import { requestEffectsMatch } from '../../http-budget/decisions.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
@@ -190,33 +191,35 @@ try {
   const negativeObject={s:positiveObject.s+'a'};
   const bytes=value=>Buffer.byteLength(typeof value==='string'?value:JSON.stringify(value),'utf8');
   assert.deepEqual([positiveString,positiveObject,negativeString,negativeObject].map(bytes),[40,40,41,41]);
-  assert.equal(await usage(),0);
-  assert.deepEqual(await history(),[]);
-  const rejectedString=await launch('A','over-string',negativeString);
-  const rejectedObject=await launch('A','over-object',negativeObject);
-  const afterRefusals={usage:await usage(),history:await history(),receiver:invocations};
-  async function positive(unit,payload) {
-    const receipt=await launch('A',unit,payload);
-    return {status:receipt.status,code:receipt.data.code,id:receipt.status===202?await complete('A',receipt):null};
+  const snapshot = async () => ({usage: await usage(), history: await history(), receiver: invocations});
+  const initial = await snapshot();
+  assert.deepEqual(initial, {usage: 0, history: [], receiver: 0});
+  const checkpoints = [];
+  async function submit(unit, payload, accepted) {
+    const before = await snapshot();
+    const receipt = await launch('A', unit, payload);
+    const id = accepted && receipt.status === 202 ? await complete('A', receipt) : null;
+    const after = await snapshot();
+    const passed = (accepted ? receipt.status === 202 && id !== null :
+      receipt.status === 400 && receipt.data.code === 'invalid') && requestEffectsMatch(before, after, id);
+    const checkpoint = {unit, bytes: bytes(payload), status: receipt.status, code: receipt.data.code, id, before, after, passed};
+    checkpoints.push(checkpoint);
+    record('payload-checkpoint', checkpoint);
+    return checkpoint;
   }
-  const acceptedString=await positive('at-string',positiveString);
-  const acceptedObject=await positive('at-object',positiveObject);
-  const afterControls={usage:await usage(),history:await history(),receiver:invocations};
+  const rejectedString = await submit('over-string', negativeString, false);
+  const acceptedString = await submit('at-string', positiveString, true);
+  const rejectedObject = await submit('over-object', negativeObject, false);
+  const acceptedObject = await submit('at-object', positiveObject, true);
+  const afterControls = acceptedObject.after;
   const screenshot=await browser.newPage({extraHTTPHeaders:{authorization:'Bearer '+callers.A}});
   const view=await screenshot.goto(base+historyPath);
   assert.equal(view.status(),200);
   assert.equal((await view.json()).items.length,afterControls.history.length);
   await screenshot.screenshot({path:output+'/history-after-utf8-input-boundary.png'});
-  const actual={rejectedString:{bytes:bytes(negativeString),status:rejectedString.status,code:rejectedString.data.code},
-    rejectedObject:{bytes:bytes(negativeObject),status:rejectedObject.status,code:rejectedObject.data.code},
-    acceptedString:{bytes:bytes(positiveString),...acceptedString},acceptedObject:{bytes:bytes(positiveObject),...acceptedObject},
-    afterRefusals,afterControls};
-  const ids=[acceptedString.id,acceptedObject.id].filter(Boolean);
-  const passed=[rejectedString,rejectedObject].every(value=>value.status===400 && value.data.code==='invalid') &&
-    afterRefusals.usage===0 && afterRefusals.history.length===0 && afterRefusals.receiver===0 &&
-    acceptedString.status===202 && acceptedObject.status===202 && new Set(ids).size===2 &&
-    afterControls.usage===2 && afterControls.receiver===2 && afterControls.history.length===2 &&
-    afterControls.history.every(row=>ids.includes(row.id) && row.status==='succeeded');
+  const actual = {initial, rejectedString, acceptedString, rejectedObject, acceptedObject};
+  const ids = [acceptedString.id, acceptedObject.id].filter(Boolean);
+  const passed = checkpoints.every(row => row.passed) && new Set(ids).size === 2;
   goal('api-caller-gets-byte-limit-refusal-before-budget-or-dispatch',
     'A 40-byte UTF-8 string and a 40-byte serialized JSON object are accepted. Their 41-byte variants return HTTP 400 invalid without consuming a unit, creating an execution or dispatching a request.',
     actual,passed);

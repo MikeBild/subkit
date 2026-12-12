@@ -1,4 +1,4 @@
-import { retryAfterMatches } from '../../http-budget/decisions.mjs';
+import { retryAfterMatches, requestEffectsMatch } from '../../http-budget/decisions.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
@@ -191,16 +191,19 @@ try {
   const charged = await readBudget('A');
   const lateRequests = invocations;
   const reset = (await call('GET', '/v1/budget', callers.A, undefined, [200])).data.resetsAt;
+  const beforeRefusal = {usage: charged.used, history: await history('A'), receiver: invocations};
   const refusalStart = Date.now();
   const refusal = await launch('A','after-quota');
   const refusalEnd = Date.now();
   const refusalRequests = invocations;
+  const listed = await history('A');
+  const afterRefusal = {usage: (await readBudget('A')).used, history: listed, receiver: invocations};
+  const refusalUnchanged = requestEffectsMatch(beforeRefusal, afterRefusal, null);
   goal('api-caller-gets-retry-after-for-daily-budget-refusal',
     'Daily quota refusal returns 429 rate_limited with Retry-After seconds until the budget reset and no dispatch',
-    {status: refusal.status, code: refusal.data.code, retryAfter: refusal.retryAfter, resetsAt: reset, refusalRequests, lateRequests},
+    {status: refusal.status, code: refusal.data.code, retryAfter: refusal.retryAfter, resetsAt: reset, refusalRequests, lateRequests, beforeRefusal, afterRefusal},
     refusal.status === 429 && refusal.data.code === 'rate_limited' && refusalRequests === lateRequests &&
-      retryAfterMatches(refusal.retryAfter, reset, refusalStart, refusalEnd));
-  const listed = await history('A');
+      retryAfterMatches(refusal.retryAfter, reset, refusalStart, refusalEnd) && refusalUnchanged);
   const control = await settle('B',await launch('B','control'));
   const controlResult = control.status === 'succeeded' ? await call('GET','/v1/executions/'+control.id+'/result',callers.B) : null;
   const resultRead = controlResult?.status === 200 && JSON.stringify(controlResult.data).includes('synthetic-budget-output');
@@ -214,7 +217,7 @@ try {
     refusal:{status:refusal.status,code:refusal.data.code},listed,control,resultRead,finalRequests:invocations};
   const passed=before.status==='failed' && typeof before.code==='string' && refunded.used===0 && earlyRequests===0 &&
     after.status==='failed' && typeof after.code==='string' && charged.used===1 && lateRequests===1 &&
-    refusal.status===429 && refusal.data.code==='rate_limited' &&
+    refusal.status===429 && refusal.data.code==='rate_limited' && refusalUnchanged &&
     listed.length===2 && listed.some(row=>row.id===before.id) && listed.some(row=>row.id===after.id) &&
     control.status==='succeeded' && resultRead && invocations===2;
   goal('api-caller-can-distinguish-budget-refund-before-dispatch-from-charge-after-dispatch',

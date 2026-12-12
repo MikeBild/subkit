@@ -28,3 +28,13 @@ export function retryAfterMatches(header, resetsAt, before, after) {
     seconds >= Math.max(1, Math.ceil((reset - after) / 1000)) &&
     seconds <= Math.max(1, Math.ceil((reset - before) / 1000));
 }
+
+// Compare each request with the immediately preceding independent readbacks.
+export function requestEffectsMatch(before, after, executionId) {
+  const delta = executionId === null ? 0 : 1;
+  if (after.usage !== before.usage + delta || after.receiver !== before.receiver + delta ||
+      after.history.length !== before.history.length + delta) return false;
+  if (!before.history.every(row => after.history.some(item => item.id === row.id && item.status === row.status))) return false;
+  return executionId === null || (!before.history.some(row => row.id === executionId) &&
+    after.history.some(row => row.id === executionId && row.status === 'succeeded'));
+}

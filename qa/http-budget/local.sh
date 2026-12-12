@@ -10,10 +10,12 @@ import json,sys
 print(json.dumps(json.load(open(sys.argv[1]))['suites']['http-budget-'+sys.argv[2]]['cases']))
 PY
 )
-node "$root/qa/http-budget/journey.mjs" --preflight
+preflight=0
+node "$root/qa/http-budget/journey.mjs" --preflight || preflight=$?
+if [[ "$preflight" -ne 0 && "$preflight" -ne 77 ]]; then exit "$preflight"; fi
 if [[ -f "$QA_OPERATOR_OUTPUT/spec-results.json" ]]; then
   printf '%s\n' '{"database_started":false}' > "$QA_OPERATOR_OUTPUT/teardown.json"
-  exit 0
+  exit "$preflight"
 fi
 source "$root/qa/release-pin.sh"
 source "$root/qa/lib/launcher.sh"
