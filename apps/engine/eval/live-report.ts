@@ -89,6 +89,7 @@ export interface ObservedTurn {
   assistant_text: string;
   status: string;
   pending_elicitation_id: string | null;
+  issued_connector_links?: { connector_id: string; url: string }[];
   delivered_ask?: { tool_name: string | null; input: unknown } | null;
 }
 
@@ -575,7 +576,19 @@ function signInLinkDelivered(turns: ObservedTurn[]): boolean {
         for (const [id, links] of saved) {
           const url = connectorAuthorizationUrl(env?.reauth_url, id);
           if (url) links.add(url);
+          // MCP reauth issues the URL in its pause, outside model-facing data.
+          const pause = asRecord(asRecord(call.output)?.pause);
+          const input = asRecord(pause?.input);
+          if (pause?.tool_name === "ask_user_confirm" && input?.connector_id === id) {
+            const issued = connectorAuthorizationUrl(input.authorization_url, id);
+            if (issued) links.add(issued);
+          }
         }
+      }
+    }
+    for (const issued of turn.issued_connector_links ?? []) {
+      if (connectorAuthorizationUrl(issued.url, issued.connector_id)) {
+        saved.get(issued.connector_id)?.add(issued.url);
       }
     }
     const delivered = asRecord(turn.delivered_ask?.input);
@@ -583,7 +596,8 @@ function signInLinkDelivered(turns: ObservedTurn[]): boolean {
       if (
         turn.delivered_ask?.tool_name === "ask_user_confirm" &&
         delivered?.connector_id === id &&
-        connectorAuthorizationUrl(delivered.authorization_url, id)
+        typeof delivered.authorization_url === "string" &&
+        links.has(delivered.authorization_url)
       )
         return true;
       const replyUrls = turn.assistant_text.match(/https?:\/\/[^\s)"'<>]+/g) ?? [];

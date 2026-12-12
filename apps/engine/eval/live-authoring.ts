@@ -211,6 +211,7 @@ function loadScenariosFile(path: string): LiveScenarioSpec[] {
 export interface TurnEventLike {
   type?: string;
   call_id?: string;
+  tool_call_id?: string;
   tool?: string;
   input?: unknown;
   output?: unknown;
@@ -309,6 +310,23 @@ export function projectTurn(outcome: TurnOutcomeJson): ProjectedTurn {
   const tool_calls: ObservedToolCall[] = [...calls.values()]
     .filter((c) => c.settled)
     .map(({ settled: _settled, ...call }) => call);
+  // Only an engine event tied to a completed reauth pause proves native issuance.
+  const issued_connector_links = events.flatMap((ev) => {
+    if (ev.type !== "elicit_request" || ev.tool_name !== "ask_user_confirm" || !ev.tool_call_id)
+      return [];
+    const call = calls.get(ev.tool_call_id);
+    if (call?.tool !== "request_connector_reauth" || !call.settled) return [];
+    const output = call.output as { status?: unknown; elicitation_id?: unknown } | null;
+    const input = ev.input as { connector_id?: unknown; authorization_url?: unknown } | null;
+    if (
+      output?.status !== "awaiting_input" ||
+      output.elicitation_id !== ev.elicitation_id ||
+      typeof input?.connector_id !== "string" ||
+      typeof input.authorization_url !== "string"
+    )
+      return [];
+    return [{ connector_id: input.connector_id, url: input.authorization_url }];
+  });
   const pending_elicitation_id =
     outcome.pending_elicitation_id ?? elicits[elicits.length - 1]?.id ?? null;
   let elicitation: PendingElicitation | null = null;
@@ -328,6 +346,7 @@ export function projectTurn(outcome: TurnOutcomeJson): ProjectedTurn {
   return {
     turn: {
       tool_calls,
+      ...(issued_connector_links.length > 0 ? { issued_connector_links } : {}),
       assistant_text: deltas.length > 0 ? deltas : messageText,
       status: outcome.status ?? completedStatus ?? "unknown",
       pending_elicitation_id,

@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { projectTurn } from "../../../eval/live-authoring.ts";
+import { evaluateConnectorTargets } from "../../../eval/live-report.ts";
+import { observation } from "../../../eval/tests/live-report-fixtures.ts";
 import { setConfigKey } from "../../config/loader.ts";
 import { connectors, conversations } from "../../db/schema/index.ts";
 import { EngineClient } from "../../engine-client/index.ts";
@@ -274,6 +277,57 @@ describe("request_connector_reauth — the link opens the connector's own sign-i
     expect(String(pauseInput.authorization_url)).toContain(
       `/v1/connectors/${connector_id}/mcp/authorize?grant=skog_`,
     );
+
+    // Feed the real issued pause through the eval's event projection and scorer.
+    const spec = { goal: "Connect the OAuth MCP server" };
+    for (const [authorization_url, expected] of [
+      [pauseInput.authorization_url, "PASS"],
+      [String(pauseInput.authorization_url).replace(/grant=[^&]+/, "grant=unissued"), "FAIL"],
+      [String(pauseInput.authorization_url).replace("engine.test", "unrelated.test"), "FAIL"],
+    ] as const) {
+      const projected = projectTurn({
+        status: "awaiting_input",
+        pending_elicitation_id: result.pause!.elicitation_id,
+        events: [
+          {
+            type: "tool_result",
+            call_id: "save",
+            tool: "save_connector_draft",
+            output: {
+              ok: true,
+              data: {
+                connector: { id: connector_id },
+                sign_in: { state: "needs_sign_in" },
+              },
+            },
+          },
+          {
+            type: "tool_result",
+            call_id: "reauth",
+            tool: "request_connector_reauth",
+            output: result.data,
+          },
+          {
+            type: "elicit_request",
+            tool_call_id: "reauth",
+            elicitation_id: result.pause!.elicitation_id,
+            tool_name: "ask_user_confirm",
+            input: pauseInput,
+          },
+        ],
+      });
+      projected.turn.delivered_ask = {
+        tool_name: "ask_user_confirm",
+        input: { ...pauseInput, authorization_url },
+      };
+      const obs = observation(
+        { ...spec, slug: "oauth", kind: "connector", connectors: [], content_checks: [] },
+        [projected.turn],
+      );
+      expect(evaluateConnectorTargets(spec, obs).targets.sign_in_link_within_2_turns).toBe(
+        expected,
+      );
+    }
   });
 });
 

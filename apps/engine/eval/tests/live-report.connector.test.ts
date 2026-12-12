@@ -223,19 +223,44 @@ describe("live scenario · connect an OAuth MCP server in one go", () => {
     ["other", "elic_1", "request_connector_reauth", false],
     ["reauth", "other", "request_connector_reauth", false],
     ["reauth", "elic_1", "ask_user_confirm", false],
-  ] as const)("binds native issuance to call %s and elicitation %s (%s)", (tool_call_id, elicitation_id, tool, expected) => {
-    const fresh = AUTH_URL.replace("grant=x", "grant=native");
-    const projected = projectTurn({
-      status: "awaiting_input", pending_elicitation_id: "elic_1",
-      events: [
-        { type: "tool_result", call_id: "save", tool: "save_connector_draft", output: SAVED_NEEDS_SIGN_IN },
-        { type: "tool_result", call_id: "reauth", tool, output: { status: "awaiting_input", elicitation_id: "elic_1" } },
-        { type: "elicit_request", tool_call_id, elicitation_id, tool_name: "ask_user_confirm", input: { connector_id: "c_1", authorization_url: fresh } },
-      ],
-    });
-    projected.turn.delivered_ask = { tool_name: "ask_user_confirm", input: { connector_id: "c_1", authorization_url: fresh } };
-    expect(scenarioPassed(scoreScenario(SPEC, observation(SPEC, [projected.turn])))).toBe(expected);
-  });
+  ] as const)(
+    "binds native issuance to call %s and elicitation %s (%s)",
+    (tool_call_id, elicitation_id, tool, expected) => {
+      const fresh = AUTH_URL.replace("grant=x", "grant=native");
+      const projected = projectTurn({
+        status: "awaiting_input",
+        pending_elicitation_id: "elic_1",
+        events: [
+          {
+            type: "tool_result",
+            call_id: "save",
+            tool: "save_connector_draft",
+            output: SAVED_NEEDS_SIGN_IN,
+          },
+          {
+            type: "tool_result",
+            call_id: "reauth",
+            tool,
+            output: { status: "awaiting_input", elicitation_id: "elic_1" },
+          },
+          {
+            type: "elicit_request",
+            tool_call_id,
+            elicitation_id,
+            tool_name: "ask_user_confirm",
+            input: { connector_id: "c_1", authorization_url: fresh },
+          },
+        ],
+      });
+      projected.turn.delivered_ask = {
+        tool_name: "ask_user_confirm",
+        input: { connector_id: "c_1", authorization_url: fresh },
+      };
+      expect(scenarioPassed(scoreScenario(SPEC, observation(SPEC, [projected.turn])))).toBe(
+        expected,
+      );
+    },
+  );
 
   test("rejects a delivered OAuth elicitation for a different connector", () => {
     const observed = turn(
