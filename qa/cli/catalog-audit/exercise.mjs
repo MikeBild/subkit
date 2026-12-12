@@ -40,8 +40,8 @@ export async function exercise(id,{request,cli,readExport}) {
  }
  if(id===ids[1]){
   const name='qa-purpose-reset',item=await collect(name);
-  const seeded=await edit(name,'Manual Zürich · 東京',['dispatch']);assert.equal(seeded.status,200);
-  const before=await summary(name);assert.equal(before.purpose,'Manual Zürich · 東京');assert.equal(before.purpose_source,'human');
+  const seeded=await edit(name,'Manual inventory · 東京',['dispatch']);assert.equal(seeded.status,200);
+  const before=await summary(name);assert.equal(before.purpose,'Manual inventory · 東京');assert.equal(before.purpose_source,'human');
   const reset=await edit(name,null,['dispatch']);
   const after=await summary(name),saved=await ok(intake+'/'+item.id),listed=await cliCategory(name);
   assert.equal(reset.status,200,JSON.stringify(reset));
