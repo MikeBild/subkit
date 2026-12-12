@@ -67,7 +67,10 @@ image and the binaries. The desktop app follows with its own workflow, see
    differ from a given `--highlights` file. It then checks the mutation evidence
    (`bun run quality release --check`), runs the local model-contract gate
    (`bun scripts/release-model-contract.ts`) and the release gate (`bun run verify release`), and only
-   then writes the English highlights into the draft release and pushes the tag. The model-contract
+   then writes the English highlights into the draft release and pushes the tag. Commits that land on
+   `main` while the gate runs do not stop the tag: it names the verified commit, which must still be
+   on `origin/main`, and later commits go into the next release. So the factory keeps working
+   during a release. The model-contract
    gate uses deterministic fixtures and local transports. It reads no provider key, sends no prompt,
    schema or tool example over the network and has no model API cost.
    To release before the mutation evidence is ready, tag with `bun run release tag --defer-mutation`.
