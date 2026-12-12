@@ -122,15 +122,20 @@ export async function executeSuite(
   }
   const timeoutMs = suite.budgetMinutes * 60_000 + 120_000;
   const result = await runProcess(command, { cwd: context.root, env, timeoutMs, logPath });
-  const blockedByPrerequisite = result.exitCode === 77;
   let receipt: unknown = null;
-  if (!blockedByPrerequisite) {
-    if (suite.kind === "desktop") receipt = await desktopReceipt(join(runtime, "evidence"));
-    else if (receiptPath) receipt = await readJson(receiptPath);
-    else
-      receipt =
-        (await readJson(join(evidenceDir, "spec-results.json"))) ??
-        (await readJson(join(evidenceDir, "cases.json")));
+  if (suite.kind === "desktop") receipt = await desktopReceipt(join(runtime, "evidence"));
+  else if (receiptPath) receipt = await readJson(receiptPath);
+  else
+    receipt =
+      (await readJson(join(evidenceDir, "spec-results.json"))) ??
+      (await readJson(join(evidenceDir, "cases.json")));
+  // Exit 77 can supply environment diagnostics, but cannot prove a product verdict.
+  if (result.exitCode === 77) {
+    const blocked = receipt as { status?: string; attempts?: { status?: string }[] } | null;
+    receipt =
+      suite.kind === "launcher" && blocked?.status === "blocked" && Array.isArray(blocked.attempts)
+        ? { ...blocked, attempts: blocked.attempts.filter((row) => row.status === "blocked") }
+        : null;
   }
   const cleanupVerified = await teardownVerified(evidenceDir, suite.cleanupReceipt === true);
   const evidenceComplete = await requiredFilesPresent(evidenceDir, suite.requiredFiles);
