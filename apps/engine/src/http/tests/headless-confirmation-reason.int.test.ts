@@ -80,7 +80,6 @@ test("bug #1366: user-profile headless JSON preserves guard reasons for connecto
       resume: conversation!.id,
       output: "json",
       noMemory: true,
-      quiet: true,
       cwd,
       stdout: { write: (value) => void stdout.push(value) },
       stderr: { write: () => {} },
