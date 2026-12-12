@@ -6045,6 +6045,22 @@
       "cases": [
         "cockpit-source-view-query-isolated-first-navigation"
       ]
+    },
+    "launcher-connector-concurrent-edits": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/concurrent-edits/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "cases": [
+        "integration-connector-disjoint-concurrent-edits-survive"
+      ]
     }
   },
   "journeys": [
@@ -33281,18 +33297,18 @@
       "persona": "Workspace member",
       "goal": "Concurrent partial edits to name and description both persist across HTTP and MCP.",
       "given": "Synthetic connectors and two isolated workspace identities.",
-      "action": "Read the synthetic workspace through MCP and verify confirmation metrics and connector lists independently through Engine HTTP.",
+      "action": "Two identities concurrently send partial edits to one synthetic connector, one changing only its name and one changing only its description. Then read the connector back through MCP and independently through Engine HTTP.",
       "expected": "Concurrent partial edits to name and description both persist across HTTP and MCP.",
       "readback": "{\"http\": {\"description\": \"Revised synthetic description\", \"display_name\": \"Revised synthetic connector\"}, \"mcp\": {\"description\": \"Revised synthetic description\", \"display_name\": \"Revised synthetic connector\"}, \"statuses\": [200, 200]}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-and-report-contracts/journey.mjs",
-        "line": 80
+        "path": "qa/mcp/concurrent-edits/journey.mjs"
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Concurrent partial edits to name and description both persist across HTTP and MCP."
-      ]
+      ],
+      "suite": "launcher-connector-concurrent-edits"
     },
     {
       "id": "integration-connector-invalid-environment-filter-recovers",

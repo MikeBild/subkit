@@ -1,6 +1,6 @@
 # MCP journeys
 
-184 journeys, 119 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 120 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -16,7 +16,7 @@
 | [integration-catalog-category-counts-cover-full-inventory](integration-catalog-category-counts-cover-full-inventory.md) | A one-row integration page still returns complete category counts that agree with separate MCP lists. | spec only |
 | [integration-catalog-category-order-keeps-uncategorized-last](integration-catalog-category-order-keeps-uncategorized-last.md) | Grouping by category keeps uncategorized connectors at the end, even when an uncategorized connector sorts first by name. | automated |
 | [integration-connector-description-search-reconciles-mcp-detail](integration-connector-description-search-reconciles-mcp-detail.md) | A description-only keyword selects the intended integration and the same description is readable via MCP detail. | spec only |
-| [integration-connector-disjoint-concurrent-edits-survive](integration-connector-disjoint-concurrent-edits-survive.md) | Concurrent partial edits to name and description both persist across HTTP and MCP. | spec only |
+| [integration-connector-disjoint-concurrent-edits-survive](integration-connector-disjoint-concurrent-edits-survive.md) | Concurrent partial edits to name and description both persist across HTTP and MCP. | automated |
 | [integration-connector-invalid-environment-filter-recovers](integration-connector-invalid-environment-filter-recovers.md) | A misspelled environment is refused, and the corrected filter reads the same integration. | spec only |
 | [integration-connector-name-order-ignores-case](integration-connector-name-order-ignores-case.md) | Alphabetic integration ordering is case-insensitive and can be reversed without changing membership. | spec only |
 | [integration-connector-offset-past-last-retains-filtered-total](integration-connector-offset-past-last-retains-filtered-total.md) | An empty page beyond the last filtered integration still reports the correct total. | spec only |
