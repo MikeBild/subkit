@@ -265,6 +265,7 @@ export interface AuthoringState {
 }
 
 export interface WorkflowDraftDocument {
+  empty_result_ok?: boolean;
   service_package_source?: {
     package_id: string;
     package_version: string;

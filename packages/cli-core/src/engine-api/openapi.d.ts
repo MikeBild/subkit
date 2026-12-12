@@ -36226,6 +36226,8 @@ export interface components {
             spec: components["schemas"]["WorkflowSpec"] | null;
         };
         WorkflowDraftDef: {
+            /** @description An empty match list is an expected watcher result. */
+            empty_result_ok?: boolean;
             name: string;
             product_id?: string;
             /** @enum {string} */
@@ -39116,6 +39118,8 @@ export interface components {
             recipe?: components["schemas"]["RecipeOrigin"];
         };
         WorkflowDef: {
+            /** @description An empty match list is an expected watcher result. */
+            empty_result_ok?: boolean;
             name: string;
             product_id?: string;
             /** @enum {string} */
@@ -39152,6 +39156,8 @@ export interface components {
             caller_erasure?: "on_success";
         };
         WorkflowDefOutput: {
+            /** @description An empty match list is an expected watcher result. */
+            empty_result_ok?: boolean;
             name: string;
             product_id?: string;
             /** @enum {string} */

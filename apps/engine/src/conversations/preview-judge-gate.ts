@@ -1,6 +1,5 @@
 import { logger } from "../logging/index.ts";
 import { recordPreviewJudgeVerdict } from "../observability/instrumentation.ts";
-import { workflowSpecDigest } from "../workflows/core/spec.ts";
 import type { WorkflowSpec } from "../workflows/draft-schemas.ts";
 import type { WorkflowDef } from "../workflows/types.ts";
 import { SPEC_GOAL_GUIDANCE } from "./authoring-spec.ts";
@@ -66,9 +65,11 @@ export async function runPreviewJudgeGate(p: {
     return { judgeOutcome, nextJudgeBreaker: undefined, warning: null };
   }
 
-  const fingerprint = p.spec
-    ? `${workflowDefinitionFingerprint(p.definition)}:${workflowSpecDigest(p.spec).slice(0, 16)}`
-    : workflowDefinitionFingerprint(p.definition);
+  const fingerprint = workflowDefinitionFingerprint({
+    definition: p.definition,
+    goal: p.goal,
+    spec: p.spec ?? null,
+  });
   const memo = p.prior_breaker?.last_verdict ?? null;
   let judgeOutcome: PreviewJudgeOutcome;
   if (memo && memo.fingerprint === fingerprint) {
@@ -85,6 +86,7 @@ export async function runPreviewJudgeGate(p: {
   } else {
     judgeOutcome = await judgePreview({
       goal: p.goal,
+      empty_result_ok: p.definition.empty_result_ok === true,
       ...(p.spec ? { acceptance: { outputs: p.spec.outputs, delivery: p.spec.delivery } } : {}),
       definition_summary: buildJudgeDefinitionSummary(p.steps as Array<Record<string, unknown>>),
       step_artifacts: buildJudgeStepArtifacts(p.run_steps),

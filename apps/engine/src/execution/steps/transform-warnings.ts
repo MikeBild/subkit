@@ -39,6 +39,7 @@ function unionKeys(rows: Record<string, unknown>[]): Set<string> {
 }
 
 export function detectTransformWarnings(p: {
+  empty_result_ok?: boolean;
   step_id: string;
   output: unknown;
   scope: Record<string, unknown>;
@@ -47,7 +48,9 @@ export function detectTransformWarnings(p: {
   const upstream = upstreamDataValues(p.scope);
   const upstreamHadData = upstream.some((v) => !isEmptyValue(v));
 
-  if (isEmptyValue(p.output) && upstreamHadData) {
+  const expectedEmpty =
+    p.empty_result_ok === true && Array.isArray(p.output) && p.output.length === 0;
+  if (isEmptyValue(p.output) && upstreamHadData && !expectedEmpty) {
     warnings.push({
       code: "transform_empty_extraction",
       identifier: p.step_id,

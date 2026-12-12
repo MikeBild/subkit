@@ -442,3 +442,18 @@ describe("runAuthoringPipeline — shared deadline / abort degradation (P2)", ()
     );
   });
 });
+
+tw(
+  "AC-6: a watcher goal automatically marks the generated draft even when the model omits the policy",
+  async () => {
+    getMockProvider().generateOverrides.generate = () => VALID_DEF;
+    const toolCtx = makeCtx();
+    const result = await runAuthoringPipeline({
+      ctx: toolCtx,
+      goal: "Watch for new repositories",
+      connector_ids: [],
+    });
+    expect(result.ok).toBe(true);
+    expect(toolCtx.getDraft().workflow.empty_result_ok).toBe(true);
+  },
+);

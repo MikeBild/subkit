@@ -276,6 +276,7 @@ function renderValidationFindings(errors: ValidationError[]): string[] {
 
 function toWorkflowDraftDocument(def: GeneratedWorkflow): WorkflowDraftDocument {
   return {
+    ...(def.empty_result_ok !== undefined ? { empty_result_ok: def.empty_result_ok } : {}),
     name: def.name,
     slug: def.slug,
     ...(def.description ? { description: def.description } : {}),

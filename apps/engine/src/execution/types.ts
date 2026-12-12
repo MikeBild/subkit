@@ -46,6 +46,7 @@ export interface RequestAuthoritySnapshot {
 }
 
 interface ExecutionContext {
+  empty_result_ok?: boolean;
   execution_privacy?: "sensitive" | undefined;
   prepared_workflow_references?: ResolvedAuthorityReference[];
   before_external_request?: (

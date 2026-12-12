@@ -1188,6 +1188,10 @@ export type CallerDailyLimit = z.infer<typeof CallerDailyLimitSchema>;
 export type ExecutionGuards = z.infer<typeof ExecutionGuardsSchema>;
 
 const _baseWorkflowDefSchema = z.object({
+  empty_result_ok: z
+    .boolean()
+    .optional()
+    .describe("An empty match list is an expected watcher result."),
   name: z.string().min(1),
   product_id: z
     .string()

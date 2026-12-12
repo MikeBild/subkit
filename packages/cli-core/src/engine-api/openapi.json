@@ -13571,6 +13571,10 @@
       "WorkflowDraftDef": {
         "type": "object",
         "properties": {
+          "empty_result_ok": {
+            "type": "boolean",
+            "description": "An empty match list is an expected watcher result."
+          },
           "name": {
             "type": "string",
             "minLength": 1
@@ -24447,6 +24451,10 @@
       "WorkflowDef": {
         "type": "object",
         "properties": {
+          "empty_result_ok": {
+            "type": "boolean",
+            "description": "An empty match list is an expected watcher result."
+          },
           "name": {
             "type": "string",
             "minLength": 1
@@ -24593,6 +24601,10 @@
       "WorkflowDefOutput": {
         "type": "object",
         "properties": {
+          "empty_result_ok": {
+            "type": "boolean",
+            "description": "An empty match list is an expected watcher result."
+          },
           "name": {
             "type": "string",
             "minLength": 1
