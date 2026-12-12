@@ -223,6 +223,32 @@ if (JSON.parse(readFileSync(out + '/reservation.json', 'utf8')).selectedCases?.i
           observation.documents.push({status: response.status(), sameUrl: response.url() === copiedUrl});
         }
       });
+      const transfer = await fresh.newCDPSession(reopened);
+      const documents = new Map();
+      const requests = new Map();
+      observation.network = [];
+      await transfer.send('Network.enable');
+      transfer.on('Network.requestWillBeSent', event => {
+        if (event.type === 'Document' && event.request.url === copiedUrl) {
+          const document = { started: event.timestamp, requests: 0, responses429: 0, encodedBytes: 0, finished: 0 };
+          documents.set(event.loaderId, document);
+          observation.network.push(document);
+        }
+        const document = documents.get(event.loaderId);
+        if (!document || !event.request.url.startsWith(base + '/')) return;
+        document.requests++;
+        requests.set(event.requestId, document);
+      });
+      transfer.on('Network.responseReceived', event => {
+        const document = requests.get(event.requestId);
+        if (document && event.response.status === 429) document.responses429++;
+      });
+      transfer.on('Network.loadingFinished', event => {
+        const document = requests.get(event.requestId);
+        if (!document) return;
+        document.encodedBytes += event.encodedDataLength;
+        document.finished++;
+      });
       const response = await reopened.goto(copiedUrl);
       observation.documentStatus = response?.status();
       observation.sameUrl = reopened.url() === copiedUrl;
@@ -231,6 +257,8 @@ if (JSON.parse(readFileSync(out + '/reservation.json', 'utf8')).selectedCases?.i
         const image = attempt++ === 0 ? 'fresh-query-first-view.jpg' : 'fresh-query-after-reload.jpg';
         try {
           await list.getByRole('button', { name: raw.name, exact: true }).waitFor();
+          const navigation = await reopened.evaluate(() => performance.now());
+          observation.network.at(-1).visibleAfterMs = Math.round(navigation);
         } finally {
           await reopened.screenshot({path: out + '/' + image, type: 'jpeg', quality: 70});
         }
