@@ -34,3 +34,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | UI-23 | Desktop tray and windows | Spec ready | features/UI-23-desktop-tray-and-windows |
 | PROJ-1 | Distinguish non-write chat holds from external writes | Built | features/PROJ-1-distinguish-non-write-chat-holds |
 | PROJ-2 | Use glossary terms in engine chat replies | Spec ready | features/PROJ-2-engine-chat-glossary |
+| QA-7 | Automate 4 http journeys | Spec ready | features/QA-7-automate-4-http-journeys |
