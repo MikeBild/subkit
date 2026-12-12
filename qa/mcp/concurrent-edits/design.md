@@ -21,10 +21,12 @@ AC-2 tests exercise real catalog selection. Run the targeted CLI against current
 then all factory checks. No browser change. No new dependencies. Preserve any product
 defect as known-failing, including its response evidence.
 
-Acceptance rework: the name/description-only predicate allowed unsent metadata
-changes to pass. Retain the synthetic fixture as the baseline in the receipt and
-compare its slug, driver, auth type, environment and base URL in both detail reads,
-alongside the revised name and description. Keep PATCH bodies partial. Compare
-explicit fixture fields, excluding server-managed timestamps and health state.
-Regression tests cover each unsent field in HTTP and both MCP envelope formats;
-a controlled live description PATCH adds an unintended base URL to prove failure.
+Acceptance rework: derive the baseline from the created connector, including
+server-defaulted category, DSN, config, operator quirks and template binding metadata
+(UpdateConnectorSchema in apps/engine/src/connectors/types.ts). Preserve identity,
+slug, driver, environment and enablement too. Deep-compare JSON objects in both
+read channels; record per-channel field differences, creation response and request.
+Exclude runtime health, timestamps and description provenance (the requested
+human description may change it). Keep PATCH bodies partial. Regression tests
+cover defaulted and nested fields in both MCP envelopes and HTTP; live controlled
+category and base URL writes must fail while an unmodified run passes.

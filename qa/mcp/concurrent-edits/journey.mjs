@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { Client } from '../../exploratory/mcp-member-task/client.mjs';
-import { evaluate, observe } from './case.mjs';
+import { evaluate, observe, expectedFields, differences } from './case.mjs';
 
 const id = 'integration-connector-disjoint-concurrent-edits-survive';
 const base = process.env.QA_BASE;
@@ -45,19 +45,18 @@ try {
     slug: 'qa-parallel', name: 'Original synthetic connector', description: 'Original description',
     driver: 'http', auth_type: 'none', environment: 'dev', base_url: 'https://supplier.example.test',
   };
-  row.baseline = baseline;
+  row.create_request = baseline;
   const target = await fixture('/v1/connectors', keys[0], 'POST', baseline, 201);
   const path = '/v1/connectors/' + target.id;
-  const unchanged = { ...baseline };
-  delete unchanged.name;
-  delete unchanged.description;
-  const expected = { ...unchanged, display_name: 'Revised synthetic connector', description: 'Revised synthetic description' };
+  row.baseline = target;
+  const expected = expectedFields(target, 'Revised synthetic connector', 'Revised synthetic description');
   row.expected_fields = expected;
   row.actual = await observe({
     edit: (identity, body) => api(path, keys[identity], 'PATCH', body),
     http: () => api(path, keys[0]),
     mcp: () => client.call('get_connector', { id: target.id }, { includeProtocolStatus: true }),
   }, expected);
+  row.differences = differences(row.actual, expected);
   row.status = evaluate(row.actual, expected);
 } catch (error) {
   row.status = error.name === 'AssertionError' ? 'failed' : 'inconclusive';
