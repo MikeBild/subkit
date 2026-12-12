@@ -11,6 +11,7 @@ export function judge(index, actual) {
   const a=actual;
   if(index===0) {
    const bytes=Buffer.from(a.asset.content_base64??'', 'base64');
+   assertMetadata(a.meta);
    assert.equal(a.meta.revision,a.revision); assert.equal(a.meta.logos.light,true);
    assert.ok(bytes.length>8);assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
    assert.deepEqual(bytes,a.http);
@@ -18,16 +19,18 @@ export function judge(index, actual) {
    assert.ok(!/content_base64|data:image\//.test(JSON.stringify(a.meta)));
   } else if(index===1) {
    for(const chat of [a.before,a.after]) {
+    assert.equal(chat.conversation.id,a.id);
     assert.deepEqual(chat.draft.session.intake_item_ids,[a.selected]);
     assert.equal(chat.draft.session.intake_review_locked,true);
    }
-   assert.equal(a.after.conversation.id,a.id);assert.equal(a.other.id,a.excluded);
+   assert.equal(a.after.conversation.id,a.id);assert.equal(a.other.id,a.excluded);assert.equal(a.other.title,a.excludedTitle);
    assert.ok(a.after.messages.some(m=>m.role==='user'&&m.parts.some(p=>p.type==='text'&&p.text===a.message)));
   } else if(index===2) {
    assert.equal(a.page.items.length,1);
    const counts=Object.fromEntries(a.page.categories.filter(c=>['north','south'].includes(c.category)).map(c=>[c.category,c.count]));
    assert.deepEqual(counts,{north:2,south:1});
    assert.deepEqual({north:a.north.length,south:a.south.length},counts);
+   for(const category of ['north','south']) assert.deepEqual(a[category].map(item=>item.id).sort(),[...a.fixtureIds[category]].sort());
   } else if(index===3) {
    assert.deepEqual(a.page.items.map(i=>i.id),[a.target]); assert.equal(a.page.total,1);
    assert.deepEqual({id:a.detail.id,description:a.detail.description},{id:a.target,description:a.description});
@@ -63,12 +66,12 @@ export async function exercise(index,{request,mcp,pause=ms=>new Promise(resolve=
     if(chat.status!=='working') break;
     assert.ok(tries<99,'Conversation must settle within 25 seconds');await pause(250);
    }
-   actual={id,selected:notes[0].id,excluded:notes[1].id,before:await request(route)};
+   actual={id,selected:notes[0].id,excluded:notes[1].id,excludedTitle:'Follow-up South',before:await request(route)};
    actual.message='Please consider the second note as well: '+notes[1].title+' ('+notes[1].id+').';
    await post(route+'/messages',{message:actual.message});
    actual.after=await request(route);actual.other=await request('/v1/intake/items/'+notes[1].id);
   } else if(index===2) {
-   await seed('qa-summary-first',{category:'north'});await seed('qa-summary-second',{category:'north'});await seed('qa-summary-third',{category:'south'});
+   actual.fixtureIds={north:[(await seed('qa-summary-first',{category:'north'})).id,(await seed('qa-summary-second',{category:'north'})).id],south:[(await seed('qa-summary-third',{category:'south'})).id]};
    actual.page=await request('/v1/connectors?limit=1');
    actual.north=(await mcp('list_connectors',{category:'north'})).items;
    actual.south=(await mcp('list_connectors',{category:'south'})).items;
@@ -77,10 +80,27 @@ export async function exercise(index,{request,mcp,pause=ms=>new Promise(resolve=
    actual.target=(await seed('qa-dispatch',{description:actual.description})).id;
    await seed('qa-archive',{description:'Synthetic archived dispatch ledger'});
    actual.page=await request('/v1/connectors?q=Zephyr');
-   actual.detail=(await mcp('get_connector',{id:actual.target})).connector;
+   assert.deepEqual(actual.page.items.map(item=>item.id),[actual.target]);
+   assert.equal(actual.page.total,1);
+   actual.detail=(await mcp('get_connector',{id:actual.page.items[0].id})).connector;
   }
   return judge(index,actual);
  } catch(error) {
   return {status:error.name==='TimeoutError'||error.cause?.code==='ECONNREFUSED'?'blocked':'failed',expected:expected[index],actual,reason:error.message,diagnostic:error.message};
  }
+}
+
+// Metadata is a closed, byte-free contract, including nested fields.
+function assertMetadata(meta) {
+ const shape={configured:'boolean',revision:'number',display_name:'nullable',subtitle:'nullable',palette:'nullable',logos:{light:'boolean',dark:'boolean'},logo_urls:{light:'nullable',dark:'nullable'},app_icon:'boolean',app_icon_urls:{icon_192:'nullable',icon_512:'nullable'}};
+ function check(value,contract) {
+  assert.ok(value && typeof value==='object' && !Array.isArray(value));
+  assert.deepEqual(Object.keys(value).sort(),Object.keys(contract).sort());
+  for(const [key,type] of Object.entries(contract)) {
+   if(typeof type==='object') check(value[key],type);
+   else if(type==='nullable') assert.ok(value[key]===null || typeof value[key]==='string');
+   else assert.equal(typeof value[key],type);
+  }
+ }
+ check(meta,shape);
 }

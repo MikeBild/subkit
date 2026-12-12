@@ -2,14 +2,14 @@ import { expect, test } from 'bun:test';
 const moduleUrl = new URL('../mcp/qa5/cases.mjs', import.meta.url);
 const png = Buffer.from('89504e470d0a1a0a00000000', 'hex');
 const good = [
- {revision:2,meta:{revision:2,logos:{light:true}},asset:{content_base64:png.toString('base64')},http:png},
- {id:'chat',selected:'a',excluded:'b',before:{draft:{session:{intake_item_ids:['a'],intake_review_locked:true}}},after:{conversation:{id:'chat'},draft:{session:{intake_item_ids:['a'],intake_review_locked:true}},messages:[{role:'user',parts:[{type:'text',text:'followup'}]}]},message:'followup',other:{id:'b'}},
- {page:{items:[{id:'a'}],categories:[{category:'north',count:2},{category:'south',count:1}]},north:[{id:'a'},{id:'b'}],south:[{id:'c'}]},
+ {revision:2,meta:{configured:true,revision:2,display_name:null,subtitle:'QA MCP logo',palette:'teal',logos:{light:true,dark:false},logo_urls:{light:'/logo',dark:'/logo'},app_icon:false,app_icon_urls:{icon_192:null,icon_512:null}},asset:{content_base64:png.toString('base64')},http:png},
+ {id:'chat',selected:'a',excluded:'b',excludedTitle:'South',before:{conversation:{id:'chat'},draft:{session:{intake_item_ids:['a'],intake_review_locked:true}}},after:{conversation:{id:'chat'},draft:{session:{intake_item_ids:['a'],intake_review_locked:true}},messages:[{role:'user',parts:[{type:'text',text:'followup'}]}]},message:'followup',other:{id:'b',title:'South'}},
+ {fixtureIds:{north:['a','b'],south:['c']},page:{items:[{id:'a'}],categories:[{category:'north',count:2},{category:'south',count:1}]},north:[{id:'a'},{id:'b'}],south:[{id:'c'}]},
  {target:'a',description:'Synthetic Zephyr ledger',page:{items:[{id:'a'}],total:1},detail:{id:'a',description:'Synthetic Zephyr ledger'}}
 ];
 const bad = [
- [{meta:{revision:2,logos:{light:false}}},{http:Buffer.from('different')},{meta:{revision:2,logos:{light:true},content_base64:png.toString('base64')}}],
- [{other:{id:'a'}},{after:{...good[1].after,messages:[]}},{after:{...good[1].after,draft:{session:{intake_item_ids:['a','b'],intake_review_locked:true}}}},{before:{draft:{session:{intake_item_ids:['a'],intake_review_locked:false}}}}],
+ [{meta:{...good[0].meta,logos:{light:false,dark:false}}},{http:Buffer.from('different')},{meta:{...good[0].meta,content_base64:png.toString('base64')}}],
+ [{other:{id:'a'}},{after:{...good[1].after,messages:[]}},{after:{...good[1].after,draft:{session:{intake_item_ids:['a','b'],intake_review_locked:true}}}},{before:{...good[1].before,draft:{session:{intake_item_ids:['a'],intake_review_locked:false}}}}],
  [{page:{items:[{}],categories:[{category:'north',count:1},{category:'south',count:1}]}},{north:[{id:'a'}]},{page:{items:[],categories:good[2].page.categories}}],
  [{page:{items:[{id:'a'},{id:'b'}],total:2}},{detail:{id:'a',description:'truncated'}},{detail:{id:'b',description:good[3].description}}]
 ];
@@ -23,12 +23,48 @@ for(let i=0;i<4;i++) {
  });
 }
 for (const count of [2,1]) test(`AC-3: exercise reads independent category counts ${count}`,async()=>{
- const {exercise}=await import(moduleUrl.href); const calls=[];
+ const {exercise}=await import(moduleUrl.href); const calls=[]; let seeded=0;
  const result=await exercise(2,{
-  request:async(path,options)=>{calls.push(path);return options?.method==='POST'?{id:'seed'}:{items:[{id:'seed'}],categories:[{category:'north',count},{category:'south',count:1}]};},
-  mcp:async(name,args)=>{calls.push(name+':'+args.category);return {items:args.category==='north'?[{},{}]:[{}]};}
+  request:async(path,options)=>{calls.push(path);return options?.method==='POST'?{id:['a','b','c'][seeded++]}:{items:[{id:'a'}],categories:[{category:'north',count},{category:'south',count:1}]};},
+  mcp:async(name,args)=>{calls.push(name+':'+args.category);return {items:args.category==='north'?[{id:'a'},{id:'b'}]:[{id:'c'}]};}
  });
  expect(result.status).toBe(count===2?'passed':'failed');
  expect(calls).toContain('/v1/connectors?limit=1');
  expect(calls).toContain('list_connectors:north');expect(calls).toContain('list_connectors:south');
+});
+
+for(const meta of [
+ {...good[0].meta,logoBytes:[...png]},
+ {...good[0].meta,logos:{light:true,dark:{bytes:[...png]}}},
+ {...good[0].meta,extra:{type:'Buffer',data:[...png]}},
+]) test('AC-1: rejects inline byte arrays anywhere in metadata',async()=>{
+ const {judge}=await import(moduleUrl.href);
+ expect(judge(0,{...good[0],meta}).status).toBe('failed');
+});
+for(const change of [
+ {before:{...good[1].before,conversation:{id:'wrong'}}},
+ {other:{id:'b',title:'Wrong title'}},
+]) test('AC-2: rejects wrong initial conversation or excluded title',async()=>{
+ const {judge}=await import(moduleUrl.href);
+ expect(judge(1,{...good[1],...change}).status).toBe('failed');
+});
+for(const north of [[{id:'x'},{id:'y'}],[{id:'a'},{id:'a'}]]) test('AC-3: rejects unrelated or duplicate category IDs',async()=>{
+ const {judge}=await import(moduleUrl.href);
+ expect(judge(2,{...good[2],north}).status).toBe('failed');
+});
+test('AC-3: rejects unrelated IDs through the full exercise',async()=>{
+ const {exercise}=await import(moduleUrl.href);let seeded=0;
+ const result=await exercise(2,{
+ request:async(path,options)=>options?.method==='POST'?{id:['a','b','c'][seeded++]}:good[2].page,
+ mcp:async(name,args)=>({items:args.category==='north'?[{id:'x'},{id:'y'}]:[{id:'z'}]})
+ });
+ expect(result.status).toBe('failed');
+});
+for(const items of [[{id:'comparison'}],[],[{id:'a'},{id:'b'}]]) test('AC-4: invalid search never reads fixture detail',async()=>{
+ const {exercise}=await import(moduleUrl.href);const reads=[];
+ const result=await exercise(3,{
+ request:async(path,options)=>options?.method==='POST'?{id:'a'}:{items,total:items.length},
+ mcp:async(name,args)=>{reads.push(args.id);return {connector:good[3].detail};}
+ });
+ expect(result.status).toBe('failed');expect(reads).toEqual([]);
 });

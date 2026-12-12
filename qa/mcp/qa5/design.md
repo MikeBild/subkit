@@ -24,3 +24,12 @@ each ID against main and use journeys.yml for Docker-backed CI evidence.
 Use a shared launcher instead of copying exploratory scripts that execute extra
 journeys. Keep this design under qa/ because the owner forbids other changes
 outside qa/ except the single allowlist deletion.
+
+Acceptance rework: validate the closed metadata shape (including nested fields),
+both HTTP conversation IDs and the saved excluded title, and exact seeded IDs in
+each category. Validate the HTTP search result before using its ID for MCP detail.
+Integration HTTP reads use a second synthetic member; MCP retains the first member.
+Record both principal IDs in evidence. Note-review credentials intentionally share
+one principal because conversations belong to that member. Regression probes cover
+inline byte arrays, wrong conversation/title, unrelated and duplicate connector IDs,
+and invalid search results. The launcher, selected-case and cleanup contracts stay.

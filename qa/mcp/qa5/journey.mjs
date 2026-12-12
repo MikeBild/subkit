@@ -28,6 +28,8 @@ try {
  const boot=await api('/v1/bootstrap/complete',{method:'POST',body:{token:env.QA_BOOTSTRAP_KEY,admin_email:'qa5-owner@example.test',tenant_name:'Synthetic QA5 workspace',llm_provider:'mock',llm_api_key:'mock'}});
  admin=boot.api_key;secrets.push(admin);
  const member=await identity('qa5-member');
+ const integrationReader=selected.some(id=>ids.slice(2).includes(id))?await identity('qa5-integration-reader'):member;
+ const integrationKey=await credential(integrationReader.id,'Integration HTTP reader');
  const adminWriter=await credential(boot.user_id,'Fixture administrator');
  const memberWriter=await credential(member.id,'Member writer');
  const reader=await credential(member.id,'Independent HTTP reader');
@@ -40,10 +42,11 @@ try {
    const client=new Client(env.QA_BASE,'QA5 MCP author',key,{push:entry=>http.push({method:'POST',path:'/mcp',status:entry.http})});
    await client.initialize();await client.refresh();
    row=await exercise(index,{
-    request:(path,options={})=>api(path,{...options,key:options.writer?writer:reader}),
+    request:(path,options={})=>api(path,{...options,key:options.writer?writer:index>=2?integrationKey:reader}),
     mcp:async(name,args)=>{const reply=await client.call(name,args,{includeProtocolStatus:true});assert.equal(reply.protocol_error,false,name+' protocol error');assert.notEqual(reply.ok,false,name+' failed');return reply.data??reply;},
    });
   } catch(error) {row={status:'failed',expected:expected[index],actual:error.message};}
+  row.principals={mcp:member.id,http:index>=2?integrationReader.id:member.id};
   attempts.push({id,...row,evidence:id+'.json'});save(id+'.json',row);
  }
 } catch(error) {
