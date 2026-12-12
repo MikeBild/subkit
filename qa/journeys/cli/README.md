@@ -1,13 +1,13 @@
 # CLI journeys
 
-189 journeys, 82 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 86 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
-| [auditor-exports-complete-ledger-beyond-list-ceiling](auditor-exports-complete-ledger-beyond-list-ceiling.md) | Vollständigen Audit-Export über der 500er-Listengrenze abrufen | spec only |
-| [catalog-category-clear-purpose-without-moving-members](catalog-category-clear-purpose-without-moving-members.md) | Clear a manually entered category purpose without moving its catalog members. | spec only |
-| [catalog-category-counts-reconcile-distinct-resource-kinds](catalog-category-counts-reconcile-distinct-resource-kinds.md) | Reconcile shared category inventory totals by resource kind across CLI and HTTP. | spec only |
-| [category-alias-accepts-eighty-unicode-characters](category-alias-accepts-eighty-unicode-characters.md) | Save an alias at the published character limit even when characters occupy two UTF-16 units. | spec only |
+| [auditor-exports-complete-ledger-beyond-list-ceiling](auditor-exports-complete-ledger-beyond-list-ceiling.md) | Export the complete audit ledger beyond the 500-event list ceiling | automated |
+| [catalog-category-clear-purpose-without-moving-members](catalog-category-clear-purpose-without-moving-members.md) | Clear a manually entered category purpose without moving its catalog members. | automated |
+| [catalog-category-counts-reconcile-distinct-resource-kinds](catalog-category-counts-reconcile-distinct-resource-kinds.md) | Reconcile shared category inventory totals by resource kind across CLI and HTTP. | automated |
+| [category-alias-accepts-eighty-unicode-characters](category-alias-accepts-eighty-unicode-characters.md) | Save an alias at the published character limit even when characters occupy two UTF-16 units. | automated |
 | [category-cli-default-identify-intake-content](category-cli-default-identify-intake-content.md) | Kategorieinhalt in der Standardansicht erkennen | automated |
 | [category-curator-merge-preserving-target](category-curator-merge-preserving-target.md) | Kategorien zusammenführen und Zielmetadaten bewahren | automated |
 | [category-curator-reject-invalid-or-stale-edit](category-curator-reject-invalid-or-stale-edit.md) | Katalog vor ungültigen oder veralteten Änderungen schützen | automated |

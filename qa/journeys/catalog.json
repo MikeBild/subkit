@@ -6061,6 +6061,70 @@
         "chat-cli-starts-review-of-selected-same-category-notes"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa3-1": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/catalog-audit/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "auditor-exports-complete-ledger-beyond-list-ceiling"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa3-2": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/catalog-audit/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "catalog-category-clear-purpose-without-moving-members"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa3-3": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/catalog-audit/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "catalog-category-counts-reconcile-distinct-resource-kinds"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa3-4": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/catalog-audit/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "category-alias-accepts-eighty-unicode-characters"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -6068,77 +6132,81 @@
       "id": "auditor-exports-complete-ledger-beyond-list-ceiling",
       "surface": "cli",
       "persona": "Workspace auditor",
-      "goal": "Vollständigen Audit-Export über der 500er-Listengrenze abrufen",
-      "given": "Signed v12.1.6 Engine on Managed Cloud Linux, synthetic fixtures, independent readback, verified teardown.",
+      "goal": "Export the complete audit ledger beyond the 500-event list ceiling",
+      "given": "Signed runner-selected current-main Engine and CLI, isolated PostgreSQL and object storage, synthetic writer and separate reader.",
       "action": "Stream a filtered audit ledger with more than 500 persisted events to a CLI output file, then reconcile every ID and order against independently paginated HTTP reads.",
       "expected": "The filtered CLI NDJSON file contains every persisted update once and in the same order as independent page-by-page HTTP readback.",
-      "readback": "Die CLI-Datei enthielt 501 eindeutige IDs in genau der Reihenfolge der zwei HTTP-Seiten. Unicode blieb erhalten, der separat nachgewiesene Kontrollfall war ausgeschlossen.",
+      "readback": "Signed CLI NDJSON export compared with independently paginated HTTP audit reads",
       "channel": "Signed Linux CLI export and independently paged HTTP audit list",
       "source": {
-        "path": "qa/exploratory/audit-export-and-outcomes/journey.mjs",
-        "line": 75
+        "path": "qa/cli/catalog-audit/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The filtered CLI NDJSON file contains every persisted update once and in the same order as independent page-by-page HTTP readback."
-      ]
+      ],
+      "suite": "launcher-qa3-1"
     },
     {
       "id": "catalog-category-clear-purpose-without-moving-members",
       "surface": "cli",
       "persona": "Catalog curator",
       "goal": "Clear a manually entered category purpose without moving its catalog members.",
-      "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
+      "given": "Signed runner-selected current-main Engine and CLI, isolated PostgreSQL and object storage, synthetic writer and separate reader.",
       "action": "Save a manual Unicode purpose and an alias, clear the purpose and read the category and item from a separate account.",
       "expected": "Saving a null purpose without preserving the old one clears the manual purpose but keeps aliases and category members.",
       "readback": "HTTP confirmed the purpose and its ownership cleared without changing the alias or item membership. The signed CLI still counted one inbox item.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/category-metadata-boundaries/journey.mjs",
-        "line": 140
+        "path": "qa/cli/catalog-audit/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Saving a null purpose without preserving the old one clears the manual purpose but keeps aliases and category members."
-      ]
+      ],
+      "suite": "launcher-qa3-2"
     },
     {
       "id": "catalog-category-counts-reconcile-distinct-resource-kinds",
       "surface": "cli",
       "persona": "Catalog curator",
       "goal": "Reconcile shared category inventory totals by resource kind across CLI and HTTP.",
-      "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
+      "given": "Signed runner-selected current-main Engine and CLI, isolated PostgreSQL and object storage, synthetic writer and separate reader.",
       "action": "Classify one item of each of three kinds, confirm each object with a separate HTTP reader and compare the signed CLI categories list.",
       "expected": "One workflow, one file and one inbox item in the same category contribute one to each kind and three in total in both HTTP and CLI.",
       "readback": "HTTP and CLI counted exactly one workflow, file and inbox item; the total was three and the sibling category was excluded.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/category-counters/journey.mjs",
-        "line": 99
+        "path": "qa/cli/catalog-audit/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "One workflow, one file and one inbox item in the same category contribute one to each kind and three in total in both HTTP and CLI."
-      ]
+      ],
+      "suite": "launcher-qa3-3"
     },
     {
       "id": "category-alias-accepts-eighty-unicode-characters",
       "surface": "cli",
       "persona": "Catalog curator",
       "goal": "Save an alias at the published character limit even when characters occupy two UTF-16 units.",
-      "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
+      "given": "Signed runner-selected current-main Engine and CLI, isolated PostgreSQL and object storage, synthetic writer and separate reader.",
       "action": "Save an 80-character supplementary-plane alias after an ASCII control.",
       "expected": "An alias of 80 Unicode characters fits the OpenAPI maxLength, independently of its UTF-16 width.",
       "readback": "The independent reader recovered the exact alias of 80 code points and the CLI found the same category membership.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/category-edit-recovery/journey.mjs",
-        "line": 115
+        "path": "qa/cli/catalog-audit/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An alias of 80 Unicode characters fits the OpenAPI maxLength, independently of its UTF-16 width."
-      ]
+      ],
+      "suite": "launcher-qa3-4"
     },
     {
       "id": "category-cli-default-identify-intake-content",

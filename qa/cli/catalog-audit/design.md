@@ -1,0 +1,26 @@
+# QA-3 design
+
+Scope: only qa/ and the approved audit translation budget. This design lives here
+instead of beside the spec because the owner's explicit scope wins.
+
+Reuse qa/lib/launcher.sh for signed Engine/CLI, isolated database and server object
+storage, cleanup and subject validation. Add four individually selectable launcher
+suites sharing local.sh and journey.mjs. The catalog is the nightly producer;
+qa/runner/core/plan.ts selects its cases for both nightly and --only runs.
+The launcher reservation identifies the selected case; QA_ONLY narrows execution.
+
+exercise(id, ports) performs HTTP fixture writes, separate-account readbacks and
+signed CLI commands. Pure verdict functions compare ordered audit IDs, purpose and
+membership, resource counts, and Unicode boundary responses. Tests inject HTTP/CLI
+ports and mutate observations. Network/timeouts are blocked; observed contract
+violations are failed with expected and actual data. No product fixes.
+
+AC-1: exactly 501 updates plus excluded control; paginated independent HTTP IDs
+must equal CLI NDJSON IDs, reporting the first divergent position.
+AC-2: Unicode purpose clears, aliases and the original member remain.
+AC-3: one workflow/file/intake item independently reopened; HTTP and CLI counts
+both equal one per kind and three total, with an excluded sibling category.
+AC-4: ASCII 80 control, supplementary-plane 80 accepted and 81 refused; independent
+readback after rejection must retain the accepted alias.
+AC-5: catalog selection tests and four targeted current-main runs; missing runtime
+prerequisites produce blocked receipts. Run all factory checks on the final commit.
