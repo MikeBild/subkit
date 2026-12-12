@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 export const ids = ['branding-member-fetches-mcp-logo-without-inline-metadata-bytes','chat-mcp-review-keeps-selection-after-http-followup','integration-catalog-category-counts-cover-full-inventory','integration-connector-description-search-reconciles-mcp-detail'];
 export const expected = [
  'MCP metadata identifies the saved logo without inline bytes; explicit MCP PNG equals independent HTTP bytes.',
@@ -6,7 +7,7 @@ export const expected = [
  'One HTTP row retains north=2 and south=1 category counts, matching independent MCP lists.',
  'Description-only HTTP search returns exactly the target; MCP detail has its ID and full saved description.',
 ];
-export function judge(index, actual) {
+export async function judge(index, actual) {
  try {
   const a=actual;
   if(index===0) {
@@ -14,6 +15,9 @@ export function judge(index, actual) {
    assertMetadata(a.meta);
    assert.equal(a.meta.revision,a.revision); assert.equal(a.meta.logos.light,true);
    assert.ok(bytes.length>8);assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+   // Decode pixel data, not just the header: truncated IDAT must fail too.
+   const decoded=await sharp(bytes,{failOn:'warning',limitInputPixels:4096*4096}).raw().toBuffer({resolveWithObject:true});
+   assert.ok(decoded.info.width>0 && decoded.info.height>0 && decoded.data.length>0);
    assert.deepEqual(bytes,a.http);
    assert.ok(!JSON.stringify(a.meta).includes(a.asset.content_base64));
    assert.ok(!/content_base64|data:image\//.test(JSON.stringify(a.meta)));
@@ -105,4 +109,21 @@ function assertMetadata(meta) {
  // The shared Client adds this transport status to unwrapped MCP replies.
  if(Object.hasOwn(meta,'protocol_error')) {assert.equal(meta.protocol_error,false);shape.protocol_error='boolean';}
  check(meta,shape);
+ for(const theme of ['light','dark']) endpoint(meta.logo_urls[theme],'logo','theme',theme);
+ for(const size of ['192','512']) endpoint(meta.app_icon_urls['icon_'+size],'icon','size',size);
+ function endpoint(value,kind,key,selection) {
+  if(value===null) return;
+  assert.ok(value.startsWith('/v1/tenant/branding/'+kind+'?'),'Branding URL must reference its HTTP endpoint');
+  const url=new URL(value,'https://qa.example.test');
+  assert.equal(url.pathname,'/v1/tenant/branding/'+kind);
+  assert.equal(url.hash,'');
+  assert.equal(url.searchParams.get(key),selection);
+  assert.equal(url.searchParams.get('revision'),String(meta.revision));
+  const allowed=[key,'revision','tenant_context'];
+  for(const name of url.searchParams.keys()) {
+   assert.ok(allowed.includes(name),'Unexpected branding URL parameter');
+   assert.equal(url.searchParams.getAll(name).length,1);
+  }
+  if(url.searchParams.has('tenant_context')) assert.match(url.searchParams.get('tenant_context'),/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+ }
 }

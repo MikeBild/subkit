@@ -33,3 +33,10 @@ Record both principal IDs in evidence. Note-review credentials intentionally sha
 one principal because conversations belong to that member. Regression probes cover
 inline byte arrays, wrong conversation/title, unrelated and duplicate connector IDs,
 and invalid search results. The launcher, selected-case and cleanup contracts stay.
+
+Round 2: reuse the existing sharp dependency to fully decode PNG pixels before
+comparing channel bytes. judge is asynchronous and all callers await its verdict.
+Validate both logo and icon URL fields as relative branding endpoint references
+with theme/size, revision and optional tenant UUID; arbitrary schemes, paths and
+payload query parameters fail. Regression fixtures now use a complete valid PNG,
+with truncated/corrupt PNG and encoded inline-URL counterexamples.

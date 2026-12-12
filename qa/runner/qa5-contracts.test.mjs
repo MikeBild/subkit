@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 const moduleUrl = new URL('../mcp/qa5/cases.mjs', import.meta.url);
-const png = Buffer.from('89504e470d0a1a0a00000000', 'hex');
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQ80sGAAFFAMiXBDxvAAAAAElFTkSuQmCC', 'base64');
 const good = [
- {revision:2,meta:{configured:true,revision:2,display_name:null,subtitle:'QA MCP logo',palette:'teal',logos:{light:true,dark:false},logo_urls:{light:'/logo',dark:'/logo'},app_icon:false,app_icon_urls:{icon_192:null,icon_512:null}},asset:{content_base64:png.toString('base64')},http:png},
+ {revision:2,meta:{configured:true,revision:2,display_name:null,subtitle:'QA MCP logo',palette:'teal',logos:{light:true,dark:false},logo_urls:{light:'/v1/tenant/branding/logo?theme=light&revision=2',dark:null},app_icon:false,app_icon_urls:{icon_192:null,icon_512:null}},asset:{content_base64:png.toString('base64')},http:png},
  {id:'chat',selected:'a',excluded:'b',excludedTitle:'South',before:{conversation:{id:'chat'},draft:{session:{intake_item_ids:['a'],intake_review_locked:true}}},after:{conversation:{id:'chat'},draft:{session:{intake_item_ids:['a'],intake_review_locked:true}},messages:[{role:'user',parts:[{type:'text',text:'followup'}]}]},message:'followup',other:{id:'b',title:'South'}},
  {fixtureIds:{north:['a','b'],south:['c']},page:{items:[{id:'a'}],categories:[{category:'north',count:2},{category:'south',count:1}]},north:[{id:'a'},{id:'b'}],south:[{id:'c'}]},
  {target:'a',description:'Synthetic Zephyr ledger',page:{items:[{id:'a'}],total:1},detail:{id:'a',description:'Synthetic Zephyr ledger'}}
@@ -15,10 +15,10 @@ const bad = [
 ];
 for(let i=0;i<4;i++) {
  test(`AC-${i+1}: accepts complete independent observations`,async()=>{
-  const {judge}=await import(moduleUrl.href); expect(judge(i,good[i]).status).toBe('passed');
+  const {judge}=await import(moduleUrl.href); expect((await judge(i,good[i])).status).toBe('passed');
  });
  for(const [j,change] of bad[i].entries()) test(`AC-${i+1}: rejects contract violation ${j}`,async()=>{
-  const {judge}=await import(moduleUrl.href);const result=judge(i,{...good[i],...change});
+  const {judge}=await import(moduleUrl.href);const result=await judge(i,{...good[i],...change});
   expect(result.status).toBe('failed');expect(result.expected).toBeTruthy();expect(result.actual).toBeTruthy();
  });
 }
@@ -39,18 +39,18 @@ for(const meta of [
  {...good[0].meta,extra:{type:'Buffer',data:[...png]}},
 ]) test('AC-1: rejects inline byte arrays anywhere in metadata',async()=>{
  const {judge}=await import(moduleUrl.href);
- expect(judge(0,{...good[0],meta}).status).toBe('failed');
+ expect((await judge(0,{...good[0],meta})).status).toBe('failed');
 });
 for(const change of [
  {before:{...good[1].before,conversation:{id:'wrong'}}},
  {other:{id:'b',title:'Wrong title'}},
 ]) test('AC-2: rejects wrong initial conversation or excluded title',async()=>{
  const {judge}=await import(moduleUrl.href);
- expect(judge(1,{...good[1],...change}).status).toBe('failed');
+ expect((await judge(1,{...good[1],...change})).status).toBe('failed');
 });
 for(const north of [[{id:'x'},{id:'y'}],[{id:'a'},{id:'a'}]]) test('AC-3: rejects unrelated or duplicate category IDs',async()=>{
  const {judge}=await import(moduleUrl.href);
- expect(judge(2,{...good[2],north}).status).toBe('failed');
+ expect((await judge(2,{...good[2],north})).status).toBe('failed');
 });
 test('AC-3: rejects unrelated IDs through the full exercise',async()=>{
  const {exercise}=await import(moduleUrl.href);let seeded=0;
@@ -70,6 +70,34 @@ for(const items of [[{id:'comparison'}],[],[{id:'a'},{id:'b'}]]) test('AC-4: inv
 });
 test('AC-1: accepts the MCP client protocol status alongside byte-free metadata',async()=>{
  const {judge}=await import(moduleUrl.href);
- expect(judge(0,{...good[0],meta:{...good[0].meta,protocol_error:false}}).status).toBe('passed');
- expect(judge(0,{...good[0],meta:{...good[0].meta,protocol_error:[...png]}}).status).toBe('failed');
+ expect((await judge(0,{...good[0],meta:{...good[0].meta,protocol_error:false}})).status).toBe('passed');
+ expect((await judge(0,{...good[0],meta:{...good[0].meta,protocol_error:[...png]}})).status).toBe('failed');
+});
+
+for(const bytes of [
+ Buffer.from('89504e470d0a1a0a0000000d','hex'),
+ png.subarray(0,40),
+ Buffer.from(png.map((byte,index)=>index===45?byte^255:byte)),
+]) test('AC-1: matching but undecodable PNG bytes fail',async()=>{
+ const {judge}=await import(moduleUrl.href);
+ expect((await judge(0,{...good[0],asset:{content_base64:bytes.toString('base64')},http:bytes})).status).toBe('failed');
+});
+for(const field of ['logo_urls','app_icon_urls']) for(const url of [
+ 'DATA:IMAGE/PNG;BASE64,%69'+png.toString('base64').slice(1),
+ 'data:image/png;base64,'+png.toString('base64'),
+ '/unrelated',
+ '/v1/tenant/branding/logo?theme=light&revision=2&bytes='+encodeURIComponent(png.toString('base64')),
+]) test(`AC-1: rejects non-endpoint or inline ${field} references`,async()=>{
+ const {judge}=await import(moduleUrl.href);
+ const key=field==='logo_urls'?'light':'icon_192';
+ const meta={...good[0].meta,[field]:{...good[0].meta[field],[key]:url}};
+ expect((await judge(0,{...good[0],meta})).status).toBe('failed');
+});
+test('AC-1: accepts logo and icon endpoint references with encoded query values',async()=>{
+ const {judge}=await import(moduleUrl.href);
+ const query='revision=%32&tenant_context=12345678-1234-1234-1234-123456789abc';
+ const meta={...good[0].meta,logos:{light:true,dark:true},app_icon:true,
+ logo_urls:{light:'/v1/tenant/branding/logo?theme=light&'+query,dark:'/v1/tenant/branding/logo?theme=dark&'+query},
+ app_icon_urls:{icon_192:'/v1/tenant/branding/icon?size=192&'+query,icon_512:'/v1/tenant/branding/icon?size=512&'+query}};
+ expect((await judge(0,{...good[0],meta})).status).toBe('passed');
 });
