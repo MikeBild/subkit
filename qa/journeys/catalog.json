@@ -6077,6 +6077,29 @@
         "chat-cli-starts-review-of-selected-same-category-notes"
       ],
       "cleanupReceipt": true
+    },
+    "cli-workflow-abort": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/workflow-operations/abort.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "result.json",
+        "release.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cli-abort-running-workflow-retains-completed-checkpoint",
+        "cli-abort-terminal-run-preserves-final-output"
+      ]
     }
   },
   "journeys": [
@@ -6260,25 +6283,31 @@
       "readback": "The execution changed from running to aborted. Independent steps showed the first checkpoint succeeded and the held request aborted. The loopback receiver saw the held request once and never saw the following checkpoint.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/journey.mjs",
+        "path": "qa/cli/workflow-operations/abort.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Abort during an in-flight connector call preserves a completed step and prevents the next receiver checkpoint."
-      ]
+      ],
+      "suite": "cli-workflow-abort"
     },
     {
       "id": "cli-abort-terminal-run-preserves-final-output",
       "surface": "cli",
       "persona": "Workflow operator",
       "goal": "Avoid a false abort confirmation for an already completed execution",
-      "channel": "CLI",
-      "status": "spec-only",
+      "channel": "Signed Linux CLI and independent HTTP",
+      "status": "automated",
       "criteria": [
         "Avoid a false abort confirmation for an already completed execution"
       ],
-      "issue": 601
+      "issue": 601,
+      "suite": "cli-workflow-abort",
+      "source": {
+        "path": "qa/cli/workflow-operations/abort.mjs",
+        "line": null
+      }
     },
     {
       "id": "cli-add-profile-preserves-active-selection-until-use",

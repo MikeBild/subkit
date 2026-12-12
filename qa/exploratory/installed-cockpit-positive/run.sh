@@ -14,7 +14,7 @@ test -z "$(ls -A "$output")"
 test "$(uname -s)" = Linux
 test "${GITHUB_ACTIONS:-}" != true
 runtime=$(mktemp -d)
-project="subkit-signed-cockpit-${runtime##*.}"
+project="${QA_PROJECT:-subkit-signed-cockpit-${runtime##*.}}"
 project=${project,,}
 mkdir -p "$runtime"/{home,config,state,docker}
 if [[ -n "${QA_FIRST_ENGINE_CONFIG:-}" ]]; then
@@ -65,6 +65,7 @@ openssl pkeyutl -verify -pubin -inkey "${QA_RELEASE_PUBLIC_KEY:-$root/qa/release
 (cd "$assets" && grep -E '  (docker-compose.yml|engine_linux_x64)$' SHA256SUMS | sha256sum -c -)
 cp "$assets/SHA256SUMS" "$assets/SHA256SUMS.sig" "$assets/release.json" "$output/"
 install -m 700 "$assets/engine_linux_x64" "$runtime/engine"
+requested_db_port=${SUBKIT_DB_PORT:-}
 read -r port SUBKIT_DB_PORT s3_port < <(python3 - <<'PY'
 import socket
 with socket.socket() as a, socket.socket() as b, socket.socket() as c:
@@ -73,6 +74,9 @@ with socket.socket() as a, socket.socket() as b, socket.socket() as c:
     print(*(item.getsockname()[1] for item in (a, b, c)))
 PY
 )
+port=${SUBKIT_HOST_PORT:-$port}
+SUBKIT_DB_PORT=${requested_db_port:-$SUBKIT_DB_PORT}
+s3_port=${QA_FIXTURE_PORT:-$s3_port}
 export SUBKIT_DB_PORT SUBKIT_DB_PASSWORD="$(openssl rand -hex 20)"
 export QA_BASE="http://127.0.0.1:$port" QA_FIRST_OUTPUT="$output"
 export QA_FIRST_ENGINE_SHA="$(sha256sum "$runtime/engine" | cut -d' ' -f1)"
