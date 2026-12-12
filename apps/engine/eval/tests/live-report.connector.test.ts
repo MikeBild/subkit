@@ -168,6 +168,49 @@ describe("live scenario · connect an OAuth MCP server in one go", () => {
     expect(scenarioPassed(scoreScenario(SPEC, observation(SPEC, [observed])))).toBe(true);
   });
 
+  test.each([
+    ["invented grant", AUTH_URL.replace("grant=x", "grant=unissued")],
+    ["unrelated origin", AUTH_URL.replace("engine.test", "unrelated.test")],
+  ])("bug #1060: rejects elicitation with %s", (_name, authorization_url) => {
+    const observed = turn(
+      [call("save_connector_draft", {}, SAVED_NEEDS_SIGN_IN)],
+      "awaiting_input",
+    );
+    observed.delivered_ask = {
+      tool_name: "ask_user_confirm",
+      input: { connector_id: "c_1", authorization_url },
+    };
+    const score = scoreScenario(SPEC, observation(SPEC, [observed]));
+    expect(targets(score).sign_in_link_within_2_turns).toBe("FAIL");
+    expect(scenarioPassed(score)).toBe(false);
+  });
+
+  test.each([
+    ["issued reauth pause", true, "request_connector_reauth", "c_1", true],
+    ["failed reauth pause", false, "request_connector_reauth", "c_1", false],
+    ["model-authored ask", true, "ask_user_confirm", "c_1", false],
+    ["different connector pause", true, "request_connector_reauth", "c_2", false],
+  ] as const)("checks issuance for %s", (_name, ok, tool, connector_id, expected) => {
+    const fresh = AUTH_URL.replace("grant=x", "grant=fresh");
+    const observed = turn([
+      call("save_connector_draft", {}, SAVED_NEEDS_SIGN_IN),
+      call(tool, { connector_id }, {
+        ok,
+        data: { status: "awaiting_input", elicitation_id: "elic_1" },
+        pause: {
+          tool_name: "ask_user_confirm",
+          elicitation_id: "elic_1",
+          input: { connector_id, authorization_url: fresh },
+        },
+      }),
+    ], "awaiting_input");
+    observed.delivered_ask = {
+      tool_name: "ask_user_confirm",
+      input: { connector_id: "c_1", authorization_url: fresh },
+    };
+    expect(scenarioPassed(scoreScenario(SPEC, observation(SPEC, [observed])))).toBe(expected);
+  });
+
   test("rejects a delivered OAuth elicitation for a different connector", () => {
     const observed = turn(
       [call("save_connector_draft", {}, SAVED_NEEDS_SIGN_IN)],
