@@ -607,7 +607,6 @@ qa/journeys/cli/auditor-exports-complete-ledger-beyond-list-ceiling.md          
 qa/journeys/cli/category-curator-merge-preserving-target.md                                                            5
 qa/journeys/cli/category-curator-reject-invalid-or-stale-edit.md                                                       5
 qa/journeys/cli/category-curator-rename-preserving-objects.md                                                          5
-qa/journeys/cli/chat-cli-starts-review-of-selected-same-category-notes.md                                              2
 qa/journeys/cli/cli-add-profile-preserves-active-selection-until-use.md                                                2
 qa/journeys/cli/cli-knowledge-restore-bundle.md                                                                        1
 qa/journeys/cli/cli-knowledge-source-lifecycle.md                                                                      1

@@ -65,8 +65,24 @@ describe("call_connector read classification in a task run", () => {
     expect(taskRunMode("call_connector", input).mode).toBe("no_confirm");
   });
 
-  test("a full response still asks for a GET", () => {
+  test("bug #1366: a full GET response inside a task follows the read policy", () => {
     const input = { method: "GET", path: "/search/issues", response_mode: "full" };
-    expect(taskRunMode("call_connector", input).mode).toBe("confirm_before_execution");
+    expect(taskRunMode("call_connector", input).mode).toBe("no_confirm");
   });
+});
+
+test("bug #1366: external full reads and task data transfers still ask", () => {
+  const call = {
+    tool: "call_connector",
+    category: "tenant_read" as const,
+    input: { connector_id: CONNECTOR_ID, method: "GET", response_mode: "full" },
+    overrides: {},
+  };
+  expect(decideToolMode(call).mode).toBe("confirm_before_execution");
+  expect(decideToolMode({ ...call, task_run: true, execution_data_transfer: true }).mode).toBe(
+    "confirm_before_execution",
+  );
+  expect(
+    decideToolMode({ ...call, task_run: true, input: { ...call.input, method: "POST" } }).mode,
+  ).toBe("confirm_before_execution");
 });

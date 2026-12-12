@@ -39,16 +39,17 @@ describe("connectors over the wire", () => {
     expect(probe.status).toBe(200);
     expect(typeof probe.body.ok).toBe("boolean");
 
-    const call = await dockerApi<{ status?: number }>(
-      env,
-      "POST",
-      `/v1/connectors/${created.body.id}/call`,
-      {
-        method: "GET",
-        path: "/health",
-      },
-    );
-    expect([200, 422]).toContain(call.status);
+    const call = await dockerApi<{
+      code?: string;
+      details?: { needs_confirm?: boolean; reason?: { class?: string } };
+    }>(env, "POST", `/v1/connectors/${created.body.id}/call`, {
+      method: "GET",
+      path: "/health",
+    });
+    expect(call.status).toBe(409);
+    expect(call.body.code).toBe("approval_required");
+    expect(call.body.details?.needs_confirm).toBe(true);
+    expect(call.body.details?.reason?.class).toBe("egress");
   }, 60_000);
 });
 

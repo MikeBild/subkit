@@ -30017,6 +30017,8 @@ export interface paths {
                         revision: number;
                         rules: {
                             /** @enum {string} */
+                            class?: "egress";
+                            /** @enum {string} */
                             area: "workspace" | "http" | "postgres" | "s3" | "sftp" | "graphql" | "mcp" | "local_files" | "local_browser" | "local_computer";
                             /** Format: uuid */
                             connector_id: string | null;
@@ -46263,6 +46265,8 @@ export interface components {
             tenant_id: string;
             revision: number;
             rules: {
+                /** @enum {string} */
+                class?: "egress";
                 /** @enum {string} */
                 area: "workspace" | "http" | "postgres" | "s3" | "sftp" | "graphql" | "mcp" | "local_files" | "local_browser" | "local_computer";
                 /** Format: uuid */

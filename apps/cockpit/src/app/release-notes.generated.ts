@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "f0567462980d74f814cad79f73dc76364d4cc144",
+  "source": "efcc6b7a132b82c8aaa8da080851799f76b3d010",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2767,6 +2767,15 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "When the Cockpit can’t start because of too many requests, it shows a retry button instead of a blank page. Review reasons in the Inbox stay readable on a phone.",
         "Connector discovery from a local OpenAPI file stays within the address you saved for the connector."
       ]
+    },
+    {
+      "version": "v14.11.3",
+      "notes": [],
+      "highlights": [
+        "If you ask the chat to set up a connector and “do everything now”, it prepares, checks and saves the connector and gives you the sign-in link in one go. Turning it on still asks for your approval.",
+        "Quick notes from SubKit Desktop stay separate notes. Two people can edit two different notes at the same time without a conflict.",
+        "The Cockpit opens faster: it makes fewer requests the first time you open a page."
+      ]
     }
   ],
   "unpublished": {
@@ -3103,6 +3112,13 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "If you ask the chat to set up a connector and “do everything now”, it prepares, checks and saves the connector and gives you the sign-in link in one go. Turning it on still asks for your approval.",
       "Quick notes from SubKit Desktop stay separate notes. Two people can edit two different notes at the same time without a conflict.",
       "The Cockpit opens faster: it makes fewer requests the first time you open a page."
+    ],
+    "14.11.4": [
+      "Full connector responses that leave SubKit for an AI client or API key now follow their own Egress rule, separate from read and write rules. It asks by default, and an administrator can allow it for the workspace, a driver, a connector or a single action.",
+      "An administrator can choose “Always allow this connector and action” on an Egress approval card. That saves a lasting rule and runs the pending call.",
+      "A full read in a Cockpit conversation or a task run follows your read rules, so scheduled tasks no longer stop for it.",
+      "When SubKit asks, the reason now names the rule class and links to the exact rule that decided.",
+      "The audit trail records which rule skipped a question and who acted, also for connector trust and standing rules."
     ]
   }
 };
