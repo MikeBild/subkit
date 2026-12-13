@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "efcc6b7a132b82c8aaa8da080851799f76b3d010",
+  "source": "8542adb764e10f2c7501f0e041e5b43a33407629",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2776,6 +2776,17 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Quick notes from SubKit Desktop stay separate notes. Two people can edit two different notes at the same time without a conflict.",
         "The Cockpit opens faster: it makes fewer requests the first time you open a page."
       ]
+    },
+    {
+      "version": "v14.11.4",
+      "notes": [],
+      "highlights": [
+        "Full connector responses that leave SubKit for an AI client or API key now follow their own Egress rule, separate from read and write rules. It asks by default, and an administrator can allow it for the workspace, a driver, a connector or a single action.",
+        "An administrator can choose “Always allow this connector and action” on an Egress approval card. That saves a lasting rule and runs the pending call.",
+        "A full read in a Cockpit conversation or a task run follows your read rules, so scheduled tasks no longer stop for it.",
+        "When SubKit asks, the reason now names the rule class and links to the exact rule that decided.",
+        "The audit trail records which rule skipped a question and who acted, also for connector trust and standing rules."
+      ]
     }
   ],
   "unpublished": {
@@ -3119,6 +3130,13 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "A full read in a Cockpit conversation or a task run follows your read rules, so scheduled tasks no longer stop for it.",
       "When SubKit asks, the reason now names the rule class and links to the exact rule that decided.",
       "The audit trail records which rule skipped a question and who acted, also for connector trust and standing rules."
+    ],
+    "14.11.5": [
+      "Large documents from connectors no longer hit a size wall. When a full connector response carries a file, such as a PDF attached to an email, SubKit stores it in Files and returns a short reference instead of the raw content.",
+      "The new `read_file` tool reads the text of stored PDF, Word, PowerPoint, Excel and text files in parts, page by page or from an offset, so AI clients can read long contracts and terms without workarounds.",
+      "Reading a stored file from an AI client or with an API key follows Egress. A file from a connector follows that connector’s Egress rule, and any other file follows the workspace rule.",
+      "While an answer is still being worked on, the chat now shows it clearly: the current step pulses and the elapsed time counts up.",
+      "Status, disclosures and wording in the Cockpit follow one calm, consistent pattern, with one indicator per state and plain terms instead of technical ones."
     ]
   }
 };
