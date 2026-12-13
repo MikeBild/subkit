@@ -191,7 +191,7 @@ When Egress asks, `needs_confirm` includes `reason` with `class: "egress"`, `rul
 
 A connector response can carry a file: a PDF download, or an attachment that a JSON API such as Gmail returns as a base64 string. With `response_mode: "full"`, SubKit stores each file once in Files and puts a handle in the response instead of the bytes. The handle names `$file`, `filename`, `content_type`, `size_bytes` and `sha256`; the result also lists the files under `files`. The size of the attachment does not matter for this; the response limit `connectors.http.max_response_bytes` (100 MB by default) still protects the engine's memory.
 
-Read the text with `read_file`. It extracts the text of PDF, Word, PowerPoint and Excel files and returns it in parts: pass `offset` (or a PDF `page`) and continue with `next_offset` until it is `null`. Text extraction reads files up to 32 MB; for larger files the error names the size and the download path `/v1/files/{id}/content`. `read_file` needs the `file:read` permission.
+Read the text with `read_file`. It extracts the text of PDF, Word, PowerPoint and Excel files and returns it in parts: pass `offset` (or a PDF `page`) and continue with `next_offset` until it is `null`. Text extraction reads files up to 32 MB; for larger files the error names the size and the download path `/v1/files/{id}/content`. `read_file` needs the `file:read` permission and follows Egress: a file from a connector response follows that connector’s Egress rule, any other file the workspace Egress rule.
 
 `shape` and `sample` store nothing. They describe a file under `binary_content` (type and size) and tell you to repeat the call with `response_mode: "full"`, so the Egress rule still decides whether the content may leave SubKit.
 

@@ -34,6 +34,8 @@ Egress steht in jedem Arbeitsbereich standardmäßig auf **Fragen**, auch in bes
 
 Ein vollständiger Lesezugriff in einer Cockpit-Unterhaltung oder einem Aufgabenlauf folgt Lesen, unabhängig von Egress. Der Schalter **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** gilt nicht für Connector-Lesezugriffe. Workflow-Versionsfreigaben und ihr Widerruf, **Vor dem Schreiben fragen**, Zugangsdaten in Eingaben und die Prüfung der Weitergabe von Ausführungsdaten bleiben unverändert.
 
+`read_file` folgt Egress für einen MCP-Client oder einen Aufrufer mit API-Key. Eine Datei aus einer Konnektor-Antwort folgt der Egress-Regel dieses Konnektors; jede andere Datei (Uploads, Workflow-Ausgaben) folgt der Egress-Regel des Arbeitsbereichs. Erlaube auf Ebene von Konnektor, Treiber oder Arbeitsbereich, um ohne Rückfrage zu lesen; eine Zeile für die Aktion des ursprünglichen Aufrufs deckt `read_file` nicht ab. In einer Cockpit-Unterhaltung und einem Aufgabenlauf braucht `read_file` nur `file:read`.
+
 Fragt Egress nach, enthält `needs_confirm` einen `reason` mit `class: "egress"`, `rule_id`, `scope` und `change_url`. Öffne `change_url`, um die entscheidende Zeile unter Regeln zu finden. Entfällt eine Rückfrage durch eine Regel, hält `tool_policy.confirmation_skipped` die Klasse, Regel-ID und handelnde Person fest. Um eine Egress-Erlaubnis zu widerrufen, ändere oder entferne ihre Zeile und prüfe die geerbte Einstellung; der nächste Aufruf folgt der daraus entstehenden Regel.
 
 ### Änderungen an SubKit über KI-Clients

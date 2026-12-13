@@ -34,6 +34,8 @@ Egress defaults to **Ask** in every workspace, including existing workspaces and
 
 A full read in a Cockpit conversation or a task run follows Read, independently of Egress. The **Allow changes to SubKit from AI clients without asking** switch does not cover connector reads. Workflow version confirmation and revocation, **Ask before writing**, inline credentials and the execution-data transfer guard keep their own checks.
 
+`read_file` follows Egress for an MCP client or an API-key caller. A file stored from a connector response follows that connector’s Egress rule; every other file (uploads, workflow outputs) follows the workspace Egress rule. Allow at connector, driver or workspace level to read without a question; an action-level row for the original call does not cover `read_file`. In a Cockpit conversation and a task run, `read_file` needs only `file:read`.
+
 When Egress asks, `needs_confirm` includes `reason` with `class: "egress"`, `rule_id`, `scope` and `change_url`. Open `change_url` to find the deciding row in Rules. A rule-based skip records `tool_policy.confirmation_skipped` with the class, rule ID and actor. To revoke an Egress Allow, change or remove its row and check the inherited state; the next call uses the resulting rule.
 
 ### Changes to SubKit from AI clients

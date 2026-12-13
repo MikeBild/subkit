@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../../auth/types.ts";
-import { auditLog, files } from "../../../db/schema/index.ts";
+import { auditLog, externalApprovalPolicies, files } from "../../../db/schema/index.ts";
 import { clearDocumentTextCache } from "../../../files/document-text.ts";
 import { persistInlineUpload } from "../../../files/persist-inline-upload.ts";
 import { buildMcpStubCtx } from "../../../mcp/adapter.ts";
@@ -87,6 +87,33 @@ async function readFile(deps: DispatchDeps, args: Record<string, unknown>) {
   return dispatchTool(deps, { surface: "mcp", name: "read_file", args });
 }
 
+type EgressRule = { connector_id: string | null; mode: "ask" | "allow" };
+
+async function setEgressRules(tenant_id: string, rules: EgressRule[]) {
+  await ctx.db
+    .delete(externalApprovalPolicies)
+    .where(eq(externalApprovalPolicies.tenant_id, tenant_id));
+  await ctx.db.insert(externalApprovalPolicies).values({
+    tenant_id,
+    revision: 1,
+    rules: rules.map((rule) => ({
+      class: "egress" as const,
+      area: rule.connector_id ? ("http" as const) : ("workspace" as const),
+      connector_id: rule.connector_id,
+      operation: null,
+      mode: rule.mode,
+    })),
+  });
+}
+
+function expectEgressAsk(envelope: ToolEnvelope): string {
+  expect(envelope.status).toBe("needs_confirm");
+  if (envelope.status !== "needs_confirm") throw new Error("read_file did not ask");
+  expect(JSON.stringify(envelope.confirm)).toContain("egress");
+  expect(JSON.stringify(envelope)).not.toContain("AGB-START");
+  return envelope.confirm.tool_call_id;
+}
+
 describe("large documents over MCP call_connector", () => {
   test("a Gmail attachment of more than 8 MB is stored as a file and its text is read in pages", async () => {
     clearDocumentTextCache();
@@ -139,9 +166,27 @@ describe("large documents over MCP call_connector", () => {
     expect((data.body as Record<string, unknown>).data).toMatchObject({ $file: stored?.$file });
     expect(data.next_best_actions).toContain("read_file");
 
-    const first = okData(await readFile(deps, { file: stored?.$file, limit: 500 }));
+    const askId = expectEgressAsk(await readFile(deps, { file: stored?.$file, limit: 500 }));
+    const granted = await grantApproval({
+      db: ctx.db,
+      tenant_id: env.tenant_id,
+      approval_id: askId,
+      granted_by_user_id: principal.id,
+      via: "portal",
+    });
+    expect(granted.ok).toBe(true);
+    const first = okData(
+      await dispatchTool(deps, {
+        surface: "mcp",
+        name: "read_file",
+        args: {},
+        meta: { sk_confirm: true, sk_confirm_id: askId },
+      }),
+    );
     expect(first).toMatchObject({ format: "pdf", page: 1, total_pages: 2, offset: 0 });
     expect(String(first.text)).toContain("AGB-START");
+    expectEgressAsk(await readFile(deps, { file: stored?.$file, page: 2 }));
+    await setEgressRules(env.tenant_id, [{ connector_id: env.connector_id, mode: "allow" }]);
     const second = okData(await readFile(deps, { file: stored?.$file, page: 2 }));
     expect(String(second.text)).toContain("WIDERRUF-END");
     expect(second.next_offset).toBeNull();
@@ -190,6 +235,8 @@ describe("large documents over MCP call_connector", () => {
 
     const other = await seedProbeConnector({ slug: "gmail_other_tenant" });
     const stranger = depsFor(principalFor(other.tenant_id, "31111111-1111-4111-8111-111111111111"));
+    expectEgressAsk(await readFile(stranger, { file: stored?.$file }));
+    await setEgressRules(other.tenant_id, [{ connector_id: null, mode: "allow" }]);
     const denied = await readFile(stranger, { file: stored?.$file });
     expect(denied.status).toBe("error");
     expect(JSON.stringify(denied)).toContain("file_not_found");
@@ -220,6 +267,7 @@ describe("large documents over MCP call_connector", () => {
       .from(files)
       .where(eq(files.id, String(stored?.$file).slice(4)));
     expect(row?.size).toBe(small.byteLength);
+    await setEgressRules(env.tenant_id, [{ connector_id: env.connector_id, mode: "allow" }]);
     const text = okData(await readFile(deps, { file: stored?.$file }));
     expect(String(text.text)).toContain("Rechnung");
   }, 60_000);
@@ -236,6 +284,8 @@ describe("large documents over MCP call_connector", () => {
       bytes: Buffer.from(text),
     });
     const file = `fid_${row.id}`;
+    expectEgressAsk(await readFile(deps, { file, limit: 12_000 }));
+    await setEgressRules(env.tenant_id, [{ connector_id: null, mode: "allow" }]);
     let offset: unknown = 0;
     let collected = "";
     let calls = 0;
@@ -252,4 +302,38 @@ describe("large documents over MCP call_connector", () => {
     const beyond = await readFile(deps, { file, offset: text.length + 1 });
     expect(JSON.stringify(beyond)).toContain("offset_out_of_range");
   });
+
+  test("a connector's Egress rule governs read_file on its stored output", async () => {
+    clearDocumentTextCache();
+    const env = await seedProbeConnector({ slug: "egress_scoped_read" });
+    const deps = depsFor(principalFor(env.tenant_id, "81111111-1111-4111-8111-111111111111"));
+    const pdf = buildPdfPagesFixture(["AGB-START Vertrag"], 1024);
+    setNextResponse({
+      status: 200,
+      headers: { "content-type": "application/pdf" },
+      body: pdf,
+    });
+    const data = okData(await approvedFullCall(deps, env.connector_id, "/terms.pdf"));
+    const [stored] = data.files as Array<Record<string, unknown>>;
+    const { row } = await persistInlineUpload(ctx.db, {
+      tenant_id: env.tenant_id,
+      actor_id: null,
+      filename: "notiz.txt",
+      content_type: "text/plain",
+      bytes: Buffer.from("Hochgeladene Notiz"),
+    });
+
+    await setEgressRules(env.tenant_id, [
+      { connector_id: null, mode: "allow" },
+      { connector_id: env.connector_id, mode: "ask" },
+    ]);
+    expectEgressAsk(await readFile(deps, { file: stored?.$file }));
+    const upload = okData(await readFile(deps, { file: `fid_${row.id}` }));
+    expect(String(upload.text)).toContain("Hochgeladene Notiz");
+
+    await setEgressRules(env.tenant_id, [{ connector_id: env.connector_id, mode: "allow" }]);
+    const allowed = okData(await readFile(deps, { file: stored?.$file }));
+    expect(String(allowed.text)).toContain("AGB-START");
+    expectEgressAsk(await readFile(deps, { file: `fid_${row.id}` }));
+  }, 60_000);
 });
