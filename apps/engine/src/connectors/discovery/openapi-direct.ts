@@ -3,7 +3,7 @@ import { log } from "../../logging/index.ts";
 import { walkZipEntries } from "../../utils/zip-walk.ts";
 import { getDriverFetch } from "../drivers/fetch-seam.ts";
 import { scrubUrl } from "../egress.ts";
-import { assertEgressAllowed } from "../egress-guard.ts";
+import { assertEgressAllowed, resolveTenantEgressContext } from "../egress-guard.ts";
 import {
   type DiscoveredAuthScheme,
   type DiscoveredEndpoint,
@@ -130,7 +130,7 @@ async function fetchSpec(
   opts: DiscoveryStrategyOptions,
 ): Promise<{ text: string; contentType: string | null; linkHeader: string | null }> {
   const effectiveUrl = normalizeKnownHosts(url);
-  assertEgressAllowed(effectiveUrl, {});
+  assertEgressAllowed(effectiveUrl, await resolveTenantEgressContext(opts));
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
   if (opts.signal) {
@@ -370,6 +370,12 @@ function paramTypeFromSchema(schema: unknown): string | null {
   return null;
 }
 
+function paramEnumFromSchema(schema: unknown): string[] | undefined {
+  if (!isObject(schema) || !Array.isArray(schema.enum)) return undefined;
+  const values = schema.enum.filter((value): value is string => typeof value === "string");
+  return values.length === schema.enum.length && values.length > 0 ? values : undefined;
+}
+
 function extractParams(operation: LooseObject, pathItem: LooseObject): DiscoveredEndpointParam[] {
   const out: DiscoveredEndpointParam[] = [];
   const seen = new Set<string>();
@@ -391,7 +397,8 @@ function extractParams(operation: LooseObject, pathItem: LooseObject): Discovere
     let type: string | null = null;
     if (isObject(raw.schema)) type = paramTypeFromSchema(raw.schema);
     if (!type && typeof raw.type === "string") type = raw.type;
-    out.push({ name, in: inLoc, required, type });
+    const values = paramEnumFromSchema(raw.schema) ?? paramEnumFromSchema(raw);
+    out.push({ name, in: inLoc, required, type, ...(values ? { enum: values } : {}) });
   }
   return out;
 }

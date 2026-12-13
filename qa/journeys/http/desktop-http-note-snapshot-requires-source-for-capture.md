@@ -7,7 +7,7 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Synthetic intake records and independent HTTP reader in an isolated signed Engine.  
 **When:** Submit a valid baseline and an invalid update, then independently read the saved intake record.  
 **Read back through:** HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-http-intake-validation`
 
 **Then (acceptance criteria):**
 

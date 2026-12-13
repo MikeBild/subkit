@@ -6548,6 +6548,40 @@
               "blocked"
             ],
             "description": "Present when a production workspace selects AI test mode. Enabled means model calls return test responses."
+          },
+          "chat_models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "description": "Model id, the value a conversation stores as its model"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Display name, for example GPT-6.2 Astra"
+                },
+                "provider": {
+                  "type": "string",
+                  "description": "Kind of the AI connection that serves the model"
+                },
+                "checked": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ],
+                  "description": "Last capability check for this model; null when it was never checked"
+                }
+              },
+              "required": [
+                "model",
+                "name",
+                "provider",
+                "checked"
+              ]
+            },
+            "description": "The chat route's models in order. A conversation can pick one of them; the others stay fallbacks."
           }
         },
         "required": [
@@ -9816,6 +9850,23 @@
             ],
             "description": "REPL + UI preferences resolved for this principal."
           },
+          "ai_access": {
+            "oneOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AiAccess"
+                  },
+                  {
+                    "description": "The workspace's chat access, including chat_models a conversation can choose; null without a workspace row."
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "server_time": {
             "type": "string",
             "description": "Server-side ISO timestamp; lets the CLI sync clocks."
@@ -9829,6 +9880,7 @@
           "recent_sessions",
           "flags",
           "prefs",
+          "ai_access",
           "server_time"
         ]
       },
@@ -35101,6 +35153,12 @@
               "string",
               "null"
             ]
+          },
+          "enum": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -53726,6 +53784,12 @@
             "items": {
               "type": "object",
               "properties": {
+                "class": {
+                  "type": "string",
+                  "enum": [
+                    "egress"
+                  ]
+                },
                 "area": {
                   "type": "string",
                   "enum": [
@@ -87935,6 +87999,16 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "conversation_model_not_configured — the model is not one of the workspace's chat models",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -88027,6 +88101,16 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "conversation_model_not_configured — the model is not one of the workspace's chat models",
             "content": {
               "application/json": {
                 "schema": {
@@ -88650,6 +88734,51 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}/setup-sample/final-run": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Save a setup sample and open its final-run card",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Saved draft with final-run card",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "elicitation_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "elicitation_id"
+                  ]
                 }
               }
             }
@@ -94567,6 +94696,12 @@
                     "items": {
                       "type": "object",
                       "properties": {
+                        "class": {
+                          "type": "string",
+                          "enum": [
+                            "egress"
+                          ]
+                        },
                         "area": {
                           "type": "string",
                           "enum": [

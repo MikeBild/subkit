@@ -226,6 +226,8 @@ export const ERROR_CODE_ALTERNATIVES: Readonly<Record<string, string>> = {
     "the preview ran but left blocking warnings or compile errors, so nothing was saved. Fix the flagged step with edit_workflow_patch (read it first with inspect_workflow_draft), then re-run dry_run_workflow in the same mode. Do not save around the warnings or repeat the preview unchanged",
   raw_ref_not_found:
     "the raw_ref is unknown to this caller and conversation, or it expired. Re-run the original authorized tool call for a fresh reference and read that one; never invent or reuse a ref from another conversation",
+  workflow_placeholder_destination:
+    "Follow the returned next_best_actions. For a first held preview, omit a placeholder supplied only as a write destination in the preview input. When the draft itself contains a placeholder or the held preview already exists, ask for the real destination and apply the answer before continuing.",
   raw_result_too_large:
     "the stored result is too large to return at once. Call get_raw_result again with one of the listed fields as path plus offset and limit, and continue until next_offset is null",
   raw_result_path_not_found:

@@ -1,3 +1,4 @@
+import { readableModelName } from "@shared/ai-setup.ts";
 import { AI_MODEL_ROLES, type AiConnectionKind, type AiModelRole } from "@shared/llm-providers.ts";
 import {
   type ModelCapability,
@@ -321,7 +322,7 @@ export function AiRoleRoutes({
                 />
                 <datalist id="ai-role-models">
                   {availableModels.map((value) => (
-                    <option value={value} key={value} />
+                    <option value={value} label={readableModelName(value)} key={value} />
                   ))}
                 </datalist>
               </div>
@@ -396,8 +397,12 @@ function RoleTarget({
         {index + 1}
       </span>
       <span className="min-w-0 flex-1">
-        <strong className="block truncate text-sm">{target.model}</strong>
+        <strong className="block truncate text-sm" title={target.model}>
+          {readableModelName(target.model)}
+        </strong>
         <small className="block truncate text-muted-foreground">
+          <span className="font-mono">{target.model}</span>
+          {" · "}
           {connection?.name ?? aiRoleCopy[locale].unavailable}
         </small>
       </span>

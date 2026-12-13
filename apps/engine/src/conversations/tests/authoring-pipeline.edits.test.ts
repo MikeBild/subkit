@@ -17,6 +17,63 @@ import {
 useAuthoringPipelineSetup();
 
 describe("author_workflow — tool envelope", () => {
+  tw("offers the first independent read preview through the authoring entry point", async () => {
+    getMockProvider().generateOverrides.generate = () => ({
+      name: "Read report",
+      slug: "read-report",
+      steps: [
+        {
+          id: "fetch",
+          kind: "request",
+          method: "GET",
+          url: "https://jsonplaceholder.typicode.com/todos",
+        },
+        {
+          id: "shape",
+          kind: "transform",
+          language: "javascript",
+          expression: "return input.scope.fetch.data.items;",
+        },
+      ],
+    });
+    const result = await authorWorkflowTool.execute(makeCtx(), { goal: "Prepare a read report" });
+    expect(result.ok).toBe(true);
+    const data = result.data as { recorded_eval: RecordedEvalReport };
+    expect(result.data).toMatchObject({ next_step: "dry_run_step", next_step_id: "fetch" });
+    expect(result.data).toMatchObject({ next_hint: expect.stringContaining("Run dry_run_step") });
+    expect(data.recorded_eval.next_actions).toContain("dry_run_step");
+    expect(data.recorded_eval.next_actions).not.toContain("dry_run_workflow");
+  });
+
+  tw("keeps sensitive drafts on the metadata-only full-preview path", async () => {
+    getMockProvider().generateOverrides.generate = () => ({
+      name: "Private report",
+      slug: "private-report",
+      execution_privacy: "sensitive",
+      steps: [
+        {
+          id: "fetch",
+          kind: "request",
+          method: "GET",
+          url: "https://jsonplaceholder.typicode.com/todos",
+        },
+        {
+          id: "shape",
+          kind: "transform",
+          language: "javascript",
+          expression: "return input.scope.fetch.data.items;",
+        },
+      ],
+    });
+    const result = await authorWorkflowTool.execute(makeCtx(), {
+      goal: "Prepare a private report",
+    });
+    expect(result.ok).toBe(true);
+    const data = result.data as { recorded_eval: RecordedEvalReport };
+    expect(data.recorded_eval.next_actions).toContain("dry_run_workflow");
+    expect(data.recorded_eval.next_actions).not.toContain("dry_run_step");
+  });
+
   tw(
     "returns the evaluated draft payload with recorded_eval + next_step and stashes the goal",
     async () => {
@@ -33,7 +90,7 @@ describe("author_workflow — tool envelope", () => {
         definition: { slug: string };
         persistence: string;
       };
-      expect(data.next_step).toBe("dry_run_workflow");
+      expect(data.next_step).toBe("dry_run_step");
       expect(data.attempts).toBe(1);
       expect(data.definition.slug).toBe("top-repos-digest");
       expect(data.persistence).toBe("draft_only");

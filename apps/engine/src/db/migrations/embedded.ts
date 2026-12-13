@@ -74,6 +74,8 @@ import sql0053ChatCardResults from "./0053_chat_card_results.sql" with { type: "
 import sql0054TenantTimezoneUnset from "./0054_tenant_timezone_unset.sql" with { type: "text" };
 import sql0055ConfirmationAutoDeclined from "./0055_confirmation_auto_declined.sql" with { type: "text" };
 import sql0056ConnectorCircuitPause from "./0056_connector_circuit_pause.sql" with { type: "text" };
+import sql0057DustyRobinChapel from "./0057_dusty_robin_chapel.sql" with { type: "text" };
+import sql0058DropTenantLlmColumns from "./0058_drop_tenant_llm_columns.sql" with { type: "text" };
 import journalMeta from "./meta/_journal.json" with { type: "json" };
 
 interface JournalEntry {
@@ -155,6 +157,8 @@ const SQL_BY_TAG: Record<string, string> = {
   "0054_tenant_timezone_unset": sql0054TenantTimezoneUnset,
   "0055_confirmation_auto_declined": sql0055ConfirmationAutoDeclined,
   "0056_connector_circuit_pause": sql0056ConnectorCircuitPause,
+  "0057_dusty_robin_chapel": sql0057DustyRobinChapel,
+  "0058_drop_tenant_llm_columns": sql0058DropTenantLlmColumns,
 };
 
 const journal = journalMeta as unknown as Journal;

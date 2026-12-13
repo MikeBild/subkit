@@ -113,7 +113,7 @@ try {
 
   await goal('cockpit-branding-refuses-animated-webp-and-keeps-still-logo',
     'cockpit-branding.en.md:24 and files/branding-image.ts:38-41: a still WebP saves, while animation is refused with branding_image_invalid and keeps the previous revision and logo.', async row => {
-      const fixture = (animated) => execFileSync('python3',['-c',`
+      const fixture = (animated) => execFileSync(env.QA_IMAGE_PYTHON ?? 'python3',['-c',`
 import sys
 from io import BytesIO
 from PIL import Image

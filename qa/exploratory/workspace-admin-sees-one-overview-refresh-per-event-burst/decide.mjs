@@ -10,6 +10,9 @@ export const MAX_WAIT_MS = 2000;
 const STREAM_MS = 5000;
 const SAMPLE_MS = 50;
 
+export const collectedCount = items => items.filter(item => item.reason === 'intake_collected')
+  .reduce((sum, item) => sum + Math.max(1, item.counts?.intake ?? 1), 0);
+
 export const EXPECTATION = { burst_fetches: 1 };
 // The main expectation flipped (mutation check): the overview refreshes several times per burst.
 export const FLIPPED = { burst_fetches: 3 };
@@ -61,7 +64,7 @@ export function rows(observed, expectation = EXPECTATION) {
   const samples = observed.badge.filter(s => s.t >= phases.burst.start && s.t <= phases.stream.end);
   const coverage = sampleCoverage(samples, phases.burst.start, phases.stream.end);
   const before = observed.before_count;
-  const after = before + 1;
+  const after = before;
   const values = [...samples.map(s => s.v), observed.final.badge];
   const burstSamples = samples.filter(s => within(s.t, phases.burst));
   const sorted = list => [...list].sort();
@@ -77,13 +80,13 @@ export function rows(observed, expectation = EXPECTATION) {
       { stream_of_20: true, five_seconds: true, continuous: true, during: true, trailing: true },
       { stream_of_20: streamEvents.length >= 20, five_seconds: duration >= STREAM_MS,
         continuous: eventGaps.every(gap => gap < QUIET_MS), during: gaps.every(gap => gap >= MAX_WAIT_MS), trailing: trailing.length <= 1 }],
-    ['AC-4 F-1 the badge, sampled every 50 ms, never shows an older value again', { coverage: true, initial: true, changed_by_end_of_burst: true, valid_counts: true, stale: [] },
+    ['AC-4 F-1 the badge, sampled every 50 ms, never shows an older value again', { coverage: true, initial: true, collected_count_at_end_of_burst: true, valid_counts: true, stale: [] },
       { coverage: coverage.complete,
         initial: Number.isInteger(before) && before >= 0 && samples[0]?.v === before,
-        changed_by_end_of_burst: burstSamples.at(-1)?.v === after,
+        collected_count_at_end_of_burst: burstSamples.at(-1)?.v === after,
         valid_counts: values.every(v => v === before || v === after), stale: revisits(values) }],
-    ['AC-4 R-1 final badge and list equal the reader readback of GET /v1/attention',
-      { badge: observed.readback.count, list: sorted(observed.readback.names) }, { badge: observed.final.badge, list: sorted(observed.final.list) }],
+    ['AC-4 R-1 final collected-item badge and complete list equal the reader readbacks of GET /v1/attention and GET /v1/intake/items',
+      { badge: Array.isArray(observed.readback.items) ? collectedCount(observed.readback.items) : null, list: sorted(observed.readback.names) }, { badge: observed.final.badge, list: sorted(observed.final.list) }],
     ["AC-4 L-1 the Engine access log counts the Cockpit session's /v1/attention requests", observed.fetches.length, observed.engine_log_fetches],
     // A refresh only counts as one when it succeeded: every counted request answered 200 in the
     // browser and in the Engine access log (a 500 would leave the overview stale).

@@ -10,12 +10,14 @@ import {
   listRecentOwnedConversations,
   loadWhoamiProfile,
 } from "../../identity/principal-profile.ts";
+import { workspaceAccessFor } from "../../llm/index.ts";
 import { resolveEngineUrl } from "../../llm/runtime-context.ts";
 import { logger } from "../../logging/index.ts";
 import { can, connectorAccessLevel } from "../../rbac/evaluator.ts";
 import { isOperatorPrincipal } from "../../rbac/operator.ts";
 import { UX_GATING_PERMISSIONS, type UxGatingPermission } from "../../rbac/ux-gating.ts";
 import { defineOperation, type OperationScope, reject } from "./index.ts";
+import { AiAccessSchema } from "./workspace-ai-access.ts";
 
 const TAGS = ["identity"] as const;
 
@@ -214,6 +216,9 @@ const SubkitBootstrapResponseSchema = z
       "Persona-visible feature flags. Keys are drawn from a typed enum.",
     ),
     prefs: SubkitBootstrapPrefsSchema,
+    ai_access: AiAccessSchema.nullable().describe(
+      "The workspace's chat access, including chat_models a conversation can choose; null without a workspace row.",
+    ),
     server_time: z.string().describe("Server-side ISO timestamp; lets the CLI sync clocks."),
   })
   .openapi("SubkitBootstrap");
@@ -397,6 +402,7 @@ export const subkitBootstrapOperation = defineOperation<null, SubkitBootstrap>({
       })),
       flags: {},
       prefs: resolvePrefs(principal.tenant_id),
+      ai_access: tenantRow ? (await workspaceAccessFor(db, tenantRow, "chat")).access : null,
       server_time: new Date().toISOString(),
     };
   },

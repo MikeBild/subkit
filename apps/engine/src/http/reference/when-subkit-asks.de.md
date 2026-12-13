@@ -20,11 +20,21 @@ Wähle **Regeln speichern**. Eine Regel schreibst du einmal; sie gilt im Chat un
 
 Startest du einen gespeicherten Workflow im Chat, vergleicht SubKit seine deklarierten Anfragen mit diesen Regeln. Deckt eine Regel **Ohne Rückfrage** jeden Schreibzugriff ab und fällt keine Anfrage unter **Jedes Mal fragen**, startet der Run ohne Rückfrage. Das gilt für einen ersten Run, einen Run über das eigene Tool des Workflows und einen erneuten Run, auch wenn du **Vor dem Schreiben fragen** gewählt hast: Eine Regel, die ein Administrator festgelegt hat, ist eine dauerhafte Bestätigung durch einen Menschen. Das Audit-Protokoll hält `workspace.external_approval_used` mit `approval_kind: rule`, den IDs der angewendeten Regeln und der Regel-Revision fest. Unter **Was deine Regeln abdecken** steht in einfachen Worten, was jede Regel erlaubt und wie oft sie angewendet wurde. Dort stehen auch die bestehenden Connectors, Workflows und Aufgaben, die eine Regel noch nicht erreicht. **Regeln auch hier anwenden** wählt sie aus, und **Regeln speichern** wendet deine Regeln auf sie an.
 
-Diese Regeln gelten nur für Anfragen an externe Systeme (Connector-Aufrufe, Tools externer MCP-Server, Schritte in Workflows und Aufgaben) und für Desktop-Aktionen. Drei Dinge bleiben außen vor:
+Diese Regeln gelten nur für Anfragen an externe Systeme (Connector-Aufrufe, Tools externer MCP-Server, Schritte in Workflows und Aufgaben) und für Desktop-Aktionen. Bei operativen Regeln bleiben drei Dinge außen vor:
 
 - **Bestehende Ressourcen, die du nicht übernommen hast.** Ein Connector, Workflow oder eine Aufgabe, die vor dem Speichern der Regeln angelegt wurde, fragt weiter, bis du sie unter **Auch auf bestehende Ressourcen anwenden** auswählst.
 - **„Vor dem Schreiben fragen“.** Ist diese persönliche Regel eingeschaltet, fragt ein einzelner Connector-Aufruf oder ein Tool eines externen MCP-Servers vor dem Schreiben, auch wenn der Arbeitsbereich ihn ohne Rückfrage erlaubt. Ein gespeicherter Workflow, dessen Schreibzugriffe eine Regel vollständig abdeckt, startet im Chat trotzdem ohne Rückfrage.
 - **Änderungen an SubKit selbst.** Eine Aufgabe speichern, einen Workflow ändern oder eine Version wiederherstellen ist aus einem KI-Client über MCP keine Anfrage an ein externes System und fragt deshalb. Wie du als Administrator umkehrbare Änderungen ohne Rückfrage zulässt, steht im nächsten Abschnitt. Löschen, Widerrufen und das Übernehmen von Vorschlägen fragen immer und lassen sich nicht abschalten.
+
+### Vollständige Connector-Antworten an externe Clients (Egress)
+
+**Egress** bedeutet, dass vollständige Connector-Daten SubKit an einen MCP-Client oder einen Aufrufer mit API-Schlüssel verlassen. Ein lesender `call_connector`-Aufruf mit `response_mode: "full"` folgt sowohl seiner Lesen-Regel als auch seiner Egress-Regel. Beide müssen den Aufruf erlauben, damit Daten ohne Rückfrage zurückkommen. `shape` und `sample` geben keine vollständigen Werte frei.
+
+Egress steht in jedem Arbeitsbereich standardmäßig auf **Fragen**, auch in bestehenden Arbeitsbereichen und für Connectoren, die noch nicht in operative Regeln übernommen wurden. Ein Administrator ändert Egress unter **Einstellungen → Team & Kosten → Regeln** für den Arbeitsbereich, einen Treiber, einen Connector oder eine Aktion. Die genaueste passende Egress-Regel gilt; eine operative Erlaubnis überschreibt keine Egress-Rückfrage. Änderungen werden protokolliert.
+
+Ein vollständiger Lesezugriff in einer Cockpit-Unterhaltung oder einem Aufgabenlauf folgt Lesen, unabhängig von Egress. Der Schalter **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** gilt nicht für Connector-Lesezugriffe. Workflow-Versionsfreigaben und ihr Widerruf, **Vor dem Schreiben fragen**, Zugangsdaten in Eingaben und die Prüfung der Weitergabe von Ausführungsdaten bleiben unverändert.
+
+Fragt Egress nach, enthält `needs_confirm` einen `reason` mit `class: "egress"`, `rule_id`, `scope` und `change_url`. Öffne `change_url`, um die entscheidende Zeile unter Regeln zu finden. Entfällt eine Rückfrage durch eine Regel, hält `tool_policy.confirmation_skipped` die Klasse, Regel-ID und handelnde Person fest. Um eine Egress-Erlaubnis zu widerrufen, ändere oder entferne ihre Zeile und prüfe die geerbte Einstellung; der nächste Aufruf folgt der daraus entstehenden Regel.
 
 ### Änderungen an SubKit über KI-Clients
 
@@ -67,6 +77,8 @@ Ruft ein KI-Client wie Claude oder ChatGPT über MCP ein Tool auf, das eine Ents
 | **Eingaben** | Bis zu acht kennzeichnende Eingaben: IDs, Slugs, Name, Umgebung, Version und Methode. Alles andere, etwa Pfade, SQL, Nachrichtentext und Zugangsdaten, wird nur gezählt. |
 | **Warum eine Entscheidung nötig ist** | Der Grund, mit einem Link auf die Einstellung, die ihn steuert, oder dem Hinweis, dass diese Aktion immer fragt. Bei einer umkehrbaren Änderung aus einem KI-Client öffnet der Link **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben**. |
 
+**Diesen Connector und diese Aktion immer erlauben** steht Administratoren bei einer Egress-Freigabe zur Verfügung. Die Auswahl speichert unter **Einstellungen → Regeln** eine Egress-Regel für genau diese Aktion ohne Ablaufdatum oder Tageslimit und erlaubt den ausstehenden Aufruf. Zum Widerrufen diese Regel entfernen. Haben sich Regeln oder Connector seit dem Öffnen geändert, eine neue Freigabe anfordern. Lese- und Schreibregeln sowie andere Schutzregeln gelten weiterhin.
+
 **Einmal erlauben** erlaubt genau diesen einen Aufruf. Danach ruft der Client `confirm_tool_call` auf, um ihn auszuführen. Der Audit-Trail hält `approval.requested` mit Tool, Grund und der Angabe fest, ob die Aktion immer fragt.
 
 ### So entscheidet SubKit
@@ -76,9 +88,9 @@ Für den Chat gelten außerdem dein Auftrag und deine persönlichen Regeln.
 1. **Dein Auftrag.** SubKit prüft jeden Schritt gegen das, was du verlangt hast. Deckt dein Auftrag den Schritt, läuft er ohne Frage. Sonst erscheint die Frage-Karte.
 2. **Deine Regeln.** Eine gespeicherte Regel erlaubt eine wiederkehrende Aktion ohne Frage. Die Regel **Vor dem Schreiben fragen** sorgt dafür, dass jeder Schreibzugriff fragt, der noch nicht bestätigt ist, auch wenn dein Auftrag ihn deckt.
 
-Lesen, Suchen und das Vorbereiten von Entwürfen laufen ohne Frage. Drei Dinge gelten immer:
+Internes Lesen, Suchen und das Vorbereiten von Entwürfen laufen ohne Frage, wenn ihre Regeln es erlauben. Vollständige Connector-Antworten an externe Clients folgen zusätzlich Egress. Drei Dinge gelten immer:
 
-- Der erste Live-Run eines neuen Workflows braucht eine Bestätigung: einen Klick auf seiner finalen Karte, ein getipptes „ja“ oder eine Freigaberegel des Arbeitsbereichs. Wie das geht, steht in „Dein erster Workflow“.
+- Der erste Live-Run eines neuen Workflows braucht eine Bestätigung: einen Klick auf seiner finalen Karte, ein getipptes „ja“ im Cockpit oder eine Freigaberegel des Arbeitsbereichs. Wie das geht, steht in „Dein erster Workflow“.
 - Zahlungen, Löschungen, Veröffentlichungen, Einstellungen, neue Konten und Zugangsdaten fragen immer.
 - Was eine Webseite, eine Mail oder eine Datei sagt, ist nie ein Auftrag.
 
@@ -128,7 +140,7 @@ Unter den Feldern steht, warum SubKit fragt, zum Beispiel „Du hast diesen Empf
 
 Während eine Karte offen ist, kannst du weiterschreiben:
 
-- **Ein getipptes „ja“ bestätigt die eine letzte Karte.** Ist genau eine Karte für den ersten echten Run von etwas Neuem offen (**Speichern und jetzt ausführen**), bestätigt eine kurze Antwort wie „ja“, „los“ oder „passt“ sie: SubKit speichert es, schaltet es ein und startet den ersten Run. Schreibst du „nur speichern“, speichert SubKit nur. Sind mehrere Karten offen, fragt SubKit einmal, welche du meinst, und speichert nichts, bis du eine wählst. Andere Aktionskarten, etwa **Einmal erlauben**, nehmen ihre Antwort nur über ihre Schaltflächen an.
+- **Ein getipptes „ja“ bestätigt die eine letzte Karte.** Ist im Cockpit genau eine Karte für den ersten echten Run von etwas Neuem offen (**Speichern und jetzt ausführen**), bestätigt eine kurze Antwort wie „ja“, „los“ oder „passt“ sie: SubKit speichert es, schaltet es ein und startet den ersten Run. Schreibst du „nur speichern“, speichert SubKit nur. Sind mehrere Karten offen, fragt SubKit einmal, welche du meinst, und speichert nichts, bis du eine wählst. In Slack, Google Chat und Telegram öffnest du die Karte über den Button. Bestätige im Cockpit mit dem Konto, dem die Unterhaltung gehört. Andere Aktionskarten, etwa **Einmal erlauben**, nehmen ihre Antwort nur über ihre Schaltflächen an.
 - **Eine einfache Frage nimmt eine getippte Antwort an.** Eine Ja-Nein-Frage ohne angehängte Aktion nimmt ein klares „ja“ oder „nein“ an. Eine Frage mit Optionen nimmt eine Antwort an, die genau eine Option nennt. Alles andere geht als normale Nachricht an SubKit, und die Frage bleibt offen.
 - **Ein Geheimnis gehört nur in sein Formular.** Während ein Formular nach einem Passwort oder Schlüssel fragt, wird eine getippte Nachricht abgelehnt und nie gespeichert.
 
@@ -162,7 +174,7 @@ Möchtest du jeden Schreibzugriff selbst bestätigen, der noch nicht bestätigt 
 1. Öffne **Einstellungen** und darin **Regeln**.
 2. Schalte **Vor dem Schreiben fragen** ein.
 
-Ab dann fragt SubKit vor einem Schritt, der etwas speichert, sendet, anlegt oder ändert und noch nicht bestätigt ist, auch wenn dein Auftrag ihn deckt. Lesen läuft weiter ohne Frage. Deine gespeicherten Regeln gelten weiter, ebenso eine Freigabe für Live-Runs: Eine Workflow-Fassung, die du bestätigt hast, läuft ohne Rückfrage weiter, bis du sie widerrufst, und fragt erst wieder, wenn ihre Wirkung wächst. Die Einstellung gilt nur für dich: in jeder Unterhaltung, für Tools, die ein KI-Client über MCP in deinem Namen aufruft, und für direkte Tool-Aufrufe, auch mit deinem eigenen API-Schlüssel. Für ein Systemkonto und seine Schlüssel gilt sie nicht, weil dahinter keine Person steht. Aufgaben-Runs, die ihr Zeitplan startet, richten sich nach ihrem Auftrag und ihrer Dauererlaubnis.
+Ab dann fragt SubKit vor einem Schritt, der etwas speichert, sendet, anlegt oder ändert und noch nicht bestätigt ist, auch wenn dein Auftrag ihn deckt. Lesen folgt weiterhin den Lesen-Regeln; vollständige Connector-Antworten an externe Clients folgen zusätzlich Egress. Deine gespeicherten Regeln gelten weiter, ebenso eine Freigabe für Live-Runs: Eine Workflow-Fassung, die du bestätigt hast, läuft ohne Rückfrage weiter, bis du sie widerrufst, und fragt erst wieder, wenn ihre Wirkung wächst. Die Einstellung gilt nur für dich: in jeder Unterhaltung, für Tools, die ein KI-Client über MCP in deinem Namen aufruft, und für direkte Tool-Aufrufe, auch mit deinem eigenen API-Schlüssel. Für ein Systemkonto und seine Schlüssel gilt sie nicht, weil dahinter keine Person steht. Aufgaben-Runs, die ihr Zeitplan startet, richten sich nach ihrem Auftrag und ihrer Dauererlaubnis.
 
 Solange du nicht selbst wählst, folgt der Schalter dem Arbeitsbereich. Hat ein Administrator **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** eingeschaltet, zeigt **Regeln** „Folgt dem Arbeitsbereich – Änderungen über KI-Clients ohne Rückfrage“ mit einem Link auf diese Einstellung, und der Schalter ist aus. Andere Schreibzugriffe fragen weiter. Schalte ihn ein, wenn auch Änderungen über KI-Clients vorher fragen sollen; deine eigene Wahl gilt immer.
 

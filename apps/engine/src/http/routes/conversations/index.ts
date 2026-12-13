@@ -11,6 +11,7 @@ import { registerElicitationRoutes } from "./elicitations.ts";
 import { registerLifecycleRoutes } from "./lifecycle.ts";
 import { registerConversationMcpAppRoutes } from "./mcp-apps.ts";
 import { registerMessagesRoutes } from "./messages.ts";
+import { registerSetupSampleRoutes } from "./setup-sample.ts";
 import { registerStreamRoutes } from "./stream.ts";
 import { registerSuggestNextFeedbackRoute } from "./suggest-next-feedback.ts";
 import { registerToolPoliciesRoutes } from "./tool-policies.ts";
@@ -28,6 +29,9 @@ export function registerConversationRoutes(app: OpenAPIHono<AppEnv>): void {
   });
   app.use("/v1/conversations/:id/messages/upload", async (c, next) => {
     return requireAnyPermission(["conversation:write", "knowledge:write"])(c, next);
+  });
+  app.use("/v1/conversations/:id/setup-sample/final-run", async (c, next) => {
+    return requireAnyPermission(["conversation:write", "workflow:write"])(c, next);
   });
   app.use("/v1/conversations/:id/elicitations/:elicitation_id/respond", async (c, next) => {
     return requireAnyPermission(["conversation:approve", "workflow:write"])(c, next);
@@ -66,6 +70,7 @@ export function registerConversationRoutes(app: OpenAPIHono<AppEnv>): void {
   registerCollectionRoutes(app);
   registerDirectToolRoutes(app);
   registerMessagesRoutes(app);
+  registerSetupSampleRoutes(app);
   registerElicitationRoutes(app);
   registerCardRoutes(app);
   registerLifecycleRoutes(app);

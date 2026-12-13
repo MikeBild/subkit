@@ -197,3 +197,39 @@ describe("hosted MCP transport", () => {
     });
   }
 });
+
+test("interactive OAuth registration preserves a granted local issuer", async () => {
+  const localOrigin = "http://127.0.0.1:8431";
+  const provider = makeMcpOAuthProvider({
+    db,
+    tenant_id,
+    connector_id: row.id,
+    environment: "dev",
+    redirect_uri: "http://127.0.0.1:8432/callback",
+    state: "fixture",
+    auth: { kind: "oauth2" },
+    interactive: true,
+    request_source: "api",
+    local_mcp: { origin: localOrigin },
+  });
+  const registerUrl = new URL("/register", localOrigin);
+  const seen: string[] = [];
+  await _withEgressTenantOriginForTests(
+    async () => "self_hosted",
+    () =>
+      _withDriverFetchForTests(
+        mockFetch((url, init) => {
+          seen.push(url.href);
+          expect(init?.method).toBe("POST");
+          expect(init?.redirect).toBe("manual");
+          return Response.json({ client_id: "fixture-client" }, { status: 201 });
+        }),
+        async () => {
+          const result = await provider.fetch(registerUrl, { method: "POST" });
+          expect(result.status).toBe(201);
+          expect(await result.json()).toEqual({ client_id: "fixture-client" });
+        },
+      ),
+  );
+  expect(seen).toEqual([registerUrl.href]);
+});

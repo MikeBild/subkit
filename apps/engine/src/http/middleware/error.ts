@@ -151,6 +151,13 @@ function mapLlmError(c: Context<AppEnv>, err: unknown): Response | null {
         details: providerErr.details,
       });
     }
+    if (providerErr.kind === "model_unsupported") {
+      captureToRing(c, providerErr, 422, "llm_model_unsupported", "llm_provider");
+      return envelope(c, 422, "llm_model_unsupported", providerErr.message, {
+        hint: "the selected model cannot serve this request — choose another model under Settings → AI & models",
+        details: providerErr.details,
+      });
+    }
     if (providerErr.kind === "overloaded" || providerErr.kind === "other") {
       captureToRing(c, providerErr, 503, "llm_provider_unavailable", "llm_provider");
       return envelope(c, 503, "llm_provider_unavailable", providerErr.message, {

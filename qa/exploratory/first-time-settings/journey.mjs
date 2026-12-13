@@ -1,3 +1,5 @@
+import { createAgentFromChat, localAgentProvider } from '../../lib/create-agent-from-chat.mjs';
+import { finishPersonalSetup } from '../../lib/personal-setup.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { PIN } from '../../release-pin.mjs';
@@ -30,7 +32,7 @@ const shown = locator => locator.waitFor({ timeout: 12000 });
 async function signIn(key) {
   const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 960 } });
   page.setDefaultTimeout(12000);
-  await page.goto(base);
+  await page.goto(new URL('/v1/identity/login/start?redirect_to=/cockpit', base).href);
   await page.getByTestId('auth-provider-api-key').click();
   const field = page.locator('input[name=api_key]').filter({ visible: true }).first();
   await field.fill(key);
@@ -41,6 +43,14 @@ async function signIn(key) {
   assert.equal(login.status(), 302, 'Cockpit login HTTP ' + login.status());
   await page.waitForURL(/\/cockpit(?:[/?#]|$)/);
   return page;
+}
+async function openPersonalSetup(page) {
+  const setup = page.getByTestId('setup-page');
+  await shown(setup.or(page.getByTestId('nav-settings')).first());
+  if (await setup.isVisible()) return;
+  await open(page, '/settings?area=setup');
+  await page.getByTestId('settings-setup-open').click();
+  await shown(setup);
 }
 async function noPrompt(page) {
   await shown(page.getByTestId('nav-chat'));
@@ -64,6 +74,7 @@ async function goal(id, expected, action) {
     if (row.status === 'inconclusive') row.status = 'passed';
   } catch (error) {
     row.error = String(error.message).split('\n')[0];
+    row.location = error.stack?.match(/journey\.mjs:\d+:\d+/)?.[0];
     process.exitCode = 1;
   } finally {
     save();
@@ -76,7 +87,21 @@ async function inventory() {
 }
 async function task(page, key, env, label) {
   await page.getByTestId('nav-tasks').click();
-  await page.getByTestId('tasks-new').click();
+  const legacy = page.getByTestId('tasks-new');
+  const modern = page.getByTestId('agents-new');
+  await legacy.or(modern).first().waitFor();
+  if (await modern.isVisible()) {
+    const request = { name: 'QA settings ' + label, goal: 'Count the synthetic harbor queue',
+      done_when: 'Return a two-line synthetic count.' };
+    const created = await createAgentFromChat(page, request);
+    const persisted = await api('/v1/tasks/' + created.id, key);
+    assert.equal(persisted.id, created.id);
+    assert.equal(persisted.goal, request.goal);
+    assert.equal(persisted.done_when, request.done_when);
+    assert.equal(persisted.environment, env);
+    return { entry: 'chat', taskId: created.id, environmentSpecified: false, persistedEnvironment: persisted.environment };
+  }
+  await legacy.click();
   await page.locator('#task-form-goal').fill('QA ' + label + ' synthetic harbor queue');
   await page.locator('#task-form-done-when').fill('Return a two-line synthetic count.');
   const hint = await page.getByTestId('task-form-environment-default').innerText();
@@ -108,46 +133,35 @@ async function workflow(page, key, env, label) {
   }
   await open(page, '/workflows/' + draft.workflow_id + '#workflow-automation');
   const dialog = page.getByTestId('authority-grant-dialog');
-  const environmentControls = dialog.getByTestId('authority-environment');
-  const initialPreviews = [];
-  const track = response => {
-    const url = new URL(response.url());
-    if (url.pathname.startsWith(path + '/versions/') && url.pathname.endsWith('/authority-preview')) {
-      initialPreviews.push({ environment: url.searchParams.get('environment'), http: response.status() });
-    }
-  };
-  page.on('response', track);
-  await page.getByTestId('workflow-automation').getByRole('button', { name: /approve/i }).first().click();
-  await shown(environmentControls);
-  const radios = environmentControls.getByRole('radio', { checked: true });
-  const selection = (await radios.getAttribute('data-testid')).split('-').at(-1);
-  page.off('response', track);
-  await screenshot(page, label + '-workflow-initial');
-  const control = dialog.getByTestId('authority-environment-' + (selection === 'dev' ? 'prod' : 'dev'));
-  const [override] = await Promise.all([
-    page.waitForResponse(response => {
-      const url = new URL(response.url());
-      return url.pathname.startsWith(path + '/versions/') && url.pathname.endsWith('/authority-preview') &&
-        url.searchParams.get('environment') !== selection;
-    }),
-    control.click(),
+  const action = page.getByTestId('workflow-automation').locator('[data-opens="workflow-approval"]');
+  await shown(action);
+  const previewPath = path + '/versions/' + draft.version_id + '/authority-preview';
+  const [response] = await Promise.all([
+    page.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname === previewPath),
+    action.click(),
   ]);
-  assert.equal(override.status(), 200);
-  const overrideSelected = (await radios.getAttribute('data-testid')).split('-').at(-1);
-  assert.notEqual(overrideSelected, selection);
-  await screenshot(page, label + '-workflow-override');
+  assert.equal(response.status(), 200);
+  const preview = await response.json();
+  assert.equal(preview.manifest.workflow_version_id, draft.version_id);
+  assert.equal(preview.manifest.workflow_id, draft.workflow_id);
+  const requested = new URL(response.url()).searchParams.get('environment');
+  assert.ok(previews.dev.eligible && previews.prod.eligible);
+  await shown(dialog.getByTestId('authority-version-label'));
+  const offersEnvironmentChoice = await dialog.getByTestId('authority-environment').isVisible();
+  await screenshot(page, label + '-production-review');
   await open(page, '/');
   const saved = await api(path, key);
-  assert.equal(saved.current_version_id, null);
-  return { workflowId: draft.workflow_id, draftVersionId: draft.version_id, expectedEnvironment: env,
-    selectedEnvironment: selection, previews, initialPreviews, overrideSelected, overrideHttp: override.status(),
-    activeVersionAfterLeaving: saved.current_version_id };
+  return { workflowId: draft.workflow_id, draftVersionId: draft.version_id, personalEnvironment: env,
+    requested, selectedEnvironment: preview.manifest.execution_environment, digest: preview.digest, offersEnvironmentChoice,
+    previews, activeVersionAfterLeaving: saved.current_version_id, draftAfterLeaving: saved.draft_version_id };
 }
 
 let member, memberKey, adminPage, memberPage;
 try {
   const boot = await api('/v1/bootstrap/complete', null, { token, admin_email: 'settings-admin@example.test',
-    tenant_name: 'Synthetic harbor workspace', llm_provider: 'mock', llm_api_key: 'mock' }, 200);
+    ...(process.env.QA_OPENAI_URL && localAgentProvider(process.env.QA_OPENAI_URL)),
+    tenant_name: 'Synthetic harbor workspace' }, 200);
+  assert.ok(boot.api_key, 'workspace bootstrap issues the key for member provisioning');
   admin = (await api('/v1/identity/api-keys', boot.api_key, {
     owner_kind: 'user', owner_id: boot.user_id, name: 'Synthetic admin login',
     expires_at: new Date(Date.now() + 45 * 60000).toISOString(),
@@ -162,6 +176,7 @@ try {
   report.chromium = browser.version();
   await goal('recommended-and-fresh-sign-in', 'Not now saves all recommended answers and leaves no setup prompt after fresh sign-in.', async row => {
     adminPage = await signIn(admin);
+    await openPersonalSetup(adminPage);
     const skip = adminPage.getByTestId('setup-skip');
     await shown(skip);
     row.before = await api(setupPath, admin);
@@ -180,51 +195,43 @@ try {
     assert.equal(await adminPage.getByTestId('chat-starter-first-job').count(), 0);
     await screenshot(adminPage, 'admin-fresh-chat');
   });
-  await goal('first-job-services', 'A member’s custom job and services personalize real Chat and First Steps without creating workflows or connections.', async row => {
+  await goal('first-job-chat-entries', 'The signed-in Chat home and a new chat prepare the same personal job without creating workflows or connections.', async row => {
     row.inventoryBefore = await inventory();
     memberPage = await signIn(memberKey);
+    await openPersonalSetup(memberPage);
     const select = id => memberPage.getByTestId('setup-' + id).click();
     await select('job-other');
     await memberPage.getByTestId('setup-job-other-input').fill(job);
     await select('job-apply');
-    await select('service-slack');
-    await select('service-jira');
-    await select('services-apply');
-    await select('approver-self');
-    await select('env-prod');
-    await screenshot(memberPage, 'member-custom-environment');
-    await select('notify-immediately');
-    await screenshot(memberPage, 'member-custom-summary');
-    row.write = await writeSetup(memberPage, () => select('accept'));
-    assert.equal(row.write.http, 200);
+    row.writes = await finishPersonalSetup(memberPage, {
+      openSettings: () => open(memberPage, '/settings?area=setup'),
+      writeSetup, services: ['slack', 'jira'], environment: 'prod',
+    });
+    await screenshot(memberPage, 'member-custom-settings');
     row.memberSetup = await api(setupPath, memberKey);
     assert.equal(row.memberSetup.first_job, job);
     assert.deepEqual(row.memberSetup.services, ['slack', 'jira']);
     await memberPage.context().close();
     memberPage = await signIn(memberKey);
-    await noPrompt(memberPage);
+    await memberPage.waitForURL(url => url.pathname === '/cockpit/chat');
     const starter = memberPage.getByTestId('chat-starter-first-job');
-    row.chatStarter = await starter.innerText();
-    assert.ok(row.chatStarter.includes(job));
+    const composer = memberPage.getByTestId('chat-composer-input');
+    await shown(starter);
+    assert.equal(await memberPage.getByTestId('setup-conversation').isVisible(), false);
+    row.homeStarter = await starter.innerText();
+    assert.equal(row.homeStarter, job);
     await starter.click();
-    row.chatPrompt = await memberPage.getByTestId('chat-composer-input').inputValue();
-    for (const fragment of [job, 'Slack', 'Jira']) assert.ok(row.chatPrompt.includes(fragment), fragment);
-    await screenshot(memberPage, 'member-chat-first-job');
-    await open(memberPage, '/');
-    const checklist = memberPage.getByTestId('start-checklist');
-    await shown(checklist.getByText('Set up “' + job + '”', { exact: true }));
-    row.firstSteps = await checklist.innerText();
-    const capabilities = await memberPage.evaluate(async () => {
-      const response = await fetch('/v1/cockpit/bootstrap');
-      return (await response.json()).permissions;
-    });
-    row.canConnect = capabilities.includes('connector:write');
-    assert.equal(row.canConnect, true);
-    assert.match(row.firstSteps, /Slack · Jira/);
-    await screenshot(memberPage, 'member-first-steps');
-    await checklist.getByText('Set up “' + job + '”', { exact: true }).click();
-    await memberPage.waitForURL(/\/cockpit\/chat\/new/);
-    assert.equal(await memberPage.getByTestId('chat-composer-input').inputValue(), row.chatPrompt);
+    row.homePrompt = await composer.inputValue();
+    for (const fragment of [job, 'Slack', 'Jira']) assert.ok(row.homePrompt.includes(fragment), fragment);
+    await screenshot(memberPage, 'member-home-first-job');
+    await open(memberPage, '/chat/new');
+    await shown(starter);
+    assert.equal(await starter.innerText(), row.homeStarter);
+    await composer.fill('');
+    await starter.click();
+    row.newChatPrompt = await composer.inputValue();
+    assert.equal(row.newChatPrompt, row.homePrompt);
+    await screenshot(memberPage, 'member-new-chat-first-job');
     row.inventoryAfter = await inventory();
     assert.deepEqual(row.inventoryAfter, row.inventoryBefore);
   });
@@ -245,29 +252,31 @@ try {
       row.consumers[role] = await task(page, key, env, role);
     }
   });
-  await goal('workflow-review-environment', 'New workflow reviews start in each person’s saved environment when both are eligible.', async row => {
+  await goal('workflow-review-opens-in-production', 'An ordinary first approval opens in Production for both personal defaults. Leaving the review preserves the inactive draft.', async row => {
     row.reviews = [];
-    for (const [label, existingPage, key, env] of [['admin', adminPage, admin, 'dev'],
-      ['member', memberPage, memberKey, 'prod'], ['member-repeat', null, memberKey, 'prod']]) {
-      const page = existingPage ?? await signIn(key);
+    for (const [label, key, env] of [['admin', admin, 'dev'], ['member', memberKey, 'prod'], ['member-repeat', memberKey, 'prod']]) {
+      if ((await api(setupPath, key)).default_environment !== env) {
+        const response = await fetch(base + setupPath, { method: 'PUT',
+          headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
+          body: JSON.stringify({ default_environment: env }), signal: AbortSignal.timeout(15000) });
+        assert.equal(response.status, 200);
+      }
+      assert.equal((await api(setupPath, key)).default_environment, env);
+      const page = await signIn(key);
       try {
-        assert.equal((await api(setupPath, key)).default_environment, env);
-        row.reviews.push({ label, ...await workflow(page, key, env, label) });
+        const review = { label, ...await workflow(page, key, env, label) };
+        row.reviews.push(review);
+        if (review.requested !== 'prod' || review.selectedEnvironment !== 'prod' ||
+          review.digest !== review.previews.prod.digest || review.offersEnvironmentChoice ||
+          review.activeVersionAfterLeaving !== null || review.draftAfterLeaving !== review.draftVersionId) {
+          row.status = 'failed';
+          process.exitCode = 1;
+        }
       } finally {
         await page.context().close();
       }
       save();
     }
-    const [baseline, memberFirst, memberRepeat] = row.reviews;
-    assert.equal(baseline.selectedEnvironment, 'dev');
-    if ([memberFirst, memberRepeat].every(review => review.selectedEnvironment === 'dev' &&
-      review.overrideSelected === 'prod' && review.previews.prod.eligible && review.previews.dev.eligible)) {
-      row.status = 'failed';
-      row.actual = 'Both new member workflow reviews start in Test despite personal Production default and a successful manual Production override.';
-      process.exitCode = 1;
-      return;
-    }
-    assert.ok([memberFirst, memberRepeat].every(review => review.selectedEnvironment === 'prod'));
   });
 } finally {
   save();

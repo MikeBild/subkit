@@ -1,0 +1,303 @@
+{
+  "at": "2026-12-09T09:16:43.089Z",
+  "none": {
+    "connector_id": "c04f58ac-f362-4311-88fa-8838a05e75b5",
+    "auth_type": "none",
+    "auth_type_omitted": true,
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 25,
+        "status": 200,
+        "warning_only": false,
+        "warnings": []
+      }
+    },
+    "probe_decisions": [
+      {
+        "method": "GET",
+        "path": "/qa/signin/probe",
+        "accepted": true,
+        "authorization": false
+      }
+    ],
+    "read_status": 200,
+    "stored_id": "c04f58ac-f362-4311-88fa-8838a05e75b5",
+    "decisions": [
+      {
+        "method": "GET",
+        "path": "/qa/signin/probe",
+        "accepted": true,
+        "authorization": false
+      }
+    ],
+    "authorization_sent": false
+  },
+  "bearer": {
+    "connector_id": "66651c52-06a6-4b3f-8fec-47225ccc40c6",
+    "auth_type": "bearer",
+    "auth_type_omitted": false,
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 11,
+        "status": 200,
+        "warning_only": false,
+        "warnings": []
+      }
+    },
+    "probe_decisions": [
+      {
+        "method": "GET",
+        "path": "/qa/signin/probe",
+        "accepted": true
+      }
+    ],
+    "decisions": [
+      {
+        "method": "GET",
+        "path": "/qa/signin/probe",
+        "accepted": true
+      }
+    ]
+  },
+  "header": {
+    "connector_id": "d27e912d-f48c-4f21-811d-739bcc69aa05",
+    "auth_type": "header",
+    "auth_type_omitted": false,
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 13,
+        "status": 200,
+        "warning_only": false,
+        "warnings": []
+      }
+    },
+    "probe_decisions": [
+      {
+        "method": "GET",
+        "path": "/qa/signin/probe",
+        "accepted": true
+      }
+    ],
+    "decisions": [
+      {
+        "method": "GET",
+        "path": "/qa/signin/probe",
+        "accepted": true
+      }
+    ]
+  },
+  "wrong_key": {
+    "connector_id": "137d8b0c-68a1-48bd-9f1f-2d59ba454df1",
+    "auth_type": "header",
+    "auth_type_omitted": false,
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": false,
+        "latency_ms": 7,
+        "status": 401,
+        "warning_only": false,
+        "warnings": [],
+        "error_code": "credential_invalid",
+        "body_snippet": "{\"error\":\"unauthorized\"}",
+        "response_headers": {
+          "content-type": "application/json"
+        }
+      }
+    },
+    "probe_decisions": [
+      {
+        "method": "GET",
+        "path": "/qa/signin/probe",
+        "accepted": false
+      }
+    ],
+    "decisions": [
+      {
+        "method": "GET",
+        "path": "/qa/signin/probe",
+        "accepted": false
+      }
+    ]
+  },
+  "oauth": {
+    "connector_id": "325ec134-f31c-46bd-b47e-ac7faf2ee64b",
+    "authorize_status": 200,
+    "authorize_code": null,
+    "authorize_message": null,
+    "redirect_uri": "http://127.0.0.1:<engine>/v1/connectors/mcp/oauth/callback",
+    "redirect_uri_local": true,
+    "pkce": true,
+    "token_requests": 1,
+    "token_status": 200,
+    "token_grants": [
+      "authorization_code"
+    ],
+    "callback_status": 200,
+    "probe": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "latency_ms": 44,
+        "detail": "handshake ok \u2014 1 tool(s)"
+      }
+    },
+    "inspect_status": 200,
+    "inspect_tools": [
+      "qa_local_echo"
+    ],
+    "authorize_end": 1,
+    "probe_start": 1,
+    "inspect_start": 6,
+    "mcp_decisions": [
+      {
+        "method": "GET",
+        "path": "/.well-known/oauth-protected-resource/mcp"
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "accepted": true,
+        "rpc": "server/discover"
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "accepted": true,
+        "rpc": "initialize"
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "accepted": true,
+        "rpc": "notifications/initialized"
+      },
+      {
+        "method": "GET",
+        "path": "/mcp",
+        "accepted": true
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "accepted": true,
+        "rpc": "tools/list",
+        "tools": [
+          "qa_local_echo"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "accepted": true,
+        "rpc": "server/discover"
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "accepted": true,
+        "rpc": "initialize"
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "accepted": true,
+        "rpc": "notifications/initialized"
+      },
+      {
+        "method": "GET",
+        "path": "/mcp",
+        "accepted": true
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "accepted": true,
+        "rpc": "tools/list",
+        "tools": [
+          "qa_local_echo"
+        ]
+      }
+    ],
+    "as_count": 4,
+    "as_requests": [
+      {
+        "method": "GET",
+        "path": "/.well-known/oauth-authorization-server"
+      },
+      {
+        "method": "POST",
+        "path": "/register"
+      },
+      {
+        "method": "GET",
+        "path": "/authorize",
+        "query": true
+      },
+      {
+        "method": "POST",
+        "path": "/token"
+      }
+    ],
+    "mcp_requests": [
+      {
+        "method": "GET",
+        "path": "/.well-known/oauth-protected-resource/mcp"
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "rpc": "server/discover"
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "rpc": "initialize"
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "rpc": "notifications/initialized"
+      },
+      {
+        "method": "GET",
+        "path": "/mcp"
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "rpc": "tools/list"
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "rpc": "server/discover"
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "rpc": "initialize"
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "rpc": "notifications/initialized"
+      },
+      {
+        "method": "GET",
+        "path": "/mcp"
+      },
+      {
+        "method": "POST",
+        "path": "/mcp",
+        "rpc": "tools/list"
+      }
+    ]
+  }
+}

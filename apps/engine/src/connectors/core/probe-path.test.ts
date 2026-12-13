@@ -1,9 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { rewriteRetiredProbePath } from "./probe-path.ts";
+import { PROBE_PATH_TEMPLATE_SLUGS, rewriteRetiredProbePath } from "./probe-path.ts";
 
 const probe = (path: string) => ({ method: "GET", path, expected_status: [200, 200] });
 
 describe("rewriteRetiredProbePath", () => {
+  test("lists both templates for the probe path backfill", () => {
+    expect(PROBE_PATH_TEMPLATE_SLUGS).toEqual(["jira", "salesforce"]);
+  });
+
   test("moves a jira connector from the retired path to /myself and keeps the rest", () => {
     const config = { probe_endpoint: probe("/rest/api/3/myself"), timeout_ms: 5000 };
     expect(rewriteRetiredProbePath("jira", config)).toEqual({

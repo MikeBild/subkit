@@ -7,7 +7,7 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Given:** Zwei synthetische Mitgliedskonten, Cockpit-Sitzungen, lokaler Empfänger im selben Workspace. Keine externe Zustellung.  
 **When:** Feedback mit ein- und ausgeschalteter optionaler Diagnostik einreichen. Ein zweites Mitglied öffnet beide IDs im Inbox-Filter.  
 **Read back through:** Cockpit und unabhängige HTTP-Rücklesung  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `cockpit-feedback`
 
 **Then (acceptance criteria):**
 

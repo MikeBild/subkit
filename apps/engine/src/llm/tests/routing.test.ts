@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { llmUsage, tenants } from "../../db/schema/index.ts";
+import { llmUsage } from "../../db/schema/index.ts";
 import { logger } from "../../logging/index.ts";
+import { setWorkspaceModel } from "../../test-helpers/workspace-model.ts";
 import { runGenerateFlow } from "../flows/generate.ts";
 import { getMockProvider } from "../mock-provider.ts";
 import { invoke } from "../runtime/invoke.ts";
@@ -11,10 +12,7 @@ let ctx: LlmTestCtx;
 
 beforeAll(async () => {
   ctx = await createLlmTestCtx("routing");
-  await ctx.testDb.db
-    .update(tenants)
-    .set({ llm_primary: "mock-primary-1", llm_fallback: "mock-fallback-1" })
-    .where(eq(tenants.id, ctx.tenant_id));
+  await setWorkspaceModel(ctx.tenant_id, "mock-primary-1", "mock-fallback-1");
 });
 
 afterAll(async () => {

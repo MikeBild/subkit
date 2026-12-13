@@ -1,7 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { classifyMcpToolSideEffect } from "@shared/side-effects.ts";
 import { connectServerById } from "../../mcp/client/pool.ts";
-import { getMcpConnector, MCP_CREDENTIAL_ENVIRONMENT } from "../../mcp/client/registry.ts";
+import { getMcpConnector } from "../../mcp/client/registry.ts";
 import { mcpToolDescriptorPin } from "../../workflows/mcp-boundary.ts";
 import { IdParam } from "../common-schemas.ts";
 import { defineOperation, reject } from "./index.ts";
@@ -70,7 +70,7 @@ export const inspectMcpConnectorOperation = defineOperation<
     const connector = await getMcpConnector(scope.db, scope.tenant_id, id);
     if (!connector) return reject.notFound("mcp connector");
     const outcome = await connectServerById(scope.db, scope.tenant_id, id, {
-      environment: MCP_CREDENTIAL_ENVIRONMENT,
+      environment: connector.environment,
       requestSource: scope.request_source ?? "api",
       actor_id: principal.id,
       actor_type: principal.kind,

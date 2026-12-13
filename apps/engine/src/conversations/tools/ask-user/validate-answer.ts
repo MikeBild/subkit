@@ -1,4 +1,6 @@
+import { DESTINATION_FIELD_NAME, EXAMPLE_FIELD_NAME } from "@shared/i18n/authoring-patterns.ts";
 import { type SafeRegex, safeRegex, UnsafeRegexError } from "../../../utils/safe-regex.ts";
+import { findPlaceholderDestinations } from "../../../workflows/index.ts";
 import { APPROVAL_WITH_CHANGE_MESSAGE, approvalChange } from "./confirm-change.ts";
 import { type FormFieldDefinition, validateFormFieldValue } from "./form.ts";
 import { interpretConfirmDecision } from "./interpret-confirm.ts";
@@ -74,6 +76,20 @@ export function validateElicitationAnswer(
         }
         const invalid = validateFormFieldValue(field, value);
         if (invalid) field_errors.push({ name: field.name, message: invalid.message });
+        if (
+          typeof value === "string" &&
+          field.type === "text" &&
+          !EXAMPLE_FIELD_NAME.test(field.name) &&
+          DESTINATION_FIELD_NAME.test(field.name) &&
+          findPlaceholderDestinations(value, "all").some((hit) =>
+            hit.kind.startsWith("placeholder_"),
+          )
+        ) {
+          field_errors.push({
+            name: field.name,
+            message: "enter a real delivery destination, not an example address or placeholder",
+          });
+        }
       }
       return field_errors.length > 0 ? { ok: false, field_errors } : { ok: true };
     }

@@ -6,6 +6,7 @@ import {
   generationConnectorScope,
   generationGuidanceBudget,
   goalStepKinds,
+  planGenerationGuidance,
   rankGenerationGuidance,
   selectGenerationGuidance,
 } from "./generation-guidance.ts";
@@ -110,6 +111,24 @@ test("the guidance budget is a share of the cap bounded by what the goal leaves"
   expect(generationGuidanceBudget({ cap: 10_000, fixed_tokens: 12_000, reserve_tokens: 0 })).toBe(
     0,
   );
+});
+
+test("a bounded retry retains every explicitly requested skill even above the normal share", () => {
+  const requested = planGenerationGuidance({
+    tenant_id: "t",
+    flow: "generate",
+    goal: "Send a report",
+    connectors: [],
+    requested_slugs: ["operator-runbook", "postgres-driver"],
+    applicable: skills,
+    cap: 100_000,
+    fixed_tokens: 0,
+    reserve_tokens: 0,
+    tokens_of: () => 20_000,
+  });
+  expect(requested.budget).toBeLessThan(40_000);
+  expect(requested.included.map((entry) => entry.slug)).toContain("operator-runbook");
+  expect(requested.included.map((entry) => entry.slug)).toContain("postgres-driver");
 });
 
 test("the index lists every applicable skill with its audience and load state", () => {

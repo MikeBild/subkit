@@ -7,7 +7,7 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Managed Cloud, signed local Engine binary, isolated PostgreSQL and synthetic HTTP fixtures.  
 **When:** A window containing only a transform workflow does not create an LLM prompt-cache flow.  
 **Read back through:** Engine HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-engine-http-operations-figures-b`
 
 **Then (acceptance criteria):**
 

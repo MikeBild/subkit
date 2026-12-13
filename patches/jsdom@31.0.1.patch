@@ -19,3 +19,49 @@ index 13ef2b262390bb9c1e8fdb26309e127e66b494eb..996a58eb527ebae18fe258edf9e97ee4
  
  let syncWorker = null;
  
+diff --git a/lib/jsdom/living/css/utils/cssom.js b/lib/jsdom/living/css/utils/cssom.js
+index 0137768e955094f3881b947979c01046ca6436cd..c2b7c4fc9c6ff4df4f00dcb0449406f21d4a7548 100644
+--- a/lib/jsdom/living/css/utils/cssom.js
++++ b/lib/jsdom/living/css/utils/cssom.js
+@@ -16,6 +16,32 @@ const CSSNamespaceRule = require("../../../../generated/idl/CSSNamespaceRule.js");
+ const CSSRule = require("../../../../generated/idl/CSSRule.js");
+ const CSSRuleList = require("../../../../generated/idl/CSSRuleList.js");
+ const DOMException = require("../../../../generated/idl/DOMException.js");
++const CSS_RULE_INTERFACES = {
++  CSSContainerRule: () => require("../../../../generated/idl/CSSContainerRule.js"),
++  CSSCounterStyleRule: () => require("../../../../generated/idl/CSSCounterStyleRule.js"),
++  CSSFontFaceRule: () => require("../../../../generated/idl/CSSFontFaceRule.js"),
++  CSSFontFeatureValuesRule: () => require("../../../../generated/idl/CSSFontFeatureValuesRule.js"),
++  CSSFontPaletteValuesRule: () => require("../../../../generated/idl/CSSFontPaletteValuesRule.js"),
++  CSSFunctionDeclarations: () => require("../../../../generated/idl/CSSFunctionDeclarations.js"),
++  CSSFunctionRule: () => require("../../../../generated/idl/CSSFunctionRule.js"),
++  CSSImportRule: () => CSSImportRule,
++  CSSKeyframeRule: () => require("../../../../generated/idl/CSSKeyframeRule.js"),
++  CSSKeyframesRule: () => require("../../../../generated/idl/CSSKeyframesRule.js"),
++  CSSLayerBlockRule: () => require("../../../../generated/idl/CSSLayerBlockRule.js"),
++  CSSLayerStatementRule: () => require("../../../../generated/idl/CSSLayerStatementRule.js"),
++  CSSMarginRule: () => require("../../../../generated/idl/CSSMarginRule.js"),
++  CSSMediaRule: () => require("../../../../generated/idl/CSSMediaRule.js"),
++  CSSNamespaceRule: () => CSSNamespaceRule,
++  CSSNestedDeclarations: () => require("../../../../generated/idl/CSSNestedDeclarations.js"),
++  CSSPageRule: () => require("../../../../generated/idl/CSSPageRule.js"),
++  CSSPositionTryRule: () => require("../../../../generated/idl/CSSPositionTryRule.js"),
++  CSSPropertyRule: () => require("../../../../generated/idl/CSSPropertyRule.js"),
++  CSSScopeRule: () => require("../../../../generated/idl/CSSScopeRule.js"),
++  CSSStartingStyleRule: () => require("../../../../generated/idl/CSSStartingStyleRule.js"),
++  CSSStyleRule: () => require("../../../../generated/idl/CSSStyleRule.js"),
++  CSSSupportsRule: () => require("../../../../generated/idl/CSSSupportsRule.js"),
++  CSSViewTransitionRule: () => require("../../../../generated/idl/CSSViewTransitionRule.js")
++};
+ const dom = require("../parse/tree.js");
+ const parser = require("../parse/parser.js");
+ const contexts = require("../parse/context.js");
+@@ -181,6 +207,7 @@ function createDeclarationBlockRule(name, declarations, parentRule) {
+ function createRule(globalObject, syntax, parentRule, parentStyleSheet) {
+   // Load the concrete rule interface after its base implementations have initialized.
+-  return require(`../../../../generated/idl/${syntax.definition.cssom}.js`).createImpl(
++  const Rule = CSS_RULE_INTERFACES[syntax.definition.cssom]();
++  return Rule.createImpl(
+     globalObject,
+     undefined,
+     {

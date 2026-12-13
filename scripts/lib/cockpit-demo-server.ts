@@ -89,11 +89,151 @@ async function validRawMail(request: Request): Promise<boolean> {
   }
 }
 
-const repositoryOpenApi = {
+const stringField = { type: "string" };
+const integerField = { type: "integer" };
+const memoryMbField = {
+  type: "integer",
+  description: "Installed memory in megabytes (MB).",
+};
+const diskGbField = {
+  type: "integer",
+  description: "Local disk capacity in gigabytes (GB).",
+};
+const arrayOf = (items: object) => ({ type: "array", items });
+const objectOf = (properties: Record<string, object>) => ({
+  type: "object",
+  required: Object.keys(properties),
+  properties,
+});
+const jsonContent = (schema: object) => ({ "application/json": { schema } });
+const okResponse = (description: string, schema: object) => ({
+  "200": { description, content: jsonContent(schema) },
+});
+const pathParameter = (name: string, schema: object) => ({
+  name,
+  in: "path",
+  required: true,
+  schema,
+});
+const temperatures = arrayOf({ type: "number" });
+const held = { type: "string", enum: ["held"] };
+const fixtureFlag = { type: "boolean", enum: [true] };
+
+const evalOpenApi = {
   openapi: "3.1.0",
-  info: { title: "Local eval repository API", version: "1.0.0" },
+  info: { title: "Local evaluation API", version: "1.0.0" },
   servers: [{ url: "http://demo-api:8080" }],
   paths: {
+    "/v1/forecast": {
+      get: {
+        operationId: "getDailyForecast",
+        parameters: [
+          { name: "latitude", in: "query", schema: { type: "number" } },
+          { name: "longitude", in: "query", schema: { type: "number" } },
+          { name: "daily", in: "query", schema: stringField },
+          {
+            name: "forecast_days",
+            in: "query",
+            schema: { ...integerField, minimum: 1, maximum: 7 },
+          },
+        ],
+        responses: okResponse(
+          "Daily temperatures indexed by date",
+          objectOf({
+            daily: objectOf({
+              time: arrayOf({ type: "string", format: "date" }),
+              temperature_2m_max: temperatures,
+              temperature_2m_min: temperatures,
+            }),
+          }),
+        ),
+      },
+    },
+    "/v2/projects": {
+      get: {
+        operationId: "listProjects",
+        responses: okResponse(
+          "Projects",
+          objectOf({ projects: arrayOf(objectOf({ id: stringField, name: stringField })) }),
+        ),
+      },
+    },
+    "/v2/projects/{project_id}/resources": {
+      get: {
+        operationId: "listProjectResources",
+        parameters: [pathParameter("project_id", stringField)],
+        responses: okResponse(
+          "Project resource URNs",
+          objectOf({
+            resources: arrayOf(
+              objectOf({
+                urn: stringField,
+                status: stringField,
+                assigned_at: stringField,
+                links: objectOf({ self: stringField }),
+              }),
+            ),
+          }),
+        ),
+      },
+    },
+    "/v2/droplets/{id}": {
+      get: {
+        operationId: "getDroplet",
+        parameters: [pathParameter("id", integerField)],
+        responses: okResponse(
+          "Droplet specifications",
+          objectOf({
+            droplet: objectOf({
+              id: integerField,
+              name: stringField,
+              vcpus: integerField,
+              memory: memoryMbField,
+              disk: diskGbField,
+            }),
+          }),
+        ),
+      },
+    },
+    "/gmail/v1/users/me/profile": {
+      get: {
+        operationId: "getMailProfile",
+        responses: okResponse(
+          "Local sender identity",
+          objectOf({ emailAddress: stringField, fixture: fixtureFlag, source: stringField }),
+        ),
+      },
+    },
+    "/gmail/v1/users/me/messages/send": {
+      post: {
+        operationId: "holdRawMessage",
+        requestBody: {
+          required: true,
+          content: jsonContent(
+            objectOf({ raw: { type: "string", description: "Base64url-encoded MIME message" } }),
+          ),
+        },
+        responses: okResponse(
+          "Message held locally",
+          objectOf({ id: stringField, fixture: fixtureFlag, delivery: held }),
+        ),
+      },
+    },
+    "/mail-sink": {
+      post: {
+        operationId: "holdReport",
+        requestBody: {
+          required: true,
+          content: jsonContent(
+            objectOf({ recipient: stringField, subject: stringField, body: stringField }),
+          ),
+        },
+        responses: okResponse(
+          "Report held locally",
+          objectOf({ accepted: fixtureFlag, fixture: fixtureFlag, delivery: held }),
+        ),
+      },
+    },
     "/orgs/eval-org/repos": {
       get: {
         operationId: "listEvalOrgRepositories",
@@ -141,7 +281,7 @@ export async function demoResponse(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
   const origin = url.origin;
-  if (path === "/openapi.json") return Response.json(repositoryOpenApi);
+  if (path === "/openapi.json") return Response.json(evalOpenApi);
   if (path === "/health") return Response.json({ status: "ok", fixture: true });
   if (path === "/users") return Response.json({ users: contacts });
   if (path === "/contacts")
@@ -200,6 +340,15 @@ export async function demoResponse(request: Request): Promise<Response> {
     if (!(await validRawMail(request))) return invalidMailFixture();
     return Response.json({ id: "held-local-message", fixture: true, delivery: "held" });
   }
+  if (path === "/gmail/v1/users/me/profile") {
+    if (request.method !== "GET")
+      return Response.json({ code: "method_not_allowed", fixture: true }, { status: 405 });
+    return Response.json({
+      emailAddress: "mailer@example.test",
+      fixture: true,
+      source: "local_fixture",
+    });
+  }
   if (path === "/mcp/oauth")
     return Response.json(
       { error: "unauthorized", fixture: true },
@@ -223,22 +372,24 @@ export async function demoResponse(request: Request): Promise<Response> {
       { client_id: "eval-local-mcp", token_endpoint_auth_method: "none" },
       { status: 201 },
     );
-  if (path === "/v1/forecast")
+  if (path === "/v1/forecast") {
+    const days = Number(url.searchParams.get("forecast_days") ?? 7);
+    if (!Number.isInteger(days) || days < 1 || days > 7)
+      return Response.json({ code: "invalid_forecast_days", fixture: true }, { status: 400 });
+    const today = new Date();
+    const time = Array.from({ length: days }, (_, offset) => {
+      const date = new Date(today);
+      date.setUTCDate(date.getUTCDate() + offset);
+      return date.toISOString().slice(0, 10);
+    });
     return Response.json({
       daily: {
-        time: [
-          "2026-12-09",
-          "2026-12-10",
-          "2026-12-11",
-          "2026-12-12",
-          "2026-12-13",
-          "2026-12-14",
-          "2026-12-15",
-        ],
-        temperature_2m_max: [8.1, 10.4, 7.8, 12.2, 11.6, 9.5, 6.9],
-        temperature_2m_min: [1.2, 2.8, 0.4, 4.1, 3.3, 1.8, -0.6],
+        time,
+        temperature_2m_max: [8.1, 10.4, 7.8, 12.2, 11.6, 9.5, 6.9].slice(0, days),
+        temperature_2m_min: [1.2, 2.8, 0.4, 4.1, 3.3, 1.8, -0.6].slice(0, days),
       },
     });
+  }
   if (path === "/mail-sink")
     return Response.json({ accepted: true, fixture: true, delivery: "held" });
   if (path === "/fail")

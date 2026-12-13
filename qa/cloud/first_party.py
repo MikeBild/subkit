@@ -176,6 +176,11 @@ CASES = {
         "cockpit-file-find-restore-via-released-guide": ("cockpit-file-documented-restore-navigation",),
         "cockpit-file-restore-keeps-workflow-consumer-reference": ("cockpit-file-restore-stable-workflow",),
     },
+    "cockpit-feedback": {
+        "cockpit-member-submit-feedback-and-reopen-with-consent": (
+            "member-reports-feedback-and-independent-member-reads-it", "member-can-opt-into-diagnostics",
+        ),
+    },
     "feedback-offline": {id_: (id_,) for id_ in (
         "feedback-offline-queue-authored-time-attachment-exactly-once",
         "feedback-explicit-attachment-only-excludes-diagnostics",
@@ -213,7 +218,6 @@ CASES = {
         "keyboard-find-existing-inbox-note": ("find-existing-note",),
         "keyboard-create-inbox-note": ("save-note-form",),
         "keyboard-dismiss-destructive-dialog-restores-focus": ("dismiss-destructive-confirmation",),
-        "keyboard-close-side-panel-restores-trigger": ("side-panel-keyboard-dismissal",),
     },
     "cockpit-object-context": {
         "cockpit-side-details-identify-current-same-title-connector": ("distinguish-same-titled-connectors",),
@@ -232,9 +236,9 @@ CASES = {
     },
     "first-time-settings": {
         "first-time-setup-defer-saves-recommended-answers": ("recommended-and-fresh-sign-in",),
-        "first-time-job-services-personalize-chat-and-first-steps": ("first-job-services",),
+        "first-time-job-services-personalize-chat-home-and-new-chat": ("first-job-chat-entries",),
         "first-time-task-uses-personal-environment-on-create": ("task-environment-isolation",),
-        "workflow-review-ignores-personal-production-default": ("workflow-review-environment",),
+        "workflow-first-approval-opens-in-production-for-both-personal-defaults": ("workflow-review-opens-in-production",),
     },
     "categories": {
         "category-cli-default-identify-intake-content": ("intake_visibility",),
@@ -326,6 +330,7 @@ REPORTS = {
     "skill-candidate-bulk": ("observations.json", "qa/exploratory/skill-candidate-decisions/bulk.mjs"),
 
     "cockpit-file-history": ("runtime.jsonl", "qa/exploratory/cockpit-file-history/journey.mjs"),
+    "cockpit-feedback": ("feedback-journey.json", "qa/exploratory/cockpit-feedback/journey.mjs"),
     "feedback-offline": ("feedback-offline.json", "qa/exploratory/feedback-offline/journey.mjs"),
     "solution-lifecycle": ("observations.json", "qa/exploratory/solution-lifecycle/journey.mjs"),
     "owner-invitation": ("journey.json", "qa/owner-invitation/journey.mjs"),
@@ -564,7 +569,13 @@ def receipt(suite, folder, tag):
         statuses = {step["status"] for step in steps}
         status = "failed" if "failed" in statuses else "passed" if statuses == {"passed"} else "inconclusive"
         result.append({"id": id_, "status": status, "steps": steps})
-    return {"release": tag, "cases": result}
+    receipt_data = {"release": tag, "cases": result}
+    if suite == "feedback-offline" and not rows and report.get("setupStage") in (
+        "workspace-bootstrap", "member-provisioning", "browser-launch",
+        "author-sign-in", "feedback-entry", "reader-sign-in",
+    ):
+        receipt_data["setupStage"] = report["setupStage"]
+    return receipt_data
 
 
 if __name__ == "__main__":

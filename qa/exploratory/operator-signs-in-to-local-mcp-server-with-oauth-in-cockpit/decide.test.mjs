@@ -109,3 +109,16 @@ test('a refused account still yields the connection test and the independent sto
   assert.deepEqual(seen.stored_config, { mcp: { transport: 'http' } });
   assert.equal(authorization, null);
 });
+
+test('the saved connector remains in the receipt when the browser cannot reach Test connection', async () => {
+  const { observeSavedConnector } = await import('./saved-connector.mjs');
+  const seen = { test: null, readback: null };
+  await assert.rejects(observeSavedConnector(seen, {
+    signIn: async () => ({ signedIn: true }),
+    testConnection: async () => { throw new Error('test control unavailable'); },
+    readConnector: async () => ({ status: 200, result: { driver: 'mcp', auth_type: 'oauth2' } }),
+  }), /test control unavailable/);
+  assert.equal(seen.readback.status, 200);
+  assert.equal(seen.readback.auth_type, 'oauth2');
+  assert.equal(seen.test, null);
+});

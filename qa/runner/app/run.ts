@@ -6,7 +6,7 @@ import { executeSuite, type SuiteContext } from "../adapters/suite.ts";
 import { sha256File } from "../adapters/system.ts";
 import type { Catalog, Platform } from "../core/catalog.ts";
 import { assessSuite, observedText, type SuiteResult } from "../core/outcome.ts";
-import { profileFor, type TriggerKind } from "../core/plan.ts";
+import { profileFor, selectedCases, type TriggerKind } from "../core/plan.ts";
 import { diagnosticTail, type PublishedEvidence, severityOf } from "../core/publication.ts";
 import { type Subject, subjectLabel } from "../core/subject.ts";
 import { IssueLedger, publishFinding } from "./publish.ts";
@@ -112,10 +112,11 @@ async function runOne(
     workDir: request.workDir,
     subject: request.subject,
     subjectEnv: request.subjectEnv,
+    journeys: request.catalog.journeys.filter((journey) => journey.suite === name),
     ports: [base, base + 1, base + 2],
     browser: request.browser,
     playwrightModule: request.playwrightModule,
-    only: request.only?.filter((id) => suite.cases.includes(id)),
+    only: selectedCases(request.catalog, name, request.subject, request.only),
   };
   ports.log(`▶ ${name} on ${subjectLabel(request.subject)}`);
   const execution = await (ports.execute ?? executeSuite)(name, suite, context);
@@ -229,6 +230,10 @@ export async function runSuites(
   const reports: SuiteReport[] = [];
   const ledger = ports.github ? new IssueLedger(ports.github) : null;
   for (const [index, name] of request.suites.entries()) {
+    if (selectedCases(request.catalog, name, request.subject, request.only).length === 0) {
+      ports.log(`  ${name}: no eligible cases for ${subjectLabel(request.subject)}`);
+      continue;
+    }
     try {
       reports.push(await runOne(request, ports, name, index, ledger));
     } catch (error) {

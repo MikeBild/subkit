@@ -41,7 +41,7 @@ describe("workflow-authoring core and topic skills", () => {
   });
 
   test("the core names the topic skills so they can be loaded on demand", () => {
-    expect(core?.body).toContain("`workflow-authoring-*`");
+    expect(core?.body).toContain("its generator selects `workflow-authoring-*` topic guidance");
     expect(core?.body).toContain("reach you only through `load_skill`");
   });
 

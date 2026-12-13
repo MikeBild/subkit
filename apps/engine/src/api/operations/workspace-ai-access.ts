@@ -57,6 +57,22 @@ export const AiAccessSchema = z
       .describe(
         "Present when a production workspace selects AI test mode. Enabled means model calls return test responses.",
       ),
+    chat_models: z
+      .array(
+        z.object({
+          model: z.string().describe("Model id, the value a conversation stores as its model"),
+          name: z.string().describe("Display name, for example GPT-6.2 Astra"),
+          provider: z.string().describe("Kind of the AI connection that serves the model"),
+          checked: z
+            .boolean()
+            .nullable()
+            .describe("Last capability check for this model; null when it was never checked"),
+        }),
+      )
+      .optional()
+      .describe(
+        "The chat route's models in order. A conversation can pick one of them; the others stay fallbacks.",
+      ),
   })
   .openapi("AiAccess");
 

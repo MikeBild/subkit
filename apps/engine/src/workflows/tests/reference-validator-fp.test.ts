@@ -166,6 +166,21 @@ describe("validateUnsupportedPlaceholders", () => {
     expect(validateUnsupportedPlaceholders(wf(draft.steps as WorkflowDef["steps"]))).toEqual([]);
   });
 
+  test("does not treat JSONata object construction as a request placeholder", () => {
+    const draft = {
+      name: "draft",
+      steps: [
+        {
+          id: "forecast",
+          kind: "transform",
+          language: "jsonata",
+          expression: '${"time": time, "temperature": temperature}',
+        },
+      ],
+    };
+    expect(validateUnsupportedPlaceholders(wf(draft.steps as WorkflowDef["steps"]))).toEqual([]);
+  });
+
   test("still flags ${baduser.x} in a request URL (string interpolation site)", () => {
     const draft = {
       name: "draft",

@@ -33,6 +33,7 @@ export * from "./jsonata-engine.ts";
 export * from "./list.ts";
 export { buildLoopChildScope, resolveForEachCollection } from "./loop-scope.ts";
 export * from "./outcome.ts";
+export { checkOutputContract } from "./output-contract.ts";
 export {
   buildOutputPayload,
   findOutputFile,
@@ -69,6 +70,7 @@ export {
   recoverExecutionPayload,
 } from "./sensitive-payload.ts";
 export * from "./state.ts";
+export { requestRequiresPreparationHold } from "./steps/request/side-effects.ts";
 export {
   beginTenantWork,
   tenantWorkBootId,

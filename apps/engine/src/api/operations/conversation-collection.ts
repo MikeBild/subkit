@@ -22,6 +22,11 @@ import {
   ConversationSchema,
   PatchConversationBody,
 } from "../../http/routes/conversations/schemas.ts";
+import {
+  CHAT_MODEL_NOT_CONFIGURED,
+  CHAT_MODEL_NOT_CONFIGURED_MESSAGE,
+  chatModelAllowed,
+} from "../../llm/index.ts";
 import { IdParam } from "../common-schemas.ts";
 import { defineOperation, reject } from "./index.ts";
 
@@ -333,6 +338,15 @@ export function conversationCollectionOperations(svc: ConversationCollectionServ
     async handler(scope, { id, body }) {
       const principal = scope.principal;
       if (!principal) return reject.unauthorized();
+      if (
+        typeof body.model === "string" &&
+        !(await chatModelAllowed(scope.db, scope.tenant_id, body.model))
+      )
+        return reject.unprocessable(
+          CHAT_MODEL_NOT_CONFIGURED_MESSAGE,
+          undefined,
+          CHAT_MODEL_NOT_CONFIGURED,
+        );
       const row = await svc.patchConversation(
         {
           tenant_id: scope.tenant_id,
@@ -354,7 +368,10 @@ export function conversationCollectionOperations(svc: ConversationCollectionServ
       params: IdParam,
       body: PatchConversationBody,
       response: ConversationSchema,
-      errors: { 404: "Not found" },
+      errors: {
+        404: "Not found",
+        422: "conversation_model_not_configured — the model is not one of the workspace's chat models",
+      },
       toInput: ({ param, json }) => ({ id: (param as IdInput).id, body: json as PatchBody }),
       toBody: same,
     },

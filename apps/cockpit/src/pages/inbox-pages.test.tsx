@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { deriveCollection, initialCollectionState } from "@ui/lib/collection";
 import type { ReactElement } from "react";
 import type { IntakeClip } from "@/api/intake";
 import { renderInRouter } from "@/components/cockpit/patterns/test-utils";
@@ -12,6 +13,8 @@ import {
   tomorrowMorning,
 } from "@/features/inbox/model/inbox-items";
 import { de, item, W } from "@/features/overview/model/overview-model-fixtures.ts";
+import { translate } from "@/lib/i18n";
+import { inboxSearchText } from "@/lib/i18n/inbox-search-test-fixtures";
 import { retirementGerman } from "@/lib/i18n/retirement-test-fixtures";
 import { INBOX_CLIPS_KEY, InboxPage } from "./inbox";
 
@@ -89,6 +92,59 @@ describe("inbox model", () => {
     expect(new Date(tomorrowMorning(now)).getHours()).toBe(8);
     expect(inboxConfig(de, now).limit).toBe(8);
   });
+});
+
+for (const locale of ["en", "de"] as const) {
+  test(`bug #1328: Inbox search finds localized saved bodies in ${locale}`, () => {
+    const note = clip({
+      id: "note",
+      title: "Depot note",
+      body: inboxSearchText.body,
+      url: "",
+    });
+    const unrelated = clip({
+      id: "other",
+      title: "Depot unrelated",
+      body: "Different content",
+      url: "",
+    });
+    const items = clipInboxItems([note, unrelated], links);
+    const config = inboxConfig(
+      (key, values) => translate(locale, key, values),
+      new Date(2026, 11, 5, 12),
+    );
+    const search = (q: string) =>
+      deriveCollection(items, config, initialCollectionState(config, { q })).shown.map(
+        (entry) => entry.id,
+      );
+    expect(search(inboxSearchText.query)).toEqual(["clip:note"]);
+    expect(search(inboxSearchText.mixedCaseQuery)).toEqual(["clip:note"]);
+    expect(search("Depot")).toEqual(["clip:note", "clip:other"]);
+    expect(search("missing")).toEqual([]);
+    expect(search("")).toEqual(["clip:note", "clip:other"]);
+    expect(items[0]?.detail).toBeUndefined();
+  });
+}
+
+test("bug #1328: body search preserves bundles, support filters and closed clip visibility", () => {
+  const items = clipInboxItems(
+    [
+      clip({ id: "first", body: "No match" }),
+      clip({ id: "second", body: inboxSearchText.query }),
+      clip({ id: "support", category: "support", body: inboxSearchText.query }),
+      clip({ id: "discarded", state: "discarded", body: inboxSearchText.query, url: "" }),
+    ],
+    links,
+  );
+  const config = inboxConfig(de, new Date(2026, 11, 5, 12));
+  const state = initialCollectionState(config, { q: inboxSearchText.query });
+  expect(deriveCollection(items, config, state).shown.map((entry) => entry.id)).toEqual([
+    "clip:support",
+    "clips:heise.de",
+  ]);
+  expect(
+    deriveCollection(items, config, { ...state, filter: "support" }).shown.map((entry) => entry.id),
+  ).toEqual(["clip:support"]);
 });
 
 function cache(): QueryClient {

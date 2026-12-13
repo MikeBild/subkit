@@ -4,11 +4,14 @@ import {
   CONTRACT_SECRETS,
   type ContractIssue,
   checkTemplateContract,
+  contractBasePath,
   contractCredential,
   contractKind,
+  contractSecretValues,
   type ExchangeContract,
   ExchangeContractSchema,
   expectedAuthHeader,
+  parseContractBody,
   type SchemaContract,
   scaffoldTemplateContract,
 } from "./contract.ts";
@@ -196,6 +199,34 @@ describe("contractCredential", () => {
       mode: "signed_jwt",
       private_key: "pem",
     });
+  });
+});
+
+describe("contract wire values", () => {
+  test("extracts the base path and preserves protocols embedded in relative paths", () => {
+    expect(contractBasePath("https://api.example.test")).toBe("");
+    expect(contractBasePath("https://api.example.test/v1")).toBe("/v1");
+    expect(contractBasePath("/proxy/https://target.example.test")).toBe(
+      "/proxy/https://target.example.test",
+    );
+  });
+
+  test("preserves a non-JSON request body verbatim", () => {
+    expect(parseContractBody("upstream unavailable")).toBe("upstream unavailable");
+    expect(parseContractBody(null)).toBeNull();
+    expect(parseContractBody('{"items":[]}')).toEqual({ items: [] });
+  });
+});
+
+describe("contractSecretValues", () => {
+  test("a connection without credentials contributes no values to redact", () => {
+    expect(contractSecretValues({ mode: "none" })).toEqual([]);
+  });
+
+  test("header credentials contribute the configured values", () => {
+    expect(
+      contractSecretValues({ mode: "header", headers: { First: "one", Second: "two" } }),
+    ).toEqual(["one", "two"]);
   });
 });
 

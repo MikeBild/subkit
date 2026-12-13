@@ -15,6 +15,7 @@ export const GATE_PATH = join(EVAL_DIR, "gate.json");
 
 export const PROMPT_SOURCES = [
   "apps/engine/src/conversations/agent/prompts.ts",
+  "apps/engine/src/conversations/generated-workflow-schema.ts",
   "apps/engine/src/llm/runtime/context-assembler/base-prompts.ts",
 ] as const;
 

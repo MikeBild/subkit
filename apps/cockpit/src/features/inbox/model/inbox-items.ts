@@ -100,7 +100,11 @@ export function attentionInboxItem(
     id: `attention:${item.id}`,
     kind: attentionKind(item),
     title: subject ?? sentence,
-    detail: subject ? sentence : undefined,
+    detail: subject
+      ? item.reason === "knowledge_review_due"
+        ? t("overview.short.knowledge_review_due")
+        : sentence
+      : undefined,
     ...(retirement
       ? {
           status: {
@@ -218,7 +222,12 @@ export function sortByUrgency(items: readonly InboxItem[]): InboxItem[] {
 export function inboxConfig(t: Translate, now: Date): CollectionConfig<InboxItem> {
   return {
     id: (item) => item.id,
-    text: (item) => `${item.title} ${item.detail ?? ""}`,
+    text: (item) =>
+      [
+        item.title,
+        item.detail ?? "",
+        ...(item.source.type === "clips" ? item.source.clips.map((clip) => clip.body) : []),
+      ].join(" "),
     filters: [
       { id: "all", label: t("col.filter.all"), test: () => true, dot: "bg-foreground" },
       ...INBOX_KINDS.map((kind) => ({

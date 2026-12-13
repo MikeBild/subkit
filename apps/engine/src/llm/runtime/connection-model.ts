@@ -33,6 +33,7 @@ import {
   aiConnectionEndpoint,
   fetchAiConnection,
 } from "./connection-transport.ts";
+import { connectionOpenAiWireApi, openAiLanguageModel } from "./openai-language-model.ts";
 import { modelTenantContext } from "./operator-key-guard.ts";
 
 export function connectionModel(
@@ -88,7 +89,12 @@ export function connectionModel(
   }
   const provider = createOpenAI(options);
   return {
-    language: provider.chat(modelId),
+    language: openAiLanguageModel(
+      provider,
+      options,
+      modelId,
+      connectionOpenAiWireApi(connection.kind),
+    ),
     embedding: provider.embedding(modelId),
     transcription: dialect === "openai" ? provider.transcription(modelId) : null,
   };

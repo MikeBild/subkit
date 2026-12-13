@@ -18,6 +18,7 @@ import { assertTenantActive, lockActiveTenant } from "../identity/index.ts";
 import { invoke } from "../llm/runtime/invoke.ts";
 import { errorFields, log, logger } from "../logging/index.ts";
 import { instrument } from "../observability/runtime-telemetry.ts";
+import { invalidateTenantState } from "../operator/index.ts";
 import { emitResourceChange } from "../pubsub/resource-changes.ts";
 import { describeOne } from "../workflows/catalog-describe.ts";
 import {
@@ -413,7 +414,10 @@ export async function updateKnowledgeSource(
 
     return knowledgeSourceRowToView(updated);
   });
-  if (updatedView) invalidateKnowledgeCache(p.tenant_id);
+  if (updatedView) {
+    invalidateKnowledgeCache(p.tenant_id);
+    if (p.patch.review_due_at !== undefined) invalidateTenantState(p.tenant_id);
+  }
   return updatedView;
 }
 

@@ -1,3 +1,4 @@
+import { supportDe } from "../../apps/cockpit/src/lib/i18n/support.ts";
 import { workflowReviewDe } from "../../apps/cockpit/src/lib/i18n/workflow-review.ts";
 import {
   approveButton,
@@ -5,38 +6,58 @@ import {
   composer,
   conversationIdOf,
   conversationOf,
+  executionsFor,
   pendingApproval,
   removeSavedWorkflows,
   savedWorkflows,
   saveOnlyButton,
   saveThroughCard,
   startCardConversation,
+  startFinalCardConversation,
 } from "./chat.ts";
 import { expect, journeyTest } from "./journey.ts";
 
 journeyTest(
   "chat-first-04-typed-yes-answers-open-card",
-  "typed “ja” answers the one open card",
+  "typed “ja” confirms the one open final card",
   async ({ page, journey }) => {
-    const id = await startCardConversation(page, journey);
+    const { cardId, conversationId, workflowId } = await startFinalCardConversation(page, journey);
     await journey.step(
       "Type “ja” in the composer and send it",
-      "The open card is fulfilled: one list-users draft is saved, no approval stays pending, the card offers no more decision",
+      "The final card is confirmed by the typed reply: its workflow is active, one production run starts, and no decision stays open",
       async () => {
         await composer(page).fill("ja");
         await page.getByTestId("chat-composer-submit").click();
         await expect
-          .poll(() => savedWorkflows(journey.admin).then((rows) => rows.length), {
+          .poll(
+            () =>
+              journey.admin
+                .get<{ items: { id: string; lifecycle: string }[] }>("/v1/workflows")
+                .then((rows) => rows.items.find((row) => row.id === workflowId)?.lifecycle),
+            {
+              timeout: 60_000,
+            },
+          )
+          .toBe("active");
+        await expect
+          .poll(() => executionsFor(journey.admin, workflowId).then((rows) => rows.length), {
             timeout: 60_000,
           })
           .toBe(1);
-        await expect.poll(() => pendingApproval(journey.person, id)).toBeNull();
+        expect((await executionsFor(journey.admin, workflowId))[0]?.execution_environment).toBe(
+          "prod",
+        );
+        await expect.poll(() => pendingApproval(journey.person, conversationId)).toBeNull();
         await expect(approveButton(page)).toBeHidden();
+        const closedCard = page.locator(
+          `[data-testid="chat-closed-card"][data-card-id="${cardId}"]`,
+        );
+        await expect(closedCard).toContainText(supportDe["card.typed"].replace("{text}", "ja"));
+        await expect(page.getByRole("group", { name: "Einzel-Run" })).toBeVisible();
+        return "The originally opened final card shows the typed confirmation; its workflow is active with one production run and no pending decision";
       },
-      { shows: "F024" },
     );
   },
-  { defect: "F024" },
 );
 
 journeyTest(

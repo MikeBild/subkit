@@ -10,6 +10,7 @@ interface Input {
     slug: string;
     attempts: number;
     next: string;
+    preview_step_id: string;
     transform_language: string;
     prompt_must_contain: string[];
   };
@@ -36,6 +37,13 @@ export async function validate(fixture: FixtureRecord): Promise<ValidationResult
     c.check(
       result.next === input.expect.next,
       `next action is ${result.next}, expected ${input.expect.next}`,
+    );
+    const previewSteps = result.recorded_eval.missing_evidence.filter(
+      (entry) => entry.next_action === "dry_run_step",
+    );
+    c.check(
+      previewSteps.length === 1 && previewSteps[0]?.step_id === input.expect.preview_step_id,
+      `expected a step preview for ${input.expect.preview_step_id}, got ${previewSteps.map((step) => step.step_id).join(", ")}`,
     );
     c.check(
       result.validation.ok,

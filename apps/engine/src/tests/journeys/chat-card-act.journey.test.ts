@@ -104,6 +104,45 @@ describe("a chat card has one server state and one decision", () => {
     expect(listed[0]?.elicitation_id).toBe(listed[0]?.id ?? "");
   });
 
+  test("an invalid recipient keeps the same form open for a corrected answer", async () => {
+    const id = await newConversation();
+    await ask(id, {
+      tool: "ask_user_form",
+      args: {
+        question: "Which destination?",
+        fields: [{ type: "text", name: "recipient", label: "Recipient", required: true }],
+      },
+    });
+    const [before] = await cards(id);
+    if (!before?.elicitation_id) throw new Error("Missing open recipient form");
+    const submit = (recipient: string) =>
+      act(id, before.id, { action: "answer", output: { values: { recipient } } });
+    const rejected = await submit("recipient@example.test");
+    expect(rejected.status).toBe(422);
+    expect(await rejected.json()).toMatchObject({
+      code: "elicitation_validation_failed",
+      details: { elicitation_id: before.elicitation_id, field_errors: [{ name: "recipient" }] },
+    });
+    const [after] = await cards(id);
+    expect(after).toMatchObject({
+      id: before.id,
+      elicitation_id: before.elicitation_id,
+      state: "open",
+      answer: null,
+    });
+    expect(await decisionAudits(before.elicitation_id)).toBe(0);
+    getMockProvider().setConversePlan(id, []);
+    const accepted = await submit("#operations");
+    expect(accepted.status).toBe(200);
+    expect((await cards(id))[0]).toMatchObject({
+      id: before.id,
+      elicitation_id: before.elicitation_id,
+      state: "fulfilled",
+      answer: { values: { recipient: "#operations" } },
+    });
+    expect(await decisionAudits(before.elicitation_id)).toBe(1);
+  });
+
   test("a double click decides once and both clicks see the fulfilled card", async () => {
     const id = await newConversation();
     await ask(id, {

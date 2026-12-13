@@ -6,6 +6,7 @@ import {
   WorkflowDefSchema,
 } from "../../workflows/types.ts";
 import { getWorkflowDraft } from "../authoring-state/index.ts";
+import { hasCurrentWorkflowPreview } from "../core/authoring-summary.ts";
 import { turnExecutionSuppression } from "../execution-suppression.ts";
 import { type SaveVerificationEvidence, saveVerificationEvidence } from "../handoff-summary.ts";
 import { buildGateError, missingFreshCheckpoints } from "../tools/authoring-contract.ts";
@@ -247,10 +248,7 @@ async function runSaveGauntlet(
   };
 
   const gateInspectValidate = async (): Promise<ToolResult | null> => {
-    const previewedSeq = fullDraft.state?.checkpoints?.workflow_previewed?.mutation_seq ?? -1;
-    const draftSeq = fullDraft.state?.workflow_mutation_seq ?? 0;
-    const previewSatisfiesInspectValidate =
-      !sensitiveDraft && latestPreview?.ok === true && previewedSeq === draftSeq;
+    const previewSatisfiesInspectValidate = !sensitiveDraft && hasCurrentWorkflowPreview(fullDraft);
     const staleCheckpoints = previewSatisfiesInspectValidate
       ? []
       : missingFreshCheckpoints(fullDraft, ["workflow_inspected", "workflow_validated"]);

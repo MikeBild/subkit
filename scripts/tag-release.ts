@@ -20,12 +20,29 @@ import {
   splitHighlightsFlag,
 } from "./lib/release-highlights.ts";
 import { releaseVersionWasUsed } from "./lib/release-history.ts";
-import { assertReleaseRefsUnchanged, releaseGateContext } from "./release-gate-provenance.ts";
+import {
+  assertReleaseRefsUnchanged,
+  assertReleaseSourceUnchanged,
+  releaseGateContext,
+} from "./release-gate-provenance.ts";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 function git(...args: string[]): string {
   return execFileSync("git", args, { cwd: REPO, encoding: "utf8" }).trim();
+}
+
+function isAncestorOfOriginMain(commit: string): boolean {
+  try {
+    execFileSync("git", ["merge-base", "--is-ancestor", commit, "origin/main"], {
+      cwd: REPO,
+      stdio: "ignore",
+    });
+    return true;
+  } catch (error) {
+    if ((error as { status?: number }).status === 1) return false;
+    throw error;
+  }
 }
 
 const problems: string[] = [];
@@ -199,13 +216,13 @@ try {
   process.exit(1);
 }
 
-if (
-  git("rev-parse", "HEAD") !== head ||
-  git("status", "--porcelain") !== "" ||
-  git("ls-remote", "origin", "refs/heads/main").split(/\s+/)[0] !== head
-) {
-  throw new Error("Release source changed during verification; refusing to publish gate status");
-}
+git("fetch", "origin", "main", "--quiet");
+assertReleaseSourceUnchanged({
+  verified: head,
+  checkout: git("rev-parse", "HEAD"),
+  dirty: git("status", "--porcelain"),
+  onOriginMain: isAncestorOfOriginMain(head),
+});
 assertReleaseRefsUnchanged(
   localTag,
   readLocalTag(),

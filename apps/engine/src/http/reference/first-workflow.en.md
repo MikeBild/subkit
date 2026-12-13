@@ -65,7 +65,9 @@ Choose one of three buttons:
 
 If the trial run left no inputs, the first button reads **Turn on in production** or **Turn on in test**: it saves and turns the workflow on without a run.
 
-You can also answer in the chat. When this is the only open card, “yes” or “go” does the same as **Save and run now**, and “only save” does the same as **Only save**. If several cards are open, SubKit asks once which one you mean. An approval rule of your workspace that covers every effect of the workflow confirms it for you. The card then reads “Confirmed by rule ‘…’.” [When SubKit asks](setup.md#when-subkit-asks) explains these rules.
+In Slack, Google Chat and Telegram, use the button to open the card in the Cockpit. Sign in as the conversation owner to confirm.
+
+You can also answer in the Cockpit chat. When this is the only open card, “yes” or “go” does the same as **Save and run now**, and “only save” does the same as **Only save**. If several cards are open, SubKit asks once which one you mean. An approval rule of your workspace that covers every effect of the workflow confirms it for you. The card then reads “Confirmed by rule ‘…’.” [When SubKit asks](setup.md#when-subkit-asks) explains these rules.
 
 This one confirmation covers saving, turning on, the schedule and the first run, also for a workflow that only reads. A confirmed version keeps running without asking, scheduled runs included, until you revoke it under **Overview › Approvals**. A new version needs no new confirmation as long as it touches no more systems, addresses or write permissions than the confirmed one. If it reaches further, SubKit asks again and names the difference. With two-person approval the card reads “Saved. A second person still has to approve before it runs.”
 

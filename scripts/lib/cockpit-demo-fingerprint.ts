@@ -21,6 +21,7 @@ const cockpitDemoFingerprintInputSet = new Set(cockpitDemoFingerprintInputs);
 const sourceRoots = [
   "apps",
   "packages",
+  "patches",
   "assets",
   "Dockerfile",
   ".dockerignore",

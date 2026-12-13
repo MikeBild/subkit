@@ -3,6 +3,7 @@ import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync } fr
 import { type ParsedKey, utils } from "ssh2";
 import {
   classifyKeyParseFailure,
+  ed25519OpenSshKey,
   normalizePrivateKeyText,
   pkcs8ToSsh2Key,
   privateKeyFormat,
@@ -12,6 +13,7 @@ import {
   sftpAuthConsistencyIssue,
   sftpAuthOf,
   sftpAuthTypeIssue,
+  sftpEcCurveSupported,
   sftpKeyMessage,
   ssh2KeyInput,
 } from "./sftp-auth.ts";
@@ -97,6 +99,18 @@ describe("normalizePrivateKeyText", () => {
     expect(lines.at(-1)).toBe("-----END OPENSSH PRIVATE KEY-----");
     expect(lines.slice(1, -1).join("")).toBe(long);
     expect(lines.slice(1, -1).every((line) => line.length <= 64)).toBe(true);
+  });
+
+  test("removes every run of whitespace from a base64 body", () => {
+    const pasted =
+      "-----BEGIN RSA PRIVATE KEY-----\nQUJD  \t\n\nREVG\n-----END RSA PRIVATE KEY-----";
+    expect(normalizePrivateKeyText(pasted)).toBe(block("RSA PRIVATE KEY", "QUJDREVG"));
+  });
+
+  test("keeps an empty PEM body structurally well formed", () => {
+    expect(
+      normalizePrivateKeyText("-----BEGIN RSA PRIVATE KEY-----\n-----END RSA PRIVATE KEY-----"),
+    ).toBe("-----BEGIN RSA PRIVATE KEY-----\n-----END RSA PRIVATE KEY-----\n");
   });
 
   test("keeps a block with PEM headers and text without a block as given", () => {
@@ -217,6 +231,29 @@ describe("pkcs8ToSsh2Key", () => {
   });
 });
 
+describe("sftpEcCurveSupported", () => {
+  test("allows only SSH ECDSA curves, including when details are unavailable", () => {
+    expect(sftpEcCurveSupported({ namedCurve: "prime256v1" })).toBe(true);
+    expect(sftpEcCurveSupported({ namedCurve: "secp384r1" })).toBe(true);
+    expect(sftpEcCurveSupported({ namedCurve: "secp521r1" })).toBe(true);
+    expect(sftpEcCurveSupported({ namedCurve: "secp224r1" })).toBe(false);
+    expect(sftpEcCurveSupported(undefined)).toBe(false);
+  });
+});
+
+test("writing an OpenSSH Ed25519 key does not alter caller buffers", () => {
+  const seed = Buffer.from(Array.from({ length: 32 }, (_, index) => index));
+  const publicKey = Buffer.from(Array.from({ length: 32 }, (_, index) => 255 - index));
+  const originalSeed = Buffer.from(seed);
+  const originalPublicKey = Buffer.from(publicKey);
+
+  const encoded = ed25519OpenSshKey(seed, publicKey);
+
+  expect(seed).toEqual(originalSeed);
+  expect(publicKey).toEqual(originalPublicKey);
+  expect(encoded).toStartWith("-----BEGIN OPENSSH PRIVATE KEY-----\n");
+});
+
 describe("ssh2KeyInput", () => {
   test("passes OpenSSH and PEM keys through with their passphrase", () => {
     expect(ssh2KeyInput(block("OPENSSH PRIVATE KEY"), "pass")).toEqual({
@@ -224,6 +261,17 @@ describe("ssh2KeyInput", () => {
       key: block("OPENSSH PRIVATE KEY"),
       passphrase: "pass",
     });
+  });
+
+  test("converts an unencrypted PKCS#8 key before passing it to ssh2", () => {
+    const { privateKey } = generateKeyPairSync("ec", {
+      namedCurve: "P-256",
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+      publicKeyEncoding: { type: "spki", format: "pem" },
+    });
+    const input = ssh2KeyInput(privateKey, null);
+    expect(input.ok && input.key.startsWith("-----BEGIN EC PRIVATE KEY-----")).toBe(true);
+    expect(input.ok && input.passphrase).toBeNull();
   });
 
   test("hands a converted PKCS#8 key on without the passphrase", () => {

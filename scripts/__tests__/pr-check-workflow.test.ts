@@ -10,8 +10,14 @@ const workflow = readFileSync(
 );
 const affected = workflow.slice(workflow.indexOf("\n  affected:"));
 
-test("affected shards install Chromium for every local browser sign-in test", () => {
+test("affected shards install Chromium for local sign-in and startup recovery tests", () => {
   expect(affected).toContain("local-(passkey|password-browser)");
+  const pattern = affected.match(/grep -Eq '([^']+)' shard\.txt/)?.[1];
+  expect(pattern).toBeDefined();
+  const result = spawnSync("grep", ["-Eq", pattern!], {
+    input: "apps/engine/src/http/startup-recovery.test.ts\n",
+  });
+  expect(result.status).toBe(0);
 });
 
 test("the changed source coverage floor includes renamed files", () => {
@@ -50,7 +56,9 @@ test("a new first-attempt failure fails the PR even when the retry passes", () =
     mkdirSync(join(base, "apps/desktop"), { recursive: true });
     writeFileSync(join(head, "shard.txt"), `${file}\n`);
     writeFileSync(join(head, "delivery-tests.txt"), `${file}\n`);
-    writeFileSync(join(root, "git"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    writeFileSync(join(root, "git"), '#!/bin/sh\nprintf "%s\\n" "$*" >> git-commands\n', {
+      mode: 0o755,
+    });
     writeFileSync(
       join(root, "bun"),
       [
@@ -74,11 +82,14 @@ test("a new first-attempt failure fails the PR even when the retry passes", () =
       env: {
         ...process.env,
         PATH: `${root}:${process.env.PATH}`,
-        BASE_SHA: "test",
+        BASE_REV: workflow.match(/^ {2}BASE_REV: (.+)$/m)?.[1],
         RUNNER_TEMP: runnerTemp,
       },
       encoding: "utf8",
     });
+    expect(readFileSync(join(head, "git-commands"), "utf8")).toContain(
+      "worktree add -q --detach ../base HEAD^1",
+    );
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("unstable (failed first, passed on retry)");
     expect(readFileSync(join(runnerTemp, "shard-logs", file, "first.log"), "utf8")).toContain(

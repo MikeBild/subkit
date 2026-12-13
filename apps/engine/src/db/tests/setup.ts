@@ -104,12 +104,18 @@ export type TestDb = {
   cleanup: () => Promise<void>;
 };
 
+export function testDatabaseName(label: string, pid: number, nonce: string): string {
+  const prefix = "test_";
+  const suffix = `_${pid}_${nonce}`;
+  const normalizedLabel = label.toLowerCase().replace(/[^a-z0-9_]/g, "_");
+  return prefix + normalizedLabel.slice(0, 63 - prefix.length - suffix.length) + suffix;
+}
+
 export async function createTestDb(
   label: string,
   migrations?: readonly EmbeddedMigration[],
 ): Promise<TestDb> {
-  const rand = randomBytes(6).toString("hex");
-  const dbName = `test_${label}_${process.pid}_${rand}`.toLowerCase().replace(/[^a-z0-9_]/g, "_");
+  const dbName = testDatabaseName(label, process.pid, randomBytes(6).toString("hex"));
 
   const adminUrl = getAdminUrl();
   await ensurePreflight(adminUrl);

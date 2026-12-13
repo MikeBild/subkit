@@ -3,6 +3,7 @@ import {
   NoObjectGeneratedError,
   NoSuchToolError,
   ToolChoiceViolationError,
+  UnsupportedFunctionalityError,
 } from "ai";
 
 export type ProviderCallError = APICallError;
@@ -22,4 +23,8 @@ export function isNoSuchTool(error: unknown): error is NoSuchToolError {
 
 export function isToolChoiceViolation(error: unknown): error is ToolChoiceViolation {
   return ToolChoiceViolationError.isInstance(error);
+}
+
+export function isUnsupportedFunctionality(error: unknown): error is UnsupportedFunctionalityError {
+  return UnsupportedFunctionalityError.isInstance(error);
 }

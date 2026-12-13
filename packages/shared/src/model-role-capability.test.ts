@@ -30,3 +30,11 @@ test("deployments and custom servers keep names this check cannot know", () => {
   expect(modelFitsRole("transcription", "azure", "speech-deployment")).toBe(true);
   expect(modelFitsRole("embeddings", "azure", "claude-opus-5-5")).toBe(false);
 });
+
+test("current chat families on a compatible server stay chat models", () => {
+  for (const model of ["gpt-6.2-astra", "gpt-5.6-sol", "openai/gpt-6-luna"]) {
+    expect(modelFitsRole("chat", "openai_compatible", model)).toBe(true);
+    expect(modelFitsRole("embeddings", "openai_compatible", model)).toBe(false);
+    expect(modelFitsRole("transcription", "openai_compatible", model)).toBe(false);
+  }
+});

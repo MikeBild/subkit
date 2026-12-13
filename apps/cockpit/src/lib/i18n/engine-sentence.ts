@@ -32,6 +32,8 @@ export const engineSentenceEn = {
     "The run stopped before every page was read, so its result would be incomplete.",
   "engine.class.payload_invalid":
     "The message a step built is malformed and was not sent. Fix how the step builds it; the approval still fits.",
+  "engine.code.output_transform_failed":
+    "The workflow could not prepare its final result. Check the output expression against the last step’s result.",
   "engine.code.sensitive_execution_failure":
     "This run works with protected data, so the engine shows only the kind of failure, never the data. The run view names the failing step.",
   "engine.code.graphql_pagination_incomplete":
@@ -123,6 +125,8 @@ export const engineSentenceDe: Record<keyof typeof engineSentenceEn, string> = {
     "Der Run hat gestoppt, bevor alle Seiten gelesen waren. Sein Ergebnis wäre unvollständig.",
   "engine.class.payload_invalid":
     "Die Nachricht, die ein Schritt gebaut hat, ist fehlerhaft und wurde nicht gesendet. Korrigiere, wie der Schritt sie baut; die Freigabe passt weiterhin.",
+  "engine.code.output_transform_failed":
+    "Der Workflow konnte das Endergebnis nicht aufbereiten. Prüfe, ob der Ausgabeausdruck zum Ergebnis des letzten Schritts passt.",
   "engine.code.sensitive_execution_failure":
     "Dieser Run arbeitet mit geschützten Daten, deshalb zeigt die Engine nur die Art des Fehlers, nie die Daten. Die Run-Ansicht nennt den fehlgeschlagenen Schritt.",
   "engine.code.graphql_pagination_incomplete":

@@ -85,6 +85,7 @@ describe("host key pinning", () => {
 
   test("the fingerprint has the ssh-keygen shape", () => {
     expect(sftpHostKeyFingerprint(key)).toBe(`SHA256:${digest}`);
+    expect(sftpHostKeyFingerprint(key)).toBe("SHA256:n2SnR+G5fxMfq7a0Rylsm28CAeefs8U1bmx36JtqgGo");
   });
 
   test("a pin matches with or without the prefix and padding", () => {
@@ -96,7 +97,12 @@ describe("host key pinning", () => {
   test("a missing or different pin never matches", () => {
     expect(sftpHostKeyMatches(null, key)).toBe(false);
     expect(sftpHostKeyMatches("", key)).toBe(false);
+    expect(sftpHostKeyMatches(" \t\n", key)).toBe(false);
     expect(sftpHostKeyMatches(`SHA256:${digest}`, new Uint8Array([9]))).toBe(false);
+  });
+
+  test("surrounding whitespace does not change a supplied pin", () => {
+    expect(sftpHostKeyMatches(` \nSHA256:${digest}=\t`, key)).toBe(true);
   });
 });
 

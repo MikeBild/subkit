@@ -162,6 +162,7 @@ function mapProviderError(err: unknown): ErrorClass | null {
     case "timeout":
       return "timeout";
     case "context_length_exceeded":
+    case "model_unsupported":
       return "validation";
     case "network_5xx":
       return "upstream_5xx";

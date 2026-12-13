@@ -68,6 +68,40 @@ export function routeForTargets(tenantId: string, targets: ModelRouteTarget[]): 
   };
 }
 
+export function routeOffersModel(route: ModelRoute, model: string): boolean {
+  if (route.targets) return route.targets.some((target) => target.model === model);
+  return model === route.primary || (route.fallback !== "" && model === route.fallback);
+}
+
+function swappedSettingsRoute(route: ModelRoute): ModelRoute {
+  const { connection_id, fallback_connection_id, ...rest } = route;
+  return {
+    ...rest,
+    primary: route.fallback,
+    provider: route.fallback_provider,
+    fallback: route.primary,
+    fallback_provider: route.provider,
+    context_cap: contextCapFor(route.fallback),
+    ...(fallback_connection_id ? { connection_id: fallback_connection_id } : {}),
+    ...(connection_id ? { fallback_connection_id: connection_id } : {}),
+  };
+}
+
+export function preferRouteTarget(route: ModelRoute, model: string | null | undefined): ModelRoute {
+  if (!model || model === route.primary) return route;
+  if (!route.targets) {
+    return route.fallback !== "" && model === route.fallback ? swappedSettingsRoute(route) : route;
+  }
+  const chosen = route.targets.find((target) => target.model === model);
+  if (!chosen || chosen === route.targets[0]) return route;
+  const reordered = [chosen, ...route.targets.filter((target) => target !== chosen)];
+  return routeForTargets(route.tenant_id, reordered) ?? route;
+}
+
+export const CHAT_MODEL_NOT_CONFIGURED = "conversation_model_not_configured";
+export const CHAT_MODEL_NOT_CONFIGURED_MESSAGE =
+  "Choose one of the chat models configured under Settings → AI & models.";
+
 type ListedConnection = Awaited<ReturnType<typeof listAiConnections>>[number];
 
 function lastTestPassed(connection: ListedConnection): boolean {

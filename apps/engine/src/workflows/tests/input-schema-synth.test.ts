@@ -1,8 +1,18 @@
 import { describe, expect, it } from "bun:test";
-import { resolveWorkflowInputContract, synthesizeInputSchema } from "../input-schema-synth.ts";
+import {
+  jsonataInputNames,
+  resolveWorkflowInputContract,
+  synthesizeInputSchema,
+} from "../input-schema-synth.ts";
 import type { WorkflowDef } from "../types.ts";
 
 describe("synthesizeInputSchema", () => {
+  it("extracts top-level JSONata $input bindings without treating final-output JS as input", () => {
+    expect(jsonataInputNames('{ "recipient": $input.recipient }')).toEqual(["recipient"]);
+    expect(jsonataInputNames("$input.recipient = 'recipient@example.test'")).toEqual(["recipient"]);
+    expect(jsonataInputNames("$scope.send.data")).toEqual([]);
+  });
+
   it("returns null when no step references ${input.*} or $input.*", () => {
     const dag: WorkflowDef = {
       name: "no-inputs",

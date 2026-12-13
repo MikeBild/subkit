@@ -275,6 +275,7 @@ export function validateWorkflowDef(
   const ITEM_PLACEHOLDER_RE = /\$\{\s*item\.[a-zA-Z_]/;
   for (const step of wf.steps) {
     if (containedStepIds.has(step.id)) continue;
+    if (step.kind === "transform") continue;
     if (step.for_each !== undefined) continue;
     const haystack = JSON.stringify(step);
     if (ITEM_PLACEHOLDER_RE.test(haystack)) {

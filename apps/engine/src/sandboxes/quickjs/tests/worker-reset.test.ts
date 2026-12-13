@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
+import { logger } from "../../../logging/index.ts";
 import { prewarmSandboxWorkers, runJs, runSandboxWorkerJob } from "../runtime.ts";
 import { SandboxRuntimeError, SandboxSyntaxError, SandboxTimeoutError } from "../types.ts";
 import { workerFailureResetReason } from "../worker-protocol.ts";
@@ -67,16 +68,32 @@ describe("sandbox worker reset semantics", () => {
         priority: "hook",
       }),
     ).rejects.toBeInstanceOf(SandboxTimeoutError);
-    const cold = await runJs<number>({
-      code: "return 2;",
-      input: null,
-      clock: null,
-      priority: "hook",
-      limits: { wall_ms: 50 },
-    });
-    expect(cold.output).toBe(2);
-    expect(cold.stats.worker_pid).toBeDefined();
-    expect(cold.stats.worker_pid).not.toBe(before);
+    const timers = spyOn(globalThis, "setTimeout");
+    const info = spyOn(logger, "info");
+    try {
+      const after = await hookPid();
+      expect(after).toBeDefined();
+      expect(after).not.toBe(before);
+      const readyIndex = info.mock.calls.findIndex(
+        ([event]) => event.action === "worker.spawned" && event.pid === after,
+      );
+      expect(readyIndex).toBeGreaterThanOrEqual(0);
+      const readyOrder = info.mock.invocationCallOrder[readyIndex]!;
+      const coldTimers = timers.mock.calls.map((call, index) => ({
+        delay: call[1],
+        order: timers.mock.invocationCallOrder[index]!,
+      }));
+      timers.mockClear();
+      expect(await hookPid()).toBe(after);
+      expect(timers.mock.calls).toHaveLength(1);
+      const jobDeadline = timers.mock.calls[0]![1];
+      const deadlines = coldTimers.filter((timer) => timer.delay === jobDeadline);
+      expect(deadlines).toHaveLength(1);
+      expect(deadlines[0]!.order).toBeGreaterThan(readyOrder);
+    } finally {
+      info.mockRestore();
+      timers.mockRestore();
+    }
   });
 
   test("prewarm stays off unless configured", async () => {

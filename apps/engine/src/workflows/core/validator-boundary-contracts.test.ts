@@ -212,6 +212,20 @@ test("unbound item placeholders in payloads retain their step path and whitespac
   expect(result.errors[0]?.message).toContain("has no `for_each` declared");
 });
 
+test("JavaScript transform template expressions are not request placeholders", () => {
+  const result = validateWorkflowDef(
+    define([
+      {
+        id: "table",
+        kind: "transform",
+        language: "javascript",
+        expression: "return `| ${item.name} |`;",
+      },
+    ]),
+  );
+  expect(result.errors).toEqual([]);
+});
+
 test("invalid properties shapes produce only the schema diagnostic, not invented undeclared input keys", () => {
   for (const properties of [null, "not properties", 42, [], ["unexpected"]]) {
     const result = validateWorkflowDef({

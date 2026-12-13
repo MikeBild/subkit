@@ -339,7 +339,7 @@ if __name__ == "__main__":
             prepare(target)
         elif command == "download":
             name = sys.argv[2]
-            if name not in CLI_AND_COMPOSE + DESKTOP:
+            if name not in CLI_AND_COMPOSE + DESKTOP + ("engine_linux_x64",):
                 raise ValueError(f"Unexpected QA asset: {name}")
             download(target["tag"], name, target["asset_digests"][name], RUNTIME / name)
         else:

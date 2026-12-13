@@ -1,3 +1,4 @@
+import { readableModelName } from "@shared/ai-setup.ts";
 import { type AiModelRole, aiConnectionPreset } from "@shared/llm-providers.ts";
 import { getConfig } from "../../config/loader.ts";
 import type { Executor } from "../../db/index.ts";
@@ -8,6 +9,7 @@ import {
   type CatalogModelProvider,
   DEFAULT_MODELS,
 } from "../model-catalog-view.ts";
+import { modelDisplayName } from "../model-names.ts";
 import { tenantOrigin } from "../persistence/tenant-origin.ts";
 import { aiConnectionEndpoint } from "./connection-transport.ts";
 import { validateProviderSetup, workspaceOwnsProviderKey } from "./model-init.ts";
@@ -25,6 +27,32 @@ export interface WorkspaceAiAccess {
   model: string | null;
   own_key: boolean;
   test_responses?: "enabled" | "blocked";
+  chat_models?: WorkspaceChatModel[];
+}
+
+export interface WorkspaceChatModel {
+  model: string;
+  name: string;
+  provider: string;
+  checked: boolean | null;
+}
+
+export function chatModelName(model: string): string {
+  return modelDisplayName(model) ?? readableModelName(model);
+}
+
+function chatModelOf(row: {
+  model: string;
+  kind: string;
+  last_test: { model?: string; results: Record<string, boolean | null> } | null;
+}): WorkspaceChatModel {
+  const results = row.last_test?.model === row.model ? Object.values(row.last_test.results) : [];
+  return {
+    model: row.model,
+    name: chatModelName(row.model),
+    provider: row.kind,
+    checked: results.length === 0 ? null : !results.includes(false) && results.includes(true),
+  };
 }
 
 const NO_ACCESS: WorkspaceAiAccess = {
@@ -122,6 +150,7 @@ export async function workspaceRoleSetup(db: Executor, tenant: WorkspaceRef, rol
     provider: first.kind,
     model: first.model,
     own_key: first.has_key,
+    ...(role === "chat" ? { chat_models: allowed.map(chatModelOf) } : {}),
   };
   const tools =
     first.last_test?.model === first.model ? (first.last_test.results.tools ?? null) : null;

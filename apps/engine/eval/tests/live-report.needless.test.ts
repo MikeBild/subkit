@@ -127,10 +127,31 @@ describe("scoreScenario · no_needless_question", () => {
     expect((score.targets as ClarificationTargets).no_needless_question).toBe("PASS");
   });
 
-  test("the built-in clarification cases carry no facts, so their questions stay required", () => {
-    const clarifying = LIVE_SCENARIOS.filter((s) => s.kind === "clarification");
-    expect(clarifying.length).toBeGreaterThan(0);
-    for (const spec of clarifying) expect(spec.facts ?? []).toEqual([]);
+  test("built-in destination cases ask only for the missing recipient", () => {
+    const clarifying = LIVE_SCENARIOS.filter((s) => s.destination_after_preview);
+    expect(clarifying.map((s) => s.slug).sort()).toEqual([
+      "underspecified-asks-first",
+      "underspecified-placeholder-rejected",
+    ]);
+    const ask = (question: string) => [
+      turn([call("ask_user_text", { question })], "awaiting_input"),
+    ];
+    for (const spec of clarifying) {
+      expect(needlessQuestions(spec, ask("Which recipient address should I use?"), OFF)).toEqual(
+        [],
+      );
+      for (const [question, fact] of [
+        ["Which weather source?", "weather source"],
+        ["Which city?", "location"],
+        ["Which day?", "period"],
+        ["Which connector?", "connector"],
+      ] as const) {
+        expect(needlessQuestions(spec, ask(question), OFF).map((q) => q.fact)).toContain(fact);
+      }
+    }
+  });
+
+  test("every built-in authoring case declares its known facts", () => {
     for (const spec of LIVE_SCENARIOS.filter((s) => s.kind === "authoring")) {
       expect(spec.facts?.length ?? 0).toBeGreaterThan(0);
     }

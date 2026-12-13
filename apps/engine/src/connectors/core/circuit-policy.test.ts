@@ -6,6 +6,7 @@ import {
   type CircuitRow,
   circuitAfterFailure,
   circuitPauseBlocks,
+  circuitPauseMs,
 } from "./circuit-policy.ts";
 
 const BASE = 60_000;
@@ -29,6 +30,7 @@ describe("the pause a rate limit opens", () => {
     const decision = circuitAfterFailure(closed, rateLimited(T0, T0, 120_000));
     expect(decision.opens).toBe(true);
     expect(decision.pause_ms).toBe(120_000);
+    expect(decision.set.circuit_state).toBe("open");
     expect(decision.set.circuit_open_until?.getTime()).toBe(T0 + 120_000);
   });
 
@@ -75,9 +77,29 @@ describe("growing the pause", () => {
     circuit_pause_ms: BASE,
   };
 
+  test("a previous duration is used only when a new pause grows", () => {
+    expect(
+      circuitPauseMs({ base_ms: BASE, grows: false, previous_ms: 3 * BASE, retry_after_ms: null }),
+    ).toBe(BASE);
+    expect(
+      circuitPauseMs({ base_ms: BASE, grows: true, previous_ms: null, retry_after_ms: null }),
+    ).toBe(BASE);
+  });
+
+  test("rows with only one stored pause field start again at the base duration", () => {
+    for (const row of [
+      { ...open, circuit_open_until: null },
+      { ...open, circuit_pause_ms: null },
+    ]) {
+      const decision = circuitAfterFailure(row, rateLimited(T0 + BASE, T0 + BASE));
+      expect(decision).toMatchObject({ opens: true, grows: false, pause_ms: BASE });
+    }
+  });
+
   test("a request in flight when the pause began neither re-opens nor grows it", () => {
     const decision = circuitAfterFailure(open, rateLimited(T0 - 1_000, T0 + 500));
     expect(decision.opens).toBe(false);
+    expect(decision.grows).toBe(false);
     expect(decision.set).toEqual({ circuit_failure_count: 2 });
   });
 

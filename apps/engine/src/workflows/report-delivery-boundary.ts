@@ -24,6 +24,7 @@ const mailbox = z
   .string()
   .regex(
     /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,63}$/,
+    "A declared report boundary requires a literal mailbox. For a reachable send, omit report_delivery and let the held preview observe the sender and recipient from the prepared message.",
   );
 export const ReportDeliveryBoundarySchema = z
   .object({
@@ -40,6 +41,16 @@ export const ReportDeliveryRefusalSchema = z.enum(REPORT_DELIVERY_REFUSALS);
 
 type ReportMessageInspection =
   | { ok: true; boundary: ReportDeliveryBoundary; subject: string; text: string }
+  | { ok: false; reason: ReportMessageRefusal };
+
+type ReportMessageInspectionWithAlternatives =
+  | {
+      ok: true;
+      boundary: ReportDeliveryBoundary;
+      subject: string;
+      text: string;
+      alternatives?: { plain: string; html: string };
+    }
   | { ok: false; reason: ReportMessageRefusal };
 
 export type ReportDeliveryInspectionRecord =
@@ -154,7 +165,10 @@ function inspectPart(part: string): { type: string; text: string } | Refused {
   return "ok" in body ? body : { type: type[1]!.toLowerCase(), text: body.text };
 }
 
-function inspectAlternative(body: string, boundary: string): { text: string } | Refused {
+function inspectAlternative(
+  body: string,
+  boundary: string,
+): { text: string; alternatives: { plain: string; html: string } } | Refused {
   const open = `--${boundary}\r\n`;
   const separator = `\r\n--${boundary}\r\n`;
   const close = `\r\n--${boundary}--`;
@@ -172,10 +186,12 @@ function inspectAlternative(body: string, boundary: string): { text: string } | 
   if ("ok" in html) return html;
   if (plain.type !== "text/plain" || html.type !== "text/html")
     return refuse("multipart_unsupported");
-  return { text: html.text };
+  return { text: html.text, alternatives: { plain: plain.text, html: html.text } };
 }
 
-export function inspectReportMessage(body: unknown): ReportMessageInspection {
+export function inspectReportMessageAlternatives(
+  body: unknown,
+): ReportMessageInspectionWithAlternatives {
   let value: unknown;
   try {
     value = typeof body === "string" ? JSON.parse(body) : body;
@@ -246,7 +262,7 @@ export function inspectReportMessage(body: unknown): ReportMessageInspection {
   const single = TEXT_TYPE.exec(contentType);
   const alternative = single ? null : ALTERNATIVE_TYPE.exec(contentType);
   let content: ReportDeliveryBoundary["content_type"];
-  let decoded: { text: string } | Refused;
+  let decoded: { text: string; alternatives?: { plain: string; html: string } } | Refused;
   if (single) {
     content = single[1]!.toLowerCase() as "text/plain" | "text/html";
     decoded = decodeBody(message.slice(end + 4), encoding);
@@ -266,6 +282,18 @@ export function inspectReportMessage(body: unknown): ReportMessageInspection {
     boundary: { kind: "gmail_report", to: recipient, from: sender, content_type: content },
     subject: subjectText(subjectWords),
     text: decoded.text,
+    ...(decoded.alternatives ? { alternatives: decoded.alternatives } : {}),
+  };
+}
+
+export function inspectReportMessage(body: unknown): ReportMessageInspection {
+  const inspection = inspectReportMessageAlternatives(body);
+  if (!inspection.ok) return inspection;
+  return {
+    ok: true,
+    boundary: inspection.boundary,
+    subject: inspection.subject,
+    text: inspection.text,
   };
 }
 

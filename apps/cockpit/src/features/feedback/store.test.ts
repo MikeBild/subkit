@@ -221,6 +221,26 @@ describe("feedback store", () => {
     expect(store.get().draft.diagnostics).toBe(true);
   });
 
+  for (const platform of ["browser", "desktop"]) {
+    test(`Settings Help preserves the restored draft's diagnostics opt-out on ${platform}`, async () => {
+      const { env } = environment(
+        platform === "desktop"
+          ? { captureWindow: async () => null, diagnosticsConsent: async () => true }
+          : null,
+      );
+      createFeedbackStore(env).update({
+        text: "Retry with the corrected attachment",
+        diagnostics: false,
+      });
+      const restored = createFeedbackStore(env);
+      await restored.open({ kind: "bug", diagnostics: true });
+      expect(restored.get().draft).toMatchObject({
+        text: "Retry with the corrected attachment",
+        diagnostics: false,
+      });
+    });
+  }
+
   test("a prefill sets kind and text and is added to an existing draft", async () => {
     const store = createFeedbackStore(environment().env);
     await store.open({ kind: "bug", text: "Fehler: X" });

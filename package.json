@@ -1,6 +1,6 @@
 {
   "name": "subkit",
-  "version": "14.11.0",
+  "version": "14.11.4",
   "private": true,
   "workspaces": [
     "apps/cockpit"
@@ -47,6 +47,7 @@
     "@ai-sdk/google": "4.0.128",
     "@ai-sdk/google-vertex": "5.0.149",
     "@ai-sdk/openai": "4.0.125",
+    "@ai-sdk/openai-compatible": "3.0.96",
     "@ai-sdk/otel": "1.0.184",
     "@ai-sdk/provider": "^4.0.39",
     "@bradenmacdonald/s3-lite-client": "^1.0.1",
@@ -90,7 +91,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "core-js-pure": "3.51.0",
-    "cron-parser": "^5.10.6",
+    "cron-parser": "^5.10.7",
     "defuddle": "0.19.7",
     "drizzle-orm": "^0.45.4",
     "fast-json-patch": "^3.1.2",
@@ -142,7 +143,7 @@
   },
   "devDependencies": {
     "@ai-sdk/devtools": "1.0.88",
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.9",
     "@chat-adapter/tests": "4.45.0",
     "@iconify-json/logos": "1.2.20",
     "@iconify-json/simple-icons": "1.2.103",
@@ -160,7 +161,7 @@
     "@types/big.js": "^7.0.0",
     "@types/js-yaml": "^4.0.9",
     "@types/jsdom": "^30.0.0",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.10",
     "@types/papaparse": "^5.5.2",
     "@types/pg": "^8.23.1",
     "@types/react": "19.3.3",

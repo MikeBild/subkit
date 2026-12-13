@@ -1,6 +1,7 @@
 import { findUnsupportedPlaceholders } from "../llm/substitution/unsupported.ts";
 import { findBareItemRefs, rewriteBareItemRefs } from "./bare-item-refs.ts";
 import type { DomainWorkflowDef } from "./domain-types.ts";
+import { boundJavascriptReceivers } from "./js-body-lint.ts";
 import { levenshtein, suggestClosest } from "./levenshtein.ts";
 
 interface Span {
@@ -14,7 +15,7 @@ function computeStringLiteralSpans(text: string): Span[] {
   const n = text.length;
   while (i < n) {
     const ch = text.charCodeAt(i);
-    if (ch === 0x27 || ch === 0x22) {
+    if (ch === 0x27 || ch === 0x22 || ch === 0x60) {
       const quote = ch;
       const start = i;
       i++;
@@ -175,6 +176,7 @@ function collectBarePathReferences(
   text: string,
   knownIds: ReadonlySet<string>,
   emitOffender: (badRef: string) => void,
+  javascript = false,
 ): void {
   const explicit = new Set<string>();
   for (const re of [SCOPE_PLACEHOLDER_RE, JSONATA_SCOPE_RE, JSONATA_STEPS_RE]) {
@@ -185,6 +187,7 @@ function collectBarePathReferences(
     }
   }
   const stringSpans = computeStringLiteralSpans(text);
+  let boundReceivers: ReadonlySet<number> | undefined;
   BARE_PATH_RE.lastIndex = 0;
   for (let bm = BARE_PATH_RE.exec(text); bm !== null; bm = BARE_PATH_RE.exec(text)) {
     const ref = bm[1] ?? "";
@@ -204,6 +207,10 @@ function collectBarePathReferences(
       if (nearestDistance <= 2) break;
     }
     if (nearestDistance > 2) continue;
+    if (javascript) {
+      boundReceivers ??= boundJavascriptReceivers(text);
+      if (boundReceivers.has(matchStart + bm[0].indexOf(ref))) continue;
+    }
     emitOffender(ref);
   }
   JS_SCOPE_ACCESS_RE.lastIndex = 0;
@@ -268,8 +275,11 @@ export function validateStepReferences(def: DomainWorkflowDef): ReferenceValidat
         collectReferences(expression, stepIds, (ref) =>
           emit(step.id, "expression", ref, expression),
         );
-        collectBarePathReferences(expression, stepIds, (ref) =>
-          emit(step.id, "expression", ref, expression),
+        collectBarePathReferences(
+          expression,
+          stepIds,
+          (ref) => emit(step.id, "expression", ref, expression),
+          (step.language ?? "javascript") === "javascript",
         );
       }
       continue;
@@ -296,8 +306,12 @@ export function validateStepReferences(def: DomainWorkflowDef): ReferenceValidat
     collectReferences(outputTransformFn, stepIds, (ref) =>
       emit("(output_transform_function)", "output_transform_function", ref, outputTransformFn),
     );
-    collectBarePathReferences(outputTransformFn, stepIds, (ref) =>
-      emit("(output_transform_function)", "output_transform_function", ref, outputTransformFn),
+    collectBarePathReferences(
+      outputTransformFn,
+      stepIds,
+      (ref) =>
+        emit("(output_transform_function)", "output_transform_function", ref, outputTransformFn),
+      true,
     );
   }
 
@@ -420,20 +434,10 @@ export function validateUnsupportedPlaceholders(
       continue;
     }
     if (step.kind === "transform") {
-      const tx = step as { expression?: string; language?: string };
-      const language = tx.language ?? "javascript";
-      if (tx.expression && language !== "javascript") {
-        visit(step.id, "expression", tx.expression);
-      }
       continue;
     }
     const { for_each: _forEach, data_selector: _dataSelector, ...scannable } = step;
     visit(step.id, "*", scannable);
-  }
-
-  const outputTransform = (def as { output_transform?: unknown }).output_transform;
-  if (typeof outputTransform === "string" && outputTransform.length > 0) {
-    visit("(output_transform)", "output_transform", outputTransform);
   }
 
   return errors;

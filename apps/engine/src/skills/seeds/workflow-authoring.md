@@ -9,7 +9,7 @@ idempotency: none
 maturity: stable
 tags: [authoring, workflow]
 audience: [authoring]
-version: 47
+version: 48
 ---
 
 # Authoring workflows in a conversation
@@ -61,13 +61,13 @@ use POST, PUT, PATCH or DELETE as discovery. For a write-only connector, use
 its documented request contract and the held preview with declared destination
 input. Skipping available read evidence makes the pipeline generate guesses.
 
-1. **Ground** — `get_engine_status`, then `list_connectors` to see what's
-   already wired. For EVERY connector the workflow will call:
-   (a) a read-only `probe_connector`; (b) a read-only `call_connector` when
-   the probe does not cover the needed shape; and
-   (c) `search_docs` / `search_knowledge` when the endpoint surface is
-   unclear. For no-safe-read connectors, use the documented request contract;
-   never dispatch a write to manufacture evidence.
+1. **Ground** — Reuse known IDs/slugs; look up identity only when missing or
+   ambiguous. For each connector with a safe read, make one focused initial
+   `probe_connector` against the documented endpoint relevant to the planned
+   step. Add another focused read, `call_connector`, or docs lookup only for a
+   concrete missing identity, field, pagination, or response shape. For a
+   write-only connector, use its documented request contract and never write
+   to manufacture evidence.
 2. **`author_workflow`** (ONE call) — pass the user's goal VERBATIM plus the
    connector ids/slugs (and an `input_example` when the user supplied one).
    Pass an explicitly requested workflow `name` and `slug` in those tool fields.
@@ -79,6 +79,10 @@ input. Skipping available read evidence makes the pipeline generate guesses.
    schema, trigger), evaluates it against recorded evidence with bounded
    auto-repair, and stashes it as the draft. Read the returned
    `recorded_eval` — findings carry verified `repair.expression` proposals.
+   When rendering a documented measurement, keep its documented unit next to
+   the value. Do not emit a bare number, infer another unit or convert it
+   unless the goal explicitly requests that conversion; preserve the unit's
+   association with its field in every rendered row.
 3. **`dry_run_workflow`** — previews the draft. Dry-runs HOLD WRITES: read
    steps execute live; write steps (sends, posts, publishes) are fully
    resolved — URL, headers, the materialized body — but NOT dispatched;
@@ -118,7 +122,7 @@ publish steps use real upstream data to produce held request artifacts for
 the judge. A full-live preview requires explicit confirmation to record a
 write's actual response. Use destinations supplied by the user (recipient,
 channel or webhook URL), never fabricate placeholders like `test@example.com`.
-For a missing destination, declare a required input without a default (for
+For a missing destination, declare an optional input without a default (for
 example `${input.recipient}`), run the held preview, then ask on that result.
 Never ask before preview or invent a value. If an answer is an example, name it
 and ask for the real one.
@@ -181,15 +185,19 @@ shape that fails at runtime. Follow the order:
    protocol skill(s) (`http-connectors`, `postgres-connectors`,
    `s3-connectors`, `graphql-connectors`) and any domain skill the tenant
    has seeded.
-2. **`list_connectors`.** Note `id`, `slug`, `base_url`, stored credentials.
-3. **Read-only `probe_connector` (MANDATORY when available).** Verify a safe
-   read and record its shape. For write-only connectors, use the documented
-   request contract; never probe with a write.
+2. **`list_connectors`.** List when the available identities are unknown.
+   Reuse a known connector. Request its details only for missing configuration
+   such as the base URL or the exact environment-specific placeholder.
+3. **Read-only `probe_connector` (MANDATORY when available).** Make one
+   focused safe read relevant to the planned step. Add another probe or detail
+   lookup only for a concrete missing identity, field, pagination, or response
+   shape — never browse endpoint depths just to collect more evidence. For
+   write-only connectors, use docs; never probe a write.
 4. **Read-only `call_connector` (probe supplement).** Capture a needed read
    shape. For a write-only operation, preserve documented method, URL and body;
    the held preview is the first resolved request artifact.
-5. **`search_docs` and `search_knowledge`.** Look up endpoints, auth,
-   pagination, response structure. Do not guess paths from the URL.
+5. **`search_docs` and `search_knowledge`.** Look up missing endpoint, auth,
+   pagination or response details. Do not guess paths from the URL.
    For a POST search/report API, use one request step with
    `pagination.parameter_location: "body"`, the vendor's offset/limit names,
    `items_path`, and a bounded `max_pages`; do not unroll guessed page counts
@@ -199,7 +207,7 @@ shape that fails at runtime. Follow the order:
    grounds generation in the recorded shapes; without them it generates
    against guesses.
 
-When in doubt, load more skills rather than fewer.
+Load a topic only when its guidance is needed.
 
 ## Five consecutive failures → ask the user
 
@@ -250,7 +258,7 @@ Technical diagnosis belongs in tool calls, not in the conversation narrative. Do
 
 Own the preparation: inspect, check, repair and save within the actual permission mode. Never ask the user to invoke a tool or interpret code. “Do not run live” still allows the permitted hold-writes preview; an explicit prohibition of previews does not. Preserve existing schedules and destinations unless the user requests a change. Resolve genuinely missing business input through `ask_user_choice`, `ask_user_text` or `ask_user_form`: one short question, clear effects, and a grounded recommendation. Use the canonical confirmation tool for required authority. Report the verified result in 1–3 sentences; no field tables, code or tool names unless requested.
 
-Absence of a report-delivery boundary is missing evidence, NOT proof of malformed email. First check whether the exact-version held preview reached the email step. If an upstream request was held or failed, diagnose that upstream result; rewriting MIME cannot fix missing input. When the email step was held, its `report_delivery_inspection` names the rule the message broke (`not_utf8`, `header_control_byte`, `extra_recipients`, …); start there. The built-in `sk.buildMimeMessage` produces what the review accepts: one sender and one recipient, each `addr` or `Name <addr>`, a Unicode subject, and a UTF-8 text/plain or text/html body, or both as `multipart/alternative`. Do not replace it merely because it is a helper. Hand-built MIME must be encoded with `sk.base64UrlEncodeUtf8`, never `sk.base64UrlEncode`, which keeps one byte per character. Cc, Bcc, Reply-To, custom headers and attachments stay outside the review. Sender and recipient are checked on the materialized message, not inferred from transform source code. Inspect the actual step shape before applying a patch; never guess a `config` wrapper. A successful run with held prerequisites does not verify skipped downstream steps.
+For a reachable send, omit `report_delivery`. Use the authenticated profile’s runtime address as the MIME `From`; the held preview observes it. Declare literal mailboxes only when preparation cannot reach the send. Check held or failed prerequisites before repairing MIME. When the email step was held, its `report_delivery_inspection` names the rule the message broke (`not_utf8`, `header_control_byte`, `extra_recipients`, …); start there. The built-in `sk.buildMimeMessage` produces what the review accepts: one sender and one recipient, each `addr` or `Name <addr>`, a Unicode subject, and a UTF-8 text/plain or text/html body, or both as `multipart/alternative`. Do not replace it merely because it is a helper. Hand-built MIME must be encoded with `sk.base64UrlEncodeUtf8`, never `sk.base64UrlEncode`, which keeps one byte per character. Cc, Bcc, Reply-To, custom headers and attachments stay outside the review. Sender and recipient are checked on the materialized message, not inferred from transform source code. Inspect the actual step shape before applying a patch; never guess a `config` wrapper. A successful run with held prerequisites does not verify skipped downstream steps.
 
 ## Model steps
 
@@ -260,4 +268,4 @@ Give each workflow `output_schema` property a `title` and `x-title` `{"de","en"}
 
 ## Focused authoring skills
 
-Topic rules live in the `workflow-authoring-*` skills of the skill index. Their tools, step kinds, diagnosis codes or phrases mark them loaded and unlock their tools, but their rules reach you only through `load_skill`. Call `load_skill('workflow-authoring-<topic>')` before acting on its topic: `structures` for loops, `for_each`, branches and parallel steps, `transforms` for transform code, `repair` for patches and diagnoses, `automation` and `schedules` for triggers and activation, `boundaries` for effect and request limits, `product-callers` for product identity, storage scope and Supabase, `transactional-mail`, `output-format` and `loop-examples`.
+For a new draft, pass the goal and resolved connectors to `author_workflow`; its generator selects `workflow-authoring-*` topic guidance. When writing or repairing steps yourself, the topic rules reach you only through `load_skill`. Load the relevant topic then or when the generator reports a need. Use `load_skill('workflow-authoring-<topic>')`: `structures` for loops, branches and parallel steps, `transforms` for code, `repair` for patches, `automation` and `schedules` for activation, `boundaries` for limits, `product-callers` for identity and storage, `transactional-mail` only for signed per-request replies or outbox deliveries, `output-format` and `loop-examples`.

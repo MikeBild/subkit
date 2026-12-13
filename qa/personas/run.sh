@@ -37,7 +37,7 @@ printf '%s\n' "$QA_RELEASE" >"$QA_RUNTIME/evidence/release.json"
 stage=compose
 "${compose[@]}" up --detach --wait --wait-timeout 360
 stage=bootstrap
-node qa/smoke.mjs bootstrap cockpit
+node qa/smoke.mjs bootstrap cockpit --without-model
 export SUBKIT_API_KEY=$(cat "$QA_RUNTIME/key")
 rm "$QA_RUNTIME/key"
 stage=journeys

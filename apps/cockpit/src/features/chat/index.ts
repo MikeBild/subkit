@@ -9,6 +9,7 @@ export {
 export { useCardState } from "./hooks/card-state";
 export { selectionFromPath, setChatPath } from "./hooks/chat-path";
 export { useConversation, useConversationList } from "./hooks/conversation";
+export { useConversationModel } from "./hooks/conversation-model";
 export { useChatLookups } from "./hooks/lookups";
 export { useChatPanels } from "./hooks/panels";
 export { usePinnedConversations } from "./hooks/pins";

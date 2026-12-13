@@ -113,6 +113,13 @@ function collectFromJsonataAst(node: unknown, into: ObservationMap): void {
   }
 }
 
+export function jsonataInputNames(expression: string): string[] {
+  const observations: ObservationMap = new Map();
+  const ast = extractAst(expression) as AstNode | null;
+  if (ast) collectFromJsonataAst(ast, observations);
+  return [...observations.keys()];
+}
+
 const JS_INPUT_REF_PATTERNS = [
   /\binput\??\.input\??\.([A-Za-z_$][A-Za-z0-9_$]*)/g,
   /\binput\??\.input\[\s*["']([^"'\]]+)["']\s*\]/g,
@@ -161,8 +168,7 @@ function collectFromStep(step: DomainStepDef, into: ObservationMap): void {
   }
 
   if (step.kind === "branch" && step.when) {
-    const ast = extractAst(step.when) as AstNode | null;
-    if (ast) collectFromJsonataAst(ast, into);
+    for (const name of jsonataInputNames(step.when)) note(into, name);
   }
 }
 
@@ -228,4 +234,43 @@ export function resolveWorkflowInputContract(dag: DomainWorkflowDef): WorkflowIn
       ? []
       : properties;
   return { schema, source, properties, required };
+}
+
+function object(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+export function collectInputPlaceholderPaths(value: unknown): string[][] {
+  const paths: string[][] = [];
+  const visit = (node: unknown): void => {
+    if (typeof node === "string") {
+      for (const token of parsePlaceholders(node).tokens)
+        if (token.kind === "input" && token.path.length > 0) paths.push(token.path);
+      return;
+    }
+    if (Array.isArray(node)) {
+      for (const entry of node) visit(entry);
+      return;
+    }
+    for (const entry of Object.values(object(node) ?? {})) visit(entry);
+  };
+  visit(value);
+  return paths;
+}
+
+function valueAtPath(value: unknown, path: readonly string[]): unknown {
+  let current = value;
+  for (const segment of path) {
+    const currentObject = object(current);
+    if (!currentObject || !(segment in currentObject)) return undefined;
+    current = currentObject[segment];
+  }
+  return current;
+}
+
+export function workflowInputPathProvided(input: unknown, path: readonly string[]): boolean {
+  const value = valueAtPath(input, path);
+  return value !== undefined && value !== null && value !== "";
 }

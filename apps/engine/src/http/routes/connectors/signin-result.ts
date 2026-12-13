@@ -258,7 +258,7 @@ export async function connectorBacklink(
 }
 
 export function cockpitReturn(
-  flow: { connector_id: string; redirect_uri: string },
+  flow: { connector_id: string; redirect_uri: string; installation_id?: string | null },
   outcome: SignInReturn,
 ): Response | null {
   const location = cockpitConnectorUrl({ ...flow, outcome });

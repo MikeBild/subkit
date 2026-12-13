@@ -287,3 +287,17 @@ test("ordinary definitions still require a fresh preview", async () => {
   expect(result).toMatchObject({ ok: false, error_code: "workflow_not_ready" });
   if (!result.ok) expect(result.next_best_actions).toContain("dry_run_workflow");
 });
+
+test("ordinary definitions do not treat a schema-only preview as a full preview", async () => {
+  const conversationId = await freshConversation();
+  await seedApprovedConfirm(conversationId);
+  const draft = withLatestPreview(readyDraft("ordinary-schema-only"), {
+    ok: true,
+    summary: "Structure checked.",
+    redacted: true,
+    mode: "schema_only",
+  });
+  const result = await commitWorkflowAtomic({ ctx: stubToolCtx(conversationId, draft) });
+  expect(result).toMatchObject({ ok: false, error_code: "workflow_not_ready" });
+  if (!result.ok) expect(result.next_best_actions).toContain("dry_run_workflow");
+});

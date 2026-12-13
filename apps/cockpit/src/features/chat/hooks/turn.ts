@@ -32,7 +32,7 @@ import {
 import { cardFromEvent } from "../api/cards";
 import { reduceActivity, startActivity, type TurnActivity } from "../model/activity";
 import type { ChatApprovalOptions } from "../model/approval";
-import { type CardId, cardIdOf, type ServerCard } from "../model/card-flow";
+import type { ServerCard } from "../model/card-flow";
 import type { ChoiceAnswer } from "../model/choice";
 import { asStreamedDiff, type RestoreComposer, type StreamedDiff } from "../model/labels";
 import { applyLiveCall, type LiveCall, reduceLiveCall } from "../model/live-calls";
@@ -60,7 +60,7 @@ type ClaimedChatOperation = ChatOperation & { claimed?: ClaimedFile[]; stopReque
 
 export interface TurnCards {
   readonly received: (card: ServerCard) => void;
-  readonly typed: (cardId: CardId, text: string) => void;
+  readonly typedElicitation: (elicitationId: string, text: string) => void;
 }
 
 const cardsKey = (id: string | null | undefined) => ["conversation-cards", id ?? ""] as const;
@@ -306,7 +306,7 @@ export function useChatTurn({
       const typed = typedRef.current;
       const askedInstead = result.pending_elicitation_id;
       if (typed && (!askedInstead || askedInstead === typed.id))
-        cards?.typed(cardIdOf({ id: typed.id }), typed.text);
+        cards?.typedElicitation(typed.id, typed.text);
       const loaded = await loadTranscript(id);
       if (ownsOperation(variables.operation)) {
         setSelection({ kind: "existing", id });

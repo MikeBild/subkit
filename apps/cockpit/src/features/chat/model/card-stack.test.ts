@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { actFromCatalog, cardRef, supportDelivery, toCatalogCard } from "./card-catalog";
-import { EMPTY_CARD_FLOW, reduceCardFlow, type ServerCard } from "./card-flow";
+import {
+  type CardEvent,
+  cardIdOf,
+  EMPTY_CARD_FLOW,
+  reduceCardFlow,
+  type ServerCard,
+} from "./card-flow";
 import { CARD_TIME, later, serverCard } from "./card-samples";
 import { cardStackOf, type StackMessage, stackMessagesOf } from "./card-stack";
 
@@ -144,6 +150,64 @@ describe("card stack", () => {
       rule: "POST https://notes.example.test/notes",
       savedOnly: false,
     });
+  });
+
+  test("a typed confirmation stays visible when its server timestamp predates the reply", () => {
+    const events: CardEvent[] = [
+      {
+        type: "received",
+        cards: [
+          serverCard({
+            id: "typed-card",
+            elicitation_id: "typed-elicitation",
+            updated_at: CARD_TIME,
+          }),
+        ],
+      } as const,
+      {
+        type: "typed",
+        cardId: cardIdOf({ id: "typed-card" }),
+        text: "ja",
+        at: later(2),
+      } as const,
+      {
+        type: "settled",
+        card: serverCard({
+          id: "typed-card",
+          elicitation_id: "typed-elicitation",
+          state: "fulfilled",
+          updated_at: CARD_TIME,
+        }),
+      } as const,
+    ];
+    const flow = events.reduce(reduceCardFlow, EMPTY_CARD_FLOW);
+    expect(cardStackOf(flow, [user], LABELS).closed.map((item): string => item.id)).toEqual([
+      "typed-card",
+    ]);
+  });
+
+  test("a typed confirmation from an earlier turn is hidden after a later reply", () => {
+    const events: CardEvent[] = [
+      {
+        type: "received",
+        cards: [
+          serverCard({
+            id: "typed-card",
+            elicitation_id: "typed-elicitation",
+            state: "fulfilled",
+            updated_at: CARD_TIME,
+          }),
+        ],
+      } as const,
+      {
+        type: "typed",
+        cardId: cardIdOf({ id: "typed-card" }),
+        text: "ja",
+        at: later(1),
+      } as const,
+    ];
+    const flow = events.reduce(reduceCardFlow, EMPTY_CARD_FLOW);
+    expect(cardStackOf(flow, [{ ...user, created_at: later(2) }], LABELS).closed).toEqual([]);
   });
 
   test("an open support card and the status of a sent request show as support items", () => {

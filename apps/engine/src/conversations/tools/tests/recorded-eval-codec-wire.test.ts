@@ -40,13 +40,16 @@ describe("runRecordedEval — hand-rolled-codec block next-action wire shape", (
 });
 
 describe("MissingEvidenceNextActionSchema — runtime guard at the wire boundary", () => {
-  test("accepts the two canonical next-actions", async () => {
+  test("accepts the canonical next-actions", async () => {
     const { MissingEvidenceNextActionSchema, MISSING_EVIDENCE_NEXT_ACTIONS } = await import(
       "../../recorded-eval.ts"
     );
     expect(MissingEvidenceNextActionSchema.parse(MISSING_EVIDENCE_NEXT_ACTIONS.PREVIEW_GAP)).toBe(
       "dry_run_workflow",
     );
+    expect(
+      MissingEvidenceNextActionSchema.parse(MISSING_EVIDENCE_NEXT_ACTIONS.FIRST_READ_STEP),
+    ).toBe("dry_run_step");
     expect(MissingEvidenceNextActionSchema.parse(MISSING_EVIDENCE_NEXT_ACTIONS.CODEC_REWRITE)).toBe(
       "rewrite_with_sk_base64",
     );

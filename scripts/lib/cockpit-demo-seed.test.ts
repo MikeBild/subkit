@@ -1,7 +1,12 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { tenants, users } from "../../apps/engine/src/db/schema/index.ts";
-import { createTestDb, type TestDb } from "../../apps/engine/src/db/tests/setup.ts";
+import {
+  createTestDb,
+  TEST_DB_HOOK_TIMEOUT,
+  type TestDb,
+} from "../../apps/engine/src/db/tests/setup.ts";
 import { builtinRoleId } from "../../apps/engine/src/rbac/roles.ts";
+import { waitFor } from "../../apps/engine/src/test-helpers/determinism/wait.ts";
 import { previewWorkflowAuthority } from "../../apps/engine/src/workflows/execution-authorities.ts";
 import {
   cockpitDemoId,
@@ -65,7 +70,7 @@ beforeAll(async () => {
     .returning();
   if (!admin) throw new Error("missing test admin");
   adminId = admin.id;
-}, 60_000);
+}, TEST_DB_HOOK_TIMEOUT);
 
 afterAll(async () => {
   if (context) await context.cleanup();
@@ -305,7 +310,43 @@ test("platform files and starter workflows lose mock catalog text after the plat
     [tenantId],
   );
   try {
-    await context.pool.query(createCockpitDemoCatalogRepairSql(tenantId));
+    const catalogWriter = await context.pool.connect();
+    const repairClient = await context.pool.connect();
+    try {
+      await catalogWriter.query("BEGIN");
+      await catalogWriter.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 741937))", [
+        tenantId,
+      ]);
+      const { rows } = await repairClient.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+      const pid = rows[0]?.pid;
+      if (!pid) throw new Error("Missing repair session PID");
+      const repair = repairClient.query(createCockpitDemoCatalogRepairSql(tenantId));
+      try {
+        await waitFor(
+          () =>
+            Promise.race([
+              catalogWriter
+                .query<{ blocked: boolean }>(
+                  "SELECT pg_backend_pid() = ANY(pg_blocking_pids($1)) AS blocked",
+                  [pid],
+                )
+                .then((result) => result.rows[0]?.blocked),
+              repair.then(() => {
+                throw new Error("Catalog repair finished before the concurrent writer committed");
+              }),
+            ]),
+          { label: "catalog repair waits for the vocabulary writer" },
+        );
+        await catalogWriter.query("COMMIT");
+        await repair;
+      } finally {
+        await catalogWriter.query("ROLLBACK");
+        await repair.catch(() => {});
+      }
+    } finally {
+      catalogWriter.release(true);
+      repairClient.release(true);
+    }
     const file = await context.pool.query(
       "SELECT description, category, description_source, category_source FROM files WHERE id=$1",
       [fileId],

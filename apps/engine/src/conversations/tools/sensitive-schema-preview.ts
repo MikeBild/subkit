@@ -41,6 +41,16 @@ export async function schemaOnlyPreviewSummary(
   const report = await runRecordedEval(
     {
       steps,
+      ...(definition.execution_privacy !== undefined
+        ? { execution_privacy: definition.execution_privacy }
+        : {}),
+      ...(definition.input_schema !== undefined ? { input_schema: definition.input_schema } : {}),
+      ...(definition.output_transform_function
+        ? { output_transform_function: definition.output_transform_function }
+        : {}),
+      ...(definition.validation_function
+        ? { validation_function: definition.validation_function }
+        : {}),
       ...(typeof definition.output_transform === "string"
         ? { output_transform: definition.output_transform }
         : {}),

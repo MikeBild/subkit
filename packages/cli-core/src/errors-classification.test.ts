@@ -91,6 +91,23 @@ describe("validation error details", () => {
     }
   });
 
+  test("prints a review link only for a complete approval ID and a valid address", () => {
+    const approval_id = "5149b787-64a9-4570-a6ee-08d38fb454bf";
+    const approval_url = "http://engine.example.test/review";
+    expect(engineErrorDetailLines({ approval_id, approval_url })).toEqual([
+      `Approval: ${approval_id}`,
+      `Review: ${approval_url}`,
+    ]);
+    for (const invalid of [[approval_id], `x${approval_id}`, `${approval_id}x`]) {
+      expect(engineErrorDetailLines({ approval_id: invalid, approval_url })).toEqual([]);
+    }
+    for (const invalid of [[approval_url], `x${approval_url}`, `${approval_url}\u001fend`]) {
+      expect(engineErrorDetailLines({ approval_id, approval_url: invalid })).toEqual([
+        `Approval: ${approval_id}`,
+      ]);
+    }
+  });
+
   test("ignores missing or unrecognized detail collections", () => {
     const callableDetails = Object.assign(() => undefined, { formErrors: ["must be ignored"] });
     const callableFieldErrors = Object.assign(() => undefined, { field: ["must be ignored"] });

@@ -228,7 +228,15 @@ export const planGenerationGuidance = (p: {
     fixed_tokens: p.fixed_tokens + countTokens(formatGenerationSkillIndex(ranked, []) ?? ""),
     reserve_tokens: p.reserve_tokens,
   });
-  const included = selectGenerationGuidance(ranked, budget, p.tokens_of);
+  const fixedTokens = p.fixed_tokens + countTokens(formatGenerationSkillIndex(ranked, []) ?? "");
+  const hardBudget = Math.max(0, p.cap - fixedTokens - p.reserve_tokens);
+  const requested = ranked.filter(
+    ({ skill }) => skill.slug !== null && p.requested_slugs.includes(skill.slug),
+  );
+  const requestedTokens = requested.reduce((total, { skill }) => total + p.tokens_of(skill), 0);
+  const selectionBudget =
+    requestedTokens <= hardBudget ? Math.max(budget, requestedTokens) : budget;
+  const included = selectGenerationGuidance(ranked, selectionBudget, p.tokens_of);
   const includedIds = new Set(included.map((skill) => skill.id));
   const coreLeftOut = ranked
     .filter((entry) => entry.score >= CORE_SCORE && !includedIds.has(entry.skill.id))

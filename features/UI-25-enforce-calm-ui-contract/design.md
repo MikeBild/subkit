@@ -255,3 +255,9 @@ On the first CI run, the existing Settings and six-form Settings-values files ex
 Keep null/undefined alternatives distinct from concrete empty objects during translator values resolution. Resolve concrete initializers, bindings, parameters, properties and returns as before; evaluate `??` by retaining non-nullish left alternatives and substituting the right side only for nullish alternatives. Convert nullish values to the existing empty-substitution representation only at the public values boundary. Object spread continues to treat nullish input as empty. This avoids conflating an empty object with a fallback and preserves unvisited concrete branches under broad Record annotations.
 
 Use a JavaScript execution oracle for null, undefined, non-nullish empty/supplied objects, aliases, properties, returned values and nested fallbacks. Add a separate bilingual real Settings matrix for missing and supplied nullish fallbacks so existing file deadlines remain unchanged. Run ordinary glossary probes and all retained caller and contract checks. Copy, exceptions, draft and original visual comparison hold remain unchanged.
+
+## Owner-approved integration with main
+
+The owner decision of 2026-12-13 explicitly grants visual acceptance for S-9. Record this as owner visual approval, not an independently reproduced historical screenshot comparison. Earlier visual-hold notes above describe historical decisions and are superseded by this approval. Preserve all functional decisions, regression cases, exception identities and process limits.
+
+Integrate current main into factory/1087, resolving features/INDEX.md as the union of both entry sets and retaining main’s next free ID. Verify all configured checks, the named Calm UI contracts and retained caller suites on the integrated head, then push for CI and independent functional acceptance through the regular factory path. Do not merge the PR or enable auto-merge.

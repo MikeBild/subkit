@@ -428,3 +428,24 @@ describe("assertEgressAllowedResolved — DNS resolution", () => {
     expect(resolved).toBe(false);
   });
 });
+
+describe("OAuth endpoint transport", () => {
+  for (const mode of ["strict", "permissive"] as const) {
+    test(`requires HTTPS outside the granted connector scope in ${mode} mode`, () => {
+      const policy = { mode, require_https_outside_local_scope: true } as const;
+      const origin = "http://127.0.0.1:8431";
+      const local = { ...policy, local_mcp: { origin }, local_mcp_granted: true };
+      expect(() => assertEgressAllowed("https://issuer.example.test", policy)).not.toThrow();
+      expect(() => assertEgressAllowed("http://issuer.example.test", policy)).toThrow(
+        "https_required",
+      );
+      expect(() => assertEgressAllowed(origin, local)).not.toThrow();
+      expect(() => assertEgressAllowed(origin, { ...local, local_mcp_granted: false })).toThrow(
+        "https_required",
+      );
+      expect(() => assertEgressAllowed("http://127.0.0.1:8432", local)).toThrow(
+        "local_target_outside_connector",
+      );
+    });
+  }
+});

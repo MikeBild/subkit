@@ -1,6 +1,7 @@
 import type { Translate, TranslationKey } from "@/lib/i18n";
 
 export interface CoverageRule {
+  class?: "egress" | undefined;
   area: string;
   connector_id: string | null;
   operation: string | null;
@@ -30,7 +31,7 @@ function connectorsNotYetCovered(
   rule: CoverageRule,
   existing: ExistingResources | undefined,
 ): ExistingResource[] {
-  if (!existing) return [];
+  if (!existing || rule.class === "egress") return [];
   return existing.legacy.filter(
     (item) =>
       item.kind === "connector" &&
@@ -57,7 +58,8 @@ export function existingOutsideRules(existing: ExistingResources | undefined): E
 }
 
 export function approvalRuleId(rule: Omit<CoverageRule, "mode">): string {
-  return [rule.area, rule.connector_id ?? "*", rule.operation ?? "*"].join("|");
+  const target = [rule.area, rule.connector_id ?? "*", rule.operation ?? "*"].join("|");
+  return rule.class === "egress" ? `egress|${target}` : target;
 }
 
 const AREA_KEYS: Record<string, TranslationKey> = {
@@ -114,11 +116,28 @@ export function ruleCoverageLines(
       mode: rule.mode,
       uses: uses[id] ?? 0,
       notYet: connectorsNotYetCovered(rule, existing),
-      text: t(COVERS[rule.mode][scope], {
-        area: areaLabel(rule.area, t),
-        connector: connector ?? areaLabel(rule.area, t),
-        operation: rule.operation ?? "",
-      }),
+      text:
+        rule.class === "egress"
+          ? t(
+              rule.mode === "allow"
+                ? "workspace.approvals.egressAllow"
+                : "workspace.approvals.egressAsk",
+              {
+                target: [
+                  scope === "workspace"
+                    ? t("workspace.approvals.workspace")
+                    : (connector ?? areaLabel(rule.area, t)),
+                  rule.operation,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              },
+            )
+          : t(COVERS[rule.mode][scope], {
+              area: areaLabel(rule.area, t),
+              connector: connector ?? areaLabel(rule.area, t),
+              operation: rule.operation ?? "",
+            }),
     };
   });
 }

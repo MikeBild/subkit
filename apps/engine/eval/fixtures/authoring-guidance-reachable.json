@@ -221,7 +221,11 @@
         "id": "ground_before_author",
         "category": "contradiction",
         "phases": ["build"],
-        "fragments": ["`search_docs` / `search_knowledge`"]
+        "fragments": [
+          "`search_docs` and `search_knowledge`",
+          "Do not guess paths from the URL.",
+          "**Only then** call `author_workflow`"
+        ]
       },
       {
         "id": "preview_holds_writes",

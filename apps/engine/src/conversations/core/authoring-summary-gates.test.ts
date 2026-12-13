@@ -257,7 +257,7 @@ describe("authoring checkpoint and target gates", () => {
         { ok: true, summary: "ok", step_traces: [] },
         workflow(),
       ),
-    ).toEqual(["inspect_workflow_draft", "validate_draft", "dry_run_workflow"]);
+    ).toEqual(["dry_run_workflow"]);
   });
 
   it("requires a true validation and a true fresh probe independently", () => {
@@ -354,13 +354,7 @@ describe("authoring checkpoint and target gates", () => {
         null,
         incomplete,
       ),
-    ).toEqual([
-      "missing:workflow.name",
-      "missing:workflow.steps",
-      "inspect_workflow_draft",
-      "validate_draft",
-      "dry_run_workflow",
-    ]);
+    ).toEqual(["missing:workflow.name", "missing:workflow.steps", "dry_run_workflow"]);
     const connectorState = freshConnector(
       "connector_inspected",
       "connector_validated",

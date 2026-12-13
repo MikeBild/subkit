@@ -9,6 +9,7 @@ export interface DiscoveredEndpointParam {
   in: "path" | "query" | "header" | "cookie" | "body";
   required: boolean;
   type: string | null;
+  enum?: string[];
 }
 
 export interface DiscoveredEndpointPaginationHint {

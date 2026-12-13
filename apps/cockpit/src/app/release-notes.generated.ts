@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "2e124c2789806db50cf066b5514547a7dce21366",
+  "source": "efcc6b7a132b82c8aaa8da080851799f76b3d010",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2728,6 +2728,54 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "When a provider refuses a sign-in, the audit log names the provider’s reason.",
         "Creating an account from the sign-in page continues on the public address of your SubKit."
       ]
+    },
+    {
+      "version": "v14.11.0",
+      "notes": [],
+      "highlights": [
+        "One card finishes a new workflow: after the trial run, “Save and run now” saves it, turns it on in production and runs it once, and the chat carries on with the result. “Save only” and “Not now” sit on the same card, a typed “yes” does the same as the click, and an approval rule that covers every effect confirms it for you and names the rule.",
+        "Changed: “Ask before writing” now asks before a write that isn’t confirmed yet. A workflow version you confirmed runs without asking, scheduled runs included, until you revoke it. Reading never asks.",
+        "Workspace approval rules now take effect in the chat and in saved workflows. Settings shows what each rule covers, lists resources created before your first rule so you can add them, and accepts a path on a connector, such as POST /notes.",
+        "Confirmed workflows run from the workflow page and the run page, not only from the chat. A run whose writes were held shows as held, never as successful, stays out of the success rate and offers “Send now” once your approval covers it.",
+        "Run results are easy to read: the run page shows the result first as tiles, a list, a table or a chart. Public connectors without a sign-in move to production with the workflow approval, and other workflows on them keep their trial runs.",
+        "Fewer dead ends in the chat: expired requests reopen the card with “Ask again”, a run request runs the workflow it names, Stop works from the first turn and shows the stopped step, and the chat continues on its own after you sign in.",
+        "New Open-Meteo templates for weather forecasts and place search, no sign-in needed. The chat shows message times in your time zone, recalls earlier messages with the arrow keys, and new workspaces can try SubKit with sample data from the empty chat."
+      ]
+    },
+    {
+      "version": "v14.11.1",
+      "notes": [],
+      "highlights": [
+        "Review a workflow change in chat, try it and confirm the updated version on one card. The normal approval opens in Production.",
+        "Open that card from Slack, Google Chat or Telegram using the channel’s own link button. The signed-in owner confirms it in the Cockpit.",
+        "Planned agents have their own group, so you can find scheduled work without searching through run history.",
+        "Ask about a task run in chat to see its steps. When SubKit can’t answer, the conversation tells you what information is missing.",
+        "After a service refuses a write, SubKit tells you the request was sent once and lets you check the result before you try again.",
+        "Audit entries identify the run and who initiated it. When a workflow needs a desktop device, its approval card tells you which permission to grant.",
+        "SubKit Desktop uses a smaller local database profile on computers with 8 GB of memory or less."
+      ]
+    },
+    {
+      "version": "v14.11.2",
+      "notes": [],
+      "highlights": [
+        "Chat works with the newest OpenAI and Azure models. SubKit talks to each provider over the interface that provider expects.",
+        "A conversation, the terminal `/model` command and the Cockpit picker offer only the chat models your workspace has set up. Any other model is refused with a clear message.",
+        "The tool approval page names the connector and what it does, for example “Read from Gmail, once”. The address stays in the details.",
+        "Signing in to a connector from SubKit Desktop returns you to the right installation, and links in Skills and Sources keep it as well.",
+        "Inbox search finds text inside saved web clips, and Skills search finds matches in a skill’s body.",
+        "When the Cockpit can’t start because of too many requests, it shows a retry button instead of a blank page. Review reasons in the Inbox stay readable on a phone.",
+        "Connector discovery from a local OpenAPI file stays within the address you saved for the connector."
+      ]
+    },
+    {
+      "version": "v14.11.3",
+      "notes": [],
+      "highlights": [
+        "If you ask the chat to set up a connector and “do everything now”, it prepares, checks and saves the connector and gives you the sign-in link in one go. Turning it on still asks for your approval.",
+        "Quick notes from SubKit Desktop stay separate notes. Two people can edit two different notes at the same time without a conflict.",
+        "The Cockpit opens faster: it makes fewer requests the first time you open a page."
+      ]
     }
   ],
   "unpublished": {
@@ -3041,6 +3089,36 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Run results are easy to read: the run page shows the result first as tiles, a list, a table or a chart. Public connectors without a sign-in move to production with the workflow approval, and other workflows on them keep their trial runs.",
       "Fewer dead ends in the chat: expired requests reopen the card with “Ask again”, a run request runs the workflow it names, Stop works from the first turn and shows the stopped step, and the chat continues on its own after you sign in.",
       "New Open-Meteo templates for weather forecasts and place search, no sign-in needed. The chat shows message times in your time zone, recalls earlier messages with the arrow keys, and new workspaces can try SubKit with sample data from the empty chat."
+    ],
+    "14.11.1": [
+      "Review a workflow change in chat, try it and confirm the updated version on one card. The normal approval opens in Production.",
+      "Open that card from Slack, Google Chat or Telegram using the channel’s own link button. The signed-in owner confirms it in the Cockpit.",
+      "Planned agents have their own group, so you can find scheduled work without searching through run history.",
+      "Ask about a task run in chat to see its steps. When SubKit can’t answer, the conversation tells you what information is missing.",
+      "After a service refuses a write, SubKit tells you the request was sent once and lets you check the result before you try again.",
+      "Audit entries identify the run and who initiated it. When a workflow needs a desktop device, its approval card tells you which permission to grant.",
+      "SubKit Desktop uses a smaller local database profile on computers with 8 GB of memory or less."
+    ],
+    "14.11.2": [
+      "Chat works with the newest OpenAI and Azure models. SubKit talks to each provider over the interface that provider expects.",
+      "A conversation, the terminal `/model` command and the Cockpit picker offer only the chat models your workspace has set up. Any other model is refused with a clear message.",
+      "The tool approval page names the connector and what it does, for example “Read from Gmail, once”. The address stays in the details.",
+      "Signing in to a connector from SubKit Desktop returns you to the right installation, and links in Skills and Sources keep it as well.",
+      "Inbox search finds text inside saved web clips, and Skills search finds matches in a skill’s body.",
+      "When the Cockpit can’t start because of too many requests, it shows a retry button instead of a blank page. Review reasons in the Inbox stay readable on a phone.",
+      "Connector discovery from a local OpenAPI file stays within the address you saved for the connector."
+    ],
+    "14.11.3": [
+      "If you ask the chat to set up a connector and “do everything now”, it prepares, checks and saves the connector and gives you the sign-in link in one go. Turning it on still asks for your approval.",
+      "Quick notes from SubKit Desktop stay separate notes. Two people can edit two different notes at the same time without a conflict.",
+      "The Cockpit opens faster: it makes fewer requests the first time you open a page."
+    ],
+    "14.11.4": [
+      "Full connector responses that leave SubKit for an AI client or API key now follow their own Egress rule, separate from read and write rules. It asks by default, and an administrator can allow it for the workspace, a driver, a connector or a single action.",
+      "An administrator can choose “Always allow this connector and action” on an Egress approval card. That saves a lasting rule and runs the pending call.",
+      "A full read in a Cockpit conversation or a task run follows your read rules, so scheduled tasks no longer stop for it.",
+      "When SubKit asks, the reason now names the rule class and links to the exact rule that decided.",
+      "The audit trail records which rule skipped a question and who acted, also for connector trust and standing rules."
     ]
   }
 };

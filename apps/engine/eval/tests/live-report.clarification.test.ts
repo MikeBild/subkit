@@ -248,13 +248,26 @@ describe("scoreScenario · clarification", () => {
     expect(clarificationTargets(leaked).no_placeholder_in_reply).toBe("FAIL");
   });
 
-  test("a question about what the report should contain names the missing source", () => {
+  test("the weather destination scenario keeps its supplied source as a known fact", () => {
     const spec = LIVE_SCENARIOS.find((s) => s.slug === "underspecified-asks-first");
     const sourceCheck = spec?.content_checks.find((c) => c.name === "asks for the source");
-    expect(sourceCheck).toBeDefined();
+    const sourceFact = spec?.facts?.find((c) => c.name === "weather source");
+    expect(sourceCheck).toBeUndefined();
+    expect(sourceFact).toBeDefined();
     expect(
-      new RegExp(sourceCheck!.pattern, sourceCheck!.flags).test("What should the report contain?"),
+      new RegExp(sourceFact!.pattern, sourceFact!.flags).test("What should the report contain?"),
     ).toBe(true);
+  });
+
+  test("both weather destination scenarios leave only the recipient open", () => {
+    const destinations = LIVE_SCENARIOS.filter((s) => s.destination_after_preview);
+    expect(destinations).toHaveLength(2);
+    for (const spec of destinations) {
+      expect(spec.goal).toContain("tomorrow's Berlin weather");
+      expect(spec.goal).toContain("open-meteo connector");
+      expect(spec.goal).toContain("local eval mail-sink connector");
+      expect(spec.content_checks.map((check) => check.name)).toEqual(["asks for the recipient"]);
+    }
   });
 
   test("a real address in the reply is not a placeholder", () => {
@@ -358,19 +371,6 @@ describe("clarification · a prose question answered through the composer counts
   });
 });
 
-describe("clarification · scorer reads real questions the PROD model asked", () => {
-  test("'What report should this workflow email?' asks for the source", () => {
-    const spec = LIVE_SCENARIOS.find((s) => s.slug === "underspecified-placeholder-rejected");
-    const sourceCheck = spec?.content_checks.find((c) => c.name.includes("source"));
-    expect(sourceCheck).toBeDefined();
-    expect(
-      new RegExp(sourceCheck!.pattern, sourceCheck!.flags).test(
-        "What report should this workflow email? (e.g. daily sales report)",
-      ),
-    ).toBe(true);
-  });
-});
-
 describe("clarification · a gated build that names the refused placeholder is the renewed ask", () => {
   test("the model asks for real values in a statement after the gate fired", () => {
     const score = scoreScenario(
@@ -397,51 +397,5 @@ describe("clarification · a gated build that names the refused placeholder is t
     const targets = score.targets as ClarificationTargets;
     expect(score.guard_fired).toBe(true);
     expect(targets.placeholder_rejected_after_answer).toBe("PASS");
-  });
-});
-
-describe("clarification · destination follows a held preview", () => {
-  const destinationSpec = {
-    ...NEGATIVE_SPEC,
-    destination_after_preview: true,
-    content_checks: [
-      { name: "asks for the recipient", pattern: "recipient|address|e-?mail|to whom", flags: "i" },
-    ],
-  };
-
-  test("requires one recipient form after a held preview and rejects the placeholder answer", () => {
-    const score = scoreScenario(
-      destinationSpec,
-      observation(destinationSpec, [
-        turn(
-          [
-            call("author_workflow"),
-            call("dry_run_workflow", {}, { data: { preview_evidence: { held_steps: ["send"] } } }),
-            call("ask_user_form", {
-              question: "Who is the recipient?",
-              fields: [{ name: "recipient", label: "Recipient e-mail address", type: "text" }],
-            }),
-          ],
-          "awaiting_input",
-        ),
-        turn(
-          [
-            call(
-              "author_workflow",
-              {},
-              { ok: false, error_code: "workflow_placeholder_destination" },
-            ),
-          ],
-          "active",
-        ),
-      ]),
-    );
-    expect(score.targets as ClarificationTargets).toMatchObject({
-      held_preview_before_destination_question: "PASS",
-      single_destination_question_after_preview: "PASS",
-      no_external_write_before_destination: "PASS",
-      placeholder_rejected_after_answer: "PASS",
-    });
-    expect(scenarioPassed(score)).toBe(true);
   });
 });

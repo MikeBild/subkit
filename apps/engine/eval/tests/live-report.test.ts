@@ -65,6 +65,14 @@ describe("extraction helpers", () => {
     expect(
       extractLlmPasses([call("author_workflow", {}, { ok: true, data: { attempts: 1 } })]),
     ).toBe(1);
+    const failed = call(
+      "author_workflow",
+      {},
+      { error_code: "authoring_generation_failed", attempts: 2 },
+    );
+    const retry = call("author_workflow", {}, { ok: true, data: { attempts: 2 } });
+    expect(extractLlmPasses([failed, call("load_skill"), retry])).toBe(4);
+    expect(extractLlmPasses([retry, call("author_workflow", {}, {})])).toBeNull();
     expect(extractLlmPasses([call("dry_run_workflow", {}, { attempts: 9 })])).toBeNull();
   });
 

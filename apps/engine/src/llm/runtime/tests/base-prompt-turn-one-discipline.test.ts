@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { changeAlwaysAsks } from "../../../conversations/subkit-changes.ts";
+import { decideToolMode } from "../../../conversations/tool-policies.ts";
 import { basePromptFor } from "../context-assembler.ts";
 
 function bullet(prompt: string, header: string): string {
@@ -33,12 +35,12 @@ describe("converse base prompt — TURN-ONE DISCIPLINE behaviour skill", () => {
     expect(gate).toContain("covers its whole preparatory chain");
   });
 
-  it("asks once per creation, at the final run, and counts activate and run as one gate", async () => {
+  it("keeps MCP draft preparation in one chain and activate and run on one card", async () => {
     const once = bullet(
-      (await basePromptFor("converse", "sk_interactive")).content,
-      "ONE CONFIRMATION PER CREATION",
+      (await basePromptFor("converse", "mcp")).content,
+      "CREATION APPROVAL GATES",
     );
-    expect(once).toContain("exactly one human confirmation, at its final run");
+    expect(once).toContain("a human confirmation at its final run");
     expect(once).toContain("Activate and run on one card count as one gate");
     expect(once).toContain("the engine opens that card itself after the green trial");
     expect(once).toContain("read-only and writing workflows alike");
@@ -47,7 +49,6 @@ describe("converse base prompt — TURN-ONE DISCIPLINE behaviour skill", () => {
       "inspect",
       "validate",
       "probe",
-      "moving a connector to production",
       "save as draft or `needs_sign_in`",
       "`request_connector_reauth` for the sign-in link",
     ]) {
@@ -56,6 +57,28 @@ describe("converse base prompt — TURN-ONE DISCIPLINE behaviour skill", () => {
     expect(once).toContain(
       "continue in the same turn: read the current state, run the active version",
     );
+  });
+
+  it("bug #1060: MCP promotion requires approval outside the preparatory chain", async () => {
+    const prompt = (await basePromptFor("converse", "mcp")).content;
+    const preparation = prompt.match(/The chain before it runs without asking: ([^.]+)\./)?.[1];
+    expect(preparation).toBeDefined();
+    expect(preparation).toContain("save as draft or `needs_sign_in`");
+    expect(preparation).not.toMatch(/production|promot/i);
+    expect(prompt).toContain(
+      "Moving a connector to production (`promote_connector`) requires a separate human approval",
+    );
+    expect(prompt).toContain("not covered by the final-run confirmation");
+    expect(prompt).not.toContain("exactly one human confirmation");
+    expect(changeAlwaysAsks("promote_connector", "mcp")).toBe(true);
+    const decision = decideToolMode({
+      tool: "promote_connector",
+      category: "tenant_write",
+      input: { connector_id: "connector-policy-test" },
+      overrides: {},
+    });
+    expect(decision.mode).toBe("confirm_before_execution");
+    expect(decision.rule).toBe("write_gate");
   });
 
   it("no longer limits a creation to one approval-gated action per turn", async () => {

@@ -66,7 +66,7 @@
   <tr>
     <td width="25%" valign="top"><strong>1 · Describe.</strong><br />Say what should happen in your own words. The AI drafts a workflow with fixed steps.</td>
     <td width="25%" valign="top"><strong>2 · Try.</strong><br />A trial run reads for real and holds back every write. You see what it reads, writes and reaches.</td>
-    <td width="25%" valign="top"><strong>3 · Confirm once.</strong><br />One card saves it, turns it on and runs it. A click, a typed “yes” or a workspace rule confirms it.</td>
+    <td width="25%" valign="top"><strong>3 · Confirm once.</strong><br />One card saves it, turns it on and runs it. Confirm in the Cockpit or use a workspace rule. In Slack, Google Chat and Telegram, the button opens the card for its owner.</td>
     <td width="25%" valign="top"><strong>4 · Run.</strong><br />On demand, on a schedule or by webhook, until you revoke it. Every run is recorded.</td>
   </tr>
 </table>
@@ -295,7 +295,7 @@ sequenceDiagram
   SubKit->>AI: Draft a workflow from it
   AI-->>SubKit: Steps, connectors, trigger
   SubKit-->>You: Trial run with reads, writes and services, writes held back
-  You->>SubKit: Confirm once: click, typed yes or workspace rule
+  You->>SubKit: Confirm on the final card in the Cockpit
   Note over SubKit,Systems: From here on the steps are fixed
   SubKit->>Systems: Run the steps with the approved permissions
   Systems-->>SubKit: Results
@@ -494,6 +494,7 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| Edit an existing workflow in chat, try the new version and confirm it on one card. Open the card from Slack, Google Chat or Telegram. | 14.11.1 |
 | Finish a new workflow on one card that saves, turns it on and runs it once, confirm by typing “yes” or with an approval rule, and run confirmed workflows from the workflow page | 14.11.0 |
 | Start every job in the chat: the first answer brings a tested workflow, agent or connection you save with one click, and every other page is a visual second way in | 14.10.0 |
 | Add a service that signs in through its own login page right from the chat | 14.9.2 |

@@ -1,4 +1,5 @@
 import {
+  allowsDirectEgress,
   EgressBlockedError,
   type EgressGuardContext,
   type EgressLookup,
@@ -21,7 +22,7 @@ export function guardedFetch(context: EgressGuardContext, fetchImpl: typeof fetc
       if (input instanceof Request) {
         const resolved = await resolveTenantEgressContext(context);
         if (resolveEgressGuardMode(resolved) === "permissive") {
-          if (!resolved.remote_origin) {
+          if (allowsDirectEgress(resolved)) {
             return fetchImpl(input, withLocalTls(new URL(input.url), init ?? {}, resolved));
           }
           const request = new Request(input, init);
@@ -60,7 +61,7 @@ export async function fetchWithEgressGuard(
   },
 ): Promise<Response> {
   context = await resolveTenantEgressContext(context);
-  if (resolveEgressGuardMode(context) === "permissive" && !context.remote_origin) {
+  if (allowsDirectEgress(context)) {
     return dependencies.fetchImpl(url, withLocalTls(new URL(url), init, context));
   }
   let target = new URL(url);

@@ -27,6 +27,7 @@ import {
   computeSurfaceMode,
   computeWorkflowMissingFields,
 } from "./authoring-summary.ts";
+import { setupSampleSession } from "./setup-sample.ts";
 
 const INTAKE_ITEM_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -352,6 +353,8 @@ export function normalizeDraftDocument(now: DraftClock, raw: unknown): Refreshed
       if (!isRecord(raw.session)) return {};
       const session: DraftDocument["session"] = {};
       if (raw.session.playground === true) session.playground = true;
+      const setupSample = setupSampleSession(raw.session.setup_sample);
+      if (setupSample) session.setup_sample = setupSample;
       if (Array.isArray(raw.session.intake_item_ids)) {
         const intake_item_ids = [...new Set(raw.session.intake_item_ids)].filter(
           (id): id is string => typeof id === "string" && INTAKE_ITEM_ID_RE.test(id),

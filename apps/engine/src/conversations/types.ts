@@ -412,6 +412,11 @@ export interface DraftDocument {
   state?: AuthoringState;
   session?: {
     playground?: boolean | null;
+    setup_sample?: {
+      job: import("@shared/setup-jobs.ts").SetupJob;
+      language: import("@shared/workspace-language.ts").WorkspaceLanguage;
+      definition_digest: string;
+    } | null;
     intake_item_ids?: string[] | null;
     intake_read_item_versions?: Record<string, number> | null;
     intake_review_locked?: boolean | null;

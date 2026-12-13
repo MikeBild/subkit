@@ -6,7 +6,6 @@ import {
   conversationMessages,
   conversations,
   llmUsage,
-  tenants,
 } from "../../db/schema/index.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
 import { DEFAULT_MODELS } from "../../llm/model-catalog-view.ts";
@@ -16,6 +15,7 @@ import {
   anthropicStreamAnswer,
   stubProviderHttp,
 } from "../../test-helpers/provider-http.ts";
+import { setWorkspaceModel } from "../../test-helpers/workspace-model.ts";
 import { createHttpTestServer, createSecondaryTenant, type HttpTestServer } from "./setup.ts";
 
 let srv: HttpTestServer;
@@ -24,10 +24,7 @@ beforeAll(async () => {
   testEnv.LLM_PROVIDER = "mock";
   resetMockProvider();
   srv = await createHttpTestServer("conversation-llm-errors");
-  await srv.db
-    .update(tenants)
-    .set({ llm_primary: "conv-quota-primary", llm_fallback: "conv-quota-fallback" })
-    .where(eq(tenants.id, srv.tenantId));
+  await setWorkspaceModel(srv.tenantId, "conv-quota-primary", "conv-quota-fallback");
 });
 
 afterAll(async () => {

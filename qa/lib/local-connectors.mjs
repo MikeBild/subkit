@@ -9,14 +9,15 @@ import https from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { PIN } from '../release-pin.mjs';
+// Verdicts and local fixtures do not need a launched subject or its generated pin.
+const pinnedCommit = () => JSON.parse(readFileSync(new URL('../coverage/release-pin.json', import.meta.url), 'utf8')).commit;
 
 export const CHAPTER_PATH = 'apps/engine/src/http/reference/local-servers.en.md';
-export function sourceUrl(line, path = CHAPTER_PATH, commit = PIN.commit) {
+export function sourceUrl(line, path = CHAPTER_PATH, commit = pinnedCommit()) {
   return `https://github.com/MikeBild/subkit/blob/${commit}/${path}#L${line}`;
 }
 /** Fetch once per file. A missing citation is an evidence gap handled by runJourney. */
-export async function quotedSourceUrls(path, quotes, { commit = PIN.commit, fetchSource = fetch } = {}) {
+export async function quotedSourceUrls(path, quotes, { commit = pinnedCommit(), fetchSource = fetch } = {}) {
   const response = await fetchSource(`https://raw.githubusercontent.com/MikeBild/subkit/${commit}/${path}`, {
     redirect: 'error', signal: AbortSignal.timeout(15000),
   });

@@ -28,6 +28,23 @@ test("MCP transport preserves every declared authentication mapping", () => {
   }
 });
 
+test("an enterprise-managed MCP connection accepts managed authentication", () => {
+  expect(
+    validateMcpAuthConsistency("mcp", "bearer", { mcp: { auth: { kind: "enterprise_managed" } } }),
+  ).toEqual([]);
+});
+
+test("applies each authentication policy only to its matching driver and mode", () => {
+  expect(validateConnectorAuthType("http", "signed_jwt")).toEqual([]);
+  expect(validateConnectorAuthType("graphql", "signed_jwt")).toEqual([]);
+  expect(validateSignedJwtAuthConfig("bearer", undefined)).toEqual([]);
+  expect(validateMcpAuthConsistency("http", "bearer", undefined)).toEqual([]);
+  expect(validateMcpAuthConsistency("mcp", undefined, undefined)).toEqual([]);
+  expect(validateMcpAuthConsistency("mcp", "bearer", undefined)).toEqual([
+    { path: "config.mcp", message: "config.mcp is required for an mcp connector" },
+  ]);
+});
+
 test("absent and unsupported authentication retain the public diagnostics", () => {
   for (const missing of [undefined, null]) {
     expect(validateConnectorAuthType("mcp", missing)).toEqual([]);

@@ -115,6 +115,7 @@ test("connection, template and recovery facts remain available in the public vie
     template_snapshot: Object.freeze({ driver: "http", version: 3 }),
     last_error: "upstream unavailable",
     circuit_opened_at: new Date("2026-01-03T00:00:00Z"),
+    circuit_open_until: new Date("2026-01-03T00:05:00Z"),
     auth_failed_at: new Date("2026-01-04T00:00:00Z"),
     auth_failed_reason: "token expired",
     health_reason: "authentication required",
@@ -143,6 +144,7 @@ test("an unsaved probe preserves its supplied endpoint and records no saved iden
     config: { mcp: { transport: "http" } },
     operator_quirks: { general: "Versioned endpoint" },
     template_slug: "service-api",
+    template_source: "tenant",
   } as const;
   expect(draftConnectorView(input, observedAt)).toMatchObject({
     id: "unsaved",
@@ -156,14 +158,21 @@ test("an unsaved probe preserves its supplied endpoint and records no saved iden
     config: input.config,
     operator_quirks: input.operator_quirks,
     template_slug: input.template_slug,
+    template_source: input.template_source,
     created_at: observedAt,
     updated_at: observedAt,
     needs_reauth: false,
   });
-  expect(
-    draftConnectorView(
-      { name: "Service", driver: "http", environment: "dev", auth_type: "none" },
-      observedAt,
-    ),
-  ).toMatchObject({ slug: "unsaved", base_url: null, dsn: null, config: {}, template_slug: null });
+  expect(draftConnectorView({ name: "Service", driver: "http" }, observedAt)).toMatchObject({
+    slug: "unsaved",
+    environment: "dev",
+    auth_type: "none",
+    enabled: true,
+    health_state: "ok",
+    circuit_state: "closed",
+    base_url: null,
+    dsn: null,
+    config: {},
+    template_slug: null,
+  });
 });

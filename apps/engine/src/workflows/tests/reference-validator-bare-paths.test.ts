@@ -68,6 +68,33 @@ describe("validateStepReferences · bare-path forms", () => {
     ]);
     expect(validateStepReferences(draft)).toEqual([]);
   });
+
+  test("resolves function parameters and block variables at their point of use", () => {
+    const draft = wf([
+      { id: "repos", kind: "request", method: "GET", path: "/repos" },
+      {
+        id: "table",
+        kind: "transform",
+        expression:
+          "function render({repo}) { return repo.name; } { const repo = {}; let repoz = repo.name; repoz.trim(); } return repo.name;",
+      },
+    ]);
+    expect(validateStepReferences(draft).map((error) => error.bad_reference)).toEqual(["repo"]);
+  });
+
+  test("ignores a JavaScript callback parameter while keeping unknown references", () => {
+    const draft = wf([
+      { id: "repos", kind: "request", method: "GET", url: "https://x/y" },
+      {
+        id: "table",
+        kind: "transform",
+        language: "javascript",
+        expression: "return input.scope.repos.data.map((repo) => { return repo.name; });",
+      },
+      { id: "broken", kind: "transform", language: "javascript", expression: "return repoz.data;" },
+    ]);
+    expect(validateStepReferences(draft).map((error) => error.bad_reference)).toEqual(["repoz"]);
+  });
 });
 
 describe("validateStepReferences · output_transform", () => {

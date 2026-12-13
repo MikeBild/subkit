@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setSystemTime, test } from "bun:test";
 import { demoResponse } from "./cockpit-demo-server.ts";
 
 describe("repository eval fixture", () => {
@@ -47,6 +47,52 @@ describe("repository eval fixture", () => {
     ).toBe(400);
   });
 
+  test("discovers the endpoints used by every workflow eval at the shared base URL", async () => {
+    const spec = await (
+      await demoResponse(new Request("http://demo-api:8080/openapi.json"))
+    ).json();
+    const required = {
+      "/v1/forecast": "get",
+      "/mail-sink": "post",
+      "/v2/projects": "get",
+      "/v2/projects/{project_id}/resources": "get",
+      "/v2/droplets/{id}": "get",
+      "/gmail/v1/users/me/profile": "get",
+      "/gmail/v1/users/me/messages/send": "post",
+    };
+    for (const [path, method] of Object.entries(required)) {
+      expect(spec.paths[path]?.[method]?.responses["200"]).toBeDefined();
+    }
+    const forecast = spec.paths["/v1/forecast"].get;
+    const schema = forecast.responses["200"].content["application/json"].schema;
+    const sample = await (
+      await demoResponse(new Request("http://demo-api:8080/v1/forecast"))
+    ).json();
+    expect(Object.keys(schema.properties.daily.properties).sort()).toEqual(
+      Object.keys(sample.daily).sort(),
+    );
+  });
+
+  test("dates the forecast from today and respects the requested number of days", async () => {
+    setSystemTime(new Date("2028-02-28T23:59:00Z"));
+    try {
+      const url = "http://demo-api:8080/v1/forecast";
+      const full = await (await demoResponse(new Request(url))).json();
+      expect(full.daily.time).toHaveLength(7);
+      for (const invalid of ["0", "8", "1.5", "invalid"]) {
+        expect((await demoResponse(new Request(`${url}?forecast_days=${invalid}`))).status).toBe(
+          400,
+        );
+      }
+      const short = await (await demoResponse(new Request(`${url}?forecast_days=3`))).json();
+      expect(short.daily.time).toEqual(["2028-02-28", "2028-02-29", "2028-03-01"]);
+      expect(short.daily.temperature_2m_max).toEqual(full.daily.temperature_2m_max.slice(0, 3));
+      expect(short.daily.temperature_2m_min).toEqual(full.daily.temperature_2m_min.slice(0, 3));
+    } finally {
+      setSystemTime();
+    }
+  });
+
   test("keeps the existing users compatibility route", async () => {
     const response = await demoResponse(new Request("http://demo-api:8080/users"));
     expect(response.status).toBe(200);
@@ -61,6 +107,14 @@ describe("repository eval fixture", () => {
 
 describe("local provider eval fixtures", () => {
   test("serves deterministic droplet rows and keeps local delivery held", async () => {
+    const spec = await (
+      await demoResponse(new Request("http://demo-api:8080/openapi.json"))
+    ).json();
+    const dropletSchema =
+      spec.paths["/v2/droplets/{id}"].get.responses["200"].content["application/json"].schema
+        .properties.droplet.properties;
+    expect(dropletSchema.memory.description).toContain("megabytes (MB)");
+    expect(dropletSchema.disk.description).toContain("gigabytes (GB)");
     const projectRows = await (
       await demoResponse(new Request("http://demo-api:8080/v2/projects"))
     ).json();
@@ -92,6 +146,13 @@ describe("local provider eval fixtures", () => {
         disk: 160,
       },
     });
+    expect(droplet.droplet.memory).toBe(8192);
+    expect(droplet.droplet.disk).toBe(160);
+    const secondDroplet = await (
+      await demoResponse(new Request("http://demo-api:8080/v2/droplets/202"))
+    ).json();
+    expect(secondDroplet.droplet.memory).toBe(4096);
+    expect(secondDroplet.droplet.disk).toBe(80);
     const raw = Buffer.from(
       "To: eval@example.test\r\nSubject: local fixture\r\n\r\nheld",
       "utf8",
@@ -103,6 +164,14 @@ describe("local provider eval fixtures", () => {
       }),
     );
     expect(await delivery.json()).toMatchObject({ fixture: true, delivery: "held" });
+    const profile = await (
+      await demoResponse(new Request("http://demo-api:8080/gmail/v1/users/me/profile"))
+    ).json();
+    expect(profile).toEqual({
+      emailAddress: "mailer@example.test",
+      fixture: true,
+      source: "local_fixture",
+    });
     expect(
       (
         await demoResponse(

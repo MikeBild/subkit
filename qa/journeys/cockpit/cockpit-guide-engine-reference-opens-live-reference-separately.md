@@ -7,7 +7,7 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Given:** Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.  
 **When:** Open the live engine reference from the guide footer in its own tab while retaining the guide.  
 **Read back through:** Cockpit and Engine HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-cockpit-guide-navigation-b`
 
 **Then (acceptance criteria):**
 

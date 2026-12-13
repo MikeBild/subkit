@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   type DiscoveredConnectorEndpoints,
   evaluateEndpointGrounding,
+  missingNamedRequestConnectors,
   normalizeRequestPath,
   pathMatchesTemplate,
 } from "./endpoint-grounding.ts";
@@ -201,5 +202,62 @@ describe("evaluateEndpointGrounding", () => {
     ];
     const result = evaluateEndpointGrounding(steps, indexFor(SITEKIT));
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("named connector coverage in generated request workflows", () => {
+  const sources = [
+    { id: "reader-id", slug: "reader" },
+    { id: "writer-id", slug: "writer" },
+  ];
+  const goal = "Read from reader and deliver through writer.";
+  const read = { id: "read", kind: "request", connector_id: "reader-id", method: "GET" };
+  const write = {
+    id: "deliver",
+    kind: "request",
+    connector_id: "writer-id",
+    method: "POST",
+    body: { to: "${input.recipient}" },
+  };
+  test("a source-only draft omits the requested delivery connector", () => {
+    expect(missingNamedRequestConnectors(goal, sources, [read])).toEqual(["writer"]);
+    expect(missingNamedRequestConnectors(goal, sources, [read, write])).toEqual([]);
+  });
+  test("a discovery candidate or a partial slug is not a requested dependency", () => {
+    expect(
+      missingNamedRequestConnectors("Use reader with the writer-archive report", sources, [read]),
+    ).toEqual([]);
+  });
+  test("requires delivery through the connector named by its display name", () => {
+    const source = { id: "reader-id", slug: "forecast" };
+    const delivery = { id: "writer-id", slug: "outgoing-23", display_name: "Local report sink" };
+    const request = "Read the forecast and send it through the local report-sink connector.";
+    expect(missingNamedRequestConnectors(request, [source, delivery], [read])).toEqual([
+      delivery.slug,
+    ]);
+    expect(missingNamedRequestConnectors(request, [source, delivery], [read, write])).toEqual([]);
+    const shorter = { id: "other", slug: "other-sink", display_name: "Report Sink" };
+    expect(missingNamedRequestConnectors(request, [delivery, shorter], [read])).toEqual([
+      delivery.slug,
+    ]);
+    const duplicate = { ...delivery, id: "other", slug: "another-route" };
+    expect(missingNamedRequestConnectors(request, [delivery, duplicate, shorter], [read])).toEqual(
+      [],
+    );
+    expect(
+      missingNamedRequestConnectors("Summarize local report sink statistics.", [delivery], [read]),
+    ).toEqual([]);
+  });
+
+  test("connector placeholders and delegated workflows keep their existing resolution", () => {
+    expect(
+      missingNamedRequestConnectors(goal, sources, [
+        read,
+        { ...write, connector_id: undefined, url: "${connector.writer.base_url}/deliver" },
+      ]),
+    ).toEqual([]);
+    expect(
+      missingNamedRequestConnectors(goal, sources, [read, { id: "delegate", kind: "call" }]),
+    ).toEqual([]);
   });
 });

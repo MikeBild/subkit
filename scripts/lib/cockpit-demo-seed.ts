@@ -370,7 +370,7 @@ export function createCockpitDemoCatalogRepairSql(tenantId: string): string {
     ),
     `DELETE FROM catalog_categories c WHERE c.tenant_id=${tenant} AND c.name IN ('mock-category','subkit') AND NOT EXISTS (SELECT 1 FROM workflows w WHERE w.tenant_id=c.tenant_id AND w.category=c.name AND w.deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM connectors n WHERE n.tenant_id=c.tenant_id AND n.category=c.name AND n.deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM knowledge_sources k WHERE k.tenant_id=c.tenant_id AND k.category=c.name AND k.deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM skills s WHERE s.tenant_id=c.tenant_id AND s.category=c.name) AND NOT EXISTS (SELECT 1 FROM files f WHERE f.tenant_id=c.tenant_id AND f.category=c.name AND f.deleted_at IS NULL);`,
   ];
-  return `BEGIN;\n${statements.join("\n")}\nCOMMIT;\n`;
+  return `BEGIN;\nSELECT pg_advisory_xact_lock(hashtextextended(${tenant}::text, 741937));\n${statements.join("\n")}\nCOMMIT;\n`;
 }
 
 export const demoApprovedWorkflow = {

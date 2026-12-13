@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 test("bug #1051: second-admin journey bootstraps with explicit mock AI access", async () => {
-  const results = await mkdtemp(join(tmpdir(), "stdio-bootstrap-"));
+  const results = await mkdtemp(join(await realpath(tmpdir()), "stdio-bootstrap-"));
   const requests: Array<{ path: string; method: string; body: unknown }> = [];
   const server = Bun.serve({
     hostname: "127.0.0.1",
@@ -48,6 +48,13 @@ test("bug #1051: second-admin journey bootstraps with explicit mock AI access", 
     child = spawned;
     const stderr = await new Response(spawned.stderr).text();
     expect(await spawned.exited, stderr).toBe(0);
+    const receipt = JSON.parse(await readFile(join(results, "attempt.json"), "utf8"));
+    expect(receipt.http).toHaveLength(1);
+    expect(receipt.http[0]).toMatchObject({
+      method: "POST",
+      path: "/v1/bootstrap/complete",
+      status: 503,
+    });
     expect(requests).toEqual([
       {
         path: "/v1/bootstrap/complete",
