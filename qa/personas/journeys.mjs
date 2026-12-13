@@ -291,7 +291,7 @@ const journeys = {
       at('verify-limit-and-audit');
       const refused = await run(409, 'persona-limit', approved.authority_id);
       // reference-pair-invites-pause.en.md:34-37: the approved run limit binds.
-      // Observe the independent receiver even if the legacy reason assertion fails.
+      // Observe the independent receiver before checking the refusal reason.
       const afterRefusalCount = await fixtureCount();
       prove({ repeatHttpStatus: 409, repeatRefusal: refused.code, afterRefusalCount });
       assert.equal(afterRefusalCount, 1);
@@ -313,7 +313,7 @@ const journeys = {
         prove({ auditAction: action, auditId: entry.id, resourceId, ...(actorId ? { actorId } : {}) });
       }
       prove({ ...review, effectCount: 1, repeatRefusal: refused.code });
-      assert.equal(refused.code, 'execution_authority_unavailable');
+      assert.equal(refused.code, 'execution_authority_exhausted');
     } finally {
       await Promise.all(contexts.map(context => context.close()));
     }
