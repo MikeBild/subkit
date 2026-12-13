@@ -103,3 +103,27 @@ test("a pending skill opens on the detail shell skeleton, not on list rows", asy
   expect(markup).toContain("-ml-3 mb-3");
   expect(markup).toContain("mb-6 flex min-h-10 flex-wrap items-center gap-3");
 });
+
+test("bug #1356: Skills table exposes dated usage for the correct record and empty history", async () => {
+  permissions = ["skill:read"];
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const base = { status: "active", applies_to: "both", scope: "global", category: "writing", version: 1, updated_at: `${today}T10:00:00Z`, created_at: `${today}T10:00:00Z` };
+  const markup = await html(seeded([[KEYS.skills, { items: [
+    { ...base, id: "used", title: "Used skill", usage_daily: [{ date: yesterday, count: 2 }, { date: today, count: 3 }] },
+    { ...base, id: "empty", title: "Empty skill", usage_daily: [] },
+  ], total: 2 }]]), <SkillsPage />);
+  expect(markup).toContain('<table');
+  for (const header of ["Skill", "Status", "Gilt für", "Geändert", "Nutzung · 14 Tage", "Aktionen"]) {
+    expect(markup).toMatch(new RegExp(`<th[^>]*>${header}</th>`));
+  }
+  const rows = markup.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/g) ?? [];
+  const used = rows.find((row) => row.includes("Used skill")) ?? "";
+  const empty = rows.find((row) => row.includes("Empty skill")) ?? "";
+  expect(used).toContain(`${yesterday}: 2`);
+  expect(used).toContain(`${today}: 3`);
+  expect(used.match(/data-usage-date=/g)).toHaveLength(14);
+  expect(used).toContain('/skills/used');
+  expect(empty).toContain("Keine Nutzung");
+  expect(empty).not.toContain('data-usage-date=');
+});
