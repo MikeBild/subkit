@@ -64,6 +64,7 @@ export {
 const PROVIDER_THROTTLE_FALLBACK_MS = 60_000;
 const FINISHED_TURN_STATES = ["completed", "failed", "cancelled"] as const;
 const ACTIVE_TURN_STATES = ["queued", "running", "parked"] as const;
+const QUESTION_WAITS: ReadonlySet<string> = new Set(["question", "approval", "question_expired"]);
 
 export interface TaskRunTurnFacts {
   id: string | null;
@@ -575,9 +576,10 @@ export async function advanceTaskRun(
     );
     return "observed";
   }
-  if (run.waiting_reason !== "question" && run.waiting_reason !== "approval") return "idle";
+  if (!QUESTION_WAITS.has(run.waiting_reason ?? "")) return "idle";
   const pending = await openQuestion(db, run.tenant_id, conversation_id);
-  if (pending === run.waiting_reason) return "idle";
+  const limited = taskRunLimitReached(run, { max_turns: loaded.task.max_turns }, p.now);
+  if (pending === run.waiting_reason && pending !== "question_expired" && !limited) return "idle";
   const result = await observeTaskRun(
     db,
     {

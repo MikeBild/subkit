@@ -200,6 +200,8 @@ export const tasksEn = {
   "tasks.failure.budget_exhausted": "The AI allowance was used up.",
   "tasks.failure.deadline_exceeded": "The run took longer than allowed.",
   "tasks.failure.turn_limit_reached": "The run used all its rounds without a result.",
+  "tasks.failure.question_expired":
+    "The run asked a question that nobody answered in time, so it ended.",
   "tasks.review.title": "Review result",
   "tasks.review.titleNamed": "Review result of “{name}”",
   "tasks.review.line":
@@ -524,6 +526,8 @@ export const tasksDe: Record<keyof typeof tasksEn, string> = {
   "tasks.failure.deadline_exceeded": "Der Run hat länger gedauert als erlaubt.",
   "tasks.failure.turn_limit_reached":
     "Der Run hat alle Runden verbraucht, ohne ein Ergebnis zu liefern.",
+  "tasks.failure.question_expired":
+    "Der Run hat eine Frage gestellt, die niemand rechtzeitig beantwortet hat, deshalb endete er.",
   "tasks.review.title": "Ergebnis prüfen",
   "tasks.review.titleNamed": "Ergebnis von „{name}“ prüfen",
   "tasks.review.line":

@@ -39341,6 +39341,7 @@
               "budget_exhausted",
               "deadline_exceeded",
               "turn_limit_reached",
+              "question_expired",
               null
             ]
           },
@@ -39673,6 +39674,7 @@
               "budget_exhausted",
               "deadline_exceeded",
               "turn_limit_reached",
+              "question_expired",
               null
             ]
           },

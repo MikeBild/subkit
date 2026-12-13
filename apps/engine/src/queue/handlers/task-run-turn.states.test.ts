@@ -101,7 +101,7 @@ describe("task.run-turn maps what happens in a turn to the run", () => {
     ]);
   }, 180_000);
 
-  test("an expired question keeps waiting under its own reason", async () => {
+  test("an expired question ends the run under its own code, with an audit entry", async () => {
     const { w, run } = await freshRun();
     script(run.conversation_id, [
       { tool: "ask_user_confirm", args: { question: "Send it to everyone?", destructive: true } },
@@ -118,10 +118,18 @@ describe("task.run-turn maps what happens in a turn to the run", () => {
       );
     const scope = { tenant_id: w.tenant_id, task_run_id: run.id, now: FIXED_NOW };
     expect(await advanceTaskRun(db, scope)).toBe("observed");
-    expect(await runRow(w, run.id)).toMatchObject({
-      state: "waiting",
-      waiting_reason: "question_expired",
+    const ended = await runRow(w, run.id);
+    expect(ended).toMatchObject({
+      state: "failed",
+      waiting_reason: null,
+      failure_code: "question_expired",
     });
+    expect(ended.ended_at).not.toBeNull();
+    expect((await auditOf(w.tenant_id, run.id)).map((row) => row.action)).toEqual([
+      "task_run.started",
+      "task_run.waiting",
+      "task_run.failed",
+    ]);
     expect(await advanceTaskRun(db, scope)).toBe("idle");
     expect(await queuedJobs(run.id)).toHaveLength(0);
   }, 180_000);

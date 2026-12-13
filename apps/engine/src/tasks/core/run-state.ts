@@ -149,15 +149,19 @@ export function decideTaskRunState(
     return settle("failed", { failure_code: "playbook_cancelled" });
   if ((playbook.status === "prepared" || playbook.awaiting_result_confirmation) && !rejected)
     return settle("result_ready");
-  if (observation.pending_elicitation)
+  if (observation.pending_elicitation === "question_expired")
+    return settle("failed", { failure_code: "question_expired" });
+  const limit = taskRunLimitCode({ turns_used, deadline_at: run.deadline_at }, limits, now);
+  if (observation.pending_elicitation) {
+    if (limit) return settle("failed", { failure_code: limit });
     return settle("waiting", { waiting_reason: observation.pending_elicitation });
+  }
   if (failure?.code === "llm_spend_limit_reached")
     return settle("waiting", { waiting_reason: "budget" });
   if (failure?.code === "ai_access_missing")
     return settle("waiting", { waiting_reason: "ai_access" });
   if (failure && failure.code !== TASK_TURN_STOPPED && !failure.retry_at)
     return settle("failed", { failure_code: normalizeFailureCode(failure.code) });
-  const limit = taskRunLimitCode({ turns_used, deadline_at: run.deadline_at }, limits, now);
   if (limit) return settle("failed", { failure_code: limit });
   if (failure?.code === TASK_TURN_STOPPED || (observation.turn_interrupted && !stale))
     return settle("waiting", { waiting_reason: "turn_stopped" });
