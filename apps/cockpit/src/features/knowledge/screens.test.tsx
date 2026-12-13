@@ -1,9 +1,11 @@
-import { expect, mock, test } from "bun:test";
+import { afterEach, expect, mock, setSystemTime, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { loginHref } from "@/app/login-href";
 import { useOptionalSession } from "@/app/session-context";
 import { renderInRouter } from "@/components/cockpit/patterns/test-utils";
+
+afterEach(() => setSystemTime());
 
 let permissions: string[] = [];
 mock.module("@/app/session", () => ({
@@ -107,8 +109,9 @@ test("a pending skill opens on the detail shell skeleton, not on list rows", asy
 
 test("bug #1356: Skills table exposes dated usage for the correct record and empty history", async () => {
   permissions = ["skill:read"];
-  const today = new Date().toISOString().slice(0, 10);
-  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  setSystemTime(new Date("2026-12-11T12:00:00Z"));
+  const today = "2026-12-11";
+  const yesterday = "2026-12-10";
   const base = {
     status: "active",
     applies_to: "both",

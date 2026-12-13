@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { randomUUID } from "node:crypto";
 import { AuditAction } from "../../audit/types.ts";
 import { auditLog } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
+import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
 import { getNowProvider, setTestNow } from "../../utils/clock.ts";
 import { createSkill, listSkillSummaries } from "../service.ts";
@@ -29,13 +29,14 @@ test("bug #1356: inventory counts only explicit successful loads by UTC day, Ski
   const alpha = await makeSkill("Alpha");
   const beta = await makeSkill("Beta");
   const empty = await makeSkill("Empty");
+  const nextId = createDeterministicUuidFactory(1356);
   const event = (ts: string, overrides: Partial<typeof auditLog.$inferInsert> = {}) => ({
-    id: randomUUID(),
+    id: nextId(),
     tenant_id: tenant.id,
     actor_type: "system",
     action: AuditAction.CONVERSATION_SKILL_LOADED,
     resource_type: "conversation",
-    resource_id: randomUUID(),
+    resource_id: nextId(),
     result: "success",
     reason: "skill_loaded",
     metadata: { skill_id: alpha.id },
