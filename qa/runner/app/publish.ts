@@ -22,12 +22,19 @@ export type PublicationReason =
   | "unapproved-link"
   | "publication-error";
 
+const refusalMessages: Readonly<Record<PublicationReason, string>> = {
+  "raw-html": "raw HTML",
+  "possible-credential": "possible credential value",
+  "private-reference": "private reference",
+  "unapproved-link": "unapproved link",
+  "publication-error": "publication error",
+};
+
 export class PublicationRefused extends Error {
   readonly reason: PublicationReason;
 
   constructor(problem: string, context: string) {
-    super(`Refusing to publish ${context}: ${problem}`);
-    this.reason =
+    const reason: PublicationReason =
       problem === "raw HTML"
         ? "raw-html"
         : problem === "possible credential value"
@@ -37,6 +44,8 @@ export class PublicationRefused extends Error {
             : problem.startsWith("unapproved link ")
               ? "unapproved-link"
               : "publication-error";
+    super(`Refusing to publish ${context}: ${refusalMessages[reason]}`);
+    this.reason = reason;
   }
 }
 
