@@ -31835,7 +31835,8 @@
       "suite": "launcher-operator-reaches-local-http-service-on-every-loopback-address",
       "status": "automated",
       "criteria": [
-        "Every connector type can use one: HTTP, GraphQL, S3, SFTP, PostgreSQL and MCP.\" Local hosts: \"localhost\", \"every other address that starts with 127.\", \"[::1]\". \"Both http:// and https:// work, with any port\". \"Local services start without sign-in.\" Default \"connectors.local_servers | allow\"."
+        "Every connector type can use one: HTTP, GraphQL, S3, SFTP, PostgreSQL and MCP.\" Local hosts: \"localhost\", \"every other address that starts with 127.\", \"[::1]\". \"Both http:// and https:// work, with any port\". \"Local services start without sign-in.\" Default \"connectors.local_servers | allow\".",
+        "Before consent each full API-key call returns HTTP 409 approval_required with details.reason.class egress and no receiver delivery. After an administrator authorizes only the marked fixture action, the same request returns the full response and the independent receiver log contains exactly its marked GET. Restore the original rules and delete fixture connectors; preserve separate QA driver revision and pinned release provenance."
       ]
     },
     {
