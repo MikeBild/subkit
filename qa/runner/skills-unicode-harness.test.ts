@@ -76,11 +76,12 @@ for (const width of [1280, 375]) {
             await new Promise((resolve) =>
               setTimeout(resolve, label === "delayed matching row" ? 200 : 20),
             );
-            const html = label === "hidden matching row"
-              ? renderRows([amber.title]).replace("<tr>", "<tr hidden>")
-              : label === "hidden matching link"
-                ? renderRows([amber.title]).replace("<a ", '<a style="visibility:hidden" ')
-                : renderRows(titles);
+            const html =
+              label === "hidden matching row"
+                ? renderRows([amber.title]).replace("<tr>", "<tr hidden>")
+                : label === "hidden matching link"
+                  ? renderRows([amber.title]).replace("<a ", '<a style="visibility:hidden" ')
+                  : renderRows(titles);
             await route.fulfill({ json: { html } });
           } else {
             await route.fulfill({
