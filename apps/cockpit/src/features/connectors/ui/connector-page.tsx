@@ -153,7 +153,6 @@ export function ConnectorPage({
   });
 
   const commandLine = isMcp ? commandLineOf(record.config) : null;
-  // A stdio connector owns one transport; overlapping handshakes replace it.
   const handshakeScope = commandLine !== null ? { id: `connector-stdio:${id}` } : undefined;
   const probe = useMutation({
     scope: handshakeScope,
