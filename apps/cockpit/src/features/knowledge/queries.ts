@@ -3,6 +3,7 @@ import type { MarkdownRefs } from "@ui/organisms/markdown-editor";
 import { BookOpen, FileText, Sparkles } from "lucide-react";
 import { type ApiResponse, apiCall } from "@/api/call";
 import { listIntakeClips, listIntakeProposals } from "@/api/intake";
+import { useOptionalSession } from "@/app/session-context";
 import { useI18n } from "@/lib/i18n-context";
 
 export const KEYS = {
@@ -41,9 +42,10 @@ export function useProposals() {
   return useQuery({ queryKey: KEYS.proposals, queryFn: () => listIntakeProposals() });
 }
 
-export function useSources() {
+export function useSources(enabled = true) {
   return useQuery({
     queryKey: KEYS.sources,
+    enabled,
     queryFn: () =>
       allPages((offset) =>
         apiCall("get", "/v1/knowledge-sources", { query: { limit: PAGE, offset } }),
@@ -51,9 +53,10 @@ export function useSources() {
   });
 }
 
-export function useSkills(search = "") {
+export function useSkills(search = "", enabled = true) {
   return useQuery({
     queryKey: search ? [...KEYS.skills, search] : KEYS.skills,
+    enabled,
     queryFn: () =>
       allPages<ApiResponse<"/v1/skills", "get">["items"][number]>((offset) =>
         apiCall("get", "/v1/skills", {
@@ -68,9 +71,10 @@ export function useSkills(search = "") {
   });
 }
 
-export function useFiles() {
+export function useFiles(enabled = true) {
   return useQuery({
     queryKey: KEYS.files,
+    enabled,
     queryFn: () =>
       allPages((offset) => apiCall("get", "/v1/files", { query: { limit: PAGE, offset } })),
   });
@@ -78,9 +82,10 @@ export function useFiles() {
 
 export function useMarkdownRefs(): MarkdownRefs {
   const { t } = useI18n();
-  const files = useFiles();
-  const skills = useSkills();
-  const sources = useSources();
+  const permissions = useOptionalSession()?.permissions ?? [];
+  const files = useFiles(permissions.includes("file:read"));
+  const skills = useSkills("", permissions.includes("skill:read"));
+  const sources = useSources(permissions.includes("knowledge:read"));
   return {
     search: t("kn.refs.search"),
     hint: t("markdown.hint"),
