@@ -73,6 +73,7 @@ async function fixture(action: string) {
   };
   const issues: IssueRef[] = [];
   const calls: string[] = [];
+  const uploads: string[] = [];
   const github: GithubClient = {
     async issuesWithLabel() {
       return issues;
@@ -95,7 +96,7 @@ async function fixture(action: string) {
     async ensureLabels() {},
     async uploadEvidence(_number, _name, kind, path) {
       calls.push("upload");
-      expect(await readFile(path, "utf8")).not.toContain("synthetic-private-value");
+      uploads.push(await readFile(path, "utf8"));
       return {
         kind,
         url: "https://github.com/user-attachments/files/123/proof.json",
@@ -140,6 +141,7 @@ async function fixture(action: string) {
     ports,
     calls,
     issues,
+    uploads,
     persist,
     cleanup: () => rm(dir, { recursive: true, force: true }),
   };
@@ -185,6 +187,8 @@ test("valid publication records the adapter issue and repeated execution reuses 
       expect(summary).toContain("#731");
     }
     expect(f.issues).toHaveLength(1);
+    expect(f.uploads).toHaveLength(2);
+    expect(f.uploads.join("")).not.toContain("synthetic-private-value");
     expect(f.calls.filter((c) => c === "create")).toHaveLength(1);
     expect(f.calls.filter((c) => c === "comment")).toHaveLength(1);
     expect(f.calls.filter((c) => c === "handoff")).toHaveLength(1);
