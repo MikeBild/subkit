@@ -85,6 +85,12 @@ export * from "./runtime.ts";
 export { SCRAPER_PROJECT_URL, scraperUserAgent } from "./scraper-user-agent.ts";
 export * from "./service.ts";
 export * from "./services/call-connector.ts";
+export {
+  bodyWithBinaryPlaceholders,
+  describeBinaryContent,
+  READ_FILE_TOOL,
+  storeConnectorResponseFiles,
+} from "./services/response-files.ts";
 export * from "./sign-in.ts";
 export * from "./solutions.ts";
 export { connectorSystemKey, loadConnectorSystem, loadConnectorSystems } from "./system.ts";

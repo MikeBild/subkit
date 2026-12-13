@@ -187,6 +187,14 @@ A full read in a Cockpit conversation or a task run follows Read, independently 
 
 When Egress asks, `needs_confirm` includes `reason` with `class: "egress"`, `rule_id`, `scope` and `change_url`. Open `change_url` to find the deciding row in Rules. A rule-based skip records `tool_policy.confirmation_skipped` with the class, rule ID and actor. To revoke an Egress Allow, change or remove its row and check the inherited state; the next call uses the resulting rule.
 
+### Files and large documents in connector responses
+
+A connector response can carry a file: a PDF download, or an attachment that a JSON API such as Gmail returns as a base64 string. With `response_mode: "full"`, SubKit stores each file once in Files and puts a handle in the response instead of the bytes. The handle names `$file`, `filename`, `content_type`, `size_bytes` and `sha256`; the result also lists the files under `files`. The size of the attachment does not matter for this; the response limit `connectors.http.max_response_bytes` (100 MB by default) still protects the engine's memory.
+
+Read the text with `read_file`. It extracts the text of PDF, Word, PowerPoint and Excel files and returns it in parts: pass `offset` (or a PDF `page`) and continue with `next_offset` until it is `null`. Text extraction reads files up to 32 MB; for larger files the error names the size and the download path `/v1/files/{id}/content`. `read_file` needs the `file:read` permission.
+
+`shape` and `sample` store nothing. They describe a file under `binary_content` (type and size) and tell you to repeat the call with `response_mode: "full"`, so the Egress rule still decides whether the content may leave SubKit.
+
 ### Tasks from an AI client
 
 A task is a goal with limits that SubKit works towards on its own. The chapter “Hand over a goal as a task” explains it. From an AI client you reach tasks with these tools:

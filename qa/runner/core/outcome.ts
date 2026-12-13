@@ -79,11 +79,18 @@ function caseFrom(row: unknown, verified: boolean): CaseVerdict | null {
   const status: CaseStatus =
     raw === "passed" || raw === "failed" ? (verified ? raw : "inconclusive") : raw;
   const step = firstFailedStep(row);
+  const nested = isRecord(row.deviation) ? row.deviation.actual : undefined;
+  const observation =
+    typeof nested === "string" || typeof nested === "number" || typeof nested === "boolean"
+      ? nested
+      : undefined;
   return {
     id: row.id,
     status,
     expected: text(step?.expected ?? row.expected),
-    actual: text(step?.actual ?? row.actual ?? row.reason ?? row.message ?? row.error),
+    actual: text(
+      step?.actual ?? row.actual ?? row.reason ?? row.message ?? row.error ?? observation,
+    ),
     evidence: evidenceOf(row),
   };
 }
