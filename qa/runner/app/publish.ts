@@ -25,8 +25,8 @@ export type PublicationReason =
 export class PublicationRefused extends Error {
   readonly reason: PublicationReason;
 
-  constructor(problem: string) {
-    super("Publication refused by content validation");
+  constructor(problem: string, context: string) {
+    super(`Refusing to publish ${context}: ${problem}`);
     this.reason =
       problem === "raw HTML"
         ? "raw-html"
@@ -114,14 +114,14 @@ export async function publishFinding(
       evidenceDir,
     );
     const comment = stillFailingComment(finding, evidence);
-    if (publicProblem(comment)) throw new PublicationRefused(publicProblem(comment)!);
+    if (publicProblem(comment)) throw new PublicationRefused(publicProblem(comment)!, "a comment");
     await github.comment(existing.number, comment);
     ledger.remember({ ...existing, state: "open" });
     return { number: existing.number, created: false, reopened, evidence, skipped };
   }
   const draft = issueBody(finding, marker, []);
   const problem = publicProblem(draft);
-  if (problem) throw new PublicationRefused(problem);
+  if (problem) throw new PublicationRefused(problem, finding.journey.id);
   const number = await github.createIssue(issueTitle(finding), draft, labelsFor(finding));
   const { evidence, skipped } = await uploadEvidence(github, number, finding, evidenceDir);
   const body = issueBody(finding, marker, evidence);
