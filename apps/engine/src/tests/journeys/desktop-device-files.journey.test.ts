@@ -59,14 +59,26 @@ const fromRunner: RunnerToMain[] = [];
 let toRunner: ((message: MainToRunner) => void) | null = null;
 
 function personalBase(): string {
-  const candidates = [join(process.cwd(), "dist", "journeys"), homedir(), "/Users/Shared"];
+  const candidates = [
+    process.env.SUBKIT_TEST_FIXTURE_ROOT,
+    join(process.cwd(), "dist", "journeys"),
+    homedir(),
+    "/Users/Shared",
+  ];
   for (const candidate of candidates) {
+    if (!candidate) continue;
+    let probe: string | undefined;
     try {
       mkdirSync(candidate, { recursive: true });
       const real = realpathSync(candidate);
-      const probe = join(real, "probe");
-      if (pathAllowedPersonal(probe, probe, { os: "darwin", keep_out: [] }).ok) return real;
-    } catch {}
+      if (!pathAllowedPersonal(real, real, { os: "darwin", keep_out: [] }).ok) continue;
+      probe = mkdtempSync(join(real, "device-files-probe-"));
+      return real;
+    } catch {
+      // Try the next standard location when this candidate is unavailable.
+    } finally {
+      if (probe) rmSync(probe, { recursive: true, force: true });
+    }
   }
   throw new Error("no folder outside system and hidden places to run the device journey in");
 }
