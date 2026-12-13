@@ -353,7 +353,17 @@ const journeys = {
       if (run.authorityId) assert.equal(result.execution_authority_id, run.authorityId);
       const outcome = session.page.getByTestId('run-detail-done').filter({ visible: true }).first();
       await outcome.waitFor();
-      assert.match(await outcome.innerText(), /succeeded|success/i);
+      // Shape-aware results (6b20a8d44) put completion in the header, not the output.
+      const badge = session.page.getByTestId('run-detail-meta')
+        .locator('[data-slot="status-badge"]').filter({ visible: true }).first();
+      await badge.waitFor();
+      assert.equal(await badge.getAttribute('data-state'), 'done');
+      assert.equal((await badge.innerText()).trim(), 'Done');
+      const heading = session.page.getByTestId('run-page').getByRole('heading', { level: 1 });
+      assert.equal((await heading.innerText()).trim(),
+        run.authorityId ? 'Persona local notice' : 'Persona result summary');
+      assert.match(await outcome.innerText(),
+        run.authorityId ? /(?:^|\n)persona-notice-1(?:\n|$)/ : /(?:^|\n)1(?:\n|$)/);
       prove({ ...run, status: result.status, role: 'persona-viewer' });
       await screenshot(session.page, 'observer-result');
     } finally {
