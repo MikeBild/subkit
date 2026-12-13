@@ -124,7 +124,13 @@ async function fixture(action: string, actual = "Operation failed") {
     },
   };
   const logs: string[] = [];
-  const ports = { github, sofakit, log: (line: string) => { logs.push(line); } };
+  const ports = {
+    github,
+    sofakit,
+    log: (line: string) => {
+      logs.push(line);
+    },
+  };
   const persist = async () => {
     const reports = await runSuites(request, ports);
     const path = join(dir, "report.json");
@@ -271,7 +277,10 @@ for (const existing of [false, true]) {
           number: 731,
           state: "open",
           body: await markerOf("synthetic-failure", {
-            id: "synthetic-failure", status: "failed", expected: "Operation succeeds", evidence: [],
+            id: "synthetic-failure",
+            status: "failed",
+            expected: "Operation succeeds",
+            evidence: [],
           }),
           labels: ["found-by-qa"],
         });
@@ -281,7 +290,8 @@ for (const existing of [false, true]) {
         `Refusing to publish ${existing ? "a comment" : "synthetic-failure"}: private reference`,
       );
       expect(reports[0]!.cases[0]).toMatchObject({
-        status: "failed", publication: { status: "failed", reason: "private-reference", runUrl },
+        status: "failed",
+        publication: { status: "failed", reason: "private-reference", runUrl },
       });
       expect(f.calls).not.toContain("create");
       expect(f.calls).not.toContain("comment");
