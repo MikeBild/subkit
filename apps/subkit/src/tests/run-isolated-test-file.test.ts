@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { playwrightBrowsersEnv } from "./isolated-test-home.ts";
 import { runIsolatedTestFile } from "./run-isolated-test-file.ts";
 
 const dockerPluginAvailable =
@@ -127,3 +128,43 @@ test("wait", async () => { await new Promise(() => {}); });
     rmSync(root, { recursive: true, force: true });
   }
 }, 10000);
+
+test("an isolated test still finds the Playwright browsers of the real home", async () => {
+  const root = mkdtempSync(join(tmpdir(), "subkit-isolated-playwright-"));
+  const testPath = join(root, "browsers-path.test.ts");
+  const expected = playwrightBrowsersEnv().PLAYWRIGHT_BROWSERS_PATH;
+  writeFileSync(
+    testPath,
+    `import { expect, test } from "bun:test";\n` +
+      `test("browsers path", () => {\n` +
+      `  expect(process.env.HOME).not.toBe(${JSON.stringify(process.env.HOME)});\n` +
+      `  expect(process.env.PLAYWRIGHT_BROWSERS_PATH).toBe(${JSON.stringify(expected)});\n` +
+      `});\n`,
+  );
+  try {
+    await expect(runIsolatedTestFile(testPath, { cwd: root, deadlineMs: 15_000 })).resolves.toBe(
+      undefined,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 20_000);
+
+test("Playwright browsers resolve from the real cache folder of each platform", () => {
+  expect(playwrightBrowsersEnv({}, "darwin", "/Users/a")).toEqual({
+    PLAYWRIGHT_BROWSERS_PATH: "/Users/a/Library/Caches/ms-playwright",
+  });
+  expect(playwrightBrowsersEnv({}, "linux", "/home/a")).toEqual({
+    PLAYWRIGHT_BROWSERS_PATH: "/home/a/.cache/ms-playwright",
+  });
+  expect(playwrightBrowsersEnv({ XDG_CACHE_HOME: "/xdg" }, "linux", "/home/a")).toEqual({
+    PLAYWRIGHT_BROWSERS_PATH: "/xdg/ms-playwright",
+  });
+  expect(playwrightBrowsersEnv({ LOCALAPPDATA: "C:/Local" }, "win32", "C:/Users/a")).toEqual({
+    PLAYWRIGHT_BROWSERS_PATH: join("C:/Local", "ms-playwright"),
+  });
+  expect(playwrightBrowsersEnv({}, "win32", "C:/Users/a")).toEqual({});
+  expect(
+    playwrightBrowsersEnv({ PLAYWRIGHT_BROWSERS_PATH: "/ci/browsers" }, "darwin", "/Users/a"),
+  ).toEqual({ PLAYWRIGHT_BROWSERS_PATH: "/ci/browsers" });
+});
