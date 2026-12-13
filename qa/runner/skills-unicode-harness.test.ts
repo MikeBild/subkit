@@ -12,15 +12,34 @@ const source = readFileSync(
 const start = source.indexOf("  const names=");
 const end = source.indexOf("  await goal('cockpit-skills-category", start);
 const runCase = new Function(
-  "page", "collection", "list", "ok", "route", "peer", "inventory", "a", "b", "query",
-  "assert", "goal", "out",
+  "page",
+  "collection",
+  "list",
+  "ok",
+  "route",
+  "peer",
+  "inventory",
+  "a",
+  "b",
+  "query",
+  "assert",
+  "goal",
+  "out",
   `return (async () => { ${source.slice(start, end)} })();`,
 );
 let browser: Browser;
-beforeAll(async () => { browser = await chromium.launch({ headless: true }); });
-afterAll(async () => { await browser?.close(); });
+beforeAll(async () => {
+  browser = await chromium.launch({ headless: true });
+});
+afterAll(async () => {
+  await browser?.close();
+});
 
-const amber = { id: "amber", title: "Amber inventory notes", body: "Check the Zürich welcome list for José." };
+const amber = {
+  id: "amber",
+  title: "Amber inventory notes",
+  body: "Check the Zürich welcome list for José.",
+};
 const blue = { id: "blue", title: "Blue inventory notes" };
 for (const width of [1280, 375]) {
   for (const [label, titles, passes] of [
@@ -36,25 +55,45 @@ for (const width of [1280, 375]) {
         await page.setContent(`<main data-testid="knowledge-skills"><div data-slot="collection">
           <input type="search" aria-label="Search skills">
           <table aria-label="Skills"><thead><tr><th>Skill</th><th>Actions</th></tr></thead><tbody>
-          ${titles.map(title => `<tr><td><a data-testid="kn-skills-name" href="#skill">${title}</a><p>Field notes · v1</p></td><td><a href="#skill">Open</a></td></tr>`).join("")}
+          ${titles.map((title) => `<tr><td><a data-testid="kn-skills-name" href="#skill">${title}</a><p>Field notes · v1</p></td><td><a href="#skill">Open</a></td></tr>`).join("")}
           </tbody></table></div></main>`);
         // Screenshots are unrelated to the verdict and must not write test artifacts.
         page.screenshot = async () => Buffer.from("");
         let error: unknown;
         const row: { actual?: { rows: string[] } } = {};
         try {
-          await runCase(page, page.locator('[data-slot="collection"]'), async () => {},
-            async () => ({ items: [amber] }), "/v1/skills", {}, [amber, blue], amber, blue,
-            "Zürich", assert, async (_id: string, _contract: string, _expected: string,
-              check: (row: object) => Promise<void>) => check(row), "unused");
-        } catch (caught) { error = caught; }
+          await runCase(
+            page,
+            page.locator('[data-slot="collection"]'),
+            async () => {},
+            async () => ({ items: [amber] }),
+            "/v1/skills",
+            {},
+            [amber, blue],
+            amber,
+            blue,
+            "Zürich",
+            assert,
+            async (
+              _id: string,
+              _contract: string,
+              _expected: string,
+              check: (row: object) => Promise<void>,
+            ) => check(row),
+            "unused",
+          );
+        } catch (caught) {
+          error = caught;
+        }
         if (passes) {
           expect(error).toBeUndefined();
           expect(row.actual?.rows).toEqual(["Amber inventory notes"]);
         } else {
           expect(error).toBeDefined();
         }
-      } finally { await page.close(); }
+      } finally {
+        await page.close();
+      }
     });
   }
 }
