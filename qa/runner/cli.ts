@@ -260,7 +260,7 @@ async function commandRun(args: string[]) {
       subjectEnv,
       trigger,
       occurrence: values.occurrence ?? occurrenceOf(trigger, subject, new Date(), runId),
-      runnerRevision: process.env.GITHUB_SHA ?? subject.commit,
+      runnerRevision: (await capture(["git", "rev-parse", "HEAD"], ROOT)).trim(),
       runUrl: process.env.GITHUB_RUN_ID
         ? `${process.env.GITHUB_SERVER_URL}/${REPO}/actions/runs/${process.env.GITHUB_RUN_ID}`
         : `https://github.com/${REPO}/tree/${subject.commit}`,
