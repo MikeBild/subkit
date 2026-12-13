@@ -188,6 +188,18 @@ async function runOne(
       );
     }
   }
+  const report: SuiteReport = {
+    suite: name,
+    outcome: result.outcome,
+    reason: result.reason,
+    cases: result.cases.map((row) => ({
+      id: row.id,
+      status: row.status,
+      ...(issues.has(row.id) ? { issue: issues.get(row.id) } : {}),
+      ...(publications.has(row.id) ? { publication: publications.get(row.id)! } : {}),
+    })),
+    ...(diagnostic ? { diagnostic } : {}),
+  };
   let verification: SuiteReport["verification"];
   if (ticket && ports.sofakit) {
     const receiptFile = ["result.json", "spec-results.json", "cases.json", "receipts.json"].map(
@@ -206,14 +218,26 @@ async function runOne(
         ? "inconclusive"
         : result.outcome;
     const receiptId = `${request.attemptId}:${name}`;
-    const state = await ports.sofakit.submitReceipt(ticket, {
-      id: receiptId,
-      journey: name,
-      ...releaseSubject(request),
-      outcome,
-      observed: observedText(result, diagnostic),
-      evidence: [...evidence.map(({ url, sha256 }) => ({ url, sha256 })), ...proof].slice(0, 32),
-    });
+    let state: string;
+    try {
+      state = await ports.sofakit.submitReceipt(ticket, {
+        id: receiptId,
+        journey: name,
+        ...releaseSubject(request),
+        outcome,
+        observed: observedText(result, diagnostic),
+        evidence: [...evidence.map(({ url, sha256 }) => ({ url, sha256 })), ...proof].slice(0, 32),
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      ports.log(`  ${name} receipt submission failed: ${message}`);
+      return {
+        ...report,
+        outcome: "blocked",
+        reason: "The verification receipt could not be submitted",
+        error: message,
+      };
+    }
     verification = { id: ticket.id, state };
     if (outcome === "regression" && !request.retest)
       for (const handoff of handoffs.filter((entry) => HANDOFF_SEVERITIES.has(entry.severity)))
@@ -231,19 +255,7 @@ async function runOne(
             ),
           );
   }
-  return {
-    suite: name,
-    outcome: result.outcome,
-    reason: result.reason,
-    cases: result.cases.map((row) => ({
-      id: row.id,
-      status: row.status,
-      ...(issues.has(row.id) ? { issue: issues.get(row.id) } : {}),
-      ...(publications.has(row.id) ? { publication: publications.get(row.id)! } : {}),
-    })),
-    ...(verification ? { verification } : {}),
-    ...(diagnostic ? { diagnostic } : {}),
-  };
+  return { ...report, ...(verification ? { verification } : {}) };
 }
 
 export async function runSuites(

@@ -290,6 +290,7 @@ async function reportRetest(
   subject: Subject,
 ) {
   const row = reports
+    .filter((report) => report.error === undefined)
     .flatMap((report) => report.cases)
     .find((entry) => entry.id === retest.journey);
   if (row?.status !== "passed") return;
