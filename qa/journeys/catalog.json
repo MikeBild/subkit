@@ -31830,7 +31830,7 @@
       "channel": "Engine HTTP API with the operator's API key; loopback fixture services on the same host",
       "source": {
         "path": "qa/exploratory/operator-reaches-local-http-service-on-every-loopback-address/journey.mjs",
-        "line": 40
+        "line": 46
       },
       "suite": "launcher-operator-reaches-local-http-service-on-every-loopback-address",
       "status": "automated",

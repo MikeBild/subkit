@@ -53,7 +53,7 @@ async function main() {
     ...evidence(),
     goal: 'Connect an HTTP service that runs on the same computer, under every local address form, without a tunnel and without sign-in.',
     action: 'Verify Egress denial, authorize only the marked fixture GET through the administrator session, retry, and restore rules. For localhost, 127.0.0.2 and [::1]: POST /v1/connectors (driver http, auth_type none, base_url on that address), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/call (GET a marked path). The services log the requests they receive.',
-    expected: '"Every connector type can use one: HTTP, GraphQL, S3, SFTP, PostgreSQL and MCP." Local hosts: "localhost", "every other address that starts with 127.", "[::1]". "Both http:// and https:// work, with any port". "Local services start without sign-in." Default "connectors.local_servers | allow".',
+    expected: '"Every connector type can use one: HTTP, GraphQL, S3, SFTP, PostgreSQL and MCP." Local hosts: "localhost", "every other address that starts with 127.", "[::1]". "Both http:// and https:// work, with any port". "Local services start without sign-in." Default "connectors.local_servers | allow". Full API-key reads ask for Egress consent before scoped authorization permits the response.',
     contract: 'local-servers.en.md; when-subkit-asks.en.md Full connector responses to external clients; commit 0511484e3 (#1366)' };
   journey.report.provenance = {
     driver_revision: readFileSync(process.env.QA_RESULTS + '/qa-commit.txt', 'utf8').trim(),
