@@ -56,7 +56,15 @@ const SkillSummarySchema = SkillSchema.pick({
   status: true,
   scope: true,
   updated_at: true,
-}).openapi("SkillSummary");
+})
+  .extend({
+    usage_daily: z
+      .array(z.object({ date: z.string().date(), count: z.number().int().nonnegative() }))
+      .describe(
+        "Successful explicit Chat loads per UTC day, today and the preceding 13 days. Missing dates have zero usage; empty history is an empty array.",
+      ),
+  })
+  .openapi("SkillSummary");
 const SkillSummaryListResponse = paginatedResponse(
   SkillSummarySchema,
   "SkillSummaryListResponse",
