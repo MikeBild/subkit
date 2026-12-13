@@ -5,7 +5,7 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Goal:** The administrator saves HTTP and HTTPS addresses for Web and MCP connectors in the Cockpit.  
 **Who:** Workspace administrator  
 **Given:** Isolated local workspace, committed ordinary Cockpit driver, synthetic example.test addresses; connection operations blocked by the browser harness.  
-**When:** Save HTTP and HTTPS example.test addresses for Web and MCP with sign-in None, save the localhost HTTP control, and try an invalid address for each type. A second administrator reads every saved address.  
+**When:** Save HTTP and HTTPS example.test addresses for Web and MCP with sign-in None, save the http://localhost:<port>/none control, and try an invalid address for each type. A second administrator reads every saved address.  
 **Read back through:** Cockpit (Chromium) and HTTP  
 **Status:** automated · suite `launcher-operator-is-refused-plain-http-to-remote-address-in-cockpit`
 
