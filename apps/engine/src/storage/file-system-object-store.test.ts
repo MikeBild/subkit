@@ -134,6 +134,49 @@ describe("filesystem object store on disk", () => {
     },
   );
 
+  test.skipIf(process.platform !== "linux")(
+    "filesystem streams close descriptors after complete and interrupted reads",
+    async () => {
+      const root = freshRoot();
+      const store = new FileSystemObjectStore(root);
+      const bytes = Buffer.alloc(256 * 1024, 42);
+      await store.put("read", bytes);
+      for (const mode of ["complete", "interrupt"] as const) {
+        const stream = await store.openRead("read");
+        let size = 0;
+        let failure: unknown;
+        try {
+          for await (const chunk of stream) {
+            size += chunk.length;
+            if (mode === "interrupt") break;
+          }
+        } catch (error) {
+          failure = error;
+        }
+        expect(failure).toBeUndefined();
+        expect(size).toBeGreaterThan(0);
+        if (mode === "complete") expect(size).toBe(bytes.length);
+        const descriptors = readdirSync("/proc/self/fd").filter((fd) => {
+          try {
+            return readlinkSync(`/proc/self/fd/${fd}`) === join(root, "read");
+          } catch {
+            return false;
+          }
+        });
+        expect(descriptors).toHaveLength(0);
+      }
+    },
+  );
+
+  test("stream opening still rejects missing objects and symlinks before iteration", async () => {
+    const root = freshRoot();
+    const store = new FileSystemObjectStore(root);
+    await store.put("read", Buffer.from("data"));
+    symlinkSync(join(root, "read"), join(root, "link"));
+    await expect(store.openRead("missing")).rejects.toThrow(/object not found/);
+    await expect(store.openRead("link")).rejects.toThrow(/object not found/);
+  });
+
   test("creates the root 0700 and writes objects 0600 inside 0700 folders", async () => {
     const root = freshRoot();
     const store = new FileSystemObjectStore(root);
