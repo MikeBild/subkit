@@ -118,9 +118,10 @@ for (const width of [1280, 375]) {
           "unused",
         );
         const row = report.attempts[0];
+        assert.ok(row, "The shipped goal handler must record an attempt");
         expect(row.actual).toEqual({
-          query: "Zürich",
-          rows: titles,
+          query: "Z\u00fcrich",
+          rows: [...titles],
           apiMatches: [amber.title],
           readback: amber.body,
         });
