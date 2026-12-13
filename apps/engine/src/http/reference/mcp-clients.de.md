@@ -179,7 +179,7 @@ Die KI kann nichts selbst freigeben oder erlauben. Auch der Link allein erlaubt 
 
 ### Vollständige Connector-Antworten an externe Clients (Egress)
 
-**Egress** bedeutet, dass vollständige Connector-Daten SubKit an einen MCP-Client oder einen Aufrufer mit API-Schlüssel verlassen. Ein lesender `call_connector`-Aufruf mit `response_mode: "full"` folgt sowohl seiner Lesen-Regel als auch seiner Egress-Regel. Beide müssen den Aufruf erlauben, damit Daten ohne Rückfrage zurückkommen. `shape` und `sample` geben keine vollständigen Werte frei.
+**Egress** bedeutet, dass vollständige Konnektor-Daten SubKit an einen MCP-Client oder einen Aufrufer mit API-Key verlassen. Ein lesender `call_connector`-Aufruf mit `response_mode: "full"` folgt sowohl seiner Lesen-Regel als auch seiner Egress-Regel. Beide müssen den Aufruf erlauben, damit Daten ohne Rückfrage zurückkommen. `shape` und `sample` geben keine vollständigen Werte frei.
 
 Egress steht in jedem Arbeitsbereich standardmäßig auf **Fragen**, auch in bestehenden Arbeitsbereichen und für Connectoren, die noch nicht in operative Regeln übernommen wurden. Ein Administrator ändert Egress unter **Einstellungen → Team & Kosten → Regeln** für den Arbeitsbereich, einen Treiber, einen Connector oder eine Aktion. Die genaueste passende Egress-Regel gilt; eine operative Erlaubnis überschreibt keine Egress-Rückfrage. Änderungen werden protokolliert.
 
