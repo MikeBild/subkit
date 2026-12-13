@@ -13,7 +13,7 @@ afterAll(async () => {
 }, 30_000);
 
 describe("connector create → probe → call (HTTP)", () => {
-  test("create, /test probe, and /call against the engine's own health endpoint", async () => {
+  test("bug #1407: create, probe, and call health with Egress approval", async () => {
     const api = apiClient(env);
     const { id, slug } = await seedConnector(env, {
       name: "Self Engine",
@@ -28,6 +28,25 @@ describe("connector create → probe → call (HTTP)", () => {
     expect(probe.status).toBe(200);
     expect(typeof probe.body.ok).toBe("boolean");
     expect(typeof probe.body.latency_ms).toBe("number");
+
+    const unapproved = await api.post(`/v1/connectors/${id}/call`, {
+      method: "GET",
+      path: "/health",
+    });
+    expect(unapproved.status).toBe(409);
+    expect(unapproved.body).toMatchObject({
+      code: "approval_required",
+      details: {
+        needs_confirm: true,
+        reason: {
+          class: "egress",
+          rule_id: "egress|workspace|*|*",
+          scope: "workspace",
+          change_url:
+            "/cockpit/settings?area=rules&rule_id=egress%7Cworkspace%7C*%7C*",
+        },
+      },
+    });
 
     const call = await api.post<{ status: number; latency_ms: number }>(
       `/v1/connectors/${id}/call`,
