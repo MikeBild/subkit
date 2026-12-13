@@ -41647,7 +41647,34 @@ export interface components {
             health: "ok" | "auth_failed" | "endpoint_gone" | "deprecated" | "not_found" | "rate_limited" | "degraded";
             health_suggestion?: string;
             next_best_actions?: string[];
+            /** @description Files the response carried (a binary body or a base64 payload inside JSON). Each is stored once and replaced in `body` by its handle; download it from /v1/files/{id}/content or read its text in parts with the read_file tool. */
+            files?: components["schemas"]["ConnectorResponseFile"][];
+            /** @description Files the response carried that could not be stored, with the reason and next step. */
+            files_not_stored?: components["schemas"]["ConnectorResponseFileNotStored"][];
             metadata: components["schemas"]["ConnectorCallMetadata"];
+        };
+        ConnectorResponseFile: {
+            /** @description File reference (`fid_…`). */
+            $file: string;
+            filename: string;
+            content_type: string;
+            size_bytes: number;
+            sha256: string;
+            /** @description Where the file sat in the response body; empty for a binary body. */
+            path: (string | number)[];
+            /** @enum {string} */
+            read_with: "read_file";
+        };
+        ConnectorResponseFileNotStored: {
+            error: {
+                /** @enum {string} */
+                code: "file_not_stored";
+                message: string;
+            };
+            filename: string;
+            content_type: string;
+            size_bytes: number;
+            path: (string | number)[];
         };
         ConnectorCallMetadata: {
             connector_id: string;
