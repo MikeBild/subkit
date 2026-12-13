@@ -280,6 +280,7 @@ export const SCOPE_APPLIES: Record<SkillScopeView, Skill["applies_to"]> = {
 };
 
 export interface SkillView {
+  usageDaily?: readonly { date: string; count: number }[];
   id: string;
   name: string;
   status: SkillStatus;
@@ -297,6 +298,7 @@ export function skillView(s: Skill | components["schemas"]["SkillSummary"]): Ski
   return {
     id: s.id,
     name: s.title,
+    usageDaily: "usage_daily" in s ? s.usage_daily : [],
     status: SKILL_STATUS[s.status],
     binding: s.scope,
     scope: SKILL_SCOPE[s.applies_to],
