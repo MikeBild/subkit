@@ -31,6 +31,7 @@ const DECLARED: ReadonlyArray<readonly [string, UntrustedSource]> = [
   ["inspect_execution", "workflow"],
   ["inspect_execution_step", "workflow"],
   ["preview_attachment", "file"],
+  ["read_file", "file"],
   ["find_my_notes", "notes"],
   ["read_my_note", "notes"],
 ];

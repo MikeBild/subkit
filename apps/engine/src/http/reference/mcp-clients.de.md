@@ -187,6 +187,14 @@ Ein vollständiger Lesezugriff in einer Cockpit-Unterhaltung oder einem Aufgaben
 
 Fragt Egress nach, enthält `needs_confirm` einen `reason` mit `class: "egress"`, `rule_id`, `scope` und `change_url`. Öffne `change_url`, um die entscheidende Zeile unter Regeln zu finden. Entfällt eine Rückfrage durch eine Regel, hält `tool_policy.confirmation_skipped` die Klasse, Regel-ID und handelnde Person fest. Um eine Egress-Erlaubnis zu widerrufen, ändere oder entferne ihre Zeile und prüfe die geerbte Einstellung; der nächste Aufruf folgt der daraus entstehenden Regel.
 
+### Dateien und große Dokumente in Connector-Antworten
+
+Eine Connector-Antwort kann eine Datei enthalten: einen PDF-Download oder einen Anhang, den eine JSON-API wie Gmail als Base64-Text liefert. Mit `response_mode: "full"` legt SubKit jede Datei einmal unter Dateien ab und setzt statt der Bytes einen Verweis in die Antwort. Der Verweis nennt `$file`, `filename`, `content_type`, `size_bytes` und `sha256`; das Ergebnis listet die Dateien zusätzlich unter `files`. Die Größe des Anhangs spielt dafür keine Rolle; die Antwortgrenze `connectors.http.max_response_bytes` (standardmäßig 100 MB) schützt weiterhin den Speicher der Engine.
+
+Den Text liest du mit `read_file`. Es zieht den Text aus PDF-, Word-, PowerPoint- und Excel-Dateien und liefert ihn in Teilen: Gib `offset` (oder bei PDFs `page`) an und lies mit `next_offset` weiter, bis es `null` ist. Die Textextraktion liest Dateien bis 32 MB; bei größeren Dateien nennt der Fehler die Größe und den Download-Pfad `/v1/files/{id}/content`. `read_file` braucht die Berechtigung `file:read`.
+
+`shape` und `sample` speichern nichts. Sie beschreiben eine Datei unter `binary_content` (Typ und Größe) und sagen dir, dass du den Aufruf mit `response_mode: "full"` wiederholen sollst. So entscheidet weiterhin die Egress-Regel, ob der Inhalt SubKit verlassen darf.
+
 ### Aufgaben aus einem KI-Client
 
 Eine Aufgabe ist ein Ziel mit Grenzen, auf das SubKit alleine hinarbeitet. Das Kapitel „Ein Ziel als Aufgabe übergeben“ erklärt sie. Aus einem KI-Client erreichst du Aufgaben mit diesen Tools:

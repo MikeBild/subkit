@@ -34387,6 +34387,20 @@
               "type": "string"
             }
           },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorResponseFile"
+            },
+            "description": "Files the response carried (a binary body or a base64 payload inside JSON). Each is stored once and replaced in `body` by its handle; download it from /v1/files/{id}/content or read its text in parts with the read_file tool."
+          },
+          "files_not_stored": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorResponseFileNotStored"
+            },
+            "description": "Files the response carried that could not be stored, with the reason and next step."
+          },
           "metadata": {
             "$ref": "#/components/schemas/ConnectorCallMetadata"
           }
@@ -34399,6 +34413,110 @@
           "body_byte_count",
           "health",
           "metadata"
+        ]
+      },
+      "ConnectorResponseFile": {
+        "type": "object",
+        "properties": {
+          "$file": {
+            "type": "string",
+            "description": "File reference (`fid_…`)."
+          },
+          "filename": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "description": "Where the file sat in the response body; empty for a binary body."
+          },
+          "read_with": {
+            "type": "string",
+            "enum": [
+              "read_file"
+            ]
+          }
+        },
+        "required": [
+          "$file",
+          "filename",
+          "content_type",
+          "size_bytes",
+          "sha256",
+          "path",
+          "read_with"
+        ]
+      },
+      "ConnectorResponseFileNotStored": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "file_not_stored"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          },
+          "filename": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "error",
+          "filename",
+          "content_type",
+          "size_bytes",
+          "path"
         ]
       },
       "ConnectorCallMetadata": {
