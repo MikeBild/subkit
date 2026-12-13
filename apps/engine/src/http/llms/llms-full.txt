@@ -578,6 +578,8 @@ A new workflow does not touch anything outside SubKit until a person confirms it
 | **Then runs on its own** | The schedule, if the workflow has one. |
 | “The first run uses the inputs from the trial run.” | The first real run repeats the trial run, this time with its writes. |
 
+The card appears only when one click can do what it says. If a step still needs a limit, the chat names what to repair instead and repairs it first. If you asked for a draft only, for example “save it as a draft”, SubKit saves it and asks nothing; ask to run it or turn it on when you want the card. A card you have answered does not come back for a follow-up question.
+
 Choose one of three buttons:
 
 - **Save and run now** saves the workflow, turns it on and starts the first run. The chat carries on with the result.
@@ -651,6 +653,8 @@ You see **Run started**. If the button is unavailable, the hint says why, for ex
    ![Successful run of "CRM contact sync" with one "Query a service" step, the requester "API" and the collapsed "Why it was allowed" and "Technical details" sections](/docs-images/first-workflow-run-result.en.webp?v=d6f1c5541b42)
 
 3. Optional: Select **In the audit trail** to see who started and confirmed the run.
+
+For confidential workflows (`execution_privacy: sensitive`) the result reads “This result is confidential and stored encrypted.” Only the person who started the run can open it with **Show result**. Over the HTTP API, the same person reads it with `GET /v1/executions/{id}/result`.
 
 ### Try out a single step
 
@@ -1770,7 +1774,7 @@ You get it when you save a workflow (`POST /v1/workflows`, `PUT /v1/workflows/{i
 | `repair_required` | No approval can cover the named steps until they change. |
 | `verification_unavailable` | The engine could not run the check. Try again later. |
 
-Each `issues` entry names a `step_id` and a `code`. `repair_guidance` says how to change that step. A paused schedule gets no verdict.
+Each `issues` entry names a `step_id` and a `code`. The codes are the approval check's own, the same that `GET /v1/workflows/{id}/diagnosis` returns, for example `no_boundary`, `variables_mismatch` or `pagination_without_boundary`. `repair_guidance` says how to change that step. For `pagination_without_boundary`, either drop the paging and set a fixed page size, or give the step a limit with a highest number of pages (`max_pages`). A paused schedule gets no verdict.
 
 ### Export and import a package
 
@@ -4366,6 +4370,7 @@ If SubKit cannot reach the server, write the report anyway and select **Queue**.
 | “No more than 3 files.” or “No more than 2 MB per file.” | Choose fewer or smaller files. |
 | “This file could not be read. …” | Choose the file again or pick another one. |
 | The screenshot is missing in SubKit Desktop | The window was hidden, or the picture was too large. Send without a picture or attach your own. |
+| A support request in the chat reads “Not sent: the workflow “subkit-support-send” has no approval in this workspace yet. …” | A person with approval rights approves the workflow `subkit-support-send` under **Workflows**. Then send again; your text is kept. |
 
 ### The same over the HTTP API
 

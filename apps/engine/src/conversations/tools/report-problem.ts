@@ -1,5 +1,6 @@
 import { z } from "@hono/zod-openapi";
 import { prefillSupportReport, SUPPORT_REPORT_KIND } from "../cards/support.ts";
+import { supportRelayReadiness } from "../cards/support-relay.ts";
 import { pauseForUserInput } from "./ask-user/common.ts";
 import type { ConversationTool, ToolResult } from "./index.ts";
 
@@ -48,6 +49,7 @@ export const reportProblemTool: ConversationTool = {
       { tenant_id: ctx.tenant_id, conversation_id: ctx.conversation_id },
       args,
     );
+    const relay = await supportRelayReadiness(ctx.db, ctx.tenant_id);
     return pauseForUserInput(ctx, {
       tool_name: "ask_user_confirm",
       summary: report.problem,
@@ -55,6 +57,7 @@ export const reportProblemTool: ConversationTool = {
         kind: SUPPORT_REPORT_KIND,
         question: report.problem,
         report,
+        ...(relay ? { relay } : {}),
       },
     });
   },

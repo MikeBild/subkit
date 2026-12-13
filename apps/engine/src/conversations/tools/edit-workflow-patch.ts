@@ -10,13 +10,17 @@ import {
   lossyGraphqlConversions,
   replacedGraphqlSteps,
 } from "../../workflows/graphql-conversion.ts";
-import { loadTenantConnectorBaseUrls, validateTenantWorkflowDef } from "../../workflows/index.ts";
+import {
+  loadTenantConnectorBaseUrls,
+  reportModelTextWarnings,
+  validateTenantWorkflowDef,
+} from "../../workflows/index.ts";
 import { levenshtein } from "../../workflows/levenshtein.ts";
 import {
   describeStepReferences,
   validateUnsupportedPlaceholders,
 } from "../../workflows/reference-validator.ts";
-import type { WorkflowDef } from "../../workflows/types.ts";
+import type { StepDef, WorkflowDef } from "../../workflows/types.ts";
 import { reviewDraftWithCritic } from "../authoring-critic/critic-agent.ts";
 import { loadConsecutiveCriticRejections } from "../authoring-critic/streak.ts";
 import { draftGoal } from "../authoring-spec.ts";
@@ -576,7 +580,14 @@ export async function applyWorkflowPatchToDraft(
       conversation_id: ctx.conversation_id,
       report: recordedEval,
     });
-    const warnings = graphqlOverHttpWarnings(workflowDraft, patched);
+    const warnings = [
+      ...graphqlOverHttpWarnings(workflowDraft, patched),
+      ...reportModelTextWarnings(patched.steps as StepDef[]).map((w) => ({
+        step_key: w.path.split(".")[1] ?? w.path,
+        code: w.rule_id,
+        message: w.message,
+      })),
+    ];
     return {
       ok: true,
       data: buildDraftMutationPayload(nextDraft, {

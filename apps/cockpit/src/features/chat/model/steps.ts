@@ -28,7 +28,9 @@ export interface ToolRoleContext {
 }
 
 export function isQuestionStep(tool: ToolPart): boolean {
-  return isQuestionTool(toolNameOf(tool));
+  if (!isQuestionTool(toolNameOf(tool))) return false;
+  const input = tool.input as { kind?: unknown } | undefined;
+  return input?.kind !== "support_report";
 }
 
 function answered(tool: ToolPart): boolean {
@@ -223,9 +225,8 @@ export function declinedTail(
       }
       const tool = group.kind === "tool" ? group.tool : group.tools.at(-1);
       if (!tool) continue;
-      return didNotRun(toolPartVerdict(tool)) && !isQuestionStep(tool) && !expiredRequest(tool)
-        ? tool
-        : null;
+      const question = isQuestionStep(tool) && toolNameOf(tool) !== "ask_user_confirm";
+      return didNotRun(toolPartVerdict(tool)) && !question && !expiredRequest(tool) ? tool : null;
     }
   }
   return null;

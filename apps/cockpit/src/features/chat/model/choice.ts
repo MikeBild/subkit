@@ -14,7 +14,12 @@ export interface ChatChoice {
 }
 
 const CHOICE_TOOLS = new Set(["ask_user_choice", "ask_user_multi"]);
-const QUESTION_TOOLS = new Set([...CHOICE_TOOLS, "ask_user_text", "ask_user_form"]);
+const QUESTION_TOOLS = new Set([
+  ...CHOICE_TOOLS,
+  "ask_user_text",
+  "ask_user_form",
+  "ask_user_confirm",
+]);
 
 export function isQuestionTool(toolName: string): boolean {
   return QUESTION_TOOLS.has(toolName);

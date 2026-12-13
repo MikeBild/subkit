@@ -17,3 +17,14 @@ export function normalizeConfirmOutput(output: unknown): unknown {
   const o = PLAIN_OBJECT(output) ?? {};
   return { ...o, confirmed: decision === "confirmed" };
 }
+
+export type ConfirmTransitionState = "confirmed" | "declined" | "partial" | "tested";
+
+export function confirmTransitionState(status: string, output: unknown): ConfirmTransitionState {
+  if (status !== "resolved") return "declined";
+  const out = PLAIN_OBJECT(output) ?? {};
+  if (out.tested === true) return "tested";
+  if (out.partial === true) return "partial";
+  if (interpretConfirmDecision(out) === "declined") return "declined";
+  return "confirmed";
+}

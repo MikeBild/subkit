@@ -228,3 +228,17 @@ describe("live-effect suppression", () => {
     );
   });
 });
+
+describe("saving “as a draft” keeps the workflow off", () => {
+  test.each([
+    "Save the change as a draft.",
+    "Keep it draft-only for now",
+    "Save it only as a draft",
+  ])("%s → no live execution", (message) => {
+    expect(detectUserIntent(message).suppressLiveExecution).toBe(true);
+  });
+
+  test("a draft request with a run in the same sentence stays a draft: the person confirms the run on the card", () => {
+    expect(detectUserIntent("Save it as a draft and run it").suppressLiveExecution).toBe(true);
+  });
+});

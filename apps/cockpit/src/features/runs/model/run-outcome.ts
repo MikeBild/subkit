@@ -111,9 +111,14 @@ export function runHeaderBadge(run: {
   status: string;
   outcome?: { kind?: string } | null;
   held_effects?: boolean;
-}): { held: boolean; state: StatusState } {
+  hold_writes?: boolean;
+}): { held: boolean; trial: boolean; state: StatusState } {
   const held = runDisplayState(run.status, run.outcome, run.held_effects ?? false) === "held";
-  return { held, state: held ? "you" : (fromExecution(run.status) ?? "stopped") };
+  return {
+    held,
+    trial: run.hold_writes === true,
+    state: held ? "you" : (fromExecution(run.status) ?? "stopped"),
+  };
 }
 export function runPermissionBasis(
   value: unknown,

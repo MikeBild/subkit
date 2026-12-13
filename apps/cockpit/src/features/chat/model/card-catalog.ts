@@ -39,6 +39,13 @@ export interface SupportReportView {
   readonly problem: string;
   readonly context: readonly { label: string; value: string }[];
   readonly diagnostics: string;
+  readonly relay: { readonly workflowId: string; readonly ready: boolean } | null;
+}
+
+function relayOf(input: unknown): SupportReportView["relay"] {
+  const relay = record(record(input).relay);
+  const workflowId = text(relay.workflow_id);
+  return workflowId && typeof relay.ready === "boolean" ? { workflowId, ready: relay.ready } : null;
 }
 
 export function supportReportOf(card: ServerCard): SupportReportView | null {
@@ -52,7 +59,7 @@ export function supportReportOf(card: ServerCard): SupportReportView | null {
     .filter(([, value]) => typeof value === "string")
     .map(([key, value]) => `${key}: ${String(value)}`)
     .join("\n");
-  return { problem, context, diagnostics };
+  return { problem, context, diagnostics, relay: relayOf(card.input) };
 }
 
 function optionsOf(input: Record<string, unknown>) {

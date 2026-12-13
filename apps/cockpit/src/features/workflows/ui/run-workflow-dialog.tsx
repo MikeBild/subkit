@@ -50,6 +50,7 @@ export function RunWorkflowDialog({
   workflowName,
   liveEnvironment,
   quiet = false,
+  secondary = false,
   disabled = false,
   disabledReason,
   approvedVersion,
@@ -64,6 +65,7 @@ export function RunWorkflowDialog({
 }: {
   wording?: RunWording;
   quiet?: boolean;
+  secondary?: boolean;
   disabled?: boolean;
   disabledReason?: string;
   approvedVersion?: number | null;
@@ -217,7 +219,7 @@ export function RunWorkflowDialog({
       trigger={
         openRequest === undefined ? (
           <Button
-            variant={quiet || disabled ? "outline" : "default"}
+            variant={quiet || secondary || disabled ? "outline" : "default"}
             disabled={disabled}
             data-testid={triggerTestId}
           >

@@ -180,6 +180,15 @@ const REQUEST_REFUSAL_REMEDY: Partial<Record<RequestBoundaryRefusal, string>> = 
     "anyone can review. When the step has run before, **Set limits** on the workflow page " +
     "suggests the ceiling from the pages it really fetched. Otherwise set " +
     "`pagination.max_pages` to the most pages one run may read.",
+  pagination_without_boundary:
+    "This step pages through results but declares no `boundary`, so the pages it reads are not " +
+    "part of what a person approves. Pick one: drop `pagination` and fetch one bounded page by " +
+    "setting the page size in `query` (for example `maxResults`), or keep `pagination`, set " +
+    "`pagination.max_pages` to the most pages one run may read and add `boundary` " +
+    '(`edit_workflow_patch` `step_patches: [{step_id, op: "add", path: "/boundary", value: ' +
+    "{variables, max_body_bytes, max_calls}}]`). The paging limit then comes from " +
+    "`pagination.max_pages`. When the step has run before, **Set limits** on the workflow page " +
+    "suggests both.",
   pagination_param_conflict:
     "A paging parameter is also one of this step's own query keys — or, when the step pages " +
     "through the body, one of the body's own top-level fields — which would give one value two " +

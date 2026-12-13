@@ -69,6 +69,7 @@ import {
   automationHeadline,
   automationNow,
   automationSettled,
+  blockedStepCount,
   hasPreparedDraft,
   openRepair,
   stripHelp,
@@ -446,7 +447,7 @@ export function WorkflowStatus({
   const repairFixer =
     repair?.detail.kind === "patch" ? fixerKey(repair.detail.evidence.fixer) : null;
   const repairDescription = repairFixer ? t(repairFixer) : repair?.summary;
-  const blocked = Math.max(1, automation.diagnosis?.diagnoses.length ?? 0);
+  const blocked = Math.max(1, blockedStepCount(automation.diagnosis?.diagnoses));
   const noticed = autoPaused && strip.kind === "paused";
   const line = stripLine(
     {

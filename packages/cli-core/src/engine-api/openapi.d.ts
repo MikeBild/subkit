@@ -13959,6 +13959,8 @@ export interface paths {
                     started_to?: string;
                     /** @description Filter by whether one or more steps were held. `true` returns only runs with held effects; `false` returns runs without them. */
                     held_effects?: "true" | "false";
+                    /** @description Filter by trial runs. `true` returns only runs started with writes held (nothing was sent, even when no write step was reached); `false` returns only real runs. */
+                    hold_writes?: "true" | "false";
                     parent_execution_id?: string;
                     /** @description Only runs that wait for this device (status `waiting_for_device`). */
                     device_id?: string;

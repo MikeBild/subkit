@@ -140,12 +140,12 @@ describe("workflow run history", () => {
   });
 
   test("computes a success rate and an average only from known values", () => {
-    expect(weekSuccessRate({ finished: 10, failed: 2, held: 0 })).toBe(80);
-    expect(weekSuccessRate({ finished: 10, failed: 2, held: 2 })).toBe(75);
-    expect(weekSuccessRate({ finished: 2, failed: 0, held: 2 })).toBeNull();
-    expect(weekSuccessRate({ finished: 0, failed: 0, held: 0 })).toBeNull();
-    expect(weekSuccessRate({ finished: undefined, failed: 0, held: 0 })).toBeNull();
-    expect(weekSuccessRate({ finished: 10, failed: 2, held: undefined })).toBeNull();
+    expect(weekSuccessRate({ finished: 10, failed: 2, held: 0, trial: 0 })).toBe(80);
+    expect(weekSuccessRate({ finished: 10, failed: 2, held: 2, trial: 0 })).toBe(75);
+    expect(weekSuccessRate({ finished: 2, failed: 0, held: 2, trial: 0 })).toBeNull();
+    expect(weekSuccessRate({ finished: 0, failed: 0, held: 0, trial: 0 })).toBeNull();
+    expect(weekSuccessRate({ finished: undefined, failed: 0, held: 0, trial: 0 })).toBeNull();
+    expect(weekSuccessRate({ finished: 10, failed: 2, held: undefined, trial: 0 })).toBeNull();
     expect(averageDurationMs([1000, null, 3000])).toBe(2000);
     expect(averageDurationMs([null])).toBeNull();
   });
