@@ -126,9 +126,8 @@ describe("filesystem object store on disk", () => {
         });
         expect(descriptors).toHaveLength(0);
       } finally {
-        // Drain even on regression failure so the leaked handle cannot crash the test runner.
         for await (const _chunk of stream) {
-          /* drain */
+          void _chunk;
         }
       }
     },

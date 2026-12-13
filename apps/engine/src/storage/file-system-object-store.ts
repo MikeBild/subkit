@@ -382,8 +382,6 @@ export class FileSystemObjectStore implements ObjectStore {
   ): Promise<AsyncIterable<Uint8Array>> {
     const handle = await this.openExisting(key);
     if (!handle) throw new Error(`object not found: ${key}`);
-    // Validate eagerly, but retain a descriptor only while the stream is being read.
-    // Scanners may return without ever starting the iterator.
     await handle.close();
     return streamHandle(async () => {
       const current = await this.openExisting(key);
