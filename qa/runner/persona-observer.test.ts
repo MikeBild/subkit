@@ -12,7 +12,10 @@ const readResult = runInThisContext(
 );
 
 // Replay the shipped journey against independent observations of the current UI.
-async function replay(overrides: Record<string, unknown> = {}) {
+async function replay(
+  overrides: Record<string, unknown> = {},
+  authorityId: string | null = "authority-1",
+) {
   const observed = {
     badge: "Done",
     state: "done",
@@ -41,7 +44,7 @@ async function replay(overrides: Record<string, unknown> = {}) {
     at: () => {},
     base: "http://fixture",
     assert,
-    run: { executionId: "run-1", workflowId: "workflow-1", authorityId: "authority-1" },
+    run: { executionId: "run-1", workflowId: "workflow-1", authorityId },
     http: async () => observed,
     session: {
       page: {
@@ -69,6 +72,10 @@ for (const [name, observations] of Object.entries({
   "another authority": { execution_authority_id: "authority-2" },
 })) {
   test(`observer rejects ${name} even when the body contains success wording`, async () => {
-    await expect(replay({ body: "Success: persona-notice-1", ...observations })).rejects.toThrow();
+    await expect(replay({ body: "Success\npersona-notice-1", ...observations })).rejects.toThrow();
   });
 }
+
+test("observer accepts the standalone summary fixture", async () => {
+  await replay({ heading: "Persona result summary", body: "Result\n1" }, null);
+});
