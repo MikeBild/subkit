@@ -98,9 +98,10 @@ Ein Step mit `kind: "model"` stellt dem KI-Modell deines Workspaces genau eine F
 | `output_schema` | JSON-Schema, zu dem die Antwort passen muss. |
 | `max_output_tokens` | Obergrenze für die Antwort, höchstens 32.000. Standard 1.024. |
 
-- Die Ausgabe des Steps ist die gelesene Antwort. Ist die Antwort kein gültiges JSON oder passt sie nicht zum Schema, scheitert der Step mit `model_output_invalid`. `model_output_schema_invalid` heißt, dass `output_schema` selbst kein brauchbares JSON-Schema ist; schon beim Speichern wird so ein Schema abgelehnt.
+- Die Ausgabe des Steps ist die gelesene Antwort. Bricht die Antwort an `max_output_tokens` ab, scheitert der Step mit `model_output_truncated`. Ist die Antwort kein gültiges JSON oder passt sie nicht zum Schema, scheitert der Step mit `model_output_invalid`. `model_output_schema_invalid` heißt, dass `output_schema` selbst kein brauchbares JSON-Schema ist; schon beim Speichern wird so ein Schema abgelehnt.
 - Ein Model-Step nutzt nur Werte aus `input`, `scope`, `item`, `state` und `caller`. Zugangsdaten, Secrets und Connector-Einstellungen werden beim Speichern abgelehnt und zur Laufzeit mit `model_step_secret_placeholder`, weil sie sonst beim Modellanbieter landen.
 - Jeder Aufruf zählt gegen das KI-Budget deines Workspaces. Ist das Monatslimit erreicht, läuft der Step nicht, und der Run sagt dir das.
+- In einem vertraulichen Workflow behält ein gescheiterter Model-Step seinen Fehlercode und zeigt nur sichere Fakten: die Finish-Reason, die Zahl der Ausgabe-Tokens und ihr Limit, die Art des Anbieterfehlers sowie die Pfade und Keywords aus `output_schema`, gegen die die Antwort verstoßen hat. Prompt, Eingabe und Antwort zeigt er nie.
 - Die Freigabeprüfung zeigt jeden Model-Step als Wirkung beim KI-Modell: Er schickt Step-Daten an das KI-Modell deines Workspaces. Du siehst die Datenpfade, die Obergrenze für Ausgabe-Tokens pro Aufruf und ob der Step einmal pro Eintrag läuft. Eine neue Version, die einen Model-Step hinzufügt, `max_output_tokens` erhöht, ihn pro Eintrag laufen lässt oder neue Datenpfade schickt, braucht eine neue Freigabe. Ändert sich nur der Wortlaut des Prompts, bleibt die bestehende Freigabe gültig.
 
 ### Dateien mit Parse-File lesen
@@ -157,6 +158,10 @@ Eine Datei darf höchstens 25 MB groß sein. Der Step nimmt keine `expression`; 
 | `sftp_key_rejected` | Der Server hat den Schlüssel für diesen Benutzernamen abgelehnt. |
 | `model_output_invalid` | Die Antwort des Modells ist kein gültiges JSON oder passt nicht zu `output_schema`. |
 | `model_output_schema_invalid` | `output_schema` ist kein brauchbares JSON-Schema. |
+| `model_output_truncated` | Die Antwort hat `max_output_tokens` erreicht, bevor ihr JSON vollständig war. Erhöhe `max_output_tokens` oder bitte um eine kürzere Antwort. |
+| `model_provider_error` | Der KI-Anbieter konnte den Aufruf nicht abschließen, zum Beispiel weil er überlastet war oder den Schlüssel abgelehnt hat. |
+| `model_declined` | Das Modell hat die Aufgabe abgelehnt, weil Prompt oder Daten ihm nicht gegeben haben, was es braucht. |
+| `model_step_timeout` | Der Step hat länger gedauert als sein `timeout_ms`. |
 | `model_step_secret_placeholder` | Der Model-Step nutzt Zugangsdaten, ein Secret oder eine Connector-Einstellung. |
 | `parse_file_source_missing` | Unter `source` liegt keine Datei. |
 | `parse_file_unsupported_format` | Der Dateityp ist keines der fünf Formate. |

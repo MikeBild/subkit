@@ -72,6 +72,18 @@ export const engineSentenceEn = {
     "This step was skipped by the workflow’s control flow or after an earlier step failed.",
   "engine.code.caller_saved_workflow_required":
     "This caller can run only a saved workflow version, not a draft.",
+  "engine.code.model_output_truncated":
+    "The model’s answer hit the step’s output limit (max_output_tokens) before it was complete. Raise max_output_tokens on the model step or ask for a shorter answer, then run again.",
+  "engine.code.model_output_invalid":
+    "The model’s answer does not have the shape the step expects (output_schema). The run view names the fields that did not match; adjust the prompt or output_schema, then run again.",
+  "engine.code.model_output_schema_invalid":
+    "The model step’s output_schema cannot be used to check answers. Fix it, then run again.",
+  "engine.code.model_provider_error":
+    "The AI provider could not complete the model call. The run view names the kind of provider error; retry, or check the AI connection under Settings › AI & models.",
+  "engine.code.model_declined":
+    "The model declined the task because the prompt or the data did not give it what it needed. Check the prompt and the data handed to the step, then run again.",
+  "engine.code.model_step_timeout":
+    "The model step took longer than its timeout_ms. Raise timeout_ms or ask for a shorter answer, then run again.",
   "engine.code.engine_stopped_during_write":
     "SubKit stopped while this step was sending a change. The change may have arrived. Check the target before you run again.",
   "engine.code.mcp_transport_during_write":
@@ -165,6 +177,18 @@ export const engineSentenceDe: Record<keyof typeof engineSentenceEn, string> = {
     "Dieser Schritt wurde durch den Ablauf des Workflows oder nach einem fehlgeschlagenen früheren Schritt übersprungen.",
   "engine.code.caller_saved_workflow_required":
     "Dieser Aufrufer kann nur eine gespeicherte Workflow-Version ausführen, keinen Entwurf.",
+  "engine.code.model_output_truncated":
+    "Die Antwort des Modells hat das Ausgabelimit des Schritts (max_output_tokens) erreicht, bevor sie vollständig war. Erhöhe max_output_tokens im Model-Step oder bitte um eine kürzere Antwort und starte den Run noch einmal.",
+  "engine.code.model_output_invalid":
+    "Die Antwort des Modells hat nicht die Form, die der Schritt erwartet (output_schema). Die Run-Ansicht nennt die Felder, die nicht gepasst haben; passe den Prompt oder output_schema an und starte den Run noch einmal.",
+  "engine.code.model_output_schema_invalid":
+    "Mit dem output_schema des Model-Steps lassen sich keine Antworten prüfen. Korrigiere es und starte den Run noch einmal.",
+  "engine.code.model_provider_error":
+    "Der KI-Anbieter konnte den Modellaufruf nicht abschließen. Die Run-Ansicht nennt die Art des Anbieterfehlers; versuch es noch einmal oder prüfe die KI-Verbindung unter Einstellungen › KI & Modelle.",
+  "engine.code.model_declined":
+    "Das Modell hat die Aufgabe abgelehnt, weil Prompt oder Daten ihm nicht gegeben haben, was es braucht. Prüfe den Prompt und die Daten für den Schritt und starte den Run noch einmal.",
+  "engine.code.model_step_timeout":
+    "Der Model-Step hat länger gedauert als sein timeout_ms. Erhöhe timeout_ms oder bitte um eine kürzere Antwort und starte den Run noch einmal.",
   "engine.code.engine_stopped_during_write":
     "SubKit wurde beendet, während dieser Schritt eine Änderung gesendet hat. Die Änderung ist vielleicht angekommen. Prüf das Ziel, bevor du den Run noch einmal startest.",
   "engine.code.mcp_transport_during_write":

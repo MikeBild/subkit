@@ -2,11 +2,16 @@ import {
   invoke,
   LlmBudgetExceededError,
   LlmError,
+  LlmGenerationAborted,
+  LlmOutputTruncated,
+  LlmOutputUnreadable,
+  LlmProviderError,
   LlmSpendLimitReached,
   resolvePlaceholdersTypePreserving,
 } from "../../llm/index.ts";
 import {
   MODEL_STEP_DEFAULT_OUTPUT_TOKENS,
+  MODEL_STEP_MAX_OUTPUT_TOKENS,
   type ModelStep,
   modelStepPlaceholderRefusal,
   modelStepPlaceholders,
@@ -15,6 +20,10 @@ import {
 import { combineSignals } from "../abort.ts";
 import { SYSTEM_CLOCK } from "../clock.ts";
 import {
+  MODEL_DECLINED,
+  MODEL_OUTPUT_INVALID,
+  MODEL_OUTPUT_TRUNCATED,
+  MODEL_PROVIDER_ERROR,
   type ModelStepFailure,
   modelStepFrameText,
   modelStepOutcome,
@@ -58,7 +67,52 @@ function parseErrorsOf(texts: ReadonlyArray<string | undefined>) {
   );
 }
 
-function invokeFailure(err: unknown): ModelStepFailure | null {
+function truncatedMessage(limit: number): string {
+  return limit < MODEL_STEP_MAX_OUTPUT_TOKENS
+    ? `The model's answer reached max_output_tokens (${limit}) before its JSON was complete. Raise max_output_tokens on this step (up to ${MODEL_STEP_MAX_OUTPUT_TOKENS}) or ask for a shorter answer, then run again.`
+    : `The model's answer reached max_output_tokens (${limit}) before its JSON was complete. Ask for a shorter answer, for example fewer or shorter items, then run again.`;
+}
+
+function invokeFailure(err: unknown, maxOutputTokens: number): ModelStepFailure | null {
+  if (err instanceof LlmOutputTruncated) {
+    return {
+      code: MODEL_OUTPUT_TRUNCATED,
+      message: truncatedMessage(maxOutputTokens),
+      details: {
+        finish_reason: "length",
+        output_tokens: err.output_tokens,
+        max_output_tokens: maxOutputTokens,
+      },
+    };
+  }
+  if (err instanceof LlmOutputUnreadable) {
+    return {
+      code: MODEL_OUTPUT_INVALID,
+      message: "The model's answer could not be read as JSON for the step's output_schema.",
+      details: {
+        ...(err.finish_reason ? { finish_reason: err.finish_reason } : {}),
+        max_output_tokens: maxOutputTokens,
+      },
+    };
+  }
+  if (err instanceof LlmGenerationAborted) {
+    return {
+      code: MODEL_DECLINED,
+      message: err.message,
+      ...(err.details ? { details: err.details } : {}),
+    };
+  }
+  if (err instanceof LlmProviderError) {
+    return {
+      code: MODEL_PROVIDER_ERROR,
+      message: err.message,
+      details: {
+        ...(err.details ?? {}),
+        provider_error_kind: err.kind,
+        max_output_tokens: maxOutputTokens,
+      },
+    };
+  }
   if (err instanceof LlmSpendLimitReached) {
     return {
       code: err.code,
@@ -190,7 +244,7 @@ export async function runModelStep(p: RunModelStepParams): Promise<StepResult> {
         error: { code: "aborted", message: "the run was stopped" },
       };
     }
-    const failure = invokeFailure(err);
+    const failure = invokeFailure(err, maxOutputTokens);
     if (!failure) throw err;
     return failed(start, clock.now(), failure);
   } finally {

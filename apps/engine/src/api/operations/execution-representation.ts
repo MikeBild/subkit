@@ -2,7 +2,11 @@ import { z } from "@hono/zod-openapi";
 import { CredentialUseSnapshotSchema } from "../../credentials/provider-identity.ts";
 import type { executionSteps, executions } from "../../db/schema/index.ts";
 import { ExecutionCallerSchema } from "../../execution/caller-summary.ts";
-import { PREVIEW_CLASSIFICATIONS, STATUS_CLASSES } from "../../execution/classify.ts";
+import {
+  ModelFailureDiagnosticsSchema,
+  PREVIEW_CLASSIFICATIONS,
+  STATUS_CLASSES,
+} from "../../execution/classify.ts";
 import { describeExecutionEvidence } from "../../execution/evidence.ts";
 import { scrubRecordedUrls } from "../../execution/recorded-url.ts";
 import { WorkflowPermissionSchema } from "../../execution/workflow-permission.ts";
@@ -62,6 +66,9 @@ const ExecutionOutcomeSchema = z
       .describe(
         "Class of the upstream answer that stopped the run: 4xx for sign-in or validation, 5xx for the service, network or timeout. Present when the stopping step reached or tried to reach a service. Never the exact status.",
       ),
+    model: ModelFailureDiagnosticsSchema.optional().describe(
+      "Safe facts about the model step that stopped the run, such as finish_reason length with output_tokens and max_output_tokens, or the schema paths its answer broke. Present only when a model step failed. Never prompt, input or answer values.",
+    ),
     error_code: z.string().nullable(),
     refusal_reason: ReportDeliveryRefusalSchema.nullable(),
     connector: RefusedConnectorSchema,
