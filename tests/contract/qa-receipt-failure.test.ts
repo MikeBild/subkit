@@ -226,3 +226,29 @@ test("bug #1423: failure before evaluation stays blocked with no cases or receip
   expect(sk.calls).toEqual(["open"]);
   expect(gh.calls).toEqual([]);
 });
+
+test("bug #1423: acknowledged cleanup failure retains passing cases without a submission error", async () => {
+  const sk = fakeSofakit();
+  const execution = await failingExecution([]);
+  try {
+    const reports = await runSuites(
+      request({ only: ["rename-key"], retest: { number: 731, journey: "rename-key" } }),
+      {
+        github: null,
+        sofakit: sk.sofakit,
+        log: () => {},
+        execute: async () => ({ ...execution, run: { ...execution.run, cleanupVerified: false } }),
+      },
+    );
+    expect(reports[0]).toMatchObject({
+      outcome: "blocked",
+      reason: "The suite left resources behind",
+      cases: [{ id: "rename-key", status: "passed" }],
+      verification: { id: "f".repeat(64), state: "blocked" },
+    });
+    expect(reports[0]?.error).toBeUndefined();
+    expect(sk.calls).toEqual(["retest", "receipt blocked 1"]);
+  } finally {
+    await rm(execution.evidenceDir, { recursive: true, force: true });
+  }
+});
