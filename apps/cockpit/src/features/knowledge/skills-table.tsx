@@ -4,7 +4,7 @@ import { StatusDot } from "@ui/atoms/status-dot";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@ui/molecules/table";
 import { recordHref } from "@/app/links";
 import { SKILL_TONE, type SkillView } from "@/features/knowledge/model/knowledge";
-import { humanizeCategory } from "@/features/workflows/model";
+import { humanizeCategory } from "@/features/workflows";
 import { useI18n } from "@/lib/i18n-context";
 import { useRel } from "./shell";
 
