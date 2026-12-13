@@ -92,7 +92,6 @@ export const readFileTool: ConversationTool = {
     "For a PDF, `page` jumps to a page and `page`/`total_pages` tell you where you are.",
     "Images and other files without text return file_not_text with a download path.",
   ],
-  example_input: { file: "fid_00000000-0000-4000-8000-000000000000", offset: 0 },
   inputSchema: ReadFileInput,
   category: "tenant_read",
   permission: { action: "file:read", resourceType: "file" },
