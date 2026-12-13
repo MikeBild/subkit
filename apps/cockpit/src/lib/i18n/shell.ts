@@ -58,7 +58,7 @@ export const shellEn = {
   "workspace.approvals.egressDefaultAsk": "Default · ask before disclosure",
   "workspace.approvals.egress": "Egress",
   "workspace.approvals.egressHelp":
-    "Egress controls full connector data sent to MCP clients and API-key callers. It includes existing connectors. In-app conversations and tasks follow Read rules.",
+    "Egress controls full connector data sent to AI clients and API-key callers. It includes existing connectors. In-app conversations and tasks follow Read rules.",
   "workspace.approvals.egressAllow":
     "Egress · {target}: full connector data may leave SubKit without asking.",
   "workspace.approvals.egressAsk":
@@ -290,7 +290,7 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.egressDefaultAsk": "Standard · vor Weitergabe nachfragen",
   "workspace.approvals.egress": "Egress",
   "workspace.approvals.egressHelp":
-    "Egress regelt vollständige Connector-Daten an MCP-Clients und API-Schlüssel-Aufrufer, auch für bestehende Connectoren. Gespräche in der App und Aufgaben folgen den Leseregeln.",
+    "Egress regelt vollständige Konnektor-Daten an KI-Clients und API-Key-Aufrufer, auch für bestehende Konnektoren. Unterhaltungen in der App und Aufgaben folgen den Leseregeln.",
   "workspace.approvals.egressAllow":
     "Egress · {target}: Vollständige Connector-Daten dürfen SubKit ohne Rückfrage verlassen.",
   "workspace.approvals.egressAsk":
