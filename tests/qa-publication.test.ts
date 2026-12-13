@@ -6,7 +6,7 @@ import type { GithubClient, IssueRef } from "../qa/runner/adapters/github.ts";
 import type { SofakitClient } from "../qa/runner/adapters/sofakit.ts";
 import { type RunRequest, readReports, runSuites } from "../qa/runner/app/run.ts";
 import { parseCatalog } from "../qa/runner/core/catalog.ts";
-import { issueBody, publicProblem } from "../qa/runner/core/publication.ts";
+import { issueBody, markerOf, publicProblem } from "../qa/runner/core/publication.ts";
 
 const runUrl = "https://github.com/MikeBild/subkit/actions/runs/123";
 const subject = {
@@ -19,7 +19,7 @@ const subject = {
   assetDigests: {},
 };
 
-async function fixture(action: string) {
+async function fixture(action: string, actual = "Operation failed") {
   const dir = await mkdtemp(join(tmpdir(), "publication-test-"));
   const script = join(dir, "receipt.ts");
   await writeFile(
@@ -27,7 +27,7 @@ async function fixture(action: string) {
     `
     await Bun.write(process.env.QA_EVIDENCE + "/spec-results.json", JSON.stringify({
       cases: [{ id: "synthetic-failure", status: "failed",
-        steps: [{ status: "failed", expected: "Operation succeeds", actual: "Operation failed" }] }]
+        steps: [{ status: "failed", expected: "Operation succeeds", actual: ${JSON.stringify(actual)} }] }]
     }));
     await Bun.write(process.env.QA_EVIDENCE + "/runtime.log", "token=synthetic-private-value");
   `,
@@ -123,7 +123,8 @@ async function fixture(action: string) {
       return null;
     },
   };
-  const ports = { github, sofakit, log: () => {} };
+  const logs: string[] = [];
+  const ports = { github, sofakit, log: (line: string) => { logs.push(line); } };
   const persist = async () => {
     const reports = await runSuites(request, ports);
     const path = join(dir, "report.json");
@@ -142,6 +143,7 @@ async function fixture(action: string) {
     calls,
     issues,
     uploads,
+    logs,
     persist,
     cleanup: () => rm(dir, { recursive: true, force: true }),
   };
@@ -259,3 +261,34 @@ test("the three release catalog entries are checked against unchanged publicatio
     ).not.toBe("raw HTML");
   }
 });
+
+for (const existing of [false, true]) {
+  test(`bug #1406: ${existing ? "comment" : "issue"} refusal keeps its diagnostic and bounded report`, async () => {
+    const f = await fixture("Perform the operation", "See file://private-evidence");
+    try {
+      if (existing) {
+        f.issues.push({
+          number: 731,
+          state: "open",
+          body: await markerOf("synthetic-failure", {
+            id: "synthetic-failure", status: "failed", expected: "Operation succeeds", evidence: [],
+          }),
+          labels: ["found-by-qa"],
+        });
+      }
+      const { reports, summary } = await f.persist();
+      expect(f.logs.join("\n")).toContain(
+        `Refusing to publish ${existing ? "a comment" : "synthetic-failure"}: private reference`,
+      );
+      expect(reports[0]!.cases[0]).toMatchObject({
+        status: "failed", publication: { status: "failed", reason: "private-reference", runUrl },
+      });
+      expect(f.calls).not.toContain("create");
+      expect(f.calls).not.toContain("comment");
+      expect(f.calls).not.toContain("handoff");
+      expect(JSON.stringify(reports) + summary).not.toContain("file://private-evidence");
+    } finally {
+      await f.cleanup();
+    }
+  });
+}
