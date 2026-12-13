@@ -92,12 +92,20 @@ try {
   const shot=n=>page.screenshot({path:out+'/'+n+'.png'});
   const ui='apps/cockpit/src/features/knowledge/skills.tsx';
   await goal('cockpit-skills-unicode-inventory-search-b',ui,'A non-ASCII phrase from a skill body finds only the matching skill',async row=>{
-    await list(); await collection.getByRole('searchbox').fill(query);
-    await page.getByText(b.title,{exact:true}).waitFor({state:'hidden'});
+    await list();
+    const filtered=page.waitForResponse(response=>{
+      const url=new URL(response.url());
+      return url.pathname.endsWith(route)&&url.searchParams.get('q')===query&&response.request().method()==='GET';
+    });
+    await collection.getByRole('searchbox').fill(query);
+    const response=await filtered;
+    await response.finished();
+    assert.equal(response.status(),200,'Filtered Skills request failed');
+    // Let the response-driven render paint, independently of result membership.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const matches=(await ok(route+'?view=summary&q='+encodeURIComponent(query),'GET',undefined,peer)).items;
     // The Skills usage table replaced list items in b7e7b5028.
     const titles=collection.getByRole('table').getByTestId('kn-skills-name');
-    await titles.first().waitFor({state:'visible'});
     row.actual={query,rows:await titles.allInnerTexts(),apiMatches:matches.map(x=>x.title),readback:inventory.find(x=>x.id===a.id).body};
     await shot('unicode-search');
     assert.ok(row.actual.readback.includes(query));assert.deepEqual(row.actual.apiMatches,[a.title]);assert.deepEqual(row.actual.rows,row.actual.apiMatches);
