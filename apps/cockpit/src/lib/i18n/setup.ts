@@ -175,7 +175,7 @@ export const setupEn = {
   "rules.loadFailed": "Your rules could not be loaded",
   "rules.askFirst.label": "Ask before writing",
   "rules.askFirst.hint":
-    "SubKit asks before an unconfirmed write. A confirmed workflow version runs without asking until you revoke it. Reading follows Read rules; data for external clients follows Egress rules.",
+    "SubKit asks before a write that isn’t confirmed yet. A confirmed version runs without asking until you revoke it. Reading follows Read rules; data for external clients follows Egress rules.",
   "rules.askFirst.failed": "Your choice could not be saved",
   "rules.askFirst.followsWorkspace":
     "Follows the workspace – changes from AI clients without asking. Other writes still ask. Switch it on if changes from AI clients should ask you first too.",
