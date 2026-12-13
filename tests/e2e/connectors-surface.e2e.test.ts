@@ -48,7 +48,6 @@ describe("connector create → probe → call (HTTP)", () => {
       },
     });
 
-    // Full API-key responses require a separate Egress rule, even for reads.
     const approval = {
       expected_tenant_id: env.tenantId,
       revision: 0,
