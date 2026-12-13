@@ -76,6 +76,7 @@ export function SkillsTable({ items }: { items: readonly SkillView[] }) {
                     <KindIcon kind="brush" shape="circle" />
                     <div>
                       <Link
+                        data-testid="kn-skills-name"
                         to={recordHref("skills", item.id)}
                         className="font-semibold hover:underline"
                       >
@@ -111,6 +112,7 @@ export function SkillsTable({ items }: { items: readonly SkillView[] }) {
                 </TableCell>
                 <TableCell>
                   <Link
+                    data-testid="kn-skills-open"
                     to={recordHref("skills", item.id)}
                     aria-label={`${t("kn.skills.open")}: ${item.name}`}
                     className="text-primary hover:underline"
