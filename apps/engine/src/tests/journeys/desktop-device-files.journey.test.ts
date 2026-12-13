@@ -12,7 +12,7 @@ import {
   statSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { pathAllowedPersonal } from "@shared/local-policy/paths.ts";
 import { and, eq } from "drizzle-orm";
 import { signAssertion } from "../../../../desktop/src/main/runner-key.ts";
@@ -171,7 +171,10 @@ beforeAll(async () => {
 afterAll(async () => {
   toRunner?.({ type: "shutdown" });
   await stopListener();
-  if (tree) rmSync(tree, { recursive: true, force: true });
+  if (tree) {
+    rmSync(tree, { recursive: true, force: true });
+    expect(existsSync(tree)).toBe(false);
+  }
   if (ctx?.cleanup) await ctx.cleanup();
 }, JOURNEY_HOOK_TIMEOUT);
 
@@ -215,6 +218,13 @@ async function chatTool(message: string, name: string, input: Record<string, unk
 }
 
 describe("a Mac runs files steps for its person", () => {
+  test("bug #1406: the configured fixture root hosts a private journey tree", () => {
+    const root = process.env.SUBKIT_TEST_FIXTURE_ROOT;
+    if (root) expect(dirname(tree)).toBe(realpathSync(root));
+    expect(statSync(tree).mode & 0o777).toBe(0o700);
+    expect(pathAllowedPersonal(tree, tree, { os: "darwin", keep_out: [] }).ok).toBe(true);
+  });
+
   test("the desktop enrolls its runner and the heartbeat offers files", async () => {
     const { installation } = await createOrReuseDesktopInstallation(
       ctx.db,
