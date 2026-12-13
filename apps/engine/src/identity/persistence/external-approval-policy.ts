@@ -1,6 +1,6 @@
 import { DEVICE_COMMAND_KINDS } from "@shared/device/protocol.ts";
 import { inferGraphqlOperation } from "@shared/side-effects.ts";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { AuditAction } from "../../audit/index.ts";
 import type { ResolvedPrincipal } from "../../auth/index.ts";
 import { DriverEnum, findConnectorRowBySlug, resolveUrl } from "../../connectors/index.ts";
@@ -11,6 +11,7 @@ import {
   connectors,
   type ExternalApprovalRule,
   externalApprovalPolicies,
+  fileLinks,
   schemaVersions,
   tasks,
   tenants,
@@ -150,6 +151,58 @@ export async function resolveExternalPolicy(db: Executor, tenant: string, call: 
         base,
       }
     : null;
+}
+
+const FILE_REFERENCE = /^(?:fid_)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+export async function resolveFileEgress(db: Executor, tenant: string, file: unknown) {
+  const id = typeof file === "string" ? FILE_REFERENCE.exec(file)?.[1] : undefined;
+  const [origin] = id
+    ? await db
+        .select({ connector_id: fileLinks.resource_id })
+        .from(fileLinks)
+        .where(
+          and(
+            eq(fileLinks.tenant_id, tenant),
+            eq(fileLinks.file_id, id),
+            eq(fileLinks.resource_type, "connector"),
+            eq(fileLinks.role, "call_output"),
+          ),
+        )
+        .orderBy(asc(fileLinks.created_at))
+        .limit(1)
+    : [];
+  const connectorRule = origin
+    ? await resolveExternalPolicy(db, tenant, {
+        class: "egress",
+        connector_id: origin.connector_id,
+        method: "GET",
+        path: "/",
+      })
+    : null;
+  if (connectorRule) return connectorRule;
+  const policy = await readExternalPolicy(db, tenant);
+  const governing = governingRule(policy.rules, {
+    class: "egress",
+    area: "workspace",
+    connector_id: null,
+    operation: null,
+  });
+  return {
+    class: "egress" as const,
+    mode: governing?.mode ?? ("ask" as const),
+    scope: "workspace" as const,
+    reason: governing ? ("workspace_external_rule" as const) : ("write_gate" as const),
+    ...(governing ? { rule_id: approvalRuleId(governing) } : {}),
+    area: "http" as const,
+    write: false,
+    revision: policy.revision,
+    operation: "read_file",
+    connector_id: null,
+    task_id: null,
+    workflow_id: null,
+    base: null,
+  };
 }
 
 export async function describeExternalCall(
