@@ -25,11 +25,12 @@ test('bug #1417: HTTP and HTTPS saves pass with exact independent readback', () 
   expect(decide(observation()).status).toBe('passed');
 });
 for (const [id] of accepted) {
-  for (const defect of ['refused', 'save failed', 'wrong address', 'wrong driver']) {
+  for (const defect of ['refused', 'unexpected alert', 'save failed', 'wrong address', 'wrong driver']) {
     test(`${id}: ${defect} fails the address journey`, () => {
       const observed = observation();
       const cell = observed.cases.find(c => c.id === id);
       if (defect === 'refused') cell.step = 'service';
+      if (defect === 'unexpected alert') cell.message = 'Unexpected validation alert';
       if (defect === 'save failed') cell.saved = 400;
       if (defect === 'wrong address') cell.readback.base_url = 'https://wrong.example.test';
       if (defect === 'wrong driver') cell.readback.driver = 'wrong';
@@ -44,4 +45,19 @@ test('invalid address must show validation and leave storage unchanged', () => {
   const extra = observation();
   extra.stored.push('ftp://invalid.example.test');
   expect(decide(extra).status).toBe('failed');
+});
+
+for (const id of [...accepted.map(([id]) => id), 'invalid-web', 'invalid-mcp']) {
+  test(`${id}: a missing observation is inconclusive`, () => {
+    const observed = observation();
+    observed.cases = observed.cases.filter(c => c.id !== id);
+    expect(decide(observed).status).toBe('inconclusive');
+  });
+}
+test('swapped Web readbacks fail even when inventory remains five', () => {
+  const observed = observation();
+  const http = observed.cases.find(c => c.id === 'remote-web');
+  const https = observed.cases.find(c => c.id === 'remote-web-https');
+  [http.readback, https.readback] = [https.readback, http.readback];
+  expect(decide(observed).status).toBe('failed');
 });
