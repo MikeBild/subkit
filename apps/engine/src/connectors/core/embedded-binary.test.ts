@@ -62,6 +62,7 @@ describe("embedded binary detection", () => {
     });
     expect(body).toEqual({ a: [{ data: "x" }] });
     expect(replaceAtPath("raw", [], 1)).toBe(1);
+    expect(replaceAtPath("raw", ["a"], 1)).toBe("raw");
   });
 
   test("builds a safe filename from a hint or the connector slug", () => {
