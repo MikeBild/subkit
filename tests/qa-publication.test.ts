@@ -302,3 +302,52 @@ for (const existing of [false, true]) {
     }
   });
 }
+
+for (const existing of [false, true]) {
+  test(`bug #1406: ${existing ? "comment" : "issue"} refusal never logs rejected URLs`, async () => {
+    const marker = "PRIVATE_URL_1406";
+    const url = `https://example.test/${marker}`;
+    const f = await fixture(`See ${url}`);
+    try {
+      if (existing) {
+        const upload = f.ports.github.uploadEvidence;
+        f.ports.github.uploadEvidence = async (...args) => ({
+          ...(await upload(...args)),
+          url,
+        });
+        f.issues.push({
+          number: 731,
+          state: "open",
+          body: await markerOf("synthetic-failure", {
+            id: "synthetic-failure",
+            status: "failed",
+            expected: "Operation succeeds",
+            evidence: [],
+          }),
+          labels: ["found-by-qa"],
+        });
+      }
+      const { reports, summary } = await f.persist();
+      expect(reports[0]).toMatchObject({
+        outcome: "regression",
+        cases: [
+          {
+            status: "failed",
+            publication: { status: "failed", reason: "unapproved-link", runUrl },
+          },
+        ],
+      });
+      expect(summary).toContain("unapproved-link");
+      expect(summary).toContain(runUrl);
+      expect(f.calls).not.toContain("create");
+      expect(f.calls).not.toContain("comment");
+      expect(f.calls).not.toContain("handoff");
+      expect(f.calls).toContain("receipt:regression");
+      expect(f.issues).toHaveLength(existing ? 1 : 0);
+      expect(JSON.stringify(reports) + summary + f.logs.join("\n")).not.toContain(marker);
+      expect(f.logs.join("\n")).toContain("unapproved link");
+    } finally {
+      await f.cleanup();
+    }
+  });
+}
