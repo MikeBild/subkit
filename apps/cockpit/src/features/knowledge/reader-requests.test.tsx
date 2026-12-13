@@ -127,7 +127,6 @@ test("bug #1356: Skills reader navigation requests only permitted inventory data
     expect(requests).toContain("/v1/skills");
     expect(requests).not.toContain("/v1/files");
     expect(requests).not.toContain("/v1/knowledge-sources");
-    // The shared hook also serves source and file editors: each grant enables only its catalog.
     for (const [grants, expected] of [
       [["file:read"], ["/v1/files"]],
       [["knowledge:read"], ["/v1/knowledge-sources"]],
