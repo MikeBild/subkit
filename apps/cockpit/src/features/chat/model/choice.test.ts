@@ -96,6 +96,7 @@ test("an answered multi-select question reads as answered like the other questio
   for (const tool of ["ask_user_text", "ask_user_choice", "ask_user_multi", "ask_user_form"]) {
     expect(isQuestionTool(tool)).toBe(true);
   }
-  expect(isQuestionTool("ask_user_confirm")).toBe(false);
+  expect(isQuestionTool("ask_user_confirm")).toBe(true);
+  expect(isQuestionTool("list_workflows")).toBe(false);
   expect(isQuestionTool("run_workflow")).toBe(false);
 });

@@ -15,6 +15,7 @@ export interface EnvironmentReview {
   unavailable_steps?: string[];
   verification_unavailable?: boolean;
   repair_guidance?: ReturnType<typeof repairGuidanceForIssues>;
+  diagnoses?: Array<{ step_id: string; code: string; remedy_kind: string }>;
   preview_evidence?: Awaited<ReturnType<typeof inspectHeldPreviewEvidence>>;
 }
 
@@ -51,6 +52,11 @@ export async function reviewAutomationEnvironment(
       eligible_for_repeated_runs: preview?.eligible_for_repeated_runs ?? false,
       issues: preview?.manifest.issues ?? [],
       unavailable_steps: preview?.unavailable_steps ?? [],
+      diagnoses: (diagnosis?.diagnoses ?? []).map((entry) => ({
+        step_id: entry.subject.step_id,
+        code: entry.code,
+        remedy_kind: entry.remedy_kind,
+      })),
       preview_evidence: held,
       repair_guidance: [
         ...repairGuidanceForIssues(
@@ -69,6 +75,26 @@ export async function reviewAutomationEnvironment(
   } catch {
     return { workflow_version_id: version_id, verification_unavailable: true };
   }
+}
+
+export function blockingIssues(
+  review: Pick<EnvironmentReview, "issues" | "diagnoses" | "eligible_for_repeated_runs">,
+): Array<{ step_id: string; code: string }> {
+  const fromGate = review.eligible_for_repeated_runs ? [] : (review.diagnoses ?? []);
+  const source = fromGate.length > 0 ? fromGate : (review.issues ?? []);
+  return source.map(({ step_id, code }) => ({ step_id, code }));
+}
+
+export function blockingGuidance(
+  review: Pick<EnvironmentReview, "repair_guidance" | "diagnoses" | "eligible_for_repeated_runs">,
+): Array<{ step_id: string; code: string; instruction: string }> {
+  const gate = review.eligible_for_repeated_runs ? [] : (review.diagnoses ?? []);
+  return (review.repair_guidance ?? []).map(({ step_id, code, instruction }) => {
+    const own = gate.filter((entry) => entry.step_id === step_id);
+    const label =
+      own.some((entry) => entry.code === code) || own.length !== 1 ? code : own[0]?.code;
+    return { step_id, code: label ?? code, instruction };
+  });
 }
 
 type AutomationReadinessState = "eligible" | "repair_required" | "verification_unavailable";
@@ -112,11 +138,7 @@ export async function inspectAutomationReadiness(
     environment: resolved,
     workflow_version_id: version_id,
     state,
-    issues: (review.issues ?? []).map(({ step_id, code }) => ({ step_id, code })),
-    repair_guidance: (review.repair_guidance ?? []).map(({ step_id, code, instruction }) => ({
-      step_id,
-      code,
-      instruction,
-    })),
+    issues: blockingIssues(review),
+    repair_guidance: blockingGuidance(review),
   };
 }

@@ -35,6 +35,7 @@ import {
 } from "@/components/cockpit/patterns";
 import { API_KEYS_QUERY, groupApiKeys, roleLabel } from "@/features/admin";
 import { cronWords } from "@/features/workflows/model/cron-words";
+import { type ChannelState, channelState } from "@/features/workflows/model/workflow-detail";
 import {
   callVerdict,
   HOOK_STATE_KEYS,
@@ -46,6 +47,7 @@ import {
   type InvocationMode,
   invocationModes,
   isWorkflowInvocation,
+  liveRunAllowed,
   SNIPPET_LANGUAGES,
   type SnippetLanguage,
   scheduleRowKey,
@@ -417,7 +419,19 @@ function CliMode({ invocation }: { invocation: Invocation }) {
   );
 }
 
-function StartAccess({ access }: { access: NonNullable<Invocation["start_access"]> }) {
+const CHANNEL_STATE_LABELS = {
+  on: "workflowUse.on",
+  off: "workflowUse.off",
+  waiting: "workflowUse.waitingApproval",
+} as const satisfies Record<ChannelState, string>;
+
+function StartAccess({
+  access,
+  approved,
+}: {
+  access: NonNullable<Invocation["start_access"]>;
+  approved: boolean;
+}) {
   const { t } = useI18n();
   const directory = useActorDirectory(access.visibility.rules);
   const { permissions } = useSession();
@@ -475,7 +489,13 @@ function StartAccess({ access }: { access: NonNullable<Invocation["start_access"
         ) : (
           <CircleSlash aria-hidden="true" />
         )}
-        {t(access.caller.allowed ? "workflowUse.youMayStart" : "workflowUse.youMayNotStart")}
+        {t(
+          !access.caller.allowed
+            ? "workflowUse.youMayNotStart"
+            : approved
+              ? "workflowUse.youMayStart"
+              : "workflowUse.youMayStartAwaitingApproval",
+        )}
       </p>
       <p className={line}>{t("invocation.startExternal")}</p>
     </Section>
@@ -617,28 +637,30 @@ export function WorkflowInvocation({
   const hiddenKey = hiddenInvocationKey(hiddenInvocationLists(invocation));
   const schedule = invocation.schedules?.[0] ?? null;
   const hooks = invocation.hooks ?? [];
-  const channel = (mode: InvocationMode): { line: string; on: boolean } => {
+  const approved = liveRunAllowed(invocation);
+  const channel = (mode: InvocationMode): { line: string; on: boolean; state: ChannelState } => {
+    const of = (line: string, enabled: boolean) => {
+      const state = channelState(enabled, approved);
+      return { line, on: state === "on", state };
+    };
     switch (mode) {
       case "schedule":
         return schedule
-          ? {
-              line: cronWords(schedule.cron, t, LOCALE_TAGS[locale]),
-              on: schedule.state === "active",
-            }
-          : { line: t("workflowUse.card.noSchedule"), on: false };
+          ? of(cronWords(schedule.cron, t, LOCALE_TAGS[locale]), schedule.state === "active")
+          : of(t("workflowUse.card.noSchedule"), false);
       case "webhook":
         return hooks.length > 0
-          ? {
-              line: t("workflowUse.card.webhook"),
-              on: hooks.some((hook) => hook.state === "active"),
-            }
-          : { line: t("workflowUse.card.noWebhook"), on: false };
+          ? of(
+              t("workflowUse.card.webhook"),
+              hooks.some((hook) => hook.state === "active"),
+            )
+          : of(t("workflowUse.card.noWebhook"), false);
       case "http":
-        return { line: t("workflowUse.card.http"), on: true };
+        return of(t("workflowUse.card.http"), true);
       case "mcp":
-        return { line: t("workflowUse.card.mcp"), on: true };
+        return of(t("workflowUse.card.mcp"), true);
       default:
-        return { line: t("workflowUse.card.cli"), on: true };
+        return of(t("workflowUse.card.cli"), true);
     }
   };
   return (
@@ -674,14 +696,17 @@ export function WorkflowInvocation({
                 </span>
                 <StatusBadge
                   state={card.on ? "active" : "inactive"}
-                  label={t(card.on ? "workflowUse.on" : "workflowUse.off")}
+                  {...(card.state === "waiting" ? { tone: "warn" as const } : {})}
+                  label={t(CHANNEL_STATE_LABELS[card.state])}
                 />
               </button>
             </li>
           );
         })}
       </ul>
-      {invocation.start_access ? <StartAccess access={invocation.start_access} /> : null}
+      {invocation.start_access ? (
+        <StartAccess access={invocation.start_access} approved={approved} />
+      ) : null}
       {hiddenKey ? (
         <p className={line} data-testid="workflow-invocation-hidden">
           {t(hiddenKey)}

@@ -112,7 +112,7 @@ export const authorityEn = {
   "authority.suggestion.hookMinimum.other":
     "Suggested minimum for a webhook: only {count} calls arrived in the last {days} days.",
   "authority.adjustPrompt":
-    "Why can’t automatic runs of this workflow be approved? Please change the blocking steps so an approval can cover them and save the change as a draft.",
+    "Why can’t automatic runs of this workflow be approved? Please change the blocking steps so an approval can cover them.",
   "authority.incompleteTitle": "Request details are incomplete",
   "authority.incompleteDescription":
     "Check again. If details are still missing, adjust the workflow before granting permission.",
@@ -572,7 +572,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.suggestion.hookMinimum.other":
     "Vorschlag: Mindestwert für Webhooks – in den letzten {days} Tagen kamen nur {count} Aufrufe.",
   "authority.adjustPrompt":
-    "Warum lassen sich automatische Runs dieses Workflows nicht freigeben? Bitte bau die blockierenden Schritte so um, dass eine Freigabe sie abdeckt, und speichere die Änderung als Entwurf.",
+    "Warum lassen sich automatische Runs dieses Workflows nicht freigeben? Bitte bau die blockierenden Schritte so um, dass eine Freigabe sie abdeckt.",
   "authority.incompleteTitle": "Anfragedetails fehlen",
   "authority.incompleteDescription":
     "Erneut prüfen. Fehlen weiterhin Details, den Workflow vor der Freigabe anpassen.",

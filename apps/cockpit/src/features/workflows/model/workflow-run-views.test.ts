@@ -51,11 +51,19 @@ describe("workflow run views", () => {
 
   test("the week counts ask for the same statuses the rate leaves out", () => {
     expect(weekCountQuery("total")).toEqual({});
-    expect(weekCountQuery("failed")).toEqual({ status: "failed,timed_out,aborted" });
+    expect(weekCountQuery("failed")).toEqual({
+      status: "failed,timed_out,aborted",
+      hold_writes: "false",
+    });
     expect(weekCountQuery("finished")).toEqual({
       status: "succeeded,failed,timed_out,aborted",
+      hold_writes: "false",
     });
-    expect(weekCountQuery("held")).toEqual({ status: "succeeded", held_effects: "true" });
+    expect(weekCountQuery("held")).toEqual({
+      status: "succeeded",
+      held_effects: "true",
+      hold_writes: "false",
+    });
     expect(weekSuccessRate({ finished: 3, failed: 1, held: 1 })).toBe(50);
   });
 });

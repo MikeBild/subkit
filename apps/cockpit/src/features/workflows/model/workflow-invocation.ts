@@ -69,6 +69,12 @@ export function callVerdict(
   return approvedEnvironment === environment ? "live" : "unconfirmed";
 }
 
+export function liveRunAllowed(invocation: Pick<WorkflowInvocation, "authority">): boolean {
+  return (["dev", "prod"] as const).some(
+    (environment) => invocation.authority[environment] === "live_run_allowed",
+  );
+}
+
 export const INVOCATION_MODES = ["schedule", "webhook", "http", "mcp", "cli"] as const;
 export type InvocationMode = (typeof INVOCATION_MODES)[number];
 

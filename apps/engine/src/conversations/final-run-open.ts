@@ -3,8 +3,7 @@ import type { ResolvedPrincipal } from "../auth/index.ts";
 import type { Db } from "../db/index.ts";
 import { logger } from "../logging/index.ts";
 import { loadDraft } from "./draft.ts";
-import { type ElicitationRecord, listElicitationsForConversation } from "./elicitations.ts";
-import { isFinalRunCard } from "./final-run-confirm.ts";
+import { listElicitationsForConversation } from "./elicitations.ts";
 import {
   FINAL_RUN_CARD_FOLLOWS,
   finalRunCardReachable,
@@ -14,7 +13,7 @@ import {
 } from "./final-run-draft.ts";
 import { expireDueFinalRunCards } from "./final-run-expiry.ts";
 import { requestFinalRunLink } from "./final-run-link.ts";
-import { detectUserIntent } from "./intent-detector.ts";
+import { asksToRun, finalRunCardMode } from "./final-run-mode.ts";
 import type { RunLoopResult } from "./loop/types.ts";
 import { modelUnchecked } from "./model-trust.ts";
 import {
@@ -24,12 +23,6 @@ import {
 } from "./persistence/final-run-store.ts";
 import { readTaskRunScope } from "./service/task-run-access.ts";
 import type { DraftDocument, TurnEvent } from "./types.ts";
-
-function digestOf(input: unknown): unknown {
-  return input !== null && typeof input === "object" && !Array.isArray(input)
-    ? (input as { draft_digest?: unknown }).draft_digest
-    : undefined;
-}
 
 function promisedWorkflow(events: readonly TurnEvent[]): string | null {
   for (const event of [...events].reverse()) {
@@ -49,27 +42,7 @@ export function probedThisTurn(events: readonly TurnEvent[]): boolean {
   return events.some((event) => event.type === "tool_result" && event.tool === "dry_run_workflow");
 }
 
-const RUN_REQUEST =
-  /\b(?:starte?|start|run|execute|f(?:\u00fc|ue)hre?|ausf(?:\u00fc|ue)hren|schalte?|turn|switch)\b|\bmach\w*\b.{0,30}\b(?:an|ein|on)\b/iu;
-
-export function asksToRun(text: string | null | undefined): boolean {
-  if (!text?.trim()) return false;
-  const intent = detectUserIntent(text);
-  if (intent.suppressExecution || intent.suppressLiveExecution) return false;
-  return intent.forceTool === "run_workflow" || RUN_REQUEST.test(text);
-}
-
-function answeredForDraft(
-  questions: readonly ElicitationRecord[],
-  digest: string,
-  userMessage: string | null | undefined,
-): boolean {
-  const latest = questions.find(
-    (question) => isFinalRunCard(question) && digestOf(question.input) === digest,
-  );
-  if (!latest || latest.status === "timeout") return false;
-  return !asksToRun(userMessage);
-}
+export { asksToRun };
 
 const JUDGE_HINTS: ReadonlySet<string> = new Set(["judge_goal_mismatch", "judge_goal_unconfirmed"]);
 
@@ -119,7 +92,27 @@ export async function openFinalRunCardAfterTurn(
   await expireDueFinalRunCards(p.db, p);
   const questions = await listElicitationsForConversation(p.tenant_id, p.conversation_id, p.db);
   if (questions.some((question) => question.status === "pending")) return result;
-  if (!promised && answeredForDraft(questions, digest, p.user_message)) return result;
+  const mode = await finalRunCardMode({
+    db: p.db,
+    tenant_id: p.tenant_id,
+    conversation_id: p.conversation_id,
+    draft,
+    workflow_id: target,
+    user_message: p.user_message ?? null,
+    questions,
+  });
+  if (!mode) {
+    logger.info({
+      module: "conversation",
+      action: "final_run.card_withheld",
+      msg: "no final card: the draft is not eligible, the person asked not to turn it on, or its card was answered",
+      tenant_id: p.tenant_id,
+      conversation_id: p.conversation_id,
+      workflow_id: target,
+      promised: promised !== null,
+    });
+    return result;
+  }
   const link = finalRunNeedsLink(p.principal)
     ? await requestFinalRunLink(p.db, {
         principal: p.principal,
@@ -129,7 +122,8 @@ export async function openFinalRunCardAfterTurn(
       })
     : null;
   if (finalRunNeedsLink(p.principal) && !link) return result;
-  const copy = FINAL_RUN_CARD_COPY[p.locale ?? "de"];
+  const base = FINAL_RUN_CARD_COPY[p.locale ?? "de"];
+  const copy = mode === "run" ? base : { ...base, ...base.turnOn };
   const text = link ? copy.linkText : probedThisTurn(result.events) ? copy.probed : copy.ready;
   const input = {
     question: copy.question,

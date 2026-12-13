@@ -57,14 +57,18 @@ export function panelHistoryRun(run: Run, t: Translate): PanelHistoryRun {
   };
 }
 
-export function weekCountQuery(kind: WeekCountKind): { status?: string; held_effects?: "true" } {
+export function weekCountQuery(kind: WeekCountKind): {
+  status?: string;
+  held_effects?: "true";
+  hold_writes?: "false";
+} {
   switch (kind) {
     case "failed":
-      return { status: FAILED_RUN_STATUSES.join(",") };
+      return { status: FAILED_RUN_STATUSES.join(","), hold_writes: "false" };
     case "finished":
-      return { status: FINISHED_RUN_STATUSES.join(",") };
+      return { status: FINISHED_RUN_STATUSES.join(","), hold_writes: "false" };
     case "held":
-      return { status: "succeeded", held_effects: "true" };
+      return { status: "succeeded", held_effects: "true", hold_writes: "false" };
     default:
       return {};
   }

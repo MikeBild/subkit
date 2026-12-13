@@ -1,9 +1,10 @@
 import {
-  FINAL_RUN_CARD_FOLLOWS,
   finalRunCardFollows,
+  finalRunCardFollowsResult,
   finalRunCardReachable,
   finalRunDraftDigest,
 } from "../../../final-run-draft.ts";
+import { finalRunCardMode } from "../../../final-run-mode.ts";
 import { workflowStillNew } from "../../../persistence/final-run-store.ts";
 import { dryRunWorkflowTool } from "../../dry-run-workflow.ts";
 import type { ToolContext, ToolResult } from "../../index.ts";
@@ -28,7 +29,16 @@ export async function finalRunCardInstead(
     workflow_id: versions.workflow_id,
     active: versions.current_version_id !== null,
   });
-  return follows ? { ...FINAL_RUN_CARD_FOLLOWS, ...versions } : null;
+  if (!follows) return null;
+  const mode = await finalRunCardMode({
+    db: ctx.db,
+    tenant_id: ctx.tenant_id,
+    conversation_id: ctx.conversation_id,
+    draft: ctx.getDraft(),
+    workflow_id: versions.workflow_id,
+    user_message: ctx.recentUserMessage ?? null,
+  });
+  return mode ? { ...finalRunCardFollowsResult(mode, versions.workflow_id), ...versions } : null;
 }
 
 async function holdsOwnCreation(ctx: ToolContext): Promise<boolean> {

@@ -35,6 +35,7 @@ export interface ServerSupportItem {
   readonly reply: SupportReply | null;
   readonly busy: boolean;
   readonly failed: boolean;
+  readonly refused: boolean;
 }
 
 export interface CardStack {
@@ -79,6 +80,7 @@ function supportItem(
     reply: reply ? { text: reply.text, at: reply.created_at } : null,
     busy: isCardBusy(entry),
     failed: entry.failure !== null,
+    refused: entry.failure?.kind === "refused" && entry.failure.code === "support_relay_refused",
   };
 }
 

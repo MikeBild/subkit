@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import { ApiError } from "@/api/transport";
 import { type ActResult, actOnCard, listCards, resumeCards, type StreamEvent } from "../api/cards";
 import {
   type ActRequest,
@@ -87,7 +88,9 @@ export function useCardState(conversationId: string | null) {
         }
         return result;
       } catch (error) {
-        dispatch({ type: "failed", cardId });
+        if (error instanceof ApiError && error.code)
+          dispatch({ type: "refused", cardId, code: error.code, card: null });
+        else dispatch({ type: "failed", cardId });
         throw error;
       } finally {
         void queryClient.invalidateQueries({ queryKey: cardKeys.all(conversationId) });

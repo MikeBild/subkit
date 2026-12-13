@@ -150,6 +150,31 @@ export function unavailableSteps(preview: Preview | null | undefined): Unavailab
   });
 }
 
+export function refusedOnlySteps(preview: Preview | null | undefined): Array<{
+  step_id: string;
+  inner_step_id: string | null;
+  reasonKey: `authority.refusal.${RefusalKey}`;
+}> {
+  const listed = new Set([
+    ...authorityIssues(preview).map((issue) => issue.call_step_id ?? issue.step_id),
+    ...unavailableSteps(preview).map((entry) => entry.step_id),
+  ]);
+  const out = new Map<
+    string,
+    { step_id: string; inner_step_id: string | null; reasonKey: `authority.refusal.${RefusalKey}` }
+  >();
+  for (const entry of preview?.request_refusals ?? []) {
+    const step_id = entry.call_path?.[0] ?? entry.step_id;
+    if (listed.has(step_id) || out.has(step_id) || !KNOWN_REFUSALS.has(entry.reason)) continue;
+    out.set(step_id, {
+      step_id,
+      inner_step_id: (entry.call_path ?? []).length > 0 ? entry.step_id : null,
+      reasonKey: `authority.refusal.${entry.reason as RefusalKey}`,
+    });
+  }
+  return [...out.values()];
+}
+
 export function authorityProblems(preview: Preview | null | undefined, t: Translate): string[] {
   return [
     ...authorityIssues(preview).map(
@@ -175,6 +200,14 @@ export function authorityProblems(preview: Preview | null | undefined, t: Transl
               : t("authority.issueStep", { step: entry.step_id })
           }: ${t(entry.reasonKey)}`
         : t("authority.issueUnavailable", { step: entry.step_id }),
+    ),
+    ...refusedOnlySteps(preview).map(
+      (entry) =>
+        `${
+          entry.inner_step_id
+            ? t("authority.issueInCall", { step: entry.inner_step_id, call: entry.step_id })
+            : t("authority.issueStep", { step: entry.step_id })
+        }: ${t(entry.reasonKey)}`,
     ),
   ];
 }

@@ -30,6 +30,8 @@ export {
 export { suggestAuthorityBounds } from "./authority-suggestions.ts";
 export {
   type AutomationReadiness,
+  blockingGuidance,
+  blockingIssues,
   inspectAutomationReadiness,
 } from "./automation-readiness.ts";
 export { runLoopToForEachV2Backfill } from "./backfills/loop-to-for-each-v2.ts";
@@ -119,6 +121,7 @@ export {
 } from "./report-delivery-boundary.ts";
 export { reportBoundariesFromManifest } from "./report-delivery-proposal.ts";
 export type { RequestBoundary } from "./request-boundary.ts";
+export { resolveWorkflowReviewManifest } from "./review-manifest.ts";
 export * from "./review-receipt.ts";
 export {
   describeUnsetWriteInputs,

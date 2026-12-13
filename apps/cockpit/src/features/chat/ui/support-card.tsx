@@ -29,6 +29,7 @@ export interface SupportCardProps {
   readonly editing: boolean;
   readonly chips: SupportCardChips;
   readonly reply: SupportReply | null;
+  readonly refused?: boolean;
   readonly onType: (problem: string) => void;
   readonly onToggle: (chip: SupportToggle) => void;
   readonly onEditing: (editing: boolean) => void;
@@ -103,6 +104,7 @@ export function SupportCard({
   editing,
   chips,
   reply,
+  refused = false,
   onType,
   onToggle,
   onEditing,
@@ -213,7 +215,7 @@ export function SupportCard({
       ) : null}
       {phase === "failed" ? (
         <p role="alert" className="text-xs text-destructive-ink">
-          {t("support.failedHint")}
+          {t(refused ? "support.refusedHint" : "support.failedHint")}
         </p>
       ) : null}
       {reply ? (

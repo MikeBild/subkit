@@ -15,7 +15,16 @@ describe("asking to run a declined creation again", () => {
   });
 
   test("thanks, a bare yes and a refusal do not", () => {
-    for (const text of ["Danke, das war alles.", "ja", "", null, "Do not run it.", "Don't run it."])
+    for (const text of [
+      "Danke, das war alles.",
+      "ja",
+      "",
+      null,
+      "Do not run it.",
+      "Don't run it.",
+      "what now?",
+      "Save it as a draft.",
+    ])
       expect(asksToRun(text)).toBe(false);
   });
 });

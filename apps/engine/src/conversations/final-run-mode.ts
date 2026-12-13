@@ -1,0 +1,90 @@
+import type { Db } from "../db/index.ts";
+import { logger } from "../logging/index.ts";
+import { resolveWorkflowReviewManifest } from "../workflows/index.ts";
+import { type ElicitationRecord, listElicitationsForConversation } from "./elicitations.ts";
+import { turnExecutionSuppression } from "./execution-suppression.ts";
+import { isFinalRunCard } from "./final-run-confirm.ts";
+import { finalRunDraftDigest } from "./final-run-draft.ts";
+import { detectUserIntent } from "./intent-detector.ts";
+import { workflowDefFromDraft } from "./persistence/commit-workflow.ts";
+import { reviewedRunInput } from "./persistence/workflow-review-run.ts";
+import type { DraftDocument } from "./types.ts";
+
+export type FinalRunCardMode = "run" | "turn_on";
+
+const RUN_REQUEST =
+  /\b(?:starte?|start|run|execute|f(?:\u00fc|ue)hre?|ausf(?:\u00fc|ue)hren|schalte?|turn|switch)\b|\bmach\w*\b.{0,30}\b(?:an|ein|on)\b/iu;
+
+export function asksToRun(text: string | null | undefined): boolean {
+  if (!text?.trim()) return false;
+  const intent = detectUserIntent(text);
+  if (intent.suppressExecution || intent.suppressLiveExecution) return false;
+  return intent.forceTool === "run_workflow" || RUN_REQUEST.test(text);
+}
+
+function digestOf(input: unknown): unknown {
+  return input !== null && typeof input === "object" && !Array.isArray(input)
+    ? (input as { draft_digest?: unknown }).draft_digest
+    : undefined;
+}
+
+export function answeredForDraft(
+  questions: readonly ElicitationRecord[],
+  digest: string,
+  userMessage: string | null | undefined,
+): boolean {
+  const latest = questions.find(
+    (question) => isFinalRunCard(question) && digestOf(question.input) === digest,
+  );
+  if (!latest || latest.status === "timeout") return false;
+  return !asksToRun(userMessage);
+}
+
+export async function finalRunCardMode(p: {
+  db: Db;
+  tenant_id: string;
+  conversation_id: string;
+  draft: DraftDocument;
+  workflow_id: string | null;
+  user_message?: string | null;
+  questions?: readonly ElicitationRecord[];
+}): Promise<FinalRunCardMode | null> {
+  const digest = finalRunDraftDigest(p.draft);
+  if (!digest || !p.draft.workflow) return null;
+  const suppression = await turnExecutionSuppression({
+    db: p.db,
+    tenant_id: p.tenant_id,
+    conversation_id: p.conversation_id,
+    recent_user_message: p.user_message ?? null,
+  });
+  if (suppression.live && !asksToRun(p.user_message)) return null;
+  const questions =
+    p.questions ?? (await listElicitationsForConversation(p.tenant_id, p.conversation_id, p.db));
+  if (answeredForDraft(questions, digest, p.user_message)) return null;
+  let eligible: boolean;
+  try {
+    eligible = (
+      await resolveWorkflowReviewManifest(
+        {
+          tenant_id: p.tenant_id,
+          workflow_id: p.workflow_id,
+          definition: workflowDefFromDraft(p.draft.workflow),
+          environment: "prod",
+        },
+        p.db,
+      )
+    ).eligible_for_repeated_runs;
+  } catch (error) {
+    logger.warn({
+      module: "conversation",
+      action: "final_run.mode_unavailable",
+      msg: "the final card was not offered because its review manifest could not be resolved",
+      tenant_id: p.tenant_id,
+      conversation_id: p.conversation_id,
+      err: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+  if (!eligible) return null;
+  return reviewedRunInput(p.draft) ? "run" : "turn_on";
+}

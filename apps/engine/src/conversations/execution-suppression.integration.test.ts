@@ -221,6 +221,20 @@ test("a later explicit delivery request lifts an earlier draft-only instruction"
   ).toEqual({ live: false, all: false });
 });
 
+test("“as a draft” holds live effects until the person asks to run it", async () => {
+  const created = await conversation();
+  await userTurns(created.id, ["Save the workflow as a draft.", "what now?"]);
+  const input = { db: testDb.db, tenant_id, conversation_id: created.id };
+  expect(
+    (await turnExecutionSuppression({ ...input, recent_user_message: "what now?" })).live,
+  ).toBe(true);
+  await userTurns(created.id, ["Run the workflow now."]);
+  expect(
+    (await turnExecutionSuppression({ ...input, recent_user_message: "Run the workflow now." }))
+      .live,
+  ).toBe(false);
+});
+
 test("a later case status request permits a saved read after a draft-only instruction", async () => {
   const created = await conversation();
   await userTurns(created.id, [

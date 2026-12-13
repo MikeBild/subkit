@@ -47,12 +47,12 @@ interface ExecutionsStatsResult {
   };
 }
 
-const HELD_OUTCOME = sql`(case when status = 'succeeded' and exists (
+const HELD_OUTCOME = sql`(case when status = 'succeeded' and (hold_writes = true or exists (
   select 1 from execution_steps held_step
   where held_step.tenant_id = executions.tenant_id
     and held_step.execution_id = executions.id
     and (held_step.held = true or held_step.request_meta->'extras'->>'held' = 'true')
-) then 'held' else status::text end)`;
+)) then 'held' else status::text end)`;
 
 function dimColumn(dim: ExecutionGroupDim): SQL {
   switch (dim) {

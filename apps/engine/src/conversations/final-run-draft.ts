@@ -84,3 +84,14 @@ export const FINAL_RUN_CARD_FOLLOWS = {
     "The reviewed draft is ready for confirmation. After your reply the engine shows its one final card: one click saves it, turns it on in production and runs it once. Do not call run_workflow, review_workflow_automation or ask_user_confirm for it. Reply in the user's language in one short sentence with the trial result and that the card below finishes it.",
   next_best_actions: [],
 } as const;
+
+const TURN_ON_MESSAGE =
+  "The reviewed draft is ready for confirmation. After your reply the engine shows its one final card: one click saves it and turns it on in production; it then runs at its next trigger. Do not call run_workflow, review_workflow_automation or ask_user_confirm for it. Reply in the user's language in one short sentence with the trial result and that the card below finishes it.";
+
+export function finalRunCardFollowsResult(mode: "run" | "turn_on", workflow_id: string) {
+  return {
+    ...FINAL_RUN_CARD_FOLLOWS,
+    ...(mode === "turn_on" ? { message: TURN_ON_MESSAGE } : {}),
+    workflow_id,
+  };
+}

@@ -21,13 +21,24 @@ export function ChatTestRunCard({
   const facts: Fact[] = [
     {
       label: t("chat.testRun.steps"),
-      value: t("chat.testRun.stepCounts", {
+      value: t("chat.testRun.stepCountsOf", {
         succeeded: run.steps.succeeded,
+        total: run.steps.total,
+        skipped: run.steps.skipped,
         failed: run.steps.failed,
         held: run.steps.held,
       }),
       testId: "chat-test-run-steps",
     },
+    ...(run.steps.acceptedErrors > 0
+      ? [
+          {
+            label: t("chat.testRun.acceptedLabel"),
+            value: t("chat.testRun.acceptedErrors", { count: run.steps.acceptedErrors }),
+            testId: "chat-test-run-accepted-errors",
+          },
+        ]
+      : []),
     ...run.reads.map((read) => ({
       label: t("chat.testRun.read", { step: read.step }),
       value: t(read.complete ? "chat.testRun.itemsComplete" : "chat.testRun.itemsTruncated", {
@@ -47,7 +58,13 @@ export function ChatTestRunCard({
           },
         ]),
   ];
-  const title = t(run.succeeded ? "chat.testRun.succeeded" : "chat.testRun.failed");
+  const title = t(
+    run.succeeded
+      ? "chat.testRun.succeeded"
+      : run.warned
+        ? "chat.testRun.warned"
+        : "chat.testRun.failed",
+  );
   const verifiable = run.succeeded && saved !== null && latest;
   return (
     <ChatCard
