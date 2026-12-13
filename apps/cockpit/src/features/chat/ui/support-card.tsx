@@ -143,7 +143,11 @@ export function SupportCard({
       {phase === "draft" && approvalNeeded ? (
         <p className="text-xs text-muted-foreground" data-testid={`${testId}-approval`}>
           {t("support.approvalHint")}{" "}
-          <a className="underline" href={absolute(workflowHref(approvalNeeded.workflowId))}>
+          <a
+            className="underline"
+            href={absolute(workflowHref(approvalNeeded.workflowId))}
+            data-testid={`${testId}-approval-link`}
+          >
             {t("support.approvalLink")}
           </a>
         </p>
