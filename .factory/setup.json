@@ -5,7 +5,8 @@
     "typecheck": "bun run typecheck",
     "journeys": "bun test qa/runner && bun qa/runner/cli.ts specs --check",
     "invariants": "bun run verify invariants",
-    "specs": "bun qa/runner/cli.ts features"
+    "specs": "bun qa/runner/cli.ts features",
+    "affected": "git fetch --quiet origin main && bun run build assets && bun run build subkit --skip-deps && bun scripts/affected-tests.ts --depth 3 FETCH_HEAD...HEAD"
   },
   "merge": "auto",
   "hunt": false,
