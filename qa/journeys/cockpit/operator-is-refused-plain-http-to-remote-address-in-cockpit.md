@@ -2,15 +2,17 @@
 
 Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
 
-**Goal:** The administrator cannot connect a remote service over plain http in the web Cockpit, while http to localhost stays possible.  
+**Goal:** The administrator saves HTTP and HTTPS addresses for Web and MCP connectors in the Cockpit.  
 **Who:** Workspace administrator  
-**Given:** Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.  
-**When:** Cockpit: Connectors > Add connector > Set up by hand with http://api.example.com (web service) and http://mcp.example.com/mcp (MCP server), then http://localhost:<port>/none as control; a second administrator's key lists the stored connectors.  
+**Given:** Isolated local workspace, committed ordinary Cockpit driver, synthetic example.test addresses; connection operations blocked by the browser harness.  
+**When:** Save HTTP and HTTPS example.test addresses for Web and MCP with sign-in None, save the http://localhost:<port>/none control, and try an invalid address for each type. A second administrator reads every saved address.  
 **Read back through:** Cockpit (Chromium) and HTTP  
 **Status:** automated · suite `launcher-operator-is-refused-plain-http-to-remote-address-in-cockpit`
 
 **Then (acceptance criteria):**
 
-1. Enter an address with https://. A local server such as localhost also works with http://. (The Cockpit refuses http:// to a remote address and stores nothing; http://localhost is accepted.)
+1. Valid HTTP and HTTPS addresses for both Web and MCP advance to sign-in and save successfully.
+2. Independent readback returns the exact address and connector type for all four remote cases and the existing localhost HTTP control.
+3. Invalid Web and MCP addresses stay on the service step with “Enter an address with http:// or https://.” and create no connector.
 
 Harness: [`qa/exploratory/operator-is-refused-plain-http-to-remote-address-in-cockpit/decide.mjs`](../../../qa/exploratory/operator-is-refused-plain-http-to-remote-address-in-cockpit/decide.mjs)
