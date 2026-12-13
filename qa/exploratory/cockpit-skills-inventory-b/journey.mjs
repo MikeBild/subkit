@@ -105,7 +105,7 @@ try {
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const matches=(await ok(route+'?view=summary&q='+encodeURIComponent(query),'GET',undefined,peer)).items;
     // The Skills usage table replaced list items in b7e7b5028.
-    const titles=collection.getByRole('table').getByTestId('kn-skills-name');
+    const titles=collection.getByRole('table').getByTestId('kn-skills-name').filter({visible:true});
     row.actual={query,rows:await titles.allInnerTexts(),apiMatches:matches.map(x=>x.title),readback:inventory.find(x=>x.id===a.id).body};
     await shot('unicode-search');
     assert.ok(row.actual.readback.includes(query));assert.deepEqual(row.actual.apiMatches,[a.title]);assert.deepEqual(row.actual.rows,row.actual.apiMatches);
