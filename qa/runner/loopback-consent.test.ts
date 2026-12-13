@@ -1,7 +1,10 @@
 import { expect, test } from "bun:test";
 
 const { decide } = await import(
-  "../exploratory/operator-reaches-local-http-service-on-every-loopback-address/journey.mjs"
+  new URL(
+    "../exploratory/operator-reaches-local-http-service-on-every-loopback-address/journey.mjs",
+    import.meta.url,
+  ).href
 );
 
 const observation = () => ({
