@@ -37,6 +37,7 @@ import { executeDeviceTool } from "../../conversations/tools/device-tools/run.ts
 import { connectors, deviceCommands, deviceRunners } from "../../db/schema/index.ts";
 import { createOrReuseDesktopInstallation } from "../../identity/index.ts";
 import { startListener, stopListener } from "../../pubsub/listener.ts";
+import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { waitFor } from "../../test-helpers/determinism/wait.ts";
 import { makeToolCtx, seedConversation } from "../../test-helpers/seed.ts";
 import { createJourneyCtx, JOURNEY_HOOK_TIMEOUT, type JourneyCtx, journeyFetch } from "./setup.ts";
@@ -60,7 +61,7 @@ let toRunner: ((message: MainToRunner) => void) | null = null;
 
 function personalBase(): string {
   const candidates = [
-    process.env.SUBKIT_TEST_FIXTURE_ROOT,
+    testEnv.SUBKIT_TEST_FIXTURE_ROOT,
     join(process.cwd(), "dist", "journeys"),
     homedir(),
     "/Users/Shared",
@@ -231,7 +232,7 @@ async function chatTool(message: string, name: string, input: Record<string, unk
 
 describe("a Mac runs files steps for its person", () => {
   test("bug #1406: the configured fixture root hosts a private journey tree", () => {
-    const root = process.env.SUBKIT_TEST_FIXTURE_ROOT;
+    const root = testEnv.SUBKIT_TEST_FIXTURE_ROOT;
     if (root) expect(dirname(tree)).toBe(realpathSync(root));
     expect(statSync(tree).mode & 0o777).toBe(0o700);
     expect(pathAllowedPersonal(tree, tree, { os: "darwin", keep_out: [] }).ok).toBe(true);
