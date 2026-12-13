@@ -148,9 +148,10 @@ async function* single(bytes: Uint8Array): AsyncIterable<Uint8Array> {
 }
 
 async function* streamHandle(
-  handle: FileHandle,
+  openHandle: () => Promise<FileHandle>,
   range: { start?: number; end?: number },
 ): AsyncIterable<Uint8Array> {
+  const handle = await openHandle();
   try {
     yield* handle.createReadStream({
       autoClose: false,
@@ -381,7 +382,12 @@ export class FileSystemObjectStore implements ObjectStore {
   ): Promise<AsyncIterable<Uint8Array>> {
     const handle = await this.openExisting(key);
     if (!handle) throw new Error(`object not found: ${key}`);
-    return streamHandle(handle, range);
+    await handle.close();
+    return streamHandle(async () => {
+      const current = await this.openExisting(key);
+      if (!current) throw new Error(`object not found: ${key}`);
+      return current;
+    }, range);
   }
 
   async head(key: string): Promise<ObjectHead | null> {
