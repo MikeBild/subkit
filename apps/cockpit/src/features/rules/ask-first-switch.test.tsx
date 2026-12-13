@@ -30,7 +30,8 @@ describe("ask before writing", () => {
   test("the switch names the rule and what still runs without a question", () => {
     const html = shown(false);
     expect(html).toContain("Vor dem Schreiben fragen");
-    expect(html).toContain("Lesen fragt nie.");
+    expect(html).toContain("Lesen folgt den Leseregeln");
+    expect(html).toContain("Egress-Regeln");
     expect(shown(false, "en")).toContain("Ask before writing");
   });
 

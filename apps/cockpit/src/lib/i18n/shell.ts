@@ -290,11 +290,11 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.egressDefaultAsk": "Standard · vor Weitergabe nachfragen",
   "workspace.approvals.egress": "Egress",
   "workspace.approvals.egressHelp":
-    "Egress regelt vollständige Connector-Daten an MCP-Clients und API-Schlüssel-Aufrufer, auch für bestehende Connectoren. Gespräche in der App und Aufgaben folgen den Leseregeln.",
+    "Egress regelt vollständige Konnektor-Daten an MCP-Clients und API-Key-Aufrufer, auch für bestehende Konnektoren. Unterhaltungen in der App und Aufgaben folgen den Leseregeln.",
   "workspace.approvals.egressAllow":
-    "Egress · {target}: Vollständige Connector-Daten dürfen SubKit ohne Rückfrage verlassen.",
+    "Egress · {target}: Vollständige Konnektor-Daten dürfen SubKit ohne Rückfrage verlassen.",
   "workspace.approvals.egressAsk":
-    "Egress · {target}: Vor der Weitergabe vollständiger Connector-Daten nachfragen.",
+    "Egress · {target}: Vor der Weitergabe vollständiger Konnektor-Daten nachfragen.",
   "workspace.approvals.covers.allowWorkspace":
     "Jeder Schreibzugriff in diesem Arbeitsbereich läuft ohne Rückfrage.",
   "workspace.approvals.covers.askWorkspace":
