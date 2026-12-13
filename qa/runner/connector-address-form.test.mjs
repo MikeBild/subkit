@@ -14,7 +14,7 @@ function observation() {
     cases: [
       ...accepted.map(([id, address, driver]) => ({ id, address, message: null, step: 'signin', saved: 201,
         readback: { status: 200, base_url: address, driver } })),
-      ...['web', 'mcp'].map(target => ({ id: 'invalid-' + target, address: 'not-an-address',
+      ...['web', 'mcp'].map(target => ({ id: 'invalid-' + target, address: 'ftp://invalid.example.test',
         message: 'Enter an address with http:// or https://.\n\nNothing was changed.', step: 'service' })),
     ],
     connectors_after: 5,
@@ -42,6 +42,6 @@ test('invalid address must show validation and leave storage unchanged', () => {
   observed.cases.at(-1).message = null;
   expect(decide(observed).status).toBe('failed');
   const extra = observation();
-  extra.stored.push('not-an-address');
+  extra.stored.push('ftp://invalid.example.test');
   expect(decide(extra).status).toBe('failed');
 });

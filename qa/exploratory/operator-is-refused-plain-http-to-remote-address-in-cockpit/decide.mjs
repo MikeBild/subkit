@@ -7,8 +7,8 @@ export const CASES = [
   { id: 'remote-mcp', target: 'mcp', address: 'http://mcp.example.test/mcp', refused: false },
   { id: 'remote-web-https', target: 'web', address: 'https://api.example.test', refused: false },
   { id: 'remote-mcp-https', target: 'mcp', address: 'https://mcp.example.test/mcp', refused: false },
-  { id: 'invalid-web', target: 'web', address: 'not-an-address', refused: true },
-  { id: 'invalid-mcp', target: 'mcp', address: 'not-an-address', refused: true },
+  { id: 'invalid-web', target: 'web', address: 'ftp://invalid.example.test', refused: true },
+  { id: 'invalid-mcp', target: 'mcp', address: 'ftp://invalid.example.test', refused: true },
   // Positive control: the same form accepts plain http to a local address.
   { id: 'local-control', target: 'web', address: 'http://localhost:PORT/none', refused: false },
 ];
