@@ -1,12 +1,11 @@
 import type { FieldTitles } from "@catalog/catalog/record.ts";
 import { ResultViewer } from "@catalog/react/ResultView.tsx";
 import { VaultRevealProvider } from "@catalog/react/VaultItemView.tsx";
-import { useMutation } from "@tanstack/react-query";
 import { Button } from "@ui/atoms/button";
-import { apiCall } from "@/api/call";
 import { ApiError } from "@/api/client";
 import { revealVault } from "@/features/vault";
 import { useI18n } from "@/lib/i18n-context";
+import { useSealedResult } from "../hooks/use-sealed-result";
 import { isSealedResult, runResultPayload } from "../model/run-result";
 
 function ResultView({
@@ -57,12 +56,7 @@ export function SealedResult({
   testId: string;
 }) {
   const { t } = useI18n();
-  const reveal = useMutation({
-    mutationFn: (id: string) =>
-      apiCall("get", "/v1/executions/{id}/result", { path: { id } }).then(
-        (body) => (body as { result?: unknown }).result ?? null,
-      ),
-  });
+  const reveal = useSealedResult();
   if (reveal.isSuccess)
     return (
       <ResultView

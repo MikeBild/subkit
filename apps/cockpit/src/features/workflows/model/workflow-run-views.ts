@@ -28,12 +28,13 @@ export interface PanelHistoryRun {
   label: string;
 }
 
-export type WeekCountKind = "total" | "failed" | "finished" | "held";
+export type WeekCountKind = "total" | "failed" | "finished" | "held" | "trial";
 
 export interface WeekCounts {
   finished: number | undefined;
   failed: number | undefined;
   held: number | undefined;
+  trial: number | undefined;
 }
 
 export function finishedRuns<T extends RunRecord>(runs: readonly T[]): T[] {
@@ -59,23 +60,26 @@ export function panelHistoryRun(run: Run, t: Translate): PanelHistoryRun {
 
 export function weekCountQuery(kind: WeekCountKind): {
   status?: string;
-  held_effects?: "true";
-  hold_writes?: "false";
+  held_effects?: "true" | "false";
+  hold_writes?: "true";
 } {
   switch (kind) {
     case "failed":
-      return { status: FAILED_RUN_STATUSES.join(","), hold_writes: "false" };
+      return { status: FAILED_RUN_STATUSES.join(",") };
     case "finished":
-      return { status: FINISHED_RUN_STATUSES.join(","), hold_writes: "false" };
+      return { status: FINISHED_RUN_STATUSES.join(",") };
     case "held":
-      return { status: "succeeded", held_effects: "true", hold_writes: "false" };
+      return { status: "succeeded", held_effects: "true" };
+    case "trial":
+      return { status: "succeeded", held_effects: "false", hold_writes: "true" };
     default:
       return {};
   }
 }
 
 export function weekSuccessRate(counts: WeekCounts): number | null {
-  const { finished, failed, held } = counts;
-  if (finished === undefined || failed === undefined || held === undefined) return null;
-  return successRate({ success: Math.max(0, finished - failed - held), fail: failed });
+  const { finished, failed, held, trial } = counts;
+  if (finished === undefined || failed === undefined || held === undefined || trial === undefined)
+    return null;
+  return successRate({ success: Math.max(0, finished - failed - held - trial), fail: failed });
 }

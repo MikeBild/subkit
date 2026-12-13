@@ -57,26 +57,6 @@ export async function hasWorkflowEdit(
   return (await workflowCurrentVersionId(db, tenantId, workflowId)) !== bound.version_id;
 }
 
-export async function finalRunCardFollows(p: {
-  db: Db;
-  tenant_id: string;
-  surface: string | undefined;
-  principal: ResolvedPrincipal | null | undefined;
-  draft: DraftDocument;
-  workflow_id: string;
-  active: boolean;
-}): Promise<boolean> {
-  const bound = p.draft.state?.persisted_resources.find(
-    (resource) => resource.kind === "workflow" && resource.id === p.workflow_id,
-  );
-  return (
-    (!p.active || (await hasWorkflowEdit(p.db, p.tenant_id, p.draft, p.workflow_id))) &&
-    finalRunCardReachable(p.surface, p.principal) &&
-    bound !== undefined &&
-    finalRunDraftDigest(p.draft) !== null
-  );
-}
-
 export const FINAL_RUN_CARD_FOLLOWS = {
   status: "final_run_card_follows",
   user_action: "final_run_card",
@@ -84,14 +64,3 @@ export const FINAL_RUN_CARD_FOLLOWS = {
     "The reviewed draft is ready for confirmation. After your reply the engine shows its one final card: one click saves it, turns it on in production and runs it once. Do not call run_workflow, review_workflow_automation or ask_user_confirm for it. Reply in the user's language in one short sentence with the trial result and that the card below finishes it.",
   next_best_actions: [],
 } as const;
-
-const TURN_ON_MESSAGE =
-  "The reviewed draft is ready for confirmation. After your reply the engine shows its one final card: one click saves it and turns it on in production; it then runs at its next trigger. Do not call run_workflow, review_workflow_automation or ask_user_confirm for it. Reply in the user's language in one short sentence with the trial result and that the card below finishes it.";
-
-export function finalRunCardFollowsResult(mode: "run" | "turn_on", workflow_id: string) {
-  return {
-    ...FINAL_RUN_CARD_FOLLOWS,
-    ...(mode === "turn_on" ? { message: TURN_ON_MESSAGE } : {}),
-    workflow_id,
-  };
-}

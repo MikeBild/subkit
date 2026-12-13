@@ -85,16 +85,28 @@ export function blockingIssues(
   return source.map(({ step_id, code }) => ({ step_id, code }));
 }
 
-export function blockingGuidance(
-  review: Pick<EnvironmentReview, "repair_guidance" | "diagnoses" | "eligible_for_repeated_runs">,
-): Array<{ step_id: string; code: string; instruction: string }> {
+export function blockingGuidance<G extends { step_id: string; code: string }>(
+  review: Pick<EnvironmentReview, "diagnoses" | "eligible_for_repeated_runs"> & {
+    repair_guidance?: readonly G[];
+  },
+): Array<Omit<G, "code"> & { code: string }> {
   const gate = review.eligible_for_repeated_runs ? [] : (review.diagnoses ?? []);
-  return (review.repair_guidance ?? []).map(({ step_id, code, instruction }) => {
-    const own = gate.filter((entry) => entry.step_id === step_id);
+  return (review.repair_guidance ?? []).map((entry) => {
+    const own = gate.filter((diagnosis) => diagnosis.step_id === entry.step_id);
     const label =
-      own.some((entry) => entry.code === code) || own.length !== 1 ? code : own[0]?.code;
-    return { step_id, code: label ?? code, instruction };
+      own.some((diagnosis) => diagnosis.code === entry.code) || own.length !== 1
+        ? entry.code
+        : (own[0]?.code ?? entry.code);
+    return { ...entry, code: label };
   });
+}
+
+export function modelFacingReview(review: EnvironmentReview) {
+  return {
+    ...review,
+    issues: blockingIssues(review),
+    repair_guidance: blockingGuidance(review),
+  };
 }
 
 type AutomationReadinessState = "eligible" | "repair_required" | "verification_unavailable";
@@ -139,6 +151,10 @@ export async function inspectAutomationReadiness(
     workflow_version_id: version_id,
     state,
     issues: blockingIssues(review),
-    repair_guidance: blockingGuidance(review),
+    repair_guidance: blockingGuidance(review).map(({ step_id, code, instruction }) => ({
+      step_id,
+      code,
+      instruction,
+    })),
   };
 }

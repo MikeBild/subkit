@@ -145,6 +145,7 @@ export const SupportAnswered: Story = {
           busy: false,
           failed: false,
           refused: false,
+          approvalNeeded: null,
         },
       ],
     },

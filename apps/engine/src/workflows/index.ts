@@ -30,9 +30,9 @@ export {
 export { suggestAuthorityBounds } from "./authority-suggestions.ts";
 export {
   type AutomationReadiness,
-  blockingGuidance,
-  blockingIssues,
   inspectAutomationReadiness,
+  modelFacingReview,
+  reviewAutomationEnvironment,
 } from "./automation-readiness.ts";
 export { runLoopToForEachV2Backfill } from "./backfills/loop-to-for-each-v2.ts";
 export { runModelStepV1Backfill } from "./backfills/model-step-v1.ts";
@@ -119,6 +119,7 @@ export {
   ReportDeliveryBoundarySchema,
   ReportDeliveryRefusalSchema,
 } from "./report-delivery-boundary.ts";
+export { REPORT_MODEL_TEXT_RULE, reportModelTextWarnings } from "./report-delivery-lint.ts";
 export { reportBoundariesFromManifest } from "./report-delivery-proposal.ts";
 export type { RequestBoundary } from "./request-boundary.ts";
 export { resolveWorkflowReviewManifest } from "./review-manifest.ts";

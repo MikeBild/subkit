@@ -95,6 +95,7 @@ If SubKit cannot reach the server, write the report anyway and select **Queue**.
 | “No more than 3 files.” or “No more than 2 MB per file.” | Choose fewer or smaller files. |
 | “This file could not be read. …” | Choose the file again or pick another one. |
 | The screenshot is missing in SubKit Desktop | The window was hidden, or the picture was too large. Send without a picture or attach your own. |
+| A support request in the chat reads “Not sent: the workflow “subkit-support-send” has no approval in this workspace yet. …” | A person with approval rights approves the workflow `subkit-support-send` under **Workflows**. Then send again; your text is kept. |
 
 ### The same over the HTTP API
 

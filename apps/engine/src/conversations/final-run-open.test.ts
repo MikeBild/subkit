@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { asksToRun } from "./final-run-open.ts";
+import { asksToRun } from "./final-run-mode.ts";
 
 describe("asking to run a declined creation again", () => {
   test("plain run requests count", () => {

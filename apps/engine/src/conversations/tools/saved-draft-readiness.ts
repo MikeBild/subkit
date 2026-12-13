@@ -1,5 +1,4 @@
 import { personalDefaultEnvironment } from "../../identity/setup-preferences.ts";
-import { blockingGuidance, blockingIssues } from "../../workflows/index.ts";
 import { inspectAutomationReview } from "../automation-review.ts";
 import type { ToolContext } from "./index.ts";
 
@@ -36,7 +35,7 @@ export async function savedDraftReadiness(
     const savedChange = review.saved_change;
     if (!savedChange) return null;
     const eligible = savedChange.review.eligible_for_repeated_runs === true;
-    const issues = blockingIssues(savedChange.review);
+    const issues = savedChange.review.issues;
     const environmentSource =
       "environment_source" in savedChange ? savedChange.environment_source : null;
     return {
@@ -48,8 +47,8 @@ export async function savedDraftReadiness(
       ...(typeof environmentSource === "string" ? { environment_source: environmentSource } : {}),
       ...(!eligible && issues.length > 0
         ? {
-            issues: issues.map((issue) => ({ step_id: issue.step_id, code: issue.code })),
-            repair_guidance: blockingGuidance(savedChange.review),
+            issues,
+            repair_guidance: savedChange.review.repair_guidance,
           }
         : {}),
       ...((savedChange.review.unavailable_steps ?? []).length > 0
@@ -63,8 +62,8 @@ export async function savedDraftReadiness(
   const guidance = new Map<string, { step_id: string; code: string; instruction: string }>();
   const unavailable = new Set<string>();
   for (const entry of reviews) {
-    for (const issue of blockingIssues(entry)) issues.set(`${issue.step_id}:${issue.code}`, issue);
-    for (const item of blockingGuidance(entry)) guidance.set(`${item.step_id}:${item.code}`, item);
+    for (const issue of entry.issues) issues.set(`${issue.step_id}:${issue.code}`, issue);
+    for (const item of entry.repair_guidance) guidance.set(`${item.step_id}:${item.code}`, item);
     for (const step of entry.unavailable_steps ?? []) unavailable.add(step);
   }
   if (reviews.every((entry) => entry.eligible_for_repeated_runs === true))

@@ -426,6 +426,8 @@ async function resolveBindings(
         read_path: readPath !== null,
       });
       if (gate.refusal) request_refusals.push({ step_id: step.id, reason: gate.refusal });
+      else if (step.pagination && !gate.boundary)
+        request_refusals.push({ step_id: step.id, reason: "pagination_without_boundary" });
       if (gate.refusal === "connector_query_needs_boundary") {
         readNeedsBoundary = true;
         readPath = null;

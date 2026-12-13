@@ -3,12 +3,14 @@ import type { Db } from "../db/client.ts";
 import { inspectScheduleAutomation } from "../scheduler/automation-status.ts";
 import { listSchedules } from "../scheduler/repo.ts";
 import { inboundHookAutomationView } from "../scheduler/workflow-automation-view.ts";
-import {
-  type EnvironmentReview,
-  reviewAutomationEnvironment as reviewEnvironment,
-} from "../workflows/automation-readiness.ts";
 import { resolveWorkflowReviewEnvironment } from "../workflows/execution-environment.ts";
-import { getWorkflow } from "../workflows/service.ts";
+import {
+  getWorkflow,
+  modelFacingReview,
+  reviewAutomationEnvironment as reviewEnvironment,
+} from "../workflows/index.ts";
+
+type ModelFacingReview = ReturnType<typeof modelFacingReview>;
 
 export function savedChangeReviewPath(workflow_id: string): string {
   return `/cockpit/workflows/${encodeURIComponent(workflow_id)}`;
@@ -36,24 +38,31 @@ export async function inspectAutomationReview(
   const workflow = await getWorkflow(tenant_id, workflow_id, db);
   if (!workflow) return null;
   const version_id = workflow.draft_version_id ?? workflow.current_version_id;
-  const reviews = new Map<"dev" | "prod", Promise<EnvironmentReview>>();
+  const reviews = new Map<"dev" | "prod", Promise<ModelFacingReview>>();
   const reviewFor = (environment: "dev" | "prod") => {
     let review = reviews.get(environment);
     if (!review) {
-      review = reviewEnvironment(db, tenant_id, workflow_id, version_id, environment, {
-        is_draft: Boolean(workflow.draft_version_id),
-      });
+      review = (async () =>
+        modelFacingReview(
+          await reviewEnvironment(db, tenant_id, workflow_id, version_id, environment, {
+            is_draft: Boolean(workflow.draft_version_id),
+          }),
+        ))();
       reviews.set(environment, review);
     }
     return review;
   };
   const { rows } = await listSchedules(db, tenant_id, workflow_id);
   const schedules = await Promise.all(
-    rows.map(async (row) => ({
-      environment: row.execution_mode,
-      ...(await inspectScheduleAutomation(row, db)),
-      review: await reviewFor(row.execution_mode),
-    })),
+    rows.map(async (row) => {
+      const automation = await inspectScheduleAutomation(row, db);
+      const status = "issues" in automation ? { ...automation, issues: undefined } : automation;
+      return {
+        environment: row.execution_mode,
+        ...status,
+        review: await reviewFor(row.execution_mode),
+      };
+    }),
   );
   const saved_change = await savedChangeReview(
     db,
@@ -87,7 +96,7 @@ async function savedChangeReview(
   db: Db,
   tenant_id: string,
   workflow: { id: string; current_version_id?: string | null; draft_version_id?: string | null },
-  reviewFor: (environment: "dev" | "prod") => Promise<EnvironmentReview>,
+  reviewFor: (environment: "dev" | "prod") => Promise<ModelFacingReview>,
   personal_default: "dev" | "prod" | null,
 ) {
   const workflow_version_id = pendingSavedChange(workflow);

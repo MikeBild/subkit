@@ -393,6 +393,7 @@ const LIMIT_PROPOSAL_CODES: readonly string[] = [
   "no_boundary",
   "no_scope",
   "pagination_unbounded",
+  "pagination_without_boundary",
   "boundary_contradicted_by_history",
 ];
 

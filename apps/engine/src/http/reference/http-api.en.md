@@ -190,7 +190,7 @@ You get it when you save a workflow (`POST /v1/workflows`, `PUT /v1/workflows/{i
 | `repair_required` | No approval can cover the named steps until they change. |
 | `verification_unavailable` | The engine could not run the check. Try again later. |
 
-Each `issues` entry names a `step_id` and a `code`. `repair_guidance` says how to change that step. A paused schedule gets no verdict.
+Each `issues` entry names a `step_id` and a `code`. The codes are the approval check's own, the same that `GET /v1/workflows/{id}/diagnosis` returns, for example `no_boundary`, `variables_mismatch` or `pagination_without_boundary`. `repair_guidance` says how to change that step. For `pagination_without_boundary`, either drop the paging and set a fixed page size, or give the step a limit with a highest number of pages (`max_pages`). A paused schedule gets no verdict.
 
 ### Export and import a package
 

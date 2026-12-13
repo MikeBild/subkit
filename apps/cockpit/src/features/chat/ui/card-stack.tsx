@@ -110,6 +110,7 @@ function ServerSupport({
       }}
       reply={item.reply}
       refused={item.refused}
+      approvalNeeded={item.approvalNeeded}
       onType={setProblem}
       onToggle={(_chip: SupportToggle) => undefined}
       onEditing={setEditing}

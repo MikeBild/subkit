@@ -13,7 +13,7 @@ import {
 } from "./final-run-draft.ts";
 import { expireDueFinalRunCards } from "./final-run-expiry.ts";
 import { requestFinalRunLink } from "./final-run-link.ts";
-import { asksToRun, finalRunCardMode } from "./final-run-mode.ts";
+import { finalRunCardMode } from "./final-run-mode.ts";
 import type { RunLoopResult } from "./loop/types.ts";
 import { modelUnchecked } from "./model-trust.ts";
 import {
@@ -41,8 +41,6 @@ function promisedWorkflow(events: readonly TurnEvent[]): string | null {
 export function probedThisTurn(events: readonly TurnEvent[]): boolean {
   return events.some((event) => event.type === "tool_result" && event.tool === "dry_run_workflow");
 }
-
-export { asksToRun };
 
 const JUDGE_HINTS: ReadonlySet<string> = new Set(["judge_goal_mismatch", "judge_goal_unconfirmed"]);
 

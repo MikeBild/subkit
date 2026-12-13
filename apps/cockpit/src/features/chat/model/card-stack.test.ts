@@ -254,6 +254,22 @@ describe("card stack", () => {
     });
   });
 
+  test("a support draft says up front when sending still needs an approval", () => {
+    const blocked = supportCard({
+      input: { ...report, relay: { workflow_id: "wf-support-send", ready: false } },
+    });
+    expect(cardStackOf(flowOf(blocked), [user], LABELS).support[0]?.approvalNeeded).toEqual({
+      workflowId: "wf-support-send",
+    });
+    const ready = supportCard({
+      input: { ...report, relay: { workflow_id: "wf-support-send", ready: true } },
+    });
+    expect(cardStackOf(flowOf(ready), [user], LABELS).support[0]?.approvalNeeded).toBeNull();
+    expect(
+      cardStackOf(flowOf(supportCard()), [user], LABELS).support[0]?.approvalNeeded,
+    ).toBeNull();
+  });
+
   test("a dismissed support draft leaves the stack as a cancelled note", () => {
     const flow = flowOf(supportCard({ state: "cancelled", updated_at: later(3) }));
     const stack = cardStackOf(flow, [user], LABELS);

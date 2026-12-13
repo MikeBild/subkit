@@ -1,10 +1,16 @@
+import type { ResolvedPrincipal } from "../auth/index.ts";
 import type { Db } from "../db/index.ts";
 import { logger } from "../logging/index.ts";
 import { resolveWorkflowReviewManifest } from "../workflows/index.ts";
 import { type ElicitationRecord, listElicitationsForConversation } from "./elicitations.ts";
 import { turnExecutionSuppression } from "./execution-suppression.ts";
 import { isFinalRunCard } from "./final-run-confirm.ts";
-import { finalRunDraftDigest } from "./final-run-draft.ts";
+import {
+  FINAL_RUN_CARD_FOLLOWS,
+  finalRunCardReachable,
+  finalRunDraftDigest,
+  hasWorkflowEdit,
+} from "./final-run-draft.ts";
 import { detectUserIntent } from "./intent-detector.ts";
 import { workflowDefFromDraft } from "./persistence/commit-workflow.ts";
 import { reviewedRunInput } from "./persistence/workflow-review-run.ts";
@@ -87,4 +93,32 @@ export async function finalRunCardMode(p: {
   }
   if (!eligible) return null;
   return reviewedRunInput(p.draft) ? "run" : "turn_on";
+}
+
+const TURN_ON_MESSAGE =
+  "The reviewed draft is ready for confirmation. After your reply the engine shows its one final card: one click saves it and turns it on in production; it then runs at its next trigger. Do not call run_workflow, review_workflow_automation or ask_user_confirm for it. Reply in the user's language in one short sentence with the trial result and that the card below finishes it.";
+
+export async function finalRunCardPromise(p: {
+  db: Db;
+  tenant_id: string;
+  conversation_id: string;
+  surface: string | undefined;
+  principal: ResolvedPrincipal | null | undefined;
+  draft: DraftDocument;
+  workflow_id: string;
+  active: boolean;
+  user_message?: string | null;
+}) {
+  const bound = p.draft.state?.persisted_resources.some(
+    (resource) => resource.kind === "workflow" && resource.id === p.workflow_id,
+  );
+  if (!bound || !finalRunCardReachable(p.surface, p.principal)) return null;
+  if (p.active && !(await hasWorkflowEdit(p.db, p.tenant_id, p.draft, p.workflow_id))) return null;
+  const mode = await finalRunCardMode(p);
+  if (!mode) return null;
+  return {
+    ...FINAL_RUN_CARD_FOLLOWS,
+    ...(mode === "turn_on" ? { message: TURN_ON_MESSAGE } : {}),
+    workflow_id: p.workflow_id,
+  };
 }

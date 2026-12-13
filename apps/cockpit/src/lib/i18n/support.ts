@@ -35,6 +35,9 @@ export const supportEn = {
   "support.failedHint": "Not sent. Your text is kept.",
   "support.refusedHint":
     "Not sent: the workflow “subkit-support-send” has no approval in this workspace yet. Approve it under Workflows, then send again. Your text is kept.",
+  "support.approvalHint":
+    "Sending needs an approval for the workflow “subkit-support-send” first. Approve it under Workflows; your text is kept.",
+  "support.approvalLink": "Open the workflow",
   "support.closed": "Request closed",
   "card.history": "Earlier cards",
   "card.superseded": "Replaced by “{title}”",
@@ -89,6 +92,9 @@ export const supportDe: Record<keyof typeof supportEn, string> = {
   "support.failedHint": "Nicht gesendet. Dein Text bleibt erhalten.",
   "support.refusedHint":
     "Nicht gesendet: Der Workflow „subkit-support-send“ hat in diesem Workspace noch keine Freigabe. Gib ihn unter „Workflows“ frei und sende dann erneut. Dein Text bleibt erhalten.",
+  "support.approvalHint":
+    "Senden braucht noch eine Freigabe für den Workflow „subkit-support-send“. Gib ihn unter „Workflows“ frei – dein Text bleibt erhalten.",
+  "support.approvalLink": "Workflow öffnen",
   "support.closed": "Anfrage geschlossen",
   "card.history": "Frühere Karten",
   "card.superseded": "Ersetzt durch „{title}“",

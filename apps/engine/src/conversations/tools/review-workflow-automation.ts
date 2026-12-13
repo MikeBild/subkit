@@ -9,8 +9,7 @@ import { workflowJsonDigest } from "../../workflows/canonical-json.ts";
 import { getWorkflow } from "../../workflows/service.ts";
 import { inspectAutomationReview, savedChangeReviewPath } from "../automation-review.ts";
 import { conversationExecutionSuppression } from "../execution-suppression.ts";
-import { finalRunCardFollows, finalRunCardFollowsResult } from "../final-run-draft.ts";
-import { finalRunCardMode } from "../final-run-mode.ts";
+import { finalRunCardPromise } from "../final-run-mode.ts";
 import type { ConversationTool, ToolContext } from "./index.ts";
 import { resolveConversationPrincipal } from "./permission-gate.ts";
 import { resolvePublicBaseUrl } from "./usage-guidance.ts";
@@ -94,28 +93,20 @@ export const reviewWorkflowAutomationTool: ConversationTool = {
   async execute(ctx, raw) {
     const { workflow_id } = Input.parse(raw);
     const workflow = await getWorkflow(ctx.tenant_id, workflow_id, ctx.db);
-    if (
-      workflow &&
-      (await finalRunCardFollows({
-        db: ctx.db,
-        tenant_id: ctx.tenant_id,
-        surface: ctx.surface,
-        principal: ctx.principal ?? (await resolveConversationPrincipal(ctx)),
-        draft: ctx.getDraft(),
-        workflow_id,
-        active: workflow.current_version_id !== null,
-      }))
-    ) {
-      const mode = await finalRunCardMode({
-        db: ctx.db,
-        tenant_id: ctx.tenant_id,
-        conversation_id: ctx.conversation_id,
-        draft: ctx.getDraft(),
-        workflow_id,
-        user_message: ctx.recentUserMessage ?? null,
-      });
-      if (mode) return { ok: true, data: finalRunCardFollowsResult(mode, workflow_id) };
-    }
+    const promised = workflow
+      ? await finalRunCardPromise({
+          db: ctx.db,
+          tenant_id: ctx.tenant_id,
+          conversation_id: ctx.conversation_id,
+          surface: ctx.surface,
+          principal: ctx.principal ?? (await resolveConversationPrincipal(ctx)),
+          draft: ctx.getDraft(),
+          workflow_id,
+          active: workflow.current_version_id !== null,
+          user_message: ctx.recentUserMessage ?? null,
+        })
+      : null;
+    if (promised) return { ok: true, data: promised };
     const review = await buildAutomationReview(ctx, workflow_id);
     if (!review) return { ok: false, error_code: "workflow_not_found" };
     const saved = review.saved_change;

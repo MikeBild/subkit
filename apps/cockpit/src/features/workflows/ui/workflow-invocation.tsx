@@ -38,10 +38,10 @@ import { cronWords } from "@/features/workflows/model/cron-words";
 import { type ChannelState, channelState } from "@/features/workflows/model/workflow-detail";
 import {
   callVerdict,
-  HOOK_STATE_KEYS,
   hasFixedInput,
   hiddenInvocationKey,
   hiddenInvocationLists,
+  hookBadge,
   type WorkflowInvocation as Invocation,
   type InvocationHook,
   type InvocationMode,
@@ -288,6 +288,7 @@ function signingSentence(hook: InvocationHook, t: ReturnType<typeof useI18n>["t"
 function WebhookMode({ invocation }: { invocation: Invocation }) {
   const { t } = useI18n();
   const hooks = invocation.hooks ?? [];
+  const approved = liveRunAllowed(invocation);
   return (
     <div className="flex flex-col gap-4">
       {hooks.length === 0 ? (
@@ -313,10 +314,8 @@ function WebhookMode({ invocation }: { invocation: Invocation }) {
               </Copyable>
             </div>
             <StatusBadge
-              state={
-                hook.state === "active" ? "active" : hook.state === "held" ? "pending" : "inactive"
-              }
-              label={t(HOOK_STATE_KEYS[hook.state])}
+              state={hookBadge(hook.state, approved).state}
+              label={t(hookBadge(hook.state, approved).key)}
               testId={`workflow-invocation-hook-${index}-state`}
             />
           </div>

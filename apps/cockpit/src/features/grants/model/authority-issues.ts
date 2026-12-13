@@ -25,6 +25,7 @@ const REFUSAL_KEYS = [
   "pagination_unsupported",
   "pagination_body_unsupported",
   "pagination_unbounded",
+  "pagination_without_boundary",
   "pagination_param_conflict",
   "delete_requires_destructive",
   "delete_requires_enum",

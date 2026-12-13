@@ -55,6 +55,7 @@ function useWeek(workflowId: string): {
   failed: number | undefined;
   finished: number | undefined;
   held: number | undefined;
+  trial: number | undefined;
   summary: string | null;
 } {
   const { t } = useI18n();
@@ -63,12 +64,14 @@ function useWeek(workflowId: string): {
   const failed = useWeekCount(workflowId, from, "failed");
   const finished = useWeekCount(workflowId, from, "finished");
   const held = useWeekCount(workflowId, from, "held");
+  const trial = useWeekCount(workflowId, from, "trial");
   const summary = weekSummary(week.data?.total, failed.data?.total);
   return {
     total: week.data?.total,
     failed: failed.data?.total,
     finished: finished.data?.total,
     held: held.data?.total,
+    trial: trial.data?.total,
     summary: summary ? t(summary.key, summary.values) : null,
   };
 }
