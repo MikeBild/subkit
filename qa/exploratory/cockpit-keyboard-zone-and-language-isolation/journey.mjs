@@ -1,3 +1,4 @@
+import { observeBrowserStartup } from '../../lib/browser-readiness.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import {createRequire} from 'node:module';
@@ -85,18 +86,23 @@ try {
   await goal('cockpit-language-override-is-isolated-between-browser-contexts',
     'apps/cockpit/src/lib/locale-store.ts:21-41,64-69. An explicit browser language does not change another browser profile.',async row=>{
     const nav=page.getByTestId('nav-settings');
-    const before=await nav.innerText();
+    const before=await nav.getAttribute('aria-label');
     await page.getByTestId('account-menu-trigger').click();
-    await page.getByTestId('account-language-menu').hover();
     await page.getByTestId('account-language-de').click();
     const isolated=await browser.newContext({locale:'en-US'});
     try {
-      await isolated.addCookies([{name,value:value.join('='),url:base}]);
+      await isolated.addCookies(await c.cookies(base));
+      const identity=await isolated.request.get(base+prefix+'/api/v1/identity/whoami');
+      const original=await ok(prefix+'/api/v1/identity/whoami','GET',undefined,session);
+      if (identity.status() !== 200 || (await identity.json()).id !== original.id) {
+        throw new Error('Independent browser could not establish the workspace member session (HTTP '+identity.status()+')');
+      }
       const other=await isolated.newPage();
-      await browserResponse(await other.goto(base+prefix+'/settings?area=workspace'));
+      const waitForStartup=observeBrowserStartup(other,base);
+      await browserResponse(await other.goto(base+prefix+'/'));
       const otherNav=other.getByTestId('nav-settings');
-      await otherNav.waitFor();
-      row.actual={before,chosen:await nav.innerText(),independent:await otherNav.innerText(),
+      await waitForStartup(ready,row);
+      row.actual={before,chosen:await nav.getAttribute('aria-label'),independent:await otherNav.getAttribute('aria-label'),
         independentOverride:await other.evaluate(()=>localStorage.getItem('sk-cockpit-locale'))};
       await nav.screenshot({path:out+'/profile-german.png'});
       await otherNav.screenshot({path:out+'/separate-profile-english.png'});

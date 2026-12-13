@@ -15,7 +15,9 @@ const receiver = env.QA_RECEIVER;
 for (const url of [origin, receiver]) assert.equal(new URL(url).hostname, '127.0.0.1');
 const specs = {
   ...roundThree,
-  'filing-retry': { template: 'jina-reader', recipe: 'sec-filing-to-markdown', mount: '', auth: 'none',
+  'filing-retry': {
+    caseId: 'filing-reader-cancel-stale-download-and-reopen-fresh-revision',
+    template: 'jina-reader', recipe: 'sec-filing-to-markdown', mount: '', auth: 'none',
     contract: 'apps/engine/src/connectors/templates.json:9716-9757; apps/engine/src/api/operations/executions.ts:430-455; apps/engine/src/http/routes/executions/rerun.ts:44-50',
     input: { sec_url: 'https://filings.example.test/issuer/quarterly' }, path: filingPath,
     expectedResult: freshFiling, expectedStates: ['aborted', 'succeeded'],
@@ -26,6 +28,7 @@ const specs = {
     expectedIds: [['first','second'],['second']], expectedTimeBounds: [oldOffset,newOffset],
   },
   'dns-records': {
+    caseId: 'dns-operator-read-only-selected-zone-records',
     template: 'cloudflare', recipe: 'list-dns-records', mount: '/client/v4', auth: 'bearer',
     contract: 'apps/engine/src/connectors/templates.json:5303-5350',
     input: { zone_id: 'qa-zone-munich' },
@@ -35,6 +38,7 @@ const specs = {
     excluded: 'record-jp-1',
   },
   'jina-markdown': {
+    caseId: 'reader-reopen-released-jina-markdown-verbatim',
     template: 'jina-reader', recipe: 'url-to-markdown', mount: '', auth: 'none',
     contract: 'apps/engine/src/connectors/templates.json:9672-9711',
     input: { url: 'https://example.test/über/東京?q=a%2Bb%26c' },
@@ -366,6 +370,13 @@ try {
     template_slug: spec.template, template_source: 'builtin',
     ...(spec.auth === 'aws_sigv4' ? { config: { aws_region: 'us-east-1', aws_service: 'logs' } } : {}),
   } });
+  // Current published recipes reserve the connector ID until installation.
+  // Keep the published paths, headers, pagination and output transforms intact.
+  for (const step of recipe.steps) {
+    if (step.connector_id === '00000000-0000-0000-0000-000000000000') {
+      step.connector_id = connector.id;
+    }
+  }
   if (spec.recipe === 'sec-filing-to-markdown') {
     await filingRetry(recipe);
   } else if (spec.auth === 'aws_sigv4') {
@@ -390,7 +401,7 @@ try {
       report.controls.alternate_scope = neighbor.body;
     }
     const { url, ...step } = recipe.steps[0];
-    const path = url.slice(url.indexOf('}') + 1);
+    const path = step.path ?? url.slice(url.indexOf('}') + 1);
     recipe.steps = [{ ...step, connector_id: connector.id, path,
       ...(spec.recipe === 'list-dns-records' ? { pagination: { ...step.pagination, items_path: 'result' } } : {}),
     }];

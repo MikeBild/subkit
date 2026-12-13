@@ -7,7 +7,7 @@ MCP journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Synthetic workflows and independent HTTP reader in an isolated signed Engine.  
 **When:** Read synthetic workflow and connector details through MCP and confirm them through HTTP.  
 **Read back through:** MCP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-mcp-integration-detail`
 
 **Then (acceptance criteria):**
 

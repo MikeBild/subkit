@@ -159,7 +159,7 @@ Your role still limits every single call. A scope never gives the client more th
 
 ### Read, run, write
 
-- **Reads** run right away. Examples: `find_workflow`, `get_execution`, `search_knowledge`.
+- **Lookups** run right away. Full connector reads also follow Egress below. Examples: `find_workflow`, `get_execution`, `search_knowledge`.
 - **Runs** start a saved workflow, for example with `run_workflow` or a `wf_<slug>` tool.
   A short run answers right away. A long run answers with an `execution_id` that the client follows with `get_execution`.
 - **Writes** change something: send an email, change data, change the workspace.
@@ -176,6 +176,16 @@ Writing always needs a person, in two places:
   Only then can the client finish the call with `confirm_tool_call`.
 
 The AI cannot approve or allow anything itself. The link alone allows nothing either.
+
+### Full connector responses to external clients (Egress)
+
+**Egress** means full connector data leaving SubKit for an MCP client or an API-key caller. A `call_connector` read with `response_mode: "full"` follows both its Read rule and its Egress rule. Both must allow the call for it to return data without a question. `shape` and `sample` do not release full values.
+
+Egress defaults to **Ask** in every workspace, including existing workspaces and connectors that have not been adopted into operational rules. An administrator changes it under **Settings → Team & costs → Rules**, at workspace, driver, connector or action level. The most specific matching Egress row wins; an operational Allow does not override Egress Ask. Changes are audited.
+
+A full read in a Cockpit conversation or a task run follows Read, independently of Egress. The **Allow changes to SubKit from AI clients without asking** switch does not cover connector reads. Workflow version confirmation and revocation, **Ask before writing**, inline credentials and the execution-data transfer guard keep their own checks.
+
+When Egress asks, `needs_confirm` includes `reason` with `class: "egress"`, `rule_id`, `scope` and `change_url`. Open `change_url` to find the deciding row in Rules. A rule-based skip records `tool_policy.confirmation_skipped` with the class, rule ID and actor. To revoke an Egress Allow, change or remove its row and check the inherited state; the next call uses the resulting rule.
 
 ### Tasks from an AI client
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { APICallError, RetryError } from "ai";
+import { APICallError, RetryError, UnsupportedFunctionalityError } from "ai";
 import { LlmProviderError } from "./errors.ts";
 import {
   buildProviderErrorDetails,
@@ -164,5 +164,16 @@ describe("AC-6 strict provider tool schema rejections", () => {
   it("does not mistake an unrelated failure for a schema rejection", () => {
     expect(isToolSchemaError(new Error("connect ECONNREFUSED 127.0.0.1:443"))).toBe(false);
     expect(isToolSchemaError(new Error("model overloaded, retry later"))).toBe(false);
+  });
+
+  it("a feature the model cannot serve is model_unsupported and moves on to the fallback", () => {
+    const refused = new UnsupportedFunctionalityError({
+      functionality:
+        "function tools with gpt-6.2-astra in the Chat Completions API; use the Responses API instead",
+    });
+    expect(classifyProviderError(refused)).toBe("model_unsupported");
+    expect(isFallbackEligible(refused)).toBe(true);
+    expect(shouldFallBack(refused, "openai", "anthropic")).toBe(true);
+    expect(toLlmProviderError(refused).kind).toBe("model_unsupported");
   });
 });

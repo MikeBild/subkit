@@ -19,7 +19,7 @@ export function classifySlash(name: string): SlashDispatchPlan {
 export const UNSUPPORTED_SLASH_GUIDANCE: Readonly<Record<string, string>> = Object.freeze({
   agents:
     "subkit has no subagent routing — Skills, Knowledge Sources, and Connectors fill those niches; see `/skills` and `/knowledge`",
-  fast: "subkit uses a single configured model — see `model` setting via `/model`",
+  fast: "subkit has no fast mode — `/model` lists the workspace’s chat models and switches this conversation to one of them",
   plan: "agentic-coding pattern; subkit's analogue is `/draft` for connector + workflow YAML",
   diff: "subkit does not edit user code; patch-candidate diffs render inside `/approvals`",
   "output-style":

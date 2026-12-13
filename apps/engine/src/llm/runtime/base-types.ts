@@ -79,6 +79,7 @@ export type SubkitProviderErrorKind =
   | "network_5xx"
   | "timeout"
   | "key_rejected"
+  | "model_unsupported"
   | "other";
 
 export interface SubkitLlm {

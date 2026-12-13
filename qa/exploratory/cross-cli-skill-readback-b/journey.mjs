@@ -106,8 +106,15 @@ try {
     writeFileSync(path,JSON.stringify(value));
     return path;
   };
-  const {goals,doc_proof}=JSON.parse(readFileSync(env.QA_RESULTS+'/reservation.json','utf8'));
-  const check=(tail,fn)=>{const id='cross-cli-skill-readback-'+tail;return goal(id,doc_proof[id],goals[id],fn);};
+  const reservation=JSON.parse(readFileSync(env.QA_RESULTS+'/reservation.json','utf8'));
+  const catalog=JSON.parse(readFileSync(new URL('../../journeys/catalog.json',import.meta.url),'utf8'));
+  const cases=new Map(catalog.journeys.filter(item=>item.suite==='launcher-cross-cli-skill-readback-b').map(item=>[item.id,item]));
+  const check=(tail,fn)=>{
+    const id='cross-cli-skill-readback-'+tail;
+    const item=cases.get(id);
+    assert.ok(item,'Missing catalog case '+id);
+    return goal(id,reservation.doc_proof?.[id] ?? item.source.path,reservation.goals?.[id] ?? item.expected,fn);
+  };
   await check('get-preserves-localized-guidance',async row=>{
     const body='Eintrag prüfen · 東京',examples=['Erstes Beispiel','Deuxième exemple'];
     const created=await skill('Localized procedure',{body,examples});

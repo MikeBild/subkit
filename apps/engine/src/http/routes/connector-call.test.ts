@@ -7,7 +7,11 @@ import { upsertCredential } from "../../credentials/service.ts";
 import { apiKeys, auditLog, externalApprovalPolicies, users } from "../../db/schema/index.ts";
 import { createRole } from "../../rbac/roles.ts";
 import { createDeterministicHexFactory } from "../../test-helpers/determinism/ids.ts";
-import { createHttpTestServer, type HttpTestServer } from "../tests/setup.ts";
+import {
+  browserSessionHeaders,
+  createHttpTestServer,
+  type HttpTestServer,
+} from "../tests/setup.ts";
 
 const hex = createDeterministicHexFactory(0xc4112_5e51);
 
@@ -140,6 +144,147 @@ function adminAuth() {
     "content-type": "application/json",
   } as const;
 }
+
+test("bug #1366: API-key disclosure defaults to Ask, allows data with an audited rule, and revokes", async () => {
+  captured = [];
+  const send = () =>
+    fetch(`${ctx.baseUrl}/v1/connectors/${connectorId}/call`, {
+      method: "POST",
+      headers: adminAuth(),
+      body: JSON.stringify({ method: "GET", path: "/v1/customers" }),
+    });
+  const denied = await send();
+  expect(denied.status).toBe(409);
+  expect(await denied.json()).toMatchObject({
+    code: "approval_required",
+    details: {
+      needs_confirm: true,
+      reason: {
+        class: "egress",
+        rule_id: "egress|workspace|*|*",
+        scope: "workspace",
+        change_url: "/cockpit/settings?area=rules&rule_id=egress%7Cworkspace%7C*%7C*",
+      },
+    },
+  });
+  expect(captured).toHaveLength(0);
+  const internal = await fetch(`${ctx.baseUrl}/v1/connectors/${connectorId}/call`, {
+    method: "POST",
+    headers: await browserSessionHeaders(ctx, ctx.userId),
+    body: JSON.stringify({ method: "GET", path: "/v1/customers" }),
+  });
+  expect(internal.status).toBe(200);
+  expect(await internal.json()).toMatchObject({ body: { data: { id: "cust_42" } } });
+  captured = [];
+  const writeAsk = await fetch(`${ctx.baseUrl}/v1/connectors/${connectorId}/call`, {
+    method: "POST",
+    headers: adminAuth(),
+    body: JSON.stringify({ method: "POST", path: "/v1/customers" }),
+  });
+  expect(writeAsk.status).toBe(409);
+  expect(await writeAsk.json()).toMatchObject({
+    details: { reason: { class: "guard", rule_id: "write_gate", scope: "builtin" } },
+  });
+  await ctx.db.insert(externalApprovalPolicies).values({
+    tenant_id: ctx.tenantId,
+    revision: 1,
+    legacy_before: new Date("2099-01-01T00:00:00Z"),
+    rules: [
+      { class: "egress", area: "workspace", connector_id: null, operation: null, mode: "allow" },
+    ],
+  });
+  const allowed = await send();
+  expect(allowed.status).toBe(200);
+  expect(await allowed.json()).toMatchObject({ body: { data: { id: "cust_42" } } });
+  expect(captured).toHaveLength(1);
+  const skips = await ctx.db
+    .select()
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.tenant_id, ctx.tenantId),
+        eq(auditLog.action, "tool_policy.confirmation_skipped"),
+      ),
+    );
+  expect(skips).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        actor_id: ctx.userId,
+        metadata: expect.objectContaining({
+          class: "egress",
+          rule_id: "egress|workspace|*|*",
+          actor: ctx.userId,
+        }),
+      }),
+    ]),
+  );
+  await ctx.db
+    .delete(externalApprovalPolicies)
+    .where(eq(externalApprovalPolicies.tenant_id, ctx.tenantId));
+  expect((await send()).status).toBe(409);
+  expect(captured).toHaveLength(1);
+  await ctx.db.insert(externalApprovalPolicies).values({
+    tenant_id: ctx.tenantId,
+    revision: 1,
+    rules: [
+      { class: "egress", area: "workspace", connector_id: null, operation: null, mode: "allow" },
+    ],
+  });
+  await ctx.db
+    .update(externalApprovalPolicies)
+    .set({
+      revision: 2,
+      rules: [
+        { area: "http", connector_id: connectorId, operation: null, mode: "ask" },
+        { class: "egress", area: "workspace", connector_id: null, operation: null, mode: "allow" },
+      ],
+    })
+    .where(eq(externalApprovalPolicies.tenant_id, ctx.tenantId));
+  const operational = await send();
+  expect(operational.status).toBe(409);
+  expect(await operational.json()).toMatchObject({
+    details: { reason: { class: "read", rule_id: `http|${connectorId}|*`, scope: "connector" } },
+  });
+  expect(captured).toHaveLength(1);
+  await ctx.db
+    .update(externalApprovalPolicies)
+    .set({
+      revision: 3,
+      rules: [
+        { area: "workspace", connector_id: null, operation: null, mode: "allow" },
+        { class: "egress", area: "workspace", connector_id: null, operation: null, mode: "ask" },
+        {
+          class: "egress",
+          area: "http",
+          connector_id: connectorId,
+          operation: `GET ${mockBaseUrl}/v1/customers`,
+          mode: "allow",
+        },
+      ],
+      legacy_before: null,
+    })
+    .where(eq(externalApprovalPolicies.tenant_id, ctx.tenantId));
+  expect((await send()).status).toBe(200);
+  const otherAction = await fetch(`${ctx.baseUrl}/v1/connectors/${connectorId}/call`, {
+    method: "POST",
+    headers: adminAuth(),
+    body: JSON.stringify({ method: "GET", path: "/v1/other" }),
+  });
+  expect(otherAction.status).toBe(409);
+  expect(await otherAction.json()).toMatchObject({
+    details: { reason: { class: "egress", rule_id: "egress|workspace|*|*", scope: "workspace" } },
+  });
+  expect(captured).toHaveLength(2);
+  await ctx.db
+    .update(externalApprovalPolicies)
+    .set({
+      revision: 4,
+      rules: [
+        { class: "egress", area: "workspace", connector_id: null, operation: null, mode: "allow" },
+      ],
+    })
+    .where(eq(externalApprovalPolicies.tenant_id, ctx.tenantId));
+});
 
 describe("POST /v1/connectors/{id}/call", () => {
   test("200 — HTTP GET round-trips through the saved connector + credential", async () => {
@@ -315,10 +460,14 @@ test("a tenant can allow a specific POST and require approval for other HTTP req
     });
   expect((await send("/v1/responses")).status).toBe(409);
   expect(captured).toHaveLength(0);
+  await ctx.db
+    .delete(externalApprovalPolicies)
+    .where(eq(externalApprovalPolicies.tenant_id, ctx.tenantId));
   await ctx.db.insert(externalApprovalPolicies).values({
     tenant_id: ctx.tenantId,
     revision: 1,
     rules: [
+      { class: "egress", area: "workspace", connector_id: null, operation: null, mode: "allow" },
       { area: "http", connector_id: null, operation: null, mode: "ask" },
       {
         area: "http",

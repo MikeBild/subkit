@@ -1,6 +1,7 @@
 import { retryAfterHeaderMs } from "@shared/backoff.ts";
 import { LlmGenerationAborted, LlmProviderError } from "./errors.ts";
 import type { SubkitProviderErrorKind } from "./runtime/base-types.ts";
+import { isUnsupportedFunctionality } from "./runtime/sdk-errors.ts";
 
 const QUOTA_PATTERNS = [
   "usage limit",
@@ -125,6 +126,7 @@ function readErrorParts(err: unknown): {
 export function classifyProviderError(err: unknown): SubkitProviderErrorKind {
   if (err instanceof LlmGenerationAborted) return "other";
   if (err instanceof LlmProviderError && err.kind !== "other") return err.kind;
+  if (isUnsupportedFunctionality(err)) return "model_unsupported";
   const { statusCode, message, body } = readErrorParts(err);
   if (statusCode !== null && KEY_REJECTED_STATUSES.has(statusCode)) return "key_rejected";
   const text = `${message} ${body}`;
@@ -165,7 +167,8 @@ export function isFallbackEligible(err: unknown): boolean {
     kind === "overloaded" ||
     kind === "context_length_exceeded" ||
     kind === "network_5xx" ||
-    kind === "timeout"
+    kind === "timeout" ||
+    kind === "model_unsupported"
   );
 }
 

@@ -11,7 +11,7 @@ import { authorizationContextFromPrincipal } from "../execution/authorization-co
 import { callerFromPrincipal } from "../execution/caller-context.ts";
 import { logger } from "../logging/index.ts";
 import { isUuid } from "../utils/index.ts";
-import { captureApprovalAction } from "./approval-action.ts";
+import { type ApprovalAction, captureApprovalAction } from "./approval-action.ts";
 import { approvalOwnerFilter } from "./approval-owner.ts";
 import {
   type ApprovalPreview,
@@ -26,6 +26,7 @@ import {
   type DirectConnectorBinding,
   isDirectConnectorTool,
 } from "./direct-connector-binding.ts";
+import { type ApprovalDecisionInput, grantDurableEgress } from "./persistence/approval-egress.ts";
 import { ARGS_CONFIRM_ID_KEY, ARGS_CONFIRM_KEY } from "./policy.ts";
 import {
   capturePreparedWorkflowBinding,
@@ -133,7 +134,8 @@ function lifecycleMetadata(p: {
   };
 }
 
-interface RequestApprovalInput {
+interface RequestApprovalInput
+  extends Pick<ApprovalAction, "confirmation_reason" | "egress_target"> {
   readonly prepared_execution_id?: string;
   readonly db: Db;
   readonly principal: ResolvedPrincipal;
@@ -181,6 +183,8 @@ export async function requestApproval(input: RequestApprovalInput): Promise<Requ
     reason,
     always_asks: input.always_asks === true,
     mcp_change_setting: input.mcp_change_setting === true,
+    confirmation_reason: input.confirmation_reason,
+    egress_target: input.egress_target,
   });
   const preview: ApprovalPreview = {
     would_write: visiblePreview?.would_write ?? (direct ? [direct.review] : []),
@@ -264,7 +268,8 @@ export type ApprovalDecisionDenialCode =
   | "approval_already_granted"
   | "approval_already_declined"
   | "approval_already_used"
-  | "approval_expired";
+  | "approval_expired"
+  | "approval_rule_refused";
 
 interface ApprovalDecisionOk {
   readonly ok: true;
@@ -276,15 +281,6 @@ interface ApprovalDecisionOk {
 type ApprovalDecisionResult =
   | ApprovalDecisionOk
   | { readonly ok: false; readonly code: ApprovalDecisionDenialCode; readonly message: string };
-
-interface ApprovalDecisionInput {
-  readonly db: Db;
-  readonly approval_id: string;
-  readonly tenant_id: string;
-  readonly granted_by_user_id: string | null;
-  readonly via: ApprovalGrantVia;
-  readonly origin?: Readonly<Record<string, string>>;
-}
 
 function decisionMetadata(p: {
   tool: string | null;
@@ -344,7 +340,9 @@ export async function recordApprovalSkippedByPolicy(p: {
 }
 
 export async function grantApproval(input: ApprovalDecisionInput): Promise<ApprovalDecisionResult> {
-  return await decideApproval(input, "grant");
+  return input.egress_session_id !== undefined
+    ? grantDurableEgress(input, (scoped) => decideApproval(scoped, "grant"))
+    : decideApproval(input, "grant");
 }
 
 export async function declineApproval(

@@ -1,3 +1,4 @@
+import { observeBrowserStartup } from '../../lib/browser-readiness.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import {createRequire} from 'node:module';
@@ -71,10 +72,13 @@ try {
         await context.addInitScript(list=>Object.defineProperty(navigator,'languages',{get:()=>list}),languages);
         await context.addCookies([{name,value:value.join('='),url:base}]);
         const fresh=await context.newPage();
+        const profile = {languages};
+        (row.profiles ??= []).push(profile);
+        const waitForStartup=observeBrowserStartup(fresh,base);
         await browserResponse(await fresh.goto(base+prefix+'/settings?area=workspace'));
         const nav=fresh.getByTestId('nav-settings');
-        await nav.waitFor();
-        const actual=await nav.evaluate(el=>({label:el.innerText,lang:document.documentElement.lang,languages:navigator.languages}));
+        await waitForStartup(p=>p.getByTestId('nav-settings').waitFor({timeout:10000}),profile);
+        const actual=await nav.evaluate(el=>({label:el.getAttribute('aria-label'),lang:document.documentElement.lang,languages:navigator.languages}));
         await nav.screenshot({path:out+'/'+screenshot});
         assert.deepEqual(actual.languages,languages);
         return actual;

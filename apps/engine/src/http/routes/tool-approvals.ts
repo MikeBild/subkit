@@ -21,6 +21,7 @@ import {
   declineApproval,
   findActiveApproverEmail,
   grantApproval,
+  isEgressAdministrator,
   lookupApprovalPortalToken,
   normalizeApprovalGrant,
 } from "../../tools/index.ts";
@@ -95,6 +96,7 @@ const HTML_HEADERS = {
 } as const;
 
 interface ApprovalApprover {
+  can_allow_egress: boolean;
   user_id: string;
   session_id: string;
   email: string;
@@ -116,6 +118,7 @@ async function resolveApprovalApprover(
     return {
       user_id: session.user_id,
       session_id: session.session_id,
+      can_allow_egress: await isEgressAdministrator(db, tenant_id, session.user_id),
       email,
     };
   }
@@ -206,7 +209,9 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
     const db = c.get("db");
     const form = await parseFormBody(c.req.raw);
     const grant = normalizeApprovalGrant(form.get("grant") ?? "");
-    const decision = form.get("decision") ?? "";
+    const submittedDecision = form.get("decision") ?? "";
+    const always = submittedDecision === "always";
+    const decision = always ? "approve" : submittedDecision;
     const language = z.enum(["de", "en"]).safeParse(form.get("language"));
     const requested = resolvePageLook(c.req.raw.headers);
     const look = language.success ? { ...requested, locale: language.data } : requested;
@@ -337,6 +342,7 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
       tenant_id: view.tenant_id,
       granted_by_user_id,
       via: "portal" as const,
+      ...(always ? { egress_session_id: approver.session_id } : {}),
     };
     const result = await inRunTrace(() =>
       decision === "approve" ? grantApproval(decided) : declineApproval(decided),
@@ -399,7 +405,11 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
     );
     const { html, status } = decisionResultPage(
       look,
-      decidedResult(view, look, decision, { resumed: completion.resumed > 0, conversationId }),
+      decidedResult(view, look, decision, {
+        resumed: completion.resumed > 0,
+        conversationId,
+        durable: always,
+      }),
     );
     return c.body(html, status, HTML_HEADERS);
   });

@@ -1,5 +1,7 @@
 # Cockpit side panel across same-titled connectors
 
+The active catalog retired these three journeys after #1090 removed the side panel. Each case required a panel-only interaction on the current connector: a bound chat transcript, the Details tab or the History tab. The harness below documents the earlier release.
+
 In managed Cloud Linux, install the QA Playwright dependency with `npm ci --prefix qa` and use system Chromium, Docker Compose, jq and OpenSSL. Run from the QA root.
 
 ```sh

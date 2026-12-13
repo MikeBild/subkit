@@ -4,6 +4,7 @@ import type { DriverName } from "../../connectors/index.ts";
 import { tenants } from "./identity.ts";
 
 export interface ExternalApprovalRule {
+  class?: "egress" | undefined;
   area: DriverName | "workspace";
   connector_id: string | null;
   operation: string | null;

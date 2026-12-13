@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
-import type { ApprovalPortalView } from "../../tools/index.ts";
+import type { ApprovalAction, ApprovalPortalView } from "../../tools/index.ts";
 import { approvalCopy, approvalDenialCopy } from "./tool-approval-copy.ts";
 import {
   answeredResult,
   approvalDisplayTarget,
   buildApprovalDecisionHtml,
   decisionResultPage,
+  decisionSubject,
   expiredResult,
   problemResult,
 } from "./tool-approval-ui.ts";
@@ -81,11 +82,73 @@ for (const locale of ["de", "en"] as const) {
     expect(html).toContain("ledger.example.test/entries");
     expect(html).not.toContain("wrong.example.test");
     expect(html).not.toContain(copy.limitations);
-    expect(html).toContain(
-      copy.titleForTarget
-        .replace("{operation}", "POST")
-        .replace("{target}", "https://ledger.example.test/entries"),
+    expect(html).toContain(copy.titleForWrite.replace("{target}", "ledger.example.test"));
+    expect(html).not.toContain(copy.titleForTarget.replace("{operation}", "POST"));
+  });
+  test(`${locale} names a connector request by the connector and what it does, not by its URL`, () => {
+    const copy = approvalCopy(locale);
+    const gmailAction: ApprovalAction = {
+      reason: "tool_default",
+      always_asks: false,
+      environment_bound: true,
+      target: {
+        kind: "connector",
+        id: null,
+        name: "Gmail",
+        slug: "gmail",
+        environment: "prod",
+      },
+      inputs: [],
+      omitted_inputs: 0,
+    };
+    const gmail: ApprovalPortalView = {
+      ...view,
+      tool: "call_connector",
+      preview: {
+        would_write: [],
+        direct_connector: {
+          schema_version: 1,
+          tool: "call_connector",
+          references: [],
+          target: {
+            connector_id: "00000000-0000-4000-8000-000000000001",
+            environment: "prod",
+            configuration_digest: "a".repeat(64),
+            credential_binding_digest: null,
+            credential_id: null,
+            credential_revision: null,
+            connection_authority: null,
+          },
+          review: {
+            step: "call_connector: gmail (prod)",
+            method: "GET",
+            url: "https://gmail.googleapis.com/gmail/v1/users/me/messages",
+          },
+        },
+        action: gmailAction,
+      },
+    };
+    expect(decisionSubject(gmail, copy)).toBe(copy.result.whatRead.replace("{target}", "Gmail"));
+    const html = buildApprovalDecisionHtml(
+      gmail,
+      "grant",
+      { email: "operator@example.test" },
+      "csrf",
+      { locale, scheme: null },
     );
+    expect(html).toContain(copy.titleForRead.replace("{target}", "Gmail"));
+    expect(
+      decisionSubject(
+        {
+          ...gmail,
+          preview: {
+            action: gmailAction,
+            would_write: [{ step: "x", method: "DELETE", url: "https://gmail.googleapis.com/x" }],
+          },
+        },
+        copy,
+      ),
+    ).toBe(copy.result.whatDelete.replace("{target}", "Gmail"));
   });
   test(`${locale} shows persisted prepared content, version and retry limits without trusting caller prose`, () => {
     const copy = approvalCopy(locale);

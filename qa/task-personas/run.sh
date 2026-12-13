@@ -117,7 +117,7 @@ if [ "$#" -gt 0 ]; then
 else
   node "$root/qa/task-personas/journeys.mjs" plan cancel-edit review retry rework withdraw || result=$?
   python3 "$root/qa/task-personas/receipt.py" "$runtime/evidence/observations.json" "$output/spec-results.json" "$tag" \
-    "$root/qa/coverage/reviewed-end-user-journeys.v1.json"
+    "$root/qa/journeys/catalog.json"
 fi
 if [[ -f engine.private.log ]]; then
   python3 "$root/qa/evidence.py" events <engine.private.log >evidence/engine.jsonl

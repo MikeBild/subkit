@@ -296,6 +296,7 @@ function loadScenariosFile(path: string): LiveScenarioSpec[] {
 export interface TurnEventLike {
   type?: string;
   call_id?: string;
+  tool_call_id?: string;
   tool?: string;
   input?: unknown;
   output?: unknown;
@@ -410,6 +411,22 @@ export function projectTurn(outcome: TurnOutcomeJson): ProjectedTurn {
   const tool_calls: ObservedToolCall[] = [...calls.values()]
     .filter((c) => c.settled)
     .map(({ settled: _settled, ...call }) => call);
+  const issued_connector_links = events.flatMap((ev) => {
+    if (ev.type !== "elicit_request" || ev.tool_name !== "ask_user_confirm" || !ev.tool_call_id)
+      return [];
+    const call = calls.get(ev.tool_call_id);
+    if (call?.tool !== "request_connector_reauth" || !call.settled) return [];
+    const output = call.output as { status?: unknown; elicitation_id?: unknown } | null;
+    const input = ev.input as { connector_id?: unknown; authorization_url?: unknown } | null;
+    if (
+      output?.status !== "awaiting_input" ||
+      output.elicitation_id !== ev.elicitation_id ||
+      typeof input?.connector_id !== "string" ||
+      typeof input.authorization_url !== "string"
+    )
+      return [];
+    return [{ connector_id: input.connector_id, url: input.authorization_url }];
+  });
   const pending_elicitation_id =
     outcome.pending_elicitation_id ?? elicits[elicits.length - 1]?.id ?? null;
   let elicitation: PendingElicitation | null = null;
@@ -429,6 +446,7 @@ export function projectTurn(outcome: TurnOutcomeJson): ProjectedTurn {
   return {
     turn: {
       tool_calls,
+      ...(issued_connector_links.length > 0 ? { issued_connector_links } : {}),
       assistant_text: deltas.length > 0 ? deltas : messageText,
       status: outcome.status ?? completedStatus ?? "unknown",
       pending_elicitation_id,
@@ -774,6 +792,43 @@ async function fetchCreatedArtifacts(
   return { artifacts, tool_calls };
 }
 
+async function fetchPersistedConnectors(
+  client: EngineClient,
+  calls: ObservedToolCall[],
+): Promise<NonNullable<ScenarioObservation["persisted_connectors"]>> {
+  const connectors: NonNullable<ScenarioObservation["persisted_connectors"]> = [];
+  const ids = new Set<string>();
+  for (const call of calls) {
+    if (call.tool !== "save_connector_draft") continue;
+    const output = call.output as { ok?: boolean; data?: { connector?: { id?: unknown } } } | null;
+    const id = output?.data?.connector?.id;
+    if (output?.ok === true && typeof id === "string") ids.add(id);
+  }
+  for (const id of ids) {
+    const res = await client.request(`/v1/connectors/${encodeURIComponent(id)}`).catch(() => null);
+    if (!res?.ok) continue;
+    const body = (await res.json().catch(() => null)) as {
+      id?: unknown;
+      base_url?: unknown;
+      needs_reauth?: unknown;
+      auth_failed_reason?: unknown;
+      driver?: unknown;
+      auth_type?: unknown;
+    } | null;
+    if (
+      body?.id === id &&
+      typeof body.base_url === "string" &&
+      body.driver === "mcp" &&
+      body.auth_type === "oauth2" &&
+      body.needs_reauth === true &&
+      body.auth_failed_reason === "sign_in_required"
+    ) {
+      connectors.push({ id, base_url: body.base_url, sign_in_state: "needs_sign_in" });
+    }
+  }
+  return connectors;
+}
+
 function isPendingToolOutput(output: unknown): boolean {
   if (!output || typeof output !== "object" || Array.isArray(output)) return false;
   const value = output as Record<string, unknown>;
@@ -980,10 +1035,12 @@ export async function runScenario(
       }
     }
     const results = turns.flatMap((t) => t.tool_calls);
+    const persisted_connectors = await fetchPersistedConnectors(client, results);
     return {
       scenario: spec.slug,
       tool_calls: results.length,
       results,
+      persisted_connectors,
       turns,
       committed_workflow_id: committed,
       created_artifacts,

@@ -6,11 +6,22 @@ const original = 'QA_TOTAL=5. Calculation: 2+3=5.';
 const calls = [];
 const requested = new Set();
 const received = [];
-const tally = (tool, streaming, scenario) => {
-  calls.push({tool, streaming, ...(scenario&&{scenario})});
+const tally = (tool, streaming, scenario, creationContext) => {
+  calls.push({tool, streaming, ...(scenario&&{scenario}), ...creationContext});
   writeFileSync('evidence/provider.json', JSON.stringify(calls,null,2)+'\n');
 };
 createServer(async (req,res) => {
+  // The offline Cockpit suite also uses this listener as its HTTP proxy.
+  // Serve only requests addressed to this fixture; never forward a request.
+  if (!req.url.startsWith('/')) {
+    const origin = 'http://127.0.0.1:' + req.socket.localPort;
+    if (!URL.canParse(req.url) || new URL(req.url).origin !== origin) {
+      res.writeHead(403);
+      return res.end();
+    }
+    const local = new URL(req.url);
+    req.url = local.pathname + local.search;
+  }
   if (req.method === 'GET' && ['/qa-environment/test','/qa-environment/live'].includes(req.url)) {
     received.push({method:req.method,path:req.url});
     writeFileSync('evidence/environment-sink.json',JSON.stringify(received,null,2)+'\n');
@@ -73,6 +84,13 @@ createServer(async (req,res) => {
     const names=tools.map(tool=>tool.function?.name ?? tool.name);
     const latest=messages.at(-1);
     const invoked=messages.findLast(message=>message.tool_calls?.length)?.tool_calls.at(-1).function.name;
+    const userText = messages.filter(message => message.role === 'user').flatMap(message =>
+      typeof message.content === 'string' ? [message.content] :
+        Array.isArray(message.content) ? message.content.map(part => part.text ?? '') : []);
+    const markerText = 'Create this manual agent without running or scheduling it. QA agent request: ';
+    // The conversation loop prefixes its last user turn with the conversation UUID.
+    const envelope = /^\[conv:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\] /i;
+    const creationPrompt = userText.map(text => text.replace(envelope, '')).findLast(text => text.startsWith(markerText));
     const rework = messages.some(message=>JSON.stringify(message.content ?? '').includes('QA rework |'));
     const rejected = rework && messages.some(message=>JSON.stringify(message.content ?? '').includes('The person rejected the result.'));
     const conversion = messages.some(message=>JSON.stringify(message.content ?? '').includes('QA conversion-same-task |'));
@@ -148,7 +166,24 @@ createServer(async (req,res) => {
     const stockTool=names.find(name=>/^wf_qa[-_]sku[-_]review$/.test(name));
     const stockKey='stock:'+sku;
     const checkpointTool=names.find(name=>/^wf_qa[-_]stop[-_]checkpoint$/.test(name));
-    if(recovery&&checkpointTool&&!post&&(!pre||existsSync('provider-restored'))){
+    if (creationPrompt) {
+      const searchKey = 'search-save:' + creationPrompt;
+      if (!names.includes('save_task') && names.includes('search_available_tools') && !requested.has(searchKey)) {
+        requested.add(searchKey);
+        tool = 'search_available_tools';
+        args = { query: 'save_task' };
+      } else if (names.includes('save_task') && !requested.has(creationPrompt)) {
+        const { name, goal, done_when, workflow_ids, environment } = JSON.parse(creationPrompt.slice(markerText.length));
+        requested.add(creationPrompt);
+        tool = 'save_task';
+        args = { name, goal, done_when, workflow_ids, environment, plan: {
+          title: name, goal, cancelled: false, completion_step_id: null,
+          steps: [{ id: 'check-result', label: 'Check the requested result',
+            criterion: { kind: 'assessment', description: done_when, result: null },
+            depends_on: [], evidence_ids: [], note: null, progress: 'open', next_action: null }],
+        } };
+      }
+    } else if(recovery&&checkpointTool&&!post&&(!pre||existsSync('provider-restored'))){
       const label=pre?'after-restoration':'before-outage';
       const key='recovery-tool:'+label;
       if(!requested.has(key)){requested.add(key);tool=checkpointTool;args={label};}
@@ -222,7 +257,9 @@ createServer(async (req,res) => {
         (rejected && !messages.some(message=>JSON.stringify(message).includes('QA_REVISED_TOTAL'))))) {
       tool='inspect_playbook'; args={};
     }
-    tally(slowRound?'slow-round':tool ?? 'text',Boolean(stream),slowRound?stopScenario:null);
+    tally(slowRound?'slow-round':tool ?? 'text',Boolean(stream),slowRound?stopScenario:null, {
+      creation: Boolean(creationPrompt), offeredSaveTask: names.includes('save_task'),
+    });
     if(slowRound&&stream)requested.add('slow-round:'+stopScenario);
     if(slowRound&&stream)await new Promise(resolve=>setTimeout(resolve,15000));
     if (stream && messages.some(message=>JSON.stringify(message.content ?? '').match(/QA (?:retry|withdraw) \|/))) {

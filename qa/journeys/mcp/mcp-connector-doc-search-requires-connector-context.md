@@ -7,7 +7,7 @@ MCP journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Synthetic local workspace with two independent member identities.  
 **When:** Search documentation through MCP and independently reopen the served chapter bundle over HTTP.  
 **Read back through:** MCP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-mcp-documentation-discovery`
 
 **Then (acceptance criteria):**
 

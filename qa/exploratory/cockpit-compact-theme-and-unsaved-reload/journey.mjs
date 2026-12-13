@@ -69,7 +69,6 @@ try {
     const root=page.locator('html');
     const before=await root.evaluate(el=>el.classList.contains('dark'));
     await page.setViewportSize({width:390,height:844});
-    await page.getByTestId('sidebar-trigger').click();
     await page.getByTestId('account-menu-trigger').click();
     const choice=page.getByTestId('account-theme-dark');
     await choice.waitFor();

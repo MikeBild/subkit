@@ -1,3 +1,4 @@
+import { observeBrowserStartup } from '../../lib/browser-readiness.mjs';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -66,13 +67,22 @@ try {
   const docs=root+'/docs';
   const ui='apps/cockpit/src/pages/docs.tsx';
   const model='apps/cockpit/src/features/documentation/model/docs-model.ts';
-  async function open(tab,url) {
+  const opened = new WeakSet();
+  async function open(tab,url,readyId='docs-search') {
+    const startup = opened.has(tab) ? null : observeBrowserStartup(tab,new URL(base).origin);
+    opened.add(tab);
     const response=await tab.goto(url,{waitUntil:'domcontentloaded'});
     await browserResponse(response);
+    if (startup) {
+      const row = report.attempts.at(-1);
+      const document = {};
+      (row.documents ??= []).push(document);
+      await startup(page => page.getByTestId(readyId).waitFor({timeout:10000}),document);
+    }
     return response;
   }
   async function chapter(tab,slug) {
-    await open(tab,docs+'/'+slug);
+    await open(tab,docs+'/'+slug,'docs-article');
     await article(tab).waitFor();
   }
   const heading = tab => article(tab).getByRole('heading',{level:1}).innerText();

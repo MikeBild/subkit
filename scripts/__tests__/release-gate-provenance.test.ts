@@ -3,6 +3,7 @@ import { version } from "../../package.json";
 import {
   assertReleaseGateStatus,
   assertReleaseRefsUnchanged,
+  assertReleaseSourceUnchanged,
   releaseGateContext,
 } from "../release-gate-provenance.ts";
 
@@ -21,6 +22,16 @@ describe("release gate provenance", () => {
       assertReleaseRefsUnchanged("", "", `${commit} refs/tags/${tag}`, commit),
     ).toThrow();
   });
+  test("tags the verified commit even when main moved ahead during the gate", () => {
+    const source = { verified: commit, checkout: commit, dirty: "", onOriginMain: true };
+    expect(() => assertReleaseSourceUnchanged(source)).not.toThrow();
+    expect(() => assertReleaseSourceUnchanged({ ...source, checkout: "b".repeat(40) })).toThrow(
+      "Release source changed during verification",
+    );
+    expect(() => assertReleaseSourceUnchanged({ ...source, dirty: " M package.json" })).toThrow();
+    expect(() => assertReleaseSourceUnchanged({ ...source, onOriginMain: false })).toThrow();
+  });
+
   test("accepts only a successful status for the exact tag and checkout commit", () => {
     expect(() =>
       assertReleaseGateStatus({ sha: commit, statuses: [passed] }, tag, commit),

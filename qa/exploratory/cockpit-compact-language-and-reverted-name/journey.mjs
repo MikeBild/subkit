@@ -67,7 +67,6 @@ try {
     'apps/cockpit/src/app/shell.tsx:453-462,496-512. The mobile account menu exposes language choices directly.',async row=>{
     const before=(await getTenant()).language;
     await page.setViewportSize({width:390,height:844});
-    await page.getByTestId('sidebar-trigger').click();
     await page.getByTestId('account-menu-trigger').click();
     const direct=page.getByTestId('account-language-de');
     await direct.waitFor();
