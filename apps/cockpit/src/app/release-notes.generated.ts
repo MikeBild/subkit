@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "8542adb764e10f2c7501f0e041e5b43a33407629",
+  "source": "cd2f8f5ea1e2f76e03cafb6dd0f3c5c805b10c61",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2790,9 +2790,19 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     }
   ],
   "unpublished": {
-    "version": null,
-    "notes": [],
-    "highlights": null
+    "version": "14.11.5",
+    "notes": [
+      "offer the final card only when one click can do what it says (#1408)"
+    ],
+    "highlights": [
+      "Large documents from connectors no longer hit a size wall. When a full connector response carries a file, such as a PDF attached to an email, SubKit stores it in Files and returns a short reference instead of the raw content.",
+      "The new `read_file` tool reads the text of stored PDF, Word, PowerPoint, Excel and text files in parts, page by page or from an offset, so AI clients can read long contracts and terms without workarounds.",
+      "Reading a stored file from an AI client or with an API key follows Egress. A file from a connector follows that connector’s Egress rule, and any other file follows the workspace rule.",
+      "While an answer is still being worked on, the chat now shows it clearly: the current step pulses and the elapsed time counts up.",
+      "Status, disclosures and wording in the Cockpit follow one calm, consistent pattern, with one indicator per state and plain terms instead of technical ones.",
+      "The chat offers the final “save and turn on” card only when the workflow can actually be approved, and it no longer reopens after you answer. Steps that still block approval are named the same way in the chat, on the workflow page and in the API, including a clear reason when a step pages through results without a limit.",
+      "Clearer status across the workflow and run pages: a workflow shows as on only once it has an approval, trial runs no longer count toward the success rate, confidential results can be opened with “Show result”, and the support card tells you before you write that sending still needs an approval."
+    ]
   },
   "highlights": {
     "12.1.0": [
@@ -3136,7 +3146,9 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "The new `read_file` tool reads the text of stored PDF, Word, PowerPoint, Excel and text files in parts, page by page or from an offset, so AI clients can read long contracts and terms without workarounds.",
       "Reading a stored file from an AI client or with an API key follows Egress. A file from a connector follows that connector’s Egress rule, and any other file follows the workspace rule.",
       "While an answer is still being worked on, the chat now shows it clearly: the current step pulses and the elapsed time counts up.",
-      "Status, disclosures and wording in the Cockpit follow one calm, consistent pattern, with one indicator per state and plain terms instead of technical ones."
+      "Status, disclosures and wording in the Cockpit follow one calm, consistent pattern, with one indicator per state and plain terms instead of technical ones.",
+      "The chat offers the final “save and turn on” card only when the workflow can actually be approved, and it no longer reopens after you answer. Steps that still block approval are named the same way in the chat, on the workflow page and in the API, including a clear reason when a step pages through results without a limit.",
+      "Clearer status across the workflow and run pages: a workflow shows as on only once it has an approval, trial runs no longer count toward the success rate, confidential results can be opened with “Show result”, and the support card tells you before you write that sending still needs an approval."
     ]
   }
 };
