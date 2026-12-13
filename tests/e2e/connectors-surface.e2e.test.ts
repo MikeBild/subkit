@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { browserSessionHeaders } from "../../apps/engine/src/http/tests/setup.ts";
 import { seedConnector } from "./_helpers/factories.ts";
 import { apiClient } from "./_helpers/http.ts";
 import { assertLogEvent } from "./_helpers/logs.ts";
@@ -42,11 +43,34 @@ describe("connector create → probe → call (HTTP)", () => {
           class: "egress",
           rule_id: "egress|workspace|*|*",
           scope: "workspace",
-          change_url:
-            "/cockpit/settings?area=rules&rule_id=egress%7Cworkspace%7C*%7C*",
+          change_url: "/cockpit/settings?area=rules&rule_id=egress%7Cworkspace%7C*%7C*",
         },
       },
     });
+
+    // Full API-key responses require a separate Egress rule, even for reads.
+    const approval = {
+      expected_tenant_id: env.tenantId,
+      revision: 0,
+      rules: [
+        {
+          class: "egress",
+          area: "http",
+          connector_id: id,
+          operation: `GET ${env.baseUrl}/health`,
+          mode: "allow",
+        },
+      ],
+      adopt: [],
+    };
+    expect((await api.put("/v1/workspace/approval-rules", approval)).status).toBe(403);
+    const saved = await fetch(`${env.baseUrl}/v1/workspace/approval-rules`, {
+      method: "PUT",
+      headers: await browserSessionHeaders(env, env.personas.admin.userId),
+      body: JSON.stringify(approval),
+    });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ revision: 1, rules: approval.rules });
 
     const call = await api.post<{ status: number; latency_ms: number }>(
       `/v1/connectors/${id}/call`,
