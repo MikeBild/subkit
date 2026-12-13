@@ -18079,20 +18079,22 @@
       "id": "operator-is-refused-plain-http-to-remote-address-in-cockpit",
       "surface": "cockpit",
       "persona": "Workspace administrator",
-      "goal": "The administrator cannot connect a remote service over plain http in the web Cockpit, while http to localhost stays possible.",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Cockpit: Connectors > Add connector > Set up by hand with http://api.example.com (web service) and http://mcp.example.com/mcp (MCP server), then http://localhost:<port>/none as control; a second administrator's key lists the stored connectors.",
-      "expected": "Enter an address with https://. A local server such as localhost also works with http://. (The Cockpit refuses http:// to a remote address and stores nothing; http://localhost is accepted.)",
-      "readback": "Bulk retest on v13.4.0 (runner suite launcher-operator-is-refused-plain-http-to-remote-address-in-cockpit, attempt shard-14/launcher-operator-is-refused-plain-http-to-remote-address-in-cockpit): verdict passed, classification engine_log_verified, assertions features/QA-11-1330-local-connectors-ui-chat/spec.md AC-2; apps/engine/src/http/reference/local-servers.en.md#L36; apps/cockpit/src/lib/i18n/create.ts#L50-L51. Launcher readback: R-1/R-2: http://api.example.com: step service, alert \"Enter an address with https://. A local server such as localhost also works with http://.\\n\\nNothing was changed.\"; http://mcp.example.com/mcp: step service, alert \"Enter an address with https://. A local server such as localhost also works with http://.\\n\\nNothing was changed.\"; http://localhost:42229/none: step signin, alert null; stored after: [\"http://localhost:42229/none\"]",
+      "goal": "The administrator saves HTTP and HTTPS addresses for Web and MCP connectors in the Cockpit.",
+      "given": "Isolated local workspace, committed ordinary Cockpit driver, synthetic example.test addresses; connection operations blocked by the browser harness.",
+      "action": "Save HTTP and HTTPS example.test addresses for Web and MCP with sign-in None, save the localhost HTTP control, and try an invalid address for each type. A second administrator reads every saved address.",
+      "expected": "Valid HTTP and HTTPS addresses for both Web and MCP advance to sign-in and save successfully. Independent readback returns the exact address and connector type for all four remote cases and the existing localhost HTTP control. Invalid Web and MCP addresses stay on the service step with “Enter an address with http:// or https://.” and create no connector.",
+      "readback": "Bulk retest on v13.4.0 (runner suite launcher-operator-is-refused-plain-http-to-remote-address-in-cockpit, attempt shard-14/launcher-operator-is-refused-plain-http-to-remote-address-in-cockpit): verdict passed, classification engine_log_verified, assertions features/QA-11-1330-local-connectors-ui-chat/spec.md AC-2; apps/engine/src/http/reference/local-servers.en.md#L36; apps/cockpit/src/lib/i18n/create.ts#L50-L51. Launcher readback: R-1/R-2: http://api.example.com: step service, alert \"Enter an address with https://. A local server such as localhost also works with http://.\\n\\nNothing was changed.\"; http://mcp.example.com/mcp: step service, alert \"Enter an address with https://. A local server such as localhost also works with http://.\\n\\nNothing was changed.\"; http://localhost:42229/none: step signin, alert null; stored after: [\"http://localhost:42229/none\"] Historical result retained unchanged above. Successor contract under the same case ID: issue #1417 and dce8d27e5416996b2705ba4f02302ef144fa9679 approve HTTP and HTTPS address entry and saving; new runs verify exact independent readback, not transport.",
       "channel": "Cockpit (Chromium) and HTTP",
       "source": {
         "path": "qa/exploratory/operator-is-refused-plain-http-to-remote-address-in-cockpit/decide.mjs",
-        "line": 45
+        "line": null
       },
       "suite": "launcher-operator-is-refused-plain-http-to-remote-address-in-cockpit",
       "status": "automated",
       "criteria": [
-        "Enter an address with https://. A local server such as localhost also works with http://. (The Cockpit refuses http:// to a remote address and stores nothing; http://localhost is accepted.)"
+        "Valid HTTP and HTTPS addresses for both Web and MCP advance to sign-in and save successfully.",
+        "Independent readback returns the exact address and connector type for all four remote cases and the existing localhost HTTP control.",
+        "Invalid Web and MCP addresses stay on the service step with “Enter an address with http:// or https://.” and create no connector."
       ]
     },
     {
