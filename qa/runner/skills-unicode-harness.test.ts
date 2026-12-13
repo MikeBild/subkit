@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chromium, type Browser } from "playwright";
+import { type Browser, chromium } from "playwright";
 
 // Execute the shipped case with real browser locators; only Engine setup and HTTP
 // are substituted so this regression can also run without the Docker launcher.
@@ -38,7 +38,7 @@ afterAll(async () => {
 const amber = {
   id: "amber",
   title: "Amber inventory notes",
-  body: "Check the Zürich welcome list for José.",
+  body: "Check the Z\u00fcrich welcome list for José.",
 };
 const blue = { id: "blue", title: "Blue inventory notes" };
 for (const width of [1280, 375]) {
@@ -72,7 +72,7 @@ for (const width of [1280, 375]) {
             [amber, blue],
             amber,
             blue,
-            "Zürich",
+            "Z\u00fcrich",
             assert,
             async (
               _id: string,
