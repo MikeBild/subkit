@@ -125,6 +125,24 @@ function summarize(reports: readonly SuiteReport[], subject: Subject | null): st
       `| \`${report.suite}\` | ${report.outcome} | ${passed}/${report.cases.length} | ${issues} |`,
     );
   }
+  const publicationRows = reports.flatMap((report) =>
+    report.cases.flatMap((row) => (row.publication ? [{ suite: report.suite, ...row }] : [])),
+  );
+  if (publicationRows.length) {
+    lines.push("", "| Suite / Case | Outcome | Issue publication | Run |", "|---|---|---|---|");
+    for (const row of publicationRows) {
+      const publication = row.publication!;
+      const result =
+        publication.status === "failed"
+          ? `failed (${publication.reason})`
+          : publication.status === "published"
+            ? `published #${row.issue}`
+            : "disabled";
+      lines.push(
+        `| \`${row.suite} / ${row.id}\` | ${row.status} | ${result} | [workflow run](${publication.runUrl}) |`,
+      );
+    }
+  }
   for (const report of reports.filter((entry) => entry.diagnostic))
     lines.push(
       "",
