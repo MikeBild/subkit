@@ -6,33 +6,52 @@ import { join } from "node:path";
 test("bug #1395: journey cleanup preserves intervening administrator rules", async () => {
   const root = await mkdtemp(join(tmpdir(), "loopback-cleanup-"));
   const id = "operator-reaches-local-http-service-on-every-loopback-address";
-  const sentinel = { class: "egress", area: "http", connector_id: "other", operation: "GET http://localhost/other", mode: "ask" };
+  const sentinel = {
+    class: "egress",
+    area: "http",
+    connector_id: "other",
+    operation: "GET http://localhost/other",
+    mode: "ask",
+  };
   let rules: Record<string, unknown>[] = [];
   let revision = 0;
   let nextId = 0;
-  const connectors = new Map<string, { base_url: string; config: { probe_endpoint: { path: string } } }>();
+  const connectors = new Map<
+    string,
+    { base_url: string; config: { probe_endpoint: { path: string } } }
+  >();
   const cleanups: Record<string, unknown>[][] = [];
   // Only the external Engine boundary is simulated; execute the actual journey and its receivers.
   const server = Bun.serve({
-    hostname: "127.0.0.1", port: 0,
+    hostname: "127.0.0.1",
+    port: 0,
     async fetch(request) {
       const path = new URL(request.url).pathname.replace("/cockpit/i/test/api", "");
-      const body = request.method === "POST" || request.method === "PUT" ? await request.json().catch(() => ({})) : {};
+      const body =
+        request.method === "POST" || request.method === "PUT"
+          ? await request.json().catch(() => ({}))
+          : {};
       const json = (value: unknown, status = 200) => Response.json(value, { status });
-      if (path === "/v1/identity/local-session") return Response.json({ installation_id: "test" }, { headers: { "set-cookie": "session=test" } });
+      if (path === "/v1/identity/local-session")
+        return Response.json(
+          { installation_id: "test" },
+          { headers: { "set-cookie": "session=test" } },
+        );
       if (path === "/v1/cockpit/bootstrap") return json({ csrf_token: "test" });
       if (path === "/v1/identity/whoami") return json({ id: "owner" });
       if (path === "/v1/identity/api-keys") return json({ plaintext_key: "synthetic" }, 201);
       if (path === "/v1/identity/users") return json({ id: "reader" }, 201);
       if (path === "/v1/workspace/approval-rules") {
         if (request.method === "PUT") {
-          if (body.revision !== String(revision)) return json({ code: "conflict" }, 409);
-          const removing = rules.some(r => r.mode === "allow") && !body.rules.some((r: Record<string, unknown>) => r.mode === "allow");
+          if (body.revision !== revision) return json({ code: "conflict" }, 409);
+          const removing =
+            rules.some((r) => r.mode === "allow") &&
+            !body.rules.some((r: Record<string, unknown>) => r.mode === "allow");
           rules = body.rules;
           revision++;
           if (removing) cleanups.push(structuredClone(rules));
         }
-        return json({ tenant_id: "tenant", revision: String(revision), rules });
+        return json({ tenant_id: "tenant", revision, rules });
       }
       if (path === "/v1/connectors") {
         const connectorId = String(++nextId);
@@ -42,14 +61,22 @@ test("bug #1395: journey cleanup preserves intervening administrator rules", asy
       const match = /^\/v1\/connectors\/([^/]+)(?:\/(test|call))?$/.exec(path);
       if (match) {
         const connectorId = match[1]!;
-        if (request.method === "DELETE") { connectors.delete(connectorId); return json({}); }
+        if (request.method === "DELETE") {
+          connectors.delete(connectorId);
+          return json({});
+        }
         const connector = connectors.get(connectorId)!;
         const probe = match[2] === "test";
-        if (!probe && !rules.some(r => r.connector_id === connectorId && r.mode === "allow")) {
+        if (!probe && !rules.some((r) => r.connector_id === connectorId && r.mode === "allow")) {
           return json({ code: "approval_required", details: { reason: { class: "egress" } } }, 409);
         }
-        if (!probe && !rules.some(r => r.connector_id === "other")) { rules.push(sentinel); revision++; }
-        const upstream = await fetch(connector.base_url + (probe ? connector.config.probe_endpoint.path : body.path));
+        if (!probe && !rules.some((r) => r.connector_id === "other")) {
+          rules.push(sentinel);
+          revision++;
+        }
+        const upstream = await fetch(
+          connector.base_url + (probe ? connector.config.probe_endpoint.path : body.path),
+        );
         const payload = await upstream.json();
         return json(probe ? { ok: true } : { status: 200, body: payload });
       }
@@ -60,14 +87,25 @@ test("bug #1395: journey cleanup preserves intervening administrator rules", asy
     await mkdir(join(root, "qa/exploratory"), { recursive: true });
     await mkdir(join(root, "qa/coverage"), { recursive: true });
     await cp(join(import.meta.dir, "../lib"), join(root, "qa/lib"), { recursive: true });
-    await cp(join(import.meta.dir, "../exploratory", id), join(root, "qa/exploratory", id), { recursive: true });
-    await writeFile(join(root, "qa/coverage/release-pin.json"), JSON.stringify({ commit: "a".repeat(40) }));
+    await cp(join(import.meta.dir, "../exploratory", id), join(root, "qa/exploratory", id), {
+      recursive: true,
+    });
+    await writeFile(
+      join(root, "qa/coverage/release-pin.json"),
+      JSON.stringify({ commit: "a".repeat(40) }),
+    );
     await writeFile(join(root, "qa-commit.txt"), "b".repeat(40));
     await writeFile(join(root, "release.json"), JSON.stringify({ version: "synthetic" }));
     await writeFile(join(root, "launch-secret"), "synthetic");
     const child = Bun.spawn(["bun", join(root, "qa/exploratory", id, "journey.mjs")], {
-      env: { ...process.env, QA_BASE: server.url.origin, QA_RESULTS: root, QA_LOCAL_LAUNCH: join(root, "launch-secret") },
-      stdout: "pipe", stderr: "pipe",
+      env: {
+        ...process.env,
+        QA_BASE: server.url.origin,
+        QA_RESULTS: root,
+        QA_LOCAL_LAUNCH: join(root, "launch-secret"),
+      },
+      stdout: "pipe",
+      stderr: "pipe",
     });
     const stderr = await new Response(child.stderr).text();
     expect(await child.exited, stderr).toBe(0);

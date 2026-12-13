@@ -52,7 +52,7 @@ async function main() {
   const row = { id: ID, status: 'inconclusive',
     ...evidence(),
     goal: 'Connect an HTTP service that runs on the same computer, under every local address form, without a tunnel and without sign-in.',
-    action: 'Verify Egress denial, authorize only the marked fixture GET through the administrator session, retry, and restore rules. For localhost, 127.0.0.2 and [::1]: POST /v1/connectors (driver http, auth_type none, base_url on that address), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/call (GET a marked path). The services log the requests they receive.',
+    action: 'Verify Egress denial, authorize only the marked fixture GET through the administrator session, retry, and remove only the fixture grant. For localhost, 127.0.0.2 and [::1]: POST /v1/connectors (driver http, auth_type none, base_url on that address), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/call (GET a marked path). The services log the requests they receive.',
     expected: '"Every connector type can use one: HTTP, GraphQL, S3, SFTP, PostgreSQL and MCP." Local hosts: "localhost", "every other address that starts with 127.", "[::1]". "Both http:// and https:// work, with any port". "Local services start without sign-in." Default "connectors.local_servers | allow". Full API-key reads ask for Egress consent before scoped authorization permits the response.',
     contract: 'local-servers.en.md; when-subkit-asks.en.md Full connector responses to external clients; commit 0511484e3 (#1366)' };
   journey.report.provenance = {
@@ -74,23 +74,25 @@ async function main() {
       const denied = await within(s.service.requests, () => steps.call(key, connector.id, marker));
       const rulesPath = journey.prefix() + '/v1/workspace/approval-rules';
       const before = await journey.ok(rulesPath, { session: true });
+      const grant = { class: 'egress', area: 'http', connector_id: connector.id,
+        operation: `GET ${baseUrl}/qa/${marker}/call`, mode: 'allow' };
       let authorization, call, cleanup;
       try {
         authorization = await journey.api(rulesPath, { session: true, method: 'PUT', body: {
           expected_tenant_id: before.tenant_id, revision: before.revision, adopt: [],
-          rules: [...before.rules, { class: 'egress', area: 'http', connector_id: connector.id,
-            operation: `GET ${baseUrl}/qa/${marker}/call`, mode: 'allow' }],
+          rules: [...before.rules, grant],
         } });
         assert.equal(authorization.status, 200, 'fixture-scoped Egress authorization');
         call = await within(s.service.requests, () => steps.call(key, connector.id, marker));
       } finally {
         const current = await journey.ok(rulesPath, { session: true });
+        const remaining = current.rules.filter(rule => !Object.entries(grant).every(([key, value]) => rule[key] === value));
         cleanup = await journey.api(rulesPath, { session: true, method: 'PUT', body: {
-          expected_tenant_id: before.tenant_id, revision: current.revision, rules: before.rules, adopt: [],
+          expected_tenant_id: before.tenant_id, revision: current.revision, rules: remaining, adopt: [],
         } });
-        assert.equal(cleanup.status, 200, 'restore original rules');
+        assert.equal(cleanup.status, 200, 'remove fixture grant');
         const restored = await journey.ok(rulesPath, { session: true });
-        assert.deepEqual(restored.rules, before.rules, 'original rules read back');
+        assert.deepEqual(restored.rules, remaining, 'unrelated rules preserved on readback');
         await journey.ok(`/v1/connectors/${connector.id}`, { key, method: 'DELETE' }, [200, 204]);
       }
       targets.push({ address: s.address, listen: s.listen, base_url: baseUrl, marker, connector_id: connector.id,
