@@ -25,7 +25,7 @@ const edit = (observed, change) => { const copy = structuredClone(observed); cha
 // replay as inconclusive. Constructed controls split the recorded log into per-operation windows.
 const byPath = (hits, suffix) => hits.filter(h => h.path.endsWith(suffix));
 const j1Windowed = o => edit(o, c => c.targets.forEach(t => {
-  Object.assign(t, { probe_hits: byPath(t.hits, '/probe'), call_hits: byPath(t.hits, '/call') }); delete t.hits;
+  Object.assign(t, { denied: { status: 409, body: { code: 'approval_required', details: { reason: { class: 'egress' } } } }, denied_hits: [], authorization: { status: 200 }, cleanup: { status: 200 }, probe_hits: byPath(t.hits, '/probe'), call_hits: byPath(t.hits, '/call') }); delete t.hits;
 }));
 
 test('J1 recorded run without probe windows is inconclusive; a refused probe still fails', () => {

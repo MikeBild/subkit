@@ -5,7 +5,7 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Goal:** Connect an HTTP service that runs on the same computer, under every local address form, without a tunnel and without sign-in.  
 **Who:** Workspace administrator  
 **Given:** Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.  
-**When:** For localhost, 127.0.0.2 and [::1]: POST /v1/connectors (driver http, auth_type none, base_url on that address), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/call (GET a marked path). The services log the requests they receive.  
+**When:** For localhost, 127.0.0.2 and [::1]: POST /v1/connectors (driver http, auth_type none, base_url on that address), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/call (GET a marked path). The services log the requests they receive. Before consent, require HTTP 409 approval_required with details.reason.class egress and no full-call delivery. Use the administrator session to allow Egress only for the fixture connector and marked GET action, retry the same API-key call, then restore rules and delete the connector.  
 **Read back through:** Engine HTTP API with the operator's API key; loopback fixture services on the same host  
 **Status:** automated · suite `launcher-operator-reaches-local-http-service-on-every-loopback-address`
 
