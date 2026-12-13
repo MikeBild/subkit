@@ -92,6 +92,7 @@ export function chatApproval(
   const input = pending.prompt
     ? { ...pending.prompt, commit_intent: { kind: pending.prompt.intent_kind } }
     : record(call.input);
+  if (input.kind === "support_report" || record(call.input).kind === "support_report") return null;
   const intent = record(input.commit_intent);
   if (typeof input.question !== "string" || !input.question.trim()) return null;
   const externalTool =

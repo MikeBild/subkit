@@ -7,6 +7,7 @@ import {
   automationHeadline,
   automationNow,
   automationSettled,
+  blockedStepCount,
   hasPreparedDraft,
   openRepair,
   type StripLineInput,
@@ -256,4 +257,10 @@ describe("strip copy", () => {
       "authority.review.help.adopt",
     ]);
   });
+});
+
+test("the strip counts blocked steps, not diagnosis rows", () => {
+  const row = (step_id: string) => ({ subject: { step_id } });
+  expect(blockedStepCount([row("commits"), row("commits"), row("gmail_list")])).toBe(2);
+  expect(blockedStepCount(undefined)).toBe(0);
 });

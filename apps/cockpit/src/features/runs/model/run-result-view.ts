@@ -4,6 +4,12 @@ import { LOCALE_TAGS, type Locale, type TranslationKey } from "@/lib/i18n";
 export interface StepSummaryLike {
   readonly status: string;
   readonly held?: boolean | null | undefined;
+  readonly error?: unknown;
+}
+
+function skippedBehindHeld(step: StepSummaryLike): boolean {
+  const code = (step.error as { code?: unknown } | null | undefined)?.code;
+  return step.status === "skipped" && code === "skipped_dependency_held";
 }
 
 const DONE = new Set(["succeeded", "completed", "skipped"]);
@@ -14,12 +20,17 @@ export interface SummaryText {
   readonly values: Record<string, number>;
 }
 
-export function stepsSummary(steps: readonly StepSummaryLike[]): SummaryText | null {
-  const count = steps.length;
-  if (count === 0) return null;
+export function stepsSummary(
+  steps: readonly StepSummaryLike[],
+  planned?: number | null,
+): SummaryText | null {
+  if (steps.length === 0) return null;
+  const count = Math.max(steps.length, planned ?? 0);
   const failed = steps.filter((step) => FAILED.has(step.status)).length;
   if (failed > 0) return { key: "runs.flow.failed", values: { failed, count } };
-  const done = steps.filter((step) => DONE.has(step.status) && step.held !== true).length;
+  const done = steps.filter(
+    (step) => DONE.has(step.status) && step.held !== true && !skippedBehindHeld(step),
+  ).length;
   if (done === count)
     return {
       key: count === 1 ? "runs.flow.allDone.one" : "runs.flow.allDone.other",

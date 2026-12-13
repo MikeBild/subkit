@@ -34,6 +34,7 @@ import { applyElicitationOutcome } from "../persistence/apply-outcome.ts";
 import type { AutoPersistDispatch } from "../persistence/auto-persist/index.ts";
 import { transitionConversation } from "../persistence/conversation-status.ts";
 import {
+  confirmTransitionState,
   interpretConfirmDecision,
   normalizeConfirmOutput,
 } from "../tools/ask-user/interpret-confirm.ts";
@@ -305,12 +306,7 @@ async function settleElicitation(
 
   if (originatingToolCall) {
     const { recordTransition } = await import("../confirmation.ts");
-    const out = (output ?? {}) as Record<string, unknown>;
-    let to_state: "confirmed" | "declined" | "partial" | "tested" = "confirmed";
-    if (out.tested === true) to_state = "tested";
-    else if (out.partial === true) to_state = "partial";
-    else if (interpretConfirmDecision(out) === "declined") to_state = "declined";
-    else to_state = "confirmed";
+    const to_state = confirmTransitionState(resolved.status, output);
     await recordTransition(exec, {
       tool_call_id: originatingToolCall.id,
       tenant_id: p.tenant_id,

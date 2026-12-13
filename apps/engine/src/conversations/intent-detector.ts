@@ -68,6 +68,9 @@ const NEGATED_LIVE_PATTERNS = [
   /\baktiviere\b.{0,40}\bnicht\b/i,
   /\bno\s+live\s+(?:effects?|runs?|actions?|writes?)\b/i,
   /\b(?:do\s+not|don't|never|must\s+not)\b.{0,16}\bactivate\b/i,
+  /\b(?:nur\s+)?als\s+entwurf\b/i,
+  /\bas\s+an?\s+(?:inactive\s+)?draft\b/i,
+  /\bdraft[-\s]only\b|\bonly\s+(?:as\s+a\s+)?draft\b/i,
 ];
 
 const NEW_WORKFLOW_MODIFIER_PATTERN =

@@ -57,6 +57,8 @@ A new workflow does not touch anything outside SubKit until a person confirms it
 | **Then runs on its own** | The schedule, if the workflow has one. |
 | “The first run uses the inputs from the trial run.” | The first real run repeats the trial run, this time with its writes. |
 
+The card appears only when one click can do what it says. If a step still needs a limit, the chat names what to repair instead and repairs it first. If you asked for a draft only, for example “save it as a draft”, SubKit saves it and asks nothing; ask to run it or turn it on when you want the card. A card you have answered does not come back for a follow-up question.
+
 Choose one of three buttons:
 
 - **Save and run now** saves the workflow, turns it on and starts the first run. The chat carries on with the result.
@@ -130,6 +132,8 @@ You see **Run started**. If the button is unavailable, the hint says why, for ex
    ![Successful run of "CRM contact sync" with one "Query a service" step, the requester "API" and the collapsed "Why it was allowed" and "Technical details" sections](images/first-workflow-run-result.en.webp)
 
 3. Optional: Select **In the audit trail** to see who started and confirmed the run.
+
+For confidential workflows (`execution_privacy: sensitive`) the result reads “This result is confidential and stored encrypted.” Only the person who started the run can open it with **Show result**. Over the HTTP API, the same person reads it with `GET /v1/executions/{id}/result`.
 
 ### Try out a single step
 

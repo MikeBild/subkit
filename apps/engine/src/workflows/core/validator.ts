@@ -23,7 +23,7 @@ import { synthesizeInputSchema } from "../input-schema-synth.ts";
 import { lintJsBody } from "../js-body-lint.ts";
 import { jsonataSiteErrors } from "../jsonata-sites.ts";
 import { suggestClosest } from "../levenshtein.ts";
-import { reportDeliveryLintErrors } from "../report-delivery-lint.ts";
+import { reportDeliveryLintErrors, reportModelTextWarnings } from "../report-delivery-lint.ts";
 import { retiredLoopIssues } from "../stored-definition.ts";
 import { type StepDef, type WorkflowDef, WorkflowDefSchema } from "../types.ts";
 import { cycleIssues } from "./definition.ts";
@@ -340,7 +340,7 @@ export function validateWorkflowDef(
   if (placeholderDestinations)
     errors.push(...placeholderDestinationErrors(placeholderDestinations));
 
-  const warnings = writeRetryOnStatusWarnings(wf.steps);
+  const warnings = [...writeRetryOnStatusWarnings(wf.steps), ...reportModelTextWarnings(wf.steps)];
   const details = {
     ...(warnings.length > 0 ? { warnings } : {}),
     ...(forwardRefs.length > 0 ? { forward_refs: forwardRefs } : {}),

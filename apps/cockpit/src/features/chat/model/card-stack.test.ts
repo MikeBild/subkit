@@ -234,6 +234,42 @@ describe("card stack", () => {
     expect(stack.support[1]?.reply).toEqual({ text: "Neu anmelden.", at: later(9) });
   });
 
+  test("a relay refusal keeps the draft and says why, unlike a network failure", () => {
+    const id = cardIdOf(supportCard());
+    const refused = reduceCardFlow(flowOf(supportCard()), {
+      type: "refused",
+      cardId: id,
+      code: "support_relay_refused",
+      card: null,
+    });
+    expect(cardStackOf(refused, [user], LABELS).support[0]).toMatchObject({
+      phase: "draft",
+      failed: true,
+      refused: true,
+    });
+    const lost = reduceCardFlow(flowOf(supportCard()), { type: "failed", cardId: id });
+    expect(cardStackOf(lost, [user], LABELS).support[0]).toMatchObject({
+      failed: true,
+      refused: false,
+    });
+  });
+
+  test("a support draft says up front when sending still needs an approval", () => {
+    const blocked = supportCard({
+      input: { ...report, relay: { workflow_id: "wf-support-send", ready: false } },
+    });
+    expect(cardStackOf(flowOf(blocked), [user], LABELS).support[0]?.approvalNeeded).toEqual({
+      workflowId: "wf-support-send",
+    });
+    const ready = supportCard({
+      input: { ...report, relay: { workflow_id: "wf-support-send", ready: true } },
+    });
+    expect(cardStackOf(flowOf(ready), [user], LABELS).support[0]?.approvalNeeded).toBeNull();
+    expect(
+      cardStackOf(flowOf(supportCard()), [user], LABELS).support[0]?.approvalNeeded,
+    ).toBeNull();
+  });
+
   test("a dismissed support draft leaves the stack as a cancelled note", () => {
     const flow = flowOf(supportCard({ state: "cancelled", updated_at: later(3) }));
     const stack = cardStackOf(flow, [user], LABELS);

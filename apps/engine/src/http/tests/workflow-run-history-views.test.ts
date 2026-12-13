@@ -17,14 +17,19 @@ setupWorkflowAuthorities();
 
 type Run = { id: string; status: string; held_effects?: boolean };
 type Translate = (key: string) => string;
-type WeekCountKind = "total" | "failed" | "finished" | "held";
+type WeekCountKind = "total" | "failed" | "finished" | "held" | "trial";
 interface CockpitViews {
   runStatsByWorkflow(stats: unknown, now: Date): Map<string, { bars: RunOutcome[] }>;
   finishedRuns(runs: readonly Run[]): Run[];
   compactHistoryRun(run: Run, t: Translate): { id: string; outcome: RunOutcome; note?: string };
   panelHistoryRun(run: Run, t: Translate): { id: string; tone: string; label: string };
   weekCountQuery(kind: WeekCountKind): Record<string, string>;
-  weekSuccessRate(counts: { finished: number; failed: number; held: number }): number | null;
+  weekSuccessRate(counts: {
+    finished: number;
+    failed: number;
+    held: number;
+    trial: number;
+  }): number | null;
   t: Translate;
   statusLabel(t: Translate, status: string): string;
 }
@@ -171,8 +176,9 @@ test("the compact and the full workflow page label held runs alike and rate the 
     finished: await count("finished"),
     failed: await count("failed"),
     held: await count("held"),
+    trial: await count("trial"),
   };
-  expect(week).toEqual({ finished: 4, failed: 1, held: 2 });
+  expect(week).toEqual({ finished: 4, failed: 1, held: 2, trial: 0 });
   const fullRate = weekSuccessRate(week);
   const panel = fullItems.map((run) => panelHistoryRun(run, t));
 

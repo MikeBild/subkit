@@ -26,10 +26,13 @@ export const workflowEn = {
   "workflowUse.sheet.cli": "Start the workflow from the terminal.",
   "workflowUse.on": "On",
   "workflowUse.off": "Off",
+  "workflowUse.waitingApproval": "Awaiting approval",
   "workflowUse.noKey": "You have no API key yet.",
   "workflowUse.hook.signed": "Each call is checked by its signature.",
   "workflowUse.hook.unsigned": "Calls are not signed; anyone with the address can start it.",
   "workflowUse.youMayStart": "You may start this workflow.",
+  "workflowUse.youMayStartAwaitingApproval":
+    "You may start this workflow. Live runs start only after it is approved.",
   "workflowUse.youMayNotStart": "You may not start this workflow.",
   "workflowStrip.line.connectorDeleted": "{name} was deleted",
   "workflowStrip.line.neverApproved": "{version} saved · not yet in production",
@@ -434,11 +437,14 @@ export const workflowDe: Record<keyof typeof workflowEn, string> = {
   "workflowUse.sheet.cli": "Starte den Workflow aus dem Terminal.",
   "workflowUse.on": "An",
   "workflowUse.off": "Aus",
+  "workflowUse.waitingApproval": "Wartet auf Freigabe",
   "workflowUse.noKey": "Du hast noch keinen API-Key.",
   "workflowUse.hook.signed": "Jeder Aufruf wird an seiner Signatur geprüft.",
   "workflowUse.hook.unsigned":
     "Aufrufe sind nicht signiert; wer die Adresse kennt, kann ihn starten.",
   "workflowUse.youMayStart": "Du darfst diesen Workflow starten.",
+  "workflowUse.youMayStartAwaitingApproval":
+    "Du darfst diesen Workflow starten. Echte Runs laufen erst nach seiner Freigabe.",
   "workflowUse.youMayNotStart": "Du darfst diesen Workflow nicht starten.",
   "workflowStrip.line.connectorDeleted": "{name} wurde gelöscht",
   "workflowStrip.line.neverApproved": "{version} gespeichert · noch nicht im Echtbetrieb",
