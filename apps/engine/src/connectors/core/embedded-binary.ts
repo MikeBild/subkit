@@ -140,15 +140,15 @@ export function findEmbeddedBinaries(body: unknown): EmbeddedBinary[] {
 }
 
 export function replaceAtPath(body: unknown, path: BodyPath, value: unknown): unknown {
-  if (path.length === 0) return value;
-  let node: unknown = body;
-  for (const part of path.slice(0, -1)) {
-    if (node === null || typeof node !== "object") return body;
-    node = (node as Record<string | number, unknown>)[part];
+  const [head, ...rest] = path;
+  if (head === undefined) return value;
+  if (Array.isArray(body) && typeof head === "number") {
+    const copy = [...body];
+    copy[head] = replaceAtPath(body[head], rest, value);
+    return copy;
   }
-  const last = path[path.length - 1];
-  if (node !== null && typeof node === "object" && last !== undefined) {
-    (node as Record<string | number, unknown>)[last] = value;
+  if (isRecord(body) && typeof head === "string") {
+    return { ...body, [head]: replaceAtPath(body[head], rest, value) };
   }
   return body;
 }

@@ -1,10 +1,18 @@
 import { z } from "@hono/zod-openapi";
 import {
+  AuditAction,
+  auditAwait,
+  bucketSize,
+  FileDownloadedMetadataSchema,
+} from "../../audit/index.ts";
+import {
   executionDataFileIds,
   extractDocumentText,
   type FileRow,
   requireLiveFileForTenant,
 } from "../../files/public/stored-files.ts";
+import { PACKAGE_CONTENT_TYPE } from "../../identity/index.ts";
+import { auditActorFromToolContext } from "./audit-actor.ts";
 import type { ConversationTool, ToolResult } from "./index.ts";
 
 function fileHandleId(uuid: string): string {
@@ -115,7 +123,10 @@ export const readFileTool: ConversationTool = {
         "No stored file has this reference in this workspace. Use the `$file` value from the tool result that returned the file.",
       );
     }
-    if ((await executionDataFileIds(ctx.db, ctx.tenant_id, [row.id])).has(row.id))
+    if (
+      row.content_type === PACKAGE_CONTENT_TYPE ||
+      (await executionDataFileIds(ctx.db, ctx.tenant_id, [row.id])).has(row.id)
+    )
       return refused(
         "file_not_found",
         "No stored file has this reference in this workspace. Use the `$file` value from the tool result that returned the file.",
@@ -159,6 +170,23 @@ export const readFileTool: ConversationTool = {
         ["read_file"],
       );
     const end = safeEnd(text, Math.min(text.length, offset + (args.limit ?? DEFAULT_LIMIT)));
+    await auditAwait(
+      {
+        tenant_id: ctx.tenant_id,
+        ...auditActorFromToolContext(ctx),
+        action: AuditAction.FILE_DOWNLOADED,
+        resource_type: "file",
+        resource_id: row.id,
+        result: "success",
+        metadata: FileDownloadedMetadataSchema.parse({
+          file_id: row.id,
+          content_type: row.content_type,
+          size_bytes_bucket: bucketSize(row.size_bytes),
+          range: offset > 0 || end < text.length,
+        }),
+      },
+      ctx.db,
+    );
     const next_offset = end < text.length ? end : null;
     return {
       ok: true,

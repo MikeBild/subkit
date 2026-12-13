@@ -442,6 +442,7 @@ export const callConnectorTool: ConversationTool = {
       body: responseBody,
       body_raw: responseRaw,
     };
+    const upstreamBody = responseBody;
     const body_byte_count = responseRaw?.byteLength ?? approximateByteLength(responseBody);
     let storedFiles: Awaited<ReturnType<typeof storeConnectorResponseFiles>> | null = null;
     let binaryContent: ReturnType<typeof describeBinaryContent> = [];
@@ -466,7 +467,7 @@ export const callConnectorTool: ConversationTool = {
     if (
       status >= 200 &&
       status < 300 &&
-      responseBody !== null &&
+      upstreamBody !== null &&
       responseRaw === undefined &&
       args.method &&
       args.path
@@ -477,7 +478,7 @@ export const callConnectorTool: ConversationTool = {
             tenant_id: ctx.tenant_id,
             connector_id: connector.id,
             endpoint_key: `${args.method} ${endpointKeyPath(args.path)}`,
-            value: responseBody,
+            value: upstreamBody,
           },
           ctx.db,
         );

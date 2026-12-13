@@ -24,13 +24,13 @@ useProbeConnectorSetup();
 const PAD_BYTES = 8 * 1024 * 1024;
 const LARGE_PDF = buildPdfPagesFixture(["AGB-START Kaufvertrag", "WIDERRUF-END Frist"], PAD_BYTES);
 
-function principalFor(tenant_id: string, id: string): ResolvedPrincipal {
+function principalFor(tenant_id: string, id: string, roles = ["admin"]): ResolvedPrincipal {
   return {
     provider: "test",
     kind: "user",
     id,
     tenant_id,
-    roles: ["admin"],
+    roles,
     auth_source: {
       kind: "mcp_oauth",
       access_token_id: "51111111-1111-4111-8111-111111111111",
@@ -167,6 +167,26 @@ describe("large documents over MCP call_connector", () => {
         ),
       );
     expect(created).toHaveLength(1);
+
+    const downloads = await ctx.db
+      .select({ id: auditLog.id })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.tenant_id, env.tenant_id),
+          eq(auditLog.action, "file.downloaded"),
+          eq(auditLog.resource_id, fileId),
+        ),
+      );
+    expect(downloads.length).toBeGreaterThanOrEqual(3);
+
+    const colleague = depsFor(
+      principalFor(env.tenant_id, "71111111-1111-4111-8111-111111111111", []),
+    );
+    const forbidden = await readFile(colleague, { file: stored?.$file });
+    expect(forbidden.status).toBe("error");
+    expect(JSON.stringify(forbidden)).toContain("file:read");
+    expect(JSON.stringify(forbidden)).not.toContain("AGB-START");
 
     const other = await seedProbeConnector({ slug: "gmail_other_tenant" });
     const stranger = depsFor(principalFor(other.tenant_id, "31111111-1111-4111-8111-111111111111"));

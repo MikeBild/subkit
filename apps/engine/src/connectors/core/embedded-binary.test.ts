@@ -55,11 +55,12 @@ describe("embedded binary detection", () => {
     expect(sniffBinaryContentType(Buffer.from("hello"))).toBeNull();
   });
 
-  test("replaces a nested value and the whole body", () => {
+  test("replaces a nested value without touching the original body", () => {
     const body = { a: [{ data: "x" }] };
     expect(replaceAtPath(body, ["a", 0, "data"], { $file: "fid_1" })).toEqual({
       a: [{ data: { $file: "fid_1" } }],
     });
+    expect(body).toEqual({ a: [{ data: "x" }] });
     expect(replaceAtPath("raw", [], 1)).toBe(1);
   });
 
