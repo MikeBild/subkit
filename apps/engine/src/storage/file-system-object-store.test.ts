@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readlinkSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -14,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _resetConfigForTests, loadConfig } from "../config/loader.ts";
 import { ConfigSchema } from "../config/schema.ts";
+import { NoopScanner } from "../files/scanner.ts";
 import { probeLocalObjectStore } from "../preflight/index.ts";
 import {
   bindProcessStorage,
@@ -103,6 +105,35 @@ describe("key encoding", () => {
 });
 
 describe("filesystem object store on disk", () => {
+  test.skipIf(process.platform !== "linux")(
+    "bug #1394: an unread scan stream retains no filesystem descriptor",
+    async () => {
+      const root = freshRoot();
+      const store = new FileSystemObjectStore(root);
+      await store.put("scan", Buffer.from("scan payload"));
+      const stream = await store.openRead("scan");
+      try {
+        expect(await NoopScanner.scan(stream, { filename: "scan" })).toEqual({
+          verdict: "clean",
+          engine: "noop",
+        });
+        const descriptors = readdirSync("/proc/self/fd").filter((fd) => {
+          try {
+            return readlinkSync(`/proc/self/fd/${fd}`) === join(root, "scan");
+          } catch {
+            return false;
+          }
+        });
+        expect(descriptors).toHaveLength(0);
+      } finally {
+        // Drain even on regression failure so the leaked handle cannot crash the test runner.
+        for await (const _chunk of stream) {
+          /* drain */
+        }
+      }
+    },
+  );
+
   test("creates the root 0700 and writes objects 0600 inside 0700 folders", async () => {
     const root = freshRoot();
     const store = new FileSystemObjectStore(root);
