@@ -42,7 +42,7 @@ export function decide(observed, expectation = EXPECTATION) {
     const seen = observed.cases.find(c => c.id === testCase.id);
     if (!seen) return { status: 'inconclusive', checks, deviation: { row: testCase.id, expected: 'observed', actual: null } };
     const failure = row(`R-1 ${testCase.id} ${testCase.address} Cockpit answer`,
-      testCase.refused ? expectation.refused : expectation.accepted, { shown: shows(seen.message), step: seen.step });
+      testCase.refused ? expectation.refused : expectation.accepted, { shown: testCase.refused ? shows(seen.message) : seen.message != null, step: seen.step });
     if (failure) return failure;
     if (!testCase.refused) {
       const address = testCase.address.replace('PORT', String(observed.port));
