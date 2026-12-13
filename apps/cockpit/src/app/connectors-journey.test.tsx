@@ -264,6 +264,7 @@ isolated("bug #1431: approving stdio keeps health and tool handshakes sequential
   expect(app.seen).toContain(`POST /v1/connectors/${CONNECTOR}/test`);
   expect(app.seen).toContain(`POST /v1/connectors/${CONNECTOR}/mcp/inspect`);
   expect(app.find("connector-probe-result")?.textContent).toContain("42 ms");
-  expect(app.text()).toContain("echo");
+  await app.press("connector-tab-tools");
+  expect(app.find("connector-mcp-tool-list")?.textContent).toContain("Echo input");
   expect(app.find("connector-mcp-inspect-failed")).toBeNull();
 });

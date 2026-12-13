@@ -152,7 +152,11 @@ export function ConnectorPage({
     },
   });
 
+  const commandLine = isMcp ? commandLineOf(record.config) : null;
+  // A stdio connector owns one transport; overlapping handshakes replace it.
+  const handshakeScope = commandLine !== null ? { id: `connector-stdio:${id}` } : undefined;
   const probe = useMutation({
+    scope: handshakeScope,
     mutationFn: () => apiCall("post", "/v1/connectors/{id}/test", { path: { id } }),
     onSuccess: async () => {
       await Promise.all([
@@ -165,6 +169,7 @@ export function ConnectorPage({
   });
   const [toolsReadAt, setToolsReadAt] = useState<string | null>(null);
   const inspect = useMutation({
+    scope: handshakeScope,
     mutationFn: async (): Promise<McpInspect> => {
       const body = asInspect(
         await apiCall("post", "/v1/connectors/{id}/mcp/inspect", { path: { id } }),
@@ -181,7 +186,6 @@ export function ConnectorPage({
   const applyDockerHost = useDockerHostAddress(id, runTest);
   const [confirmingCommand, setConfirmingCommand] = useState(false);
   const canConfirmCommand = permissions.includes("connector:confirm_local_command");
-  const commandLine = isMcp ? commandLineOf(record.config) : null;
   const inspectCode = inspect.error instanceof ApiError ? inspect.error.code : null;
   const probeCode: string | null =
     probe.error instanceof ApiError
