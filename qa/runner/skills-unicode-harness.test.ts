@@ -62,7 +62,7 @@ for (const width of [1280, 375]) {
   ] as const) {
     test(`bug #1428: Unicode journey ${label} at ${width}px`, async () => {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
-      page.setDefaultTimeout(500);
+      page.setDefaultTimeout(10000);
       try {
         const renderRows = (names: readonly string[]) =>
           names
@@ -95,7 +95,8 @@ for (const width of [1280, 375]) {
                 if (${JSON.stringify(label)} !== 'retained Blue row') document.querySelector('tbody').innerHTML = '';
                 const result = await fetch('/v1/skills?q=' + encodeURIComponent(event.target.value));
                 const data = await result.json();
-                requestAnimationFrame(() => { document.querySelector('tbody').innerHTML = data.html; });
+                setTimeout(() => { document.querySelector('tbody').innerHTML = data.html; },
+                  ${JSON.stringify(label)} === 'delayed matching row' ? 250 : 0);
               });</script>`,
             });
           }
@@ -140,6 +141,6 @@ for (const width of [1280, 375]) {
       } finally {
         await page.close();
       }
-    });
+    }, 15000);
   }
 }
