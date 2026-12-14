@@ -12,6 +12,7 @@ import {
 } from "../../workflows/graphql-conversion.ts";
 import {
   loadTenantConnectorBaseUrls,
+  modelOutputLimitWarnings,
   reportModelTextWarnings,
   validateTenantWorkflowDef,
 } from "../../workflows/index.ts";
@@ -582,7 +583,10 @@ export async function applyWorkflowPatchToDraft(
     });
     const warnings = [
       ...graphqlOverHttpWarnings(workflowDraft, patched),
-      ...reportModelTextWarnings(patched.steps as StepDef[]).map((w) => ({
+      ...[
+        ...reportModelTextWarnings(patched.steps as StepDef[]),
+        ...modelOutputLimitWarnings(patched.steps as StepDef[]),
+      ].map((w) => ({
         step_key: w.path.split(".")[1] ?? w.path,
         code: w.rule_id,
         message: w.message,
