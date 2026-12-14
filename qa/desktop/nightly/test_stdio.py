@@ -13,7 +13,7 @@ import journeys
 class LocalCommandTest(unittest.TestCase):
     def setUp(self):
         self.ctx = SimpleNamespace(
-            captures={'before_pids': [], 'allow_click': '2026-01-02T11:00:03.000Z',
+            captures={'tool_screen': ['Environment names', 'Name on the server', 'env_dump'], 'before_pids': [], 'allow_click': '2026-01-02T11:00:03.000Z',
                       'dialog': ['/bin/node /qa/env.mjs --start-journal /qa/starts']},
             stdio_command='/bin/node /qa/env.mjs --start-journal /qa/starts',
             stdio_starts=[{'ts': '2026-01-02T11:00:04.500Z', 'pid': 81, 'matches_args': True}],
@@ -42,7 +42,9 @@ class LocalCommandTest(unittest.TestCase):
                 ctx = copy.deepcopy(self.ctx)
                 del ctx.stdio_events[index]
                 self.assertFalse(self.passed(ctx))
-        for field, value in [('before_pids', [81]), ('dialog', ['some other command'])]:
+        for field, value in [('before_pids', [81]), ('dialog', ['some other command']),
+                             ('tool_screen', []), ('tool_screen', ['Environment names']),
+                             ('tool_screen', ['Environment names', 'Name on the server', 'env_dump_extra'])]:
             ctx = copy.deepcopy(self.ctx)
             ctx.captures[field] = value
             self.assertFalse(self.passed(ctx))
@@ -52,6 +54,9 @@ class LocalCommandTest(unittest.TestCase):
             self.assertFalse(self.passed(ctx))
         ctx = copy.deepcopy(self.ctx)
         ctx.stdio_events[-2]['resource_id'] = 'other'
+        self.assertFalse(self.passed(ctx))
+        ctx = copy.deepcopy(self.ctx)
+        ctx.stdio_events[-1]['ts'] = '2026-01-02T11:00:03.500Z'
         self.assertFalse(self.passed(ctx))
         with patch.dict(os.environ, {'QA_FLIP_EXPECTATION': '1'}):
             self.assertFalse(self.passed(self.ctx))

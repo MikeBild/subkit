@@ -29,7 +29,7 @@ func runCases() {
     works = scenario != 5
     exact = scenario != 6
     opened = false; presses = []; captures = [:]
-    let (ok, _) = execute(["op": "stdio_tool_details", "timeout": 1.0, "any": ["Details"]])
+    let (ok, _) = execute(registeredStep)
     let texts = captures["tool_screen"] as? [String] ?? []
     print("\(ok)|\(presses.joined(separator: ","))|\(texts.contains("env_dump"))")
   }

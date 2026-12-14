@@ -3,9 +3,13 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
 import unittest
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import journeys
+from local_connector_navigation_test import swift_step
 
 
 class StdioDetailsTest(unittest.TestCase):
@@ -23,7 +27,9 @@ class StdioDetailsTest(unittest.TestCase):
         helper = driver[driver.index('let pressRoles:'):driver.index('// MARK: windows')] + helper
         source = (HERE / 'tests/stdio_details.swift').read_text() + helper + dispatch + arm
         source += '\n  default: return (false, ["reason": "unknown-op"])\n  }\n}\n'
-        source += '\nrunCases()\n'
+        phase = journeys.by_id()['desktop-user-confirms-stdio-connector-in-local-workspace'].phases[0]
+        step, = [s for s in phase if s['op'] == 'stdio_tool_details']
+        source += '\nlet registeredStep: [String: Any] = ' + swift_step(step) + '\nrunCases()\n'
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp) / 'replay.swift'
             script.write_text(source)
