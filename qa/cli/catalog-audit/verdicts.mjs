@@ -25,6 +25,8 @@ export function alias(actual) {
 
 export function auditFilters(rows, expected, channel) {
   for (const [position,event] of rows.entries()) {
+    if(typeof event.id!=='string'||event.id.trim().length===0)
+      return verdict(false,{id:'nonempty event ID string'},{channel,firstDivergence:position,field:'id',event});
     for (const [field,value] of Object.entries(expected)) {
       if(event[field]!==value) return verdict(false,expected,{channel,firstDivergence:position,field,event});
     }

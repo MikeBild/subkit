@@ -50,3 +50,9 @@ alias-field string length validation (80 characters), not merely status 400.
 Test mutations independently in HTTP, export and control, at the last target row
 past the page boundary; reject unrelated validation and missing error details.
 Run all four signed journeys separately on the corrected commit.
+
+Missing-ID review: require a nonempty string ID (reject whitespace-only values)
+for every HTTP, export and control event before comparison. Retain the channel,
+field, event and zero-based position on failure. Exercise fixtures cover valid IDs and missing/empty/non-string IDs in
+HTTP only, export only and both at row 501, plus the control readback. Preserve
+all uniqueness, order, filter and Unicode checks and four separate signed runs.
