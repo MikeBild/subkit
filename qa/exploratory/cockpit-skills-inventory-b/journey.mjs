@@ -1,4 +1,4 @@
-import { assertNameReversal, casesForRun, verdictFor } from './cases.mjs';
+import { assertCategoryInventory, assertNameReversal, casesForRun, verdictFor } from './cases.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import {createRequire} from 'node:module';
@@ -100,13 +100,27 @@ try {
     assert.ok(row.actual.readback.includes(query));assert.deepEqual(row.actual.apiMatches,[a.title]);assert.deepEqual(row.actual.rows,row.actual.apiMatches);
   });
   await goal('cockpit-skills-category-inventory-filter-b',ui,'Selecting a category shows its record and All restores the inventory',async row=>{
-    await list(); await collection.getByRole('button',{name:/^Dispatch\s*1$/}).click();
-    await page.getByText(a.title,{exact:true}).waitFor({state:'hidden'});
-    const selected=await names(); await shot('category-filter');
-    await collection.getByRole('button',{name:/^All\s*2$/}).click();
-    await page.getByText(a.title,{exact:true}).waitFor();
-    row.actual={selected,restored:await names(),category:b.category};
-    assert.deepEqual(selected,[b.title]);assert.deepEqual([...row.actual.restored].sort(),[a.title,b.title].sort());
+    // b7e7b5028 replaced list cards with the Skills usage table.
+    // Read every visible title, including duplicates; never filter by fixture names.
+    const titles = () => page.getByTestId('knowledge-skills')
+      .getByRole('table').getByTestId('kn-skills-name').filter({visible:true}).allTextContents();
+    row.actual={category:b.category,viewports:[]};
+    const viewport=page.viewportSize();
+    try {
+    for (const width of [1280,375]) {
+      await page.setViewportSize({width,height:1150});
+      await list();
+      const actual={width,initial:await titles()};
+      row.actual.viewports.push(actual);
+      await collection.getByRole('button',{name:/^Dispatch\s*1$/}).click();
+      await page.getByText(a.title,{exact:true}).waitFor({state:'hidden'});
+      actual.selected=await titles(); await shot('category-filter-'+width);
+      await collection.getByRole('button',{name:/^All\s*2$/}).click();
+      await page.getByText(a.title,{exact:true}).waitFor();
+      actual.restored=await titles(); await shot('category-restored-'+width);
+      assertCategoryInventory(actual,inventory,b.category);
+    }
+    } finally { await page.setViewportSize(viewport); }
   });
   await goal('cockpit-skills-status-inventory-group-b',ui,'Grouping by Status separates active and draft records under their corresponding headings',async row=>{
     await list();

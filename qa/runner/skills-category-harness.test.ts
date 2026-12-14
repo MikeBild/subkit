@@ -19,14 +19,14 @@ test("bug #1429: category inventory compares complete titles and derives categor
       inventory,
       "dispatch",
     ),
-  ).not.toThrow(AssertionError);
+  ).not.toThrow();
   expect(() =>
     checks.assertCategoryInventory(
       { initial: all, selected: ["Amber inventory notes"], restored: all },
       inventory,
       "field-notes",
     ),
-  ).not.toThrow(AssertionError);
+  ).not.toThrow();
 });
 
 for (const state of ["initial", "selected", "restored"] as const) {
