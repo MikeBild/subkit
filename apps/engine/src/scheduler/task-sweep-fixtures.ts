@@ -87,9 +87,13 @@ export async function taskAudit(w: Workspace, task: Task, action: string) {
     .orderBy(asc(auditLog.ts), asc(auditLog.id));
 }
 
-export async function sweep(w: Workspace, iso: string): Promise<string[]> {
+export async function sweep(
+  w: Workspace,
+  iso: string,
+  overrides: Partial<TaskServiceDeps> = {},
+): Promise<string[]> {
   const { deps, enqueued } = clock(at(iso));
-  await sweepTenantTasks(db, w.tenant_id, at(iso), deps);
+  await sweepTenantTasks(db, w.tenant_id, at(iso), { ...deps, ...overrides });
   return enqueued;
 }
 

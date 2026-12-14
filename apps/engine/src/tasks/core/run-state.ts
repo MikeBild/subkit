@@ -10,6 +10,10 @@ export const TASK_TURN_FAILURES_BEFORE_THE_MODEL: readonly string[] = [
   "llm_spend_limit_reached",
   "ai_access_missing",
 ];
+const AI_WAITS: ReadonlyMap<string, TaskRunWaitingReason> = new Map([
+  ["llm_spend_limit_reached", "budget"],
+  ["ai_access_missing", "ai_access"],
+]);
 export const TASK_SLEEP_REASONS = ["paused", "check_requested", "provider_throttled"] as const;
 export type TaskSleepReason = (typeof TASK_SLEEP_REASONS)[number];
 
@@ -156,10 +160,11 @@ export function decideTaskRunState(
     if (limit) return settle("failed", { failure_code: limit });
     return settle("waiting", { waiting_reason: observation.pending_elicitation });
   }
-  if (failure?.code === "llm_spend_limit_reached")
-    return settle("waiting", { waiting_reason: "budget" });
-  if (failure?.code === "ai_access_missing")
-    return settle("waiting", { waiting_reason: "ai_access" });
+  const wait = failure ? AI_WAITS.get(failure.code) : undefined;
+  if (wait) {
+    if (limit) return settle("failed", { failure_code: limit });
+    return settle("waiting", { waiting_reason: wait });
+  }
   if (failure && failure.code !== TASK_TURN_STOPPED && !failure.retry_at)
     return settle("failed", { failure_code: normalizeFailureCode(failure.code) });
   if (limit) return settle("failed", { failure_code: limit });
