@@ -91602,6 +91602,16 @@
               }
             }
           },
+          "409": {
+            "description": "approval_required — an MCP client or API-key caller needs a person's approval under the Egress rule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "416": {
             "description": "range_not_satisfiable",
             "content": {
@@ -91852,6 +91862,16 @@
           },
           "404": {
             "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "approval_required — an MCP client or API-key caller needs a person's approval under the Egress rule",
             "content": {
               "application/json": {
                 "schema": {

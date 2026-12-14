@@ -26896,6 +26896,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description approval_required — an MCP client or API-key caller needs a person's approval under the Egress rule */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description range_not_satisfiable */
                 416: {
                     headers: {
@@ -27139,6 +27148,15 @@ export interface paths {
                 };
                 /** @description not_found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description approval_required — an MCP client or API-key caller needs a person's approval under the Egress rule */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };

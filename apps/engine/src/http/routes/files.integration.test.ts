@@ -6,6 +6,7 @@ import { apiKeys, auditLog, files, roles, users } from "../../db/schema/index.ts
 import { createHttpTestServer, type HttpTestServer } from "../../http/tests/setup.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
 import { createDeterministicHexFactory } from "../../test-helpers/determinism/ids.ts";
+import { allowWorkspaceEgress } from "../../test-helpers/egress.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
 
 const nextHex = createDeterministicHexFactory(0xf117e7);
@@ -27,6 +28,7 @@ let portalKey: string;
 
 beforeAll(async () => {
   srv = await createHttpTestServer("files-http");
+  await allowWorkspaceEgress(srv.db, srv.tenantId);
 
   const tB = await seedTenant(srv.db, { slug: "fhttp-b", display_name: "Files HTTP B" });
   tenantBId = tB.id;

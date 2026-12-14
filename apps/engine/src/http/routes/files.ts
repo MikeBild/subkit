@@ -37,6 +37,7 @@ import {
 import { requireAuth } from "../middleware/auth.ts";
 import { gateOtherMethods, requireAnyPermission } from "../middleware/require-permission.ts";
 import type { AppEnv } from "../openapi.ts";
+import { guardFileEgress } from "./file-egress.ts";
 
 const TAG = "Files";
 
@@ -344,6 +345,11 @@ export function registerFileRoutes(app: OpenAPIHono<AppEnv>): void {
         description: "not_found",
         content: { "application/json": { schema: ErrorSchema } },
       },
+      409: {
+        description:
+          "approval_required — an MCP client or API-key caller needs a person's approval under the Egress rule",
+        content: { "application/json": { schema: ErrorSchema } },
+      },
       416: {
         description: "range_not_satisfiable",
         content: { "application/json": { schema: ErrorSchema } },
@@ -359,6 +365,7 @@ export function registerFileRoutes(app: OpenAPIHono<AppEnv>): void {
     if (!row) {
       return c.json({ code: "not_found", message: "file not found" }, 404);
     }
+    await guardFileEgress(db, actor, row.id);
     const total = row.size_bytes;
 
     const rangeHeader = c.req.header("range");
