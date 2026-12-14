@@ -53,6 +53,9 @@ const blue = { id: "blue", title: "Blue inventory notes" };
 for (const width of [1280, 375]) {
   for (const [label, titles, passes] of [
     ["matching row", [amber.title], true],
+    ["same-title wrong API identity", [amber.title], false],
+    ["wrong detail destination", [amber.title], false],
+    ["incomplete opened body", [amber.title], false],
     ["missing row", [], false],
     ["hidden matching row", [], false],
     ["hidden matching link", [], false],
@@ -69,7 +72,7 @@ for (const width of [1280, 375]) {
           names
             .map(
               (title) =>
-                `<tr><td><a data-testid="kn-skills-name" href="#skill">${title}</a><p>Field notes · v1</p></td><td><a href="#skill">Open</a></td></tr>`,
+                `<tr><td><a data-testid="kn-skills-name" href="/skills/${label === "wrong detail destination" ? "different-id" : "amber"}">${title}</a><p>Field notes · v1</p></td><td><a href="#skill">Open</a></td></tr>`,
             )
             .join("");
         await page.route("http://skills.test/**", async (route) => {
@@ -84,6 +87,11 @@ for (const width of [1280, 375]) {
                   ? renderRows([amber.title]).replace("<a ", '<a style="visibility:hidden" ')
                   : renderRows(titles);
             await route.fulfill({ json: { html } });
+          } else if (new URL(route.request().url()).pathname.startsWith("/skills/")) {
+            await route.fulfill({
+              contentType: "text/html",
+              body: `<main><div class="md-doc">${label === "incomplete opened body" ? "Check the Zürich welcome list." : amber.body}</div></main>`,
+            });
           } else {
             await route.fulfill({
               contentType: "text/html",
@@ -106,21 +114,21 @@ for (const width of [1280, 375]) {
             });
           }
         });
-        await page.goto("http://skills.test/");
+        await page.goto("http://skills.test/skills");
         // Screenshots are unrelated to the verdict and must not write test artifacts.
         page.screenshot = async () => Buffer.from("");
         const report: {
           attempts: Array<{
             status: string;
             error?: string;
-            actual?: { query: string; rows: string[]; apiMatches: string[]; readback: string };
+            actual?: { query: string; rows: string[]; apiMatches: string[]; apiMatchIds: string[]; readback: string | null; detailUrl: string | null };
           }>;
         } = { attempts: [] };
         await runCase(
           page,
           page.locator('[data-slot="collection"]'),
           async () => {},
-          async () => ({ items: [amber] }),
+          async () => ({ items: [label === "same-title wrong API identity" ? { ...amber, id: "different-id" } : amber] }),
           "/v1/skills",
           {},
           [amber, blue],
@@ -133,16 +141,26 @@ for (const width of [1280, 375]) {
         );
         const row = report.attempts[0];
         assert.ok(row, "The shipped goal handler must record an attempt");
-        expect(row.actual).toEqual({
-          query: "Z\u00fcrich",
-          rows: [...titles],
-          apiMatches: [amber.title],
-          readback: amber.body,
-        });
         expect(row.status).toBe(passes ? "passed" : "failed");
         expect(verdictFor([caseId], report.attempts)).toBe(passes ? "passed" : "failed");
-        if (passes) expect(row.error).toBeUndefined();
-        else expect(row.error).toContain("Expected values to be strictly deep-equal");
+        expect(row.actual?.rows).toEqual([...titles]);
+        expect(row.actual?.apiMatches).toEqual([amber.title]);
+        expect(row.actual?.apiMatchIds).toEqual([
+          label === "same-title wrong API identity" ? "different-id" : "amber",
+        ]);
+        if (passes) {
+          expect(row.error).toBeUndefined();
+          expect(page.url()).toBe("http://skills.test/skills/amber");
+          expect(row.actual?.detailUrl).toBe(page.url());
+          expect(row.actual?.readback).toBe(amber.body);
+        } else {
+          expect(row.error).toBeDefined();
+          if (label === "incomplete opened body") {
+            expect(row.actual?.readback).toBe("Check the Zürich welcome list.");
+          } else {
+            expect(row.actual?.readback).toBeNull();
+          }
+        }
       } finally {
         await page.close();
       }
