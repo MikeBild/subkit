@@ -77,9 +77,10 @@ test('J1 flipped expectation passes only when no address form reached its servic
 });
 
 // Windows share the recorded request objects with each leg's `hits`, so substitutions reach both.
-const j2Windowed = o => edit(o, c => ['before', 'denied', 'reopened'].forEach(leg => {
+const consent = () => ({ denied: { status: 409, body: { code: 'approval_required', details: { reason: { class: 'egress' } } } }, denied_hits: [], authorization: { status: 200 }, cleanup: { status: 200 } });
+const j2Windowed = o => edit(o, c => { c.consent = consent(); return ['before', 'denied', 'reopened'].forEach(leg => {
   Object.assign(c[leg], { probe_hits: byPath(c[leg].hits, '/probe'), call_hits: byPath(c[leg].hits, '/call') });
-}));
+}); });
 
 test('J2 recorded run without probe windows is inconclusive; a refusal under allow still fails', () => {
   const o = recorded(toggle.ID);
@@ -130,6 +131,7 @@ test('J2 fails on a single deviating row', () => {
 // so it cannot show which operation made a request: it replays as inconclusive. The constructed
 // control splits that recorded log into the windows the journey now captures.
 const j3Windowed = o => edit(o, c => {
+  c.consent = consent();
   const [gprobe, gquery] = c.graphql.hits;
   const second = c.mcp.hits.findLastIndex(h => h.body?.method === 'initialize');
   Object.assign(c.graphql, { probe_hits: [gprobe], call_hits: [gquery] });
@@ -1427,3 +1429,19 @@ test('S-1 J3 production journey against an Engine double: a probe without its ow
   assert.equal(skipped.observed.graphql.call_hits.length, 1, 'the later query still reached its receiver');
   assert.ok(skipped.observed.mcp.inspect_hits.length >= 3, 'the later inspection still reached its receiver');
 });
+
+for (const [journey, build] of [[toggle, j2Windowed], [servers, j3Windowed]]) {
+  test('bug #1447: ' + journey.ID + ' requires explicit consent and exact cleanup', () => {
+    const o = build(recorded(journey.ID));
+    assert.equal(journey.decide(o), 'passed');
+    for (const change of [
+      c => { c.denied.status = 200; },
+      c => { c.denied.body.code = 'forbidden'; },
+      c => { c.denied.body.details.reason.class = 'write'; },
+      c => { c.denied_hits.push({ method: 'POST', path: '/leaked' }); },
+      c => { c.authorization.status = 403; },
+      c => { c.cleanup.status = 409; },
+    ]) assert.equal(journey.decide(edit(o, x => change(x.consent))), 'failed');
+    assert.equal(journey.decide(edit(o, x => { delete x.consent; })), 'inconclusive');
+  });
+}
