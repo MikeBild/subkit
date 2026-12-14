@@ -51,7 +51,7 @@ class LocalConnectorNavigationTest(unittest.TestCase):
         phase = journeys.by_id()[CASE].phases[0]
         starts = [i for i, step in enumerate(phase) if step.get("any") == ["Add connector"]]
         self.assertEqual(len(starts), 2)
-        self.assertEqual(starts[0] - 1, failed["index"])
+        self.assertEqual(phase[starts[0] - 1]["any"], ["Connectors"])
 
         source = [(HERE / "tests/connector_navigation.swift").read_text(), driver_press_source(),
                   "overview = " + json.dumps(failed["ax_texts"], ensure_ascii=False)]
