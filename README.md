@@ -494,6 +494,7 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| Scheduled task runs carry on and report what they could not check, instead of waiting for an answer nobody gives | 14.11.8 |
 | See why a model step failed in a confidential workflow, such as an answer cut off at its output limit, without any of the run’s content being shown | 14.11.6 |
 | Downloads of your files by an API key or an MCP client follow your Egress rules: without an Allow rule, a person approves the download first | 14.11.7 |
 | Let AI clients read long PDFs and documents from your connectors, such as an email attachment, page by page, within your Egress rules | 14.11.5 |
