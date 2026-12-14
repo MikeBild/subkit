@@ -32,3 +32,12 @@ export function verdictFor(selected, attempts) {
     selected.every(id => attempts.filter(row => row.id === id && row.status === 'passed').length === 1);
   return complete ? 'passed' : 'inconclusive';
 }
+
+// Compare multisets: extra and duplicate rows must not disappear during normalization.
+export function assertCategoryInventory(actual, inventory, category) {
+  const all = inventory.map(skill => skill.title).sort();
+  const selected = inventory.filter(skill => skill.category === category).map(skill => skill.title).sort();
+  assert.deepEqual([...actual.initial].sort(), all, 'Initial inventory membership');
+  assert.deepEqual([...actual.selected].sort(), selected, 'Category inventory membership');
+  assert.deepEqual([...actual.restored].sort(), all, 'Restored inventory membership');
+}
