@@ -15,6 +15,8 @@ import {
 } from "../../conversations/public/elicitation.ts";
 import {
   assertConversationWriter,
+  conversationTurnInFlight,
+  conversationTurnStartedAfter,
   getConversation,
   isConversationReadable,
   patchConversation,
@@ -158,7 +160,7 @@ export function listConversationTools(): Tool[] {
       name: "conversation_get",
       title: "Get conversation",
       description:
-        "Poll the state of a backgrounded conversation turn. Returns status (working | completed | failed | input_required), the turn events when finished, the pending elicitation form when input is required, and the committed workflow id when committed. While status is working it also carries a heartbeat — phase, elapsed_ms, and last_action (the newest authoring step) — so you can tell an in-progress turn from a hung one; keep polling until status is no longer working.",
+        "Poll the state of a backgrounded conversation turn. Returns status (working | completed | failed | input_required), the turn events when finished, the pending elicitation form when input is required, and the committed workflow id when committed. While status is working it also carries a heartbeat — phase, elapsed_ms, and last_action (the newest authoring step) — so you can tell an in-progress turn from a hung one; keep polling until status is no longer working. Status is working only while a turn is queued, running or parked; when no turn runs (for example after a question expired unanswered) it is completed with an idle_reason.",
       inputSchema: jsonSchema(GetArgs),
       annotations: buildToolAnnotations("tenant_read", "conversation_get"),
       execution: { taskSupport: "forbidden" },
@@ -744,6 +746,8 @@ async function conversationGet(
     if (detail.conversation.status === "awaiting_input") {
       return successText({ status: "input_required", conversation_id, ...chosen });
     }
+    if (!(await conversationTurnInFlight(db, principal.tenant_id, conversation_id)))
+      return idleConversation(db, principal.tenant_id, conversation_id, chosen);
     return workingHeartbeat(
       db,
       principal.tenant_id,
@@ -761,7 +765,9 @@ async function conversationGet(
       failure_reason: latest.failure_reason,
     });
   }
+  const turnInFlight = await conversationTurnInFlight(db, principal.tenant_id, conversation_id);
   const respondInFlight =
+    turnInFlight &&
     latest.kind === "respond_elicitation" &&
     latest.job_id != null &&
     !latest.result &&
@@ -828,6 +834,17 @@ async function conversationGet(
       input: elicitationInputForClient(pending.input),
     });
   }
+  if (!turnInFlight) {
+    const idle = await idleReason(db, principal.tenant_id, conversation_id);
+    if (idle === "question_expired")
+      return idleConversation(db, principal.tenant_id, conversation_id, chosen, idle);
+    return successText({
+      status: "failed",
+      conversation_id,
+      ...chosen,
+      failure_reason: "conversation_turn_ended_without_result",
+    });
+  }
   return workingHeartbeat(
     db,
     principal.tenant_id,
@@ -835,6 +852,42 @@ async function conversationGet(
     latest.created_at.getTime(),
     chosen,
   );
+}
+
+async function idleReason(
+  db: Db,
+  tenant_id: string,
+  conversation_id: string,
+): Promise<"question_expired" | "idle"> {
+  const [newest] = await listElicitationsForConversation(tenant_id, conversation_id, db);
+  if (newest?.status !== "timeout") return "idle";
+  const answeredLater = await conversationTurnStartedAfter(
+    db,
+    tenant_id,
+    conversation_id,
+    new Date(newest.created_at),
+  );
+  return answeredLater ? "idle" : "question_expired";
+}
+
+async function idleConversation(
+  db: Db,
+  tenant_id: string,
+  conversation_id: string,
+  chosen: ReturnType<typeof conversationModel>,
+  known?: "question_expired" | "idle",
+): Promise<HandleConversationToolResult> {
+  const reason = known ?? (await idleReason(db, tenant_id, conversation_id));
+  return successText({
+    status: "completed",
+    conversation_id,
+    ...chosen,
+    idle_reason: reason,
+    note:
+      reason === "question_expired"
+        ? "No turn is running: the last question expired unanswered. Send conversation_append to continue the conversation."
+        : "No turn is running. Send conversation_append to continue the conversation.",
+  });
 }
 
 async function workingHeartbeat(

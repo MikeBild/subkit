@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { conversations, conversationToolCalls, mcpTasks } from "../../db/schema/index.ts";
+import {
+  conversations,
+  conversationToolCalls,
+  conversationTurns,
+  mcpTasks,
+} from "../../db/schema/index.ts";
 import { stampMcpTaskProgress } from "../tasks/store.ts";
 import { handleConversationTool } from "./conversations.ts";
 import {
@@ -11,6 +16,12 @@ import {
 
 setupConversationCapabilities();
 
+async function seedRunningTurn(conversation_id: string): Promise<void> {
+  await testDb.db
+    .insert(conversationTurns)
+    .values({ tenant_id: principal.tenant_id, conversation_id, state: "running" });
+}
+
 describe("conversation_get — working heartbeat", () => {
   test("a non-terminal turn reports numeric elapsed_ms + the newest action", async () => {
     const [conv] = await testDb.db
@@ -18,6 +29,7 @@ describe("conversation_get — working heartbeat", () => {
       .values({ tenant_id: principal.tenant_id, owner_id: principal.id, status: "active" })
       .returning();
     if (!conv) throw new Error("seed conversation failed");
+    await seedRunningTurn(conv.id);
     await testDb.db.insert(mcpTasks).values({
       tenant_id: principal.tenant_id,
       conversation_id: conv.id,
@@ -65,6 +77,7 @@ describe("conversation_get — working heartbeat", () => {
       .values({ tenant_id: principal.tenant_id, owner_id: principal.id, status: "active" })
       .returning();
     if (!conv) throw new Error("seed conversation failed");
+    await seedRunningTurn(conv.id);
     await testDb.db.insert(mcpTasks).values({
       tenant_id: principal.tenant_id,
       conversation_id: conv.id,
@@ -102,6 +115,7 @@ describe("conversation_get — working heartbeat", () => {
       .values({ tenant_id: principal.tenant_id, owner_id: principal.id, status: "active" })
       .returning();
     if (!conv) throw new Error("seed conversation failed");
+    await seedRunningTurn(conv.id);
     await testDb.db.insert(mcpTasks).values({
       tenant_id: principal.tenant_id,
       conversation_id: conv.id,
@@ -138,6 +152,7 @@ describe("conversation_get — worker-stamped heartbeat (Option-B)", () => {
       .values({ tenant_id: principal.tenant_id, owner_id: principal.id, status: "active" })
       .returning();
     if (!conv) throw new Error("seed conversation failed");
+    await seedRunningTurn(conv.id);
     await testDb.db.insert(mcpTasks).values({
       tenant_id: principal.tenant_id,
       conversation_id: conv.id,
@@ -186,6 +201,7 @@ describe("conversation_get — worker-stamped heartbeat (Option-B)", () => {
       .values({ tenant_id: principal.tenant_id, owner_id: principal.id, status: "active" })
       .returning();
     if (!conv) throw new Error("seed conversation failed");
+    await seedRunningTurn(conv.id);
     await testDb.db.insert(mcpTasks).values({
       tenant_id: principal.tenant_id,
       conversation_id: conv.id,
@@ -230,6 +246,7 @@ describe("conversation_get — worker-stamped heartbeat (Option-B)", () => {
       .values({ tenant_id: principal.tenant_id, owner_id: principal.id, status: "active" })
       .returning();
     if (!conv) throw new Error("seed conversation failed");
+    await seedRunningTurn(conv.id);
     await testDb.db.insert(mcpTasks).values({
       tenant_id: principal.tenant_id,
       conversation_id: conv.id,
@@ -268,6 +285,7 @@ describe("conversation_get — worker-stamped heartbeat (Option-B)", () => {
       .values({ tenant_id: principal.tenant_id, owner_id: principal.id, status: "active" })
       .returning();
     if (!conv) throw new Error("seed conversation failed");
+    await seedRunningTurn(conv.id);
     await testDb.db.insert(mcpTasks).values({
       tenant_id: principal.tenant_id,
       conversation_id: conv.id,
