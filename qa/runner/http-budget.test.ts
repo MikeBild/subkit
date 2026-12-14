@@ -142,7 +142,7 @@ test("AC-5: absent signed subject produces a selected blocked report", async () 
     expect(await Bun.file(dir + "/reports.json").exists()).toBe(true);
     const reports = JSON.parse(readFileSync(dir + "/reports.json", "utf8"));
     expect(reports.flatMap((r: { cases: unknown[] }) => r.cases)).toEqual([
-      { id, status: "blocked" },
+      { id, status: "blocked", actual: expect.stringContaining("subject") },
     ]);
     expect(reports[0].reason).toContain("subject");
   } finally {
@@ -184,4 +184,81 @@ test("AC-4: refusal preserves the entire exhausted budget readback", async () =>
     d.exhaustedBudgetUnchanged(budget, { ...budget, raw: { ...budget.raw, day: "2026-12-13" } }),
   ).toBe(false);
   expect(d.exhaustedBudgetUnchanged({ ...budget, limit: 2 }, { ...budget, limit: 2 })).toBe(false);
+});
+
+test("AC-4: refusal rejects duplicate, replaced, missing and changed history entries", async () => {
+  const { requestEffectsMatch } = await import("../http-budget/decisions.mjs");
+  const a = { id: "a", status: "failed" },
+    b = { id: "b", status: "failed" };
+  const state = (history: (typeof a)[]) => ({ usage: 1, receiver: 1, history });
+  expect(requestEffectsMatch(state([a, b]), state([b, a]), null)).toBe(true);
+  for (const bad of [
+    [a, a],
+    [b, b],
+    [a],
+    [a, { ...b, id: "c" }],
+    [a, { ...b, status: "succeeded" }],
+  ]) {
+    expect(requestEffectsMatch(state(bad), state([a, b]), null)).toBe(false);
+    expect(requestEffectsMatch(state([a, b]), state(bad), null)).toBe(false);
+  }
+});
+
+test("AC-5: missing Engine and recovery keep current case diagnostics through CLI serialization", async () => {
+  const { mkdtempSync, writeFileSync, readFileSync, rmSync } = await import("node:fs");
+  const dir = mkdtempSync("/tmp/qa7-recovery-");
+  const id = "api-caller-gets-byte-limit-refusal-before-budget-or-dispatch";
+  const pin = (await Bun.file("qa/coverage/release-pin.json").exists())
+    ? readFileSync("qa/coverage/release-pin.json", "utf8")
+    : null;
+  const subject = {
+    kind: "main",
+    tag: "v1.0.0-main.aaaaaaaaaaaa",
+    version: "1.0.0",
+    commit: "a".repeat(40),
+    engineImage: "unused",
+    artifactSha256: "b".repeat(64),
+    assetsDir: dir,
+    assetDigests: { engine_linux_x64: "b".repeat(64) },
+  };
+  const run = async () => {
+    const child = Bun.spawn(
+      ["bun", "qa/runner/cli.ts", "run", "--subject", dir, "--only", id, "--out", dir + "/out"],
+      {
+        env: { ...process.env, QA_CHROMIUM_EXECUTABLE: dir + "/missing-browser" },
+        stdout: "pipe",
+        stderr: "pipe",
+      },
+    );
+    const code = await child.exited;
+    return {
+      code,
+      reports: JSON.parse(readFileSync(dir + "/out/reports.json", "utf8")),
+      receipt: (await Bun.file(dir + "/out/spec-results.json").exists())
+        ? JSON.parse(readFileSync(dir + "/out/spec-results.json", "utf8"))
+        : null,
+    };
+  };
+  try {
+    writeFileSync(dir + "/subject-meta.json", JSON.stringify(subject));
+    const missing = await run();
+    expect(missing.code).toBe(77);
+    expect(missing.receipt.cases[0]).toMatchObject({ id, status: "blocked" });
+    expect(JSON.stringify(missing.receipt)).toContain("engine_linux_x64");
+    for (const name of [
+      "engine_linux_x64",
+      "SHA256SUMS",
+      "SHA256SUMS.sig",
+      "subject-public-key.pem",
+    ])
+      writeFileSync(dir + "/" + name, "fixture");
+    const recovered = await run();
+    expect(recovered.reports[0].cases[0].actual).toContain("missing-browser");
+    expect(recovered.receipt.cases[0].actual).toContain("missing-browser");
+    expect(JSON.stringify(recovered.receipt)).not.toContain("engine_linux_x64");
+  } finally {
+    if (pin !== null) writeFileSync("qa/coverage/release-pin.json", pin);
+    else rmSync("qa/coverage/release-pin.json", { force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

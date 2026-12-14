@@ -32,6 +32,9 @@ export function retryAfterMatches(header, resetsAt, before, after) {
 
 // Compare each request with the immediately preceding independent readbacks.
 export function requestEffectsMatch(before, after, executionId) {
+  for (const history of [before.history, after.history]) {
+    if (new Set(history.map(row => row.id)).size !== history.length) return false;
+  }
   const delta = executionId === null ? 0 : 1;
   if (after.usage !== before.usage + delta || after.receiver !== before.receiver + delta ||
       after.history.length !== before.history.length + delta) return false;
