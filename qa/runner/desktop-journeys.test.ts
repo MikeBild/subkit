@@ -125,3 +125,55 @@ case.mkdir(parents=True)
     await rm(workDir, { recursive: true, force: true });
   }
 });
+
+test("AC-3: archived receipt retains preflight operands when no native case starts", async () => {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { executeSuite } = await import("./adapters/suite.ts");
+  const workDir = await mkdtemp(join(tmpdir(), "desktop-preflight-"));
+  const preflight = {
+    source: "native-suite-preflight",
+    bundle_basename: "SubKit.app",
+    expected_version: "14.11.3",
+    plist_version_repr: "'14.11.2'",
+    plist_version_type: "str",
+    matches: false,
+  };
+  try {
+    const execution = await executeSuite(
+      "desktop-nightly",
+      {
+        kind: "desktop",
+        platform: "macos-arm64",
+        budgetMinutes: 1,
+        subjects: ["release"],
+        cases: ids,
+        command: [
+          "python3",
+          "-c",
+          `
+import os, sys
+from pathlib import Path
+(Path(os.environ['QA_EVIDENCE']) / 'desktop-preflight.json').write_text(${JSON.stringify(JSON.stringify(preflight))})
+sys.exit(1)
+`,
+        ],
+      },
+      {
+        journeys: parseCatalog(await Bun.file("qa/journeys/catalog.json").json()).journeys,
+        root: process.cwd(),
+        workDir,
+        subject,
+        subjectEnv: {},
+        ports: [18001, 18002, 18003],
+      },
+    );
+    const receipt = await Bun.file(join(execution.evidenceDir, "receipts.json")).json();
+    expect(receipt.preflight).toEqual(preflight);
+    expect(receipt.cases).toEqual([]);
+    expect(execution.run.exitCode).toBe(1);
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+});

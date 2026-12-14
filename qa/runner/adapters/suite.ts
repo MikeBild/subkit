@@ -52,7 +52,11 @@ async function desktopReceipt(evidenceDir: string): Promise<unknown> {
     > | null;
     if (result) cases.push({ ...result, id: result.id ?? id });
   }
-  const receipt = { subject: await readJson(join(evidenceDir, "desktop-subject.json")), cases };
+  const receipt = {
+    subject: await readJson(join(evidenceDir, "desktop-subject.json")),
+    preflight: await readJson(join(evidenceDir, "desktop-preflight.json")),
+    cases,
+  };
   // The hosted artifact allowlist already exports receipts.json.
   await writeFile(join(evidenceDir, "receipts.json"), `${JSON.stringify(receipt, null, 2)}\n`);
   return receipt;

@@ -7,6 +7,40 @@ import run
 
 
 class InputPreferencesTest(unittest.TestCase):
+    def test_ac3_preflight_records_version_operands_without_relaxing_guard(self):
+        import os
+        import plistlib
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+
+        for actual in ("14.11.2", "14.11.3", 14, ["14.11.2"]):
+            with self.subTest(actual=actual), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                contents = root / "SubKit.app" / "Contents"
+                contents.mkdir(parents=True)
+                (contents / "Info.plist").write_bytes(plistlib.dumps({
+                    "CFBundleShortVersionString": actual, "CFBundleExecutable": "SubKit"}))
+                with patch.dict(os.environ, {"QA_RUNTIME": tmp, "QA_VERSION": "14.11.2"}), \
+                     patch("sys.argv", ["run.py", "--only", "desktop-language-persists"]), \
+                     patch.object(run.subprocess, "run", side_effect=RuntimeError("compiler boundary")) as child:
+                    if actual == "14.11.2":
+                        with self.assertRaisesRegex(RuntimeError, "compiler boundary"):
+                            run.main()
+                        self.assertEqual(child.call_count, 1)
+                    else:
+                        with self.assertRaisesRegex(SystemExit, "installed bundle version differs"):
+                            run.main()
+                        child.assert_not_called()
+                path = root / "evidence" / "desktop-preflight.json"
+                self.assertTrue(path.exists(), "preflight operands must survive early exit")
+                evidence = json.loads(path.read_text())
+                self.assertEqual(evidence, {
+                    "source": "native-suite-preflight", "bundle_basename": "SubKit.app",
+                    "expected_version": "14.11.2", "plist_version_repr": repr(actual),
+                    "plist_version_type": type(actual).__name__, "matches": actual == "14.11.2"})
+                self.assertNotIn(tmp, path.read_text())
+
     def context(self, **captures):
         return SimpleNamespace(captures=captures, transcripts=[{"pid": 101}, {"pid": 202}],
             read_json=lambda _: {"settings": {"locale": "system"}},

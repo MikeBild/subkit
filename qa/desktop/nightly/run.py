@@ -1087,6 +1087,15 @@ def main():
         raise SystemExit("exactly one verified signed app bundle is required")
     app = apps[0]
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    preflight = {
+        "source": "native-suite-preflight", "bundle_basename": app.name[:256],
+        "expected_version": version[:256],
+        "plist_version_repr": repr(info["CFBundleShortVersionString"])[:256],
+        "plist_version_type": type(info["CFBundleShortVersionString"]).__name__,
+        "matches": info["CFBundleShortVersionString"] == version,
+    }
+    (runtime / "evidence" / "desktop-preflight.json").write_text(json.dumps(preflight, indent=2) + "\n")
+    print(json.dumps({"preflight": preflight}), flush=True)
     if info["CFBundleShortVersionString"] != version:
         raise SystemExit("installed bundle version differs from the resolved release")
     executable = info["CFBundleExecutable"]

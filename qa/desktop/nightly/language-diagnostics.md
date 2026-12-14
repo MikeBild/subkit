@@ -86,3 +86,18 @@ The artifact was downloaded and inspected in this part: ZIP SHA-256
 It contains the same three summary files as earlier runs. Its receipt confirms
 phase 0/index 2 verify_settings, no markers or controls, successful teardown,
 and the pinned release identity; it contains no post-shortcut screenshot.
+
+## Native preflight version boundary
+
+Run 49405832470 reached the child version guard without recording its operands.
+The wrapper checks `QA_RELEASE.version`; `run.py` checks the inherited
+`QA_VERSION`. Record the child's expected string, the plist value representation
+and Python type, selected bundle basename and equality outcome before that guard.
+Bound representations to 256 characters; export no bundle parent path or environment.
+Write `evidence/desktop-preflight.json` and copy it into the already archived
+`receipts.json` as `preflight`, including when there are zero native cases.
+The equality check, signature/digest checks and reader remain unchanged.
+Tests drive `main` with real plist fixtures and a mocked compiler boundary for
+matching, mismatching and non-string values, plus receipt export on early exit.
+The next owner-coordinated run uses the changed SHA and the same v14.11.2 pin;
+this instrumentation does not establish a native language or release defect.
