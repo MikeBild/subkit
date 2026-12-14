@@ -52,7 +52,6 @@ export async function exercise(id,{request,cli,readExport}) {
   const excluded=await ok('/v1/audit-log?'+new URLSearchParams({...filters,resource_id:control.id}));
   assert.equal(excluded.items.length,1,'independent excluded control event');
   assert.equal(excluded.next_cursor,null);
-  assert.ok(!rows.some(row=>row.id===excluded.items[0].id),'control excluded from HTTP target');
   const exported=await cli(['audit','export','--action=task.updated','--resource-type=task','--resource-id='+target.id,'--output={export}']);
   assert.equal(exported.exit,0,exported.stderr);
   const raw=await readExport();const data=raw.split('\n').filter(Boolean).map(line=>JSON.parse(line));
@@ -60,6 +59,7 @@ export async function exercise(id,{request,cli,readExport}) {
    const checked=auditFilters(events,{action:'task.updated',resource_type:'task',resource_id},channel);
    if(checked.status==='failed')return checked;
   }
+  assert.ok(!rows.some(row=>row.id===excluded.items[0].id),'control excluded from HTTP target');
   const result=ledger(rows.map(x=>x.id),data.map(x=>x.id));
   if(result.status==='failed')return result;
   assert.ok(raw.endsWith('\n'),'NDJSON final newline');

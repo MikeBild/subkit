@@ -56,3 +56,10 @@ for every HTTP, export and control event before comparison. Retain the channel,
 field, event and zero-based position on failure. Exercise fixtures cover valid IDs and missing/empty/non-string IDs in
 HTTP only, export only and both at row 501, plus the control readback. Preserve
 all uniqueness, order, filter and Unicode checks and four separate signed runs.
+
+Position-diagnostic review: locate the first repeated ID within either ledger,
+even when both ordered lists agree. Validate event object shape before any field
+access, including the control-exclusion check. Preserve channel and zero-based
+position in serialized exercise verdicts. Test duplicates and malformed rows at
+positions 1 and 500 in HTTP, export and both; retain existing positive, missing-ID,
+filter, Unicode and ordered-uniqueness controls. No public identifiers change.
