@@ -28012,6 +28012,9 @@
             ],
             "description": "Coarse size of the request body that was built."
           },
+          "model": {
+            "$ref": "#/components/schemas/ModelFailureDiagnostics"
+          },
           "extras": {
             "type": "object",
             "additionalProperties": {}
@@ -28035,6 +28038,70 @@
           "connector_id",
           "connector_slug"
         ]
+      },
+      "ModelFailureDiagnostics": {
+        "type": "object",
+        "properties": {
+          "finish_reason": {
+            "type": "string",
+            "enum": [
+              "stop",
+              "length",
+              "content-filter",
+              "tool-calls",
+              "error",
+              "interrupted",
+              "other"
+            ],
+            "description": "Why the model stopped answering. length means it reached max_output_tokens."
+          },
+          "output_tokens": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Tokens the model wrote before it stopped."
+          },
+          "max_output_tokens": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Output token limit the model step ran with."
+          },
+          "provider_error_kind": {
+            "type": "string",
+            "enum": [
+              "rate_limit",
+              "quota_exhausted",
+              "overloaded",
+              "context_length_exceeded",
+              "key_rejected",
+              "model_unsupported",
+              "other"
+            ],
+            "description": "Kind of AI provider failure. Never the provider's message."
+          },
+          "schema_violations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "JSON Pointer into the answer, built only from property names declared in output_schema and array indexes; * marks a part that is not declared."
+                },
+                "keyword": {
+                  "type": "string",
+                  "description": "JSON Schema keyword that failed, such as maxLength."
+                }
+              },
+              "required": [
+                "path",
+                "keyword"
+              ]
+            },
+            "maxItems": 10,
+            "description": "Where the answer broke the step's output_schema. Never the values."
+          }
+        },
+        "description": "Safe facts about a failed model step: finish reason, token counts, provider error kind and schema paths. Never prompt, input or answer values."
       },
       "SandboxRequestMeta": {
         "type": "object",
@@ -28940,6 +29007,16 @@
               "timeout"
             ],
             "description": "Class of the upstream answer that stopped the run: 4xx for sign-in or validation, 5xx for the service, network or timeout. Present when the stopping step reached or tried to reach a service. Never the exact status."
+          },
+          "model": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModelFailureDiagnostics"
+              },
+              {
+                "description": "Safe facts about the model step that stopped the run, such as finish_reason length with output_tokens and max_output_tokens, or the schema paths its answer broke. Present only when a model step failed. Never prompt, input or answer values."
+              }
+            ]
           },
           "error_code": {
             "type": [

@@ -6417,9 +6417,10 @@ A step with `kind: "model"` asks the AI model configured for your workspace one 
 | `output_schema` | JSON Schema the answer must match. |
 | `max_output_tokens` | Upper bound for the answer, at most 32,000. Default 1,024. |
 
-- The step's output is the parsed answer. If the answer is no valid JSON or does not match the schema, the step fails with `model_output_invalid`. `model_output_schema_invalid` means the `output_schema` itself is not a usable JSON Schema; saving the workflow already refuses such a schema.
+- The step's output is the parsed answer. If the answer stops at `max_output_tokens`, the step fails with `model_output_truncated`. If the answer is no valid JSON or does not match the schema, the step fails with `model_output_invalid`. `model_output_schema_invalid` means the `output_schema` itself is not a usable JSON Schema; saving the workflow already refuses such a schema.
 - A model step uses only `input`, `scope`, `item`, `state` and `caller` values. Credentials, secrets and connector settings are refused when you save the workflow and, at run time, with `model_step_secret_placeholder`, because they would reach the model provider.
 - Each call counts against your workspace's AI budget. When the monthly limit is reached, the step does not run and the run says so.
+- In a sensitive workflow a failed model step keeps its error code and shows only safe facts: the finish reason, the output token count and limit, the kind of provider error, and the `output_schema` paths and keywords the answer broke. It never shows the prompt, the input or the answer.
 - The approval review lists each model step as an AI model effect: it sends step data to the workspace AI model, names the data paths it sends, the output token cap per call, and whether it runs once per item. A new version that adds a model step, raises its `max_output_tokens`, runs it per item or sends new data paths needs a new approval. A change to the prompt wording alone keeps the existing approval.
 
 ### Read files with parse-file
@@ -6476,6 +6477,10 @@ A file may be at most 25 MB. The step does not accept an `expression`; everythin
 | `sftp_key_rejected` | The server refused the key for that username. |
 | `model_output_invalid` | The model's answer is no valid JSON or does not match `output_schema`. |
 | `model_output_schema_invalid` | `output_schema` is not a usable JSON Schema. |
+| `model_output_truncated` | The answer reached `max_output_tokens` before its JSON was complete. Raise `max_output_tokens` or ask for a shorter answer. |
+| `model_provider_error` | The AI provider could not complete the call, for example because it was overloaded or refused the key. |
+| `model_declined` | The model declined the task because the prompt or the data did not give it what it needed. |
+| `model_step_timeout` | The step took longer than its `timeout_ms`. |
 | `model_step_secret_placeholder` | The model step uses a credential, secret or connector setting. |
 | `parse_file_source_missing` | No file was found at `source`. |
 | `parse_file_unsupported_format` | The file type is not one of the five formats. |

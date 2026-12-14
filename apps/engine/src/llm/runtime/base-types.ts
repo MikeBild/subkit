@@ -31,6 +31,8 @@ export interface SubkitLlmObjectResponse<T> extends SubkitLlmAnsweredBy {
   messages: SubkitLlmMessage[];
   usage: SubkitLlmUsage;
   abort?: GenerationAbort;
+  finish_reason?: string;
+  no_object?: boolean;
 }
 
 export interface SubkitLlmUsage {

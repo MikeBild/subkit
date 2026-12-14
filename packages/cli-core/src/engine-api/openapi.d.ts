@@ -40022,6 +40022,7 @@ export interface components {
              * @enum {string}
              */
             body_size?: "<1KB" | "<10KB" | "<100KB" | "<1MB" | ">=1MB";
+            model?: components["schemas"]["ModelFailureDiagnostics"];
             extras?: {
                 [key: string]: unknown;
             };
@@ -40029,6 +40030,30 @@ export interface components {
         SensitiveConnectorRef: {
             connector_id: string;
             connector_slug: string;
+        };
+        /** @description Safe facts about a failed model step: finish reason, token counts, provider error kind and schema paths. Never prompt, input or answer values. */
+        ModelFailureDiagnostics: {
+            /**
+             * @description Why the model stopped answering. length means it reached max_output_tokens.
+             * @enum {string}
+             */
+            finish_reason?: "stop" | "length" | "content-filter" | "tool-calls" | "error" | "interrupted" | "other";
+            /** @description Tokens the model wrote before it stopped. */
+            output_tokens?: number;
+            /** @description Output token limit the model step ran with. */
+            max_output_tokens?: number;
+            /**
+             * @description Kind of AI provider failure. Never the provider's message.
+             * @enum {string}
+             */
+            provider_error_kind?: "rate_limit" | "quota_exhausted" | "overloaded" | "context_length_exceeded" | "key_rejected" | "model_unsupported" | "other";
+            /** @description Where the answer broke the step's output_schema. Never the values. */
+            schema_violations?: {
+                /** @description JSON Pointer into the answer, built only from property names declared in output_schema and array indexes; * marks a part that is not declared. */
+                path: string;
+                /** @description JSON Schema keyword that failed, such as maxLength. */
+                keyword: string;
+            }[];
         };
         SandboxRequestMeta: {
             /** @enum {string} */
@@ -40290,6 +40315,7 @@ export interface components {
              * @enum {string}
              */
             status_class?: "2xx" | "3xx" | "4xx" | "5xx" | "network" | "timeout";
+            model?: components["schemas"]["ModelFailureDiagnostics"] & unknown;
             error_code: string | null;
             /** @enum {string|null} */
             refusal_reason: "not_json_raw" | "not_base64url" | "not_utf8" | "header_control_byte" | "header_folded" | "header_not_allowed" | "header_duplicate" | "missing_headers" | "sender_invalid" | "recipient_invalid" | "extra_recipients" | "multipart_unsupported" | "content_type_unsupported" | "transfer_encoding_unsupported" | "body_not_base64" | "recipient_differs" | "sender_differs" | "content_type_differs" | null;

@@ -367,6 +367,11 @@ export const runsEn = {
   "runs.outcome.protected.status.timeout": "The service did not answer in time.",
   "runs.outcome.protected.body": "Request body: {size}.",
   "runs.outcome.protected.placeholders": "Values used, by type only: {list}.",
+  "runs.outcome.protected.model.truncated":
+    "The model stopped at its output limit: {output} of {limit} allowed.",
+  "runs.outcome.protected.model.finish": "The model stopped with finish reason {finish}.",
+  "runs.outcome.protected.model.provider": "Kind of provider error: {kind}.",
+  "runs.outcome.protected.model.schema": "Fields that did not match: {list}.",
 } as const;
 
 export const runsDe: Record<keyof typeof runsEn, string> = {
@@ -750,4 +755,9 @@ export const runsDe: Record<keyof typeof runsEn, string> = {
   "runs.outcome.protected.status.timeout": "Der Dienst hat nicht rechtzeitig geantwortet.",
   "runs.outcome.protected.body": "Anfrage-Body: {size}.",
   "runs.outcome.protected.placeholders": "Verwendete Werte, nur nach Typ: {list}.",
+  "runs.outcome.protected.model.truncated":
+    "Das Modell hat an seinem Ausgabelimit gestoppt: {output} von {limit} erlaubt.",
+  "runs.outcome.protected.model.finish": "Das Modell hat mit der Finish-Reason {finish} gestoppt.",
+  "runs.outcome.protected.model.provider": "Art des Anbieterfehlers: {kind}.",
+  "runs.outcome.protected.model.schema": "Felder, die nicht gepasst haben: {list}.",
 };
