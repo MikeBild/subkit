@@ -28,6 +28,8 @@ BASE = os.environ.get("QA_BASE", "http://127.0.0.1:" + os.environ.get("SUBKIT_HO
 PROJECT = os.environ.get("QA_PROJECT", "subkit-qa-files-lifecycle")
 RELEASE = os.environ.get("QA_RELEASE_TAG", "unknown")
 COMPOSE = None
+sys.path.insert(0, str(ROOT / "qa" / "lib"))
+from workspace_egress import allow_workspace_egress
 
 def run(args, *, env=None, capture=False, check=True):
     return subprocess.run(args, cwd=ROOT, env=env, text=True, capture_output=capture, check=check)
@@ -280,6 +282,7 @@ def main():
         run([*COMPOSE, "up", "--detach", "--wait", "--wait-timeout", "360"])
         wait_ready()
         key = bootstrap()
+        allow_workspace_egress(BASE, key)
         run(["bash", "qa/release.sh", "subkit-linux-x64"])
         cli = RUNTIME / "subkit-linux-x64"
         cli.chmod(0o700)

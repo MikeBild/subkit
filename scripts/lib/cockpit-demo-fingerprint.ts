@@ -10,6 +10,7 @@ export const cockpitDemoFingerprintInputs = [
   "scripts/start-cockpit-demo.ts",
   "scripts/verify-cockpit-local-demo.ts",
   "scripts/verify-cockpit-local.ts",
+  "scripts/lib/api-key-session.ts",
   "scripts/lib/cockpit-demo-instance.ts",
   "scripts/lib/cockpit-demo-fingerprint.ts",
   "scripts/lib/cockpit-demo-seed.ts",

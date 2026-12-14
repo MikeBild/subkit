@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
+import { allowWorkspaceEgressWithKey } from '../../lib/workspace-egress.mjs';
 const {chromium}=await import(process.env.QA_PLAYWRIGHT_MODULE??'playwright');
 
 const { QA_BASE: base, QA_RUNTIME: runtime, SUBKIT_BOOTSTRAP_KEY: bootstrapToken } = process.env;
@@ -135,6 +136,7 @@ try {
     token:bootstrapToken,admin_email:'curator@subkit-qa.example',tenant_name:'Synthetic attachment QA',llm_provider:'mock',llm_api_key:'mock',
   }})).json;
   admin=boot.api_key;
+  await allowWorkspaceEgressWithKey(base,admin);
   const member=await createUser('submitter@subkit-qa.example','member');
   const editor=await createUser('reader@subkit-qa.example','member');
   const submitter=await issueKey(member.id,'Attachment submitter');

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { allowWorkspaceEgress } from "../../scripts/lib/api-key-session.ts";
 import {
   composeDown,
   type DockerEnv,
@@ -57,6 +58,13 @@ describe("stateless application replacement", () => {
       active_revision: number;
     }>(env, "GET", "/v1/settings/runtime");
     expect(runtimeBefore.status).toBe(200);
+
+    const asked = await fetch(`${env.baseUrl}/v1/files/${file.body.id}/content`, {
+      headers: { Authorization: `Bearer ${env.adminKey}` },
+    });
+    expect(asked.status).toBe(409);
+    expect(((await asked.json()) as { code: string }).code).toBe("approval_required");
+    await allowWorkspaceEgress(env.baseUrl, env.adminKey);
 
     const seedReceipt = await prepareRestartSeedState();
     env.baseUrl = await replaceEngineContainer();
