@@ -39,7 +39,7 @@ const KEEP_OFF_INSTRUCTIONS = [
 ] as const;
 
 const PREVIEW_MENTION =
-  /\b(?:probe|pr(?:ü|ue)f|test|trocken)[-\s]?(?:run|lauf|durchlauf)\w*|\b(?:probe|test)l(?:ä|ae|a)uf\w*|\b(?:dry|trial|test)[-\s_]?runs?\b|\bdry_run_\w+|\brun[-\s]?status\b/iu;
+  /\b(?:probe|pr(?:ü|ue)f|test|trocken)[-\s]?(?:run|lauf|durchlauf)\w*|\b(?:probe|test)l(?:ä|ae|a)uf\w*|\b(?:dry|trial|test)[-\s_]?runs?\b|\bdry_run_\w+|\brun[-\s]?status\b|\bpreview\w*|\bvorschau\b/iu;
 
 const LIVE_MARKER =
   /\b(?:echtbetrieb|echtlauf|live|produktiv|production|einschalten|enable|scharf)\b|\bschalt\w*\b.{0,40}\bein\b|\bturn\w*\b.{0,30}\bon\b|\bim\s+echten\b/iu;

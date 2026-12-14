@@ -1,4 +1,8 @@
-import { keepsWorkflowOff, LIVE_ONLY_RUN_NEGATION } from "@shared/i18n/keep-off-phrases.ts";
+import {
+  keepsWorkflowOff,
+  LIVE_ONLY_RUN_NEGATION,
+  mentionsPreview,
+} from "@shared/i18n/keep-off-phrases.ts";
 import { explicitProbeRequest } from "@shared/i18n/probe-command.ts";
 import {
   matchesPositiveWorkflowCreationPattern,
@@ -179,7 +183,12 @@ export function detectUserIntent(
     !/\b(?:nicht|niemals|keinesfalls|kein(?:e|en|em|er|es)?|don't|do\s+not|never)\b/i.test(
       externalReadClause ?? "",
     );
-  const runClauses = text.replace(SCHEDULE_ONLY_NEGATION, " ").replace(LIVE_ONLY_RUN_NEGATION, " ");
+  const allowsPreview =
+    mentionsPreview(text) && !NEGATED_PREVIEW_PATTERNS.some((pattern) => pattern.test(text));
+  const scheduleClauses = text.replace(SCHEDULE_ONLY_NEGATION, " ");
+  const runClauses = allowsPreview
+    ? scheduleClauses.replace(LIVE_ONLY_RUN_NEGATION, " ")
+    : scheduleClauses;
   if (
     [...NEGATED_RUN_PATTERNS, ...NEGATED_PREVIEW_PATTERNS].some((pattern) =>
       pattern.test(runClauses),

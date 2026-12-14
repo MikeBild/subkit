@@ -53,6 +53,8 @@ describe("mentionsPreviewOnly", () => {
     "Mach einen Prüf-Run mit 24 Stunden.",
     "Zeig mir den Run-Status des Probelaufs.",
     "Rerun the dry run.",
+    "Preview it with the new input.",
+    "Zeig mir die Vorschau.",
   ]) {
     test(`preview only: ${message}`, () => {
       expect(mentionsPreviewOnly(message)).toBe(true);

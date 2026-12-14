@@ -435,6 +435,11 @@ describe("detectUserIntent: a negation limited to live runs keeps the held previ
     });
   }
 
+  test("a live-only negation without an allowed trial still blocks every run", () => {
+    expect(detectUserIntent("Do not run this workflow live.").suppressExecution).toBe(true);
+    expect(detectUserIntent("Build it, but do not start a live run.").suppressExecution).toBe(true);
+  });
+
   test("a plain negated run still blocks every run", () => {
     expect(detectUserIntent("Build the workflow but do not run it.").suppressExecution).toBe(true);
   });
