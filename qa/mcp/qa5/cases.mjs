@@ -42,6 +42,9 @@ export async function judge(index, actual) {
   } else if(index===2) {
    assert.equal(a.page.items.length,1);
    assertDistinct([...a.fixtureIds.north,...a.fixtureIds.south]);
+   const row=a.page.items[0];
+   assert.ok(['north','south'].includes(row.category),'HTTP row must identify a fixture category');
+   assert.ok(a.fixtureIds[row.category].includes(row.id),'HTTP row must identify a seeded connector in its category');
    assert.equal(new Set(a.page.categories.map(c=>c.category)).size,a.page.categories.length);
    const counts=Object.fromEntries(a.page.categories.filter(c=>['north','south'].includes(c.category)).map(c=>[c.category,c.count]));
    assert.deepEqual(counts,{north:2,south:1});

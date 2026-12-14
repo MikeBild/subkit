@@ -49,3 +49,9 @@ Read the excluded search comparison through MCP independently of the included de
 Supply sharp 0.35.5 in qa/package.json and its npm lock so the ordinary Linux
 workflow's npm ci --prefix qa works without a root install. Add negative controls
 to qa/runner/qa5-contracts.test.mjs and an isolated QA-install import check.
+
+S-3 page reconciliation: after the one-row and distinct fixture checks, require
+the visible HTTP row ID to belong to the seeded IDs for its own category. Keep
+full summary counts and independent MCP set checks. Exercise-level regressions
+cover all three valid fixture rows, an empty row, a foreign ID, and a known ID
+with the wrong category through the existing injected HTTP/MCP ports.
