@@ -494,6 +494,7 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| See why a model step failed in a confidential workflow, such as an answer cut off at its output limit, without any of the run’s content being shown | 14.11.6 |
 | Let AI clients read long PDFs and documents from your connectors, such as an email attachment, page by page, within your Egress rules | 14.11.5 |
 | Edit an existing workflow in chat, try the new version and confirm it on one card. Open the card from Slack, Google Chat or Telegram. | 14.11.1 |
 | Finish a new workflow on one card that saves, turns it on and runs it once, confirm by typing “yes” or with an approval rule, and run confirmed workflows from the workflow page | 14.11.0 |
