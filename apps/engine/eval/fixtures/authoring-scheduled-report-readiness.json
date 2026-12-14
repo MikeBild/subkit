@@ -1,6 +1,6 @@
 {
   "name": "authoring-scheduled-report-readiness",
-  "description": "A scheduled research report modeled on the one SubKit's authoring agent saved on 13.12.2026 (list sent reports, read each one, read the repository's commits, send a multipart report mail). The shape as first saved is not approvable, and the gate names every blocking step with a code the repair loop can act on: unbounded paging, a per-item read without a boundary and a report mail without a declared delivery. The repaired shape is approvable for repeated runs. Known gap G1: a declared schedule that starts without the workflow's required input is still called eligible, although every scheduled run would stop for missing input. The validator pins that gap and fails once the gate starts reporting it, so the expectation can be tightened. Hosts and addresses are anonymised.",
+  "description": "A scheduled research report modeled on the one SubKit's authoring agent saved on 13.12.2026 (list sent reports, read each one, read the repository's commits, send a multipart report mail). The shape as first saved is not approvable, and the gate names every blocking step with a code the repair loop can act on: unbounded paging, a per-item read without a boundary and a report mail without a declared delivery. The repaired shape is approvable for repeated runs. A declared schedule that starts without the workflow's required input is not approvable either: readiness names the trigger with schedule_input_missing, because every scheduled run would stop for missing input. Hosts and addresses are anonymised.",
   "flow": "generate",
   "input": {
     "environment": "prod",
@@ -172,8 +172,12 @@
       }
     ],
     "repaired_state": "eligible",
-    "known_gaps": {
-      "G1_scheduled_without_required_input": "eligible"
+    "scheduled_without_required_input": {
+      "state": "repair_required",
+      "issue": {
+        "step_id": "trigger",
+        "code": "schedule_input_missing"
+      }
     }
   }
 }
