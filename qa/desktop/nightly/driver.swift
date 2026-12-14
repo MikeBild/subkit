@@ -80,6 +80,8 @@ func attr(_ element: AXUIElement, _ name: String) -> AnyObject? {
 
 func role(_ element: AXUIElement) -> String { attr(element, kAXRoleAttribute as String) as? String ?? "" }
 
+func subrole(_ element: AXUIElement) -> String { attr(element, kAXSubroleAttribute as String) as? String ?? "" }
+
 func children(_ element: AXUIElement) -> [AXUIElement] {
   attr(element, kAXChildrenAttribute as String) as? [AXUIElement] ?? []
 }
@@ -358,6 +360,60 @@ func closeTray() {
   RunLoop.current.run(until: Date().addingTimeInterval(0.3))
 }
 
+// MARK: stdio tool readback
+
+// Deliberately separate from generic press: this journey must never fall back to
+// the background connector's Details control or an unscoped OCR click.
+func stdioToolDetails(_ timeout: Double) -> (Bool, [String: Any]) {
+  func sheets() -> [AXUIElement] {
+    allElements().filter { element in
+      (["AXDialog", "AXSheet"].contains(role(element)) || subrole(element) == "AXDialog") &&
+        walk(element).contains { visibleStrings($0).contains("Environment names") }
+    }
+  }
+  func snapshot(_ element: AXUIElement) -> [String: Any] {
+    ["role": role(element), "subrole": subrole(element), "labels": labels(element),
+     "enabled": isEnabled(element)]
+  }
+  var roots: [AXUIElement] = []
+  var targets: [AXUIElement] = []
+  let ready = waitFor(timeout) {
+    roots = sheets()
+    targets = roots.count == 1 ? walk(roots[0]).filter {
+      pressRoles.contains(role($0)) && labels($0).contains("Details") && isEnabled($0)
+    } : []
+    return roots.count == 1 && targets.count == 1
+  }
+  var detail: [String: Any] = ["dialogs": roots.map { snapshot($0) },
+                              "candidates": targets.map { snapshot($0) }]
+  guard ready else {
+    detail["reason"] = "tool-disclosure-not-unique"
+    return (false, detail)
+  }
+  detail["selected"] = snapshot(targets[0])
+  detail["before"] = walk(roots[0]).map { snapshot($0) }
+  _ = capture("stdio-tool-before-details.png")
+  guard let method = press(targets[0]) else {
+    detail["reason"] = "tool-disclosure-press-failed"
+    return (false, detail)
+  }
+  detail["method"] = method
+  var texts: [String] = []
+  let opened = waitFor(timeout) {
+    let current = sheets()
+    texts = current.count == 1 ? walk(current[0]).flatMap { visibleStrings($0) } : []
+    return texts.contains("Name on the server") && texts.contains("env_dump")
+  }
+  // Retain the scoped readback even on failure; it is not an absent later capture.
+  captures["tool_screen"] = texts
+  detail["after"] = texts
+  detail["disclosure_open"] = texts.contains("Name on the server")
+  detail["exact_name_visible"] = texts.contains("env_dump")
+  _ = capture("stdio-tool-after-details.png")
+  if !opened { detail["reason"] = "tool-disclosure-readback-missing" }
+  return (opened, detail)
+}
+
 // MARK: step execution
 
 var captures: [String: Any] = [:]
@@ -387,6 +443,8 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
     let windowed = step["window"] as? Bool ?? true
     let ready = !windowed || waitFor(timeout) { !appWindows().isEmpty && !pidWindows().isEmpty }
     return (ready, ["trusted": AXIsProcessTrusted(), "frontmost": activate(), "windows": appWindows().count])
+  case "stdio_tool_details":
+    return stdioToolDetails(timeout)
   case "sleep":
     RunLoop.current.run(until: Date().addingTimeInterval(step["seconds"] as? Double ?? 1))
     return (true, [:])

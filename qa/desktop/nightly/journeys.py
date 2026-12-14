@@ -268,6 +268,8 @@ def check_stdio_command(ctx):
     before = [s for s in ctx.stdio_starts if s['ts'] < click]
     clean = pids == [] and not before
     flip = os.environ.get('QA_FLIP_EXPECTATION') == '1'
+    tool_screen = ctx.captures.get('tool_screen', [])
+    inspect = request('POST', route + '/mcp/inspect', False, lambda s: s == 200)
     return [
         ok('no fixture process or start before Allow' if not flip else 'flipped: fixture starts before Allow',
            not clean if flip else clean, {'pids': pids, 'starts': before}),
@@ -286,11 +288,11 @@ def check_stdio_command(ctx):
                                                    for s in ctx.stdio_starts), ctx.stdio_starts),
         ok('the approved connector completed its handshake and returned its tools',
            grant_time and handshake and all(e['ts'] >= grant_time for e in handshake) and
-           request('POST', route + '/mcp/inspect', False, lambda s: s == 200) and
-           'env_dump' in ctx.captures.get('tool_screen', []),
-           {'handshake': handshake,
-            'inspect_requests': request('POST', route + '/mcp/inspect', False, lambda s: True),
-            'tool_screen': ctx.captures.get('tool_screen', [])}),
+           inspect and grant_time and any(e['ts'] >= grant_time for e in inspect) and
+           'Environment names' in tool_screen and 'Name on the server' in tool_screen and
+           'env_dump' in tool_screen, {'handshakes': handshake, 'inspect': inspect,
+           'inspect_requests': request('POST', route + '/mcp/inspect', False, lambda s: True),
+           'tool_screen': tool_screen}),
     ]
 
 
@@ -323,9 +325,8 @@ journey(
              shot("awaiting-command-approval.png"), {"op": "mark", "as": "allow_click"},
              press("Allow and start command"), press("Tools"),
              text("Environment names", timeout=12, assert_=True),
-             press("Environment names", contains=True), press("Details"),
-             text("env_dump", contains=False, timeout=12, assert_=True),
-             {"op": "texts", "as": "tool_screen"},
+             press("Environment names", contains=True),
+             {"op": "stdio_tool_details", "timeout": 12},
              shot("allowed-command-tools.png")]],
     check=check_stdio_command)
 
