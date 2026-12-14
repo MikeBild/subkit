@@ -304,9 +304,9 @@ journey(
     phases=[[attach(), WELCOME, press("Create a new workspace"), press("Only on this Mac"),
              text("Data folder"), text("{profile}", contains=False), press("Next"),
              field_(["Your name"], "QA Desktop Owner", only_field=True), press("Next"),
-             {**press("Done", timeout=45, roles=["AXButton"]), "ocr": False}, text("Not now", "Connectors", timeout=20),
+             {**press("Done", timeout=45, roles=["AXButton"]), "ocr": False}, attach(), text("Not now", "Settings", timeout=20),
              {**press("Not now", timeout=2), "optional": True}, {"op": "key", "key": "escape"},
-             press("Connectors"), press("Add connector"), press("Set up by hand", contains=True),
+             press("Settings", roles=["AXButton"]), press("Connectors"), press("Add connector"), press("Set up by hand", contains=True),
              press("MCP server"), field_(["Name"], "{stdio_slug}"), press("Local command"),
              field_(["Command"], "{node}"), field_(["Arguments"], "{stdio_args}"), press("Next"),
              {"op": "mark", "as": "save_at"}, press("Connect"),
@@ -1304,7 +1304,7 @@ SKIP_CERT = "Don’t verify certificate (local only)"
 
 
 def local_connector_steps(scheme):
-    steps = [{**press("Connectors"), "reveal_with": "Toggle navigation"},
+    steps = [press("Settings", roles=["AXButton"]), press("Connectors"),
              press("Add connector"), press("Set up by hand", contains=True),
              press("Web service"), field_(["Name"], "Local " + scheme.upper() + " QA"),
              field_(["Address"], "{" + scheme + "_origin}")]
@@ -1460,7 +1460,7 @@ journey(
              text("{profile}", contains=False, label="disposable workspace folder"), press("Next"),
              field_(["Your name"], "Local Workspace QA"), press("Next"),
              {**press("Done", timeout=60, roles=["AXButton"]), "ocr": False}, attach(), {**press("Not now", timeout=4), "optional": True},
-             text("Connectors", timeout=20, assert_=True, label="local Cockpit open"),
+             text("Settings", timeout=20, assert_=True, label="local Cockpit open"),
              shot("local-workspace-cockpit.png")]],
     check=check_local_workspace_without_server)
 
@@ -1559,7 +1559,7 @@ def local_workspace_setup(name):
             text("{profile}", contains=False, label="disposable workspace folder"), press("Next"),
             field_(["Your name"], name), press("Next"), {**press("Done", timeout=90, roles=["AXButton"]), "ocr": False},
             attach(), {**press("Not now", timeout=4), "optional": True},
-            text("Connectors", timeout=20, assert_=True, label="local Cockpit open")]
+            text("Settings", timeout=20, assert_=True, label="local Cockpit open")]
 
 
 def device_step(position, name, connector, method, path, body):

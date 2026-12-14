@@ -39,3 +39,18 @@ print(json.dumps(sequences))`,
     expect(sequence.some((step: { optional?: boolean }) => step.optional)).toBe(false);
   }
 });
+
+test("released desktop handoffs reach Settings and connector wizards but reject an unready Cockpit", () => {
+  const result = Bun.spawnSync([
+    "python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "qa/desktop/nightly",
+    "-p",
+    "local_cockpit_handoff_test.py",
+  ]);
+  expect(result.stderr.toString()).toContain("OK");
+  expect(result.exitCode).toBe(0);
+});

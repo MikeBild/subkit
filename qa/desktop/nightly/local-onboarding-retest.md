@@ -44,3 +44,22 @@ ab36302ca. Those identify the reported failure, not a new successful retest.
 A passing retest requires all case-specific assertions: Engine responses and
 workspace data on disk, connector HTTP/HTTPS readbacks, and command approval
 plus process/handshake evidence. A navigation-only success is insufficient.
+
+## Round 1 rework: Cockpit handoff
+
+The signed retest at run `49341185658` used driver `27b7a3dc2` and passed
+Done, but all three cases failed the subsequent Cockpit navigation. It is
+not a passing onboarding retest. Product commit `66e7e17fd` moved Connectors
+into Settings; the v14.11.7 tag includes that change in
+`apps/cockpit/src/app/navigation.ts` and `features/settings/model/settings-nav.ts`.
+The ordinary workspace and shared device helper now observe Settings as the
+shell readiness signal. Both HTTP/HTTPS legs and the stdio wizard open
+Settings before selecting Connectors. Stdio also reattaches after Done.
+All provisioning gates, case criteria and independent readbacks remain intact.
+
+`local_cockpit_handoff_test.py` executes all four registered handoffs against
+the released navigation boundary and rejects an unready shell. The Swift
+navigation regression executes the actual press handler for all three wizard
+entries, including an unresponsive Settings control. The historical collapsed
+navigation replay remains covered separately for the driver's reveal option.
+These controlled replays do not replace the signed retest described above.
