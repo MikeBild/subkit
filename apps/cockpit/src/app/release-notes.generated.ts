@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "29b75fa6d07fe28bdacf72fff25c58f48da854e8",
+  "source": "a25bb99b9b07f701a66c58ea1251ee2f01606835",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2813,6 +2813,19 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "A cut-off model answer names the output limit it hit and tells you to raise it.",
         "Connecting a local (stdio) connector in the Cockpit no longer fails after you allow it, because the test and the tool inspection no longer start it twice at the same time."
       ]
+    },
+    {
+      "version": "v14.11.7",
+      "notes": [],
+      "highlights": [
+        "When you ask the assistant to save a workflow as a draft and not turn it on, it now keeps to that: it no longer starts a live run or offers the card that saves, turns on and runs the workflow.",
+        "“A trial run is fine, but do not start a live run” now leaves the trial run available, so the assistant can test the workflow with outgoing messages held and save a checked draft.",
+        "Asking how the trial run went no longer reopens a card you already answered.",
+        "A workflow whose declared schedule cannot supply a required input (such as the report recipient) is no longer reported as ready to approve: readiness names the trigger with schedule_input_missing and says how to fix it, instead of letting every scheduled run stop for missing input.",
+        "Downloading a file with an API key or through an MCP client now follows your Egress rules: without an Allow rule, SubKit asks a person first, the same way it does for connector calls.",
+        "A task run that waits for AI budget or AI access now ends at its time limit or round limit, so the next scheduled run can start.",
+        "A model step whose output schema needs more room than its max_output_tokens now gets a warning with a suggested limit while you build the workflow, before an answer is cut off."
+      ]
     }
   ],
   "unpublished": {
@@ -3181,6 +3194,12 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Downloading a file with an API key or through an MCP client now follows your Egress rules: without an Allow rule, SubKit asks a person first, the same way it does for connector calls.",
       "A task run that waits for AI budget or AI access now ends at its time limit or round limit, so the next scheduled run can start.",
       "A model step whose output schema needs more room than its max_output_tokens now gets a warning with a suggested limit while you build the workflow, before an answer is cut off."
+    ],
+    "14.11.8": [
+      "Scheduled task runs carry on instead of waiting for an answer nobody gives: they ask only when they cannot go on at all, and they name every gap in the result.",
+      "A task run that may search the web learns when the workspace model has no web search. It carries on with its bound connectors and workflows and names the sources it could not check.",
+      "OAuth sign-in for a connector with its own client id no longer borrows the template's client secret. Without a matching secret, the sign-in stops before you leave for the provider.",
+      "Tabs on detail pages follow the address bar again, also after quick switching and back navigation."
     ]
   }
 };
