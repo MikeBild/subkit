@@ -54,3 +54,12 @@ test("released desktop handoffs reach Settings and connector wizards but reject 
   expect(result.stderr.toString()).toContain("OK");
   expect(result.exitCode).toBe(0);
 });
+
+test("desktop completion observes Connectors and the stdio server tool name", () => {
+  const result = Bun.spawnSync([
+    "python3", "-m", "unittest", "discover", "-s", "qa/desktop/nightly",
+    "-p", "local_completion_test.py",
+  ]);
+  expect(result.stderr.toString()).toContain("OK");
+  expect(result.exitCode).toBe(0);
+});
