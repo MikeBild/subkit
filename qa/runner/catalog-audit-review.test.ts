@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 const { exercise, ids } = await import(
   new URL("../cli/catalog-audit/exercise.mjs", import.meta.url).href
 );
