@@ -44,3 +44,30 @@ test("the repaired report is approvable for repeated runs", async () => {
   expect(readiness.state).toBe("eligible");
   expect(readiness.issues).toEqual([]);
 });
+
+test("a declared schedule that can never supply the required input is not approvable", async () => {
+  const readiness = await readinessOf(
+    { ...fixture.input.repaired, ...fixture.input.scheduled_without_required_input },
+    "report-scheduled-without-input",
+  );
+  expect(readiness.state).toBe("repair_required");
+  expect(readiness.issues).toContainEqual(fixture.expected.scheduled_without_required_input.issue);
+  const guidance = readiness.repair_guidance.find((entry) => entry.step_id === "trigger");
+  expect(guidance?.instruction).toContain("`$input.recipient`");
+  expect(guidance?.instruction).toContain("drop it from `required`");
+});
+
+test("an optional recipient with a default keeps the scheduled report approvable", async () => {
+  const readiness = await readinessOf(
+    {
+      ...fixture.input.repaired,
+      trigger: fixture.input.scheduled_without_required_input.trigger,
+      input_schema: {
+        type: "object",
+        properties: { recipient: { type: "string", default: "owner@example.test" } },
+      },
+    },
+    "report-scheduled-with-default",
+  );
+  expect(readiness.state).toBe("eligible");
+});

@@ -18,7 +18,7 @@ interface Expected {
   broken_state: string;
   broken_issues: Issue[];
   repaired_state: string;
-  known_gaps: { G1_scheduled_without_required_input: string };
+  scheduled_without_required_input: { state: string; issue: Issue };
 }
 
 const keyOf = (issue: Issue) => `${issue.step_id}:${issue.code}`;
@@ -55,14 +55,17 @@ export async function validate(fixture: FixtureRecord): Promise<ValidationResult
         `repaired shape is ${repaired.state} (${repaired.issues.map(keyOf).join(", ")}), expected ${expected.repaired_state}`,
       );
     }
-    const gapOpen = scheduled.state === expected.known_gaps.G1_scheduled_without_required_input;
-    if (!gapOpen) {
+    const scheduledExpected = expected.scheduled_without_required_input;
+    const scheduledFlagged =
+      scheduled.state === scheduledExpected.state &&
+      scheduled.issues.some((issue) => keyOf(issue) === keyOf(scheduledExpected.issue));
+    if (!scheduledFlagged) {
       failures.push(
-        `known gap G1 closed: a schedule without the required input is now ${scheduled.state}; require that state in the fixture`,
+        `a schedule without the required input is ${scheduled.state} (${scheduled.issues.map(keyOf).join(", ")}), expected ${scheduledExpected.state} with ${keyOf(scheduledExpected.issue)}`,
       );
     }
     const metrics = {
-      known_gap_open: gapOpen ? 1 : 0,
+      schedule_input_flagged: scheduledFlagged ? 1 : 0,
       broken_issues: broken.issues.length,
       repaired_issues: repaired.issues.length,
     };
