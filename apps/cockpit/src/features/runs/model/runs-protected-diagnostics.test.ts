@@ -45,6 +45,40 @@ describe("a protected run explains its failure without its data", () => {
       expect(protectedDiagnosticsSentence(step, tr(locale))).toBe(tr(locale)(key));
   });
 
+  test("a model step cut at its output limit names the token counts", () => {
+    const step = {
+      request_meta: {
+        driver: "sensitive",
+        model: { finish_reason: "length", output_tokens: 1024, max_output_tokens: 1024 },
+      },
+    };
+    expect(protectedDiagnosticsSentence(step, tr("en"))).toBe(
+      "The model stopped at its output limit: 1024 of 1024 allowed.",
+    );
+    expect(protectedDiagnosticsSentence(step, tr("de"))).toBe(
+      tr("de")("runs.outcome.protected.model.truncated", { output: "1024", limit: "1024" }),
+    );
+  });
+
+  test("a model step names its provider error kind and the schema paths that failed", () => {
+    const step = {
+      request_meta: {
+        driver: "sensitive",
+        model: {
+          finish_reason: "stop",
+          provider_error_kind: "overloaded",
+          schema_violations: [
+            { path: "/items/3/summary", keyword: "maxLength" },
+            { path: "", keyword: "required" },
+          ],
+        },
+      },
+    };
+    expect(protectedDiagnosticsSentence(step, tr("en"))).toBe(
+      "The model stopped with finish reason stop. Kind of provider error: overloaded. Fields that did not match: /items/3/summary (maxLength), / (required).",
+    );
+  });
+
   test("an ordinary step or a protected step without diagnostics says nothing", () => {
     expect(protectedDiagnosticsSentence(null, tr("en"))).toBeNull();
     expect(protectedDiagnosticsSentence({ request_meta: null }, tr("en"))).toBeNull();

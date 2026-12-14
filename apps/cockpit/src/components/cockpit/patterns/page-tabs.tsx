@@ -1,6 +1,6 @@
-import { useRouter, useRouterState } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@ui/molecules/tabs";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useState, useSyncExternalStore } from "react";
 
 export interface PageTab {
   value: string;
@@ -36,10 +36,6 @@ export function searchWithTab(
   return query ? `?${query}` : "";
 }
 
-function currentSearch(): string {
-  return typeof window === "undefined" ? "" : window.location.search;
-}
-
 export function PageTabs({
   tabs,
   param,
@@ -51,23 +47,19 @@ export function PageTabs({
   testId: string;
   defaultValue?: string;
 }) {
-  const router = useRouter();
-  useRouterState({ select: (state) => state.location.href });
-  const [, setPopped] = useState(0);
-  useEffect(() => {
-    const onPop = () => setPopped((count) => count + 1);
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
+  const { history } = useRouter();
+  const subscribe = useCallback((notify: () => void) => history.subscribe(notify), [history]);
+  const readSearch = () => history.location.search;
+  const search = useSyncExternalStore(subscribe, readSearch, readSearch);
   const values = tabs.map((tab) => tab.value);
   const fallback = defaultValue && values.includes(defaultValue) ? defaultValue : (values[0] ?? "");
-  const active = tabFromSearch(currentSearch(), param, values, fallback);
+  const active = tabFromSearch(search, param, values, fallback);
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([active]));
   if (!visited.has(active)) setVisited(new Set([...visited, active]));
 
   const choose = (value: string) => {
-    const search = searchWithTab(currentSearch(), param, value, fallback);
-    router.history.replace(`${window.location.pathname}${search}${window.location.hash}`);
+    const { pathname, search: current, hash } = history.location;
+    history.replace(`${pathname}${searchWithTab(current, param, value, fallback)}${hash}`);
   };
 
   return (

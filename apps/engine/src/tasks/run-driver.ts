@@ -64,6 +64,13 @@ export {
 const PROVIDER_THROTTLE_FALLBACK_MS = 60_000;
 const FINISHED_TURN_STATES = ["completed", "failed", "cancelled"] as const;
 const ACTIVE_TURN_STATES = ["queued", "running", "parked"] as const;
+const QUESTION_WAITS: ReadonlySet<string> = new Set(["question", "approval", "question_expired"]);
+const LIMIT_WAITS: ReadonlySet<string> = new Set([
+  "no_progress",
+  "turn_stopped",
+  "budget",
+  "ai_access",
+]);
 
 export interface TaskRunTurnFacts {
   id: string | null;
@@ -546,7 +553,8 @@ export async function advanceTaskRun(
     await enqueueNext(db, ref, overrides);
     return "enqueued";
   }
-  if (run.waiting_reason === "ai_access" || run.waiting_reason === "budget") {
+  const limited = taskRunLimitReached(run, { max_turns: loaded.task.max_turns }, p.now);
+  if (!limited && (run.waiting_reason === "ai_access" || run.waiting_reason === "budget")) {
     const deps = taskServiceDeps(overrides);
     const ready =
       run.waiting_reason === "ai_access"
@@ -562,8 +570,8 @@ export async function advanceTaskRun(
     if (resumed.resumed) await enqueueNext(db, ref, overrides);
     return resumed.resumed ? "resumed" : "idle";
   }
-  if (run.waiting_reason === "no_progress" || run.waiting_reason === "turn_stopped") {
-    if (!taskRunLimitReached(run, { max_turns: loaded.task.max_turns }, p.now)) return "idle";
+  if (LIMIT_WAITS.has(run.waiting_reason ?? "")) {
+    if (!limited) return "idle";
     await observeTaskRun(
       db,
       {
@@ -575,9 +583,9 @@ export async function advanceTaskRun(
     );
     return "observed";
   }
-  if (run.waiting_reason !== "question" && run.waiting_reason !== "approval") return "idle";
+  if (!QUESTION_WAITS.has(run.waiting_reason ?? "")) return "idle";
   const pending = await openQuestion(db, run.tenant_id, conversation_id);
-  if (pending === run.waiting_reason) return "idle";
+  if (pending === run.waiting_reason && pending !== "question_expired" && !limited) return "idle";
   const result = await observeTaskRun(
     db,
     {

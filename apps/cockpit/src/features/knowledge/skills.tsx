@@ -104,6 +104,7 @@ import {
   VersionsTab,
 } from "./shell";
 import { SkillReview } from "./skill-review";
+import { SkillsTable } from "./skills-table";
 import { useRecordUses } from "./uses";
 
 type Skill = components["schemas"]["Skill"];
@@ -316,6 +317,7 @@ export function SkillsPage({ creating = false }: { creating?: boolean }) {
         <Collection
           model={model}
           entry={entry}
+          renderGroup={(items) => <SkillsTable items={items} />}
           views={false}
           loading={!query.data}
           skeleton={KNOWLEDGE_LIST_SKELETON}

@@ -86,3 +86,16 @@ describe("who an entry from a run acts for", () => {
     expect(auditRunFacts({ ...RECORDED_CONNECTOR_CALL, run: null }, identities, de)).toBeNull();
   });
 });
+
+test("engine-triggered actor copy names SubKit without changing stored facts", () => {
+  const entry = run({ trigger: "engine", actor_type: "system" });
+  expect(auditActorLine(entry, identities, en)).toBe(
+    "Workflow “Wetter abrufen” · started by SubKit",
+  );
+  expect(auditActorLine(entry, identities, de)).toBe(
+    de("audit.run.engine", { workflow: de("audit.run.quoted", { name: "Wetter abrufen" }) }),
+  );
+  expect(entry.run?.trigger).toBe("engine");
+  expect(entry.run?.actor_type).toBe("system");
+  expect(auditRunFacts(entry, identities, en)?.[1]?.value).toBe("Engine");
+});

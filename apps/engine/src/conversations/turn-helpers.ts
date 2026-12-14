@@ -91,12 +91,15 @@ export function completionEvidenceGuard(
         successfulSaves.add(key);
         continue;
       }
-      if (successfulSaves.has(key)) continue;
-      if (isFailedToolResult(event.output)) {
-        return german
-          ? "Der Entwurf wurde nicht gespeichert. Die gespeicherte Fassung hat sich geändert oder konnte nicht aktualisiert werden. Deine Änderungen sind noch da."
-          : "The draft was not saved. The saved version changed or could not be updated. Your changes are still available.";
-      }
+      if (
+        successfulSaves.has(key) ||
+        successfulSaves.has("current") ||
+        (key === "current" && successfulSaves.size > 0)
+      )
+        continue;
+      return german
+        ? "Der Entwurf wurde nicht gespeichert. Die gespeicherte Fassung hat sich geändert oder konnte nicht aktualisiert werden. Deine Änderungen sind noch da."
+        : "The draft was not saved. The saved version changed or could not be updated. Your changes are still available.";
     }
     if (holdsWrites(event.output)) {
       const key = workflowRunKey(event.output);

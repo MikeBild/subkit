@@ -522,7 +522,7 @@ describe("overview, runs and history words", () => {
     expect(failureKey(null)).toBeNull();
     expect(failureKey("deadline_exceeded")).toBe("tasks.failure.deadline_exceeded");
     const failures = Object.keys(CATALOGS.en).filter((key) => key.startsWith("tasks.failure."));
-    expect(failures.filter((key) => key !== "tasks.failure.unknown")).toHaveLength(12);
+    expect(failures.filter((key) => key !== "tasks.failure.unknown")).toHaveLength(13);
     expect(translate("de", failureKey("turn_limit_reached") as TranslationKey)).toBe(
       "Der Run hat alle Runden verbraucht, ohne ein Ergebnis zu liefern.",
     );

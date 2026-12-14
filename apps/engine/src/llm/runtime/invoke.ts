@@ -29,6 +29,8 @@ import {
   LlmAccessMissing,
   LlmContextTooLarge,
   LlmGenerationAborted,
+  LlmOutputTruncated,
+  LlmOutputUnreadable,
   LlmProviderError,
   LlmSpendLimitReached,
 } from "../errors.ts";
@@ -350,7 +352,12 @@ interface InvokeResult<T = unknown> {
 }
 
 export function mapProviderError(err: unknown): LlmProviderError {
-  if (err instanceof LlmGenerationAborted) return err;
+  if (
+    err instanceof LlmGenerationAborted ||
+    err instanceof LlmOutputTruncated ||
+    err instanceof LlmOutputUnreadable
+  )
+    return err;
   const msg = err instanceof Error ? err.message : String(err);
   return new LlmProviderError(llmProviderErrorKind(err), msg);
 }
@@ -766,6 +773,10 @@ async function dispatchReal<T>(
         text = JSON.stringify(object);
       } else if (r.abort) {
         throw new LlmGenerationAborted(r.abort);
+      } else if (r.finish_reason === "length") {
+        throw new LlmOutputTruncated(usage.output_tokens, params.max_output_tokens ?? null);
+      } else if (r.no_object) {
+        throw new LlmOutputUnreadable(r.finish_reason ?? null);
       } else {
         throw new LlmProviderError("other", String(r.response));
       }

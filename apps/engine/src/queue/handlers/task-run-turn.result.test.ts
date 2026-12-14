@@ -460,8 +460,6 @@ describe("the language of a run", () => {
   }, 120_000);
 });
 
-const SWEEP_AT = new Date("2027-01-01T00:00:00.000Z");
-
 describe("a run that waits for the AI budget", () => {
   test("it is resumed only once the budget allows it again, and writes nothing while it does not", async () => {
     const w = await workspace();
@@ -487,21 +485,18 @@ describe("a run that waits for the AI budget", () => {
     expect(waiting).toMatchObject({ state: "waiting", waiting_reason: "budget", turns_used: 0 });
 
     const scope = { tenant_id: w.tenant_id, task_run_id: run.id };
+    const beforeDeadline = (minutes: number) =>
+      new Date(waiting.deadline_at.getTime() - minutes * 60_000);
     const trail = async () => (await auditOf(w.tenant_id, run.id)).map((row) => row.action);
     const before = await trail();
     expect(before).toEqual(["task_run.started", "task_run.waiting"]);
-    for (const minutes of [1, 2, 30])
-      expect(
-        await advanceTaskRun(db, {
-          ...scope,
-          now: new Date(SWEEP_AT.getTime() + minutes * 60_000),
-        }),
-      ).toBe("idle");
+    for (const minutes of [30, 2, 1])
+      expect(await advanceTaskRun(db, { ...scope, now: beforeDeadline(minutes) })).toBe("idle");
     expect(await trail()).toEqual(before);
     expect(await queuedJobs(run.id)).toHaveLength(0);
 
     await limit(200);
-    expect(await advanceTaskRun(db, { ...scope, now: SWEEP_AT })).toBe("resumed");
+    expect(await advanceTaskRun(db, { ...scope, now: beforeDeadline(1) })).toBe("resumed");
     expect(await trail()).toEqual([...before, "task_run.resumed"]);
     expect(await queuedJobs(run.id)).toHaveLength(1);
     script(run.conversation_id, [{ text: "Working again." }]);

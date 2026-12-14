@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { PIN } from '../../release-pin.mjs';
+import { allowWorkspaceEgressWithKey } from '../../lib/workspace-egress.mjs';
 
 const { chromium } = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
 
@@ -201,6 +202,7 @@ try {
     body: { token: bootstrapToken, admin_email: 'offline-owner@example.test', tenant_name: 'Synthetic QA Feedback' } });
   admin = boot.json.api_key;
   assert.ok(admin, 'workspace bootstrap issues the key for creating the two independent members');
+  await allowWorkspaceEgressWithKey(base, admin);
   report.setupStage = 'member-provisioning';
   author = await createUser('offline-author@example.test', 'Synthetic feedback author');
   const reader = await createUser('offline-reader@example.test', 'Synthetic feedback reader');

@@ -148,6 +148,18 @@ describe("execution outcome", () => {
     const regularItems = ((await withoutHeldEffects.json()) as { items: { id: string }[] }).items;
     expect(regularItems.some((item) => item.id === id)).toBe(false);
     expect(regularItems.some((item) => item.id === readOnlyId)).toBe(true);
+    const ids = async (query: string) =>
+      (
+        (await (
+          await fetch(`${ctx.baseUrl}/v1/executions?${query}`, { headers: auth() })
+        ).json()) as { items: { id: string }[] }
+      ).items.map((item) => item.id);
+    const trials = await ids("hold_writes=true&limit=50");
+    expect(trials).toContain(id);
+    expect(trials).toContain(readOnlyId);
+    const real = await ids("hold_writes=false&limit=50");
+    expect(real).not.toContain(id);
+    expect(real).not.toContain(readOnlyId);
   });
 
   test("a succeeded run has no failed step and records its output contract", async () => {

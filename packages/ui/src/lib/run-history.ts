@@ -8,6 +8,7 @@ const FAILED: ReadonlySet<string> = new Set(FAILED_RUN_STATUSES);
 export interface RunRecord {
   status: string;
   held_effects?: boolean | null | undefined;
+  hold_writes?: boolean | null | undefined;
   outcome?: { kind?: string } | null | undefined;
 }
 
@@ -31,10 +32,14 @@ export function runWasHeld(run: RunRecord): boolean {
   return run.outcome?.kind === "held" || run.held_effects === true;
 }
 
+export function runWasTrial(run: Pick<RunRecord, "hold_writes">): boolean {
+  return run.hold_writes === true;
+}
+
 export function runOutcomeOf(run: RunRecord): Exclude<RunOutcome, "none"> | null {
   if (FAILED.has(run.status)) return "fail";
   if (run.status !== "succeeded") return null;
-  return runWasHeld(run) ? "held" : "success";
+  return runWasHeld(run) || runWasTrial(run) ? "held" : "success";
 }
 
 export function successRate(counts: RunCounts): number | null {

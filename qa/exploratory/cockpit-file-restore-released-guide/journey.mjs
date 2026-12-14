@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import {createRequire} from 'node:module';
+import { allowWorkspaceEgress } from '../../lib/workspace-egress.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const env = process.env, base = env.QA_BASE, out = env.QA_RESULTS;
 assert.equal(new URL(base).hostname, '127.0.0.1');
@@ -53,6 +54,7 @@ try {
   cookie=local.response.headers.getSetCookie()[0].split(';')[0];
   const session={session:true};
   csrf=(await ok(prefix+'/api/v1/cockpit/bootstrap','GET',undefined,session)).csrf_token;
+  await allowWorkspaceEgress({base,prefix:prefix+'/api',cookie});
   browser=await chromium.launch({...(existsSync('/usr/bin/chromium')?{executablePath:'/usr/bin/chromium'}:{}),args:['--no-sandbox']});
   const c=await browser.newContext({locale:'en-US'});
   const [name,...value]=cookie.split('=');

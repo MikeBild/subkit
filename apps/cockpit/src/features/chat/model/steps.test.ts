@@ -117,6 +117,39 @@ describe("foldTranscript", () => {
     expect(tools).toEqual(["c1", "c2"]);
   });
 
+  test("an answered final card stays visible as its decision line, not as “1 Schritt”", () => {
+    const decided = (state: string) => ({
+      type: "tool_result",
+      call_id: "c1",
+      output: { confirmed: state === "confirmed" },
+      outcome: "ok",
+      confirmation_state: state,
+    });
+    for (const state of ["confirmed", "declined"]) {
+      const parts = [
+        call("c1", "ask_user_confirm", {
+          question: "Save, turn on in production and run once?",
+          commit_intent: { kind: "save_workflow_draft" },
+        }),
+        decided(state),
+      ];
+      const folded = messages([{ id: "a1", role: "assistant", parts }]);
+      expect(folded[0]?.map((item) => item.kind)).toEqual(["group"]);
+    }
+  });
+
+  test("a sent support report is not turned into a decision line", () => {
+    const parts = [
+      call("c1", "ask_user_confirm", {
+        kind: "support_report",
+        question: "Saving fails",
+      }),
+      { ...result("c1", { confirmed: true }), confirmation_state: "confirmed" },
+    ];
+    const folded = messages([{ id: "a1", role: "assistant", parts }]);
+    expect(folded[0]?.map((item) => item.kind)).toEqual(["steps"]);
+  });
+
   test("a run with a result stays in the fold and also shows its result", () => {
     const folded = messages([
       {

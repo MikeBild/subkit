@@ -8,5 +8,6 @@ test("the request sent by “Ursache im Chat prüfen” reads like the person's 
     expect(message).not.toMatch(
       /Tool|Code|Antworte|Answer briefly|Aktiviere nichts|Do not activate/,
     );
+    expect(message).not.toMatch(/Entwurf|draft/i);
   }
 });

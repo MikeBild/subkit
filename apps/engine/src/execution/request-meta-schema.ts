@@ -1,9 +1,54 @@
 import { z } from "@hono/zod-openapi";
 import {
   BODY_SIZE_BUCKETS,
+  MAX_MODEL_SCHEMA_VIOLATIONS,
+  MODEL_FINISH_REASONS,
+  MODEL_PROVIDER_ERROR_KINDS,
   PLACEHOLDER_TYPES,
   STATUS_CLASSES,
 } from "./core/sensitive-diagnostics.ts";
+
+export const ModelFailureDiagnosticsSchema = z
+  .object({
+    finish_reason: z
+      .enum(MODEL_FINISH_REASONS)
+      .optional()
+      .describe("Why the model stopped answering. length means it reached max_output_tokens."),
+    output_tokens: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe("Tokens the model wrote before it stopped."),
+    max_output_tokens: z
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .describe("Output token limit the model step ran with."),
+    provider_error_kind: z
+      .enum(MODEL_PROVIDER_ERROR_KINDS)
+      .optional()
+      .describe("Kind of AI provider failure. Never the provider's message."),
+    schema_violations: z
+      .array(
+        z.object({
+          path: z
+            .string()
+            .describe(
+              "JSON Pointer into the answer, built only from property names declared in output_schema and array indexes; * marks a part that is not declared.",
+            ),
+          keyword: z.string().describe("JSON Schema keyword that failed, such as maxLength."),
+        }),
+      )
+      .max(MAX_MODEL_SCHEMA_VIOLATIONS)
+      .optional()
+      .describe("Where the answer broke the step's output_schema. Never the values."),
+  })
+  .describe(
+    "Safe facts about a failed model step: finish reason, token counts, provider error kind and schema paths. Never prompt, input or answer values.",
+  )
+  .openapi("ModelFailureDiagnostics");
 
 const PlaceholderTypesSchema = z
   .record(z.string(), z.enum(PLACEHOLDER_TYPES))
@@ -204,6 +249,7 @@ const SensitiveRequestMetaSchema = z
       ),
     placeholder_types: PlaceholderTypesSchema.optional(),
     body_size: BodySizeSchema.optional(),
+    model: ModelFailureDiagnosticsSchema.optional(),
     extras: z.record(z.string(), z.unknown()).optional(),
   })
   .openapi("SensitiveRequestMeta");

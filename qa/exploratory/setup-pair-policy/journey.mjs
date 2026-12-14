@@ -201,14 +201,20 @@ try{
   try {
     const filters=new URLSearchParams({action,entry:explicit[0].id});
     await page.goto(base+'/cockpit/audit?'+filters);
-    const facts=page.getByTestId('audit-detail-facts');
+    const selectedEvent=page.getByTestId('audit-timeline-event').filter({
+      has:page.getByTestId('audit-timeline-entry-open').and(page.locator('[aria-expanded="true"]'))
+    });
+    await selectedEvent.waitFor({state:'visible',timeout:10000});
+    assert.equal(await selectedEvent.count(),1);
+    await selectedEvent.locator('summary').click();
+    const facts=selectedEvent.getByTestId('audit-detail-facts');
     await facts.waitFor({timeout:10000});
     const rows=page.getByTestId('audit-timeline-entry-open');
     await rows.nth(1).waitFor({timeout:8000});
     assert.equal(await rows.count(),2);
-    await page.getByTestId('audit-detail').screenshot({path:evidence+'/audit-policy-event.png',
+    await selectedEvent.screenshot({path:evidence+'/audit-policy-event.png',
       mask:[page.locator('input'),page.locator('code'),page.getByText(/@|[a-f0-9]{8}-[a-f0-9-]{27}/i)]});
-    report.observed.auditScreenshot={rows:2,detail:await page.getByTestId('audit-detail-title').innerText()};
+    report.observed.auditScreenshot={rows:2,detail:await selectedEvent.getByTestId('audit-timeline-entry-open').textContent()};
   } catch(error){
     report.observed.auditScreenshot={error:String(error.message).split('\n')[0]};
   }

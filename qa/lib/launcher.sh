@@ -32,7 +32,7 @@ qa_launcher_begin() {
   export GITHUB_OUTPUT="$QA_RUNTIME/release-output" QA_RELEASE_CACHE="$QA_RUNTIME/assets"
   local shared=(qa/lib/launcher.sh qa/lib/verify-log.py qa/lib/oidc-issuer.mjs qa/lib/product-journey.mjs qa/lib/doc-journey.mjs
     qa/lib/local-connectors.mjs qa/lib/local-data-services.mjs
-    qa/lib/stdio-journey.mjs qa/lib/stdio-cockpit.mjs qa/lib/fixtures/env-dump-mcp.mjs
+    qa/lib/stdio-journey.mjs qa/lib/stdio-cockpit.mjs qa/lib/fixtures/env-dump-mcp.mjs qa/lib/workspace-egress.mjs
     qa/release.py qa/release-public-key.pem qa/release-pin.sh qa/lib/database.sh qa/lib/reset-database.mjs
     qa/lib/object-store.sh qa/lib/compose-object-store-secret.sh qa/lib/reset-bucket.mjs
     qa/provider-suites/compose-teardown.sh)

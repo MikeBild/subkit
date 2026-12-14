@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { allowWorkspaceEgress } from "../../apps/engine/src/test-helpers/egress.ts";
 import { boot, cli, type E2EEnv, expectSuccess, parseJson, run, shutdown } from "./setup.ts";
 
 const TINY_CONTENT = "tiny fixture content for subkit files e2e tests";
@@ -14,6 +15,7 @@ let smallPath: string;
 
 beforeAll(async () => {
   env = await boot("files-lifecycle", { llm: "mock" });
+  await allowWorkspaceEgress(env.db, env.tenantId);
 
   fixtureDir = mkdtempSync(join(tmpdir(), "subkit-files-e2e-fixtures-"));
   tinyPath = join(fixtureDir, "tiny.txt");

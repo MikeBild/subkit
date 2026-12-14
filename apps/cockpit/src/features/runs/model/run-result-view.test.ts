@@ -80,3 +80,18 @@ test("the environment of a run maps to its label", () => {
   expect(environmentLabelKey(undefined)).toBeNull();
   expect(environmentLabelKey("staging")).toBeNull();
 });
+
+test("the step summary counts unreached planned steps and steps skipped behind a held write", () => {
+  const done = { status: "succeeded" };
+  const behindHeld = { status: "skipped", error: { code: "skipped_dependency_held" } };
+  const branchSkip = { status: "skipped" };
+  expect(stepsSummary([done, done, { ...done, held: true }, behindHeld], 6)).toEqual({
+    key: "runs.flow.progress",
+    values: { done: 2, count: 6 },
+  });
+  expect(stepsSummary([done, branchSkip])).toEqual({
+    key: "runs.flow.allDone.other",
+    values: { count: 2 },
+  });
+  expect(stepsSummary([done, done], 1)?.values.count).toBe(2);
+});

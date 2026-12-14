@@ -28012,6 +28012,9 @@
             ],
             "description": "Coarse size of the request body that was built."
           },
+          "model": {
+            "$ref": "#/components/schemas/ModelFailureDiagnostics"
+          },
           "extras": {
             "type": "object",
             "additionalProperties": {}
@@ -28035,6 +28038,70 @@
           "connector_id",
           "connector_slug"
         ]
+      },
+      "ModelFailureDiagnostics": {
+        "type": "object",
+        "properties": {
+          "finish_reason": {
+            "type": "string",
+            "enum": [
+              "stop",
+              "length",
+              "content-filter",
+              "tool-calls",
+              "error",
+              "interrupted",
+              "other"
+            ],
+            "description": "Why the model stopped answering. length means it reached max_output_tokens."
+          },
+          "output_tokens": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Tokens the model wrote before it stopped."
+          },
+          "max_output_tokens": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Output token limit the model step ran with."
+          },
+          "provider_error_kind": {
+            "type": "string",
+            "enum": [
+              "rate_limit",
+              "quota_exhausted",
+              "overloaded",
+              "context_length_exceeded",
+              "key_rejected",
+              "model_unsupported",
+              "other"
+            ],
+            "description": "Kind of AI provider failure. Never the provider's message."
+          },
+          "schema_violations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "JSON Pointer into the answer, built only from property names declared in output_schema and array indexes; * marks a part that is not declared."
+                },
+                "keyword": {
+                  "type": "string",
+                  "description": "JSON Schema keyword that failed, such as maxLength."
+                }
+              },
+              "required": [
+                "path",
+                "keyword"
+              ]
+            },
+            "maxItems": 10,
+            "description": "Where the answer broke the step's output_schema. Never the values."
+          }
+        },
+        "description": "Safe facts about a failed model step: finish reason, token counts, provider error kind and schema paths. Never prompt, input or answer values."
       },
       "SandboxRequestMeta": {
         "type": "object",
@@ -28940,6 +29007,16 @@
               "timeout"
             ],
             "description": "Class of the upstream answer that stopped the run: 4xx for sign-in or validation, 5xx for the service, network or timeout. Present when the stopping step reached or tried to reach a service. Never the exact status."
+          },
+          "model": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModelFailureDiagnostics"
+              },
+              {
+                "description": "Safe facts about the model step that stopped the run, such as finish_reason length with output_tokens and max_output_tokens, or the schema paths its answer broke. Present only when a model step failed. Never prompt, input or answer values."
+              }
+            ]
           },
           "error_code": {
             "type": [
@@ -34387,6 +34464,20 @@
               "type": "string"
             }
           },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorResponseFile"
+            },
+            "description": "Files the response carried (a binary body or a base64 payload inside JSON). Each is stored once and replaced in `body` by its handle; download it from /v1/files/{id}/content or read its text in parts with the read_file tool."
+          },
+          "files_not_stored": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorResponseFileNotStored"
+            },
+            "description": "Files the response carried that could not be stored, with the reason and next step."
+          },
           "metadata": {
             "$ref": "#/components/schemas/ConnectorCallMetadata"
           }
@@ -34399,6 +34490,110 @@
           "body_byte_count",
           "health",
           "metadata"
+        ]
+      },
+      "ConnectorResponseFile": {
+        "type": "object",
+        "properties": {
+          "$file": {
+            "type": "string",
+            "description": "File reference (`fid_…`)."
+          },
+          "filename": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "description": "Where the file sat in the response body; empty for a binary body."
+          },
+          "read_with": {
+            "type": "string",
+            "enum": [
+              "read_file"
+            ]
+          }
+        },
+        "required": [
+          "$file",
+          "filename",
+          "content_type",
+          "size_bytes",
+          "sha256",
+          "path",
+          "read_with"
+        ]
+      },
+      "ConnectorResponseFileNotStored": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "file_not_stored"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          },
+          "filename": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "error",
+          "filename",
+          "content_type",
+          "size_bytes",
+          "path"
         ]
       },
       "ConnectorCallMetadata": {
@@ -37329,6 +37524,27 @@
           },
           "updated_at": {
             "type": "string"
+          },
+          "usage_daily": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "date",
+                "count"
+              ]
+            },
+            "description": "Successful explicit Chat loads per UTC day, today and the preceding 13 days. Missing dates have zero usage; empty history is an empty array."
           }
         },
         "required": [
@@ -37339,6 +37555,7 @@
           "status",
           "scope",
           "updated_at",
+          "usage_daily",
           "category",
           "applies_to",
           "slug",
@@ -39201,6 +39418,7 @@
               "budget_exhausted",
               "deadline_exceeded",
               "turn_limit_reached",
+              "question_expired",
               null
             ]
           },
@@ -39533,6 +39751,7 @@
               "budget_exhausted",
               "deadline_exceeded",
               "turn_limit_reached",
+              "question_expired",
               null
             ]
           },
@@ -75039,6 +75258,20 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Filter by trial runs. `true` returns only runs started with writes held (nothing was sent, even when no write step was reached); `false` returns only real runs."
+            },
+            "required": false,
+            "description": "Filter by trial runs. `true` returns only runs started with writes held (nothing was sent, even when no write step was reached); `false` returns only real runs.",
+            "name": "hold_writes",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "format": "uuid"
             },
             "required": false,
@@ -91369,6 +91602,16 @@
               }
             }
           },
+          "409": {
+            "description": "approval_required — an MCP client or API-key caller needs a person's approval under the Egress rule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "416": {
             "description": "range_not_satisfiable",
             "content": {
@@ -91619,6 +91862,16 @@
           },
           "404": {
             "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "approval_required — an MCP client or API-key caller needs a person's approval under the Egress rule",
             "content": {
               "application/json": {
                 "schema": {

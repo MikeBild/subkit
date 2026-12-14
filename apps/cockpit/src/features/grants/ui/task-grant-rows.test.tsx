@@ -155,7 +155,7 @@ describe("the notice about workflows that cannot be allowed permanently", () => 
     ["workflow_not_active", "Dieser Workflow ist nicht aktiv, aktiviere ihn auf seiner Seite."],
     [
       "workflow_sensitive",
-      "Dieser Workflow ist vertraulich und lässt sich deshalb aus keiner Aufgabe starten.",
+      "Dieser Workflow ist vertraulich und lässt sich erst aus einer Aufgabe starten, wenn du ihn im Chat nicht mehr vertraulich führst.",
     ],
     [
       "workflow_not_readable",

@@ -31,6 +31,8 @@ export { suggestAuthorityBounds } from "./authority-suggestions.ts";
 export {
   type AutomationReadiness,
   inspectAutomationReadiness,
+  modelFacingReview,
+  reviewAutomationEnvironment,
 } from "./automation-readiness.ts";
 export { runLoopToForEachV2Backfill } from "./backfills/loop-to-for-each-v2.ts";
 export { runModelStepV1Backfill } from "./backfills/model-step-v1.ts";
@@ -57,6 +59,10 @@ export {
   workflowSlug,
 } from "./core/definition.ts";
 export { modelCallLabel } from "./core/model-call-effect.ts";
+export {
+  MODEL_OUTPUT_LIMIT_RULE,
+  modelOutputLimitWarnings,
+} from "./core/model-output-limit-lint.ts";
 export { modelStepPlaceholderRefusal, modelStepPlaceholders } from "./core/model-step-checks.ts";
 export { type PlaceholderKind, parsePlaceholders } from "./core/placeholder-parser.ts";
 export {
@@ -117,8 +123,10 @@ export {
   ReportDeliveryBoundarySchema,
   ReportDeliveryRefusalSchema,
 } from "./report-delivery-boundary.ts";
+export { REPORT_MODEL_TEXT_RULE, reportModelTextWarnings } from "./report-delivery-lint.ts";
 export { reportBoundariesFromManifest } from "./report-delivery-proposal.ts";
 export type { RequestBoundary } from "./request-boundary.ts";
+export { resolveWorkflowReviewManifest } from "./review-manifest.ts";
 export * from "./review-receipt.ts";
 export {
   describeUnsetWriteInputs,

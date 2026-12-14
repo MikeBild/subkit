@@ -12,7 +12,7 @@ import {
   statSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { pathAllowedPersonal } from "@shared/local-policy/paths.ts";
 import { and, eq } from "drizzle-orm";
 import { signAssertion } from "../../../../desktop/src/main/runner-key.ts";
@@ -37,6 +37,7 @@ import { executeDeviceTool } from "../../conversations/tools/device-tools/run.ts
 import { connectors, deviceCommands, deviceRunners } from "../../db/schema/index.ts";
 import { createOrReuseDesktopInstallation } from "../../identity/index.ts";
 import { startListener, stopListener } from "../../pubsub/listener.ts";
+import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { waitFor } from "../../test-helpers/determinism/wait.ts";
 import { makeToolCtx, seedConversation } from "../../test-helpers/seed.ts";
 import { createJourneyCtx, JOURNEY_HOOK_TIMEOUT, type JourneyCtx, journeyFetch } from "./setup.ts";
@@ -59,14 +60,26 @@ const fromRunner: RunnerToMain[] = [];
 let toRunner: ((message: MainToRunner) => void) | null = null;
 
 function personalBase(): string {
-  const candidates = [join(process.cwd(), "dist", "journeys"), homedir(), "/Users/Shared"];
+  const candidates = [
+    testEnv.SUBKIT_TEST_FIXTURE_ROOT,
+    join(process.cwd(), "dist", "journeys"),
+    homedir(),
+    "/Users/Shared",
+  ];
   for (const candidate of candidates) {
+    if (!candidate) continue;
+    let probe: string | undefined;
     try {
       mkdirSync(candidate, { recursive: true });
       const real = realpathSync(candidate);
-      const probe = join(real, "probe");
-      if (pathAllowedPersonal(probe, probe, { os: "darwin", keep_out: [] }).ok) return real;
-    } catch {}
+      if (!pathAllowedPersonal(real, real, { os: "darwin", keep_out: [] }).ok) continue;
+      probe = mkdtempSync(join(real, "device-files-probe-"));
+      return real;
+    } catch {
+      continue;
+    } finally {
+      if (probe) rmSync(probe, { recursive: true, force: true });
+    }
   }
   throw new Error("no folder outside system and hidden places to run the device journey in");
 }
@@ -171,7 +184,10 @@ beforeAll(async () => {
 afterAll(async () => {
   toRunner?.({ type: "shutdown" });
   await stopListener();
-  if (tree) rmSync(tree, { recursive: true, force: true });
+  if (tree) {
+    rmSync(tree, { recursive: true, force: true });
+    expect(existsSync(tree)).toBe(false);
+  }
   if (ctx?.cleanup) await ctx.cleanup();
 }, JOURNEY_HOOK_TIMEOUT);
 
@@ -215,6 +231,13 @@ async function chatTool(message: string, name: string, input: Record<string, unk
 }
 
 describe("a Mac runs files steps for its person", () => {
+  test("bug #1406: the configured fixture root hosts a private journey tree", () => {
+    const root = testEnv.SUBKIT_TEST_FIXTURE_ROOT;
+    if (root) expect(dirname(tree)).toBe(realpathSync(root));
+    expect(statSync(tree).mode & 0o777).toBe(0o700);
+    expect(pathAllowedPersonal(tree, tree, { os: "darwin", keep_out: [] }).ok).toBe(true);
+  });
+
   test("the desktop enrolls its runner and the heartbeat offers files", async () => {
     const { installation } = await createOrReuseDesktopInstallation(
       ctx.db,

@@ -77,6 +77,8 @@ export {
   acquireConversationTurn as registerConversationAbort,
   bindConversationTurn,
   conversationTurnId,
+  conversationTurnInFlight,
+  conversationTurnStartedAfter,
   finishConversationTurn,
   parkConversationTurn,
   reconcileInterruptedConversationTurn,

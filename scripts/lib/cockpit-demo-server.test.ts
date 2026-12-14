@@ -59,6 +59,10 @@ describe("repository eval fixture", () => {
       "/v2/droplets/{id}": "get",
       "/gmail/v1/users/me/profile": "get",
       "/gmail/v1/users/me/messages/send": "post",
+      "/gmail/v1/users/me/messages": "get",
+      "/gmail/v1/users/me/messages/{id}": "get",
+      "/repos/eval-org/nod/commits": "get",
+      "/repos/eval-org/nod/commits/{sha}": "get",
     };
     for (const [path, method] of Object.entries(required)) {
       expect(spec.paths[path]?.[method]?.responses["200"]).toBeDefined();
@@ -222,5 +226,49 @@ describe("local provider eval fixtures", () => {
     );
     expect(registration.status).toBe(201);
     expect(await registration.json()).toMatchObject({ client_id: "eval-local-mcp" });
+  });
+});
+
+describe("scheduled research report fixture", () => {
+  test("lists commits since a timestamp and returns each commit with its files", async () => {
+    const all = await (
+      await demoResponse(
+        new Request("http://demo-api:8080/repos/eval-org/nod/commits?per_page=100"),
+      )
+    ).json();
+    expect(all).toHaveLength(3);
+    const recent = await (
+      await demoResponse(
+        new Request("http://demo-api:8080/repos/eval-org/nod/commits?since=2026-12-13T12:00:00Z"),
+      )
+    ).json();
+    expect(recent).toHaveLength(2);
+    const detail = await (
+      await demoResponse(
+        new Request(`http://demo-api:8080/repos/eval-org/nod/commits/${all[0].sha}`),
+      )
+    ).json();
+    expect(detail.files.length).toBeGreaterThan(0);
+    const missing = await demoResponse(
+      new Request(`http://demo-api:8080/repos/eval-org/nod/commits/${"0".repeat(40)}`),
+    );
+    expect(missing.status).toBe(404);
+  });
+
+  test("lists one previous report and returns it as a raw message", async () => {
+    const list = await (
+      await demoResponse(new Request("http://demo-api:8080/gmail/v1/users/me/messages?q=in:sent"))
+    ).json();
+    expect(list.messages).toEqual([{ id: "prior-report-1" }]);
+    const message = await (
+      await demoResponse(
+        new Request("http://demo-api:8080/gmail/v1/users/me/messages/prior-report-1?format=raw"),
+      )
+    ).json();
+    expect(Buffer.from(message.raw, "base64url").toString("utf8")).toContain("Previous report");
+    const send = await demoResponse(
+      new Request("http://demo-api:8080/gmail/v1/users/me/messages/send"),
+    );
+    expect(send.status).toBe(405);
   });
 });

@@ -75,7 +75,8 @@ const preview: ChatSensitivePreview = {
 
 const testRun: ChatSensitiveTestRun = {
   succeeded: false,
-  steps: { succeeded: 2, failed: 1, held: 1 },
+  warned: false,
+  steps: { total: 4, succeeded: 2, failed: 1, held: 1, skipped: 0, acceptedErrors: 0 },
   reads: [{ step: "S-READ", items: 120, complete: false }],
   checks: "passed",
   executionId: null,

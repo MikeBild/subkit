@@ -24,6 +24,14 @@ export const FINAL_RUN_CARD_COPY = {
       "Der Probe-Run hat geklappt. Öffne den Link in SubKit: Dort speicherst du den Workflow, schaltest ihn im Echtbetrieb ein und startest den ersten Run.",
     linkLine: "Öffne den Link und bestätige dort den finalen Run in SubKit.",
     linkLabel: "In SubKit öffnen",
+    turnOn: {
+      probed:
+        "Der Probe-Run hat geklappt. Ein Klick auf der Karte oder ein „ja“ speichert den Workflow und schaltet ihn im Echtbetrieb ein. Er läuft dann bei seinem nächsten Auslöser.",
+      ready:
+        "Ein Klick auf der Karte oder ein „ja“ speichert den Workflow und schaltet ihn im Echtbetrieb ein. Er läuft dann bei seinem nächsten Auslöser.",
+      question: "Speichern und im Echtbetrieb einschalten?",
+      summary: "Speichern und einschalten",
+    },
   },
   en: {
     probed:
@@ -37,6 +45,14 @@ export const FINAL_RUN_CARD_COPY = {
       "The trial run worked. Open the link in SubKit: there you save the workflow, turn it on in production and start the first run.",
     linkLine: "Open the link and confirm the final run in SubKit.",
     linkLabel: "Open in SubKit",
+    turnOn: {
+      probed:
+        "The trial run worked. One click on the card or a “yes” saves the workflow and turns it on in production. It then runs at its next trigger.",
+      ready:
+        "One click on the card or a “yes” saves the workflow and turns it on in production. It then runs at its next trigger.",
+      question: "Save and turn on in production?",
+      summary: "Save and turn on",
+    },
   },
 } as const;
 

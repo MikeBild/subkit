@@ -98,7 +98,8 @@ isolated("Chat › the activity line follows the steps of a running turn", async
 
   clock.advance(3 * 60_000);
   await app.settle(260);
-  expect(app.find("chat-activity-idle")?.textContent).toBe("· 3 min");
+  expect(app.find("chat-activity-idle")?.textContent).toBe("· 3 min ohne neuen Schritt");
+  expect(app.find("chat-activity-elapsed")?.textContent).toMatch(/^· Seit \d+:\d\d min$/);
   expect(line()?.contains(app.find("chat-activity-idle"))).toBe(false);
 
   turn.push("tool_result", {
