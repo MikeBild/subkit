@@ -48,6 +48,12 @@ class InputPreferencesTest(unittest.TestCase):
         self.assertEqual(result["first_failed_step"], {"phase": 0, "index": 1, "op": "click"})
         self.assertEqual(result["observations"][0]["phase"], 1)
 
+    def test_ac2_settings_checkpoint_precedes_each_language_read(self):
+        for phase in journeys.by_id()["desktop-language-persists"].phases:
+            read_index = next(i for i, step in enumerate(phase) if step["op"] == "read_language")
+            self.assertEqual(phase[read_index - 1]["op"], "verify_settings")
+            self.assertFalse(phase[read_index - 1].get("assert", False))
+
     def test_ac2_profile_snapshots_are_diagnostics_only(self):
         for snapshot in (None, {}, [], "unexpected", {"settings": None},
                          {"settings": []}, {"settings": {"locale": "en"}}):
@@ -280,6 +286,25 @@ class AcceptanceRegressionTest(unittest.TestCase):
         self.assertNotIn("private", json.dumps(diagnostic))
         self.assertNotIn("secret", json.dumps(diagnostic))
         self.assertNotIn("language_diagnostics", self.execute(self.transcript(True)))
+
+    def test_ac2_settings_failure_retains_safe_surface_evidence(self):
+        for observed in (False, True):
+            with self.subTest(observed=observed):
+                row = {"index": 2, "op": "verify_settings", "ok": observed,
+                    "detail": {"language_diagnostics": {"first_missing": "none" if observed else "settings-surface",
+                        "controls": [], "settings_surface": {"observed": observed,
+                            "windows": [{"markers": ["launch-at-login", "notifications", "connect-form", "private"],
+                                "roles": {"AXButton": 7, "secret": 99}, "title": "private"}]}}}}
+                transcript = {"pid": 202, "status": "step_failed", "steps": [row],
+                    "failed_step": row, "captures": {}}
+                result = self.execute(transcript, journey_id="desktop-language-persists")
+                self.assertEqual(result["status"], "inconclusive")
+                diagnostic = result["language_diagnostics"]
+                self.assertEqual(diagnostic["first_failed_step"]["op"], "verify_settings")
+                observation = diagnostic["observations"][0]
+                self.assertEqual(observation["first_missing"], "none" if observed else "settings-surface")
+                self.assertEqual(observation["settings_surface"], {"observed": observed,
+                    "windows": [{"markers": ["launch-at-login", "notifications", "connect-form"], "roles": {"AXButton": 7}}]})
 
     def test_ac3_existing_process_is_never_terminated(self):
         for journey_id in ('desktop-correct-malformed-invitation-input', 'desktop-language-persists'):

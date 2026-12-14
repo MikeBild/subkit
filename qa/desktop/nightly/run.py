@@ -139,9 +139,9 @@ def language_diagnostics(transcripts):
         if failed and first_failed is None:
             first_failed = {"phase": phase, "index": failed.get("index"),
                             "op": failed.get("op") if failed.get("op") in
-                            {"read_language", "change_language", "click", "wait_text", "sleep"} else "other"}
+                            {"verify_settings", "read_language", "change_language", "click", "wait_text", "sleep"} else "other"}
         for row in transcript.get("steps", [])[:100]:
-            if row.get("op") not in {"read_language", "change_language"}:
+            if row.get("op") not in {"verify_settings", "read_language", "change_language"}:
                 continue
             raw = row.get("detail", {}).get("language_diagnostics", {})
             controls = []
@@ -156,8 +156,20 @@ def language_diagnostics(transcripts):
             missing = raw.get("first_missing")
             observations.append({"phase": phase, "index": row.get("index"), "op": row["op"],
                 "first_missing": missing if missing in {"de-toggle", "three-sibling-controls", "unique-selection",
-                    "target-selection", "none"} else "diagnostics-unavailable",
+                    "target-selection", "settings-surface", "none"} else "diagnostics-unavailable",
                 "controls": controls})
+            surface = raw.get("settings_surface")
+            if isinstance(surface, dict):
+                windows = []
+                for window in surface.get("windows", [])[:8]:
+                    windows.append({
+                        "markers": [m for m in window.get("markers", [])[:8]
+                                    if m in {"launch-at-login", "notifications", "connect-form", "welcome"}],
+                        "roles": {k: min(v, 2500) for k, v in list(window.get("roles", {}).items())[:40]
+                                  if k.startswith("AX") and k.isalnum() and len(k) <= 64
+                                  and type(v) is int and v >= 0}})
+                observations[-1]["settings_surface"] = {
+                    "observed": surface.get("observed") is True, "windows": windows}
     return {"source": "ax", "observations": observations, "first_failed_step": first_failed}
 
 

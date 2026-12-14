@@ -49,6 +49,19 @@ func languageDiagnosticValue(_ value: Any?) -> Any {
   return "[redacted]"
 }
 
+// Release v14.11.2 Settings row labels; menu titles are not surface evidence.
+func settingsMarkers(_ texts: [String]) -> [String] {
+  let markers = [
+    ("launch-at-login", ["Launch when you log in to your computer", "Beim Anmelden am Computer starten"]),
+    ("notifications", ["Notifications", "Benachrichtigungen"]),
+    ("connect-form", ["Server address", "Serveradresse"]),
+    ("welcome", ["Welcome to SubKit Desktop", "Willkommen bei SubKit Desktop"])
+  ]
+  return markers.compactMap { id, labels in
+    texts.contains { matches($0, labels, contains: false) } ? id : nil
+  }
+}
+
 if CommandLine.arguments.count == 2 && CommandLine.arguments[1] == "--self-test" {
   // Pure checks that run before any product launch.
   precondition(matches("Server not reachable", ["server not reachable"], contains: false))
@@ -64,7 +77,13 @@ if CommandLine.arguments.count == 2 && CommandLine.arguments[1] == "--self-test"
   precondition(languageDiagnosticValue("private@example.test") as? String == "[redacted]")
   precondition(languageDiagnosticValue(nil) is NSNull)
   precondition((languageDiagnosticValue(false) as? NSNumber)?.boolValue == false)
-  print("{\"status\":\"passed\",\"checks\":13}")
+  precondition(settingsMarkers(["Settings", "DE", "EN"]).isEmpty)
+  precondition(settingsMarkers(["Launch when you log in to your computer", "Notifications"]).count == 2)
+  precondition(settingsMarkers(["Beim Anmelden am Computer starten", "Benachrichtigungen"]).count == 2)
+  precondition(settingsMarkers(["Notifications"]).count == 1)
+  precondition(settingsMarkers(["Server address"]) == ["connect-form"])
+  precondition(settingsMarkers(["Welcome to SubKit Desktop"]) == ["welcome"])
+  print("{\"status\":\"passed\",\"checks\":19}")
   exit(0)
 }
 
@@ -520,7 +539,7 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
     let value = stringValue(input) ?? ""
     if let name = step["as"] as? String { captures[name] = value }
     return (true, ["value": value])
-  case "read_language", "change_language":
+  case "verify_settings", "read_language", "change_language":
     // Find the three language toggles as siblings, independent of the localized system label.
     func languageControls() -> [String: AXUIElement] {
       guard let de = find(["DE"], roles: toggleRoles).first else { return [:] }
@@ -540,6 +559,25 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
         }
       }
       return [:]
+    }
+    func settingsSurface() -> [String: Any] {
+      let windows: [[String: Any]] = appWindows().prefix(8).map { window in
+        let elements = walk(window)
+        let markers = settingsMarkers(elements.flatMap { visibleStrings($0) })
+        var roles: [String: Int] = [:]
+        for item in elements {
+          let name = role(item)
+          if name.hasPrefix("AX"), roles.count < 40 || roles[name] != nil {
+            roles[name, default: 0] += 1
+          }
+        }
+        return ["markers": markers, "roles": roles]
+      }
+      let observed = windows.contains {
+        let markers = $0["markers"] as? [String] ?? []
+        return markers.contains("launch-at-login") && markers.contains("notifications")
+      }
+      return ["observed": observed, "windows": windows]
     }
     func diagnosticDetail(_ firstMissing: String) -> [String: Any] {
       var controls: [[String: Any]] = []
@@ -568,7 +606,12 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
           for sibling in children(parent).prefix(8) { record(sibling, "child") }
         }
       }
-      return ["first_missing": firstMissing, "controls": controls]
+      return ["first_missing": firstMissing, "controls": controls, "settings_surface": settingsSurface()]
+    }
+    if op == "verify_settings" {
+      let observed = waitFor(timeout) { settingsSurface()["observed"] as? Bool == true }
+      return (observed, ["source": "ax", "language_diagnostics":
+        diagnosticDetail(observed ? "none" : "settings-surface")])
     }
     func selection() -> String? {
       let selected = languageControls().filter { _, item in
