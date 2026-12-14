@@ -101,10 +101,10 @@ export const tasksEn = {
   "tasks.strip.waiting.approval": "The run is waiting for your go-ahead for one step.",
   "tasks.strip.waiting.no_progress": "The run is stuck and needs your help.",
   "tasks.strip.waiting.budget":
-    "The run is waiting for AI allowance and continues on its own once allowance is available again.",
+    "The run is waiting for AI allowance and continues on its own once allowance is available again. It ends at its time limit.",
   "tasks.strip.waiting.question_expired": "The run asked a question and got no answer in time.",
   "tasks.strip.waiting.ai_access":
-    "The run is waiting for AI access and continues on its own once it is set up.",
+    "The run is waiting for AI access and continues on its own once it is set up. It ends at its time limit.",
   "tasks.strip.waiting.turn_stopped": "The run is on hold and waits for you.",
   "tasks.strip.waiting.conversation_abandoned":
     "The conversation was abandoned, so the run could not ask its question. Continue it in a new conversation or stop the run.",
@@ -424,11 +424,11 @@ export const tasksDe: Record<keyof typeof tasksEn, string> = {
   "tasks.strip.waiting.approval": "Der Run wartet auf dein Okay für einen Schritt.",
   "tasks.strip.waiting.no_progress": "Der Run kommt nicht weiter und braucht deine Hilfe.",
   "tasks.strip.waiting.budget":
-    "Der Run wartet auf KI-Kontingent und läuft von selbst weiter, sobald wieder Kontingent da ist.",
+    "Der Run wartet auf KI-Kontingent und läuft von selbst weiter, sobald wieder Kontingent da ist. Er endet an seinem Zeitlimit.",
   "tasks.strip.waiting.question_expired":
     "Der Run hat eine Frage gestellt und nicht rechtzeitig eine Antwort bekommen.",
   "tasks.strip.waiting.ai_access":
-    "Der Run wartet auf den KI-Zugang und läuft von selbst weiter, sobald er eingerichtet ist.",
+    "Der Run wartet auf den KI-Zugang und läuft von selbst weiter, sobald er eingerichtet ist. Er endet an seinem Zeitlimit.",
   "tasks.strip.waiting.turn_stopped": "Der Run ist angehalten und wartet auf dich.",
   "tasks.strip.waiting.conversation_abandoned":
     "Die Unterhaltung wurde abgebrochen, deshalb konnte der Run seine Frage nicht stellen. Setze ihn in einer neuen Unterhaltung fort oder brich ihn ab.",

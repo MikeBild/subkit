@@ -95,7 +95,7 @@ describe("a run that waits for something the person cannot answer", () => {
     expect(markup).toContain(">Nutzung ansehen</a>");
     expect(markup).toContain('href="/cockpit/usage"');
     expect(markup).toContain(
-      "Der Run wartet auf KI-Kontingent und läuft von selbst weiter, sobald wieder Kontingent da ist.",
+      "Der Run wartet auf KI-Kontingent und läuft von selbst weiter, sobald wieder Kontingent da ist. Er endet an seinem Zeitlimit.",
     );
     expect(has(markup, "task-tile-waiting")).toBe(false);
     expect(has(markup, "task-tile-now")).toBe(false);

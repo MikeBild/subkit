@@ -294,13 +294,14 @@ describe("decideTaskRunState", () => {
 
   test("an exhausted budget and missing AI access wait", () => {
     const rest = { turn_interrupted: true, requested_check_at: at(1) };
+    const busy = { no_progress_count: 5 };
     expect(
       outcome(
-        decide({ ...rest, turn_failure: failure("llm_spend_limit_reached", at(9000)) }, stuck),
+        decide({ ...rest, turn_failure: failure("llm_spend_limit_reached", at(9000)) }, busy),
       ),
     ).toEqual(settled("waiting", { waiting_reason: "budget" }));
     expect(
-      outcome(decide({ ...rest, turn_failure: failure("ai_access_missing", at(9000)) }, stuck)),
+      outcome(decide({ ...rest, turn_failure: failure("ai_access_missing", at(9000)) }, busy)),
     ).toEqual(settled("waiting", { waiting_reason: "ai_access" }));
   });
 
