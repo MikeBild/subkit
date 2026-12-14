@@ -1,5 +1,5 @@
-import { AssertionError } from "node:assert";
 import { expect, test } from "bun:test";
+import { AssertionError } from "node:assert";
 
 const checks = await import(
   new URL("../exploratory/cockpit-skills-inventory-b/cases.mjs", import.meta.url).href
@@ -42,8 +42,8 @@ for (const state of ["initial", "selected", "restored"] as const) {
             : defect === "missing"
               ? titles.slice(1)
               : defect === "duplicate"
-                ? [...titles, titles[0]]
-                : titles.map((title) => title.split("\n")[0]);
+                ? [...titles, titles[0] ?? ""]
+                : titles.map((title) => title.split("\n")[0] ?? "");
       expect(() => checks.assertCategoryInventory(actual, inventory, "dispatch")).toThrow(
         AssertionError,
       );
