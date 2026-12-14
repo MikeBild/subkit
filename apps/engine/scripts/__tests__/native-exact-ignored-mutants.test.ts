@@ -146,7 +146,6 @@ test("bug #1460: outcome fallback exclusion binds current source and rejects sta
     }),
   ).rejects.toThrow("original differs");
 
-  // Execute the exact registered replacement, not a separate model of the fallback.
   const lines = content.split("\n");
   const { start, end } = exact.location;
   const line = lines[start.line - 1]!;
