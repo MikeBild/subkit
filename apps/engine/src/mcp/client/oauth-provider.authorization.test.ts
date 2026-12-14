@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { mcpOauthStates, vaultItems } from "../../db/schema/index.ts";
+import { withMcpCredentialObserver } from "./credential-observation.ts";
 import { makeMcpOAuthProvider } from "./oauth-provider.ts";
 import {
   ctx,
@@ -9,6 +10,7 @@ import {
   FAKE_SERVER_URL,
   makeInteractiveProvider,
   makeNonInteractiveProvider,
+  saveRefreshResponse,
   seedOAuth2Server,
   seedStateRow,
   setupOauthProvider,
@@ -295,4 +297,34 @@ describe("McpDbOAuthClientProvider tenant isolation", () => {
     const aInfo = await providerA.clientInformation();
     expect(aInfo).toBeUndefined();
   });
+});
+
+test("bug #1448: a rejected old refresh cannot invalidate its replacement", async () => {
+  const serverId = await seedOAuth2Server(tenantA, "stale-refresh-invalidation");
+  const interactive = makeInteractiveProvider(tenantA, serverId, "stale-refresh");
+  await interactive.saveTokens({
+    issuer: FAKE_ISSUER,
+    access_token: "old",
+    token_type: "Bearer",
+    refresh_token: "old-refresh",
+  });
+  const stale = makeNonInteractiveProvider(tenantA, serverId);
+  await withMcpCredentialObserver(undefined, async () => {
+    await stale.tokens();
+    // A separate request successfully rotates while this request still holds the old generation.
+    await saveRefreshResponse(makeNonInteractiveProvider(tenantA, serverId), {
+      issuer: FAKE_ISSUER,
+      access_token: "replacement",
+      token_type: "Bearer",
+      refresh_token: "new-refresh",
+    });
+    await stale.invalidateCredentials("tokens");
+  });
+  expect((await interactive.tokens())?.access_token).toBe("replacement");
+  const revoked = makeNonInteractiveProvider(tenantA, serverId);
+  await withMcpCredentialObserver(undefined, async () => {
+    await revoked.tokens();
+    await revoked.invalidateCredentials("tokens");
+  });
+  expect(await interactive.tokens()).toBeUndefined();
 });

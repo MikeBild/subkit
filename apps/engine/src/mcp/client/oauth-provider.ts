@@ -9,6 +9,7 @@ import type {
   OAuthTokens,
 } from "@modelcontextprotocol/client";
 import { discoverOAuthServerInfo } from "@modelcontextprotocol/client";
+import { OAuthTokensSchema } from "@modelcontextprotocol/core";
 import { and, desc, eq, gt } from "drizzle-orm";
 import type { LocalMcpScope } from "../../connectors/index.ts";
 import { getDriverFetch, guardedFetch } from "../../connectors/index.ts";
@@ -38,6 +39,12 @@ import { OAuthTokenEvidence } from "./token-response-evidence.ts";
 
 const CLIENT_NAME = "subkit-mcp-client";
 
+// Keep the single flight open through persistence, not just the token HTTP response.
+const refreshFlights = new WeakMap<
+  Db,
+  Map<string, Promise<{ response: Response; generation: number }>>
+>();
+
 export interface McpDbOAuthClientProviderInput {
   db: Db;
   tenant_id: string;
@@ -60,7 +67,11 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
   private readonly localOAuthScope: LocalOAuthScope;
   private readonly responseCredentials = new Map<
     string,
-    { generation: number | undefined; credential_id: string | undefined } | null
+    {
+      generation: number | undefined;
+      credential_id: string | undefined;
+      saved_generation?: number;
+    } | null
   >();
   private responseCredentialCapacityReached = false;
   private clientRegistered = false;
@@ -75,6 +86,103 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
   }
 
   readonly fetch = async (
+    target: Parameters<typeof fetch>[0],
+    init?: RequestInit,
+  ): Promise<Response> => {
+    const body = init?.body;
+    const form =
+      body instanceof URLSearchParams || typeof body === "string"
+        ? new URLSearchParams(body)
+        : undefined;
+    if (
+      this.interactive ||
+      !this.tokenEvidence.isTokenRequest(target, init) ||
+      form?.get("grant_type") !== "refresh_token"
+    )
+      return this.fetchResponse(target, init);
+    const generation = observedMcpCredentialGeneration(this.connector_id);
+    const credentialId = observedMcpCredentialId(this.connector_id);
+    if (generation === undefined || !credentialId) return this.fetchResponse(target, init);
+    const key = JSON.stringify([
+      this.tenant_id,
+      this.connector_id,
+      this.environment,
+      credentialId,
+      generation,
+      String(target),
+      createHash("sha256").update(form.toString()).digest("hex"),
+    ]);
+    let flights = refreshFlights.get(this.db);
+    if (!flights) {
+      flights = new Map();
+      refreshFlights.set(this.db, flights);
+    }
+    let flight = flights.get(key);
+    if (!flight) {
+      flight = (async () => {
+        const prior = await getCredentialForConnector(
+          this.tenant_id,
+          this.connector_id,
+          this.environment,
+          this.db,
+        );
+        if (
+          prior?.value.mode === "oauth2" &&
+          prior.row.id === credentialId &&
+          prior.row.credential_generation > generation &&
+          prior.value.issuer &&
+          prior.value.issuer === (await this.clientInformation())?.issuer
+        ) {
+          // Discovery may finish after another caller has already persisted the renewal.
+          return {
+            response: Response.json({
+              access_token: prior.value.access_token,
+              token_type: prior.value.token_type || "Bearer",
+              ...(prior.value.refresh_token ? { refresh_token: prior.value.refresh_token } : {}),
+              ...(prior.value.scope === undefined ? {} : { scope: prior.value.scope }),
+              ...(prior.row.oauth2_expires_at
+                ? {
+                    expires_in: Math.max(
+                      0,
+                      Math.floor((prior.row.oauth2_expires_at.getTime() - now()) / 1000),
+                    ),
+                  }
+                : {}),
+            }),
+            generation: prior.row.credential_generation,
+          };
+        }
+        const response = await this.fetchResponse(target, init);
+        if (!response.ok) return { response, generation };
+        const tokens = OAuthTokensSchema.parse({
+          ...(await response.clone().json()),
+          issuer: prior?.value.mode === "oauth2" ? prior.value.issuer : undefined,
+        });
+        // Bind persistence to the credential observed before the network request.
+        this.captureResponseCredential(tokens.access_token, generation, credentialId);
+        await this.saveTokens(tokens);
+        return { response, generation: generation + 1 };
+      })();
+      flights.set(key, flight);
+    }
+    try {
+      const result = await flight;
+      const response = result.response.clone();
+      if (response.ok) {
+        const tokens = OAuthTokensSchema.parse(await response.clone().json());
+        this.captureResponseCredential(tokens.access_token, generation, credentialId);
+        const binding = this.responseCredentials.get(
+          createHash("sha256").update(tokens.access_token).digest("hex"),
+        );
+        if (binding) binding.saved_generation = result.generation;
+      }
+      return response;
+    } finally {
+      if (flights.get(key) === flight) flights.delete(key);
+    }
+  };
+
+  private readonly fetchResponse = async (
     target: Parameters<typeof fetch>[0],
     init?: RequestInit,
   ): Promise<Response> => {
@@ -394,6 +502,16 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
           new Error("The refresh response has no unambiguous credential binding."),
           { code: "credential_generation_changed" },
         );
+      if (responseCredential.saved_generation !== undefined) {
+        if (
+          prior.row.credential_generation === responseCredential.saved_generation &&
+          prior.value.access_token === tokens.access_token
+        )
+          return;
+        throw Object.assign(new Error("credential changed after coordinated refresh"), {
+          code: "credential_generation_changed",
+        });
+      }
       await rotateOAuth2Tokens(
         {
           tenant_id: this.tenant_id,
@@ -544,11 +662,19 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
         this.db,
       );
       if (resolved) {
-        const row_id = resolved.row.id;
+        const row_id = observedMcpCredentialId(this.connector_id) ?? resolved.row.id;
+        const generation =
+          observedMcpCredentialGeneration(this.connector_id) ?? resolved.row.credential_generation;
         await withTenantScope(this.db, this.tenant_id, (tx) =>
           tx
             .delete(vaultItems)
-            .where(and(eq(vaultItems.tenant_id, this.tenant_id), eq(vaultItems.id, row_id))),
+            .where(
+              and(
+                eq(vaultItems.tenant_id, this.tenant_id),
+                eq(vaultItems.id, row_id),
+                eq(vaultItems.credential_generation, generation),
+              ),
+            ),
         );
       }
     }
