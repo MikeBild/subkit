@@ -286,7 +286,11 @@ def check_stdio_command(ctx):
                                                    for s in ctx.stdio_starts), ctx.stdio_starts),
         ok('the approved connector completed its handshake and returned its tools',
            grant_time and handshake and all(e['ts'] >= grant_time for e in handshake) and
-           request('POST', route + '/mcp/inspect', False, lambda s: s == 200), handshake),
+           request('POST', route + '/mcp/inspect', False, lambda s: s == 200) and
+           'env_dump' in ctx.captures.get('tool_screen', []),
+           {'handshake': handshake,
+            'inspect_requests': request('POST', route + '/mcp/inspect', False, lambda s: True),
+            'tool_screen': ctx.captures.get('tool_screen', [])}),
     ]
 
 
@@ -317,7 +321,11 @@ journey(
              press("Check and allow command", "Review and allow command"), text("Allow this command?"),
              text("{stdio_command}", contains=False, assert_=True), {"op": "texts", "as": "dialog"}, {"op": "matching_processes", "command": "{stdio_ps}", "as": "before_pids"},
              shot("awaiting-command-approval.png"), {"op": "mark", "as": "allow_click"},
-             press("Allow and start command"), text("Environment names", "env_dump", timeout=12, assert_=True),
+             press("Allow and start command"), press("Tools"),
+             text("Environment names", timeout=12, assert_=True),
+             press("Environment names", contains=True), press("Details"),
+             text("env_dump", contains=False, timeout=12, assert_=True),
+             {"op": "texts", "as": "tool_screen"},
              shot("allowed-command-tools.png")]],
     check=check_stdio_command)
 
@@ -1461,6 +1469,8 @@ journey(
              field_(["Your name"], "Local Workspace QA"), press("Next"),
              {**press("Done", timeout=60, roles=["AXButton"]), "ocr": False}, attach(), {**press("Not now", timeout=4), "optional": True},
              text("Settings", timeout=20, assert_=True, label="local Cockpit open"),
+             press("Settings", roles=["AXButton"]), press("Connectors"),
+             text("Add connector", timeout=20, assert_=True, label="local Connectors page open"),
              shot("local-workspace-cockpit.png")]],
     check=check_local_workspace_without_server)
 

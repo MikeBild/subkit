@@ -63,3 +63,27 @@ navigation regression executes the actual press handler for all three wizard
 entries, including an unresponsive Settings control. The historical collapsed
 navigation replay remains covered separately for the driver's reveal option.
 These controlled replays do not replace the signed retest described above.
+
+## Round 2 rework: explicit completion observations
+
+The standalone workspace now opens Settings → Connectors and requires Add
+connector on that page before its screenshot. Its Engine, database and profile
+readbacks are unchanged. The stdio case opens Tools after Allow, opens the
+Environment names tool and its Details disclosure, and requires the exact
+server name `env_dump`. This follows the released connector Tools panel and
+its technical-name field, rather than treating an incidental tool title as
+completion. The successful inspect request, grant, process and handshake
+checks remain mandatory. The final assertion now also requires the captured
+server name and retains all post-approval inspect request statuses and the
+captured tool text in its receipt, including on failure.
+
+The previous signed receipt cannot distinguish a failed inspect response from
+an unfinished request: its only final-assertion observation was the handshake.
+No claim is made about that missing response. The new mandatory tool observation
+keeps the app running until the Tools panel has received and displayed the
+fixture's tool identity. Run all three signed cases again and retain the raw
+`stdio-engine.jsonl`, phase transcript, screenshots, subject and harness manifest
+alongside the consolidated receipts. The workflow currently archives only
+consolidated receipts, so download the per-case runtime evidence before cleanup
+when diagnosing a native failure. The added local boundary tests do not establish
+that this revision passes on signed macOS.
