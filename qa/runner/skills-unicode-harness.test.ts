@@ -57,6 +57,7 @@ for (const width of [1280, 375]) {
     ["hidden matching row", [], false],
     ["hidden matching link", [], false],
     ["retained Blue row", [amber.title, blue.title], false],
+    ["delayed extra row after transient match", [amber.title, blue.title], false],
     ["delayed matching row", [amber.title], true],
     ["duplicate row", [amber.title, amber.title], false],
   ] as const) {
@@ -95,8 +96,12 @@ for (const width of [1280, 375]) {
                 if (${JSON.stringify(label)} !== 'retained Blue row') document.querySelector('tbody').innerHTML = '';
                 const result = await fetch('/v1/skills?q=' + encodeURIComponent(event.target.value));
                 const data = await result.json();
+                if (${JSON.stringify(label)} === 'delayed extra row after transient match') {
+                  document.querySelector('tbody').innerHTML = ${JSON.stringify(renderRows([amber.title]))};
+                }
                 setTimeout(() => { document.querySelector('tbody').innerHTML = data.html; },
-                  ${JSON.stringify(label)} === 'delayed matching row' ? 250 : 0);
+                  ${JSON.stringify(label)} === 'delayed matching row' ||
+                  ${JSON.stringify(label)} === 'delayed extra row after transient match' ? 250 : 0);
               });</script>`,
             });
           }
