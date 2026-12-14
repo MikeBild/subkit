@@ -155,3 +155,9 @@ for(const stale of [false,true]) test('AC-1: exercise binds readbacks to the cur
  });
  expect(result.status).toBe(stale?'failed':'passed');
 });
+test('AC-1: rejects a complete matching PNG for different saved pixels',async()=>{
+ const {default:sharp}=await import('sharp');
+ const bytes=await sharp({create:{width:1,height:1,channels:4,background:{r:0,g:0,b:0,alpha:1}}}).png().toBuffer();
+ const {judge}=await import(moduleUrl.href);
+ expect((await judge(0,{...good[0],asset:{content_base64:bytes.toString('base64')},http:bytes})).status).toBe('failed');
+});

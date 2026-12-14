@@ -19,8 +19,9 @@ export async function judge(index, actual) {
    assert.ok(bytes.length>8);assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
    assertCompletePng(bytes);
    // Decode pixel data, not just the header: truncated IDAT must fail too.
-   const decoded=await sharp(bytes,{failOn:'warning',limitInputPixels:4096*4096}).raw().toBuffer({resolveWithObject:true});
-   assert.ok(decoded.info.width>0 && decoded.info.height>0 && decoded.data.length>0);
+   const decoded=await sharp(bytes,{failOn:'warning',limitInputPixels:4096*4096}).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+   assert.equal(decoded.info.width,1);assert.equal(decoded.info.height,1);
+   assert.deepEqual([...decoded.data],[22,78,99,255],'Normalized PNG must contain the saved fixture pixels');
    assert.deepEqual(bytes,a.http);
    assert.ok(!JSON.stringify(a.meta).includes(a.asset.content_base64));
    assert.ok(!/content_base64|data:image\//.test(JSON.stringify(a.meta)));
