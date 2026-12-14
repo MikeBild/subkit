@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {appendFileSync,readFileSync} from 'node:fs';
+import { allowWorkspaceEgressWithKey } from '../../lib/workspace-egress.mjs';
 
 const {QA_BASE:base, QA_HISTORY_OUTPUT:out}=process.env;
 const bootstrapToken=readFileSync('bootstrap-token','utf8');
@@ -127,6 +128,7 @@ try {
     llm_provider:'mock',llm_api_key:'mock',
   }})).json;
   admin=boot.api_key;
+  await allowWorkspaceEgressWithKey(base,admin);
   const member=await createUser('dispatch-member@subkit-qa.example','member');
   const loginKey=await issueKey(member.id,'Browser session');
   const readKey=await issueKey(member.id,'Independent member readback');

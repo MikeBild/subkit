@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { apiKeySession } from "./lib/api-key-session.ts";
 import { applyCockpitDemoBranding } from "./lib/cockpit-demo-branding.ts";
 import { cockpitDemoCheckoutFingerprint } from "./lib/cockpit-demo-fingerprint.ts";
 import {
@@ -529,6 +530,7 @@ async function main(): Promise<void> {
   await seedDemoApproval(identities);
   if (!state.filesReady) {
     state.uploadedFiles ??= {};
+    const { cookie } = await apiKeySession(BASE, key);
     for (const file of demoFiles) {
       const uploaded = state.uploadedFiles[file.filename]
         ? { id: state.uploadedFiles[file.filename] }
@@ -549,7 +551,7 @@ async function main(): Promise<void> {
         description: file.description,
       });
       const content = await fetch(`${BASE}/v1/files/${uploaded.id}/content`, {
-        headers: { authorization: `Bearer ${key}` },
+        headers: { cookie },
       });
       if (!content.ok || (await content.text()) !== file.content)
         fail(`Demo file download mismatch: ${file.filename}`);
