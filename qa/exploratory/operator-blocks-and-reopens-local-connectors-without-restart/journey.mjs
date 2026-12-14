@@ -63,6 +63,8 @@ async function main() {
     service = await startLoopbackService('127.0.0.1');
     const { key, reader, ownerId } = await journey.owner();
     const steps = connectorSteps(journey);
+    const initialSetting = (await journey.ok(`/v1/settings/${SETTING}`, { key })).value;
+    assert.ok(['allow', 'deny'].includes(initialSetting));
     const at = now();
     const slug = 'qa-local-' + randomUUID().slice(0, 12);
     const connector = await steps.createHttp(key, { slug, baseUrl: `http://localhost:${service.port}`, marker: 'before' });
@@ -87,7 +89,7 @@ async function main() {
         const deny = await steps.setSetting(key, SETTING, 'deny');
         const denied = await leg('denied');
         const allow = await steps.setSetting(key, SETTING, 'allow');
-        if (allow.status === 200 && allow.effective === 'allow') settingNeedsRestore = false;
+        if (allow.status === 200 && allow.effective === initialSetting) settingNeedsRestore = false;
         const reopened = await leg('reopened');
         const audit = await steps.audit(reader, { action: 'settings.changed', resourceId: SETTING, since: at });
         const observed = { at, consent, operator_id: ownerId, connector_id: connector.id, before, deny, denied, allow, reopened, audit,
@@ -100,11 +102,11 @@ async function main() {
       });
       row.status = decide(row.observed, flipped() ? 'ignored' : EXPECTATION);
     } finally {
-      // The isolated launcher owns the workspace; restore its default even after a failed leg.
+      // Restore the captured effective value, including after a failed leg.
       if (settingNeedsRestore) {
-        const restored = await steps.setSetting(key, SETTING, 'allow');
+        const restored = await steps.setSetting(key, SETTING, initialSetting);
         assert.equal(restored.status, 200);
-        assert.equal(restored.effective, 'allow');
+        assert.equal(restored.effective, initialSetting);
       }
       await journey.ok(`/v1/connectors/${connector.id}`, { key, method: 'DELETE' }, [200, 204]);
     }
