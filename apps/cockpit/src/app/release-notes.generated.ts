@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "02b58682d531a465905e2273c073d44d53ec3062",
+  "source": "29b75fa6d07fe28bdacf72fff25c58f48da854e8",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2802,6 +2802,17 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "The chat offers the final “save and turn on” card only when the workflow can actually be approved, and it no longer reopens after you answer. Steps that still block approval are named the same way in the chat, on the workflow page and in the API, including a clear reason when a step pages through results without a limit.",
         "Clearer status across the workflow and run pages: a workflow shows as on only once it has an approval, trial runs no longer count toward the success rate, confidential results can be opened with “Show result”, and the support card tells you before you write that sending still needs an approval."
       ]
+    },
+    {
+      "version": "v14.11.6",
+      "notes": [],
+      "highlights": [
+        "A task run whose question nobody answered in time now ends as failed and says why, instead of waiting forever and holding back the task’s next scheduled runs.",
+        "A question or approval still open when a task run reaches its deadline or turn limit now ends the run, so the schedule moves on.",
+        "When a model step in a confidential workflow fails, the run now says why: the answer was cut off at its output limit, did not match the output schema, or the provider refused it. It names the next step, and no content from the run is shown.",
+        "A cut-off model answer names the output limit it hit and tells you to raise it.",
+        "Connecting a local (stdio) connector in the Cockpit no longer fails after you allow it, because the test and the tool inspection no longer start it twice at the same time."
+      ]
     }
   ],
   "unpublished": {
@@ -3161,6 +3172,15 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "When a model step in a confidential workflow fails, the run now says why: the answer was cut off at its output limit, did not match the output schema, or the provider refused it. It names the next step, and no content from the run is shown.",
       "A cut-off model answer names the output limit it hit and tells you to raise it.",
       "Connecting a local (stdio) connector in the Cockpit no longer fails after you allow it, because the test and the tool inspection no longer start it twice at the same time."
+    ],
+    "14.11.7": [
+      "When you ask the assistant to save a workflow as a draft and not turn it on, it now keeps to that: it no longer starts a live run or offers the card that saves, turns on and runs the workflow.",
+      "“A trial run is fine, but do not start a live run” now leaves the trial run available, so the assistant can test the workflow with outgoing messages held and save a checked draft.",
+      "Asking how the trial run went no longer reopens a card you already answered.",
+      "A workflow whose declared schedule cannot supply a required input (such as the report recipient) is no longer reported as ready to approve: readiness names the trigger with schedule_input_missing and says how to fix it, instead of letting every scheduled run stop for missing input.",
+      "Downloading a file with an API key or through an MCP client now follows your Egress rules: without an Allow rule, SubKit asks a person first, the same way it does for connector calls.",
+      "A task run that waits for AI budget or AI access now ends at its time limit or round limit, so the next scheduled run can start.",
+      "A model step whose output schema needs more room than its max_output_tokens now gets a warning with a suggested limit while you build the workflow, before an answer is cut off."
     ]
   }
 };
