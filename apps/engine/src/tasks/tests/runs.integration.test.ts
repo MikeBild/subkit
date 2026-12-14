@@ -101,6 +101,10 @@ describe("tasks/service starting runs", () => {
         web_search: true,
       },
     });
+    expect(
+      (conversation.draft as { session: { task_run: Record<string, unknown> } }).session.task_run
+        .unattended,
+    ).toBeUndefined();
     const plan = PlaybookPlanSchema.parse((conversation.playbook as { plan: unknown }).plan);
     expect(plan.goal).toBe(task.goal);
     expect(plan.completion_step_id).toBe(TASK_RESULT_STEP_ID);
@@ -276,6 +280,10 @@ describe("tasks/service starting runs", () => {
     if (!result.admitted) throw new Error(result.reason);
     const run = result.run;
     expect(run).toMatchObject({ trigger: "cron", started_by: null, grant_id: grantId });
+    const scheduled = await conversationRow(w.tenant_id, run.conversation_id ?? "");
+    expect(
+      (scheduled.draft as { session: { task_run: Record<string, unknown> } }).session.task_run,
+    ).toMatchObject({ task_run_id: run.id, unattended: true });
     expect(await grantRow(w.tenant_id, grantId)).toMatchObject({
       reserved_runs: 1,
       revoked_at: null,
