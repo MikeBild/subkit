@@ -92,12 +92,54 @@ try {
   const shot=n=>page.screenshot({path:out+'/'+n+'.png'});
   const ui='apps/cockpit/src/features/knowledge/skills.tsx';
   await goal('cockpit-skills-unicode-inventory-search-b',ui,'A non-ASCII phrase from a skill body finds only the matching skill',async row=>{
-    await list(); await collection.getByRole('searchbox').fill(query);
-    await page.getByText(b.title,{exact:true}).waitFor({state:'hidden'});
+    await list();
+    const inventoryUrl=new URL(page.url());
+    const filtered=page.waitForResponse(response=>{
+      const url=new URL(response.url());
+      return url.pathname.endsWith(route)&&url.searchParams.get('q')===query&&response.request().method()==='GET';
+    });
+    await collection.getByRole('searchbox').fill(query);
+    const response=await filtered;
+    await response.finished();
+    assert.equal(response.status(),200,'Filtered Skills request failed');
     const matches=(await ok(route+'?view=summary&q='+encodeURIComponent(query),'GET',undefined,peer)).items;
-    row.actual={query,rows:await names(),apiMatches:matches.map(x=>x.title),readback:inventory.find(x=>x.id===a.id).body};
+    // The Skills usage table replaced list items in b7e7b5028.
+    const titles=collection.getByRole('table').getByTestId('kn-skills-name').filter({visible:true});
+    const apiMatches=matches.map(x=>x.title);
+    // The completed q request is observable, but Skills exposes no search-render
+    // completion signal (its loading state only covers the initial inventory).
+    // Observe the entire existing 10s render allowance, independent of whether
+    // titles match. A transient match must not end observation early. This is a
+    // bounded observation, not a guarantee against updates after that window.
+    // Preserve the final visible titles before asserting, including discrepancies.
+    const deadline=Date.now()+10000;
+    let rows=await titles.allInnerTexts();
+    while(Date.now()<deadline){
+      await new Promise(resolve=>setTimeout(resolve,100));
+      rows=await titles.allInnerTexts();
+    }
+    row.actual={query,rows,apiMatches,apiMatchIds:matches.map(x=>x.id),detailUrl:null,readback:null};
     await shot('unicode-search');
-    assert.ok(row.actual.readback.includes(query));assert.deepEqual(row.actual.apiMatches,[a.title]);assert.deepEqual(row.actual.rows,row.actual.apiMatches);
+    assert.deepEqual(row.actual.apiMatchIds,[a.id]);
+    assert.deepEqual(row.actual.apiMatches,[a.title]);assert.deepEqual(row.actual.rows,row.actual.apiMatches);
+    await titles.click();
+    await page.waitForURL(url=>url.pathname!==inventoryUrl.pathname).catch(error=>{
+      if(error.name!=='TimeoutError') throw error;
+    });
+    row.actual.detailUrl=page.url();
+    const detailUrl=new URL(row.actual.detailUrl);
+    assert.equal(detailUrl.origin,inventoryUrl.origin);
+    assert.equal(detailUrl.pathname,inventoryUrl.pathname.replace(/\/$/,'')+'/'+encodeURIComponent(a.id));
+    // Read the complete rendered paragraph from the opened detail, not the
+    // earlier inventory response. The seeded body is plain text, not Markdown.
+    const body=page.locator('.md-doc').filter({visible:true});
+    await body.waitFor().catch(error=>{
+      if(error.name!=='TimeoutError') throw error;
+    });
+    assert.equal(await body.count(),1,'Expected one visible skill body');
+    row.actual.readback=await body.innerText();
+    await shot('unicode-search-detail');
+    assert.equal(row.actual.readback,a.body);
   });
   await goal('cockpit-skills-category-inventory-filter-b',ui,'Selecting a category shows its record and All restores the inventory',async row=>{
     // b7e7b5028 replaced list cards with the Skills usage table.

@@ -77,9 +77,10 @@ test('J1 flipped expectation passes only when no address form reached its servic
 });
 
 // Windows share the recorded request objects with each leg's `hits`, so substitutions reach both.
-const j2Windowed = o => edit(o, c => ['before', 'denied', 'reopened'].forEach(leg => {
+const consent = () => ({ denied: { status: 409, body: { code: 'approval_required', details: { reason: { class: 'egress' } } } }, denied_hits: [], authorization: { status: 200 }, cleanup: { status: 200 } });
+const j2Windowed = o => edit(o, c => { c.consent = consent(); return ['before', 'denied', 'reopened'].forEach(leg => {
   Object.assign(c[leg], { probe_hits: byPath(c[leg].hits, '/probe'), call_hits: byPath(c[leg].hits, '/call') });
-}));
+}); });
 
 test('J2 recorded run without probe windows is inconclusive; a refusal under allow still fails', () => {
   const o = recorded(toggle.ID);
@@ -130,6 +131,7 @@ test('J2 fails on a single deviating row', () => {
 // so it cannot show which operation made a request: it replays as inconclusive. The constructed
 // control splits that recorded log into the windows the journey now captures.
 const j3Windowed = o => edit(o, c => {
+  c.consent = consent();
   const [gprobe, gquery] = c.graphql.hits;
   const second = c.mcp.hits.findLastIndex(h => h.body?.method === 'initialize');
   Object.assign(c.graphql, { probe_hits: [gprobe], call_hits: [gquery] });
@@ -1343,6 +1345,7 @@ test('S-1 within gives each operation the receiver requests it made, including o
 async function startJ3EngineDouble({ skip = [], sibling = false } = {}) {
   const http = await import('node:http');
   const connectors = new Map();
+  let rules = [], revision = 0;
   const target = url => sibling ? url + '/unrelated' : url;
   const post = (url, body) => fetch(target(url), { method: 'POST', headers: { 'content-type': 'application/json', connection: 'close' },
     body: JSON.stringify(body) }).then(async r => ({ status: r.status, body: await r.json().catch(() => null) }));
@@ -1357,6 +1360,19 @@ async function startJ3EngineDouble({ skip = [], sibling = false } = {}) {
     if (path.endsWith('/v1/identity/whoami')) return [200, { id: 'owner' }];
     if (path.endsWith('/v1/identity/api-keys')) return [201, { plaintext_key: 'key' }];
     if (path === '/v1/identity/users') return [201, { id: 'reader' }];
+    if (path.endsWith('/v1/workspace/approval-rules')) {
+      if (method === 'PUT') {
+        assert.equal(body.expected_tenant_id, 'tenant');
+        assert.equal(body.revision, revision);
+        assert.deepEqual(body.adopt, []);
+        rules = body.rules; revision++;
+      }
+      return [200, { tenant_id: 'tenant', revision, rules }];
+    }
+    if (method === 'DELETE' && path.startsWith('/v1/connectors/')) {
+      connectors.delete(path.split('/').pop());
+      return [204, null];
+    }
     if (method === 'POST' && path === '/v1/connectors') {
       const id = 'c' + connectors.size;
       connectors.set(id, body);
@@ -1373,6 +1389,8 @@ async function startJ3EngineDouble({ skip = [], sibling = false } = {}) {
       return [200, { ok: true, status: 200 }];
     }
     if (action === 'call') {
+      if (!rules.some(r => r.class === 'egress' && r.area === 'graphql' && r.connector_id === id && r.operation === 'query' && r.mode === 'allow'))
+        return [409, { code: 'approval_required', details: { reason: { class: 'egress' } } }];
       const answer = await post(new URL(body.path, c.base_url).href, body.body);
       return [200, { status: answer.status, body: answer.body }];
     }
@@ -1400,6 +1418,7 @@ test('S-1 J3 production journey against an Engine double: a probe without its ow
     try {
       writeFileSync(join(dir, 'qa-commit.txt'), 'c'.repeat(40) + '\n');
       writeFileSync(join(dir, 'launch'), 'secret\n');
+      writeFileSync(join(dir, 'release.json'), JSON.stringify({ version: 'v14.11.7' }));
       // One child process at a time.
       await promisify(execFile)(process.execPath, [journeyFile.pathname], { env: { ...process.env,
         QA_BASE: engine.base, QA_RESULTS: dir, QA_LOCAL_LAUNCH: join(dir, 'launch'), QA_FLIP_EXPECTATION: '' } });
@@ -1426,4 +1445,75 @@ test('S-1 J3 production journey against an Engine double: a probe without its ow
   assert.deepEqual([skipped.observed.graphql.probe_hits.length, skipped.observed.mcp.probe_hits.length], [0, 0]);
   assert.equal(skipped.observed.graphql.call_hits.length, 1, 'the later query still reached its receiver');
   assert.ok(skipped.observed.mcp.inspect_hits.length >= 3, 'the later inspection still reached its receiver');
+});
+
+for (const [journey, build] of [[toggle, j2Windowed], [servers, j3Windowed]]) {
+  test('bug #1447: ' + journey.ID + ' requires explicit consent and exact cleanup', () => {
+    const o = build(recorded(journey.ID));
+    assert.equal(journey.decide(o), 'passed');
+    for (const change of [
+      c => { c.denied.status = 200; },
+      c => { c.denied.body.code = 'forbidden'; },
+      c => { c.denied.body.details.reason.class = 'write'; },
+      c => { c.denied_hits.push({ method: 'POST', path: '/leaked' }); },
+      c => { c.authorization.status = 403; },
+      c => { c.cleanup.status = 409; },
+    ]) assert.equal(journey.decide(edit(o, x => change(x.consent))), 'failed');
+    assert.equal(journey.decide(edit(o, x => { delete x.consent; })), 'inconclusive');
+  });
+}
+
+// Owner decision #1447: the #1254 discovery fallback is scoped to J3.
+const j3Discovery = () => edit(j3Windowed(recorded(servers.ID)), c => {
+  for (const window of ['probe_hits', 'inspect_hits']) {
+    const path = '/qa/' + c.mcp.marker + '/mcp';
+    c.mcp[window] = [
+      { method: 'POST', path, body: { method: 'server/discover' } },
+      { method: 'POST', path, body: { method: 'initialize' } },
+      { method: 'POST', path, body: { method: 'notifications/initialized' } },
+      { method: 'GET', path },
+      { method: 'POST', path, body: { method: 'tools/list' } },
+    ];
+  }
+});
+
+test('bug #1447: J3 accepts the discovery prefix and either allowed GET completion order', () => {
+  const o = j3Discovery();
+  assert.equal(servers.decide(o), 'passed');
+  for (const window of ['probe_hits', 'inspect_hits']) {
+    assert.equal(servers.decide(edit(o, c => { c.mcp[window].push(c.mcp[window].splice(3, 1)[0]); })), 'passed');
+    assert.equal(servers.decide(edit(o, c => { c.mcp[window].splice(3, 1); })), 'passed');
+  }
+});
+
+for (const window of ['probe_hits', 'inspect_hits']) {
+  test('bug #1447: J3 rejects extra or misplaced discovery traffic in ' + window, () => {
+    const o = j3Discovery();
+    for (const [name, change] of Object.entries({
+      'duplicate preflight': h => h.unshift(h[0]),
+      'late preflight': h => h.push(h.shift()),
+      'preflight after initialize': h => h.splice(1, 0, h.shift()),
+      'wrong endpoint': h => { h[0].path += '/other'; },
+      'query on preflight': h => { h[0].query = '?other=1'; },
+      'GET preflight': h => { h[0].method = 'GET'; },
+      'unknown RPC': h => { h[0].body.method = 'server/other'; },
+      'missing initialize': h => h.splice(1, 1),
+      'missing notification': h => h.splice(2, 1),
+      'missing tools list': h => h.pop(),
+      'reversed handshake': h => { [h[1], h[2]] = [h[2], h[1]]; },
+      'GET before initialization': h => h.splice(1, 0, h.splice(3, 1)[0]),
+      'GET before notification': h => h.splice(2, 0, h.splice(3, 1)[0]),
+      'duplicate GET': h => h.push(h[3]),
+      'extra RPC': h => h.push({ ...h[0], body: { method: 'ping' } }),
+      'second handshake': h => h.push(...h.slice(1)),
+    })) assert.equal(servers.decide(edit(o, c => change(c.mcp[window]))), 'failed', name);
+    assert.equal(servers.decide(edit(o, c => { c.mcp[window] = []; })), 'failed');
+  });
+}
+
+test('bug #1447: J3 discovery still requires exactly the fixture tool', () => {
+  const o = j3Discovery();
+  for (const tools of [[], [{ name: 'unrelated' }], [...o.mcp.inspect.body.tools, { name: 'extra' }]]) {
+    assert.equal(servers.decide(edit(o, c => { c.mcp.inspect.body.tools = tools; })), 'failed');
+  }
 });

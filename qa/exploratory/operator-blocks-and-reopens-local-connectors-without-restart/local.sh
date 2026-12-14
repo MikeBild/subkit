@@ -6,6 +6,8 @@ source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/launcher.sh"
 reservation=${2:-${1:?Supply a reserved evidence directory}/reservation.json}
 qa_launcher_begin "$(dirname "${BASH_SOURCE[0]}")" "$1" "$reservation"
+git diff --exit-code HEAD -- qa/lib/functional-connector-consent.mjs
+sha256sum qa/lib/functional-connector-consent.mjs >> "$QA_RESULTS/harness.sha256"
 python3 qa/release.py resolve-tag "$QA_PIN_TAG"
 qa_launcher_assert_release "$QA_PIN_COMMIT"
 qa_launcher_start_engine

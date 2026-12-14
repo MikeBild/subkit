@@ -31698,8 +31698,8 @@
       "surface": "http",
       "persona": "Workspace administrator",
       "goal": "Shut all connectors off from local services at once, and open them again, without restarting the engine, with both changes on record.",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Connect a local HTTP service (http://localhost:<port>) and reach it; PUT /v1/settings/connectors.local_servers {\"value\":\"deny\"}; probe and call; PUT ... {\"value\":\"allow\"}; probe and call; a separate workspace admin reads GET /v1/audit-log?action=settings.changed&resource_id=connectors.local_servers.",
+      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses. Synthetic operator in an isolated test workspace; no pre-existing consent for fixture connectors.",
+      "action": "First assert HTTP 409 approval_required (Egress) with zero fixture deliveries; the synthetic operator uses its administrator session to authorize only the fixture connector operations. Connect a local HTTP service (http://localhost:<port>) and reach it; PUT /v1/settings/connectors.local_servers {\"value\":\"deny\"}; probe and call; PUT ... {\"value\":\"allow\"}; probe and call; a separate workspace admin reads GET /v1/audit-log?action=settings.changed&resource_id=connectors.local_servers. Remove exactly the fixture grants and connectors in finally; read back preserved unrelated rules. Record this case ID, driver SHA and release version in its Linux result.",
       "expected": "\"connectors.local_servers | allow, deny | allow | Allows or blocks local addresses for all connectors. Takes effect immediately, without a restart.\" Troubleshooting: \"Local address blocked on a self-hosted engine | connectors.local_servers is set to deny. | Set it to allow.\"",
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-operator-blocks-and-reopens-local-connectors-without-restart, attempt shard-3/launcher-operator-blocks-and-reopens-local-connectors-without-restart): verdict passed, classification engine_log_verified, assertions features/QA-9-1330-local-connectors-api/spec.md AC-2; design.md row J2. Launcher readback: before: probe ok=true, call HTTP 200 upstream 200, service received 2. deny: PUT HTTP 200, effective deny; probe ok=false (private_ip_blocked: localhost), call HTTP 422 unprocessable_entity, service received 0. allow: PUT HTTP 200, effective allow; probe ok=true, call HTTP 200 upstream 200, service received 2. Reader audit HTTP 200: settings.changed connectors.local_servers at 2026-11-28T21:46:53.615Z success; settings.changed connectors.local_servers at 2026-11-28T21:46:55.601Z success.",
       "channel": "Engine HTTP API with the operator's API key; loopback fixture service; audit trail read with a separate admin key",
@@ -31710,7 +31710,12 @@
       "suite": "launcher-operator-blocks-and-reopens-local-connectors-without-restart",
       "status": "automated",
       "criteria": [
-        "connectors.local_servers | allow, deny | allow | Allows or blocks local addresses for all connectors. Takes effect immediately, without a restart.\" Troubleshooting: \"Local address blocked on a self-hosted engine | connectors.local_servers is set to deny. | Set it to allow."
+        "connectors.local_servers | allow, deny | allow | Allows or blocks local addresses for all connectors. Takes effect immediately, without a restart.\" Troubleshooting: \"Local address blocked on a self-hosted engine | connectors.local_servers is set to deny. | Set it to allow.",
+        "Before deny and after allow, independent probe and call windows each contain exactly the expected GET; deny delivers nothing and the separate audit reader sees both setting changes.",
+        "Before consent the full connector call returns HTTP 409 approval_required with reason class egress and the independent fixture receives nothing.",
+        "The synthetic operator grants Egress only for the fixture connector and explicit operations; no product authorization policy is changed.",
+        "Cleanup removes only test-owned grants and connectors, preserves unrelated rules by readback, and runs on failures too.",
+        "The regular Linux result retains this case ID, its own verdict, driver SHA and release version; another journey receipt is not evidence."
       ]
     },
     {
@@ -36612,8 +36617,8 @@
       "surface": "mcp",
       "persona": "Workspace administrator",
       "goal": "Connect a GraphQL API and an MCP server that run on the same computer, without sign-in, and use them.",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "POST /v1/connectors driver graphql (auth_type none, base_url http://[::1]:<port>/qa/<marker>/graphql), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/call with a query; POST /v1/connectors driver mcp (auth_type none, base_url http://localhost:<port>/qa/<marker>/mcp), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/mcp/inspect. The services log what they receive.",
+      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses. Synthetic operator in an isolated test workspace; no pre-existing consent for fixture connectors.",
+      "action": "First assert HTTP 409 approval_required (Egress) with zero fixture deliveries; the synthetic operator uses its administrator session to authorize only the fixture connector operations. POST /v1/connectors driver graphql (auth_type none, base_url http://[::1]:<port>/qa/<marker>/graphql), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/call with a query; POST /v1/connectors driver mcp (auth_type none, base_url http://localhost:<port>/qa/<marker>/mcp), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/mcp/inspect. The services log what they receive. Remove exactly the fixture grants and connectors in finally; read back preserved unrelated rules. Record this case ID, driver SHA and release version in its Linux result.",
       "expected": "\"Every connector type can use one: HTTP, GraphQL, S3, SFTP, PostgreSQL and MCP.\" Example local MCP server: \"Choose MCP and enter http://localhost:8931/mcp as the address. Leave the sign-in at “None”. That is the default for local addresses. Save. SubKit checks the connection and lists the server’s tools.\"",
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-operator-reaches-local-graphql-and-mcp-servers, attempt shard-4/launcher-operator-reaches-local-graphql-and-mcp-servers): verdict passed, classification engine_log_verified, assertions features/QA-9-1330-local-connectors-api/spec.md AC-1; design.md row J3. Launcher readback: GraphQL [::1]: probe HTTP 200 ok=true; query HTTP 200 data.qa.service=::1; service log during probe 1, during query 1. MCP localhost: probe HTTP 200 ok=true (handshake ok — 1 tool(s)); inspect HTTP 200 tools qa_local_echo; service log during probe initialize, notifications/initialized, GET, tools/list; during inspect initialize, notifications/initialized, GET, tools/list.",
       "channel": "Engine HTTP API with the operator's API key; loopback GraphQL and MCP fixture services on the same host",
@@ -36624,7 +36629,11 @@
       "suite": "launcher-operator-reaches-local-graphql-and-mcp-servers",
       "status": "automated",
       "criteria": [
-        "None"
+        "GraphQL probe and consented marked query independently reach the IPv6 fixture; MCP probe and inspection each show their own handshake and tools/list with the expected tool.",
+        "Before consent the full connector call returns HTTP 409 approval_required with reason class egress and the independent fixture receives nothing.",
+        "The synthetic operator grants Egress only for the fixture connector and explicit operations; no product authorization policy is changed.",
+        "Cleanup removes only test-owned grants and connectors, preserves unrelated rules by readback, and runs on failures too.",
+        "The regular Linux result retains this case ID, its own verdict, driver SHA and release version; another journey receipt is not evidence."
       ]
     },
     {
