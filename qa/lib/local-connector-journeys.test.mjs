@@ -1462,3 +1462,51 @@ for (const [journey, build] of [[toggle, j2Windowed], [servers, j3Windowed]]) {
     assert.equal(journey.decide(edit(o, x => { delete x.consent; })), 'inconclusive');
   });
 }
+
+// Owner decision #1447: the #1254 discovery fallback is scoped to J3.
+const j3Discovery = () => edit(j3Windowed(recorded(servers.ID)), c => {
+  for (const window of ['probe_hits', 'inspect_hits']) {
+    const path = '/qa/' + c.mcp.marker + '/mcp';
+    c.mcp[window] = [
+      { method: 'POST', path, body: { method: 'server/discover' } },
+      { method: 'POST', path, body: { method: 'initialize' } },
+      { method: 'POST', path, body: { method: 'notifications/initialized' } },
+      { method: 'GET', path },
+      { method: 'POST', path, body: { method: 'tools/list' } },
+    ];
+  }
+});
+
+test('bug #1447: J3 accepts the discovery prefix and either allowed GET completion order', () => {
+  const o = j3Discovery();
+  assert.equal(servers.decide(o), 'passed');
+  for (const window of ['probe_hits', 'inspect_hits']) {
+    assert.equal(servers.decide(edit(o, c => { c.mcp[window].push(c.mcp[window].splice(3, 1)[0]); })), 'passed');
+    assert.equal(servers.decide(edit(o, c => { c.mcp[window].splice(3, 1); })), 'passed');
+  }
+});
+
+for (const window of ['probe_hits', 'inspect_hits']) {
+  test('bug #1447: J3 rejects extra or misplaced discovery traffic in ' + window, () => {
+    const o = j3Discovery();
+    for (const [name, change] of Object.entries({
+      'duplicate preflight': h => h.unshift(h[0]),
+      'late preflight': h => h.push(h.shift()),
+      'preflight after initialize': h => h.splice(1, 0, h.shift()),
+      'wrong endpoint': h => { h[0].path += '/other'; },
+      'query on preflight': h => { h[0].query = '?other=1'; },
+      'GET preflight': h => { h[0].method = 'GET'; },
+      'unknown RPC': h => { h[0].body.method = 'server/other'; },
+      'missing initialize': h => h.splice(1, 1),
+      'missing notification': h => h.splice(2, 1),
+      'missing tools list': h => h.pop(),
+      'reversed handshake': h => { [h[1], h[2]] = [h[2], h[1]]; },
+      'GET before initialization': h => h.splice(1, 0, h.splice(3, 1)[0]),
+      'GET before notification': h => h.splice(2, 0, h.splice(3, 1)[0]),
+      'duplicate GET': h => h.push(h[3]),
+      'extra RPC': h => h.push({ ...h[0], body: { method: 'ping' } }),
+      'second handshake': h => h.push(...h.slice(1)),
+    })) assert.equal(servers.decide(edit(o, c => change(c.mcp[window]))), 'failed', name);
+    assert.equal(servers.decide(edit(o, c => { c.mcp[window] = []; })), 'failed');
+  });
+}
