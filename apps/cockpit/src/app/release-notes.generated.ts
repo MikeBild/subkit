@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "cd2f8f5ea1e2f76e03cafb6dd0f3c5c805b10c61",
+  "source": "02b58682d531a465905e2273c073d44d53ec3062",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2787,22 +2787,27 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "When SubKit asks, the reason now names the rule class and links to the exact rule that decided.",
         "The audit trail records which rule skipped a question and who acted, also for connector trust and standing rules."
       ]
+    },
+    {
+      "version": "v14.11.5",
+      "notes": [
+        "offer the final card only when one click can do what it says (#1408)"
+      ],
+      "highlights": [
+        "Large documents from connectors no longer hit a size wall. When a full connector response carries a file, such as a PDF attached to an email, SubKit stores it in Files and returns a short reference instead of the raw content.",
+        "The new `read_file` tool reads the text of stored PDF, Word, PowerPoint, Excel and text files in parts, page by page or from an offset, so AI clients can read long contracts and terms without workarounds.",
+        "Reading a stored file from an AI client or with an API key follows Egress. A file from a connector follows that connector’s Egress rule, and any other file follows the workspace rule.",
+        "While an answer is still being worked on, the chat now shows it clearly: the current step pulses and the elapsed time counts up.",
+        "Status, disclosures and wording in the Cockpit follow one calm, consistent pattern, with one indicator per state and plain terms instead of technical ones.",
+        "The chat offers the final “save and turn on” card only when the workflow can actually be approved, and it no longer reopens after you answer. Steps that still block approval are named the same way in the chat, on the workflow page and in the API, including a clear reason when a step pages through results without a limit.",
+        "Clearer status across the workflow and run pages: a workflow shows as on only once it has an approval, trial runs no longer count toward the success rate, confidential results can be opened with “Show result”, and the support card tells you before you write that sending still needs an approval."
+      ]
     }
   ],
   "unpublished": {
-    "version": "14.11.5",
-    "notes": [
-      "offer the final card only when one click can do what it says (#1408)"
-    ],
-    "highlights": [
-      "Large documents from connectors no longer hit a size wall. When a full connector response carries a file, such as a PDF attached to an email, SubKit stores it in Files and returns a short reference instead of the raw content.",
-      "The new `read_file` tool reads the text of stored PDF, Word, PowerPoint, Excel and text files in parts, page by page or from an offset, so AI clients can read long contracts and terms without workarounds.",
-      "Reading a stored file from an AI client or with an API key follows Egress. A file from a connector follows that connector’s Egress rule, and any other file follows the workspace rule.",
-      "While an answer is still being worked on, the chat now shows it clearly: the current step pulses and the elapsed time counts up.",
-      "Status, disclosures and wording in the Cockpit follow one calm, consistent pattern, with one indicator per state and plain terms instead of technical ones.",
-      "The chat offers the final “save and turn on” card only when the workflow can actually be approved, and it no longer reopens after you answer. Steps that still block approval are named the same way in the chat, on the workflow page and in the API, including a clear reason when a step pages through results without a limit.",
-      "Clearer status across the workflow and run pages: a workflow shows as on only once it has an approval, trial runs no longer count toward the success rate, confidential results can be opened with “Show result”, and the support card tells you before you write that sending still needs an approval."
-    ]
+    "version": null,
+    "notes": [],
+    "highlights": null
   },
   "highlights": {
     "12.1.0": [
@@ -3149,6 +3154,13 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Status, disclosures and wording in the Cockpit follow one calm, consistent pattern, with one indicator per state and plain terms instead of technical ones.",
       "The chat offers the final “save and turn on” card only when the workflow can actually be approved, and it no longer reopens after you answer. Steps that still block approval are named the same way in the chat, on the workflow page and in the API, including a clear reason when a step pages through results without a limit.",
       "Clearer status across the workflow and run pages: a workflow shows as on only once it has an approval, trial runs no longer count toward the success rate, confidential results can be opened with “Show result”, and the support card tells you before you write that sending still needs an approval."
+    ],
+    "14.11.6": [
+      "A task run whose question nobody answered in time now ends as failed and says why, instead of waiting forever and holding back the task’s next scheduled runs.",
+      "A question or approval still open when a task run reaches its deadline or turn limit now ends the run, so the schedule moves on.",
+      "When a model step in a confidential workflow fails, the run now says why: the answer was cut off at its output limit, did not match the output schema, or the provider refused it. It names the next step, and no content from the run is shown.",
+      "A cut-off model answer names the output limit it hit and tells you to raise it.",
+      "Connecting a local (stdio) connector in the Cockpit no longer fails after you allow it, because the test and the tool inspection no longer start it twice at the same time."
     ]
   }
 };
