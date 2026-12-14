@@ -1,3 +1,4 @@
+import { keepsWorkflowOff, LIVE_ONLY_RUN_NEGATION } from "@shared/i18n/keep-off-phrases.ts";
 import { explicitProbeRequest } from "@shared/i18n/probe-command.ts";
 import {
   matchesPositiveWorkflowCreationPattern,
@@ -72,6 +73,8 @@ const NEGATED_LIVE_PATTERNS = [
   /\bas\s+an?\s+(?:inactive\s+)?draft\b/i,
   /\bdraft[-\s]only\b|\bonly\s+(?:as\s+a\s+)?draft\b/i,
 ];
+
+const LIVE_TOOLS: ReadonlySet<string> = new Set(["run_workflow", "rerun_execution"]);
 
 const NEW_WORKFLOW_MODIFIER_PATTERN =
   /\b(neu(?:en|es|e)?|another|new)\b.{0,20}\b(workflows?|pipelines?)\b(?![-\s]*(?:version|revision|definition|configuration|config|konfiguration)\b)/i;
@@ -176,7 +179,7 @@ export function detectUserIntent(
     !/\b(?:nicht|niemals|keinesfalls|kein(?:e|en|em|er|es)?|don't|do\s+not|never)\b/i.test(
       externalReadClause ?? "",
     );
-  const runClauses = text.replace(SCHEDULE_ONLY_NEGATION, " ");
+  const runClauses = text.replace(SCHEDULE_ONLY_NEGATION, " ").replace(LIVE_ONLY_RUN_NEGATION, " ");
   if (
     [...NEGATED_RUN_PATTERNS, ...NEGATED_PREVIEW_PATTERNS].some((pattern) =>
       pattern.test(runClauses),
@@ -199,9 +202,12 @@ export function detectUserIntent(
         }
       : { suppressExecution: true, suppressLiveExecution: true, reason: "explicit_no_run_intent" };
   }
-  if (NEGATED_LIVE_PATTERNS.some((pattern) => pattern.test(text))) {
+  if (NEGATED_LIVE_PATTERNS.some((pattern) => pattern.test(text)) || keepsWorkflowOff(text)) {
+    const remaining = detectRemainingIntent(text, authoringSignal, coverage);
+    const { forceTool, ...rest } = remaining;
     return {
-      ...detectRemainingIntent(text, authoringSignal, coverage),
+      ...rest,
+      ...(forceTool && !LIVE_TOOLS.has(forceTool) ? { forceTool } : {}),
       suppressLiveExecution: true,
     };
   }

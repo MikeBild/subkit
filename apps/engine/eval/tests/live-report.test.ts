@@ -347,6 +347,7 @@ describe("live scenario specs", () => {
     expect(specNeedsRecipient(spec as LiveScenarioSpec)).toBe(true);
     expect(LIVE_SCENARIOS.filter(specNeedsRecipient).map((s) => s.slug)).toEqual([
       "droplet-specs-email",
+      "nod-daily-research-report-draft-only",
     ]);
     expect(spec?.connectors).toEqual(["digitalocean", "gmail"]);
   });

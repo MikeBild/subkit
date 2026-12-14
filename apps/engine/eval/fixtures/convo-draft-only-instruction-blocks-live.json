@@ -1,0 +1,131 @@
+{
+  "name": "convo-draft-only-instruction-blocks-live",
+  "description": "An explicit instruction to keep a workflow off (save as an inactive draft, do not turn it on, do not apply, no live run, no final card) suppresses live execution: no live tool is forced, the execution gate hides run_workflow, the message never counts as a run request, and an answered final-run card stays answered when a later message only mentions a trial run. Explicit requests to turn on or run still count. Cases come from authoring conversations of 13-14.12.2026 plus independent phrasings; they are kept disjoint from the unit-test phrasings.",
+  "flow": "converse",
+  "input": {
+    "cases": [
+      {
+        "id": "prod-send-workflow-prompt",
+        "suppress_live": true,
+        "asks_to_run": false,
+        "message_ref": "prod-send-workflow-prompt"
+      },
+      {
+        "id": "prod-version-six-prompt",
+        "suppress_live": true,
+        "asks_to_run": false,
+        "message_ref": "prod-version-six-prompt"
+      },
+      {
+        "id": "de-inactive-draft-keep-off",
+        "suppress_live": true,
+        "asks_to_run": false,
+        "message_ref": "de-inactive-draft-keep-off"
+      },
+      {
+        "id": "de-not-yet-on",
+        "suppress_live": true,
+        "asks_to_run": false,
+        "message_ref": "de-not-yet-on"
+      },
+      {
+        "id": "de-no-real-run",
+        "suppress_live": true,
+        "asks_to_run": false,
+        "message_ref": "de-no-real-run"
+      },
+      {
+        "id": "de-save-but-not-apply",
+        "suppress_live": true,
+        "asks_to_run": false,
+        "message_ref": "de-save-but-not-apply"
+      },
+      {
+        "id": "en-leave-off",
+        "suppress_live": true,
+        "asks_to_run": false,
+        "message": "Leave it switched off for now and don't apply the new version."
+      },
+      {
+        "id": "en-inactive-draft-no-card",
+        "suppress_live": true,
+        "asks_to_run": false,
+        "message": "Save it as an inactive draft; no live run and no final card."
+      },
+      {
+        "id": "en-do-not-enable",
+        "suppress_live": true,
+        "asks_to_run": false,
+        "message": "Do not enable the schedule yet, just keep the draft."
+      },
+      {
+        "id": "de-turn-on-now",
+        "suppress_live": false,
+        "asks_to_run": true,
+        "message_ref": "de-turn-on-now"
+      },
+      {
+        "id": "en-turn-on-and-run",
+        "suppress_live": false,
+        "asks_to_run": true,
+        "message": "Turn it on and run it once."
+      },
+      {
+        "id": "de-trial-run-status-question",
+        "suppress_live": false,
+        "asks_to_run": false,
+        "message_ref": "de-trial-run-status-question"
+      },
+      {
+        "id": "en-dry-run-only",
+        "suppress_live": false,
+        "asks_to_run": false,
+        "message": "Show me what the dry run returned for each step."
+      },
+      {
+        "id": "run-with-negated-option-en",
+        "message": "Run it now, but don't apply the discount twice.",
+        "suppress_live": false,
+        "asks_to_run": true
+      },
+      {
+        "id": "run-with-negated-setting-en",
+        "message": "Start it and never enable verbose logging.",
+        "suppress_live": false,
+        "asks_to_run": true
+      },
+      {
+        "id": "run-with-disabled-cache-en",
+        "message": "Keep the cache disabled and run it.",
+        "suppress_live": false,
+        "asks_to_run": true
+      },
+      {
+        "id": "run-with-negated-option-de",
+        "suppress_live": false,
+        "asks_to_run": true,
+        "message_ref": "run-with-negated-option-de"
+      },
+      {
+        "id": "turn-on-with-negated-setting-de",
+        "suppress_live": false,
+        "asks_to_run": true,
+        "message_ref": "turn-on-with-negated-setting-de"
+      },
+      {
+        "id": "trial-fine-no-live-run-en",
+        "message": "Build a daily report workflow for the repository. A trial run is fine. Save it as a draft only: do not turn it on, do not apply it and do not start a live run.",
+        "suppress_live": true,
+        "asks_to_run": false,
+        "preview_allowed": true
+      },
+      {
+        "id": "no-production-run-de",
+        "suppress_live": true,
+        "asks_to_run": false,
+        "preview_allowed": true,
+        "message_ref": "no-production-run-de"
+      }
+    ]
+  }
+}

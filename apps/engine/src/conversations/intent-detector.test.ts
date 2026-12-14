@@ -390,3 +390,52 @@ describe("detectUserIntent — build-new beats ambiguous/negated run", () => {
     expect(detectUserIntent("what does this workflow do?").forceTool).toBeUndefined();
   });
 });
+
+describe("detectUserIntent: instructions to keep a workflow off", () => {
+  const keepOff = [
+    "Keep it disabled for now.",
+    "Don't turn the workflow on yet.",
+    "Please do not apply this version.",
+    "No final card, just store the draft.",
+    "dry_run_workflow is fine, run_workflow no.",
+  ];
+  for (const message of keepOff) {
+    test(`suppresses live execution: ${message}`, () => {
+      const intent = detectUserIntent(message);
+      expect(intent.suppressLiveExecution).toBe(true);
+      expect(intent.forceTool).not.toBe("run_workflow");
+    });
+  }
+
+  test("a keep-off instruction next to a run phrase never forces a live tool", () => {
+    const intent = detectUserIntent("Run the workflow tool later, but keep it disabled for now.");
+    expect(intent.suppressLiveExecution).toBe(true);
+    expect(intent.forceTool).toBeUndefined();
+  });
+
+  for (const message of [
+    "Turn the workflow on now.",
+    "Why does it not turn on? Do not apply anything yet?",
+  ]) {
+    test(`does not suppress live execution: ${message}`, () => {
+      expect(detectUserIntent(message).suppressLiveExecution).toBeUndefined();
+    });
+  }
+});
+
+describe("detectUserIntent: a negation limited to live runs keeps the held preview", () => {
+  for (const message of [
+    "Build a daily report workflow. A trial run is fine. Do not start a live run.",
+    "Create the workflow and preview it, but don't run it in production.",
+  ]) {
+    test(`locks only live execution: ${message}`, () => {
+      const intent = detectUserIntent(message);
+      expect(intent.suppressLiveExecution).toBe(true);
+      expect(intent.suppressExecution).toBeUndefined();
+    });
+  }
+
+  test("a plain negated run still blocks every run", () => {
+    expect(detectUserIntent("Build the workflow but do not run it.").suppressExecution).toBe(true);
+  });
+});
