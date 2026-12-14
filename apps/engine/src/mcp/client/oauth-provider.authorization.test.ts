@@ -311,7 +311,6 @@ test("bug #1448: a rejected old refresh cannot invalidate its replacement", asyn
   const stale = makeNonInteractiveProvider(tenantA, serverId);
   await withMcpCredentialObserver(undefined, async () => {
     await stale.tokens();
-    // A separate request successfully rotates while this request still holds the old generation.
     await saveRefreshResponse(makeNonInteractiveProvider(tenantA, serverId), {
       issuer: FAKE_ISSUER,
       access_token: "replacement",

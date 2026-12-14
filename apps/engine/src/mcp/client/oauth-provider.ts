@@ -39,7 +39,6 @@ import { OAuthTokenEvidence } from "./token-response-evidence.ts";
 
 const CLIENT_NAME = "subkit-mcp-client";
 
-// Keep the single flight open through persistence, not just the token HTTP response.
 const refreshFlights = new WeakMap<
   Db,
   Map<string, Promise<{ response: Response; generation: number }>>
@@ -133,7 +132,6 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
           prior.value.issuer &&
           prior.value.issuer === (await this.clientInformation())?.issuer
         ) {
-          // Discovery may finish after another caller has already persisted the renewal.
           return {
             response: Response.json({
               access_token: prior.value.access_token,
@@ -158,7 +156,6 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
           ...(await response.clone().json()),
           issuer: prior?.value.mode === "oauth2" ? prior.value.issuer : undefined,
         });
-        // Bind persistence to the credential observed before the network request.
         this.captureResponseCredential(tokens.access_token, generation, credentialId);
         await this.saveTokens(tokens);
         return { response, generation: generation + 1 };
