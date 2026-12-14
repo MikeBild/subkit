@@ -1345,6 +1345,7 @@ test('S-1 within gives each operation the receiver requests it made, including o
 async function startJ3EngineDouble({ skip = [], sibling = false } = {}) {
   const http = await import('node:http');
   const connectors = new Map();
+  let rules = [], revision = 0;
   const target = url => sibling ? url + '/unrelated' : url;
   const post = (url, body) => fetch(target(url), { method: 'POST', headers: { 'content-type': 'application/json', connection: 'close' },
     body: JSON.stringify(body) }).then(async r => ({ status: r.status, body: await r.json().catch(() => null) }));
@@ -1359,6 +1360,19 @@ async function startJ3EngineDouble({ skip = [], sibling = false } = {}) {
     if (path.endsWith('/v1/identity/whoami')) return [200, { id: 'owner' }];
     if (path.endsWith('/v1/identity/api-keys')) return [201, { plaintext_key: 'key' }];
     if (path === '/v1/identity/users') return [201, { id: 'reader' }];
+    if (path.endsWith('/v1/workspace/approval-rules')) {
+      if (method === 'PUT') {
+        assert.equal(body.expected_tenant_id, 'tenant');
+        assert.equal(body.revision, revision);
+        assert.deepEqual(body.adopt, []);
+        rules = body.rules; revision++;
+      }
+      return [200, { tenant_id: 'tenant', revision, rules }];
+    }
+    if (method === 'DELETE' && path.startsWith('/v1/connectors/')) {
+      connectors.delete(path.split('/').pop());
+      return [204, null];
+    }
     if (method === 'POST' && path === '/v1/connectors') {
       const id = 'c' + connectors.size;
       connectors.set(id, body);
@@ -1375,6 +1389,8 @@ async function startJ3EngineDouble({ skip = [], sibling = false } = {}) {
       return [200, { ok: true, status: 200 }];
     }
     if (action === 'call') {
+      if (!rules.some(r => r.class === 'egress' && r.area === 'graphql' && r.connector_id === id && r.operation === 'query' && r.mode === 'allow'))
+        return [409, { code: 'approval_required', details: { reason: { class: 'egress' } } }];
       const answer = await post(new URL(body.path, c.base_url).href, body.body);
       return [200, { status: answer.status, body: answer.body }];
     }
@@ -1402,6 +1418,7 @@ test('S-1 J3 production journey against an Engine double: a probe without its ow
     try {
       writeFileSync(join(dir, 'qa-commit.txt'), 'c'.repeat(40) + '\n');
       writeFileSync(join(dir, 'launch'), 'secret\n');
+      writeFileSync(join(dir, 'release.json'), JSON.stringify({ version: 'v14.11.7' }));
       // One child process at a time.
       await promisify(execFile)(process.execPath, [journeyFile.pathname], { env: { ...process.env,
         QA_BASE: engine.base, QA_RESULTS: dir, QA_LOCAL_LAUNCH: join(dir, 'launch'), QA_FLIP_EXPECTATION: '' } });

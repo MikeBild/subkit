@@ -1,8 +1,10 @@
+import assert from 'node:assert/strict';
 // QA-9 journey J2 (justified rejection and recovery, AC-2): a self-hosted operator blocks local
 // addresses for all connectors with `connectors.local_servers=deny` and opens them again with `allow`,
 // without restarting the engine. Under deny the local service receives nothing; after allow it is
 // reached again; a separate admin reader sees both changes in the audit trail.
 // Row J2 in features/QA-9-1330-local-connectors-api/design.md; expected values fixed before the run.
+import { consentVerified, provenance, withFixtureConsent } from '../../lib/functional-connector-consent.mjs';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { all, connectorSteps, exactGets, now, operatorEvidence, probeReached, sourceUrl, startLoopbackService, verdictOf, windowOf, within } from '../../lib/local-connectors.mjs';
@@ -42,17 +44,18 @@ export function decide(o, expectation = EXPECTATION) {
     records(changes[0], o.deny, o.operator_id) && records(changes[1], o.allow, o.operator_id);
   // Source proof for the run receipt.
   if (expectation !== 'blocked_then_reopened') return verdictOf(o.deny?.effective === 'deny', reached(o.denied, 'denied', o.connector_id));
-  return verdictOf(o.service_log === 4, reached(o.before, 'before', o.connector_id), o.deny?.status === 200 && o.deny.effective === 'deny',
+  return verdictOf(consentVerified(o.consent), o.service_log === 4, reached(o.before, 'before', o.connector_id), o.deny?.status === 200 && o.deny.effective === 'deny',
     refused(o.denied), o.allow?.status === 200 && o.allow.effective === 'allow', reached(o.reopened, 'reopened', o.connector_id), audited);
 }
 
 async function main() {
   const journey = createJourney(ID);
+  journey.report.provenance = provenance();
   journey.report.surface = 'Engine HTTP API with the operator\'s API key; loopback fixture service; audit trail read with a separate admin key';
   const row = { id: ID, status: 'inconclusive',
     ...evidence(),
     goal: 'Shut all connectors off from local services at once, and open them again, without restarting the engine, with both changes on record.',
-    action: 'Connect a local HTTP service (http://localhost:<port>) and reach it; PUT /v1/settings/connectors.local_servers {"value":"deny"}; probe and call; PUT ... {"value":"allow"}; probe and call; a separate workspace admin reads GET /v1/audit-log?action=settings.changed&resource_id=connectors.local_servers.',
+    action: 'Assert initial Egress consent request and zero delivery; explicitly authorize fixture-scoped operations through the synthetic operator session, then clean up only test-owned state. Connect a local HTTP service (http://localhost:<port>) and reach it; PUT /v1/settings/connectors.local_servers {"value":"deny"}; probe and call; PUT ... {"value":"allow"}; probe and call; a separate workspace admin reads GET /v1/audit-log?action=settings.changed&resource_id=connectors.local_servers.',
     expected: '"connectors.local_servers | allow, deny | allow | Allows or blocks local addresses for all connectors. Takes effect immediately, without a restart." Troubleshooting: "Local address blocked on a self-hosted engine | connectors.local_servers is set to deny. | Set it to allow."',
     contract: 'features/QA-9-1330-local-connectors-api/spec.md AC-2; design.md row J2' };
   let service;
@@ -71,20 +74,40 @@ async function main() {
       return { probe: probe.result, probe_hits: probe.hits, call: { status: call.result.status, body: call.result.body }, call_hits: call.hits,
         hits: [...probe.hits, ...call.hits] };
     };
-    const before = await leg('before');
-    const deny = await steps.setSetting(key, SETTING, 'deny');
-    const denied = await leg('denied');
-    const allow = await steps.setSetting(key, SETTING, 'allow');
-    const reopened = await leg('reopened');
-    const audit = await steps.audit(reader, { action: 'settings.changed', resourceId: SETTING, since: at });
-    const observed = { at, operator_id: ownerId, connector_id: connector.id, before, deny, denied, allow, reopened, audit,
-      service_log: service.requests.length };
-    row.observed = observed;
-    const describe = l => `probe ok=${l.probe.body?.ok}${l.probe.body?.detail ? ` (${l.probe.body.detail})` : ''}, call HTTP ${l.call.status} ${l.call.body?.code ?? 'upstream ' + l.call.body?.status}, service received ${l.hits.length}`;
-    row.outcome_readback = `before: ${describe(before)}. deny: PUT HTTP ${deny.status}, effective ${deny.effective}; ${describe(denied)}. ` +
-      `allow: PUT HTTP ${allow.status}, effective ${allow.effective}; ${describe(reopened)}. ` +
-      `Reader audit HTTP ${audit.status}: ${audit.items.map(e => e.action + ' ' + e.resource_id + ' at ' + e.ts + ' ' + e.result).join('; ') || 'no entries'}.`;
-    row.status = decide(observed, flipped() ? 'ignored' : EXPECTATION);
+    let settingNeedsRestore = false;
+    try {
+      const deniedConsent = await within(service.requests, () => steps.call(key, connector.id, 'before'));
+      const grants = ['before', 'denied', 'reopened'].map(marker => ({
+        class: 'egress', area: 'http', connector_id: connector.id,
+        operation: `GET http://localhost:${service.port}/qa/${marker}/call`, mode: 'allow',
+      }));
+      await withFixtureConsent(journey, deniedConsent, grants, async consent => {
+        const before = await leg('before');
+        settingNeedsRestore = true;
+        const deny = await steps.setSetting(key, SETTING, 'deny');
+        const denied = await leg('denied');
+        const allow = await steps.setSetting(key, SETTING, 'allow');
+        if (allow.status === 200 && allow.effective === 'allow') settingNeedsRestore = false;
+        const reopened = await leg('reopened');
+        const audit = await steps.audit(reader, { action: 'settings.changed', resourceId: SETTING, since: at });
+        const observed = { at, consent, operator_id: ownerId, connector_id: connector.id, before, deny, denied, allow, reopened, audit,
+          service_log: service.requests.length };
+        row.observed = observed;
+        const describe = l => `probe ok=${l.probe.body?.ok}${l.probe.body?.detail ? ` (${l.probe.body.detail})` : ''}, call HTTP ${l.call.status} ${l.call.body?.code ?? 'upstream ' + l.call.body?.status}, service received ${l.hits.length}`;
+        row.outcome_readback = `before: ${describe(before)}. deny: PUT HTTP ${deny.status}, effective ${deny.effective}; ${describe(denied)}. ` +
+          `allow: PUT HTTP ${allow.status}, effective ${allow.effective}; ${describe(reopened)}. ` +
+          `Reader audit HTTP ${audit.status}: ${audit.items.map(e => e.action + ' ' + e.resource_id + ' at ' + e.ts + ' ' + e.result).join('; ') || 'no entries'}.`;
+      });
+      row.status = decide(row.observed, flipped() ? 'ignored' : EXPECTATION);
+    } finally {
+      // The isolated launcher owns the workspace; restore its default even after a failed leg.
+      if (settingNeedsRestore) {
+        const restored = await steps.setSetting(key, SETTING, 'allow');
+        assert.equal(restored.status, 200);
+        assert.equal(restored.effective, 'allow');
+      }
+      await journey.ok(`/v1/connectors/${connector.id}`, { key, method: 'DELETE' }, [200, 204]);
+    }
   });
   await service?.close();
   journey.finish(row);
