@@ -55,13 +55,16 @@ export async function exercise(id,{request,cli,readExport}) {
   const exported=await cli(['audit','export','--action=task.updated','--resource-type=task','--resource-id='+target.id,'--output={export}']);
   assert.equal(exported.exit,0,exported.stderr);
   const raw=await readExport();const data=raw.split('\n').filter(Boolean).map(line=>JSON.parse(line));
+  const diagnostics=[];
   for(const [channel,events,resource_id] of [['http',rows,target.id],['export',data,target.id],['control',excluded.items,control.id]]){
    const checked=auditFilters(events,{action:'task.updated',resource_type:'task',resource_id},channel);
-   if(checked.status==='failed')return checked;
+   if(checked.status==='failed')diagnostics.push(checked);
   }
+  const result=ledger(rows.map(x=>x?.id),data.map(x=>x?.id));
+  if(result.status==='failed')diagnostics.push(result);
+  if(diagnostics.length)return diagnostics.reduce((first,next)=>
+   (next.actual.firstDivergence??Infinity)<(first.actual.firstDivergence??Infinity)?next:first);
   assert.ok(!rows.some(row=>row.id===excluded.items[0].id),'control excluded from HTTP target');
-  const result=ledger(rows.map(x=>x.id),data.map(x=>x.id));
-  if(result.status==='failed')return result;
   assert.ok(raw.endsWith('\n'),'NDJSON final newline');
   assert.ok(!data.some(row=>row.id===excluded.items[0].id),'control excluded from export');
   assert.deepEqual(rows.map(row=>row.resource_name).sort(),[...writtenNames].sort(),'HTTP names match every written value');

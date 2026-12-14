@@ -63,3 +63,10 @@ access, including the control-exclusion check. Preserve channel and zero-based
 position in serialized exercise verdicts. Test duplicates and malformed rows at
 positions 1 and 500 in HTTP, export and both; retain existing positive, missing-ID,
 filter, Unicode and ordered-uniqueness controls. No public identifiers change.
+
+Mixed-defect review: collect the first failure from each event-channel validator
+and ledger reconciliation, then choose the smallest zero-based position. Keep
+stable tie precedence (HTTP, export, control, ledger) so malformed rows retain
+specific field evidence. Map IDs safely while evaluating the ledger; no malformed
+row may throw before arbitration. Test both reported mixed defects through the
+exercise and serialized receipt, plus reversed channels and filter/order mixtures.

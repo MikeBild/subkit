@@ -9,7 +9,7 @@ export function ledger(expected, actual) {
       seen.add(ids[position]);
     }
     if(expected[position]!==actual[position])
-      return verdict(false,{count:501,ids:expected},{count:actual.length,ids:actual,firstDivergence:position});
+      return verdict(false,{count:501,ids:expected},{count:actual.length,ids:actual,firstDivergence:position,channel:position>=expected.length?'http':'export',field:'id'});
   }
   return verdict(expected.length===501 && actual.length===501,
     {count:501,ids:expected},{count:actual.length,ids:actual,firstDivergence:null});
