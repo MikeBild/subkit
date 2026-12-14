@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test';
 const moduleUrl = new URL('../mcp/qa5/cases.mjs', import.meta.url);
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQ80sGAAFFAMiXBDxvAAAAAElFTkSuQmCC', 'base64');
 const good = [
- {revision:2,meta:{configured:true,revision:2,display_name:null,subtitle:'QA MCP logo',palette:'teal',logos:{light:true,dark:false},logo_urls:{light:'/v1/tenant/branding/logo?theme=light&revision=2',dark:null},app_icon:false,app_icon_urls:{icon_192:null,icon_512:null}},asset:{content_base64:png.toString('base64')},http:png},
- {id:'chat',selected:'a',excluded:'b',excludedTitle:'South',before:{conversation:{id:'chat'},draft:{session:{intake_item_ids:['a'],intake_review_locked:true}}},after:{conversation:{id:'chat'},draft:{session:{intake_item_ids:['a'],intake_review_locked:true}},messages:[{role:'user',parts:[{type:'text',text:'followup'}]}]},message:'followup',other:{id:'b',title:'South'}},
+ {previousRevision:1,writeRevision:2,revision:2,meta:{configured:true,revision:2,display_name:null,subtitle:'QA MCP logo',palette:'teal',logos:{light:true,dark:false},logo_urls:{light:'/v1/tenant/branding/logo?theme=light&revision=2',dark:null},app_icon:false,app_icon_urls:{icon_192:null,icon_512:null}},asset:{content_base64:png.toString('base64')},http:png},
+ {id:'chat',selected:'a',excluded:'b',excludedTitle:'South',before:{messages:[],conversation:{id:'chat'},draft:{session:{intake_item_ids:['a'],intake_review_locked:true}}},after:{conversation:{id:'chat'},draft:{session:{intake_item_ids:['a'],intake_review_locked:true}},messages:[{id:'new-message',role:'user',parts:[{type:'text',text:'followup'}]}]},message:'followup',other:{id:'b',title:'South'}},
  {fixtureIds:{north:['a','b'],south:['c']},page:{items:[{id:'a'}],categories:[{category:'north',count:2},{category:'south',count:1}]},north:[{id:'a'},{id:'b'}],south:[{id:'c'}]},
- {target:'a',description:'Synthetic Zephyr ledger',page:{items:[{id:'a'}],total:1},detail:{id:'a',description:'Synthetic Zephyr ledger'}}
+ {comparison:'b',comparisonDescription:'Archive',comparisonDetail:{id:'b',description:'Archive'},target:'a',description:'Synthetic Zephyr ledger',page:{items:[{id:'a'}],total:1},detail:{id:'a',description:'Synthetic Zephyr ledger'}}
 ];
 const bad = [
  [{meta:{...good[0].meta,logos:{light:false,dark:false}}},{http:Buffer.from('different')},{meta:{...good[0].meta,content_base64:png.toString('base64')}}],
@@ -100,4 +100,58 @@ test('AC-1: accepts logo and icon endpoint references with encoded query values'
  logo_urls:{light:'/v1/tenant/branding/logo?theme=light&'+query,dark:'/v1/tenant/branding/logo?theme=dark&'+query},
  app_icon_urls:{icon_192:'/v1/tenant/branding/icon?size=192&'+query,icon_512:'/v1/tenant/branding/icon?size=512&'+query}};
  expect((await judge(0,{...good[0],meta})).status).toBe('passed');
+});
+
+for(const change of [
+ {meta:{...good[0].meta,subtitle:'DATA:IMAGE/PNG;BASE64,%69'+png.toString('base64').slice(1)}},
+ {meta:{...good[0].meta,display_name:png.toString('hex')}},
+ {previousRevision:2},
+ {writeRevision:1},
+ {asset:{content_base64:png.subarray(0,-12).toString('base64')},http:png.subarray(0,-12)},
+]) test('AC-1: rejects inline fixture text, incomplete PNG or stale save',async()=>{
+ const {judge}=await import(moduleUrl.href);
+ expect((await judge(0,{...good[0],...change})).status).toBe('failed');
+});
+for(const change of [
+ {before:good[1].after},
+ {excluded:'a',other:{id:'a',title:'South'}},
+ {before:{...good[1].before,messages:[{...good[1].after.messages[0],parts:[]}]}},
+]) test('AC-2: rejects old messages and aliased notes',async()=>{
+ const {judge}=await import(moduleUrl.href);
+ expect((await judge(1,{...good[1],...change})).status).toBe('failed');
+});
+test('AC-3: rejects contradictory duplicate summaries',async()=>{
+ const {judge}=await import(moduleUrl.href);
+ expect((await judge(2,{...good[2],page:{...good[2].page,categories:[{category:'north',count:1},...good[2].page.categories]}})).status).toBe('failed');
+});
+for(const change of [
+ {comparison:'a',comparisonDetail:{id:'a',description:'Archive'}},
+ {comparisonDetail:{id:'b',description:'Wrong'}},
+ {comparisonDetail:{id:'wrong',description:'Archive'}},
+]) test('AC-4: requires distinct, independently readable comparison',async()=>{
+ const {judge}=await import(moduleUrl.href);
+ expect((await judge(3,{...good[3],...change})).status).toBe('failed');
+});
+for(const alias of [false,true]) test('AC-4: exercise reads both distinct fixtures',async()=>{
+ const {exercise}=await import(moduleUrl.href);let count=0;const reads=[];
+ const result=await exercise(3,{
+ request:async(path,options)=>options?.method==='POST'?{id:++count===1||alias?'a':'b'}:{items:[{id:'a'}],total:1},
+ mcp:async(name,args)=>{reads.push(args.id);return {connector:{id:args.id,description:args.id==='a'?'Synthetic dispatch ledger for the Zephyr observatory':'Synthetic archived dispatch ledger'}};}
+ });
+ expect(result.status).toBe(alias?'failed':'passed');
+ if(!alias) expect(reads).toEqual(['a','b']);
+});
+
+for(const stale of [false,true]) test('AC-1: exercise binds readbacks to the current save',async()=>{
+ const {exercise}=await import(moduleUrl.href);let reads=0;
+ const revision=stale?1:2;
+ const result=await exercise(0,{
+ request:async(path,options)=>{
+  if(options?.binary) return png;
+  if(options?.method==='PUT') return {revision};
+  return {revision:++reads===1?1:revision};
+ },
+ mcp:async(name)=>name==='get_tenant_branding'?{...good[0].meta,revision,logo_urls:{light:'/v1/tenant/branding/logo?theme=light&revision='+revision,dark:null}}:good[0].asset
+ });
+ expect(result.status).toBe(stale?'failed':'passed');
 });

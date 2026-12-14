@@ -40,3 +40,12 @@ Validate both logo and icon URL fields as relative branding endpoint references
 with theme/size, revision and optional tenant UUID; arbitrary schemes, paths and
 payload query parameters fail. Regression fixtures now use a complete valid PNG,
 with truncated/corrupt PNG and encoded inline-URL counterexamples.
+
+Review change request: record the pre-save and PUT revisions and require advancement
+to the readback revision. Validate the known fixture text exactly, PNG chunk CRCs
+and terminal IEND as well as decoded pixels. Compare pre/post message IDs and content;
+require distinct note and connector identities. Reject duplicate category summaries.
+Read the excluded search comparison through MCP independently of the included detail.
+Supply sharp 0.35.5 in qa/package.json and its npm lock so the ordinary Linux
+workflow's npm ci --prefix qa works without a root install. Add negative controls
+to qa/runner/qa5-contracts.test.mjs and an isolated QA-install import check.
