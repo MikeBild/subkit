@@ -89,12 +89,12 @@ for (const width of [1280, 375]) {
             await route.fulfill({ json: { html } });
           } else if (new URL(route.request().url()).pathname.startsWith("/skills/")) {
             await route.fulfill({
-              contentType: "text/html",
+              contentType: "text/html; charset=utf-8",
               body: `<main><div class="md-doc">${label === "incomplete opened body" ? "Check the Zürich welcome list." : amber.body}</div></main>`,
             });
           } else {
             await route.fulfill({
-              contentType: "text/html",
+              contentType: "text/html; charset=utf-8",
               body: `<main data-testid="knowledge-skills"><div data-slot="collection">
               <input type="search" aria-label="Search skills">
               <table aria-label="Skills"><thead><tr><th>Skill</th><th>Actions</th></tr></thead><tbody>
