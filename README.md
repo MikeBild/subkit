@@ -494,6 +494,7 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| A task that binds a confidential workflow is refused when you save it, with the workflow named and the fix explained | 14.11.9 |
 | Scheduled task runs carry on and report what they could not check, instead of waiting for an answer nobody gives | 14.11.8 |
 | See why a model step failed in a confidential workflow, such as an answer cut off at its output limit, without any of the run’s content being shown | 14.11.6 |
 | Downloads of your files by an API key or an MCP client follow your Egress rules: without an Allow rule, a person approves the download first | 14.11.7 |
