@@ -145,4 +145,53 @@ describe("resolveConnectorOAuthConfigDetailed", () => {
       expect(res.config.issuer_url).toBe("https://idp.acme.test");
     }
   });
+
+  test("a connector's own client id never borrows the secret of the template's client", async () => {
+    await upsertTemplateOAuthCredentials(
+      {
+        tenant_id: tenantId,
+        template_slug: TEMPLATE_SLUG,
+        value: { client_id: "tenant-client-id", client_secret: "tenant-secret" },
+        actor_id: null,
+      },
+      testDb.db,
+    );
+    const own = await resolveConnectorOAuthConfigDetailed(
+      testDb.db,
+      tenantId,
+      connectorLike({
+        template_slug: TEMPLATE_SLUG,
+        template_snapshot: snapshotOauth({ use_pkce: false }),
+        config: { oauth: { client_id: "connector-client-id" } },
+      }),
+    );
+    expect(own.ok).toBe(true);
+    if (own.ok) {
+      expect(own.config.client_id).toBe("connector-client-id");
+      expect(own.config.client_secret).toBeUndefined();
+    }
+
+    const same = await resolveConnectorOAuthConfigDetailed(
+      testDb.db,
+      tenantId,
+      connectorLike({
+        template_slug: TEMPLATE_SLUG,
+        template_snapshot: snapshotOauth(),
+        config: { oauth: { client_id: "tenant-client-id" } },
+      }),
+    );
+    expect(same.ok && same.config.client_secret).toBe("tenant-secret");
+
+    const secretOnly = await resolveConnectorOAuthConfigDetailed(
+      testDb.db,
+      tenantId,
+      connectorLike({
+        template_slug: TEMPLATE_SLUG,
+        template_snapshot: snapshotOauth(),
+        config: { oauth: { client_secret: "connector-secret" } },
+      }),
+    );
+    expect(secretOnly.ok && secretOnly.config.client_id).toBe("tenant-client-id");
+    expect(secretOnly.ok && secretOnly.config.client_secret).toBe("connector-secret");
+  });
 });
