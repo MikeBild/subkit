@@ -121,6 +121,46 @@ def classify(transcripts: list[dict], assertions: list[dict], blocked_reason: st
     return "passed", "all steps and readbacks passed"
 
 
+def language_diagnostics(transcripts):
+    """Export only bounded language-control metadata, never arbitrary AX text."""
+    labels = {"de", "en", "system", "default", "system default", "language", "sprache",
+              "deutsch", "english", "german", "systemstandard", "same as system", "wie das system"}
+    attributes = {"AXValue", "AXSelected", "AXEnabled", "AXFocused"}
+    def scalar(value):
+        if value is None or isinstance(value, bool) or type(value) in (int, float):
+            return value
+        if isinstance(value, str) and value.lower() in labels | {"true", "false", "0", "1"}:
+            return value
+        return "[redacted]"
+    observations = []
+    first_failed = None
+    for phase, transcript in enumerate(transcripts):
+        failed = transcript.get("failed_step") or {}
+        if failed and first_failed is None:
+            first_failed = {"phase": phase, "index": failed.get("index"),
+                            "op": failed.get("op") if failed.get("op") in
+                            {"read_language", "change_language", "click", "wait_text", "sleep"} else "other"}
+        for row in transcript.get("steps", [])[:100]:
+            if row.get("op") not in {"read_language", "change_language"}:
+                continue
+            raw = row.get("detail", {}).get("language_diagnostics", {})
+            controls = []
+            for control in raw.get("controls", [])[:60]:
+                controls.append({
+                    "role": control.get("role") if str(control.get("role", "")).startswith("AX")
+                            and str(control.get("role", "")).isalnum() else "unknown",
+                    "labels": [scalar(label) for label in control.get("labels", [])[:8]],
+                    "attributes": {k: scalar(v) for k, v in control.get("attributes", {}).items() if k in attributes},
+                    "relation": control.get("relation") if control.get("relation") in
+                            {"language-label", "parent", "child"} else "unknown"})
+            missing = raw.get("first_missing")
+            observations.append({"phase": phase, "index": row.get("index"), "op": row["op"],
+                "first_missing": missing if missing in {"de-toggle", "three-sibling-controls", "unique-selection",
+                    "target-selection", "none"} else "diagnostics-unavailable",
+                "controls": controls})
+    return {"source": "ax", "observations": observations, "first_failed_step": first_failed}
+
+
 def driver_assertions(transcripts: list[dict], phases: list[list[dict]]) -> list[dict]:
     """Keep the driver's observations separate from the requested assertion text."""
     assertions = []
@@ -740,6 +780,8 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                   "folder_removed": not folder_root or not folder_root.exists()},
         expected=journey.expected, action=journey.action, persona=journey.persona,
         basis=[{"file": f, "line": line, "quote": quote} for f, line, quote in journey.basis])
+    if journey.id == "desktop-language-persists":
+        result["language_diagnostics"] = language_diagnostics(ctx.transcripts)
     result["diagnosis"] = diagnosis_module.diagnose(result, ctx.transcripts, work)
     (work / "result.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
     return result

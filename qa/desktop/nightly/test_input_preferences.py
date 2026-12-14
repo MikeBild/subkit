@@ -32,6 +32,22 @@ class InputPreferencesTest(unittest.TestCase):
         ctx.transcripts[1]["pid"] = 101
         self.assertFalse(all(a["passed"] for a in journeys.check_language_persistence(ctx)))
 
+    def test_ac2_diagnostics_bound_and_redact_unrelated_ax_values(self):
+        row = {"index": 2, "op": "read_language", "detail": {"language_diagnostics": {
+            "first_missing": "de-toggle", "controls": [{"role": "AXStaticText",
+                "labels": ["EN", "synthetic private note"], "relation": "child",
+                "attributes": {"AXValue": "synthetic secret", "AXSelected": None}}
+                for _ in range(100)]}}}
+        result = run.language_diagnostics([{"steps": [row], "failed_step": row}])
+        controls = result["observations"][0]["controls"]
+        self.assertEqual(len(controls), 60)
+        self.assertEqual(controls[0]["attributes"], {"AXValue": "[redacted]", "AXSelected": None})
+        self.assertEqual(controls[0]["labels"], ["EN", "[redacted]"])
+        earlier = {"index": 1, "op": "click", "detail": {"visible": "private window"}}
+        result = run.language_diagnostics([{"steps": [], "failed_step": earlier}, {"steps": [row]}])
+        self.assertEqual(result["first_failed_step"], {"phase": 0, "index": 1, "op": "click"})
+        self.assertEqual(result["observations"][0]["phase"], 1)
+
     def test_ac2_profile_snapshots_are_diagnostics_only(self):
         for snapshot in (None, {}, [], "unexpected", {"settings": None},
                          {"settings": []}, {"settings": {"locale": "en"}}):
@@ -240,6 +256,30 @@ class AcceptanceRegressionTest(unittest.TestCase):
         actual = json.loads(args[args.index('--actual') + 1])
         self.assertIn(observation, actual['assertions'])
         self.assertIn(replacement, actual['assertions'])
+
+    def test_ac2_language_diagnostics_survive_case_receipt_without_changing_verdict(self):
+        detail = {"reason": "language-selection-unavailable", "language_diagnostics": {
+            "first_missing": "unique-selection", "controls": [
+                {"role": "AXRadioButton", "labels": ["DE", "private@example.test"],
+                 "attributes": {"AXSelected": False, "AXValue": 0, "AXTitle": "secret"},
+                 "relation": "language-label", "private": "token"}],
+            "raw_window": "private window"}}
+        row = {"index": 2, "op": "read_language", "ok": False, "assert": False, "detail": detail}
+        transcript = {"pid": 202, "status": "step_failed", "steps": [row],
+                      "failed_step": {**row, "ax_texts": ["private window"]}, "captures": {}}
+        result = self.execute(transcript, journey_id="desktop-language-persists")
+        self.assertEqual(result["status"], "inconclusive")
+        diagnostic = result.get("language_diagnostics")
+        self.assertIsNotNone(diagnostic)
+        self.assertEqual(diagnostic["first_failed_step"], {"phase": 0, "index": 2, "op": "read_language"})
+        observation = diagnostic["observations"][0]
+        self.assertEqual(observation["first_missing"], "unique-selection")
+        self.assertEqual(observation["controls"], [{"role": "AXRadioButton", "labels": ["DE", "[redacted]"],
+            "attributes": {"AXSelected": False, "AXValue": 0}, "relation": "language-label"}])
+        import json
+        self.assertNotIn("private", json.dumps(diagnostic))
+        self.assertNotIn("secret", json.dumps(diagnostic))
+        self.assertNotIn("language_diagnostics", self.execute(self.transcript(True)))
 
     def test_ac3_existing_process_is_never_terminated(self):
         for journey_id in ('desktop-correct-malformed-invitation-input', 'desktop-language-persists'):

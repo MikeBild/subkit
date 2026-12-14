@@ -38,6 +38,17 @@ func isUpdateReadyAlert(_ texts: [String]) -> Bool {
     && texts.contains { matches($0, updateAlertLater, contains: false) }
 }
 
+// Diagnostic export accepts language UI vocabulary only, never arbitrary window text.
+let diagnosticLanguageLabels: Set<String> = ["de", "en", "system", "default", "system default",
+  "language", "sprache", "deutsch", "english", "german", "systemstandard", "same as system", "wie das system"]
+func languageDiagnosticValue(_ value: Any?) -> Any {
+  guard let value else { return NSNull() }
+  if let number = value as? NSNumber { return number }
+  if let text = value as? String,
+     diagnosticLanguageLabels.union(["true", "false", "0", "1"]).contains(text.lowercased()) { return text }
+  return "[redacted]"
+}
+
 if CommandLine.arguments.count == 2 && CommandLine.arguments[1] == "--self-test" {
   // Pure checks that run before any product launch.
   precondition(matches("Server not reachable", ["server not reachable"], contains: false))
@@ -49,7 +60,11 @@ if CommandLine.arguments.count == 2 && CommandLine.arguments[1] == "--self-test"
   precondition(isUpdateReadyAlert(["Update bereit", "Jetzt neu starten", "Später"]))
   precondition(!isUpdateReadyAlert(["Check for updates", "Later"]))
   precondition(!isUpdateReadyAlert(["Update ready", "Restart now"]))
-  print("{\"status\":\"passed\",\"checks\":9}")
+  precondition(languageDiagnosticValue("DE") as? String == "DE")
+  precondition(languageDiagnosticValue("private@example.test") as? String == "[redacted]")
+  precondition(languageDiagnosticValue(nil) is NSNull)
+  precondition((languageDiagnosticValue(false) as? NSNumber)?.boolValue == false)
+  print("{\"status\":\"passed\",\"checks\":13}")
   exit(0)
 }
 
@@ -526,6 +541,35 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
       }
       return [:]
     }
+    func diagnosticDetail(_ firstMissing: String) -> [String: Any] {
+      var controls: [[String: Any]] = []
+      var seen: [AXUIElement] = []
+      func record(_ item: AXUIElement, _ relation: String) {
+        guard controls.count < 60, !seen.contains(where: { CFEqual($0, item) }) else { return }
+        seen.append(item)
+        var attributes: [String: Any] = [:]
+        for name in ["AXValue", "AXSelected", "AXEnabled", "AXFocused"] {
+          attributes[name] = languageDiagnosticValue(attr(item, name))
+        }
+        controls.append(["role": role(item), "relation": relation,
+          "labels": Array(visibleStrings(item).prefix(8)).map { languageDiagnosticValue($0) },
+          "attributes": attributes])
+      }
+      // Do not reuse the reader's role filter: the failed assumption may be that role.
+      let candidates = allElements().filter { item in
+        visibleStrings(item).contains { diagnosticLanguageLabels.contains($0.lowercased()) }
+      }
+      for item in candidates.prefix(20) {
+        record(item, "language-label")
+        for child in children(item).prefix(8) { record(child, "child") }
+        if let raw = attr(item, kAXParentAttribute as String), CFGetTypeID(raw) == AXUIElementGetTypeID() {
+          let parent = raw as! AXUIElement
+          record(parent, "parent")
+          for sibling in children(parent).prefix(8) { record(sibling, "child") }
+        }
+      }
+      return ["first_missing": firstMissing, "controls": controls]
+    }
     func selection() -> String? {
       let selected = languageControls().filter { _, item in
         [kAXValueAttribute, kAXSelectedAttribute].contains {
@@ -535,19 +579,22 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
       return selected.count == 1 ? selected.keys.first : nil
     }
     guard waitFor(timeout, { selection() != nil }), let original = selection() else {
-      return (false, ["reason": "language-selection-unavailable"])
+      let missing = find(["DE"], roles: toggleRoles).isEmpty ? "de-toggle"
+        : (languageControls().isEmpty ? "three-sibling-controls" : "unique-selection")
+      return (false, ["reason": "language-selection-unavailable", "language_diagnostics": diagnosticDetail(missing)])
     }
     var observed = original
     if op == "change_language" {
       let target = step["language"] as? String ?? (original == "de" ? "en" : "de")
       guard let control = languageControls()[target], press(control) != nil,
             waitFor(5, { selection() == target }) else {
-        return (false, ["reason": "language-change-not-observed", "original": original, "target": target])
+        return (false, ["reason": "language-change-not-observed", "original": original, "target": target,
+                       "language_diagnostics": diagnosticDetail("target-selection")])
       }
       observed = target
     }
     if let name = step["as"] as? String { captures[name] = observed }
-    return (true, ["selection": observed])
+    return (true, ["selection": observed, "language_diagnostics": diagnosticDetail("none")])
   case "toggle", "read_toggle":
     let roles = Set(list(step, "roles")).isEmpty ? toggleRoles : Set(list(step, "roles"))
     var targets: [AXUIElement] = []

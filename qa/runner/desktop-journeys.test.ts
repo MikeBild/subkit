@@ -55,8 +55,13 @@ test("AC-3: uploaded desktop receipt retains actual artifact identity and native
   const workDir = await mkdtemp(join(tmpdir(), "desktop-receipt-"));
   const identity = { tag: "v14.8.0", dmg_sha256: "b".repeat(64), product_commit: "a".repeat(40) };
   const verdict = {
-    id: ids[0],
-    status: "failed",
+    id: ids[1],
+    language_diagnostics: {
+      source: "ax",
+      first_failed_step: { phase: 0, index: 2, op: "read_language" },
+      observations: [{ phase: 0, index: 2, first_missing: "de-toggle", controls: [] }],
+    },
+    status: "inconclusive",
     assertions: [{ observed: "validation message", channel: "ax" }],
   };
   try {
@@ -75,7 +80,7 @@ test("AC-3: uploaded desktop receipt retains actual artifact identity and native
 import json, os
 from pathlib import Path
 root = Path(os.environ['QA_EVIDENCE'])
-case = root / 'nightly' / '${ids[0]}'
+case = root / 'nightly' / '${ids[1]}'
 case.mkdir(parents=True)
 (case / 'result.json').write_text(${JSON.stringify(JSON.stringify(verdict))})
 (root / 'desktop-subject.json').write_text(${JSON.stringify(JSON.stringify(identity))})
