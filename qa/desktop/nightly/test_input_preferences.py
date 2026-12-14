@@ -1,3 +1,4 @@
+import json
 """QA-1: reject lost edits, stale language selection and ineffective restoration."""
 import unittest
 from types import SimpleNamespace
@@ -53,6 +54,28 @@ class InputPreferencesTest(unittest.TestCase):
             read_index = next(i for i, step in enumerate(phase) if step["op"] == "read_language")
             self.assertEqual(phase[read_index - 1]["op"], "verify_settings")
             self.assertFalse(phase[read_index - 1].get("assert", False))
+
+    def test_ac2_navigation_failure_retains_safe_boundary_evidence(self):
+        for missing in ("entry-surface", "frontmost", "event-access", "shortcut-post", "settings-surface"):
+            row = {"index": 1, "op": "navigate_settings", "ok": False,
+                "detail": {"language_diagnostics": {"first_missing": missing, "controls": [],
+                    "visual_markers": ["welcome", "private note"],
+                    "navigation": {"entry_ready": False, "frontmost": None, "event_access": True,
+                        "shortcut_posted": False, "private": "private note"},
+                    "entry_surface": {"observed": False, "windows": [{"markers": ["welcome", "private"],
+                        "roles": {"AXGroup": 9}, "title": "private note"}]}}}}
+            diagnostic = run.language_diagnostics([{"steps": [row], "failed_step": row}])
+            self.assertEqual(diagnostic["first_failed_step"]["op"], "navigate_settings")
+            observation = diagnostic["observations"][0]
+            self.assertEqual(observation["first_missing"], missing)
+            self.assertEqual(observation["visual_markers"], ["welcome"])
+            self.assertEqual(observation["navigation"], {"entry_ready": False, "frontmost": None,
+                "event_access": True, "shortcut_posted": False})
+            self.assertEqual(observation["entry_surface"]["windows"],
+                [{"markers": ["welcome"], "roles": {"AXGroup": 9}}])
+            self.assertNotIn("private", json.dumps(diagnostic))
+            self.assertEqual(run.classify([{"status": "step_failed", "failed_step": row}], [], None, None)[0],
+                "inconclusive")
 
     def test_ac2_profile_snapshots_are_diagnostics_only(self):
         for snapshot in (None, {}, [], "unexpected", {"settings": None},
@@ -305,6 +328,21 @@ class AcceptanceRegressionTest(unittest.TestCase):
                 self.assertEqual(observation["first_missing"], "none" if observed else "settings-surface")
                 self.assertEqual(observation["settings_surface"], {"observed": observed,
                     "windows": [{"markers": ["launch-at-login", "notifications", "connect-form"], "roles": {"AXButton": 7}}]})
+
+    def test_ac2_unready_entry_is_archived_as_inconclusive(self):
+        row = {"index": 1, "op": "navigate_settings", "ok": False,
+            "detail": {"language_diagnostics": {"first_missing": "entry-surface", "controls": [],
+                "navigation": {"entry_ready": False, "frontmost": None, "event_access": None,
+                    "shortcut_posted": False},
+                "entry_surface": {"observed": False, "windows": [{"markers": [],
+                    "roles": {"AXWindow": 1, "AXGroup": 9, "AXButton": 3}}]}}}}
+        result = self.execute({"pid": 202, "status": "step_failed", "steps": [row],
+            "failed_step": row, "captures": {}}, journey_id="desktop-language-persists")
+        self.assertEqual(result["status"], "inconclusive")
+        observation = result["language_diagnostics"]["observations"][0]
+        self.assertEqual(observation["first_missing"], "entry-surface")
+        self.assertFalse(observation["navigation"]["shortcut_posted"])
+        self.assertEqual(result["language_diagnostics"]["first_failed_step"]["op"], "navigate_settings")
 
     def test_ac3_existing_process_is_never_terminated(self):
         for journey_id in ('desktop-correct-malformed-invitation-input', 'desktop-language-persists'):

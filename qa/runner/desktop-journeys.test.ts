@@ -58,12 +58,22 @@ test("AC-3: uploaded desktop receipt retains actual artifact identity and native
     id: ids[1],
     language_diagnostics: {
       source: "ax",
-      first_failed_step: { phase: 0, index: 2, op: "verify_settings" },
+      first_failed_step: { phase: 0, index: 1, op: "navigate_settings" },
       observations: [
         {
           phase: 0,
-          index: 2,
-          first_missing: "settings-surface",
+          index: 1,
+          first_missing: "entry-surface",
+          navigation: {
+            entry_ready: false,
+            frontmost: null,
+            event_access: null,
+            shortcut_posted: false,
+          },
+          entry_surface: {
+            observed: false,
+            windows: [{ markers: [], roles: { AXWindow: 1, AXGroup: 9, AXButton: 3 } }],
+          },
           controls: [],
           settings_surface: {
             observed: false,

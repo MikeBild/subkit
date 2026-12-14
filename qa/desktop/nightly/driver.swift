@@ -62,6 +62,15 @@ func settingsMarkers(_ texts: [String]) -> [String] {
   }
 }
 
+// A native shell with no rendered markers is not ready to receive navigation.
+func entrySurfaceReady(_ windows: [[String: Any]]) -> Bool {
+  windows.contains { window in
+    let markers = window["markers"] as? [String] ?? []
+    return markers.contains("welcome") || markers.contains("connect-form")
+      || (markers.contains("launch-at-login") && markers.contains("notifications"))
+  }
+}
+
 if CommandLine.arguments.count == 2 && CommandLine.arguments[1] == "--self-test" {
   // Pure checks that run before any product launch.
   precondition(matches("Server not reachable", ["server not reachable"], contains: false))
@@ -83,7 +92,12 @@ if CommandLine.arguments.count == 2 && CommandLine.arguments[1] == "--self-test"
   precondition(settingsMarkers(["Notifications"]).count == 1)
   precondition(settingsMarkers(["Server address"]) == ["connect-form"])
   precondition(settingsMarkers(["Welcome to SubKit Desktop"]) == ["welcome"])
-  print("{\"status\":\"passed\",\"checks\":19}")
+  precondition(!entrySurfaceReady([["markers": [], "roles": ["AXWindow": 1, "AXGroup": 9, "AXButton": 3]]]))
+  precondition(entrySurfaceReady([["markers": ["welcome"]]]))
+  precondition(entrySurfaceReady([["markers": ["connect-form"]]]))
+  precondition(!entrySurfaceReady([["markers": ["notifications"]]]))
+  precondition(entrySurfaceReady([["markers": ["launch-at-login", "notifications"]]]))
+  print("{\"status\":\"passed\",\"checks\":24}")
   exit(0)
 }
 
@@ -539,7 +553,7 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
     let value = stringValue(input) ?? ""
     if let name = step["as"] as? String { captures[name] = value }
     return (true, ["value": value])
-  case "verify_settings", "read_language", "change_language":
+  case "navigate_settings", "verify_settings", "read_language", "change_language":
     // Find the three language toggles as siblings, independent of the localized system label.
     func languageControls() -> [String: AXUIElement] {
       guard let de = find(["DE"], roles: toggleRoles).first else { return [:] }
@@ -608,8 +622,49 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
       }
       return ["first_missing": firstMissing, "controls": controls, "settings_surface": settingsSurface()]
     }
+    if op == "navigate_settings" {
+      var navigation: [String: Any] = ["entry_ready": false, "frontmost": NSNull(),
+        "event_access": NSNull(), "shortcut_posted": false]
+      var entry: [String: Any] = [:]
+      func result(_ missing: String) -> (Bool, [String: Any]) {
+        var detail = diagnosticDetail(missing)
+        detail["navigation"] = navigation
+        detail["entry_surface"] = entry
+        // A blank AX tree does not identify the visible surface. Export only
+        // known marker IDs from one OCR observation, never arbitrary screen text.
+        if missing == "entry-surface" || missing == "settings-surface" {
+          detail["visual_markers"] = settingsMarkers(ocr().map { $0.text })
+        }
+        return (missing == "none", ["source": "ax", "language_diagnostics": detail])
+      }
+      let ready = waitFor(timeout) {
+        enableAccessibility()
+        entry = settingsSurface()
+        return entrySurfaceReady(entry["windows"] as? [[String: Any]] ?? [])
+      }
+      entry["observed"] = ready
+      navigation["entry_ready"] = ready
+      guard ready else { return result("entry-surface") }
+      let frontmost = activate()
+      navigation["frontmost"] = frontmost
+      guard frontmost else { return result("frontmost") }
+      let eventAccess = CGPreflightPostEventAccess()
+      navigation["event_access"] = eventAccess
+      guard eventAccess else { return result("event-access") }
+      let posted = key("comma", modifiers: ["cmd"])
+      navigation["shortcut_posted"] = posted
+      guard posted else { return result("shortcut-post") }
+      let observed = waitFor(timeout) {
+        enableAccessibility()
+        return settingsSurface()["observed"] as? Bool == true
+      }
+      return result(observed ? "none" : "settings-surface")
+    }
     if op == "verify_settings" {
-      let observed = waitFor(timeout) { settingsSurface()["observed"] as? Bool == true }
+      let observed = waitFor(timeout) {
+        enableAccessibility()
+        return settingsSurface()["observed"] as? Bool == true
+      }
       return (observed, ["source": "ax", "language_diagnostics":
         diagnosticDetail(observed ? "none" : "settings-surface")])
     }

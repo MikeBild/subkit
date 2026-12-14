@@ -49,3 +49,40 @@ The checkpoint also records allowlisted welcome/connect-form markers, so an
 absent Settings marker can be compared with the visible entry surface. Per-window
 role counts are capped at 40 roles and 2,500 elements, across at most eight
 windows. No window titles, field contents or unknown labels enter this projection.
+
+## Part 2: readiness before navigation
+
+Owner-supplied run 49399785243 (driver 9efc751, artifact 16813435322)
+observed only AXWindow=1, AXGroup=9, AXButton=3, with no known surface marker.
+This does not identify a Settings or language defect. `attach` waits for native
+window existence only, whereas other journeys wait for rendered welcome text;
+`wait_text` refreshes Electron accessibility but `verify_settings` did not.
+The pinned menu model binds Command-comma to Settings; its localized welcome
+labels are already in the diagnostic allowlist.
+
+Add `navigate_settings` in both language phases: poll for a known rendered entry
+surface with refreshed accessibility, require foreground and event permission,
+post Command-comma once, and poll for the independent Settings markers. Retain
+bounded before/after surfaces and boolean navigation milestones in the archived
+receipt, including failures before shortcut delivery. Keep `verify_settings` as
+a separate readback before the unchanged reader. Never infer a control role or
+selection from the blank tree. Mechanism failures remain inconclusive.
+
+Tests exercise receipt projection/redaction and failed readiness classification;
+native self-tests cover readiness marker decisions. This Linux delivery cannot
+compile AppKit or confirm the cause in the signed session. The next coordinated
+run must use this changed SHA and the same exact product pin. It must determine
+whether readiness, shortcut delivery, Settings, or language selection is the
+first missing boundary, then exercise the full flow and both exact-ID commands.
+
+On an unobserved entry or Settings surface, one OCR observation also retains
+only known marker IDs, explicitly marked `visual_source=ocr`. It never satisfies
+the AX readiness/checkpoint or changes the verdict. This distinguishes a known
+visible surface with missing AX content from an entirely unidentified surface
+without exporting arbitrary screen text or adding screenshots to the archive.
+
+The artifact was downloaded and inspected in this part: ZIP SHA-256
+43e00174f0cfb982f5f1b96396ebff705acefbd77d1c438137653e9fb0bf11b8.
+It contains the same three summary files as earlier runs. Its receipt confirms
+phase 0/index 2 verify_settings, no markers or controls, successful teardown,
+and the pinned release identity; it contains no post-shortcut screenshot.
