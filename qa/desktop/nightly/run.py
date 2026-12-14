@@ -107,7 +107,17 @@ def classify(transcripts: list[dict], assertions: list[dict], blocked_reason: st
             return "failed", f"assertion step {step.get('index')} ({step.get('op')}) failed"
         if status != "completed":
             step = transcript.get("failed_step", {})
-            return "inconclusive", f"harness: step {step.get('index')} ({step.get('op')}) {status}"
+            reason = f"harness: step {step.get('index')} ({step.get('op')}) {status}"
+            if step.get("op") == "stdio_tool_details":
+                detail = step.get("detail", {})
+                if detail.get("reason") in {"tool-disclosure-not-unique", "tool-disclosure-press-failed",
+                                            "tool-disclosure-readback-missing"}:
+                    reason += (f"; {detail['reason']}, dialogs={len(detail['dialogs'])}, "
+                               f"candidates={len(detail['candidates'])}")
+                    for field in ("disclosure_open", "exact_name_visible"):
+                        if isinstance(detail.get(field), bool):
+                            reason += f", {field}={detail[field]}"
+            return "inconclusive", reason
     failed = [item["name"] for item in assertions if item.get("passed") is False]
     if failed:
         return "failed", "readback failed: " + "; ".join(failed)

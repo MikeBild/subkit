@@ -74,6 +74,18 @@ class CatalogTest(unittest.TestCase):
 
 
 class RunnerTest(unittest.TestCase):
+    def test_stdio_failure_receipt_preserves_counts_without_element_labels(self):
+        for code in ("tool-disclosure-not-unique", "tool-disclosure-press-failed",
+                     "tool-disclosure-readback-missing"):
+            with self.subTest(code=code):
+                step = {"index": 45, "op": "stdio_tool_details", "detail": {
+                    "reason": code, "dialogs": [{"labels": ["private test content"]}],
+                    "candidates": [], "disclosure_open": True, "exact_name_visible": False}}
+                status, reason = run.classify([{"status": "step_failed", "failed_step": step}], [], None, None)
+                self.assertEqual(status, "inconclusive")
+                self.assertEqual(reason, f"harness: step 45 (stdio_tool_details) step_failed; {code}, "
+                                 "dialogs=1, candidates=0, disclosure_open=True, exact_name_visible=False")
+
     def test_classify(self):
         done = {"status": "completed"}
         good = [{"name": "x", "passed": True, "observed": 1}]
