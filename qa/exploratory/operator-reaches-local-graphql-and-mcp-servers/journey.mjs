@@ -23,12 +23,23 @@ const graphqlReached = g => all(
   g.call?.status === 200 && g.call.body?.body?.data?.qa?.service === '::1',
   windowOf(g, 'call_hits') && (g.call_hits.length === 1 && exactAt(g.call_hits, graphqlPath(g), 'POST') &&
     String(g.call_hits[0].body?.query ?? '').includes(g.marker)));
+// Owner decision #1447, following #1254's authenticatedDiscovery: optional discovery fallback
+// at this fixture's configured path only. Keep the shared verifier unchanged for other journeys.
+function fixtureDiscovery(hits, path) {
+  const rows = receiverTrace(hits);
+  if (rows[0]?.rpc !== 'server/discover') return mcpDiscoveryRequests(rows, path);
+  const first = rows[0];
+  const rest = rows.slice(1);
+  return first.method === 'POST' && first.path === path && !first.query &&
+    rest[0]?.rpc === 'initialize' && rest[1]?.rpc === 'notifications/initialized' &&
+    mcpDiscoveryRequests(rest, path);
+}
 /** MCP: the probe's own window holds one handshake with tools/list; inspect's window holds another. */
 const mcpReached = m => all(
   probeReached(m.probe?.status === 200 && m.probe.body?.ok === true, windowOf(m, 'probe_hits'),
-    hits => mcpDiscoveryRequests(receiverTrace(hits), mcpPath(m))),
-  m.inspect?.status === 200 && (m.inspect.body?.tools ?? []).some(t => t.name === MCP_TOOL.name),
-  windowOf(m, 'inspect_hits') && mcpDiscoveryRequests(receiverTrace(m.inspect_hits), mcpPath(m)));
+    hits => fixtureDiscovery(hits, mcpPath(m))),
+  m.inspect?.status === 200 && Array.isArray(m.inspect.body?.tools) && m.inspect.body.tools.length === 1 && m.inspect.body.tools[0]?.name === MCP_TOOL.name,
+  windowOf(m, 'inspect_hits') && fixtureDiscovery(m.inspect_hits, mcpPath(m)));
 const windowed = (x, names) => names.every(n => windowOf(x, n));
 const nothingReached = (x, names) => x.probe?.body?.ok !== true && names.every(n => x[n].length === 0);
 const GRAPHQL_WINDOWS = ['probe_hits', 'call_hits'], MCP_WINDOWS = ['probe_hits', 'inspect_hits'];
