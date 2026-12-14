@@ -3,7 +3,9 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-test("bug #1447: toggle journey obtains consent, keeps audit and cleans only its fixtures", async () => {
+for (const initialSetting of ["allow", "deny"]) {
+for (const failAt of [null, "denied", "reopened"]) {
+test(`bug #1447: toggle restores initial ${initialSetting} after ${failAt ?? "completion"} and cleans its fixtures`, async () => {
   const root = await mkdtemp(join(tmpdir(), "loopback-cleanup-"));
   const id = "operator-blocks-and-reopens-local-connectors-without-restart";
   const sentinel = {
@@ -13,9 +15,9 @@ test("bug #1447: toggle journey obtains consent, keeps audit and cleans only its
     operation: "GET http://localhost/other",
     mode: "ask",
   };
-  let rules: Record<string, unknown>[] = [];
+  let rules: Record<string, unknown>[] = [sentinel];
   let revision = 0;
-  let setting = "allow";
+  let setting = initialSetting;
   const audit: Record<string, unknown>[] = [];
   let nextId = 0;
   const connectors = new Map<
@@ -136,7 +138,17 @@ test("bug #1447: toggle journey obtains consent, keeps audit and cleans only its
     await writeFile(join(root, "qa-commit.txt"), "b".repeat(40));
     await writeFile(join(root, "release.json"), JSON.stringify({ version: "synthetic" }));
     await writeFile(join(root, "launch-secret"), "synthetic");
-    const child = Bun.spawn(["bun", join(root, "qa/exploratory", id, "journey.mjs")], {
+    await writeFile(join(root, "inject.mjs"), `
+      const original = globalThis.fetch;
+      globalThis.fetch = (url, options) => {
+        if (String(url).endsWith("/call") && options?.body &&
+            JSON.parse(options.body).path === "/qa/${failAt}/call") {
+          throw new Error("injected transport failure");
+        }
+        return original(url, options);
+      };
+    `);
+    const child = Bun.spawn(["bun", "--preload", join(root, "inject.mjs"), join(root, "qa/exploratory", id, "journey.mjs")], {
       env: {
         ...process.env,
         QA_BASE: server.url.origin,
@@ -149,8 +161,7 @@ test("bug #1447: toggle journey obtains consent, keeps audit and cleans only its
     const stderr = await new Response(child.stderr).text();
     expect(await child.exited, stderr).toBe(0);
     expect(cleanups).toEqual([[sentinel]]);
-    expect(audit).toHaveLength(2);
-    expect(setting).toBe("allow");
+    expect(setting).toBe(initialSetting);
     expect(rules).toEqual([sentinel]);
     expect(connectors.size).toBe(0);
     const report = JSON.parse(await readFile(join(root, "attempt.json"), "utf8"));
@@ -159,11 +170,20 @@ test("bug #1447: toggle journey obtains consent, keeps audit and cleans only its
       driver_revision: "b".repeat(40),
       release: { version: "synthetic" },
     });
+    if (failAt) {
+      expect(report.attempts[0].status).toBe("inconclusive");
+      expect(report.attempts[0].error).toContain("injected transport failure");
+      return;
+    }
+    expect(report.attempts[0].observed.audit.items).toHaveLength(2);
     expect(report.attempts[0].observed.consent.denied_hits).toEqual([]);
-    expect(report.attempts[0].observed.service_log).toBe(4);
-    expect(report.attempts[0].status, report.attempts[0].error).toBe("passed");
+    expect(report.attempts[0].observed.service_log).toBe(initialSetting === "allow" ? 4 : 2);
+    expect(report.attempts[0].status, report.attempts[0].error).toBe(initialSetting === "allow" ? "passed" : "failed");
   } finally {
     server.stop(true);
     await rm(root, { recursive: true, force: true });
   }
 }, 15000);
+
+}
+}
