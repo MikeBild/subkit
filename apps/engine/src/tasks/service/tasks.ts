@@ -15,6 +15,7 @@ import { taskPlanTemplateIssue } from "../core/plan-instance.ts";
 import { decideTaskRunResume } from "../core/run-state.ts";
 import { taskScheduleChanged, taskScheduleIssue } from "../core/schedule.ts";
 import { type TaskSource, taskSource, taskSourceMessageId } from "../core/source.ts";
+import { sensitiveBoundWorkflows } from "../persistence/sensitive-bindings.ts";
 import type {
   Task,
   TaskCreateInput,
@@ -79,6 +80,19 @@ function assertSchedule(input: TaskDefinition, at: Date): void {
   if (schedule) throw new BadRequestError("The task schedule is not valid.", { code: schedule });
 }
 
+async function assertNoSensitiveWorkflow(
+  tx: Executor,
+  tenant_id: string,
+  input: TaskDefinition,
+): Promise<void> {
+  const sensitive = await sensitiveBoundWorkflows(tx, tenant_id, input.bindings.workflow_ids);
+  if (sensitive.length > 0)
+    throw new BadRequestError(
+      `A task cannot start a confidential workflow: ${sensitive.map((w) => `"${w.name}"`).join(", ")}. Make the workflow not confidential in the chat, or remove it from the task.`,
+      { code: "task_workflow_sensitive", workflow_ids: sensitive.map((w) => w.id) },
+    );
+}
+
 function definitionColumns(input: TaskDefinition, owner_id: string) {
   return {
     name: input.name,
@@ -135,6 +149,7 @@ export async function createTask(
   assertSchedule(p.input, deps.now());
   return await db.transaction(async (tx) => {
     await lockCatalogVocabulary(tx, p.tenant_id);
+    await assertNoSensitiveWorkflow(tx, p.tenant_id, p.input);
     const [row] = await tx
       .insert(tasks)
       .values({
@@ -208,6 +223,7 @@ export async function updateTask(
         expected_revision,
         current_revision: prior.revision,
       });
+    await assertNoSensitiveWorkflow(tx, p.tenant_id, definition);
     const schedule_changed = taskScheduleChanged(storedSchedule(prior), definition);
     if (schedule_changed) assertSchedule(definition, at);
     const columns = definitionColumns(definition, prior.owner_id);
