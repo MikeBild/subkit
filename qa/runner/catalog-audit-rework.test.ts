@@ -34,6 +34,9 @@ for (const defect of ["none", "unicode", "pages", "control", "shared-corruption"
     const events = Array.from({ length: 501 }, (_, i) => ({
       id: String(i),
       resource_name: "Inventory 東京 " + (i + 1),
+      action: "task.updated",
+      resource_type: "task",
+      resource_id: "target",
     }));
     if (defect === "shared-corruption") events[0]!.resource_name = "Inventory ?? 1";
     if (defect === "duplicate-name") events[0]!.resource_name = events[1]!.resource_name;
@@ -50,7 +53,20 @@ for (const defect of ["none", "unicode", "pages", "control", "shared-corruption"
           controlRead = true;
           return {
             status: 200,
-            data: { items: defect === "control" ? [] : [{ id: "excluded" }], next_cursor: null },
+            data: {
+              items:
+                defect === "control"
+                  ? []
+                  : [
+                      {
+                        id: "excluded",
+                        action: "task.updated",
+                        resource_type: "task",
+                        resource_id: "control",
+                      },
+                    ],
+              next_cursor: null,
+            },
           };
         }
         const boundary = defect === "pages" ? 499 : 500;
@@ -333,7 +349,19 @@ for (const journey of [1, 3])
             body: { aliases: string[]; purpose: string | null },
           ) => {
             if (path.endsWith("/rename")) {
-              if ([...body.aliases[0]!].length > 80) return { status: 400 };
+              if ([...body.aliases[0]!].length > 80)
+                return {
+                  status: 400,
+                  data: {
+                    code: "bad_request",
+                    message: "request validation failed",
+                    details: {
+                      fieldErrors: {
+                        aliases: ["Too big: expected string to have <=80 characters"],
+                      },
+                    },
+                  },
+                };
               aliases = body.aliases;
               purpose = body.purpose;
               return { status: 200 };

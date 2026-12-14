@@ -15,5 +15,19 @@ export function counts(http,cli) {
 }
 export function alias(actual) {
   const expected={control:200,accepted:200,rejected:400,saved:['🟦'.repeat(80)],after:['🟦'.repeat(80)]};
-  return verdict(Object.entries(expected).every(([k,v])=>equal(actual[k],v)),expected,actual);
+  const errors=actual.rejection?.details?.fieldErrors?.aliases;
+  const lengthError=actual.rejection?.code==='bad_request'
+    && actual.rejection?.message==='request validation failed'
+    && Array.isArray(errors) && errors.includes('Too big: expected string to have <=80 characters');
+  return verdict(lengthError && Object.entries(expected).every(([k,v])=>equal(actual[k],v)),
+    {...expected,rejection:'alias string length must be at most 80 characters'},actual);
+}
+
+export function auditFilters(rows, expected, channel) {
+  for (const [position,event] of rows.entries()) {
+    for (const [field,value] of Object.entries(expected)) {
+      if(event[field]!==value) return verdict(false,expected,{channel,firstDivergence:position,field,event});
+    }
+  }
+  return verdict(true,expected,{channel,count:rows.length});
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {ledger,purpose,counts,alias} from './verdicts.mjs';
+import {ledger,purpose,counts,alias,auditFilters} from './verdicts.mjs';
 export const ids=['auditor-exports-complete-ledger-beyond-list-ceiling','catalog-category-clear-purpose-without-moving-members','catalog-category-counts-reconcile-distinct-resource-kinds','category-alias-accepts-eighty-unicode-characters'];
 const task=name=>({name,goal:'Review synthetic tally',done_when:'Report tally',environment:'dev',
  plan:{title:'Review',goal:'Review synthetic tally',cancelled:false,completion_step_id:null,steps:[{id:'review',label:'Review tally',depends_on:[],evidence_ids:[],note:null,progress:'open',next_action:null,criterion:{kind:'assessment',description:'Tally reviewed',result:null}}]},
@@ -56,6 +56,10 @@ export async function exercise(id,{request,cli,readExport}) {
   const exported=await cli(['audit','export','--action=task.updated','--resource-type=task','--resource-id='+target.id,'--output={export}']);
   assert.equal(exported.exit,0,exported.stderr);
   const raw=await readExport();const data=raw.split('\n').filter(Boolean).map(line=>JSON.parse(line));
+  for(const [channel,events,resource_id] of [['http',rows,target.id],['export',data,target.id],['control',excluded.items,control.id]]){
+   const checked=auditFilters(events,{action:'task.updated',resource_type:'task',resource_id},channel);
+   if(checked.status==='failed')return checked;
+  }
   const result=ledger(rows.map(x=>x.id),data.map(x=>x.id));
   if(result.status==='failed')return result;
   assert.ok(raw.endsWith('\n'),'NDJSON final newline');
@@ -105,7 +109,7 @@ export async function exercise(id,{request,cli,readExport}) {
   const rejected=await edit(name,'Alias control',['🟦'.repeat(81)]);
   const after=await summary(name),member=await ok(intake+'/'+item.id),listed=await cliCategory(name);
   assert.equal(member.category,name);assert.equal(member.id,item.id);const checked=singleInventory(after,listed);if(checked.status==='failed')return checked;
-  return alias({control:control.status,accepted:accepted.status,rejected:rejected.status,saved:saved.aliases,after:after.aliases});
+  return alias({control:control.status,accepted:accepted.status,rejected:rejected.status,rejection:rejected.data,saved:saved.aliases,after:after.aliases});
  }
  throw new Error('Unknown journey '+id);
 }

@@ -75,7 +75,18 @@ test("AC-3: both channels must count every kind exactly once", async () => {
 test("AC-4: accept 80 code points, refuse 81 and retain saved value", async () => {
   const { alias } = await import(moduleUrl.href);
   const value = "🟦".repeat(80);
-  const good = { control: 200, accepted: 200, rejected: 400, saved: [value], after: [value] };
+  const good = {
+    control: 200,
+    accepted: 200,
+    rejected: 400,
+    rejection: {
+      code: "bad_request",
+      message: "request validation failed",
+      details: { fieldErrors: { aliases: ["Too big: expected string to have <=80 characters"] } },
+    },
+    saved: [value],
+    after: [value],
+  };
   expect(alias(good).status).toBe("passed");
   for (const change of [
     { control: 400 },
@@ -95,6 +106,9 @@ test("AC-1: the exercise reconciles page two and reports its divergent ID", asyn
     const events = Array.from({ length: 501 }, (_, i) => ({
       id: `event-${i}`,
       resource_name: "Inventory 東京 " + (i + 1),
+      action: "task.updated",
+      resource_type: "task",
+      resource_id: "target",
     }));
     const reads: string[] = [];
     let creates = 0,
@@ -110,7 +124,20 @@ test("AC-1: the exercise reconciles page two and reports its divergent ID", asyn
         reads.push(path);
         const params = new URL(path, "http://fixture").searchParams;
         if (params.get("resource_id") === "control")
-          return { status: 200, data: { items: [{ id: "excluded" }], next_cursor: null } };
+          return {
+            status: 200,
+            data: {
+              items: [
+                {
+                  id: "excluded",
+                  action: "task.updated",
+                  resource_type: "task",
+                  resource_id: "control",
+                },
+              ],
+              next_cursor: null,
+            },
+          };
         expect(params.get("resource_id")).toBe("target");
         expect(params.get("limit")).toBe("500");
         return {
@@ -126,7 +153,7 @@ test("AC-1: the exercise reconciles page two and reports its divergent ID", asyn
         return { exit: 0 };
       },
       readExport: () =>
-        [...events.slice(0, 500), corrupt ? { id: "wrong" } : events[500]]
+        [...events.slice(0, 500), corrupt ? { ...events[500], id: "wrong" } : events[500]]
           .map((x) => JSON.stringify(x))
           .join("\n") + "\n",
     });

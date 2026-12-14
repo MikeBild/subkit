@@ -41,3 +41,12 @@ validate reported totals, and retain pages and memberships in the verdict.
 Both single-member journeys compare HTTP and CLI against one intake item and zero
 other kinds. Tests corrupt both audit channels together, hide extra inventory on
 page two (including the sibling category), and substitute kinds in either channel.
+
+Review change request: validate action, resource_type and resource_id against the
+written target and control for every HTTP and exported audit event. Pure verdicts
+retain the first mismatched field, position, channel and event. Keep ordered ID
+and Unicode checks. Retain the 81-code-point response body and require the API's
+alias-field string length validation (80 characters), not merely status 400.
+Test mutations independently in HTTP, export and control, at the last target row
+past the page boundary; reject unrelated validation and missing error details.
+Run all four signed journeys separately on the corrected commit.
