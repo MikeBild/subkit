@@ -1,3 +1,4 @@
+import { mentionsPreview, mentionsPreviewOnly } from "@shared/i18n/keep-off-phrases.ts";
 import type { ResolvedPrincipal } from "../auth/index.ts";
 import type { Db } from "../db/index.ts";
 import { logger } from "../logging/index.ts";
@@ -25,7 +26,9 @@ export function asksToRun(text: string | null | undefined): boolean {
   if (!text?.trim()) return false;
   const intent = detectUserIntent(text);
   if (intent.suppressExecution || intent.suppressLiveExecution) return false;
-  return intent.forceTool === "run_workflow" || RUN_REQUEST.test(text);
+  if (mentionsPreviewOnly(text)) return false;
+  if (intent.forceTool === "run_workflow") return true;
+  return mentionsPreview(text) || RUN_REQUEST.test(text);
 }
 
 function digestOf(input: unknown): unknown {

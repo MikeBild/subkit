@@ -92,6 +92,10 @@
       "hash": "8f192c5fd15b4907f30beeae4f93efb59d2f53e412fa1d03f144b5d639810f1a",
       "proven_at": "2026-11-22"
     },
+    "authoring-scheduled-report-readiness": {
+      "hash": "e58ec72792b476f337ae1397b4bad6efa8f923cdb157cd15e73ca81c1954f192",
+      "proven_at": "2026-12-14"
+    },
     "authoring-sensitive-schema-only-preview": {
       "hash": "9b41c10928d9dc9575db77145c8c539f63de777fe7d070ef2b9cc908ab93ffba",
       "proven_at": "2026-11-22"
@@ -127,6 +131,10 @@
     "convo-direct-slug-for-uuid-masked": {
       "hash": "597250d10233aa2ca5f82c6a928e5141a8f7384491c5ba523bee8a15b07db7c4",
       "proven_at": "2026-11-22"
+    },
+    "convo-draft-only-instruction-blocks-live": {
+      "hash": "d9de98fdaa809213eb3fcec88bc29510bf15a7696bb92fb8b3a80c09a8452d17",
+      "proven_at": "2026-12-14"
     },
     "convo-history-questions-stay-grounded": {
       "hash": "f8b411a652f9016319f196c01c913c762899df06e3e77e9236463c14a8588a81",
@@ -249,6 +257,10 @@
     "mcp-oauth-connect-in-one-go": {
       "hash": "91cf3e2b6154865ccfd0859dee500a665e5fd99903f0c4403d31bd20100a7bad",
       "proven_at": "2026-12-10"
+    },
+    "nod-daily-research-report-draft-only": {
+      "hash": "3f043109f5af6de3b623e00a63d6caff8644226e424e41082f87fda0e079f290",
+      "proven_at": "2026-12-14"
     },
     "ta-js-transform-input-scope": {
       "hash": "fea89703bc97e95957d9fb7c62de0e8d33990bfa8efd3fb701412a9d6abd3171",
