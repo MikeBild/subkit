@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "a25bb99b9b07f701a66c58ea1251ee2f01606835",
+  "source": "e9b1d9843f5cdfc9ba038e76746aab0fa8d34d36",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2826,6 +2826,16 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "A task run that waits for AI budget or AI access now ends at its time limit or round limit, so the next scheduled run can start.",
         "A model step whose output schema needs more room than its max_output_tokens now gets a warning with a suggested limit while you build the workflow, before an answer is cut off."
       ]
+    },
+    {
+      "version": "v14.11.8",
+      "notes": [],
+      "highlights": [
+        "Scheduled task runs carry on instead of waiting for an answer nobody gives: they ask only when they cannot go on at all, and they name every gap in the result.",
+        "A task run that may search the web learns when the workspace model has no web search. It carries on with its bound connectors and workflows and names the sources it could not check.",
+        "OAuth sign-in for a connector with its own client id no longer borrows the template's client secret. Without a matching secret, the sign-in stops before you leave for the provider.",
+        "Tabs on detail pages follow the address bar again, also after quick switching and back navigation."
+      ]
     }
   ],
   "unpublished": {
@@ -3200,6 +3210,10 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "A task run that may search the web learns when the workspace model has no web search. It carries on with its bound connectors and workflows and names the sources it could not check.",
       "OAuth sign-in for a connector with its own client id no longer borrows the template's client secret. Without a matching secret, the sign-in stops before you leave for the provider.",
       "Tabs on detail pages follow the address bar again, also after quick switching and back navigation."
+    ],
+    "14.11.9": [
+      "A task can no longer bind a confidential workflow. Saving it is refused and names the workflow, instead of a task that saves but can never run.",
+      "The task's permission dialog says how to fix such a task: make the workflow not confidential in the chat, then allow the task again."
     ]
   }
 };
