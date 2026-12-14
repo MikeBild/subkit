@@ -150,7 +150,8 @@ test("bug #1460: outcome fallback exclusion binds current source and rejects sta
   const lines = content.split("\n");
   const { start, end } = exact.location;
   const line = lines[start.line - 1]!;
-  lines[start.line - 1] = line.slice(0, start.column) + exact.replacement + line.slice(end.column);
+  lines[start.line - 1] =
+    line.slice(0, start.column - 1) + exact.replacement + line.slice(end.column - 1);
   const load = async (source: string) => {
     const js = new Bun.Transpiler({ loader: "ts" }).transformSync(source);
     return import(`data:text/javascript;base64,${Buffer.from(js).toString("base64")}`);
