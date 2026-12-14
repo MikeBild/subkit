@@ -36,7 +36,7 @@ export const taskGrantEn = {
   "taskGrant.reason.workflow_not_active":
     "This workflow is not active, so activate it on its page.",
   "taskGrant.reason.workflow_sensitive":
-    "This workflow is confidential, so no task can start it. Ask in the chat to make it not confidential, then allow the task again.",
+    "This workflow is confidential, so no task can start it until you make it not confidential in the chat.",
   "taskGrant.reason.workflow_not_repeatable":
     "This workflow cannot be approved for repeated runs yet, so review it on its page.",
   "taskGrant.reason.workflow_permission_missing":
@@ -122,7 +122,7 @@ export const taskGrantDe: Record<keyof typeof taskGrantEn, string> = {
   "taskGrant.reason.workflow_not_active":
     "Dieser Workflow ist nicht aktiv, aktiviere ihn auf seiner Seite.",
   "taskGrant.reason.workflow_sensitive":
-    "Dieser Workflow ist vertraulich und lässt sich deshalb aus keiner Aufgabe starten. Bitte im Chat darum, ihn nicht mehr vertraulich zu führen, und erlaube die Aufgabe danach erneut.",
+    "Dieser Workflow ist vertraulich und lässt sich erst aus einer Aufgabe starten, wenn du ihn im Chat nicht mehr vertraulich führst.",
   "taskGrant.reason.workflow_not_repeatable":
     "Dieser Workflow lässt sich noch nicht für wiederholte Runs freigeben, prüfe ihn auf seiner Seite.",
   "taskGrant.reason.workflow_permission_missing":
