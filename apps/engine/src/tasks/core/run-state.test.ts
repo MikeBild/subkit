@@ -227,12 +227,6 @@ describe("decideTaskRunState", () => {
     expect(decide({ turn_failure: failure("turn_cancelled") }).failure_code).toBe("turn_failed");
   });
 
-  test("an expired question keeps the run waiting under its own reason", () => {
-    expect(outcome(decide({ pending_elicitation: "question_expired" }))).toEqual(
-      settled("waiting", { waiting_reason: "question_expired" }),
-    );
-  });
-
   test("a closed or deleted conversation fails the run before anything else", () => {
     for (const conversation_status of ["abandoned", "missing"] as const)
       expect(
@@ -298,13 +292,6 @@ describe("decideTaskRunState", () => {
     ).toEqual(settled("result_ready"));
   });
 
-  test("a pending question or approval waits for the person", () => {
-    for (const kind of ["question", "approval"] as const)
-      expect(outcome(decide({ ...noisy, pending_elicitation: kind }, stuck))).toEqual(
-        settled("waiting", { waiting_reason: kind }),
-      );
-  });
-
   test("an exhausted budget and missing AI access wait", () => {
     const rest = { turn_interrupted: true, requested_check_at: at(1) };
     expect(
@@ -350,15 +337,11 @@ describe("decideTaskRunState", () => {
     expect(outcome(decide({ ...idle }, { turns_used: 19, no_progress_count: 5 }))).toEqual(turns);
   });
 
-  test("a delivered result, a question and an approval come before the limit", () => {
+  test("a delivered result comes before the limit", () => {
     const spent = { turns_used: 25, deadline_at: at(-1) };
     expect(
       outcome(decide({ playbook: playbook({ awaiting_result_confirmation: true }) }, spent)),
     ).toEqual(settled("result_ready"));
-    for (const kind of ["question", "approval"] as const)
-      expect(outcome(decide({ pending_elicitation: kind }, spent))).toEqual(
-        settled("waiting", { waiting_reason: kind }),
-      );
   });
 
   test("provider throttling sleeps until the retry time, never past the deadline", () => {
@@ -521,6 +504,7 @@ describe("normalizeFailureCode", () => {
       "budget_exhausted",
       "deadline_exceeded",
       "turn_limit_reached",
+      "question_expired",
     ]);
   });
 
