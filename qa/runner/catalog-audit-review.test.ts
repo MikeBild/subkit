@@ -15,7 +15,7 @@ for (const channel of ["http", "export", "control"])
   for (const [field, value] of [
     ["action", "task.created"],
     ["resource_type", "workflow"],
-    ["resource_id", "excluded-task"],
+    ["resource_id", channel === "control" ? "target" : "control"],
   ])
     test(`AC-1: rejects ${channel} ${field} substitution after page boundary`, async () => {
       const events = Array.from({ length: 501 }, (_, i) => ({
