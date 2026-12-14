@@ -104,6 +104,10 @@ try {
     // Read every visible title, including duplicates; never filter by fixture names.
     const titles = () => page.getByTestId('knowledge-skills')
       .getByRole('table').getByTestId('kn-skills-name').filter({visible:true}).allTextContents();
+    // Category changes filter the loaded inventory locally. Let React paint without
+    // waiting for an expected row: missing or extra rows are evidence, not timeouts.
+    const settled = () => page.evaluate(() => new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     row.actual={category:b.category,viewports:[]};
     const viewport=page.viewportSize();
     try {
@@ -113,13 +117,13 @@ try {
       const actual={width,initial:await titles()};
       row.actual.viewports.push(actual);
       await collection.getByRole('button',{name:/^Dispatch\s*1$/}).click();
-      await page.getByText(a.title,{exact:true}).waitFor({state:'hidden'});
+      await settled();
       actual.selected=await titles(); await shot('category-filter-'+width);
       await collection.getByRole('button',{name:/^All\s*2$/}).click();
-      await page.getByText(a.title,{exact:true}).waitFor();
+      await settled();
       actual.restored=await titles(); await shot('category-restored-'+width);
-      assertCategoryInventory(actual,inventory,b.category);
     }
+    for (const actual of row.actual.viewports) assertCategoryInventory(actual,inventory,b.category);
     } finally { await page.setViewportSize(viewport); }
   });
   await goal('cockpit-skills-status-inventory-group-b',ui,'Grouping by Status separates active and draft records under their corresponding headings',async row=>{
