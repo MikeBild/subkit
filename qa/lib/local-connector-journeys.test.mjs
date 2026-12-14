@@ -1510,3 +1510,10 @@ for (const window of ['probe_hits', 'inspect_hits']) {
     assert.equal(servers.decide(edit(o, c => { c.mcp[window] = []; })), 'failed');
   });
 }
+
+test('bug #1447: J3 discovery still requires exactly the fixture tool', () => {
+  const o = j3Discovery();
+  for (const tools of [[], [{ name: 'unrelated' }], [...o.mcp.inspect.body.tools, { name: 'extra' }]]) {
+    assert.equal(servers.decide(edit(o, c => { c.mcp.inspect.body.tools = tools; })), 'failed');
+  }
+});
