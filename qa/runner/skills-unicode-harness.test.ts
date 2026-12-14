@@ -90,7 +90,7 @@ for (const width of [1280, 375]) {
           } else if (new URL(route.request().url()).pathname.startsWith("/skills/")) {
             await route.fulfill({
               contentType: "text/html; charset=utf-8",
-              body: `<main><div class="md-doc">${label === "incomplete opened body" ? "Check the Zürich welcome list." : amber.body}</div></main>`,
+              body: `<main><div class="md-doc">${label === "incomplete opened body" ? "Check the Z\u00fcrich welcome list." : amber.body}</div></main>`,
             });
           } else {
             await route.fulfill({
@@ -121,14 +121,25 @@ for (const width of [1280, 375]) {
           attempts: Array<{
             status: string;
             error?: string;
-            actual?: { query: string; rows: string[]; apiMatches: string[]; apiMatchIds: string[]; readback: string | null; detailUrl: string | null };
+            actual?: {
+              query: string;
+              rows: string[];
+              apiMatches: string[];
+              apiMatchIds: string[];
+              readback: string | null;
+              detailUrl: string | null;
+            };
           }>;
         } = { attempts: [] };
         await runCase(
           page,
           page.locator('[data-slot="collection"]'),
           async () => {},
-          async () => ({ items: [label === "same-title wrong API identity" ? { ...amber, id: "different-id" } : amber] }),
+          async () => ({
+            items: [
+              label === "same-title wrong API identity" ? { ...amber, id: "different-id" } : amber,
+            ],
+          }),
           "/v1/skills",
           {},
           [amber, blue],
@@ -156,7 +167,7 @@ for (const width of [1280, 375]) {
         } else {
           expect(row.error).toBeDefined();
           if (label === "incomplete opened body") {
-            expect(row.actual?.readback).toBe("Check the Zürich welcome list.");
+            expect(row.actual?.readback).toBe("Check the Z\u00fcrich welcome list.");
           } else {
             expect(row.actual?.readback).toBeNull();
           }
