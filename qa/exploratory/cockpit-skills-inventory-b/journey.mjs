@@ -105,12 +105,15 @@ try {
     // The Skills usage table replaced list items in b7e7b5028.
     const titles=collection.getByRole('table').getByTestId('kn-skills-name').filter({visible:true});
     const apiMatches=matches.map(x=>x.title);
-    // Response completion does not imply a committed render. Retry the complete
-    // comparison, but keep the last observation on expiry so defects fail with
-    // diagnostics rather than becoming inconclusive locator timeouts.
+    // The completed q request is observable, but Skills exposes no search-render
+    // completion signal (its loading state only covers the initial inventory).
+    // Observe the entire existing 10s render allowance, independent of whether
+    // titles match. A transient match must not end observation early. This is a
+    // bounded observation, not a guarantee against updates after that window.
+    // Preserve the final visible titles before asserting, including discrepancies.
     const deadline=Date.now()+10000;
     let rows=await titles.allInnerTexts();
-    while(JSON.stringify(rows)!==JSON.stringify(apiMatches)&&Date.now()<deadline){
+    while(Date.now()<deadline){
       await new Promise(resolve=>setTimeout(resolve,100));
       rows=await titles.allInnerTexts();
     }
