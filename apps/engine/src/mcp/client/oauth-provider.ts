@@ -505,7 +505,8 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
       if (responseCredential.saved_generation !== undefined) {
         if (
           prior.row.credential_generation === responseCredential.saved_generation &&
-          prior.value.access_token === tokens.access_token
+          prior.value.access_token === tokens.access_token &&
+          new URL(prior.value.issuer).href === new URL(tokens.issuer).href
         )
           return;
         throw Object.assign(new Error("credential changed after coordinated refresh"), {

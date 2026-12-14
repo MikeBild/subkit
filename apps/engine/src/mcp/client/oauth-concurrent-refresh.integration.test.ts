@@ -176,6 +176,14 @@ test.each([false, true])(
       const results = await Promise.all([firstRenewal, secondRenewal]);
       expect(results).toEqual(["AUTHORIZED", "AUTHORIZED"]);
       expect((await callback.tokens())?.access_token).toBe("access-2");
+      await expect(
+        renewals[0]!.saveTokens({
+          issuer: "https://different-issuer.example",
+          access_token: "access-2",
+          token_type: "Bearer",
+        }),
+      ).rejects.toThrow();
+
       const renewal = provider(false);
       expect(
         await withMcpCredentialObserver(undefined, () =>
