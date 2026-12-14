@@ -47,6 +47,21 @@ export interface SofakitClient {
   callTool(name: string, args: Record<string, unknown>): Promise<unknown>;
 }
 
+function isConnectionReset(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  while (error && typeof error === "object" && !seen.has(error)) {
+    seen.add(error);
+    const failure = error as { code?: unknown; message?: unknown; cause?: unknown };
+    if (
+      failure.code === "ECONNRESET" ||
+      (typeof failure.message === "string" && /\bECONNRESET\b/.test(failure.message))
+    )
+      return true;
+    error = failure.cause;
+  }
+  return false;
+}
+
 export function sofakitClient(options: {
   baseUrl: string;
   token: string;
@@ -54,19 +69,33 @@ export function sofakitClient(options: {
   workspace?: string;
 }): SofakitClient {
   const base = options.baseUrl.replace(/\/+$/, "");
-  const post = async (path: string, body: unknown, bearer: string): Promise<unknown> => {
+  const post = async (
+    path: string,
+    body: unknown,
+    bearer: string,
+    retryPolicy: "http" | "receipt" = "http",
+  ): Promise<unknown> => {
+    const receiptBody = retryPolicy === "receipt" ? JSON.stringify(body) : undefined;
     let last: unknown;
     for (let attempt = 1; attempt <= 3; attempt += 1) {
-      const response = await fetch(base + path, {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${bearer}`,
-          "content-type": "application/json",
-          ...(options.workspace ? { "x-sofakit-workspace": options.workspace } : {}),
-        },
-        body: JSON.stringify(body),
-      });
-      const text = await response.text();
+      let response: Response;
+      let text: string;
+      try {
+        response = await fetch(base + path, {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${bearer}`,
+            "content-type": "application/json",
+            ...(options.workspace ? { "x-sofakit-workspace": options.workspace } : {}),
+          },
+          body: receiptBody ?? JSON.stringify(body),
+        });
+        text = await response.text();
+      } catch (error) {
+        if (retryPolicy !== "receipt" || !isConnectionReset(error) || attempt === 3) throw error;
+        await Bun.sleep(attempt * 5000);
+        continue;
+      }
       if (response.ok) return text ? JSON.parse(text) : null;
       last = `${path} answered ${response.status}: ${text.slice(0, 300)}`;
       if (response.status < 500 && response.status !== 429) break;
@@ -115,7 +144,7 @@ export function sofakitClient(options: {
       );
     },
     async submitReceipt(ticket, receipt) {
-      const result = (await post(ticket.receiptPath, receipt, ticket.receiptToken)) as {
+      const result = (await post(ticket.receiptPath, receipt, ticket.receiptToken, "receipt")) as {
         state?: string;
       };
       return result?.state ?? "unknown";

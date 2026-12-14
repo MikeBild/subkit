@@ -10,7 +10,7 @@ const ticket = {
 const receipt: Receipt = {
   id: "receipt-1",
   journey: "settings",
-  outcome: "pass",
+  outcome: "passed",
   observed: "2026-12-14T00:00:00Z",
   release: "v1",
   revision: "a".repeat(40),
