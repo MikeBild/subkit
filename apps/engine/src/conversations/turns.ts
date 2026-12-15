@@ -306,13 +306,30 @@ export async function assertConversationAvailable(
     throw new ConversationTurnInProgressError();
 }
 
+export async function reserveFirstConversationTurn(
+  tx: Executor,
+  tenantId: string,
+  conversationId: string,
+  afterCommit: (record: () => void) => void,
+): Promise<string> {
+  const [row] = await tx
+    .insert(conversationTurns)
+    .values({ tenant_id: tenantId, conversation_id: conversationId, state: "queued" })
+    .onConflictDoNothing()
+    .returning({ id: conversationTurns.id });
+  if (!row) throw new ConversationTurnInProgressError();
+  await changed(tx, tenantId, conversationId, row.id, "queued", afterCommit);
+  return row.id;
+}
+
 export async function withReservedConversationTurn<T extends { isError: boolean }>(
   db: Db,
   tenantId: string,
   conversationId: string,
   prepare: (turnId: string) => Promise<T>,
+  reservedTurnId?: string | null,
 ): Promise<T> {
-  const id = await reserveConversationTurn(db, tenantId, conversationId);
+  const id = reservedTurnId ?? (await reserveConversationTurn(db, tenantId, conversationId));
   try {
     const result = await prepare(id);
     if (result.isError) await finishConversationTurn(db, tenantId, conversationId, id, "failed");

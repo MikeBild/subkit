@@ -7,10 +7,11 @@ export {
   takeAttachmentFiles,
 } from "./api/attachments";
 export { useCardState } from "./hooks/card-state";
-export { selectionFromPath, setChatPath } from "./hooks/chat-path";
+export { dropDraftSeed, selectionFromPath, setChatPath } from "./hooks/chat-path";
 export { useConversation, useConversationList } from "./hooks/conversation";
 export { useConversationModel } from "./hooks/conversation-model";
 export { useChatLookups } from "./hooks/lookups";
+export { useChatEntry, useOpenConversationFor } from "./hooks/open-conversation";
 export { useChatPanels } from "./hooks/panels";
 export { usePinnedConversations } from "./hooks/pins";
 export { useChatQuestions } from "./hooks/questions";
@@ -63,6 +64,7 @@ export {
 } from "./model/playbook";
 export { ruleName } from "./model/policy";
 export { resumeNextAction, resumeSummaryLine } from "./model/resume";
+export { type ChatEntry, chatEntry, draftFor, draftSeedFor } from "./model/resume-chat";
 export { conversationChrome } from "./model/run-chrome";
 export { activeConversationId, type ConversationSelection } from "./model/selection";
 export { budgetPill, chatHeaderTitle, optimisticVisible } from "./model/session";

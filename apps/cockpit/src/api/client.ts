@@ -73,6 +73,23 @@ export function listConversationsAbout(
   return apiRequest(`/v1/conversations?${conversationsAboutQuery(target, limit)}`);
 }
 
+export function ownConversationsAboutWorkflowQuery(
+  workflowId: string,
+  limit = 20,
+): URLSearchParams {
+  return new URLSearchParams({
+    ...OWN_CONVERSATIONS,
+    target_workflow_id: workflowId,
+    task_runs: "exclude",
+    hidden: "exclude",
+    limit: String(limit),
+  });
+}
+
+export function listOwnConversationsAboutWorkflow(workflowId: string): Promise<ConversationList> {
+  return apiRequest(`/v1/conversations?${ownConversationsAboutWorkflowQuery(workflowId)}`);
+}
+
 export function setConversationHidden(id: string, hidden: boolean): Promise<Conversation> {
   return apiCall("post", hidden ? "/v1/conversations/{id}/hide" : "/v1/conversations/{id}/unhide", {
     path: { id },

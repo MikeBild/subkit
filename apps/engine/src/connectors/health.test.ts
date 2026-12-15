@@ -5,6 +5,7 @@ import {
   connectorHealthHint,
   isConnectorUnusable,
   parseDeprecation,
+  TRANSIENT_NO_DETOUR,
 } from "./health.ts";
 
 describe("classifyConnectorHealth", () => {
@@ -191,6 +192,18 @@ describe("connectorHealthHint", () => {
     const hint = connectorHealthHint("rate_limited", "github", { retry_after_s: 30 });
     expect(hint?.error_code).toBe("rate_limited");
     expect(hint?.suggestion).toContain("30s");
+  });
+
+  test("a temporary limit or outage never sends the model to the website instead", () => {
+    for (const health of ["rate_limited", "degraded"] as const) {
+      const hint = connectorHealthHint(health, "linear", { retry_after_s: 5 });
+      expect(hint?.suggestion).toEndWith(TRANSIENT_NO_DETOUR);
+      expect(hint?.suggestion).toContain("browser");
+    }
+    for (const health of ["auth_failed", "endpoint_gone", "not_found", "deprecated"] as const)
+      expect(connectorHealthHint(health, "linear")?.suggestion ?? "").not.toContain(
+        TRANSIENT_NO_DETOUR,
+      );
   });
 
   test("degraded explains a transient 5xx", () => {

@@ -22,6 +22,15 @@ describe("connector sign-in", () => {
     expect(isConnectorSignIn(authorize(`${server}/v1/oauth/callback`), server)).toBe(true);
   });
 
+  test("recognises an MCP connector sign-in that returns to this server", () => {
+    expect(isConnectorSignIn(authorize(`${server}/v1/connectors/mcp/oauth/callback`), server)).toBe(
+      true,
+    );
+    expect(
+      isConnectorSignIn(authorize("https://evil.example/v1/connectors/mcp/oauth/callback"), server),
+    ).toBe(false);
+  });
+
   test("ignores other servers, other paths and ordinary links", () => {
     expect(isConnectorSignIn(authorize("https://evil.example/v1/oauth/callback"), server)).toBe(
       false,

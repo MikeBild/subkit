@@ -118,7 +118,7 @@ function observeAccountSignIn(page) {
   return { started, callback };
 }
 
-async function connectAccount(page, seen, label, index, cellStart, events, connectorId) {
+async function connectAccount(page, seen, label, index, cellStart, events, connectorId, connectorsUrl) {
   const startResponse = await events.started;
   assert.ok(new URL(startResponse.url()).pathname.endsWith('/v1/connectors/' + connectorId + '/mcp/authorize'));
   const start = await startResponse.json().catch(() => null);
@@ -137,9 +137,11 @@ async function connectAccount(page, seen, label, index, cellStart, events, conne
   }
   const callbackResponse = await events.callback;
   report.callbacks = [...(report.callbacks ?? []), { cell: label, status: callbackResponse.status(), location: callbackResponse.headers().location ? new URL(callbackResponse.headers().location, base).pathname : null }];
-  await page.waitForURL(u => u.origin === base && u.pathname !== '/v1/connectors/mcp/oauth/callback', { timeout: 30000 });
-  await page.waitForLoadState('networkidle').catch(() => {});
   const signedIn = now();
+  const detail = new URL(connectorsUrl + '/' + connectorId);
+  await page.waitForURL(u => u.origin === detail.origin && u.pathname === detail.pathname,
+    { waitUntil: 'commit', timeout: 30000 });
+  await page.getByTestId('connector-test').waitFor({ state: 'visible' });
   const asLines = linesSince(cellStart).filter(r => r.kind === 'oauth');
   seen.signed_in = signInOf(asLines, new URL(page.url()).pathname.includes('/connectors/'));
   const firstIssue = asLines.find(r => r.endpoint === 'token' && r.grant_type === 'authorization_code' && r.status === 200);
@@ -237,7 +239,7 @@ try {
     if (!connector?.id) continue;
 
     const authorization = await observeSavedConnector(seen, {
-      signIn: () => connectAccount(page, seen, label, index, cellStart, signInEvents, connector.id),
+      signIn: () => connectAccount(page, seen, label, index, cellStart, signInEvents, connector.id, connectorsUrl),
       testConnection: () => testConnection(page, connector.id, label),
       readConnector: () => http('/v1/connectors/' + connector.id, { key: readerKey }),
     });
@@ -256,14 +258,13 @@ try {
     await sleep(Math.max(0, expires - Date.now()) + 2000);
     const expired = now();
     const again = await http('/v1/connectors/' + connector.id + '/mcp/inspect', { method: 'POST', key: readerKey });
-    const after = linesSince(expired);
-    seen.renewal_requests = after;
+    const cellLines = linesSince(cellStart);
+    seen.renewal_requests = cellLines.filter(r => r.ts >= expired);
+    seen.token_grants = cellLines.filter(r => r.kind === 'oauth' && r.endpoint === 'token');
+    seen.renewal_inspect_started = expired;
     seen.renewed = renewedOf({
       inspected: { status: again.status, tools: (again.result?.tools ?? []).map(t => t.name) },
-      oauthLines: after.filter(r => r.kind === 'oauth'),
-      mcpLines: after.filter(r => r.kind === 'mcp' && at(cell.host)(r)),
-      firstSerial: firstIssue?.serial ?? Infinity,
-      authorizeTotal: linesSince(cellStart).filter(r => r.kind === 'oauth' && r.endpoint === 'authorize' && r.status === 302).length,
+      cellLines, inspectedAfter: expired, mcpHost: `${cell.host}:${fixturePort}`, firstSerial: firstIssue?.serial,
     });
   }
   row.outcome_readback = 'C-3/C-4/C-5/C-6/C-7/C-8 per cell: ' + (observed?.cells ?? []).map(c => `${c.cell.host}: signed in ${JSON.stringify(c.signed_in)}, test ${JSON.stringify(c.test)}, readback ${c.readback?.auth_type ?? '-'} ${c.readback?.base_url ?? '-'}, tools ${(c.tools?.tools ?? []).join(',') || '-'}, server saw ${(c.received?.presented ?? []).join(',') || '-'}, renewal ${JSON.stringify(c.renewed)}`).join('; ');
