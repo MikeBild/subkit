@@ -639,7 +639,7 @@
       "status": "Survived",
       "statusReason": "",
       "reason": "The fallback is used only when output_contract is nullish and is immediately tested against OUTPUT_CONTRACT_VERDICTS {'passed','violated','none'}. Neither empty string nor the sentinel is a member, so both return 'none'.",
-      "independent_review": "Revalidated for #1460 against main f91e248e after #1426: the only outcome.ts exclusion is the nullish output_contract fallback at line 205, columns 75-77. OUTPUT_CONTRACT_VERDICTS contains only passed, violated and none; neither the empty string nor the replacement sentinel is a member. Nullish inputs therefore still yield none, and non-nullish inputs never evaluate the fallback. The focused registry test executes both exact source variants for null, undefined, empty, sentinel, unknown and all valid verdicts across terminal and running statuses, and rejects stale hashes and locations. No comparator or model-diagnostics mutation is excluded."
+      "independent_review": "Independently reviewed by effect_manifest_contracts and root against the exact source and every downstream status discriminator, native string Set membership and message regex. The synthetic fallback is not reached by the preceding special status branches. Raw reports remain unchanged. Comparator mutant is explicitly not covered."
     },
     {
       "file": "packages/cli-core/src/turn-event-model.ts",
