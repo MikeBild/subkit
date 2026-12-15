@@ -46,3 +46,31 @@ The latter records two Details matches at step 45 and no `env_dump` at step
 46. It does not identify which candidate was pressed or prove a Cockpit defect.
 This fix adopts only the stdio Tools navigation/readback overlap from #1446;
 its sibling cases and original receipts are unchanged.
+
+## Evidence-only follow-up (owner decision, 2026-12-14)
+
+The stdio onboarding now matches comparison driver `2dfcd2bc1`; no sibling
+journey is imported. Immediately after the tool-row press, `stdio_ax_observation`
+collects a breadth-first forest rooted at the application windows, before either Details
+control can be selected. It does not depend on dialog roles. The existing
+selector and all grant, inspect and exact-name assertions remain unchanged.
+
+The observation contains at most 512 nodes at depth 40, with explicit truncation.
+Each node has an index, parent index (-1 for the root), AX role/subrole, exact
+allowlisted synthetic labels, and AXExpanded (boolean or `unknown` when absent).
+Only “Environment names”, “Details”, “Name on the server”, “env_dump” and
+“Copy identifier” are retained as labels. Arbitrary values and user text are
+not serialized. `synthetic_title_prefix` records only whether a composite label
+starts with the fixture title followed by whitespace, without retaining its
+description. It is diagnostic metadata, not an exact-name assertion. No additional image is captured by this operation.
+
+`stdio_ax_observation` is retained in the transcript captures, result.json and
+as a separate field on the official spec-results.json case, outside the summary
+length limit, even if the unchanged selector subsequently fails. A truncated
+observation or missing label does not prove that a region is absent.
+
+Run `python3 -m unittest discover -s qa/desktop/nightly -p stdio_observation_test.py`
+for the capture placement, bounded tree, privacy and official receipt regression.
+The owner will coordinate one signed v14.11.8 macOS run using the published
+factory commit. That receipt must establish actual native ancestry before a
+selector correction; this deliverable does not establish product acceptance.

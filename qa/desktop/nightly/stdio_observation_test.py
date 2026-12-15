@@ -22,8 +22,8 @@ class StdioObservationTest(unittest.TestCase):
 
     def test_official_receipt_keeps_full_observation_even_when_selector_fails(self):
         observation = {'schema_version': 1, 'nodes': [
-            {'index': i, 'parent': i - 1 if i else None, 'role': 'AXGroup',
-             'subrole': '', 'labels': [], 'expanded': None} for i in range(512)], 'truncated': True}
+            {'index': i, 'parent': i - 1, 'role': 'AXGroup',
+             'subrole': '', 'labels': [], 'expanded': 'unknown'} for i in range(512)], 'truncated': True}
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'QA_RUNTIME': tmp, 'QA_RELEASE_TAG': 'v14.11.8'}):
             run.spec_result({'id': CASE, 'title': 'stdio', 'action': 'inspect', 'expected': 'env_dump',
                              'status': 'failed', 'reason': 'tool-disclosure-not-unique',
@@ -34,32 +34,56 @@ class StdioObservationTest(unittest.TestCase):
 
     def test_native_serialization_bounds_and_redacts_without_assuming_dialog_role(self):
         driver = (HERE / 'driver.swift').read_text()
-        self.assertIn('// MARK: stdio AX observation', driver)
+        self.assertTrue('// MARK: stdio AX observation' in driver, "missing native observation")
         helper = driver.split('// MARK: stdio AX observation\n')[1].split('// MARK: stdio tool readback')[0]
-        source = '''import Foundation
+        source = '''
  typealias AXUIElement = Int
- let app = 0
- func children(_ e: Int) -> [Int] { e == 0 ? [1, 2, 3] : (e >= 3 && e < 600 ? [e + 1] : []) }
+ func appWindows() -> [Int] { [0] }
+ var wide = false
+ func children(_ e: Int) -> [Int] { e == 0 ? (wide ? Array(1...700) : [1, 2, 3]) : (e >= 3 && e < 600 ? [e + 1] : []) }
  func role(_ e: Int) -> String { e == 1 || e == 2 ? "AXButton" : "AXGroup" }
  func subrole(_ e: Int) -> String { "" }
- func labels(_ e: Int) -> [String] { e == 1 || e == 2 ? ["Details", "SECRET"] : ["Environment names", "user text"] }
- func attr(_ e: Int, _ key: String) -> AnyObject? { key == "AXExpanded" && e == 2 ? NSNumber(value: false) : NSString(string: "ENV_SECRET") }
+ func visibleStrings(_ e: Int) -> [String] { e == 1 || e == 2 ? ["Details", "SECRET"] : ["Environment names", "Environment names PRIVATE_DESCRIPTION", "user text"] }
+ func attr(_ e: Int, _ key: String) -> Any? { key == "AXExpanded" && e == 2 ? false : "ENV_SECRET" }
  let kAXExpandedAttribute = "AXExpanded"
 '''
-        source += helper + '\nprint(String(data: try! JSONSerialization.data(withJSONObject: stdioAXObservation()), encoding: .utf8)!)\n'
+        arm = driver.split('  case "stdio_ax_observation":')[1].split('\n  case ')[0]
+        source += helper + '\nvar captures: [String: Any] = [:]\nfunc observe() -> (Bool, [String: Any]) {' + arm + '\n}\n'
+        source += r'''
+// Test transport only; receipt JSON is exercised through run.spec_result below.
+let (ok, _) = observe()
+precondition(ok)
+precondition(((captures["stdio_ax_observation"] as! [String: Any])["nodes"] as! [[String: Any]])[0]["synthetic_title_prefix"] as! Bool)
+let observation = captures["stdio_ax_observation"] as! [String: Any]
+wide = true
+let broad = stdioAXObservation()
+precondition((broad["nodes"] as! [[String: Any]]).count == 512)
+precondition(broad["truncated"] as! Bool)
+print(observation["truncated"]!)
+for node in observation["nodes"] as! [[String: Any]] {
+  print("\(node["index"]!)|\(node["parent"]!)|\(node["role"]!)|\(node["subrole"]!)|\((node["labels"] as! [String]).joined(separator: ","))|\(node["expanded"]!)")
+}
+'''
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp) / 'observation.swift'
             script.write_text(source)
             result = subprocess.run(['bash', HERE / 'tests/run-swift-replay.sh', script], text=True, capture_output=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stderr)
-        value = json.loads(result.stdout)
+        lines = result.stdout.splitlines()
+        value = {'truncated': lines[0] == 'true', 'nodes': []}
+        for line in lines[1:]:
+            index, parent, role, subrole, labels, expanded = line.split('|')
+            value['nodes'].append({'index': int(index), 'parent': int(parent), 'role': role,
+                                   'subrole': subrole, 'labels': labels.split(',') if labels else [],
+                                   'expanded': False if expanded == 'false' else expanded})
         self.assertTrue(value['truncated'])
         self.assertLessEqual(len(value['nodes']), 512)
         self.assertEqual(value['nodes'][1]['parent'], 0)
         self.assertEqual(value['nodes'][2]['expanded'], False)
-        self.assertIsNone(value['nodes'][1]['expanded'])
+        self.assertEqual(value['nodes'][1]['expanded'], 'unknown')
         self.assertEqual(value['nodes'][1]['labels'], ['Details'])
         self.assertNotIn('SECRET', result.stdout)
+        self.assertNotIn('PRIVATE_DESCRIPTION', result.stdout)
         self.assertNotIn('user text', result.stdout)
         for node in value['nodes'][1:]:
             self.assertLess(node['parent'], node['index'])

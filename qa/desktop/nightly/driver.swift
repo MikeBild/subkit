@@ -360,6 +360,41 @@ func closeTray() {
   RunLoop.current.run(until: Date().addingTimeInterval(0.3))
 }
 
+// MARK: stdio AX observation
+
+// Observation only: do not infer a tool region or change the selector from this tree.
+// Breadth-first indices retain ancestry even when WebKit exposes no AXDialog.
+func stdioAXObservation() -> [String: Any] {
+  let limit = 512
+  let maxDepth = 40
+  let allowed = ["Environment names", "Details", "Name on the server", "env_dump", "Copy identifier"]
+  let windows = appWindows()
+  var queue: [(AXUIElement, Int?, Int)] = windows.prefix(limit).map { ($0, nil, 0) }
+  var nodes: [[String: Any]] = []
+  var truncated = windows.count > limit
+  func structural(_ value: String) -> String {
+    value.hasPrefix("AX") && value.count <= 64 && value.allSatisfy({ $0.isASCII && $0.isLetter }) ? value : ""
+  }
+  while nodes.count < queue.count && nodes.count < limit {
+    let index = nodes.count
+    let (element, parent, depth) = queue[index]
+    let expanded = attr(element, kAXExpandedAttribute as String) as? Bool
+    let texts = visibleStrings(element)
+    nodes.append(["index": index, "parent": parent ?? -1,
+                  "role": structural(role(element)), "subrole": structural(subrole(element)),
+                  "labels": Array(Set(texts.filter { allowed.contains($0) })).sorted(),
+                  "synthetic_title_prefix": texts.contains { $0.hasPrefix("Environment names ") || $0.hasPrefix("Environment names\n") },
+                  "expanded": expanded.map { $0 as Any } ?? "unknown"])
+    let descendants = children(element)
+    let remaining = limit - queue.count
+    if depth < maxDepth {
+      for child in descendants.prefix(remaining) { queue.append((child, index, depth + 1)) }
+      if descendants.count > remaining { truncated = true }
+    } else if !descendants.isEmpty { truncated = true }
+  }
+  return ["schema_version": 1, "nodes": nodes, "truncated": truncated]
+}
+
 // MARK: stdio tool readback
 
 // Deliberately separate from generic press: this journey must never fall back to
@@ -443,6 +478,10 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
     let windowed = step["window"] as? Bool ?? true
     let ready = !windowed || waitFor(timeout) { !appWindows().isEmpty && !pidWindows().isEmpty }
     return (ready, ["trusted": AXIsProcessTrusted(), "frontmost": activate(), "windows": appWindows().count])
+  case "stdio_ax_observation":
+    let observation = stdioAXObservation()
+    captures["stdio_ax_observation"] = observation
+    return (true, observation)
   case "stdio_tool_details":
     return stdioToolDetails(timeout)
   case "sleep":
