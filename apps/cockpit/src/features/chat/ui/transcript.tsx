@@ -36,6 +36,7 @@ import {
   bubbleSide,
   previousSides,
 } from "../model/bubble-model";
+import type { DecisionFailure } from "../model/decision-failure";
 import { askAgainCallId } from "../model/expired-request";
 import { NO_LIVE_REVIEWS, textFromPart } from "../model/labels";
 import { reauthToResume } from "../model/reauth";
@@ -95,7 +96,7 @@ export function ChatTranscript({
   startEmpty: boolean;
   showOptimistic: boolean;
   busy: boolean;
-  decisionErrorFor: (id: string | undefined) => boolean;
+  decisionErrorFor: (id: string | undefined) => DecisionFailure | false;
   openStoredFile: (fileId: string) => void;
   playbookPlacement: { inlineIndex: number | null; atEnd: boolean };
   playbookSummary: React.ReactNode;

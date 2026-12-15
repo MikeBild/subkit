@@ -38,6 +38,8 @@ import {
   conversationChrome,
   conversationFailureKind,
   conversationVisibility,
+  type DecisionFailure,
+  decisionFailure,
   historyPaused,
   openSupport,
   openSupportForm,
@@ -436,10 +438,11 @@ export function ChatPage() {
       !anyQuestion &&
       status === "ready",
   );
-  const decisionErrorFor = (id: string | undefined) =>
+  const decisionErrorFor = (id: string | undefined): DecisionFailure | false =>
     decide.isError &&
     decide.variables?.operation.session === sessionKey &&
-    decide.variables?.elicitationId === id;
+    decide.variables?.elicitationId === id &&
+    decisionFailure(decide.error);
   const menuItems =
     current && !conversationFailed
       ? [
