@@ -674,6 +674,7 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
               and(
                 eq(vaultItems.tenant_id, this.tenant_id),
                 eq(vaultItems.id, row_id),
+                eq(vaultItems.id, resolved.row.id),
                 eq(vaultItems.credential_generation, generation),
               ),
             ),
