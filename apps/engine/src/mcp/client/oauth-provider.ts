@@ -156,7 +156,6 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
           ...(await response.clone().json()),
           issuer: prior?.value.mode === "oauth2" ? prior.value.issuer : undefined,
         });
-        // Let the SDK classify OAuth errors, including errors returned with HTTP 200.
         if (!parsed.success) return { response, generation };
         const tokens = parsed.data;
         this.captureResponseCredential(tokens.access_token, generation, credentialId);
