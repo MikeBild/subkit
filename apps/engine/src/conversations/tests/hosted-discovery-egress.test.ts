@@ -7,6 +7,7 @@ import { authIdentities, connectors, tenants } from "../../db/schema/index.ts";
 import { createHttpTestServer, type HttpTestServer } from "../../http/tests/setup.ts";
 import { getTestNow } from "../../test-helpers/determinism/clock.ts";
 import { configureHostedPolicyForTests } from "../../test-helpers/hosted-policy.ts";
+import { createEmptyDraftDocument } from "../authoring-state/index.ts";
 import { analyzeScrapeTargetTool } from "../tools/analyze-scrape-target.ts";
 import { fetchConnectorSelfDescriptionTool } from "../tools/fetch-connector-self-description.ts";
 import type { ToolContext } from "../tools/index.ts";
@@ -60,7 +61,12 @@ beforeAll(async () => {
     .returning();
   if (!connector) throw new Error("connector fixture missing");
   connectorId = connector.id;
+  let draft = createEmptyDraftDocument("workflow_authoring");
   ctx = {
+    getDraft: () => draft,
+    setDraft: async (next: typeof draft) => {
+      draft = next;
+    },
     db: server.db,
     tenant_id: tenant.id,
     connector_id: connector.id,
