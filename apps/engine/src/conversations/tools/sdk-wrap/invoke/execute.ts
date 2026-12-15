@@ -227,7 +227,7 @@ export async function executeTool(
     output: modelSafePayload,
     status: result.ok ? "success" : "error",
   });
-  const skipTruncate = inner.name === "get_raw_result";
+  const skipTruncate = inner.name === "get_raw_result" || inner.name === "read_file";
   const truncated: TruncatedOutput = skipTruncate
     ? { truncated: false, data: modelSafePayload }
     : truncateForLlm(modelSafePayload);

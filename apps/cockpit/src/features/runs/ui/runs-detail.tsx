@@ -266,6 +266,7 @@ export function RunHeaderMeta({ run }: { run: Execution }) {
       state={badge.state}
       startedAt={run.started_at}
       parts={[
+        badge.trial ? t("runs.detail.trialBadge") : null,
         ms === null ? null : formatRunDuration(locale, ms),
         environment ? t(environment) : null,
         caller.who,
@@ -489,7 +490,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
       .filter(Boolean)
       .join(" · ") || undefined;
   const report = runResultMarkdown(detail.data);
-  const summary = stepsSummary(stepItems);
+  const summary = stepsSummary(stepItems, plannedSteps);
   return (
     <div className={RUN_BODY} data-testid="run-detail-body">
       {(failed || held) && sentence ? (
@@ -621,6 +622,7 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
               }
               empty={t(isLive(current.status) ? "ops.run.resultPending" : "ops.run.resultNone")}
               fieldTitles={fieldTitles}
+              executionId={current.id}
             />
             <RunRecordsCard
               detail={detail.data}

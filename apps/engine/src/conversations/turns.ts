@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import pg from "pg";
 import { auditAwait } from "../audit/audit.ts";
 import { AuditAction } from "../audit/types.ts";
@@ -244,6 +244,45 @@ export async function reserveConversationTurn(
     } catch {}
   }
   return reserved.id;
+}
+
+export async function conversationTurnInFlight(
+  db: Executor,
+  tenantId: string,
+  conversationId: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: conversationTurns.id })
+    .from(conversationTurns)
+    .where(
+      and(
+        eq(conversationTurns.tenant_id, tenantId),
+        eq(conversationTurns.conversation_id, conversationId),
+        inArray(conversationTurns.state, ["queued", "running", "parked"]),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}
+
+export async function conversationTurnStartedAfter(
+  db: Executor,
+  tenantId: string,
+  conversationId: string,
+  since: Date,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: conversationTurns.id })
+    .from(conversationTurns)
+    .where(
+      and(
+        eq(conversationTurns.tenant_id, tenantId),
+        eq(conversationTurns.conversation_id, conversationId),
+        gt(conversationTurns.created_at, since),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
 }
 
 export async function assertConversationAvailable(

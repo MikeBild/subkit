@@ -349,3 +349,14 @@ describe("requested check time", () => {
     expect<unknown>(withoutTaskRunCheck(withoutTaskRunMarker(draft))).toEqual({ session: {} });
   });
 });
+
+describe("an unattended task run", () => {
+  test("keeps its unattended flag and drops any other value", () => {
+    expect(normalizeTaskRunMarker({ ...marker, unattended: true })).toEqual({
+      ...marker,
+      unattended: true,
+    });
+    expect(normalizeTaskRunMarker({ ...marker, unattended: "yes" })).toEqual(marker);
+    expect(normalizeTaskRunMarker(marker)).toEqual(marker);
+  });
+});

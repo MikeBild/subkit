@@ -38,6 +38,8 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | UI-22 | Settings in the order of the click dummy | Spec ready | features/UI-22-settings-pages |
 | UI-24 | One confirmation at the final run | Spec ready | features/UI-24-one-confirmation-at-final-run |
 | UI-23 | Desktop tray and windows | Spec ready | features/UI-23-desktop-tray-and-windows |
+| UI-25 | Enforce the Calm UI contract after the chat-first merge | Spec ready | features/UI-25-enforce-calm-ui-contract |
 | UI-26 | Web research and watcher workflows work out of the box | Spec ready | features/UI-26-web-research-and-watcher-workflows-work-out-of-t |
 | PROJ-1 | Distinguish non-write chat holds from external writes | Built | features/PROJ-1-distinguish-non-write-chat-holds |
 | PROJ-2 | Use glossary terms in engine chat replies | Spec ready | features/PROJ-2-engine-chat-glossary |
+| QA-10 | Automate 2 cli journeys | Spec ready | features/QA-10-automate-2-cli-journeys |

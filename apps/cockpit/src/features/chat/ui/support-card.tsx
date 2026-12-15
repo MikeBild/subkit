@@ -7,6 +7,7 @@ import { BusyButton } from "@ui/molecules/busy-button";
 import { StatusRail } from "@ui/molecules/status-rail";
 import { LifeBuoy } from "lucide-react";
 import { useId } from "react";
+import { absolute, workflowHref } from "@/app/links";
 import { useI18n } from "@/lib/i18n-context";
 import {
   SUPPORT_RAIL,
@@ -29,6 +30,8 @@ export interface SupportCardProps {
   readonly editing: boolean;
   readonly chips: SupportCardChips;
   readonly reply: SupportReply | null;
+  readonly refused?: boolean;
+  readonly approvalNeeded?: { readonly workflowId: string } | null;
   readonly onType: (problem: string) => void;
   readonly onToggle: (chip: SupportToggle) => void;
   readonly onEditing: (editing: boolean) => void;
@@ -103,6 +106,8 @@ export function SupportCard({
   editing,
   chips,
   reply,
+  refused = false,
+  approvalNeeded = null,
   onType,
   onToggle,
   onEditing,
@@ -135,6 +140,18 @@ export function SupportCard({
         <span className="flex-1 text-sm font-semibold">{t("support.title")}</span>
         <Pill tone={PHASE_TONE[phase]}>{t(`support.phase.${phase}`)}</Pill>
       </header>
+      {phase === "draft" && approvalNeeded ? (
+        <p className="text-xs text-muted-foreground" data-testid={`${testId}-approval`}>
+          {t("support.approvalHint")}{" "}
+          <a
+            className="underline"
+            href={absolute(workflowHref(approvalNeeded.workflowId))}
+            data-testid={`${testId}-approval-link`}
+          >
+            {t("support.approvalLink")}
+          </a>
+        </p>
+      ) : null}
       {writable && editing ? (
         <>
           <label htmlFor={fieldId} className="sr-only">
@@ -213,7 +230,7 @@ export function SupportCard({
       ) : null}
       {phase === "failed" ? (
         <p role="alert" className="text-xs text-destructive-ink">
-          {t("support.failedHint")}
+          {t(refused ? "support.refusedHint" : "support.failedHint")}
         </p>
       ) : null}
       {reply ? (

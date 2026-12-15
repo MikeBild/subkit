@@ -112,7 +112,7 @@ export const authorityEn = {
   "authority.suggestion.hookMinimum.other":
     "Suggested minimum for a webhook: only {count} calls arrived in the last {days} days.",
   "authority.adjustPrompt":
-    "Why can’t automatic runs of this workflow be approved? Please change the blocking steps so an approval can cover them and save the change as a draft.",
+    "Why can’t automatic runs of this workflow be approved? Please change the blocking steps so an approval can cover them.",
   "authority.incompleteTitle": "Request details are incomplete",
   "authority.incompleteDescription":
     "Check again. If details are still missing, adjust the workflow before granting permission.",
@@ -389,6 +389,8 @@ export const authorityEn = {
     "A query parameter is filled at runtime in a form a limit cannot describe.",
   "authority.refusal.pagination_unbounded":
     "This step pages through results without a cap, so the number of requests is open.",
+  "authority.refusal.pagination_without_boundary":
+    "This step pages through results, but no limit covers the pages it reads.",
   "authority.refusal.pagination_param_conflict":
     "The paging parameters contradict the limit that is meant to cover them.",
   "authority.refusal.delete_requires_destructive":
@@ -572,7 +574,7 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
   "authority.suggestion.hookMinimum.other":
     "Vorschlag: Mindestwert für Webhooks – in den letzten {days} Tagen kamen nur {count} Aufrufe.",
   "authority.adjustPrompt":
-    "Warum lassen sich automatische Runs dieses Workflows nicht freigeben? Bitte bau die blockierenden Schritte so um, dass eine Freigabe sie abdeckt, und speichere die Änderung als Entwurf.",
+    "Warum lassen sich automatische Runs dieses Workflows nicht freigeben? Bitte bau die blockierenden Schritte so um, dass eine Freigabe sie abdeckt.",
   "authority.incompleteTitle": "Anfragedetails fehlen",
   "authority.incompleteDescription":
     "Erneut prüfen. Fehlen weiterhin Details, den Workflow vor der Freigabe anpassen.",
@@ -854,6 +856,8 @@ export const authorityDe: Record<keyof typeof authorityEn, string> = {
     "Ein Abfrageparameter wird zur Laufzeit in einer Form gefüllt, die eine Grenze nicht beschreiben kann.",
   "authority.refusal.pagination_unbounded":
     "Dieser Schritt blättert ohne Obergrenze durch Ergebnisse — die Zahl der Anfragen ist offen.",
+  "authority.refusal.pagination_without_boundary":
+    "Dieser Schritt blättert durch Ergebnisse, aber keine Grenze deckt die Seiten ab, die er liest.",
   "authority.refusal.pagination_param_conflict":
     "Die Blätter-Parameter widersprechen der Grenze, die sie abdecken soll.",
   "authority.refusal.delete_requires_destructive":

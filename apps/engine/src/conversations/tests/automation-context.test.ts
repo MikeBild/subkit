@@ -142,7 +142,7 @@ test("current blocked status overrides historical preview success without exposi
             workflow_version_id: draft.id,
             is_draft: true,
             eligible_for_repeated_runs: false,
-            issues: [{ step_id: "changed_send", code: "dynamic_request" }],
+            issues: [{ step_id: "changed_send", code: "no_boundary" }],
           },
         },
       ],

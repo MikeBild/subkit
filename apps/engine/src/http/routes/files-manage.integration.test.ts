@@ -16,6 +16,7 @@ import {
 } from "../../db/schema/index.ts";
 import { createHttpTestServer, type HttpTestServer } from "../../http/tests/setup.ts";
 import { createDeterministicHexFactory } from "../../test-helpers/determinism/ids.ts";
+import { allowWorkspaceEgress } from "../../test-helpers/egress.ts";
 
 const nextHex = createDeterministicHexFactory(0xf11e3a);
 
@@ -47,6 +48,7 @@ async function upload(text: string, filename: string): Promise<{ id: string }> {
 
 beforeAll(async () => {
   srv = await createHttpTestServer("files-manage-http");
+  await allowWorkspaceEgress(srv.db, srv.tenantId);
   const [portalRole] = await srv.db
     .select({ id: roles.id })
     .from(roles)

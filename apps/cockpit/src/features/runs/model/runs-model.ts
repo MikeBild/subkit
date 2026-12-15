@@ -417,8 +417,37 @@ export function protectedDiagnosticsSentence(
     status ? t(status) : null,
     meta.body_size ? t("runs.outcome.protected.body", { size: meta.body_size }) : null,
     placeholders ? t("runs.outcome.protected.placeholders", { list: placeholders }) : null,
+    ...protectedModelParts(meta.model, t),
   ].filter((part): part is string => Boolean(part));
   return parts.length > 0 ? parts.join(" ") : null;
+}
+
+function protectedModelParts(
+  model: SensitiveRequestMeta["model"],
+  t: Translate,
+): Array<string | null> {
+  if (!model) return [];
+  const truncated =
+    model.finish_reason === "length" &&
+    model.output_tokens !== undefined &&
+    model.max_output_tokens !== undefined;
+  const paths = (model.schema_violations ?? [])
+    .map((violation) => `${violation.path || "/"} (${violation.keyword})`)
+    .join(", ");
+  return [
+    truncated
+      ? t("runs.outcome.protected.model.truncated", {
+          output: String(model.output_tokens),
+          limit: String(model.max_output_tokens),
+        })
+      : model.finish_reason
+        ? t("runs.outcome.protected.model.finish", { finish: model.finish_reason })
+        : null,
+    model.provider_error_kind
+      ? t("runs.outcome.protected.model.provider", { kind: model.provider_error_kind })
+      : null,
+    paths ? t("runs.outcome.protected.model.schema", { list: paths }) : null,
+  ];
 }
 
 export function runStatusSentence(statusWord: string, t: Translate): OutcomeSentence {

@@ -1,9 +1,5 @@
-import {
-  FINAL_RUN_CARD_FOLLOWS,
-  finalRunCardFollows,
-  finalRunCardReachable,
-  finalRunDraftDigest,
-} from "../../../final-run-draft.ts";
+import { finalRunCardReachable, finalRunDraftDigest } from "../../../final-run-draft.ts";
+import { finalRunCardPromise } from "../../../final-run-mode.ts";
 import { workflowStillNew } from "../../../persistence/final-run-store.ts";
 import { dryRunWorkflowTool } from "../../dry-run-workflow.ts";
 import type { ToolContext, ToolResult } from "../../index.ts";
@@ -19,16 +15,18 @@ export async function finalRunCardInstead(
     current_version_id: string | null;
   },
 ): Promise<Record<string, unknown> | null> {
-  const follows = await finalRunCardFollows({
+  const promised = await finalRunCardPromise({
     db: ctx.db,
     tenant_id: ctx.tenant_id,
+    conversation_id: ctx.conversation_id,
     surface: ctx.surface,
     principal: ctx.principal ?? (await resolveConversationPrincipal(ctx)),
     draft: ctx.getDraft(),
     workflow_id: versions.workflow_id,
     active: versions.current_version_id !== null,
+    user_message: ctx.recentUserMessage ?? null,
   });
-  return follows ? { ...FINAL_RUN_CARD_FOLLOWS, ...versions } : null;
+  return promised ? { ...promised, ...versions } : null;
 }
 
 async function holdsOwnCreation(ctx: ToolContext): Promise<boolean> {

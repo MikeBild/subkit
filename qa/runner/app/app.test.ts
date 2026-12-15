@@ -390,3 +390,35 @@ describe("grow", () => {
     expect(tools).toEqual(["get_task 1040", "approve_spec 1040", "get_task 1041"]);
   });
 });
+
+test("exit-77 prerequisite survives missing evidence in console and published cases", async () => {
+  const execution = await failingExecution([]);
+  const logs: string[] = [];
+  try {
+    const reports = await runSuites(request(), {
+      github: null,
+      sofakit: null,
+      log: (line) => logs.push(line),
+      execute: async () => ({
+        ...execution,
+        run: {
+          ...execution.run,
+          exitCode: 77,
+          evidenceComplete: false,
+          receipt: {
+            cases: ["create-key", "rename-key"].map((id) => ({
+              id,
+              status: "blocked",
+              reason: "Docker Compose is required",
+            })),
+          },
+        },
+      }),
+    });
+    expect(reports[0]?.reason).toContain("Docker Compose is required");
+    expect(JSON.stringify(reports[0]?.cases)).toContain("Docker Compose is required");
+    expect(logs.join("\n")).toContain("Docker Compose is required");
+  } finally {
+    await rm(execution.evidenceDir, { recursive: true, force: true });
+  }
+});

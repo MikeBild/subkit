@@ -159,7 +159,7 @@ Deine Rolle begrenzt trotzdem jeden einzelnen Aufruf. Ein Scope gibt dem Client 
 
 ### Lesen, ausführen, schreiben
 
-- **Lesen** läuft sofort. Beispiele: `find_workflow`, `get_execution`, `search_knowledge`.
+- **Nachschlagen** läuft sofort. Vollständige Connector-Lesezugriffe folgen zusätzlich Egress, siehe unten. Beispiele: `find_workflow`, `get_execution`, `search_knowledge`.
 - **Ausführen** startet einen gespeicherten Workflow, etwa mit `run_workflow` oder einem `wf_<slug>`-Tool.
   Ein kurzer Run antwortet sofort. Ein langer Run antwortet mit einer `execution_id`, die der Client mit `get_execution` verfolgt.
 - **Schreiben** verändert etwas: eine E-Mail senden, Daten ändern, den Arbeitsbereich ändern.
@@ -176,6 +176,24 @@ Schreiben braucht immer einen Menschen, und zwar an zwei Stellen:
   Erst danach kann der Client den Aufruf mit `confirm_tool_call` abschließen.
 
 Die KI kann nichts selbst freigeben oder erlauben. Auch der Link allein erlaubt nichts.
+
+### Vollständige Connector-Antworten an externe Clients (Egress)
+
+**Egress** bedeutet, dass vollständige Konnektor-Daten SubKit an einen MCP-Client oder einen Aufrufer mit API-Key verlassen. Ein lesender `call_connector`-Aufruf mit `response_mode: "full"` folgt sowohl seiner Lesen-Regel als auch seiner Egress-Regel. Beide müssen den Aufruf erlauben, damit Daten ohne Rückfrage zurückkommen. `shape` und `sample` geben keine vollständigen Werte frei.
+
+Egress steht in jedem Arbeitsbereich standardmäßig auf **Fragen**, auch in bestehenden Arbeitsbereichen und für Connectoren, die noch nicht in operative Regeln übernommen wurden. Ein Administrator ändert Egress unter **Einstellungen → Team & Kosten → Regeln** für den Arbeitsbereich, einen Treiber, einen Connector oder eine Aktion. Die genaueste passende Egress-Regel gilt; eine operative Erlaubnis überschreibt keine Egress-Rückfrage. Änderungen werden protokolliert.
+
+Ein vollständiger Lesezugriff in einer Cockpit-Unterhaltung oder einem Aufgabenlauf folgt Lesen, unabhängig von Egress. Der Schalter **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** gilt nicht für Connector-Lesezugriffe. Workflow-Versionsfreigaben und ihr Widerruf, **Vor dem Schreiben fragen**, Zugangsdaten in Eingaben und die Prüfung der Weitergabe von Ausführungsdaten bleiben unverändert.
+
+Fragt Egress nach, enthält `needs_confirm` einen `reason` mit `class: "egress"`, `rule_id`, `scope` und `change_url`. Öffne `change_url`, um die entscheidende Zeile unter Regeln zu finden. Entfällt eine Rückfrage durch eine Regel, hält `tool_policy.confirmation_skipped` die Klasse, Regel-ID und handelnde Person fest. Um eine Egress-Erlaubnis zu widerrufen, ändere oder entferne ihre Zeile und prüfe die geerbte Einstellung; der nächste Aufruf folgt der daraus entstehenden Regel.
+
+### Dateien und große Dokumente in Connector-Antworten
+
+Eine Connector-Antwort kann eine Datei enthalten: einen PDF-Download oder einen Anhang, den eine JSON-API wie Gmail als Base64-Text liefert. Mit `response_mode: "full"` legt SubKit jede Datei einmal unter Dateien ab und setzt statt der Bytes einen Verweis in die Antwort. Der Verweis nennt `$file`, `filename`, `content_type`, `size_bytes` und `sha256`; das Ergebnis listet die Dateien zusätzlich unter `files`. Die Größe des Anhangs spielt dafür keine Rolle; die Antwortgrenze `connectors.http.max_response_bytes` (standardmäßig 100 MB) schützt weiterhin den Speicher der Engine.
+
+Den Text liest du mit `read_file`. Es zieht den Text aus PDF-, Word-, PowerPoint- und Excel-Dateien und liefert ihn in Teilen: Gib `offset` (oder bei PDFs `page`) an und lies mit `next_offset` weiter, bis es `null` ist. Die Textextraktion liest Dateien bis 32 MB; bei größeren Dateien nennt der Fehler die Größe und den Download-Pfad `/v1/files/{id}/content`. `read_file` braucht die Berechtigung `file:read` und folgt Egress: Eine Datei aus einer Konnektor-Antwort folgt der Egress-Regel dieses Konnektors, jede andere Datei der Egress-Regel des Arbeitsbereichs.
+
+`shape` und `sample` speichern nichts. Sie beschreiben eine Datei unter `binary_content` (Typ und Größe) und sagen dir, dass du den Aufruf mit `response_mode: "full"` wiederholen sollst. So entscheidet weiterhin die Egress-Regel, ob der Inhalt SubKit verlassen darf.
 
 ### Aufgaben aus einem KI-Client
 

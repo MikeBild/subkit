@@ -326,7 +326,7 @@ export async function prepareWorkflowReview(
           trigger?.kind === "schedule" && typeof trigger.cron === "string"
             ? {
                 cron: trigger.cron,
-                timezone: typeof trigger.timezone === "string" ? trigger.timezone : "UTC",
+                timezone: typeof trigger.tz === "string" ? trigger.tz : "UTC",
               }
             : heldScheduleOf(Boolean(saved?.current_version_id), trigger_state),
       },

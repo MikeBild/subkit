@@ -5,6 +5,7 @@ import {
   boundaryEffectsOf,
   type DeclaredEffect,
   effectsWithin,
+  governingRule,
   matchApprovalRule,
   requiresHumanApproval,
 } from "./approval-rule-match.ts";
@@ -210,4 +211,39 @@ describe("boundaryEffectsOf", () => {
     expect(boundaryEffectsOf({})).toBeNull();
     expect(boundaryEffectsOf({ effects: "none" })).toBeNull();
   });
+});
+
+test("bug #1366: Egress allows never authorize workflow writes", () => {
+  const rule = {
+    area: "workspace",
+    connector_id: null,
+    operation: null,
+    mode: "allow" as const,
+    class: "egress" as const,
+  };
+  expect(matchApprovalRule({ revision: 1, rules: [rule] }, [SEND])).toEqual({
+    covered: false,
+    reason: "uncovered_write",
+  });
+});
+
+test("bug #1366: Egress specificity is independent at workspace, driver, connector and action scopes", () => {
+  const target = { ...READ, class: "egress" as const };
+  const workspace = {
+    area: "workspace",
+    connector_id: null,
+    operation: null,
+    class: "egress" as const,
+    mode: "ask" as const,
+  };
+  const driver = { ...workspace, area: "http", mode: "allow" as const };
+  const connector = { ...driver, connector_id: GITHUB, mode: "ask" as const };
+  const action = { ...target, mode: "allow" as const };
+  const unrelated = { ...READ, mode: "ask" as const };
+  expect(governingRule([unrelated, workspace], target)).toEqual(workspace);
+  expect(governingRule([unrelated, workspace, driver], target)).toEqual(driver);
+  expect(governingRule([workspace, driver, connector, unrelated], target)).toEqual(connector);
+  expect(governingRule([workspace, driver, connector, action, unrelated], target)).toEqual(action);
+  expect(approvalRuleId(action)).not.toBe(approvalRuleId(unrelated));
+  expect(governingRule([action], READ)).toBeNull();
 });

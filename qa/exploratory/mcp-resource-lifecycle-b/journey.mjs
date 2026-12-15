@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Client } from '../mcp-member-task/client.mjs';
+import { allowWorkspaceEgress } from '../../lib/workspace-egress.mjs';
 
 const env = process.env;
 const base = env.QA_BASE;
@@ -65,6 +66,7 @@ try {
   prefix = '/cockpit/i/' + local.result.installation_id + '/api';
   const session = {session:true};
   csrf = (await ok(prefix+'/v1/cockpit/bootstrap',session)).csrf_token;
+  await allowWorkspaceEgress({base,prefix,cookie});
   const owner = await ok(prefix+'/v1/identity/whoami',session);
   async function keyFor(id, name) {
     return (await ok(prefix+'/v1/identity/api-keys',{...session,method:'POST',body:{

@@ -1,12 +1,4 @@
-// QA-11 AC-2: a self-hosted Workspace administrator types a plain http:// address of a remote
-// (non-local) service into the web Cockpit's connector form and expects the documented refusal,
-// while the same form accepts http:// to localhost (positive control)
-// (features/QA-11-1330-local-connectors-ui-chat/spec.md, design.md next to it).
-//
-// Persona: "Workspace administrator" (qa/coverage/persona-role-map.v1.json, group administration).
-// Expected message and sources: decide.mjs (fixed before the run).
-// Independent channels: a readback with the key of a second administrator (no connector for the
-// refused addresses) and the Engine log (verify-log.py: exactly one connector created, the control).
+// Address entry and persistence only: issue #1417, decision dce8d27e5.
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { CASES, EXPECTATION, FLIPPED, decide } from './decide.mjs';
@@ -22,19 +14,16 @@ const JOURNEY = ID;
 // QA_FLIP_EXPECTATION=1 runs the mutation check live: the verdict must then be `failed`.
 const expectation = env.QA_FLIP_EXPECTATION === '1' ? FLIPPED : EXPECTATION;
 const now = () => new Date().toISOString();
-const PIN = JSON.parse(readFileSync(new URL('../../coverage/release-pin.json', import.meta.url), 'utf8')).commit;
-const DOC = 'apps/engine/src/http/reference/local-servers.en.md';
 const report = { started: now(), surface: 'Cockpit (Chromium) and HTTP', journey: JOURNEY,
   persona: 'Workspace administrator', http: [], attempts: [] };
 const row = {
   id: JOURNEY, status: 'inconclusive',
   persona: 'Workspace administrator',
-  goal: 'The administrator cannot connect a remote service over plain http in the web Cockpit, while http to localhost stays possible.',
-  action: "Cockpit: Connectors > Add connector > Set up by hand with http://api.example.com (web service) and http://mcp.example.com/mcp (MCP server), then http://localhost:<port>/none as control; a second administrator's key lists the stored connectors.",
-  expected_urls: [`https://github.com/MikeBild/subkit/blob/${PIN}/${DOC}#L36`,
-    `https://github.com/MikeBild/subkit/blob/${PIN}/apps/cockpit/src/lib/i18n/create.ts#L50-L51`],
-  contract: 'features/QA-11-1330-local-connectors-ui-chat/spec.md AC-2; apps/engine/src/http/reference/local-servers.en.md#L36; apps/cockpit/src/lib/i18n/create.ts#L50-L51',
-  expected: 'Enter an address with https://. A local server such as localhost also works with http://. (The Cockpit refuses http:// to a remote address and stores nothing; http://localhost is accepted.)',
+  goal: 'Save valid HTTP and HTTPS Web and MCP addresses, retaining local and invalid-address controls.',
+  action: 'Enter synthetic example.test addresses in the Cockpit and read each saved connector with a second administrator key.',
+  expected_urls: ['https://github.com/MikeBild/subkit/commit/dce8d27e5416996b2705ba4f02302ef144fa9679'],
+  contract: 'Issue #1417: approved HTTP and HTTPS form behavior; historical QA-11 refusal superseded.',
+  expected: 'Five valid addresses persist exactly; invalid Web and MCP addresses show validation and are not saved.',
   checks: [],
 };
 report.attempts.push(row);
@@ -96,6 +85,17 @@ try {
   const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1350, height: 900 } });
   const eq = owner.cookie.indexOf('=');
   await context.addCookies([{ name: owner.cookie.slice(0, eq), value: owner.cookie.slice(eq + 1), url: base }]);
+  // Keep the real form, creation API and independent readback. Connection operations
+  // are outside this case and must never reach a synthetic external service.
+  report.network_isolation = [];
+  await context.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== base || /\/connectors\/[^/]+\/(test|mcp\/(inspect|authorize)|oauth\/start)$/.test(url.pathname)) {
+      report.network_isolation.push({ path: url.pathname, action: 'aborted' });
+      return route.abort('blockedbyclient');
+    }
+    return route.continue();
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   page.on('response', r => {
@@ -107,7 +107,7 @@ try {
   if (await skip.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) { await skip.click(); await skip.waitFor({ state: 'hidden' }); }
   const connectorsUrl = base + owner.cockpit.replace(/\/?$/, '/') + 'connectors';
 
-  const observed = { cases: [], connectors_after: null };
+  const observed = { port: fixturePort, cases: [], connectors_after: null };
   for (const testCase of CASES) {
     const address = testCase.address.replace('PORT', String(fixturePort));
     await page.goto(connectorsUrl);
@@ -122,15 +122,23 @@ try {
     await Promise.race([error.waitFor(), signIn.waitFor()]).catch(() => null);
     const message = await error.isVisible() ? (await error.innerText()).trim() : null;
     const step = await signIn.isVisible() ? 'signin' : await page.locator('#create-connector-address').isVisible() ? 'service' : 'unknown';
-    observed.cases.push({ id: testCase.id, address, message, step });
+    const seen = { id: testCase.id, address, message, step };
+    observed.cases.push(seen);
     await page.screenshot({ path: `${env.QA_RESULTS}/${testCase.id}.jpg`, type: 'jpeg', quality: 70 });
     if (step === 'signin') {
-      // The control (and a wrongly accepted remote address) is saved, so the readback can count it.
+      // Save through the ordinary form, then independently read the stored record.
       await signIn.click();
       await page.getByTestId('create-connector-next').click();
       const created = page.waitForResponse(r => r.request().method() === 'POST' && /\/api\/v1\/connectors$/.test(new URL(r.url()).pathname));
       await page.getByTestId('create-connector-next').click();
-      await created;
+      const response = await created;
+      seen.saved = response.status();
+      const connector = await response.json();
+      if (connector?.id) {
+        const readback = await http('/v1/connectors/' + connector.id, { key: readerKey });
+        seen.readback = { status: readback.status, base_url: readback.result?.base_url ?? null, driver: readback.result?.driver ?? null };
+      }
+      await page.locator('#create-connector-address').waitFor({ state: 'hidden' }).catch(() => null);
     }
   }
   const after = await http('/v1/connectors', { key: readerKey });

@@ -6,7 +6,7 @@ import { ERROR_CATALOG, ERROR_CAUSE_LABELS } from "@shared/error-catalog.ts";
 import { RETIRED_ENGLISH, RETIRED_GERMAN } from "@shared/i18n/retired-terms.ts";
 import { de as uiGerman } from "@ui/i18n/de";
 import { en as uiEnglish } from "@ui/i18n/en";
-import { CATALOGS } from "@/lib/i18n";
+import { CATALOGS, interpolate } from "@/lib/i18n";
 
 const ROOT = dirname(dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url))))));
 
@@ -472,3 +472,87 @@ describe("one word per stop", () => {
     expect(heldAsPaused).toEqual([]);
   });
 });
+
+import baseline from "./calm-copy.allowed.json";
+import ceiling from "./calm-copy.baseline.json";
+import { baselineErrors, copy, violations } from "./calm-copy.test-support";
+
+test("AC-7/8: terms of art stay technical and exceptions only shrink", () => {
+  expect(baselineErrors(violations(copy, "R8"), baseline.R8, ceiling.R8)).toEqual([]);
+});
+for (const catalog of ["cockpit", "desktop"])
+  for (const locale of ["de", "en"]) {
+    for (const term of [
+      "Engine",
+      "Token",
+      "Origin",
+      "Port",
+      "Bundle",
+      "Schema",
+      "JSON",
+      "HTTP",
+      "MCP",
+    ]) {
+      test(`AC-7: rejects ${catalog}/${locale} everyday ${term}`, () => {
+        for (const key of ["example.title", "example.details"]) {
+          expect(violations([{ catalog, locale, key, text: term }], "R8")).toHaveLength(1);
+        }
+        expect(
+          violations(
+            [{ catalog: "cockpit", locale, key: "invocation.http.method", text: term }],
+            "R8",
+          ),
+        ).toEqual([]);
+      });
+    }
+  }
+
+test("R8 scans rendered words beside substitutions, not substitution names", () => {
+  for (const locale of ["de", "en"] as const) {
+    const key = "workspace.approvals.httpTargetInvalid";
+    const text = CATALOGS[locale][key];
+    expect(text).toContain("{origin}");
+    const displayed = interpolate(text, { origin: "https://example.test" });
+    expect(displayed).toContain("https://example.test");
+    expect(displayed).not.toContain("{origin}");
+    expect(violations([{ catalog: "cockpit", locale, key, text }], "R8")).toEqual([]);
+    for (const term of [
+      "Engine",
+      "Token",
+      "Origin",
+      "Port",
+      "Bundle",
+      "Schema",
+      "JSON",
+      "HTTP",
+      "MCP",
+    ]) {
+      for (const surrounding of [
+        term + "{origin}",
+        "{origin}" + term,
+        term + " {origin} " + term,
+      ]) {
+        expect(
+          violations([{ catalog: "cockpit", locale, key, text: surrounding }], "R8"),
+        ).toHaveLength(1);
+      }
+    }
+  }
+});
+
+for (const locale of ["de", "en"] as const)
+  for (const [catalog, key] of [
+    ["desktop", "workspace.err.disk.body"],
+    ["cockpit", "audit.run.engine"],
+  ] as const)
+    test(`R8 rejects unmatched braced words at ${catalog}/${locale}/${key}`, async () => {
+      const { fill } = await import("../../../desktop/src/shared/i18n");
+      const entry = copy.find(
+        (item) => item.catalog === catalog && item.locale === locale && item.key === key,
+      )!;
+      const text = entry.text + " {MCP}";
+      const displayed =
+        catalog === "desktop" ? fill(text) : interpolate(text, { workflow: "Example" });
+      expect(displayed).toContain("{MCP}");
+      expect(violations([{ ...entry, text }], "R8")).toHaveLength(1);
+    });

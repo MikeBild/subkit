@@ -237,6 +237,7 @@ export async function prepareRunConversation(
       workflow_ids: [...task.bindings.workflow_ids],
       connector_ids: [...task.bindings.connector_ids],
       web_search: task.bindings.web_search,
+      ...(run.trigger === "manual" ? {} : { unattended: true as const }),
     },
     plan_template: task.plan,
     ...(carried_plan ? { carried_plan } : {}),

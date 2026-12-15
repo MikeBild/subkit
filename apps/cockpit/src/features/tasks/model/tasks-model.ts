@@ -968,6 +968,7 @@ const FAILURE_KEYS: Record<NonNullable<TaskRun["failure_code"]>, TranslationKey>
   budget_exhausted: "tasks.failure.budget_exhausted",
   deadline_exceeded: "tasks.failure.deadline_exceeded",
   turn_limit_reached: "tasks.failure.turn_limit_reached",
+  question_expired: "tasks.failure.question_expired",
 };
 
 export function failureKey(code: TaskRun["failure_code"]): TranslationKey | null {

@@ -1,20 +1,20 @@
 # CLI journeys
 
-189 journeys, 82 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 88 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
-| [auditor-exports-complete-ledger-beyond-list-ceiling](auditor-exports-complete-ledger-beyond-list-ceiling.md) | Vollständigen Audit-Export über der 500er-Listengrenze abrufen | spec only |
-| [catalog-category-clear-purpose-without-moving-members](catalog-category-clear-purpose-without-moving-members.md) | Clear a manually entered category purpose without moving its catalog members. | spec only |
-| [catalog-category-counts-reconcile-distinct-resource-kinds](catalog-category-counts-reconcile-distinct-resource-kinds.md) | Reconcile shared category inventory totals by resource kind across CLI and HTTP. | spec only |
-| [category-alias-accepts-eighty-unicode-characters](category-alias-accepts-eighty-unicode-characters.md) | Save an alias at the published character limit even when characters occupy two UTF-16 units. | spec only |
+| [auditor-exports-complete-ledger-beyond-list-ceiling](auditor-exports-complete-ledger-beyond-list-ceiling.md) | Export the complete audit ledger beyond the 500-event list ceiling | automated |
+| [catalog-category-clear-purpose-without-moving-members](catalog-category-clear-purpose-without-moving-members.md) | Clear a manually entered category purpose without moving its catalog members. | automated |
+| [catalog-category-counts-reconcile-distinct-resource-kinds](catalog-category-counts-reconcile-distinct-resource-kinds.md) | Reconcile shared category inventory totals by resource kind across CLI and HTTP. | automated |
+| [category-alias-accepts-eighty-unicode-characters](category-alias-accepts-eighty-unicode-characters.md) | Save an alias at the published character limit even when characters occupy two UTF-16 units. | automated |
 | [category-cli-default-identify-intake-content](category-cli-default-identify-intake-content.md) | Kategorieinhalt in der Standardansicht erkennen | automated |
 | [category-curator-merge-preserving-target](category-curator-merge-preserving-target.md) | Kategorien zusammenführen und Zielmetadaten bewahren | automated |
 | [category-curator-reject-invalid-or-stale-edit](category-curator-reject-invalid-or-stale-edit.md) | Katalog vor ungültigen oder veralteten Änderungen schützen | automated |
 | [category-curator-rename-preserving-objects](category-curator-rename-preserving-objects.md) | Kategorie umbenennen und Inhalte bewahren | automated |
 | [chat-cli-starts-review-of-selected-same-category-notes](chat-cli-starts-review-of-selected-same-category-notes.md) | Review only selected notes from the same category in chat | automated |
-| [cli-abort-running-workflow-retains-completed-checkpoint](cli-abort-running-workflow-retains-completed-checkpoint.md) | Stop a running workflow at an in-flight connector checkpoint | spec only |
-| [cli-abort-terminal-run-preserves-final-output](cli-abort-terminal-run-preserves-final-output.md) | Avoid a false abort confirmation for an already completed execution | spec only |
+| [cli-abort-running-workflow-retains-completed-checkpoint](cli-abort-running-workflow-retains-completed-checkpoint.md) | Stop a running workflow at an in-flight connector checkpoint | automated |
+| [cli-abort-terminal-run-preserves-final-output](cli-abort-terminal-run-preserves-final-output.md) | Avoid a false abort confirmation for an already completed execution | automated |
 | [cli-add-profile-preserves-active-selection-until-use](cli-add-profile-preserves-active-selection-until-use.md) | Neues CLI-Profil hinzufügen und aktive Auswahl kontrollieren | automated |
 | [cli-admin-delegate-workflow-inventory-read](cli-admin-delegate-workflow-inventory-read.md) | Delegate inventory workflow read to a reporting coworker | automated |
 | [cli-admin-provision-named-automation-identity](cli-admin-provision-named-automation-identity.md) | Provision a named automation identity for inventory replenishment | automated |

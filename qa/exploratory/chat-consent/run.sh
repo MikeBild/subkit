@@ -94,7 +94,7 @@ fi
 cli_digest=$(awk '$2 == "subkit-linux-x64" {print $1}' "$assets/SHA256SUMS")
 printf '%s  %s\n' "$cli_digest" "$cli" | sha256sum -c -
 chmod 700 "$cli"
-test "$("$cli" --version)" = "${tag#v}"
+bash "$root/qa/lib/cli-subject-version.sh" "$("$cli" --version)"
 export QA_FIRST_CLI="$cli" QA_FIRST_CLI_SHA="$cli_digest" QA_FIRST_CLI_HOME="$runtime/home"
 export QA_FIXTURE_KEY=$(openssl rand -hex 16)
 node "$root/qa/exploratory/chat-consent/fixture.mjs" "$runtime/fixture-port" "$output/fixture.jsonl" &

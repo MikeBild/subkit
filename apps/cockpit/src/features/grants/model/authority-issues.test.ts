@@ -320,3 +320,21 @@ test("a device step the device has not allowed is unavailable without naming the
     { step_id: "save", inner_step_id: null, reasonKey: "authority.refusal.target_unresolved" },
   ]);
 });
+
+test("a step only the request gate refuses is named once, so the dialog lists the same steps as the page", () => {
+  const t = (key: string, vars?: Record<string, unknown>) =>
+    translate("en", key as never, vars as never);
+  const problems = authorityProblems(
+    preview({
+      manifest: { effects: [], issues: [{ step_id: "commits", code: "dynamic_request" }] },
+      request_refusals: [
+        { step_id: "commits", reason: "no_boundary" },
+        { step_id: "recent_code", reason: "query_placeholder_unsupported" },
+        { step_id: "recent_code", reason: "query_placeholder_unsupported" },
+      ],
+    }),
+    t as never,
+  );
+  expect(problems).toHaveLength(2);
+  expect(problems[1]).toContain("recent_code");
+});

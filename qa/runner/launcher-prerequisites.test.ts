@@ -163,3 +163,37 @@ for (const status of ["passed", "failed"]) {
     }
   });
 }
+
+for (const status of ["blocked", "passed", "failed"]) {
+  test(`receipt suite exit 77 retains only blocked diagnostics: ${status}`, async () => {
+    const dir = await mkdtemp(join(tmpdir(), "qa-receipt77-"));
+    try {
+      const suite: Suite = {
+        kind: "receipt",
+        platform: "linux-x64",
+        subjects: ["main"],
+        cases: [id],
+        budgetMinutes: 1,
+        command: [
+          "bash",
+          "-c",
+          `printf '%s' '${JSON.stringify({ cases: [{ id, status, reason: "Docker unavailable" }] })}' > "$1/spec-results.json"; exit 77`,
+          "fixture",
+        ],
+      };
+      const execution = await executeSuite("abort", suite, {
+        journeys: [],
+        root,
+        workDir: dir,
+        subject: { commit: "fixture", tag: "fixture" } as Subject,
+        subjectEnv: {},
+        ports: [0, 0, 0],
+      });
+      expect(assessSuite(suite, execution.run).cases[0]?.status).toBe(
+        status === "blocked" ? "blocked" : "inconclusive",
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+}
