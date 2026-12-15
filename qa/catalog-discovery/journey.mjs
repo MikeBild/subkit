@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
+import { observeBrowserStartup } from '../lib/browser-readiness.mjs';
 import { PIN } from '../release-pin.mjs';
 const {chromium}=await import(process.env.QA_PLAYWRIGHT_MODULE??'playwright');
 
@@ -38,7 +39,7 @@ async function shot(page,name) {
     page.getByText(/@example\.test|wf_live_/).filter({visible:true}),
   ]});
 }
-async function login(actor) {
+async function login(actor,receipt) {
   const context=await browser.newContext({locale:'en-US',timezoneId:'UTC',viewport:{width:1440,height:940}});
   const page=await context.newPage();
   page.setDefaultTimeout(10000);
@@ -49,17 +50,33 @@ async function login(actor) {
       ...(url.searchParams.has('q')?{q:url.searchParams.get('q')}:{}),
       ...(url.searchParams.has('operating_status')?{operating_status:url.searchParams.get('operating_status')}:{})});
   });
-  await page.goto(base.href);
+  const startup=observeBrowserStartup(page,base.origin);
+  receipt.stage='open-sign-in';
+  receipt.signInDocuments=0;
+  const countDocument=request=>{
+    if(request.isNavigationRequest() && request.frame()===page.mainFrame()) receipt.signInDocuments++;
+  };
+  page.on('request',countDocument);
+  try {
+    await page.goto(base.href);
+    await startup(tab=>visible(tab,'auth-provider-api-key').waitFor(),receipt);
+  } finally {
+    page.off('request',countDocument);
+  }
+  receipt.stage='choose-method';
   await visible(page,'auth-provider-api-key').click();
   const field=page.locator('input[name=api_key]');
+  receipt.stage='submit-sign-in';
   await field.fill(actor.key);
   await field.locator('xpath=ancestor::form').locator('button[type=submit]').click();
   await page.waitForURL(/\/cockpit(?:[/?#]|$)/);
+  receipt.stage='open-workspace';
   const nav=visible(page,'nav-workflows'),skip=visible(page,'setup-skip');
   await nav.or(skip).first().waitFor();
   if(await skip.isVisible()) await skip.click();
   await nav.waitFor();
   assert.equal(await page.evaluate(async()=> (await (await fetch('/v1/cockpit/bootstrap')).json()).principal.id),actor.id);
+  receipt.stage='identity-verified';
   return page;
 }
 const specs=[
@@ -125,10 +142,12 @@ async function goal(id,expected,page,exercise) {
   finally{save();console.log(id,row.status,row.error??'');}
 }
 try {
-  const admin=await login(owner);
+  report.ownerSession={};
+  const admin=await login(owner,report.ownerSession);
   const [a,b]=await Promise.all(specs.map(s=>seed(admin,s)));
   report.fixture=[a,b];save();
-  const memberPage=await login(reader);
+  report.readerSession={};
+  const memberPage=await login(reader,report.readerSession);
   await goal('disambiguate-hits','Common title finds both fixtures. Unique description opens the corresponding workflow of the fresh Member.',memberPage,async actual=>{
     await query(memberPage,'Cedar Intake');
     await text(memberPage,a.name).waitFor();await text(memberPage,b.name).waitFor();
@@ -166,7 +185,8 @@ try {
     const record=await detail(a.id,owner.key);
     actual.saved={id:record.id,name:record.name,version:record.current_version_id};
     assert.deepEqual(actual.saved,{id:a.id,name:renamed,version:a.version});updated=true;
-    const fresh=await login(reader);
+    actual.freshSession={};
+    const fresh=await login(reader,actual.freshSession);
     await query(fresh,'Northbound');
     actual.old=await find('Northbound',reader.key);
     assert.deepEqual(actual.old,[]);
@@ -212,7 +232,8 @@ try {
     const restored=await detail(a.id,reader.key);
     actual.restored={id:restored.id,lifecycle:restored.lifecycle,version:restored.current_version_id};
     assert.deepEqual(actual.restored,{id:a.id,lifecycle:'active',version:a.version});
-    const after=await login(reader);
+    actual.freshSession={};
+    const after=await login(reader,actual.freshSession);
     await query(after,term);await text(after,name).waitFor();await shot(after,'member-reenabled-hit');
   });
 } catch(error){report.setupFailure=String(error.message).split('\n')[0].slice(0,250);}
