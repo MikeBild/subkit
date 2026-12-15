@@ -9,7 +9,7 @@ const meta = {
   args: {
     failure: "sign_in",
     testId: "decision-error",
-    location: { pathname: "/cockpit/chat/c1", search: "" },
+    location: { pathname: "/cockpit/chat", search: "" },
   },
 } satisfies Meta<typeof DecisionFailureNotice>;
 
@@ -24,7 +24,7 @@ export const SignInAgain: Story = {
     ).toBeInTheDocument();
     await expect(canvas.getByTestId("decision-error-sign-in")).toHaveAttribute(
       "href",
-      expect.stringContaining("return_to=%2Fcockpit%2Fchat%2Fc1"),
+      expect.stringContaining("return_to=%2Fcockpit%2Fchat"),
     );
   },
 };
