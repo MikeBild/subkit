@@ -1,6 +1,5 @@
 import { formatBytes } from "@shared/file-kinds.ts";
 import { useQuery } from "@tanstack/react-query";
-import { ErrorNotice } from "@ui/molecules/error-notice";
 import { ToolApprovalCard } from "@ui/organisms/tool-approval-card";
 import { Clock, KeyRound, Laptop, Wrench } from "lucide-react";
 import { Fragment, useState } from "react";
@@ -26,9 +25,11 @@ import {
   type ChatApprovalOptions,
   markedParts,
 } from "../model/approval";
+import type { DecisionFailure } from "../model/decision-failure";
 import { deviceApprovalRows, deviceLabelOf } from "../model/device-approval";
 import type { ExpiredRequest } from "../model/expired-request";
 import { actionFacts } from "../model/policy";
+import { DecisionFailureNotice } from "./decision-failure-notice";
 import { ChatExpiredRequestCard } from "./expired-request-card";
 import { ApprovalBinding } from "./policy";
 
@@ -45,7 +46,7 @@ export function ChatApprovalCard({
   approval: ChatApproval;
   busy: boolean;
   locked?: boolean;
-  error: boolean;
+  error: DecisionFailure | false;
   onDecision: (id: string, approved: boolean, options?: ChatApprovalOptions) => void;
   testId: string;
   conversationId?: string;
@@ -294,15 +295,7 @@ export function ChatApprovalCard({
             })}
           </p>
         )}
-        {error && (
-          <ErrorNotice
-            kind="unknown"
-            technical={false}
-            title={t("chat.decision.failed")}
-            body={t("chat.decision.failedBody")}
-            testId={`${testId}-error`}
-          />
-        )}
+        {error && <DecisionFailureNotice failure={error} testId={`${testId}-error`} />}
       </ToolApprovalCard>
       {paymentId && paymentOpen ? (
         <PaymentApprovalFor id={paymentId} onClose={() => setPaymentOpen(false)} />
