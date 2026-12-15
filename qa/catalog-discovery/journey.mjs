@@ -85,25 +85,23 @@ async function seed(page, spec) {
   assert.equal(workflow.current_version_id,draft.version_id);
   return {...spec,id:draft.workflow_id,version:draft.version_id};
 }
+const collection=page=>visible(page,'workflows-page').locator('[data-slot="collection"]');
+function atCollection(url,q) {
+  return url.origin===base.origin && url.pathname==='/cockpit/workflows' && url.searchParams.get('q')===q;
+}
 async function query(page,q) {
   await visible(page,'nav-workflows').click();
-  const field=visible(page,'catalog-search');
-  if (await field.inputValue()===q) return;
-  const [res]=await Promise.all([
-    page.waitForResponse(r=>new URL(r.url()).pathname==='/v1/workflows'&&new URL(r.url()).searchParams.get('q')===q),
-    field.fill(q),
-  ]);
-  assert.equal(res.status(),200);
+  const field=collection(page).getByRole('searchbox');
+  // The collection searches the loaded rows locally. The separate find() read still checks the API.
+  await field.fill(q);
+  await page.waitForURL(url=>atCollection(url,q));
+  assert.equal(await field.inputValue(),q);
 }
-async function disabledFilter(page) {
-  await visible(page,'filter-bar-open').click();
-  await visible(page,'catalog-status-filter').click();
-  await visible(page,'catalog-status-filter-option-disabled').click();
-  const [response]=await Promise.all([
-    page.waitForResponse(r=>new URL(r.url()).pathname==='/v1/workflows'&&new URL(r.url()).searchParams.get('operating_status')==='disabled'),
-    visible(page,'filter-bar-apply').click(),
-  ]);
-  assert.equal(response.status(),200);
+async function disabledFilter(page,q) {
+  const off=collection(page).locator('[data-slot="filter-chips"]').getByRole('button',{name:/^(Off|Aus)(?:\s+\d+)?$/});
+  await off.click();
+  await page.waitForURL(url=>atCollection(url,q)&&url.searchParams.get('filter')==='off');
+  assert.equal(await off.getAttribute('aria-pressed'),'true');
 }
 async function find(q,key,filter={}) {
   const data=await api('/v1/workflows?'+new URLSearchParams({q,...filter}),key);
@@ -187,7 +185,7 @@ try {
     assert.deepEqual(actual.disabled.map(r=>r.id),[a.id]);
     assert.equal(actual.disabled[0].lifecycle,'archived');
     await query(memberPage,term);
-    await disabledFilter(memberPage);
+    await disabledFilter(memberPage,term);
     await text(memberPage,name).waitFor();
     await shot(memberPage,'member-disabled-hit');
     await text(memberPage,name).click();await memberPage.waitForURL(url=>url.pathname.endsWith('/'+a.id));
