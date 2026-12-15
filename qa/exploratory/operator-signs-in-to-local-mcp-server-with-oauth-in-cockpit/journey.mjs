@@ -118,7 +118,7 @@ function observeAccountSignIn(page) {
   return { started, callback };
 }
 
-async function connectAccount(page, seen, label, index, cellStart, events, connectorId) {
+async function connectAccount(page, seen, label, index, cellStart, events, connectorId, connectorsUrl) {
   const startResponse = await events.started;
   assert.ok(new URL(startResponse.url()).pathname.endsWith('/v1/connectors/' + connectorId + '/mcp/authorize'));
   const start = await startResponse.json().catch(() => null);
@@ -137,9 +137,11 @@ async function connectAccount(page, seen, label, index, cellStart, events, conne
   }
   const callbackResponse = await events.callback;
   report.callbacks = [...(report.callbacks ?? []), { cell: label, status: callbackResponse.status(), location: callbackResponse.headers().location ? new URL(callbackResponse.headers().location, base).pathname : null }];
-  await page.waitForURL(u => u.origin === base && u.pathname !== '/v1/connectors/mcp/oauth/callback', { timeout: 30000 });
-  await page.waitForLoadState('networkidle').catch(() => {});
   const signedIn = now();
+  const detail = new URL(connectorsUrl + '/' + connectorId);
+  await page.waitForURL(u => u.origin === detail.origin && u.pathname === detail.pathname,
+    { waitUntil: 'commit', timeout: 30000 });
+  await page.getByTestId('connector-test').waitFor({ state: 'visible' });
   const asLines = linesSince(cellStart).filter(r => r.kind === 'oauth');
   seen.signed_in = signInOf(asLines, new URL(page.url()).pathname.includes('/connectors/'));
   const firstIssue = asLines.find(r => r.endpoint === 'token' && r.grant_type === 'authorization_code' && r.status === 200);
@@ -237,7 +239,7 @@ try {
     if (!connector?.id) continue;
 
     const authorization = await observeSavedConnector(seen, {
-      signIn: () => connectAccount(page, seen, label, index, cellStart, signInEvents, connector.id),
+      signIn: () => connectAccount(page, seen, label, index, cellStart, signInEvents, connector.id, connectorsUrl),
       testConnection: () => testConnection(page, connector.id, label),
       readConnector: () => http('/v1/connectors/' + connector.id, { key: readerKey }),
     });
