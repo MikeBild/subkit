@@ -30,7 +30,7 @@ afterAll(async () => {
   rmSync(configDir, { recursive: true, force: true });
 });
 
-test.each(["concurrent", "late", "empty access token"])(
+test.each(["concurrent", "late", "empty access token", "revoked HTTP 200", "revoked HTTP 400"])(
   "bug #1448: local MCP renewal preserves credentials (%s)",
   async (scenario) => {
     const grants: string[] = [];
@@ -67,6 +67,11 @@ test.each(["concurrent", "late", "empty access token"])(
           if (form.get("grant_type") === "authorization_code")
             expect(form.get("code")).toBe("synthetic-code");
           else {
+            if (scenario.startsWith("revoked HTTP"))
+              return Response.json(
+                { error: "invalid_grant" },
+                { status: scenario === "revoked HTTP 200" ? 200 : 400 },
+              );
             const token = form.get("refresh_token")!;
             if (redeemed.has(token))
               return Response.json({ error: "invalid_grant" }, { status: 400 });
@@ -163,13 +168,17 @@ test.each(["concurrent", "late", "empty access token"])(
         }),
       ).toBe("AUTHORIZED");
       expect((await callback.tokens())?.access_token).toBe("access-1");
-      if (scenario === "empty access token") {
+      if (scenario === "empty access token" || scenario.startsWith("revoked HTTP")) {
         const renewal = provider(false);
         const result = await withMcpCredentialObserver(undefined, () =>
           sdkAuth(renewal, { serverUrl, fetchFn: renewal.fetch }),
         );
-        expect((await callback.tokens())?.access_token).toBe("access-1");
-        expect((await callback.tokens())?.refresh_token).toBe("refresh-1");
+        if (scenario.startsWith("revoked HTTP")) {
+          expect(await callback.tokens()).toBeUndefined();
+        } else {
+          expect((await callback.tokens())?.access_token).toBe("access-1");
+          expect((await callback.tokens())?.refresh_token).toBe("refresh-1");
+        }
         expect(result).toBe("REDIRECT");
         expect(grants).toEqual(["authorization_code", "refresh_token"]);
         return;
