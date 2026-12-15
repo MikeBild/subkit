@@ -166,14 +166,11 @@ test.each(["concurrent", "late", "empty access token"])(
       if (scenario === "empty access token") {
         const renewal = provider(false);
         const result = await withMcpCredentialObserver(undefined, () =>
-          sdkAuth(renewal, { serverUrl, fetchFn: renewal.fetch }).then(
-            (value) => ({ value }),
-            (error: unknown) => ({ error }),
-          ),
+          sdkAuth(renewal, { serverUrl, fetchFn: renewal.fetch }),
         );
         expect((await callback.tokens())?.access_token).toBe("access-1");
         expect((await callback.tokens())?.refresh_token).toBe("refresh-1");
-        expect(result).toHaveProperty("error");
+        expect(result).toBe("REDIRECT");
         expect(grants).toEqual(["authorization_code", "refresh_token"]);
         return;
       }
