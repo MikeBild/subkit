@@ -25,6 +25,7 @@ import {
 import {
   approvalHandleFromElicitationInput,
   elicitationInputForClient,
+  openConversationsForWorkflow,
   resolvePublicBaseUrl,
   suggestConversationsByTopic,
 } from "../../conversations/public/tool-contract.ts";
@@ -58,6 +59,7 @@ import {
   deliverPendingNativeElicitationCore,
   type NativeElicitationTransport,
 } from "./conversation-native-elicitation.ts";
+import { conversationExistsReply } from "./conversation-start-reuse.ts";
 import { finalRunLinkReply } from "./final-run-link-reply.ts";
 import { buildToolAnnotations } from "./tool-meta.ts";
 import { projectTurnEnvelopeForClient } from "./turn-projection.ts";
@@ -76,6 +78,12 @@ const StartArgs = z.object({
   connector_id: z.string().optional(),
   workflow_id: z.string().optional(),
   message: z.string(),
+  force_new: z
+    .boolean()
+    .optional()
+    .describe(
+      "Only when the user explicitly wants a separate conversation: start a new one even though a conversation about this workflow is already open.",
+    ),
   intake_item_ids: z.array(z.string().uuid()).min(1).max(100).optional(),
   model: z
     .string()
@@ -110,6 +118,11 @@ const CommitArgs = z.object({
 });
 const SuggestRelatedArgs = z.object({
   message: z.string().min(1),
+  workflow_id: z
+    .string()
+    .uuid()
+    .optional()
+    .describe("The workflow the work is about: its open conversations come first."),
 });
 
 async function refusedChatModel(
@@ -134,7 +147,7 @@ export function listConversationTools(): Tool[] {
     {
       name: "conversation_start",
       title: "Start conversation",
-      description: `Create or edit a workflow or connector, or set up the domain knowledge and conventions that ground authoring (knowledge sources and skills) — this is the ONLY way to author on this surface, and the entry point for OAuth authorization. There is no separate build, draft, or dry-run tool to call: the engine performs every authoring step inside this conversation and surfaces the results to you here. Pass intake_item_ids to begin a persisted, selected clip review; inspect and prepare the clips in the conversation, then use its authenticated Cockpit conversation link for a person's final knowledge confirmation. Opens a new authoring conversation and runs the first turn in the background — returns immediately with a task to poll via conversation_get. ${MCP_ELICITATION_BLURB}.`,
+      description: `Create or edit a workflow or connector, or set up the domain knowledge and conventions that ground authoring (knowledge sources and skills) — this is the ONLY way to author on this surface, and the entry point for OAuth authorization. There is no separate build, draft, or dry-run tool to call: the engine performs every authoring step inside this conversation and surfaces the results to you here. Pass intake_item_ids to begin a persisted, selected clip review; inspect and prepare the clips in the conversation, then use its authenticated Cockpit conversation link for a person's final knowledge confirmation. Opens a new authoring conversation and runs the first turn in the background — returns immediately with a task to poll via conversation_get. One conversation per subject: to continue work on something you already discussed, find it with suggest_related_conversations and use conversation_append, so its context, draft and decisions carry over. With workflow_id, a start is refused with conversation_exists and the open conversation's id when you already have an open conversation (active or waiting for an answer) about that workflow; continue that one, and pass force_new: true only when the user explicitly asks for a separate conversation. ${MCP_ELICITATION_BLURB}.`,
       inputSchema: jsonSchema(StartArgs),
       annotations: buildToolAnnotations("tenant_write", "conversation_start"),
       execution: { taskSupport: "optional" },
@@ -178,7 +191,7 @@ export function listConversationTools(): Tool[] {
       name: "suggest_related_conversations",
       title: "Suggest related conversations",
       description:
-        "Before starting a NEW conversation, check whether this prompt continues a prior one. Returns your prior conversations whose topic is semantically related (ranked, the caller's own only), so you can resume with conversation_append(conversation_id) instead of losing the earlier context — or start fresh if none is returned. Suggestion only: it never resumes anything itself.",
+        "Before starting a NEW conversation, check whether this prompt continues a prior one. Returns your open conversations (active or waiting for an answer, the caller's own only): with workflow_id, the ones about that workflow first (match same_workflow), then those whose topic is semantically related (match topic). Resume one with conversation_append(conversation_id) instead of losing the earlier context, or start fresh if none is returned. Suggestion only: it never resumes anything itself.",
       inputSchema: jsonSchema(SuggestRelatedArgs),
       annotations: buildToolAnnotations("tenant_read", "suggest_related_conversations"),
       execution: { taskSupport: "forbidden" },
@@ -513,6 +526,17 @@ export async function handleConversationTool(
     if (name === "conversation_start") {
       const parsed = StartArgs.safeParse(args);
       if (!parsed.success) return errorText("message is required");
+      if (parsed.data.workflow_id && parsed.data.force_new !== true) {
+        const existing = conversationExistsReply(
+          await openConversationsForWorkflow(db, {
+            tenant_id: principal.tenant_id,
+            owner_id: principal.id,
+            workflow_id: parsed.data.workflow_id,
+          }),
+        );
+        if (existing)
+          return { isError: true, content: [{ type: "text", text: JSON.stringify(existing) }] };
+      }
       const refused = await refusedChatModel(db, principal.tenant_id, parsed.data.model);
       if (refused) return refused;
       if (parsed.data.intake_item_ids?.length) {
@@ -676,7 +700,12 @@ export async function handleConversationTool(
       const parsed = SuggestRelatedArgs.safeParse(args);
       if (!parsed.success) return errorText("message is required");
       const suggestions = await suggestConversationsByTopic(
-        { tenant_id: principal.tenant_id, owner_id: principal.id, message: parsed.data.message },
+        {
+          tenant_id: principal.tenant_id,
+          owner_id: principal.id,
+          message: parsed.data.message,
+          ...(parsed.data.workflow_id ? { workflow_id: parsed.data.workflow_id } : {}),
+        },
         db,
       );
       return successText({ suggestions });

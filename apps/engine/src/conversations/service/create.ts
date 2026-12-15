@@ -221,6 +221,8 @@ export async function createConversation(
             tenant_id: p.tenant_id,
             target_connector_id: p.connector_id ?? null,
             target_workflow_id: targetWorkflowId,
+            task_id: taskRun?.task_id ?? null,
+            focus_execution_id: focus?.execution_id ?? null,
             status: "active",
             draft: initialDraft,
             playbook_mode: p.playbook_mode ?? "auto",

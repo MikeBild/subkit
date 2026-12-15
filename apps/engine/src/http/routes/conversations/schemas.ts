@@ -74,6 +74,8 @@ export const ConversationSchema = z
     tenant_id: z.string(),
     target_workflow_id: z.string().nullable(),
     target_connector_id: z.string().nullable(),
+    task_id: z.string().nullable().optional(),
+    focus_execution_id: z.string().nullable().optional(),
     status: z.string(),
     owner_id: z.string().nullable(),
     model: z.string().nullable(),

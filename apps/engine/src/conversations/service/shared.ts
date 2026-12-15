@@ -10,6 +10,8 @@ export function rowToRecord(row: typeof conversations.$inferSelect): Conversatio
     tenant_id: row.tenant_id,
     target_workflow_id: row.target_workflow_id,
     target_connector_id: row.target_connector_id,
+    task_id: row.task_id ?? null,
+    focus_execution_id: row.focus_execution_id ?? null,
     status: row.status as ConversationStatus,
     owner_id: row.owner_id ?? null,
     model: row.model ?? null,

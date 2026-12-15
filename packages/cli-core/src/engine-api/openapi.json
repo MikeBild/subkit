@@ -44379,6 +44379,18 @@
               "null"
             ]
           },
+          "task_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "focus_execution_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "status": {
             "type": "string"
           },

@@ -37,6 +37,8 @@ export const conversations = pgTable(
     tenant_id: tenantId().references(() => tenants.id, { onDelete: "cascade" }),
     target_workflow_id: uuid("target_workflow_id"),
     target_connector_id: uuid("target_connector_id"),
+    task_id: uuid("task_id"),
+    focus_execution_id: uuid("focus_execution_id"),
     draft: jsonb("draft"),
     playbook: jsonb("playbook"),
     playbook_mode: text("playbook_mode").notNull().default("auto"),
@@ -72,6 +74,13 @@ export const conversations = pgTable(
     index("conversations_tenant_status_idx").on(t.tenant_id, t.status),
     index("conversations_owner_idx").on(t.tenant_id, t.owner_id, t.updated_at),
     index("conversations_visibility_idx").on(t.tenant_id, t.visibility, t.updated_at),
+    index("conversations_owner_workflow_idx").on(
+      t.tenant_id,
+      t.owner_id,
+      t.target_workflow_id,
+      t.status,
+    ),
+    index("conversations_owner_task_idx").on(t.tenant_id, t.owner_id, t.task_id, t.status),
   ],
 );
 

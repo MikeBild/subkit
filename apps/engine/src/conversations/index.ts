@@ -138,6 +138,8 @@ export {
   finalizeWorkflowReview,
   getWorkflowReview,
   normalizeWorkflowInput,
+  type OpenConversation,
+  openConversationsForWorkflow,
   persistedWorkflowResource,
   prepareGate,
   prepareWorkflowReview,

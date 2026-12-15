@@ -497,6 +497,8 @@ function metadataOnly(
     model: null,
     target_workflow_id: null,
     target_connector_id: null,
+    task_id: null,
+    focus_execution_id: null,
     content_hidden: true,
     last_message_role: null,
     last_message_excerpt: null,
