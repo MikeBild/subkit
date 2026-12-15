@@ -100,12 +100,13 @@ export function stateWords(
 
 export function taskRunContinueHref(
   task: Pick<Task, "name">,
-  run: Pick<TaskRun, "id" | "created_at">,
+  run: Pick<TaskRun, "id" | "created_at"> & { conversation_id?: string | null },
   words: {
     t(key: TranslationKey, values?: Record<string, string>): string;
     time(at: string): string;
   },
 ): string {
+  if (run.conversation_id) return conversationHref(run.conversation_id);
   return chatNewHref({
     prompt: words.t("tasks.run.continuePrompt", {
       name: task.name,

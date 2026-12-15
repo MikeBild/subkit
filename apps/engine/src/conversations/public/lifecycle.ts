@@ -9,6 +9,15 @@ export {
   moveConversationVisibility,
   type VisibilityAction,
 } from "../core/access.ts";
+export {
+  CONVERSATION_EXISTS,
+  CORRELATION_KEY_CONFLICT,
+  CORRELATION_KEY_MAX_LENGTH,
+  type CorrelatedConversation,
+  type CorrelationRequest,
+  correlationConflictReason,
+  normalizeCorrelationKey,
+} from "../core/correlation.ts";
 export { buildMessages } from "../parts.ts";
 export {
   hidesConversationFromReader,
@@ -19,6 +28,10 @@ export {
   shareChannelThread,
   storeConversationVisibility,
 } from "../persistence/conversation-visibility.ts";
+export {
+  CorrelationKeyTakenError,
+  conversationByCorrelationKey,
+} from "../persistence/open-conversations.ts";
 export {
   listRecordedToolCalls,
   type RecordedToolCall,

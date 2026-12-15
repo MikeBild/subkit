@@ -28,9 +28,14 @@ import { normalizeTaskRunMarker } from "../core/draft.ts";
 import type { ConversationSurface } from "../lifecycle-view.ts";
 import { withholdPaymentData } from "../payment-data-guard.ts";
 import { appendMessage } from "../persistence/index.ts";
+import {
+  CorrelationKeyTakenError,
+  isCorrelationKeyViolation,
+} from "../persistence/open-conversations.ts";
 import { type ConversationReference, dedupeReferences } from "../references.ts";
 import { listBaselineSlugs, loadActivationCatalog } from "../skill-autoload.ts";
 import { deriveConversationTitle } from "../title.ts";
+import { reserveFirstConversationTurn } from "../turns.ts";
 import type {
   ConversationRecord,
   DraftDocument,
@@ -60,6 +65,8 @@ export interface CreateConversationParams {
   intake_item_ids?: string[] | null;
   task_run?: TaskRunMarker | null;
   visibility?: ConversationVisibility;
+  correlation_key?: string | null;
+  reserve_first_turn?: boolean;
 }
 
 const PLAYGROUND_PRELOADED_SKILL = "workflow-authoring";
@@ -154,6 +161,7 @@ export interface CreateConversationResult {
   initial_message_id: string | null;
   references: ConversationReference[] | null;
   user_memory: string | null;
+  first_turn_id: string | null;
 }
 
 export async function createConversation(
@@ -221,6 +229,9 @@ export async function createConversation(
             tenant_id: p.tenant_id,
             target_connector_id: p.connector_id ?? null,
             target_workflow_id: targetWorkflowId,
+            task_id: taskRun?.task_id ?? null,
+            focus_execution_id: focus?.execution_id ?? null,
+            correlation_key: p.correlation_key ?? null,
             status: "active",
             draft: initialDraft,
             playbook_mode: p.playbook_mode ?? "auto",
@@ -236,6 +247,9 @@ export async function createConversation(
           })
           .returning();
         assertInsertRow(inserted, "conversations");
+        const firstTurnId = p.reserve_first_turn
+          ? await reserveFirstConversationTurn(tx, p.tenant_id, inserted.id, afterCommit)
+          : null;
         await auditAwait(
           {
             tenant_id: p.tenant_id,
@@ -253,6 +267,7 @@ export async function createConversation(
               title: p.title ?? null,
               memory_included: Boolean(memory),
               playground,
+              correlated: Boolean(p.correlation_key),
             },
           },
           tx,
@@ -273,14 +288,17 @@ export async function createConversation(
             { afterCommit },
           );
         }
-        return { row: inserted, records };
+        return { row: inserted, records, firstTurnId };
       });
     },
     {
       label: "conversation_create_hosted_quota",
       shouldRetry: (error) => hostedQuotaError(error)?.code === "40001",
     },
-  );
+  ).catch((error: unknown) => {
+    if (p.correlation_key && isCorrelationKeyViolation(error)) throw new CorrelationKeyTakenError();
+    throw error;
+  });
   const row = created.row;
   log.conversation.created({
     conversation_id: row.id,
@@ -337,5 +355,6 @@ export async function createConversation(
     initial_message_id: initialMessageId,
     references: references.length > 0 ? references : null,
     user_memory: memory,
+    first_turn_id: created.firstTurnId,
   };
 }

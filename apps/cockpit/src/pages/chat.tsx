@@ -40,6 +40,9 @@ import {
   conversationVisibility,
   type DecisionFailure,
   decisionFailure,
+  draftFor,
+  draftSeedFor,
+  dropDraftSeed,
   historyPaused,
   openSupport,
   openSupportForm,
@@ -177,6 +180,7 @@ export function ChatPage() {
   const [selection, setSelection] = useState<ConversationSelection>(() =>
     selectionFromPath(initialPrompt),
   );
+  const [draftSeed] = useState(() => draftSeedFor(selection, seed.draft));
   const [showHidden, setShowHidden] = useState(false);
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [preview, setPreview] = useState<AttachmentPreview | null>(null);
@@ -195,6 +199,9 @@ export function ChatPage() {
   useEffect(() => {
     if (selection.kind === "automatic" && activeId) setChatPath(activeId, true);
   }, [activeId, selection.kind]);
+  useEffect(() => {
+    dropDraftSeed();
+  }, []);
   const { detail, cards, messages } = useConversation(activeId);
   const turn = useChatTurn({
     selection,
@@ -697,7 +704,7 @@ export function ChatPage() {
             status={status}
             runScope={run ? t("chat.taskRun.scope") : null}
             composerHint={composerHint}
-            initialInput={selection.kind === "new" ? initialPrompt : ""}
+            initialInput={selection.kind === "new" ? initialPrompt : draftFor(selection, draftSeed)}
             autoSend={
               selection.kind === "new" &&
               seed.send &&
