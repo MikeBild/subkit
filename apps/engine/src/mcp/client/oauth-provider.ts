@@ -222,7 +222,7 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
     generation: number | undefined,
     credential_id: string | undefined,
   ): void {
-    if (this.responseCredentialCapacityReached) return;
+    if (!token || this.responseCredentialCapacityReached) return;
     const key = createHash("sha256").update(token).digest("hex");
     if (this.responseCredentials.has(key)) {
       if (
