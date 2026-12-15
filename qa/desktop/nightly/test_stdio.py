@@ -61,6 +61,17 @@ class LocalCommandTest(unittest.TestCase):
         with patch.dict(os.environ, {'QA_FLIP_EXPECTATION': '1'}):
             self.assertFalse(self.passed(self.ctx))
 
+    def test_tool_readback_requires_server_name_and_preserves_failed_request_diagnostics(self):
+        ctx = copy.deepcopy(self.ctx)
+        ctx.captures['tool_screen'] = ['Environment names']
+        self.assertFalse(self.passed(ctx))
+        ctx = copy.deepcopy(self.ctx)
+        ctx.stdio_events[-1]['status'] = 502
+        row = journeys.check_stdio_command(ctx)[-1]
+        self.assertFalse(row['passed'])
+        self.assertEqual(row['observed']['inspect_requests'][0]['status'], 502)
+        self.assertEqual(row['observed']['tool_screen'], ['Environment names', 'Name on the server', 'env_dump'])
+
     def test_wizard_save_refusal_is_reported_before_any_confirmation_checks(self):
         self.ctx.captures = {"save_at": "2026-01-02T11:00:00.000Z",
                              "save_screen": ["Not saved: request validation failed", "Nothing was changed."]}

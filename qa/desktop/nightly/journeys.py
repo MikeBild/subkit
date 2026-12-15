@@ -290,7 +290,9 @@ def check_stdio_command(ctx):
            grant_time and handshake and all(e['ts'] >= grant_time for e in handshake) and
            inspect and grant_time and any(e['ts'] >= grant_time for e in inspect) and
            'Environment names' in tool_screen and 'Name on the server' in tool_screen and
-           'env_dump' in tool_screen, {'handshakes': handshake, 'inspect': inspect, 'tool_screen': tool_screen}),
+           'env_dump' in tool_screen, {'handshakes': handshake, 'inspect': inspect,
+            'inspect_requests': request('POST', route + '/mcp/inspect', False, lambda s: True),
+            'tool_screen': tool_screen}),
     ]
 
 
@@ -1312,7 +1314,7 @@ SKIP_CERT = "Don’t verify certificate (local only)"
 
 
 def local_connector_steps(scheme):
-    steps = [{**press("Connectors"), "reveal_with": "Toggle navigation"},
+    steps = [press("Settings", roles=["AXButton"]), press("Connectors"),
              press("Add connector"), press("Set up by hand", contains=True),
              press("Web service"), field_(["Name"], "Local " + scheme.upper() + " QA"),
              field_(["Address"], "{" + scheme + "_origin}")]
@@ -1374,8 +1376,8 @@ journey(
            (LOCAL_SERVERS, 71, "The Cockpit shows a warning.")],
     phases=[[attach(), WELCOME, *TO_CONNECT, press("Only on this Mac"), text("Data folder"),
              text("{profile}", contains=False, label="disposable workspace folder"), press("Next"),
-             field_(["Your name"], "Local Connector QA"), press("Next"), press("Set up later"),
-             press("Done", timeout=90), attach(), {**press("Not now", timeout=4), "optional": True},
+             field_(["Your name"], "Local Connector QA"), press("Next"),
+             {**press("Done", timeout=90, roles=["AXButton"]), "ocr": False}, attach(), {**press("Not now", timeout=4), "optional": True},
              *local_connector_steps("http"), *local_connector_steps("https")]],
     check=check_local_connectors)
 
@@ -1456,7 +1458,7 @@ journey(
     title="Only on this Mac runs a workspace with its own database and engine, without a server",
     persona="Desktop user",
     action="Start the signed app on an empty profile, select Get started, Only on this Mac, keep the data folder, "
-           "enter a name, set up the AI provider later and select Done.",
+           "enter a name, select Next, wait for setup to finish and select Done.",
     expected="With **Only on this Mac**, the database and the engine run on your Mac, without a server: the Cockpit "
              "opens, the bundled Engine under the profile answers it, the data folder holds the workspace data and "
              "no profile points at a server.",
@@ -1466,9 +1468,11 @@ journey(
     timeout=120,
     phases=[[attach(), WELCOME, *TO_CONNECT, press("Only on this Mac"), text("Data folder"),
              text("{profile}", contains=False, label="disposable workspace folder"), press("Next"),
-             field_(["Your name"], "Local Workspace QA"), press("Next"), press("Set up later"),
-             press("Done", timeout=60), attach(), {**press("Not now", timeout=4), "optional": True},
-             text("Connectors", timeout=20, assert_=True, label="local Cockpit open"),
+             field_(["Your name"], "Local Workspace QA"), press("Next"),
+             {**press("Done", timeout=60, roles=["AXButton"]), "ocr": False}, attach(), {**press("Not now", timeout=4), "optional": True},
+             text("Settings", timeout=20, assert_=True, label="local Cockpit open"),
+             press("Settings", roles=["AXButton"]), press("Connectors"),
+             text("Add connector", timeout=20, assert_=True, label="local Connectors page open"),
              shot("local-workspace-cockpit.png")]],
     check=check_local_workspace_without_server)
 
@@ -1559,13 +1563,15 @@ REFUSAL = ("does not allow this folder", "Nothing was changed", "outside_allowan
 GRANT_DIALOG_REWORK = "waiting for the grant dialog rework"
 
 
+# Ordinary onboarding provisions directly from owner Next (51a4d2c56).
+# Done must be an enabled AX button; phase-row text is not completion evidence.
 def local_workspace_setup(name):
     """Empty profile -> Only on this Mac -> the local Cockpit is open (as in the journeys above)."""
     return [WELCOME, *TO_CONNECT, press("Only on this Mac"), text("Data folder"),
             text("{profile}", contains=False, label="disposable workspace folder"), press("Next"),
-            field_(["Your name"], name), press("Next"), press("Set up later"), press("Done", timeout=90),
+            field_(["Your name"], name), press("Next"), {**press("Done", timeout=90, roles=["AXButton"]), "ocr": False},
             attach(), {**press("Not now", timeout=4), "optional": True},
-            text("Connectors", timeout=20, assert_=True, label="local Cockpit open")]
+            text("Settings", timeout=20, assert_=True, label="local Cockpit open")]
 
 
 def device_step(position, name, connector, method, path, body):

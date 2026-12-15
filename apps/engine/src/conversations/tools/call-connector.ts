@@ -33,6 +33,11 @@ import {
 } from "../../tools/direct-connector-binding.ts";
 import { truncateForLlm } from "../../tools/truncate.ts";
 import { auditActorFromToolContext } from "./audit-actor.ts";
+import {
+  isRetryableRead,
+  type ReadRetryAttempt,
+  withReadRetry,
+} from "./call-connector-read-retry.ts";
 import { directConnectorGuard, preflightDirectConnector } from "./direct-connector-guard.ts";
 import type { ConversationTool, ToolContext, ToolEffect, ToolResult } from "./index.ts";
 import { summarizeProbeBody } from "./probe-shape.ts";
@@ -239,6 +244,40 @@ export const callConnectorTool: ConversationTool = {
     let authorityChanged = false;
     let auditMethod = args.method ?? "";
     let auditPathSummary = args.path ?? "";
+    let retried: ReadRetryAttempt | null = null;
+    const readRetry = {
+      retryable: isRetryableRead(driver, args),
+      signal: ctx.abortSignal,
+      onRetry: async (attempt: ReadRetryAttempt) => {
+        logger.info({
+          module: "conversation_tool",
+          action: "call_connector.retried",
+          tenant_id: ctx.tenant_id,
+          conversation_id: ctx.conversation_id,
+          connector_id: connector.id,
+          driver,
+          method: auditMethod,
+          status: attempt.status,
+          waited_ms: attempt.waited_ms,
+        });
+        await recordConnectorInvoked({
+          tenant_id: ctx.tenant_id,
+          ...auditActorFromToolContext(ctx),
+          executor: ctx.db,
+          connector_id: connector.id,
+          connector_slug: connector.slug,
+          driver,
+          environment: connector.environment,
+          method: auditMethod || "",
+          path: auditPathSummary,
+          url_host: hostOf(connector.base_url ?? "") || driver,
+          status_code: attempt.status,
+          latency_ms: attempt.latency_ms,
+          outcome: "error",
+          conversation_id: ctx.conversation_id,
+        });
+      },
+    };
 
     try {
       if (driver === "graphql") {
@@ -279,7 +318,9 @@ export const callConnectorTool: ConversationTool = {
         ) {
           opArg.operation = b.operation;
         }
-        const res = await graphqlQuery(opArg);
+        const sent = await withReadRetry(() => graphqlQuery(opArg), readRetry);
+        const res = sent.result;
+        retried = sent.retried;
         status = res.status;
         responseHeaders = res.headers;
         responseBody = res.body;
@@ -317,7 +358,9 @@ export const callConnectorTool: ConversationTool = {
         if (args.query) execArgs.query = args.query;
         if (args.body !== undefined) execArgs.body = args.body;
         if (ctx.abortSignal) execArgs.signal = ctx.abortSignal;
-        const res = await executeConnectorHttpRequest(execArgs);
+        const sent = await withReadRetry(() => executeConnectorHttpRequest(execArgs), readRetry);
+        const res = sent.result;
+        retried = sent.retried;
         status = res.status;
         responseHeaders = res.headers;
         responseBody = res.body;
@@ -358,16 +401,22 @@ export const callConnectorTool: ConversationTool = {
               : args.body === undefined
                 ? null
                 : null;
-        const res = await executeS3Request({
-          db: ctx.db,
-          tenant_id: ctx.tenant_id,
-          connector,
-          method,
-          path,
-          body: s3Body,
-          ...(guard ? { before_dispatch: guard, timeout_ms: args.timeout_ms } : {}),
-          ...(ctx.abortSignal ? { signal: ctx.abortSignal } : {}),
-        });
+        const sent = await withReadRetry(
+          () =>
+            executeS3Request({
+              db: ctx.db,
+              tenant_id: ctx.tenant_id,
+              connector,
+              method,
+              path,
+              body: s3Body,
+              ...(guard ? { before_dispatch: guard, timeout_ms: args.timeout_ms } : {}),
+              ...(ctx.abortSignal ? { signal: ctx.abortSignal } : {}),
+            }),
+          readRetry,
+        );
+        const res = sent.result;
+        retried = sent.retried;
         status = res.status;
         responseHeaders = res.headers;
         if (Buffer.isBuffer(res.body)) {
@@ -549,6 +598,9 @@ export const callConnectorTool: ConversationTool = {
     };
     if (truncatedBody.truncated && truncatedBody.raw_ref) {
       data.raw_ref = truncatedBody.raw_ref;
+    }
+    if (retried) {
+      data.retried = { first_status: retried.status, waited_ms: retried.waited_ms };
     }
     if (body_byte_count > RESPONSE_BODY_BUDGET_BYTES) {
       data.body_byte_count_exceeded_budget = true;

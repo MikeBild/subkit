@@ -13,6 +13,7 @@ import {
 } from "../../../conversations/public/route-contracts.ts";
 import { WorkflowDefSchema } from "../../../workflows/index.ts";
 import { CitationSchema, UIMessageSchema } from "./message-schemas.ts";
+import { ConversationSubjectFields, CorrelationKeyField } from "./subject-schema.ts";
 
 export function buildRuntimeContextFromRequest(
   c: { req: { raw: Request } },
@@ -74,6 +75,7 @@ export const ConversationSchema = z
     tenant_id: z.string(),
     target_workflow_id: z.string().nullable(),
     target_connector_id: z.string().nullable(),
+    ...ConversationSubjectFields,
     status: z.string(),
     owner_id: z.string().nullable(),
     model: z.string().nullable(),
@@ -258,7 +260,6 @@ const ConversationReferenceSchema = z
   .openapi("ConversationReference");
 
 const ReferencesField = z.array(ConversationReferenceSchema).max(20).optional();
-
 export const CreateBody = z
   .object({
     connector_id: z.string().uuid().optional(),
@@ -285,6 +286,7 @@ export const CreateBody = z
     playbook_mode: z.enum(["off", "auto"]).optional(),
     intake_item_ids: z.array(z.string().uuid()).min(1).max(100).optional(),
     references: ReferencesField,
+    correlation_key: CorrelationKeyField,
   })
   .refine(
     (body) =>

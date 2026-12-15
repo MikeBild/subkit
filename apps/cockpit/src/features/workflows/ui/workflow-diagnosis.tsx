@@ -9,6 +9,7 @@ import { ActionMenu, ContextHelp, DataState } from "@/components/cockpit/pattern
 import { RecordTable } from "@/components/cockpit/record-table";
 import { RefusalReasonLine } from "@/components/cockpit/refusal-reason";
 import { tableColumns } from "@/components/cockpit/table-columns";
+import { useChatEntry } from "@/features/chat";
 import {
   AUTOMATION_REFRESH_MS,
   invalidateWorkflowAutomation,
@@ -328,6 +329,21 @@ function DiagnosisFixAction({
   const { t } = useI18n();
   const navigate = useNavigate();
   const repair = useStepRepair({ entry, diagnosis, environment, onNote });
+  const chat = useChatEntry(
+    diagnosis.workflow_id,
+    chatNewHref({
+      workflowId: diagnosis.workflow_id,
+      executionId: entry.evidence.execution_id ?? null,
+      prompt: t("diagnosis.chatPrompt", { step: entry.subject.step_id }),
+      references: [
+        { type: "workflow", id: diagnosis.workflow_id },
+        ...(entry.evidence.execution_id
+          ? [{ type: "execution" as const, id: entry.evidence.execution_id }]
+          : []),
+      ],
+    }),
+    fix === "chat",
+  );
   const testId = `workflow-diagnosis-${index}`;
   if (fix === "auto")
     return (
@@ -386,28 +402,24 @@ function DiagnosisFixAction({
     );
   if (fix === "chat")
     return (
-      <ActionMenu
-        size="sm"
-        items={[
-          {
-            label: t("remedy.chat"),
-            href: absolute(
-              chatNewHref({
-                workflowId: diagnosis.workflow_id,
-                executionId: entry.evidence.execution_id ?? null,
-                prompt: t("diagnosis.chatPrompt", { step: entry.subject.step_id }),
-                references: [
-                  { type: "workflow", id: diagnosis.workflow_id },
-                  ...(entry.evidence.execution_id
-                    ? [{ type: "execution" as const, id: entry.evidence.execution_id }]
-                    : []),
-                ],
-              }),
-            ),
-            testId: `${testId}-chat`,
-          },
-        ]}
-      />
+      <span className="flex flex-wrap gap-2">
+        <ActionMenu
+          size="sm"
+          items={[{ label: t("remedy.chat"), href: absolute(chat.href), testId: `${testId}-chat` }]}
+        />
+        {chat.newChatHref ? (
+          <ActionMenu
+            size="sm"
+            items={[
+              {
+                label: t("remedy.newChat"),
+                href: absolute(chat.newChatHref),
+                testId: `${testId}-new-chat`,
+              },
+            ]}
+          />
+        ) : null}
+      </span>
     );
   return null;
 }

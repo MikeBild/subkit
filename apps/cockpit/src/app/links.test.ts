@@ -19,11 +19,13 @@ import {
   chatTargetFromUrl,
   connectorHref,
   connectorsHref,
+  conversationContinueHref,
   conversationHref,
   PEOPLE_SECTIONS,
   peopleAppFromUrl,
   peopleHref,
   peopleSectionFromUrl,
+  promptOfChatHref,
   recordHref,
   reviewFromUrl,
   routerPath,
@@ -286,7 +288,27 @@ describe("a new conversation", () => {
       intakeItemIds: [],
       references: [],
       send: false,
+      draft: "",
     });
+  });
+
+  test("continuing a conversation carries the prepared text as a draft, never as a new-chat prompt", () => {
+    const href = conversationContinueHref("c-9", "  Fix the subject line  ");
+    expect(href).toBe("/chat/c-9?draft=Fix+the+subject+line");
+    expect(chatSeedFromUrl(query(href))).toMatchObject({
+      prompt: "",
+      draft: "Fix the subject line",
+    });
+    expect(conversationContinueHref("c-9", "   ")).toBe("/chat/c-9");
+    expect(conversationContinueHref("c-9")).toBe("/chat/c-9");
+  });
+
+  test("the prompt of a new-chat link can be read back", () => {
+    expect(promptOfChatHref(chatNewHref({ prompt: "Check it & send", workflowId: ID }))).toBe(
+      "Check it & send",
+    );
+    expect(promptOfChatHref(chatNewHref({ workflowId: ID }))).toBeNull();
+    expect(promptOfChatHref("/chat/new")).toBeNull();
   });
 
   test("a prompt marked to send carries the flag; a bare send flag without a prompt is dropped", () => {

@@ -256,14 +256,13 @@ try {
     await sleep(Math.max(0, expires - Date.now()) + 2000);
     const expired = now();
     const again = await http('/v1/connectors/' + connector.id + '/mcp/inspect', { method: 'POST', key: readerKey });
-    const after = linesSince(expired);
-    seen.renewal_requests = after;
+    const cellLines = linesSince(cellStart);
+    seen.renewal_requests = cellLines.filter(r => r.ts >= expired);
+    seen.token_grants = cellLines.filter(r => r.kind === 'oauth' && r.endpoint === 'token');
+    seen.renewal_inspect_started = expired;
     seen.renewed = renewedOf({
       inspected: { status: again.status, tools: (again.result?.tools ?? []).map(t => t.name) },
-      oauthLines: after.filter(r => r.kind === 'oauth'),
-      mcpLines: after.filter(r => r.kind === 'mcp' && at(cell.host)(r)),
-      firstSerial: firstIssue?.serial ?? Infinity,
-      authorizeTotal: linesSince(cellStart).filter(r => r.kind === 'oauth' && r.endpoint === 'authorize' && r.status === 302).length,
+      cellLines, inspectedAfter: expired, mcpHost: `${cell.host}:${fixturePort}`, firstSerial: firstIssue?.serial,
     });
   }
   row.outcome_readback = 'C-3/C-4/C-5/C-6/C-7/C-8 per cell: ' + (observed?.cells ?? []).map(c => `${c.cell.host}: signed in ${JSON.stringify(c.signed_in)}, test ${JSON.stringify(c.test)}, readback ${c.readback?.auth_type ?? '-'} ${c.readback?.base_url ?? '-'}, tools ${(c.tools?.tools ?? []).join(',') || '-'}, server saw ${(c.received?.presented ?? []).join(',') || '-'}, renewal ${JSON.stringify(c.renewed)}`).join('; ');

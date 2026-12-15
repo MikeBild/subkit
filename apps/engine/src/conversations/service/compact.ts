@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { auditAwait } from "../../audit/audit.ts";
 import { resolveActor } from "../../audit/recorders/types.ts";
 import { AuditAction } from "../../audit/types.ts";
@@ -13,6 +13,7 @@ import {
   recordConversationCompaction,
 } from "../../observability/instrumentation.ts";
 import { undoLastSnapshot } from "../draft.ts";
+import { replayFromId } from "../persistence/replay-order.ts";
 import type {
   ConversationDetail,
   ConversationMessageRecord,
@@ -164,20 +165,55 @@ function toolCallAsMessage(call: ConversationToolCallRecord): ConversationMessag
 
 function compactionWindow(conv: ConversationDetail): ConversationMessageRecord[] {
   const messages = conv.messages;
-  let start = 0;
+  let summaryAt = -1;
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const m = messages[i];
     if (m?.role === "system" && isCompactedContent(m.content)) {
-      start = i;
+      summaryAt = i;
       break;
     }
   }
-  const window = messages.slice(start);
-  const since = window[0]?.created_at ?? null;
+  const summary = summaryAt >= 0 ? messages[summaryAt] : undefined;
+  const keptId = summary ? replayFromId(summary.content) : null;
+  const keptAt = keptId ? messages.findIndex((m) => m.id === keptId) : -1;
+  const start = keptAt >= 0 && keptAt < summaryAt ? keptAt : Math.max(0, summaryAt);
+  const window =
+    summary && start < summaryAt
+      ? [summary, ...messages.slice(start).filter((m) => m !== summary)]
+      : messages.slice(start);
+  const since = messages[start]?.created_at ?? null;
   const calls = conv.tool_calls
     .filter((call) => since === null || call.created_at >= since)
     .map(toolCallAsMessage);
-  return [...window, ...calls].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const [head, ...rest] = window;
+  const ordered = [...rest, ...calls].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  return head?.role === "system" && isCompactedContent(head.content)
+    ? [head, ...ordered]
+    : [...window, ...calls].sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+
+async function firstKeptMessageId(
+  p: { tenant_id: string; conversation_id: string },
+  kept: ReadonlyArray<ConversationMessageRecord>,
+  exec: Db,
+): Promise<string | null> {
+  if (kept.length === 0) return null;
+  const [row] = await exec
+    .select({ id: conversationMessages.id })
+    .from(conversationMessages)
+    .where(
+      and(
+        eq(conversationMessages.tenant_id, p.tenant_id),
+        eq(conversationMessages.conversation_id, p.conversation_id),
+        inArray(
+          conversationMessages.id,
+          kept.map((m) => m.id),
+        ),
+      ),
+    )
+    .orderBy(asc(conversationMessages.created_at), sql`${conversationMessages.seq} ASC NULLS FIRST`)
+    .limit(1);
+  return row?.id ?? null;
 }
 
 async function summarizeWindow(
@@ -253,11 +289,28 @@ export async function compactConversation(
     summary = `Compacted ${collapseCount} earlier message(s). ${semantic ?? stubTail(conv.messages)}`;
     recordConversationCompaction({ mode });
 
+    const replay_from_id =
+      keepLast > 0
+        ? await firstKeptMessageId(
+            p,
+            conv.messages
+              .slice(total - keepLast)
+              .filter((m) => !(m.role === "system" && isCompactedContent(m.content))),
+            exec,
+          )
+        : null;
     await exec.insert(conversationMessages).values({
       tenant_id: p.tenant_id,
       conversation_id: p.conversation_id,
       role: "system",
-      content: { kind: "compacted", summary, text: summary, collapsed: collapseCount, mode },
+      content: {
+        kind: "compacted",
+        summary,
+        text: summary,
+        collapsed: collapseCount,
+        mode,
+        ...(replay_from_id ? { replay_from_id } : {}),
+      },
     });
   }
 

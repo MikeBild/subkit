@@ -55,6 +55,7 @@ export interface SuiteReport {
   readonly cases: readonly {
     readonly id: string;
     readonly status: string;
+    readonly actual?: string | undefined;
     readonly issue?: number | undefined;
     readonly publication?: PublicationResult;
   }[];
@@ -195,6 +196,7 @@ async function runOne(
     cases: result.cases.map((row) => ({
       id: row.id,
       status: row.status,
+      ...(row.status === "blocked" && row.actual ? { actual: row.actual } : {}),
       ...(issues.has(row.id) ? { issue: issues.get(row.id) } : {}),
       ...(publications.has(row.id) ? { publication: publications.get(row.id)! } : {}),
     })),
