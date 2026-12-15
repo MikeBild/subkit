@@ -1,3 +1,4 @@
+import {fixtureWorkflow, fixturePath} from '../lib/recipe-fixture.mjs';
 import {recipeJson} from '../lib/recipe-cli.mjs';
 import assert from 'node:assert/strict';
 import {createDecipheriv} from "node:crypto";
@@ -143,7 +144,7 @@ async function screenshot(name) {
 async function workflow(slug, variant, edit) {
   const recipe=await api('GET','/v1/connector-templates/intercom/recipes/'+slug);
   originals[slug]=recipe;
-  const definition=structuredClone(recipe.workflow);
+  const definition=fixtureWorkflow(recipe,savedConnector);
   if (edit) edit(definition.steps[0],definition);
   const identity='qa-intercom-'+slug+'-'+variant;
   const def={...definition,name:recipe.workflow.name+' '+variant,slug:identity};
@@ -201,9 +202,8 @@ async function run(workflow,input,measurements) {
   return actual;
 }
 function bind(step, staticPath) {
-  const prefix='${connector.intercom.base_url}';
-  assert.ok(step.url.startsWith(prefix));
-  step.path=staticPath??step.url.slice(prefix.length);
+  const path=fixturePath(step,savedConnector);
+  step.path=staticPath??path;
   delete step.url;
   step.connector_id=connector.id;
   const variables=Object.fromEntries([...step.path.matchAll(/\$\{(input\.[a-z_]+)\}/g)]
