@@ -44391,6 +44391,12 @@
               "null"
             ]
           },
+          "correlation_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "status": {
             "type": "string"
           },

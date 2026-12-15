@@ -1,5 +1,5 @@
 {
-  "id": "cce2fad2-dd4d-460f-a880-9386d76cde6e",
+  "id": "e0faa0e1-82bb-427e-ae27-cb3ab7235f6f",
   "prevId": "bc9b4e9a-7976-4654-a563-e7b5de359a59",
   "version": "7",
   "dialect": "postgresql",
@@ -6609,6 +6609,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "correlation_key": {
+          "name": "correlation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "draft": {
           "name": "draft",
           "type": "jsonb",
@@ -6884,6 +6890,34 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "conversations_owner_correlation_key": {
+          "name": "conversations_owner_correlation_key",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "correlation_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"conversations\".\"correlation_key\" IS NOT NULL AND \"conversations\".\"status\" <> 'abandoned'",
           "concurrently": false,
           "method": "btree",
           "with": {}

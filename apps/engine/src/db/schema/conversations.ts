@@ -39,6 +39,7 @@ export const conversations = pgTable(
     target_connector_id: uuid("target_connector_id"),
     task_id: uuid("task_id"),
     focus_execution_id: uuid("focus_execution_id"),
+    correlation_key: text("correlation_key"),
     draft: jsonb("draft"),
     playbook: jsonb("playbook"),
     playbook_mode: text("playbook_mode").notNull().default("auto"),
@@ -81,6 +82,9 @@ export const conversations = pgTable(
       t.status,
     ),
     index("conversations_owner_task_idx").on(t.tenant_id, t.owner_id, t.task_id, t.status),
+    uniqueIndex("conversations_owner_correlation_key")
+      .on(t.tenant_id, t.owner_id, t.correlation_key)
+      .where(sql`${t.correlation_key} IS NOT NULL AND ${t.status} <> 'abandoned'`),
   ],
 );
 

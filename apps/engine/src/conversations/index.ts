@@ -131,8 +131,11 @@ export { runConversationTitleSweepSafely, runElicitationExpiry } from "./public/
 export {
   approvalHandleFromElicitationInput,
   buildWorkflowUsage,
+  type CorrelatedConversation,
+  CorrelationKeyTakenError,
   checkBeforeGate,
   classifyDraftVsPersisted,
+  conversationByCorrelationKey,
   describeToolExecutionFailure,
   elicitationInputForClient,
   finalizeWorkflowReview,

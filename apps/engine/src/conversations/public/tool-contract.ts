@@ -3,6 +3,9 @@ export { runConfirmGate } from "../confirmation.ts";
 export { DirectInvokeError, invokeConversationToolDirect } from "../direct-invoke.ts";
 export { classifyDraftVsPersisted } from "../persistence/draft-diff.ts";
 export {
+  type CorrelatedConversation,
+  CorrelationKeyTakenError,
+  conversationByCorrelationKey,
   type OpenConversation,
   openConversationsForWorkflow,
 } from "../persistence/open-conversations.ts";
