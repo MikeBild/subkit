@@ -496,6 +496,28 @@ def collect_stdio_evidence(ctx, start, end):
                         for s in starts]
 
 
+def bundle_identity(app, executable, version):
+    """Verify the exact executable about to run, without exporting parent paths."""
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    signature = subprocess.run(
+        ["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)],
+        capture_output=True, timeout=120)
+    actual = info.get("CFBundleShortVersionString")
+    identity = {
+        "bundle_basename": app.name[:256],
+        "identifier": str(info.get("CFBundleIdentifier", ""))[:256],
+        "executable": str(info.get("CFBundleExecutable", ""))[:256],
+        "executable_sha256": sha256(app / "Contents/MacOS" / executable),
+        "version_repr": repr(actual)[:256], "version_type": type(actual).__name__,
+        "expected_version": version[:256],
+        "signature_exit": signature.returncode,
+    }
+    valid = (signature.returncode == 0 and actual == version
+             and info.get("CFBundleExecutable") == executable
+             and bool(info.get("CFBundleIdentifier")))
+    return identity, valid
+
+
 def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, version: str, lan: str,
                 hard_deadline: float | None = None) -> dict:
     work = out / journey.id
@@ -526,6 +548,8 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
     update_root = None
     owned_processes = []
     console = None
+    bound_identity = None
+    bound_path = app.resolve()
     try:
         if journey.update_from_previous:
             update_root = Path(os.environ["QA_RUNTIME"]) / "update-journey"
@@ -597,6 +621,15 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             if running(executable):
                 blocked = "Desktop process outside this phase is running; close it before retrying"
                 break
+            if journey.id == "desktop-language-persists":
+                identity, valid = bundle_identity(app, executable, version)
+                bound_identity = bound_identity or identity
+                valid = valid and identity == bound_identity and app.resolve() == bound_path
+                result.setdefault("bundle_checks", []).append({
+                    "phase": index, "boundary": "before-launch", **identity, "matches": valid})
+                if not valid:
+                    harness_error = "bundle identity or signature changed before launch"
+                    break
             phase_dir = work / f"phase-{index}"
             phase_dir.mkdir()
             script = phase_dir / "script.json"
@@ -714,6 +747,13 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                 ctx.update.update(wait_for_update(app, version, executable))
             result["phases"].append({"index": index, "status": transcript.get("status", "missing"),
                                      "exited_by_itself": ctx.exited_by_itself})
+            if journey.id == "desktop-language-persists":
+                identity, valid = bundle_identity(app, executable, version)
+                valid = valid and identity == bound_identity and app.resolve() == bound_path
+                result.setdefault("bundle_checks", []).append({
+                    "phase": index, "boundary": "after-stop", **identity, "matches": valid})
+                if not valid:
+                    harness_error = "bundle identity or signature changed during phase"
             if transcript.get("status") != "completed" or harness_error:
                 break
         window_end = utc()
@@ -1085,7 +1125,7 @@ def main():
     apps = sorted(runtime.glob("*.app"))
     if len(apps) != 1:
         raise SystemExit("exactly one verified signed app bundle is required")
-    app = apps[0]
+    app = apps[0].resolve()
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
     preflight = {
         "source": "native-suite-preflight", "bundle_basename": app.name[:256],

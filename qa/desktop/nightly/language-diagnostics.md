@@ -118,3 +118,18 @@ never launch the child, preserve the hosted bundle and retain evidence; success
 still checks the digest and reaches the child. Receipt integration covers zero
 cases and preserves both preflight records. Publish for one owner-coordinated
 v14.11.2 language run; only its new observations can resolve the native rejection.
+
+## v420: isolated immutable release and restart binding
+
+For selections containing the language case, local.py prepares the pinned release
+in a new owned runtime, mounts its verified DMG read-only, and launches the app
+from that mount. The startup-smoke bundle is never used or modified. Evidence is
+copied back to the official evidence directory before owned mount/runtime cleanup.
+The existing wrapper signature/version/digest and child preflight still run.
+Each language phase verifies the resolved app path, identifier, executable name,
+executable digest, version and strict signature before launch and after stopping.
+A changed identity stops the case as inconclusive and cannot pass. These bounded
+observations remain in result.json. The updater cannot write the mounted bundle.
+Tests replay stable and changed-version/signature/executable boundaries and
+exercise isolated preparation with a preexisting changed smoke bundle. Native
+mounting and the Settings flow require the coordinated signed Apple Silicon run.

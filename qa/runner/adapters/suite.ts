@@ -54,6 +54,7 @@ async function desktopReceipt(evidenceDir: string): Promise<unknown> {
   }
   const receipt = {
     subject: await readJson(join(evidenceDir, "desktop-subject.json")),
+    isolation: await readJson(join(evidenceDir, "release-isolation.json")),
     outer_preflight: await readJson(join(evidenceDir, "desktop-outer-preflight.json")),
     preflight: await readJson(join(evidenceDir, "desktop-preflight.json")),
     cases,

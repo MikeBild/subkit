@@ -39,7 +39,7 @@ class InputPreferencesTest(unittest.TestCase):
                      patch.object(local.platform, "machine", return_value="arm64"), \
                      patch.object(local.subprocess, "run", side_effect=process), \
                      patch.object(local.sys, "argv", ["local.py", "--only", "desktop-language-persists"]):
-                    self.assertEqual(local.main(), expected_exit)
+                    self.assertEqual(local.main(runtime_override=root), expected_exit)
                 path = root / "evidence/desktop-outer-preflight.json"
                 self.assertTrue(path.exists(), "outer operands must survive either guard")
                 self.assertEqual(json.loads(path.read_text()), {
@@ -190,6 +190,56 @@ class InputPreferencesTest(unittest.TestCase):
         self.assertEqual(run.phase_mapping(ctx, {})["original_language"], "en")
 
 class LocalReleaseTest(unittest.TestCase):
+    def test_language_uses_fresh_readonly_release_instead_of_smoke_bundle(self):
+        import hashlib
+        import os
+        import plistlib
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import local
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            smoke = root / "SubKit.app"
+            (smoke / "Contents").mkdir(parents=True)
+            (smoke / "Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleShortVersionString": "14.11.9"}))
+            (smoke / "changed").write_text("14.11.9")
+            dmg = b"pinned dmg"
+            release = {"version": "14.11.2", "tag": "v14.11.2", "product_commit": "a" * 40,
+                       "asset_digests": {"subkit-desktop-mac-arm64.dmg": hashlib.sha256(dmg).hexdigest()}}
+            launches = []
+            def command(args, **kwargs):
+                if args[0] == "bash":
+                    prepared = Path(kwargs["env"]["QA_RUNTIME"])
+                    self.assertNotEqual(prepared, root)
+                    (prepared / "SubKit.app").mkdir()
+                    (prepared / "subkit-desktop-mac-arm64.dmg").write_bytes(dmg)
+                elif args[0] == "hdiutil" and args[1] == "attach":
+                    self.assertIn("-readonly", args)
+                    mount = Path(args[args.index("-mountpoint") + 1])
+                    contents = mount / "SubKit.app/Contents"
+                    contents.mkdir(parents=True)
+                    (contents / "Info.plist").write_bytes(plistlib.dumps({"CFBundleShortVersionString": "14.11.2"}))
+                elif args[0] == local.sys.executable:
+                    runtime = Path(kwargs["env"]["QA_RUNTIME"])
+                    app = runtime / "SubKit.app"
+                    self.assertTrue(app.is_symlink())
+                    self.assertNotEqual(app.resolve(), smoke)
+                    launches.append(app.resolve())
+                return SimpleNamespace(returncode=0)
+            with patch.dict(os.environ, QA_RUNTIME=folder, QA_RELEASE=json.dumps(release)), \
+                 patch.object(local.platform, "system", return_value="Darwin"), \
+                 patch.object(local.platform, "machine", return_value="arm64"), \
+                 patch.object(local.subprocess, "run", side_effect=command), \
+                 patch.object(local.sys, "argv", ["local.py", "--only", "desktop-language-persists"]):
+                self.assertEqual(local.main(), 0)
+            self.assertEqual(len(launches), 1)
+            self.assertFalse(launches[0].exists())
+            self.assertEqual((smoke / "changed").read_text(), "14.11.9")
+            receipt = json.loads((root / "evidence/desktop-outer-preflight.json").read_text())
+            self.assertTrue(receipt["version_matches"])
+            self.assertTrue((root / "evidence/desktop-subject.json").exists())
+
     def test_ac3_prepares_pinned_bundle_records_identity_and_cleans_up(self):
         import hashlib
         import json
@@ -215,7 +265,7 @@ class LocalReleaseTest(unittest.TestCase):
                  patch.object(local.platform, "machine", return_value="arm64"), \
                  patch.object(local.subprocess, "run", side_effect=process), \
                  patch.object(local.sys, "argv", ["local.py", "--only", "desktop-language-persists"]):
-                self.assertEqual(local.main(), 0)
+                self.assertEqual(local.main(runtime_override=runtime), 0)
             identity = json.loads((runtime / "evidence/desktop-subject.json").read_text())
             self.assertEqual(identity["dmg_sha256"], digest)
             self.assertEqual(identity["tag"], "v14.8.0")
@@ -249,7 +299,7 @@ class LocalReleaseTest(unittest.TestCase):
                  patch.object(local.platform, "system", return_value="Darwin"), \
                  patch.object(local.platform, "machine", return_value="arm64"), \
                  patch.object(local.subprocess, "run", side_effect=process):
-                self.assertEqual(local.main(), 0)
+                self.assertEqual(local.main(runtime_override=runtime), 0)
             self.assertEqual(calls[0][:4], ["/usr/bin/codesign", "--verify", "--deep", "--strict"])
             self.assertTrue(app.exists())
 
@@ -273,7 +323,7 @@ class LocalReleaseTest(unittest.TestCase):
                  patch.object(local.platform, "system", return_value="Darwin"), \
                  patch.object(local.platform, "machine", return_value="arm64"), \
                  patch.object(local.subprocess, "run", side_effect=process):
-                self.assertEqual(local.main(), 77)
+                self.assertEqual(local.main(runtime_override=runtime), 77)
             self.assertEqual(len(calls), 1)
             self.assertFalse((runtime / "SubKit.app").exists())
             self.assertFalse((runtime / "evidence/desktop-subject.json").exists())
@@ -282,7 +332,7 @@ class LocalReleaseTest(unittest.TestCase):
 
 class AcceptanceRegressionTest(unittest.TestCase):
     def execute(self, transcript, existing=(), crash=False, late_process=False,
-                journey_id='desktop-correct-malformed-invitation-input'):
+                journey_id='desktop-correct-malformed-invitation-input', mutation=None):
         import json
         import tempfile
         from pathlib import Path
@@ -291,6 +341,9 @@ class AcceptanceRegressionTest(unittest.TestCase):
         journey = journeys.by_id()[journey_id]
         process = Mock(pid=202)
         process.poll.return_value = None
+        processes = [Mock(pid=101), process] if isinstance(transcript, list) else [process]
+        for owned in processes:
+            owned.poll.return_value = None
         real_command = run.subprocess.run
         real_popen = run.subprocess.Popen
         def command(args, **kwargs):
@@ -298,21 +351,45 @@ class AcceptanceRegressionTest(unittest.TestCase):
                 if crash:
                     (Path(folder) / journey.id / 'console.raw').write_text('private runtime token\n')
                     raise crash
-                Path(args[3]).write_text(json.dumps(transcript))
+                payload = transcript[len(launch.call_args_list) - 1] if isinstance(transcript, list) else transcript
+                Path(args[3]).write_text(json.dumps({**payload, 'pid': int(args[1])}))
             if len(args) > 1 and args[1].endswith('/qa/evidence.py'):
                 with patch.object(run.subprocess, 'Popen', real_popen):
                     return real_command(args, **kwargs)
-            return SimpleNamespace(returncode=0, stdout=b'', stderr=b'')
+            return SimpleNamespace(returncode=1 if mutation == 'signature' and stop.called else 0, stdout=b'', stderr=b'')
         with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
-            stack.enter_context(patch.object(run, 'running', side_effect=[[], [], [101]] if late_process else None, return_value=list(existing)))
+            import plistlib
+            app = Path(folder) / 'SubKit.app'
+            (app / 'Contents/MacOS').mkdir(parents=True)
+            info = {'CFBundleShortVersionString': '14.11.2', 'CFBundleIdentifier': 'test.subkit',
+                    'CFBundleExecutable': 'SubKit'}
+            (app / 'Contents/Info.plist').write_bytes(plistlib.dumps(info))
+            (app / 'Contents/MacOS/SubKit').write_bytes(b'executable')
+            def stopped(proc):
+                if mutation == 'version':
+                    info['CFBundleShortVersionString'] = '14.11.9'
+                    (app / 'Contents/Info.plist').write_bytes(plistlib.dumps(info))
+                if mutation == 'executable':
+                    (app / 'Contents/MacOS/SubKit').write_bytes(b'changed executable')
+                return False
+            process_checks = 0
+            def running_pids(_):
+                nonlocal process_checks
+                process_checks += 1
+                if mutation == 'between-launches' and process_checks == 3:
+                    info['CFBundleShortVersionString'] = '14.11.9'
+                    (app / 'Contents/Info.plist').write_bytes(plistlib.dumps(info))
+                return list(existing)
+            stack.enter_context(patch.object(run, 'running',
+                side_effect=[[], [], [101]] if late_process else running_pids))
             stack.enter_context(patch.object(run, 'downscale'))
             stack.enter_context(patch.object(run, 'LogWindow'))
             stack.enter_context(patch.object(run.LogWindow.return_value, 'collect', return_value=[]))
             stack.enter_context(patch.object(run.subprocess, 'run', side_effect=command))
-            launch = stack.enter_context(patch.object(run.subprocess, 'Popen', return_value=process))
-            stop = stack.enter_context(patch.object(run, 'stop', return_value=False))
+            launch = stack.enter_context(patch.object(run.subprocess, 'Popen', side_effect=processes))
+            stop = stack.enter_context(patch.object(run, 'stop', side_effect=stopped))
             kill = stack.enter_context(patch.object(run.os, 'kill'))
-            args = (journey, Path('app'), 'SubKit', Path('driver'), Path(folder), '14.8.0', 'localhost')
+            args = (journey, app, 'SubKit', Path('driver'), Path(folder), '14.11.2', 'localhost')
             result = run.run_journey(*args)
             work = Path(folder) / journey.id
             self.assertEqual(json.loads((work / 'result.json').read_text()), result)
@@ -330,8 +407,29 @@ class AcceptanceRegressionTest(unittest.TestCase):
                 launch.assert_not_called()
                 stop.assert_not_called()
             else:
-                self.assertIn(unittest.mock.call(process), stop.call_args_list)
+                self.assertIn(unittest.mock.call(processes[0]), stop.call_args_list)
             return result
+
+    def test_ac2_binds_release_across_restart(self):
+        transcripts = [
+            {'pid': 101, 'status': 'completed', 'steps': [], 'captures': {
+                'original_language': 'system', 'target_language': 'de'}},
+            {'pid': 202, 'status': 'completed', 'steps': [], 'captures': {
+                'reopened_language': 'de', 'restored_language': 'system'}}]
+        for mutation in (None, 'version', 'executable', 'signature', 'between-launches'):
+            with self.subTest(mutation=mutation):
+                result = self.execute(transcripts, journey_id='desktop-language-persists', mutation=mutation)
+                self.assertEqual(result['status'], 'passed' if mutation is None else 'inconclusive')
+                self.assertTrue(result['bundle_checks'])
+                if mutation is None:
+                    self.assertEqual(len(result['bundle_checks']), 4)
+                    self.assertTrue(all(row['matches'] for row in result['bundle_checks']))
+                if mutation:
+                    self.assertIn('bundle', result['reason'])
+                    self.assertEqual(len(result['phases']), 1)
+                    if mutation == 'between-launches':
+                        self.assertEqual(result['bundle_checks'][-1]['boundary'], 'before-launch')
+                        self.assertFalse(result['bundle_checks'][-1]['matches'])
 
     def transcript(self, success):
         phase = journeys.by_id()['desktop-correct-malformed-invitation-input'].phases[0]

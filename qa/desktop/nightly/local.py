@@ -9,17 +9,75 @@ import plistlib
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 
-def main():
+def isolated_language(runtime):
+    """Own a separate pinned image mount for the entire restart journey."""
+    runtime.mkdir(parents=True, exist_ok=True)
+    owned = Path(tempfile.mkdtemp(prefix="language-release-", dir=runtime))
+    mount = owned / "readonly"
+    mount.mkdir()
+    mounted = False
+    detached = True
+    result = 77
+    try:
+        release = json.loads(os.environ["QA_RELEASE"])
+        env = {**os.environ, "QA_RUNTIME": str(owned), "QA_VERSION": release["version"],
+               "QA_RELEASE_TAG": release["tag"], "GITHUB_ENV": str(owned / "bundle.env")}
+        prepared = subprocess.run(["bash", "qa/desktop/prepare-signed-desktop-bundle.sh"],
+                                  env=env, timeout=600)
+        if prepared.returncode:
+            return 77
+        dmg = owned / "subkit-desktop-mac-arm64.dmg"
+        with dmg.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if digest != release["asset_digests"][dmg.name].removeprefix("sha256:"):
+            return 77
+        attached = subprocess.run(["hdiutil", "attach", "-readonly", "-nobrowse",
+                                  "-mountpoint", str(mount), str(dmg)], timeout=120)
+        mounted = attached.returncode == 0
+        if not mounted:
+            return 77
+        apps = list(mount.glob("*.app"))
+        if len(apps) != 1:
+            return 77
+        # The verified copy is replaced only in our newly created runtime.
+        for app in owned.glob("*.app"):
+            shutil.rmtree(app)
+        (owned / apps[0].name).symlink_to(apps[0], target_is_directory=True)
+        result = main(runtime_override=owned)
+    finally:
+        try:
+            if (owned / "evidence").exists():
+                shutil.copytree(owned / "evidence", runtime / "evidence", dirs_exist_ok=True)
+        finally:
+            if mounted:
+                detached = subprocess.run(["hdiutil", "detach", str(mount)], timeout=120).returncode == 0
+        evidence = runtime / "evidence"
+        evidence.mkdir(exist_ok=True)
+        (evidence / "release-isolation.json").write_text(json.dumps({
+            "source": "pinned-dmg", "read_only": mounted, "detached": detached,
+            "owned_runtime_removed": detached}) + "\n")
+        if detached:
+            shutil.rmtree(owned)
+    return result if detached else 77
+
+
+def main(runtime_override=None):
     if platform.system() != "Darwin" or platform.machine() != "arm64":
         print("Native Desktop journeys require Apple Silicon macOS with Accessibility access.", file=sys.stderr)
         return 77
-    runtime = Path(os.environ["QA_RUNTIME"]).resolve()
+    runtime = Path(runtime_override or os.environ["QA_RUNTIME"]).resolve()
+    selection = argparse.ArgumentParser(add_help=False)
+    selection.add_argument("--only", nargs="*", default=[])
+    selected, _ = selection.parse_known_args()
+    if runtime_override is None and (not selected.only or "desktop-language-persists" in selected.only):
+        return isolated_language(runtime)
     evidence = runtime / "evidence"
     evidence.mkdir(parents=True, exist_ok=True)
-    env = {**os.environ, "GITHUB_ENV": str(runtime / "bundle.env")}
+    env = {**os.environ, "QA_RUNTIME": str(runtime), "GITHUB_ENV": str(runtime / "bundle.env")}
     existing = list(runtime.glob("*.app"))
     release = json.loads(os.environ["QA_RELEASE"])
     if len(existing) > 1:

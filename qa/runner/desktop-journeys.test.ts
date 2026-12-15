@@ -165,6 +165,7 @@ test("AC-3: archived receipt retains preflight operands when no native case star
 import os, sys
 from pathlib import Path
 (Path(os.environ['QA_EVIDENCE']) / 'desktop-preflight.json').write_text(${JSON.stringify(JSON.stringify(preflight))})
+(Path(os.environ['QA_EVIDENCE']) / 'release-isolation.json').write_text('{"read_only":true,"detached":true}')
 (Path(os.environ['QA_EVIDENCE']) / 'desktop-outer-preflight.json').write_text(${JSON.stringify(JSON.stringify(outerPreflight))})
 sys.exit(77)
 `,
@@ -180,6 +181,7 @@ sys.exit(77)
       },
     );
     const receipt = await Bun.file(join(execution.evidenceDir, "receipts.json")).json();
+    expect(receipt.isolation).toEqual({ read_only: true, detached: true });
     expect(receipt.outer_preflight).toEqual(outerPreflight);
     expect(receipt.preflight).toEqual(preflight);
     expect(receipt.cases).toEqual([]);
