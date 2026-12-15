@@ -11,18 +11,32 @@ describe("mcpRedirectUriProblem", () => {
     "http://127.0.0.1:4100/cb",
     "http://127.10.20.30/cb",
     "http://[::1]:4100/cb",
+    "http://192.168.1.10:8080/cb",
+    "http://10.0.0.5/cb",
+    "http://172.16.0.4/cb",
+    "http://172.31.255.1/cb",
+    "http://169.254.10.1/cb",
+    "http://[fd12:3456::1]:8080/cb",
+    "http://engine:3000/cb",
+    "http://subkit.local/cb",
+    "http://subkit.internal:8080/cb",
+    "http://nas.lan/cb",
+    "http://subkit.home.arpa/cb",
   ])("accepts %s", (uri) => {
     expect(mcpRedirectUriProblem(uri)).toBeNull();
   });
 
   test.each([
     "http://subkit.example.com/cb",
-    "http://192.168.1.10:8080/cb",
-    "http://10.0.0.5/cb",
-    "http://0.0.0.0:8080/cb",
+    "http://subkit.example.com:8080/v1/connectors/mcp/oauth/callback",
+    "http://203.0.113.7/cb",
+    "http://172.32.0.1/cb",
+    "http://172.15.0.1/cb",
+    "http://[2001:db8::1]/cb",
     "http://localhost.example.com/cb",
     "http://127.0.0.1.example.com/cb",
-  ])("refuses plain HTTP to %s", (uri) => {
+    "http://subkit.local.example.com/cb",
+  ])("refuses plain HTTP to the public host in %s", (uri) => {
     expect(mcpRedirectUriProblem(uri)).toBe("insecure");
   });
 

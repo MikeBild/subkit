@@ -8,7 +8,7 @@ import { seedMcpConnector } from "../../../mcp/client/test-fixtures.ts";
 import { createHttpTestServer, type HttpTestServer } from "../../tests/setup.ts";
 
 type Registration = "dynamic" | "unsupported" | "rejected";
-type ResourceMetadata = "well-known" | "challenge-only" | "missing";
+type ResourceMetadata = "well-known" | "challenge-only" | "missing" | "foreign-resource";
 
 interface FakeOptions {
   registration: Registration;
@@ -27,7 +27,9 @@ interface Fakes {
 function startFakes(options: FakeOptions): Fakes {
   const log: string[] = [];
   let registrations = 0;
-  const sameOrigin = options.resourceMetadata === "challenge-only";
+  const sameOrigin =
+    options.resourceMetadata === "challenge-only" ||
+    options.resourceMetadata === "foreign-resource";
   async function authorizationServer(request: Request, origin: string): Promise<Response> {
     const url = new URL(request.url);
     log.push(`as ${request.method} ${url.pathname}`);
@@ -81,7 +83,10 @@ function startFakes(options: FakeOptions): Fakes {
       const url = new URL(request.url);
       log.push(`mcp ${request.method} ${url.pathname}`);
       const metadata = {
-        resource: `${mcp.url.origin}/mcp`,
+        resource:
+          options.resourceMetadata === "foreign-resource"
+            ? "https://elsewhere.example.com/mcp"
+            : `${mcp.url.origin}/mcp`,
         authorization_servers: [issuerOrigin()],
       };
       if (
@@ -92,7 +97,8 @@ function startFakes(options: FakeOptions): Fakes {
       )
         return authorizationServer(request, mcp.url.origin);
       if (url.pathname.startsWith("/.well-known/oauth-protected-resource"))
-        return options.resourceMetadata === "well-known"
+        return options.resourceMetadata === "well-known" ||
+          options.resourceMetadata === "foreign-resource"
           ? Response.json(metadata)
           : new Response(null, { status: 404 });
       if (url.pathname === "/custom/prm")
@@ -223,6 +229,17 @@ describe("MCP sign-in when dynamic client registration is unavailable", () => {
     expect(errorOf(started.body).code).toBe("mcp_authorization_failed");
   });
 
+  test("a protected resource for another server is not reported as a registration failure", async () => {
+    const { connector, fakes } = await seed(
+      { kind: "oauth2" },
+      { registration: "unsupported", resourceMetadata: "foreign-resource" },
+    );
+    const started = await authorize(connector.id);
+    expect(started.status).toBe(502);
+    expect(errorOf(started.body).code).toBe("mcp_authorization_failed");
+    expect(fakes.registrations()).toBe(0);
+  });
+
   test("an entered client ID without an issuer is bound to the discovered server", async () => {
     const { connector, fakes } = await seed(
       { kind: "oauth2", client_id: "entered-client", client_id_source: "operator" },
@@ -345,20 +362,30 @@ describe("MCP sign-in discovery from the 401 challenge", () => {
 });
 
 describe("MCP sign-in return address", () => {
-  test("a plain HTTP address outside this computer is refused before any request", async () => {
+  test("a plain HTTP address on a public host is refused before any request", async () => {
     const { connector, fakes } = await seed(
+      { kind: "oauth2" },
+      { registration: "dynamic", resourceMetadata: "well-known" },
+    );
+    await setConfigKey("server.public_base_url", "http://subkit.example.com:8080", { force: true });
+    const started = await authorize(connector.id);
+    expect(started.status).toBe(400);
+    expect(errorOf(started.body)).toMatchObject({
+      code: "mcp_redirect_uri_not_allowed",
+      details: { redirect_uri: "http://subkit.example.com:8080/v1/connectors/mcp/oauth/callback" },
+    });
+    expect(String(errorOf(started.body).hint)).toContain("public_base_url");
+    expect(fakes.log).toEqual([]);
+  });
+
+  test("a plain HTTP address in the local network keeps working", async () => {
+    const { connector } = await seed(
       { kind: "oauth2" },
       { registration: "dynamic", resourceMetadata: "well-known" },
     );
     await setConfigKey("server.public_base_url", "http://192.168.1.10:8080", { force: true });
     const started = await authorize(connector.id);
-    expect(started.status).toBe(400);
-    expect(errorOf(started.body)).toMatchObject({
-      code: "mcp_redirect_uri_not_allowed",
-      details: { redirect_uri: "http://192.168.1.10:8080/v1/connectors/mcp/oauth/callback" },
-    });
-    expect(String(errorOf(started.body).hint)).toContain("public_base_url");
-    expect(fakes.log).toEqual([]);
+    expect(started.status).toBe(200);
   });
 
   test("an HTTPS address is accepted", async () => {

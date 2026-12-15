@@ -435,11 +435,17 @@ function oauthOf(config: unknown): Record<string, unknown> {
 const textOf = (record: Record<string, unknown>, key: string): string =>
   typeof record[key] === "string" ? (record[key] as string) : "";
 
+export function editOAuthFieldsOf(driver: string | null, config: unknown): OAuthClientFields {
+  return connectorTargetOf(driver) === "mcp"
+    ? { ...EMPTY_OAUTH_CLIENT, clientId: mcpClientIdOf(config) }
+    : oauthClientOf(config);
+}
+
 export function oauthClientOf(config: unknown): OAuthClientFields {
   const oauth = oauthOf(config);
   return {
     issuer: textOf(oauth, "issuer_url"),
-    clientId: textOf(oauth, "client_id") || mcpClientIdOf(config),
+    clientId: textOf(oauth, "client_id"),
     clientSecret: "",
     scopes: textOf(oauth, "scope"),
   };

@@ -115,7 +115,7 @@ const authorizeMcpConnectorOperation = defineOperation<
           400,
           "mcp_redirect_uri_not_allowed",
           started.problem === "insecure"
-            ? "the sign-in return address must use HTTPS unless it points at this computer"
+            ? "the sign-in return address must use HTTPS unless it stays inside this computer or the local network"
             : "the sign-in return address is not a valid web address",
           { redirect_uri: started.redirect_uri },
           "set server.public_base_url to the HTTPS address the authorization server can send people back to",

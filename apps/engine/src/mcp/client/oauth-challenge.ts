@@ -61,6 +61,14 @@ function logChallengeMiss(stage: string, err: unknown): void {
 }
 
 const LOOPBACK_HOSTS = new Set(["localhost", "[::1]", "::1"]);
+const PRIVATE_IPV4 = [
+  /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/,
+  /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/,
+  /^192\.168\.\d{1,3}\.\d{1,3}$/,
+  /^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/,
+  /^169\.254\.\d{1,3}\.\d{1,3}$/,
+];
+const PRIVATE_SUFFIXES = [".localhost", ".local", ".internal", ".lan", ".home.arpa"];
 
 export type RedirectUriProblem = "invalid" | "insecure";
 
@@ -73,11 +81,14 @@ export function mcpRedirectUriProblem(redirectUri: string): RedirectUriProblem |
   }
   if (url.protocol === "https:") return null;
   if (url.protocol !== "http:") return "invalid";
-  return isLoopbackHost(url.hostname) ? null : "insecure";
+  return isPrivateHost(url.hostname) ? null : "insecure";
 }
 
-function isLoopbackHost(hostname: string): boolean {
+function isPrivateHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
-  if (LOOPBACK_HOSTS.has(host) || host.endsWith(".localhost")) return true;
-  return /^127(?:\.\d{1,3}){3}$/.test(host);
+  if (LOOPBACK_HOSTS.has(host)) return true;
+  if (PRIVATE_IPV4.some((range) => range.test(host))) return true;
+  if (host.startsWith("[")) return /^\[(fc|fd|fe8|fe9|fea|feb)/.test(host);
+  if (!host.includes(".")) return true;
+  return PRIVATE_SUFFIXES.some((suffix) => host.endsWith(suffix));
 }

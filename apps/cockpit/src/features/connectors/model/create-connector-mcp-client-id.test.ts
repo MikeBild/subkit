@@ -7,6 +7,7 @@ import {
   connectorEditProblem,
   EMPTY_OAUTH_CLIENT,
   EMPTY_SIGNED_JWT,
+  editOAuthFieldsOf,
   mcpClientIdOf,
   oauthClientOf,
   offersMcpClientId,
@@ -88,8 +89,9 @@ describe("an MCP connector with an entered client ID", () => {
     expect(mcpClientIdOf(registered)).toBe("");
     expect(mcpClientIdOf(null)).toBe("");
     expect(mcpClientIdOf({ mcp: "broken" })).toBe("");
-    expect(oauthClientOf(entered).clientId).toBe("a");
-    expect(oauthClientOf(registered).clientId).toBe("");
+    expect(editOAuthFieldsOf("mcp", entered).clientId).toBe("a");
+    expect(editOAuthFieldsOf("mcp", registered).clientId).toBe("");
+    expect(oauthClientOf(entered).clientId).toBe("");
   });
 });
 
@@ -142,6 +144,30 @@ describe("editing the client ID of an MCP connector", () => {
     });
     expect(plan.startSignIn).toBe(false);
     expect(plan.patch.auth_type).toBeUndefined();
+  });
+
+  test("renaming a connector with a client from elsewhere leaves its sign-in alone", () => {
+    const prior: ConnectorEditPrior = {
+      ...MCP_PRIOR,
+      config: {
+        oauth: { client_id: "template-client", issuer_url: "https://auth.example.com" },
+        mcp: { transport: "http", auth: { kind: "oauth2", client_id: "dynamic" } },
+      },
+    };
+    const draft = draftOf({
+      name: "Tracker v2",
+      oauth: editOAuthFieldsOf(prior.driver, prior.config),
+    });
+    expect(draft.oauth.clientId).toBe("");
+    expect(connectorEditPlan(prior, draft).patch).toEqual({ name: "Tracker v2" });
+  });
+
+  test("a web connector still loads its full OAuth client for editing", () => {
+    const config = { oauth: { client_id: "web-app", issuer_url: "https://accounts.example.com" } };
+    expect(editOAuthFieldsOf("http", config)).toMatchObject({
+      clientId: "web-app",
+      issuer: "https://accounts.example.com",
+    });
   });
 
   test("an unchanged client ID sends no config", () => {

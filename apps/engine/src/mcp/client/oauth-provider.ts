@@ -66,6 +66,7 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
   private clientRegistered = false;
   private clientMissing = false;
   private discoveredIssuer: string | undefined;
+  private discoveredRegistrationEndpoint: string | null | undefined;
   private supportedAuthMethods: readonly string[] | undefined;
 
   get registrationMethod(): RegistrationAuthMethod {
@@ -79,6 +80,18 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
   get failedRegistrationIssuer(): string | null {
     if (!this.clientMissing || this.clientRegistered) return null;
     return this.discoveredIssuer ?? null;
+  }
+
+  get offersRegistration(): boolean | undefined {
+    if (this.discoveredRegistrationEndpoint === undefined) return undefined;
+    return this.discoveredRegistrationEndpoint !== null;
+  }
+
+  isRegistrationRequest(target: Parameters<typeof fetch>[0], init?: RequestInit): boolean {
+    if (!this.discoveredRegistrationEndpoint || init?.method?.toUpperCase() !== "POST")
+      return false;
+    const url = target instanceof Request ? target.url : String(target);
+    return url === this.discoveredRegistrationEndpoint;
   }
 
   readonly fetch = async (
@@ -142,6 +155,9 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
     this.supportedAuthMethods =
       state.authorizationServerMetadata?.token_endpoint_auth_methods_supported;
     this.discoveredIssuer = state.authorizationServerMetadata?.issuer ?? this.discoveredIssuer;
+    if (state.authorizationServerMetadata)
+      this.discoveredRegistrationEndpoint =
+        state.authorizationServerMetadata.registration_endpoint ?? null;
     this.tokenEvidence.saveDiscoveryState(state);
     this.localOAuthScope.restore(state);
     if (!this.interactive || this.callbackDiscoveryState) return;

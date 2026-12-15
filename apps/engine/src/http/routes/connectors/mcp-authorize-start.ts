@@ -103,6 +103,7 @@ export async function startMcpAuthorization(p: {
   const local_mcp = mcpLocalScope(server);
   const local_target = Boolean(local_mcp);
   let provider: ReturnType<typeof makeMcpOAuthProvider> | null = null;
+  let registrationRefused = false;
   try {
     provider = makeMcpOAuthProvider({
       db,
@@ -116,10 +117,16 @@ export async function startMcpAuthorization(p: {
       request_source: p.request_source,
       ...(local_mcp ? { local_mcp } : {}),
     });
-    const challenge = await readResourceChallenge(server.url, provider.fetch);
+    const watched = provider;
+    const fetchFn: typeof watched.fetch = async (target, init) => {
+      const response = await watched.fetch(target, init);
+      if (!response.ok && watched.isRegistrationRequest(target, init)) registrationRefused = true;
+      return response;
+    };
+    const challenge = await readResourceChallenge(server.url, fetchFn);
     const result = await sdkAuth(provider, {
       serverUrl: server.url,
-      fetchFn: provider.fetch,
+      fetchFn,
       ...(challenge.resourceMetadataUrl
         ? { resourceMetadataUrl: challenge.resourceMetadataUrl }
         : {}),
@@ -165,7 +172,7 @@ export async function startMcpAuthorization(p: {
 
     return { ok: true, flow: { authorization_url: authorizationUrl, state } };
   } catch (err) {
-    const registrationIssuer = provider?.failedRegistrationIssuer ?? null;
+    const registrationIssuer = registrationFailureIssuer(provider, registrationRefused, err);
     await discardMcpOAuthState(db, tenant_id, state);
     await recordConnectorMcpAuthorizationFailed({
       tenant_id,
@@ -196,4 +203,20 @@ export async function startMcpAuthorization(p: {
       ? { ok: false, failure: "registration_failed", issuer: registrationIssuer }
       : { ok: false, failure: "start_failed" };
   }
+}
+
+const REGISTRATION_UNSUPPORTED = /does not support dynamic client registration/i;
+
+function registrationFailureIssuer(
+  provider: ReturnType<typeof makeMcpOAuthProvider> | null,
+  refused: boolean,
+  err: unknown,
+): string | null {
+  const issuer = provider?.failedRegistrationIssuer ?? null;
+  if (!provider || !issuer) return null;
+  if (refused) return issuer;
+  const message = err instanceof Error ? err.message : String(err);
+  return provider.offersRegistration === false && REGISTRATION_UNSUPPORTED.test(message)
+    ? issuer
+    : null;
 }
