@@ -57,6 +57,8 @@ Ein neuer Workflow berührt nichts außerhalb von SubKit, bis ein Mensch ihn bes
 | **Danach automatisch** | Der Zeitplan, wenn der Workflow einen hat. |
 | „Der erste Run nutzt die Eingaben aus dem Probe-Run.“ | Der erste echte Run wiederholt den Probe-Run, diesmal mit seinen Schreibzugriffen. |
 
+Die Karte erscheint nur, wenn ein Klick auch tun kann, was sie verspricht. Braucht ein Schritt noch eine Grenze, nennt der Chat stattdessen, was zu reparieren ist, und repariert es zuerst. Hast du nur einen Entwurf verlangt, etwa „speichere ihn als Entwurf“, speichert SubKit ihn und fragt nichts; bitte darum, ihn auszuführen oder einzuschalten, wenn du die Karte willst. Eine beantwortete Karte kommt bei einer Rückfrage nicht wieder.
+
 Wähle einen von drei Buttons:
 
 - **Speichern und jetzt ausführen** speichert den Workflow, schaltet ihn ein und startet den ersten Run. Der Chat macht mit dem Ergebnis weiter.
@@ -130,6 +132,8 @@ Du siehst **Run gestartet**. Ist der Button nicht verfügbar, nennt der Hinweis 
    ![Erfolgreicher Run von „CRM contact sync“ mit einem Schritt „Dienst abfragen“, dem Auftraggeber „API“ und den eingeklappten Abschnitten „Warum erlaubt“ und „Technische Angaben“](images/first-workflow-run-result.de.webp)
 
 3. Optional: Wähle **Im Audit-Trail**, um zu sehen, wer den Run gestartet und bestätigt hat.
+
+Bei vertraulichen Workflows (`execution_privacy: sensitive`) steht beim Ergebnis „Dieses Ergebnis ist vertraulich und verschlüsselt gespeichert.“ Nur wer den Run gestartet hat, öffnet es mit **Ergebnis anzeigen**. Über die HTTP-API liest dieselbe Person es mit `GET /v1/executions/{id}/result`.
 
 ### Einen einzelnen Schritt ausprobieren
 

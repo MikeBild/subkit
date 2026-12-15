@@ -1,60 +1,71 @@
-// OS-boundary doubles for replaying the real navigation branch without AppKit.
-struct NSNull {}
-var activationWorks = true
-var sameProcess = true
-var sameBundle = true
-var visible = true
-var renders = true
-var foreground = true
-var opened = false
-var settings = false
-var calls: [String] = []
-var menuCount = 1
-var menuEnabled = true
-var settingsRenders = true
-var menuPressWorks = true
-func openSettingsMenu() -> [String: Any] {
-  calls.append("menu")
-  let status = settingsMenuStatus(count: menuCount, enabled: menuEnabled)
-  if status == "ready" && menuPressWorks { settings = settingsRenders }
-  return ["status": status == "ready" ? (menuPressWorks ? "pressed" : "press-failed") : status, "matches": menuCount, "enabled": menuEnabled]
+// v14.11.7 Settings navigation (66e7e17fd). Offline AX and window primitives for the driver's press handler. A press changes
+// the controls that the next poll sees, just as opening the sidebar or a page does.
+typealias AXUIElement = String
+var overview: [String] = []
+var expanded = false
+var toggleOpensNavigation = true
+var connectorsPage = false
+var presses: [String] = []
+var harnessActions: [[String: Any]] = []
+
+func allElements() -> [AXUIElement] {
+  ["Settings"] + (expanded ? ["Connectors"] : []) + (connectorsPage ? ["Add connector"] : [])
 }
-func openTestedEntry(_ timeout: Double) -> [String: Any] {
-  calls.append("open-entry")
-  opened = activationWorks
-  return ["completed": activationWorks, "error": false,
-    "same_process": sameProcess, "same_bundle": sameBundle]
+
+func role(_ element: AXUIElement) -> String {
+  ["Settings", "Connectors", "Add connector"].contains(element) ? "AXButton" : "AXStaticText"
 }
-func activate() -> Bool { calls.append("activate"); return foreground }
-func enableAccessibility() {}
-func pidWindows() -> [Int] { visible ? [1] : [] }
-func settingsSurface() -> [String: Any] {
-  let markers = settings ? ["launch-at-login", "notifications"] : (opened && renders ? ["welcome"] : [])
-  return ["observed": settings, "windows": [["markers": markers, "roles": ["AXWindow": 1, "AXGroup": 9, "AXButton": 3]]]]
+func labels(_ element: AXUIElement) -> [String] { [element] }
+func visibleStrings(_ element: AXUIElement) -> [String] { [element] }
+
+func matches(_ text: String, _ wanted: [String], contains: Bool) -> Bool {
+  wanted.contains { contains ? text.contains($0) : text == $0 }
 }
-func diagnosticDetail(_ missing: String) -> [String: Any] { ["first_missing": missing] }
-func waitFor(_ timeout: Double, _ condition: () -> Bool) -> Bool {
-  for _ in 0..<3 { if condition() { return true } }
+
+func press(_ element: AXUIElement) -> String? {
+  guard allElements().contains(element) else { return nil }
+  presses.append(element)
+  switch element {
+  case "Settings" where toggleOpensNavigation: expanded = true; connectorsPage = false
+  case "Connectors": connectorsPage = true
+  default: break
+  }
+  return "ax"
+}
+
+func waitFor(_ seconds: Double, _ condition: () -> Bool) -> Bool {
+  for _ in 0..<4 {
+    if condition() { return true }
+  }
   return false
 }
-var lastOCRObservations: [[String: Any]] = [["status": "recognized", "text_count": 0]]
-func ocr() -> [(text: String, point: Int)] { [] }
-func settingsMarkers(_ texts: [String]) -> [String] { [] }
-func replay(_ name: String, activation: Bool = true, same: Bool = true, bundle: Bool = true,
-            window: Bool = true, content: Bool = true, front: Bool = true, count: Int = 1, enabled: Bool = true, renderSettings: Bool = true, pressWorks: Bool = true) {
-  menuPressWorks = pressWorks; menuCount = count; menuEnabled = enabled; settingsRenders = renderSettings
-  activationWorks = activation; sameProcess = same; sameBundle = bundle; visible = window
-  renders = content; foreground = front; opened = false; settings = false; calls = []
-  let (ok, detail) = executeNavigation()
-  let diagnostic = detail["language_diagnostics"] as? [String: Any] ?? [:]
-  if !content && window && activation && same && bundle && front {
-    let entry = diagnostic["entry_surface"] as? [String: Any] ?? [:]
-    precondition(entry["observed"] as? Bool == false)
+
+// This window has enabled AX buttons and no pointer frames or OCR hits.
+func isEnabled(_ element: AXUIElement) -> Bool { true }
+func allTexts() -> [String] { allElements() }
+struct CGPoint { let x, y: Double }
+func frame(_ element: AXUIElement) -> (midX: Double, midY: Double)? { nil }
+func activate() -> Bool { true }
+func clickAt(_ point: CGPoint) -> Bool { false }
+func ocr() -> [(text: String, point: CGPoint)] { [] }
+
+// The WASI replay uses the Swift standard library and a fixed transcript clock.
+struct Date {}
+struct ISO8601DateFormatter { func string(from: Date) -> String { "fixture-time" } }
+
+func replay(_ steps: [[String: Any]], settingsWorks: Bool) {
+  toggleOpensNavigation = settingsWorks
+  expanded = false
+  connectorsPage = false
+  presses = []
+  harnessActions = []
+  var outcome = "completed"
+  for step in steps {
+    let (ok, detail) = execute(step)
+    if !ok {
+      outcome = detail["reason"] as? String ?? "failed"
+      break
+    }
   }
-  if diagnostic["first_missing"] as? String == "settings-surface" {
-    let capture = diagnostic["visual_capture"] as? [[String: Any]] ?? []
-    precondition(capture.count == 1)
-    precondition(capture[0]["status"] as? String == "recognized")
-  }
-  print(([name, ok ? "pass" : "inconclusive", diagnostic["first_missing"] as? String ?? "missing"] + calls).joined(separator: "|"))
+  print(([outcome] + presses).joined(separator: "|"))
 }

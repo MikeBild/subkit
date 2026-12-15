@@ -174,7 +174,7 @@ describe("conversation_start keeps independent dialogs", () => {
     expect(a.conversation_id).not.toBe(b.conversation_id);
     expect(b.resumed).toBeUndefined();
   });
-  test("targeting the same workflow does not implicitly append to another dialog", async () => {
+  test("targeting the same workflow without a key opens a separate dialog and names the open one", async () => {
     const target = await seedWorkflow("same-target", [
       {
         id: "existing_step",
@@ -201,9 +201,11 @@ describe("conversation_start keeps independent dialogs", () => {
     });
     expect(first.isError).toBe(false);
     expect(second.isError).toBe(false);
-    expect(JSON.parse(first.content[0]?.text ?? "{}").conversation_id).not.toBe(
-      JSON.parse(second.content[0]?.text ?? "{}").conversation_id,
-    );
+    const firstId = JSON.parse(first.content[0]?.text ?? "{}").conversation_id;
+    const secondBody = JSON.parse(second.content[0]?.text ?? "{}");
+    expect(secondBody.conversation_id).not.toBe(firstId);
+    expect(secondBody.resumed).toBeUndefined();
+    expect(secondBody.related_open_conversations.conversations[0].conversation_id).toBe(firstId);
   });
 });
 

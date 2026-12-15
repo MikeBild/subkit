@@ -26,6 +26,7 @@ export function RunResultSection({
   contract,
   empty,
   fieldTitles,
+  executionId,
 }: {
   report: { text: string; truncated: boolean } | null;
   output: string | null;
@@ -33,6 +34,7 @@ export function RunResultSection({
   contract: ReactNode;
   empty: string;
   fieldTitles?: FieldTitles | undefined;
+  executionId?: string | undefined;
 }) {
   const { t } = useI18n();
   const heading = useId();
@@ -62,6 +64,7 @@ export function RunResultSection({
           label={report ? t("runs.result.data") : outputLabel}
           heading="h2"
           fieldTitles={fieldTitles}
+          executionId={executionId}
           testId="run-detail-output-view"
         />
       ) : null}

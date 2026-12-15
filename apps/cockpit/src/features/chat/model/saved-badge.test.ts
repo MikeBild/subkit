@@ -33,4 +33,21 @@ describe("the chat header names the real state of the saved workflow", () => {
     expect(translate("de", key)).toBe("Workflow gespeichert");
     expect(translate("de", savedWorkflowBadgeKey(undefined))).toBe("Workflow gespeichert");
   });
+
+  test("switched on without a valid approval does not read as on", () => {
+    const repair = savedWorkflowBadgeKey({
+      lifecycle: "active",
+      current_version_id: VERSION,
+      operating_status: "repair_required",
+    });
+    expect(repair).toBe("automation.state.repair");
+    for (const operating_status of ["waiting_approval", "unapproved"] as const) {
+      const key = savedWorkflowBadgeKey({
+        lifecycle: "active",
+        current_version_id: VERSION,
+        operating_status,
+      });
+      expect(translate("de", key)).toBe("Wartet auf Freigabe");
+    }
+  });
 });

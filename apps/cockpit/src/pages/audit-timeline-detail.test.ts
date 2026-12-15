@@ -44,13 +44,13 @@ describe("Audit details", () => {
     );
   });
 
-  test("renders translated field names together with their exact audit identifiers", () => {
+  test("renders translated field names without technical identifiers", () => {
     const fields = ["name", "status", "filename", "internal_field"];
     expect(changedFieldsDescription(fields, (key) => translate("de", key))).toBe(
-      "Name (name), Zustand (status), Dateiname (filename), Weiteres Feld (internal_field)",
+      "Name, Zustand, Dateiname, Weiteres Feld",
     );
     expect(changedFieldsDescription(fields, (key) => translate("en", key))).toBe(
-      "Name (name), State (status), File name (filename), Other field (internal_field)",
+      "Name, State, File name, Other field",
     );
   });
 

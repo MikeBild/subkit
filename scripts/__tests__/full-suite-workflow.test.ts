@@ -11,17 +11,19 @@ const workflow = readFileSync(
 const report = workflow.slice(workflow.indexOf("      - name: Open or update"));
 const script = report.split("        run: |\n")[1].replace(/^ {10}/gm, "");
 
-test("nightly shards install Chromium for local sign-in and startup recovery tests", () => {
+test("nightly shards install Chromium for local sign-in, startup recovery and Rules link tests", () => {
   const shard = workflow.slice(
     workflow.indexOf("      - name: Run this shard of every test file, isolated"),
   );
   expect(shard).toContain("local-(passkey|password-browser)");
   const pattern = shard.match(/grep -Eq '([^']+)' shard\.txt/)?.[1];
   expect(pattern).toBeDefined();
-  const result = spawnSync("grep", ["-Eq", pattern!], {
-    input: "apps/engine/src/http/startup-recovery.test.ts\n",
-  });
-  expect(result.status).toBe(0);
+  for (const file of [
+    "apps/engine/src/http/startup-recovery.test.ts",
+    "apps/engine/src/mcp/tests/connector-egress-links.int.test.ts",
+  ]) {
+    expect(spawnSync("grep", ["-Eq", pattern!], { input: file }).status).toBe(0);
+  }
 });
 
 for (const scenario of [

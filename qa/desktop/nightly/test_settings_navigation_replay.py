@@ -14,7 +14,7 @@ class SettingsNavigationReplayTest(unittest.TestCase):
         readiness = driver[start:driver.index('\nif CommandLine.arguments', start)]
         start = driver.index('    if op == "navigate_settings" {')
         branch = driver[start:driver.index('    if op == "verify_settings"', start)]
-        source = (HERE / 'tests/settings_navigation.swift').read_text() + readiness
+        source = (HERE / 'tests/language_settings_navigation.swift').read_text() + readiness
         source += '\nfunc executeNavigation() -> (Bool, [String: Any]) {\nlet op = "navigate_settings"\nlet timeout = 1.0\n'
         source += branch + '\nreturn (false, [:])\n}\n'
         source += '''

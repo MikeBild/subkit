@@ -2,6 +2,7 @@ import { cn } from "@ui/lib/utils";
 import { useId, useMemo, useState } from "react";
 import { StatusRail } from "@/components/cockpit/patterns";
 import { useConnectorRecords } from "@/features/connectors";
+import type { Translate } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { useNow } from "@/lib/use-now";
 import { activityLine, type TurnActivity } from "../model/activity";
@@ -9,6 +10,14 @@ import { type ActivityNames, stepOutcomeKey, stepSentence } from "../model/activ
 import { turnRail } from "../model/rail";
 import { CHAT_QUIET_ROW } from "./rhythm";
 import { StepIcon, StepToggleLabel } from "./step-group";
+
+function elapsedText(t: Translate, seconds: number): string {
+  if (seconds < 60) return t("status.rail.since", { seconds: String(seconds) });
+  return t("status.rail.sinceMinutes", {
+    minutes: String(Math.floor(seconds / 60)),
+    seconds: String(seconds % 60).padStart(2, "0"),
+  });
+}
 
 export function ChatActivityLine({
   activity,
@@ -37,6 +46,7 @@ export function ChatActivityLine({
   const rail = turnRail(t, activity, line, names);
   const history = activity.steps;
   const problems = history.filter((step) => step.ok === false).length;
+  const elapsed = Math.max(0, Math.round((now - activity.since) / 1000));
   if (answerStreaming && line.now.kind === "writing") return null;
   return (
     <div className="grid min-w-0 gap-1 text-sm text-muted-foreground" data-testid="chat-activity">
@@ -56,11 +66,13 @@ export function ChatActivityLine({
             label={<span data-testid="chat-activity-label">{rail.label}</span>}
             size="xs"
             live={false}
-            title={t("status.rail.since", {
-              seconds: String(Math.max(0, Math.round((now - activity.since) / 1000))),
-            })}
+            working
+            title={t("status.rail.since", { seconds: String(elapsed) })}
             testId="chat-activity-indicator"
           />
+        </span>
+        <span className="tabular-nums" data-testid="chat-activity-elapsed">
+          {`· ${elapsedText(t, elapsed)}`}
         </span>
         {line.idleMinutes !== null ? (
           <span className="tabular-nums" data-testid="chat-activity-idle">

@@ -112,6 +112,30 @@ export const ConnectorCallMetadataSchema = z
   })
   .openapi("ConnectorCallMetadata");
 
+export const ConnectorResponseFileSchema = z
+  .object({
+    $file: z.string().describe("File reference (`fid_…`)."),
+    filename: z.string(),
+    content_type: z.string(),
+    size_bytes: z.number().int().nonnegative(),
+    sha256: z.string(),
+    path: z
+      .array(z.union([z.string(), z.number().int()]))
+      .describe("Where the file sat in the response body; empty for a binary body."),
+    read_with: z.literal("read_file"),
+  })
+  .openapi("ConnectorResponseFile");
+
+export const ConnectorResponseFileNotStoredSchema = z
+  .object({
+    error: z.object({ code: z.literal("file_not_stored"), message: z.string() }),
+    filename: z.string(),
+    content_type: z.string(),
+    size_bytes: z.number().int().nonnegative(),
+    path: z.array(z.union([z.string(), z.number().int()])),
+  })
+  .openapi("ConnectorResponseFileNotStored");
+
 export const ConnectorCallResponseSchema = z
   .object({
     status: z.number().int(),
@@ -132,6 +156,18 @@ export const ConnectorCallResponseSchema = z
     ]),
     health_suggestion: z.string().optional(),
     next_best_actions: z.array(z.string()).optional(),
+    files: z
+      .array(ConnectorResponseFileSchema)
+      .optional()
+      .describe(
+        "Files the response carried (a binary body or a base64 payload inside JSON). Each is stored once and replaced in `body` by its handle; download it from /v1/files/{id}/content or read its text in parts with the read_file tool.",
+      ),
+    files_not_stored: z
+      .array(ConnectorResponseFileNotStoredSchema)
+      .optional()
+      .describe(
+        "Files the response carried that could not be stored, with the reason and next step.",
+      ),
     metadata: ConnectorCallMetadataSchema,
   })
   .openapi("ConnectorCallResponse");

@@ -9,6 +9,7 @@ import { createHttpTestServer, type HttpTestServer } from "../../http/tests/setu
 import { builtinRoleId } from "../../rbac/roles.ts";
 import { getObjectStore } from "../../storage/object-store.ts";
 import { createDeterministicHexFactory } from "../../test-helpers/determinism/ids.ts";
+import { allowWorkspaceEgress } from "../../test-helpers/egress.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
 
 const nextHex = createDeterministicHexFactory(0xf11e5e);
@@ -94,6 +95,7 @@ function token(): string {
 
 beforeAll(async () => {
   srv = await createHttpTestServer("files-versions-http");
+  await allowWorkspaceEgress(srv.db, srv.tenantId);
   const [portalRole] = await srv.db
     .select({ id: roles.id })
     .from(roles)

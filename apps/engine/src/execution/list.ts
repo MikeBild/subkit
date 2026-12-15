@@ -23,6 +23,7 @@ export interface ListExecutionsOptions {
   started_from?: Date;
   started_to?: Date;
   held_effects?: boolean;
+  hold_writes?: boolean;
   device_id?: string;
   principal?: ResolvedPrincipal;
 }
@@ -58,6 +59,7 @@ function buildExecutionListFilters(tenant_id: string, opts: ListExecutionsOption
     )`;
     conds.push(opts.held_effects ? hasHeldEffects : sql`not (${hasHeldEffects})`);
   }
+  if (opts.hold_writes !== undefined) conds.push(eq(executions.hold_writes, opts.hold_writes));
   if (opts.device_id)
     conds.push(sql`exists (
       select 1

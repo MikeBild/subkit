@@ -38,6 +38,7 @@ describe("conversation tools — registration", () => {
     "list_skill_suggestions",
     "list_skills",
     "preview_attachment",
+    "read_file",
     "probe_connector",
     "probe_connector_draft",
     "save_connector_draft",

@@ -50,6 +50,7 @@ export async function executeConnectorHttpRequest(params: {
   timeout_ms?: number;
   credential_override?: DecryptedCredential | null;
   idempotency_key?: string;
+  capture_binary?: boolean;
 }): Promise<ConnectorHttpResult> {
   const planArgs: ResolveConnectorRequestParams = {
     db: params.db,
@@ -82,6 +83,7 @@ export async function executeConnectorHttpRequest(params: {
     headers: plan.headers,
     body: params.body,
     signal,
+    ...(params.capture_binary ? { capture_binary: true } : {}),
     ...(sigv4Args ? { sigv4: sigv4Args } : {}),
     ...(plan.credential?.mode === "signed_jwt"
       ? { signed_jwt: { connector: params.connector, credential: plan.credential } }

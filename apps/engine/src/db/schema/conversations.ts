@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   index,
   integer,
@@ -37,6 +38,9 @@ export const conversations = pgTable(
     tenant_id: tenantId().references(() => tenants.id, { onDelete: "cascade" }),
     target_workflow_id: uuid("target_workflow_id"),
     target_connector_id: uuid("target_connector_id"),
+    task_id: uuid("task_id"),
+    focus_execution_id: uuid("focus_execution_id"),
+    correlation_key: text("correlation_key"),
     draft: jsonb("draft"),
     playbook: jsonb("playbook"),
     playbook_mode: text("playbook_mode").notNull().default("auto"),
@@ -72,6 +76,16 @@ export const conversations = pgTable(
     index("conversations_tenant_status_idx").on(t.tenant_id, t.status),
     index("conversations_owner_idx").on(t.tenant_id, t.owner_id, t.updated_at),
     index("conversations_visibility_idx").on(t.tenant_id, t.visibility, t.updated_at),
+    index("conversations_owner_workflow_idx").on(
+      t.tenant_id,
+      t.owner_id,
+      t.target_workflow_id,
+      t.status,
+    ),
+    index("conversations_owner_task_idx").on(t.tenant_id, t.owner_id, t.task_id, t.status),
+    uniqueIndex("conversations_owner_correlation_key")
+      .on(t.tenant_id, t.owner_id, t.correlation_key)
+      .where(sql`${t.correlation_key} IS NOT NULL AND ${t.status} <> 'abandoned'`),
   ],
 );
 
@@ -89,6 +103,7 @@ export const conversationMessages = pgTable(
     tokens_in: integer("tokens_in"),
     tokens_out: integer("tokens_out"),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    seq: bigint("seq", { mode: "number" }).default(sql`nextval('conversation_event_seq')`),
   },
   (t) => [index("conversation_messages_conv_created_idx").on(t.conversation_id, t.created_at)],
 );
@@ -118,6 +133,7 @@ export const conversationToolCalls = pgTable(
       .default([])
       .notNull(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    seq: bigint("seq", { mode: "number" }).default(sql`nextval('conversation_event_seq')`),
   },
   (t) => [
     index("conversation_tool_calls_conv_created_idx").on(t.conversation_id, t.created_at),

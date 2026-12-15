@@ -95,6 +95,7 @@ Erreicht SubKit den Server nicht, schreib den Bericht trotzdem und wähle **In W
 | „Höchstens 3 Dateien.“ oder „Höchstens 2 MB pro Datei.“ | Wähle weniger oder kleinere Dateien. |
 | „Diese Datei ließ sich nicht lesen. …“ | Wähle die Datei noch einmal oder nimm eine andere. |
 | In SubKit Desktop fehlt das Bildschirmfoto | Das Fenster war verdeckt, oder das Bild war zu groß. Sende ohne Bild oder hänge ein eigenes an. |
+| Eine Support-Anfrage im Chat zeigt „Nicht gesendet: Der Workflow „subkit-support-send“ hat in diesem Workspace noch keine Freigabe. …“ | Eine Person mit Freigaberecht gibt den Workflow `subkit-support-send` unter **Workflows** frei. Sende dann erneut; dein Text bleibt erhalten. |
 
 ### Das Gleiche über die HTTP-API
 

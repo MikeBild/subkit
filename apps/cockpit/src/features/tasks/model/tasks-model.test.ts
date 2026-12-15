@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { conversationHref } from "@/app/links";
 import { auditActionLabel } from "@/features/audit/model/audit-entries";
 import { CATALOGS, type TranslationKey, translate } from "@/lib/i18n";
-import { run, task } from "./tasks-fixtures";
+import { CONVERSATION_ID, run, task } from "./tasks-fixtures";
 import {
   actionKey,
   badgeState,
@@ -97,17 +98,23 @@ describe("run state words", () => {
     expect(stateWords("running", null, words)).toBe("läuft");
   });
 
-  test("continuing a run as a workflow names the chosen run", () => {
+  test("continuing a run without a conversation starts a new chat that names the chosen run", () => {
     const words = {
       t: (key: Parameters<typeof translate>[1], values?: Record<string, string>) =>
         translate("en", key, values),
       time: (at: string) => at.slice(0, 10),
     };
-    const first = run({ id: "run-first", state: "completed", created_at: "2026-11-18T09:00:00Z" });
+    const first = run({
+      id: "run-first",
+      state: "completed",
+      created_at: "2026-11-18T09:00:00Z",
+      conversation_id: null,
+    });
     const second = run({
       id: "run-second",
       state: "completed",
       created_at: "2026-11-19T09:00:00Z",
+      conversation_id: null,
     });
     const firstHref = taskRunContinueHref(task(), first, words);
     const secondHref = taskRunContinueHref(task(), second, words);
@@ -119,6 +126,16 @@ describe("run state words", () => {
     expect(promptOf(firstHref)).toContain(task().name);
     expect(promptOf(secondHref)).toContain("run-second");
     expect(promptOf(secondHref)).not.toContain("run-first");
+    expect(firstHref.startsWith("/chat/new?")).toBe(true);
+    expect(
+      taskRunContinueHref(task(), { id: "run-plain", created_at: "2026-11-18T09:00:00Z" }, words),
+    ).toStartWith("/chat/new?");
+  });
+
+  test("continuing a run with a conversation opens that conversation instead of a new chat", () => {
+    const words = { t: () => "prompt", time: (at: string) => at };
+    const resumed = run({ id: "run-resumed", conversation_id: CONVERSATION_ID });
+    expect(taskRunContinueHref(task(), resumed, words)).toBe(conversationHref(CONVERSATION_ID));
   });
 
   test("tones never rely on a state the badge does not know", () => {
@@ -522,7 +539,7 @@ describe("overview, runs and history words", () => {
     expect(failureKey(null)).toBeNull();
     expect(failureKey("deadline_exceeded")).toBe("tasks.failure.deadline_exceeded");
     const failures = Object.keys(CATALOGS.en).filter((key) => key.startsWith("tasks.failure."));
-    expect(failures.filter((key) => key !== "tasks.failure.unknown")).toHaveLength(12);
+    expect(failures.filter((key) => key !== "tasks.failure.unknown")).toHaveLength(13);
     expect(translate("de", failureKey("turn_limit_reached") as TranslationKey)).toBe(
       "Der Run hat alle Runden verbraucht, ohne ein Ergebnis zu liefern.",
     );

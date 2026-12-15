@@ -206,6 +206,8 @@ describe("the skipped question is recorded the same way on every path", () => {
         environment: "dev",
         resolver_reason: "authority_covered",
         covering_authority_id: authorityOf(f).id,
+        class: "run",
+        rule_id: authorityOf(f).id,
       };
       const audits = await skipAudits(f);
       expect(audits).toHaveLength(1);
@@ -215,7 +217,7 @@ describe("the skipped question is recorded the same way on every path", () => {
         result: "success",
         reason: "authority_covered",
       });
-      expect(audits[0]?.metadata).toEqual(metadata);
+      expect(audits[0]?.metadata).toEqual({ ...metadata, actor: audits[0]?.actor_id ?? null });
       const [call] = await toolCalls(f);
       expect(call?.tool).toBe(metadata.tool);
       expect(call?.confirmation_data).toMatchObject(metadata);

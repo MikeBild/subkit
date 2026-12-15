@@ -47,11 +47,18 @@ export interface ToolDescriptor {
 
 export type ConfirmReason = ToolModeRule | "held_writes";
 
+export interface ConfirmationReason {
+  readonly class: string;
+  readonly rule_id: string;
+  readonly scope: "workspace" | "driver" | "connector" | "action" | "builtin";
+  readonly change_url: string;
+}
+
 export interface ConfirmEnvelope {
   readonly tool: string;
   readonly pending_output: Record<string, unknown> | null;
   readonly policy_mode: "confirm_before_execution";
-  readonly reason: ConfirmReason;
+  readonly reason: ConfirmationReason;
   readonly tool_call_id: string;
   readonly approval_url?: string | null;
   readonly resume: string;

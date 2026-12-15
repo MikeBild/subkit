@@ -1,3 +1,4 @@
+import { runTerminalAbort } from './abort.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -118,25 +119,6 @@ export async function runRejections({ admin, boot, base, check, cli, digest, exe
       assert.doesNotMatch(refused.stderr, /at emitError|Bun v[0-9]/, 'Destination failure escaped the CLI error handler');
     });
 
-  await check('cli-abort-terminal-run-preserves-final-output',
-    'A cancellation arriving after successful completion cannot overwrite the persisted result or terminal state.',
-    async (row, observed) => {
-      const report = '### Final dispatch\n\nReceipt accepted.';
-      const id = await workflow(row, 'dont-abort-final-dispatch', [transform('report', 'complete')],
-        undefined, undefined, { output_transform: '{"result_markdown": ' + JSON.stringify(report) + '}' });
-      const start = await cli(row, ['workflows', 'run', id]);
-      assert.equal(start.exit, 0);
-      const run = executionId(start);
-      const path = root + '/' + run;
-      const before = await http(row, path);
-      assert.equal(before.status, 'succeeded');
-      assert.equal(before.result_markdown, report);
-      const stop = await cli(row, ['executions', 'abort', run]);
-      observed.refusal = { exit: stop.exit, output: stop.stdout + stop.stderr };
-      const after = await http(row, path);
-      observed.before = { status: before.status, report: before.result_markdown, finished: before.finished_at };
-      observed.after = { status: after.status, report: after.result_markdown, finished: after.finished_at };
-      assert.deepEqual(observed.after, observed.before);
-      assert.doesNotMatch(observed.refusal.output.trim(), /^aborted$/i, 'CLI must not report a successful abort for the completed run');
-    });
+  await runTerminalAbort({ check, cli, executionId, http, root, transform, workflow });
+
 }

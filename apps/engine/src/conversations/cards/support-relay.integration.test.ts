@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import {
   chatCards,
@@ -18,9 +18,10 @@ import {
   seedWorkflow,
 } from "../../tests/journeys/setup.ts";
 import { previewWorkflowAuthority } from "../../workflows/execution-authorities.ts";
+import { elicitationInput } from "./persistence/support-rows.ts";
 import { sendSupportCard } from "./support.ts";
 import { pollSupportReplies, SUPPORT_POLL_INTERVAL_MS } from "./support-poll.ts";
-import { SupportRelayError } from "./support-relay.ts";
+import { SupportRelayError, supportRelayReadiness } from "./support-relay.ts";
 
 let ctx: JourneyCtx;
 let principal: ResolvedPrincipal;
@@ -266,8 +267,15 @@ describe("support requests travel through the installed subkit-support workflows
   let ref = { conversation_id: "", card_id: "" };
   const start = new Date("2026-12-05T10:00:00.000Z");
 
-  test("send runs subkit-support-send with the redacted report and records the remote number", async () => {
+  test("the card says before sending that the relay is approved", async () => {
     ref = await supportCard("The run stops");
+    const input = (await elicitationInput(ctx.db, ctx.tenantId, ref.card_id)) as {
+      relay?: { workflow_id: string; ready: boolean };
+    };
+    expect(input.relay).toEqual({ workflow_id: expect.any(String), ready: true });
+  });
+
+  test("send runs subkit-support-send with the redacted report and records the remote number", async () => {
     const output = await send(ref);
     expect(output).toMatchObject({ sent: true });
     expect(central.reports).toHaveLength(1);
@@ -330,5 +338,28 @@ describe("support requests travel through the installed subkit-support workflows
     expect(await send(failing)).toMatchObject({ sent: true });
     const [status] = await statusCards(failing.conversation_id);
     expect(status?.payload).toMatchObject({ relay: "subkit-support", remote_number: 42 });
+  });
+
+  test("without an approval the relay reports it is not ready, before anyone sends", async () => {
+    const before = await supportRelayReadiness(ctx.db, ctx.tenantId);
+    expect(before?.ready).toBe(true);
+    await ctx.db
+      .update(workflowExecutionAuthorities)
+      .set({ revoked_at: sql`clock_timestamp()`, revoked_by: ctx.userId })
+      .where(
+        and(
+          eq(workflowExecutionAuthorities.tenant_id, ctx.tenantId),
+          eq(workflowExecutionAuthorities.workflow_id, before!.workflow_id),
+        ),
+      );
+    expect(await supportRelayReadiness(ctx.db, ctx.tenantId)).toEqual({
+      workflow_id: before!.workflow_id,
+      ready: false,
+    });
+    const unapproved = await supportCard("The export is empty");
+    const input = (await elicitationInput(ctx.db, ctx.tenantId, unapproved.card_id)) as {
+      relay?: { ready: boolean };
+    };
+    expect(input.relay?.ready).toBe(false);
   });
 });

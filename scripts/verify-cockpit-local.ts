@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { apiKeySession } from "./lib/api-key-session.ts";
 import {
   cockpitDemoBaseUrl,
   cockpitDemoStateDirectory,
@@ -80,8 +81,9 @@ async function main() {
     [200, 201],
   );
   const fileId = own("/v1/files", file);
+  const { cookie } = await apiKeySession(base, key);
   const download = await fetch(new URL(`/v1/files/${fileId}/content`, base), {
-    headers,
+    headers: { cookie },
     redirect: "error",
   });
   assert(

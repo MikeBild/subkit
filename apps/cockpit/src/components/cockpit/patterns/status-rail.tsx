@@ -53,6 +53,7 @@ export function StatusRail({
   title,
   aside,
   live,
+  working,
   testId,
   className,
 }: {
@@ -63,6 +64,7 @@ export function StatusRail({
   title?: string;
   aside?: ReactNode;
   live?: boolean;
+  working?: boolean;
   testId?: string;
   className?: string;
 }) {
@@ -78,6 +80,7 @@ export function StatusRail({
       {...(title ? { title } : {})}
       {...(aside ? { aside } : {})}
       {...(live === undefined ? {} : { live })}
+      {...(working ? { working } : {})}
       {...(testId ? { testId } : {})}
       {...(className ? { className } : {})}
     />

@@ -61,7 +61,7 @@ curl -fsSL --retry 3 "https://github.com/MikeBild/subkit/releases/download/$tag/
 cli_digest=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["asset_digests"]["subkit-linux-x64"].removeprefix("sha256:"))' "$runtime/evidence/release.json")
 printf '%s  %s\n' "$cli_digest" "$cli" | sha256sum -c -
 chmod 700 "$cli"
-test "$("$cli" --version)" = "${tag#v}"
+bash "$root/qa/lib/cli-subject-version.sh" "$("$cli" --version)"
 "${compose[@]}" up -d --wait --wait-timeout 240
 export QA_BASE="http://$("${compose[@]}" port engine 3000)"
 export QA_ENGINE_BINARY_SHA=$("${compose[@]}" exec -T engine sha256sum /usr/local/bin/engine.bin | cut -d' ' -f1)

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Journey, Suite } from "../core/catalog.ts";
@@ -78,7 +79,7 @@ export async function executeSuite(
     ...(process.env as Record<string, string>),
     ...context.subjectEnv,
     QA_RUNTIME: runtime,
-    QA_PROJECT: `subkit-journeys-${name}`.slice(0, 60),
+    QA_PROJECT: `subkit-journeys-${name.slice(0, 24)}-${randomUUID().slice(0, 18)}`,
     SUBKIT_HOST_PORT: String(hostPort),
     SUBKIT_DB_PORT: String(dbPort),
     QA_FIXTURE_PORT: String(fixturePort),
@@ -140,11 +141,17 @@ export async function executeSuite(
       (await readJson(join(evidenceDir, "cases.json")));
   // Exit 77 can supply environment diagnostics, but cannot prove a product verdict.
   if (result.exitCode === 77) {
-    const blocked = receipt as { status?: string; attempts?: { status?: string }[] } | null;
+    const blocked = receipt as {
+      status?: string;
+      attempts?: { status?: string }[];
+      cases?: { status?: string }[];
+    } | null;
     receipt =
       suite.kind === "launcher" && blocked?.status === "blocked" && Array.isArray(blocked.attempts)
         ? { ...blocked, attempts: blocked.attempts.filter((row) => row.status === "blocked") }
-        : null;
+        : suite.kind === "receipt" && Array.isArray(blocked?.cases)
+          ? { cases: blocked.cases.filter((row) => row.status === "blocked") }
+          : null;
   }
   const cleanupVerified = await teardownVerified(evidenceDir, suite.cleanupReceipt === true);
   const evidenceComplete = await requiredFilesPresent(evidenceDir, suite.requiredFiles);

@@ -14,6 +14,7 @@ import { storedContentHeaders } from "../../files/content-type.ts";
 import { downloadFileVersion, findLiveFile } from "../../files/service/index.ts";
 import { gateOtherMethods, requireAnyPermission } from "../middleware/require-permission.ts";
 import type { AppEnv } from "../openapi.ts";
+import { guardFileEgress } from "./file-egress.ts";
 import { fileActor } from "./files.ts";
 
 const TAG = "Files";
@@ -44,6 +45,11 @@ export function registerFileManageRoutes(app: OpenAPIHono<AppEnv>): void {
     responses: {
       200: { description: "OK" },
       404: { description: "not_found", content: { "application/json": { schema: ErrorSchema } } },
+      409: {
+        description:
+          "approval_required — an MCP client or API-key caller needs a person's approval under the Egress rule",
+        content: { "application/json": { schema: ErrorSchema } },
+      },
     },
   });
 
@@ -53,6 +59,7 @@ export function registerFileManageRoutes(app: OpenAPIHono<AppEnv>): void {
     const db = c.get("db");
     const row = await findLiveFile(db, actor.principal.tenant_id, parseFileIdOrThrow(id));
     if (!row) return c.json(notFound, 404);
+    await guardFileEgress(db, actor, row.id);
     const download = await downloadFileVersion(db, actor, row, version);
     if (!download) return c.json(versionNotFound, 404);
     return c.body(download.stream, 200, {

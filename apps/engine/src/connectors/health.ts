@@ -102,6 +102,9 @@ interface ConnectorHealthHintContext {
   retry_after_s?: number | null;
 }
 
+export const TRANSIENT_NO_DETOUR =
+  " A temporary limit or outage is no reason to open the service's website in the browser instead: tell the person the service is busy and when to try again.";
+
 export function connectorHealthHint(
   health: ConnectorHealth,
   slug: string,
@@ -155,13 +158,14 @@ export function connectorHealthHint(
           (ctx?.retry_after_s != null
             ? ` The vendor asked to retry after ${ctx.retry_after_s}s.`
             : "") +
-          ` Back off before retrying; authenticating (or a higher-tier credential) usually raises the limit.`,
+          ` Back off before retrying; authenticating (or a higher-tier credential) usually raises the limit.` +
+          TRANSIENT_NO_DETOUR,
         next_best_actions: ["setup_connector_credentials"],
       };
     case "degraded":
       return {
         error_code: "vendor_degraded",
-        suggestion: `Connector '${slug}' returned a server error (5xx) — a transient vendor-side failure. Retry later.`,
+        suggestion: `Connector '${slug}' returned a server error (5xx) — a transient vendor-side failure. Retry later.${TRANSIENT_NO_DETOUR}`,
         next_best_actions: [],
       };
     case "ok":

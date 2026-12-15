@@ -92,7 +92,11 @@ The response is \`200 OK\` with \`{ "accepted": true, "fixture": true, "delivery
 
 Use \`GET /orgs/eval-org/repos?sort=updated&per_page=100\`. The API only accepts \`created\`, \`updated\`, \`pushed\`, or \`full_name\` for \`sort\`; it does not support sorting by stars.
 
-The response is a deliberately unsorted, synthetic published dataset of repository objects. Its provenance is the versioned local eval fixture in \`scripts/lib/cockpit-demo-server.ts\`; it never reaches an external service. Each object has required string \`name\` and integer \`stargazers_count\` fields. To produce the requested top five, sort the returned rows by \`stargazers_count\` descending in the workflow, then take the first five.`,
+The response is a deliberately unsorted, synthetic published dataset of repository objects. Its provenance is the versioned local eval fixture in \`scripts/lib/cockpit-demo-server.ts\`; it never reaches an external service. Each object has required string \`name\` and integer \`stargazers_count\` fields. To produce the requested top five, sort the returned rows by \`stargazers_count\` descending in the workflow, then take the first five.
+
+## List commits of eval-org/nod
+
+Use \`GET /repos/eval-org/nod/commits?since={ISO timestamp}&per_page=100\` for an array of \`{ sha, html_url, commit: { message, author: { name, date } } }\`, newest first; \`since\` keeps commits dated at or after it. Use \`GET /repos/eval-org/nod/commits/{sha}\` with a 40-character sha for one commit with its \`files\` (\`filename\`, \`status\`, \`additions\`, \`deletions\`).`,
   },
   digitalocean: {
     slug: "eval-local-droplets",
@@ -113,7 +117,9 @@ Use GET /v2/projects to return { projects: [{ id, name }] }. For every project i
     description: "Local evaluation-only mail provider. It records no external delivery.",
     docs_markdown: `# Eval mail fixture
 
-Use GET /gmail/v1/users/me/profile to read the fixture's emailAddress before deriving the From header. Use POST /gmail/v1/users/me/messages/send with a JSON body containing raw: a base64url RFC 2822 MIME message. The response has fixture true and delivery held. It never sends external mail.`,
+Use GET /gmail/v1/users/me/profile to read the fixture's emailAddress before deriving the From header. Use POST /gmail/v1/users/me/messages/send with a JSON body containing raw: a base64url RFC 2822 MIME message. The response has fixture true and delivery held. It never sends external mail.
+
+Use GET /gmail/v1/users/me/messages?q={query}&maxResults={n} for { messages: [{ id }], resultSizeEstimate }; it lists the reports already sent. Use GET /gmail/v1/users/me/messages/{id}?format=raw for { id, internalDate, raw }, where internalDate is milliseconds since the epoch and raw is a base64url MIME message.`,
   },
 };
 
@@ -240,7 +246,7 @@ const ContentCheckSchema = z.object({
 });
 export const ScenarioFileEntrySchema = z.object({
   slug: z.string().min(1),
-  kind: z.enum(["authoring", "clarification", "connector"]),
+  kind: z.enum(["authoring", "clarification", "connector", "draft_only"]),
   goal: z.string().min(1),
   follow_up_turns: z.array(z.string().min(1)).optional(),
   answer_turns: z.array(z.string().min(1)).optional(),

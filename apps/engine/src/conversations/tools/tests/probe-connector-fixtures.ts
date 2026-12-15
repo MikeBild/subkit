@@ -20,7 +20,11 @@ export let ctx: TestDb;
 export let server: Server;
 export let baseUrl: string;
 export let captured: CapturedReq[] = [];
-export let nextResponse: { status: number; body: string; headers?: Record<string, string> } = {
+export let nextResponse: {
+  status: number;
+  body: string | Buffer;
+  headers?: Record<string, string>;
+} = {
   status: 200,
   body: JSON.stringify({ data: [{ id: "cust_42", email: "ada@example.test" }] }),
   headers: { "content-type": "application/json" },

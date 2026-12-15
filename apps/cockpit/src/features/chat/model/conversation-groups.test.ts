@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  clusterBySubject,
   conversationGroupOf,
   groupConversations,
   parsePinned,
@@ -35,6 +36,31 @@ describe("conversation groups", () => {
     );
     expect(groups.map((group) => group.id)).toEqual(["today", "yesterday", "older"]);
     expect(groups[0]?.items.map((item) => item.id)).toEqual(["t2", "t1"]);
+  });
+
+  test("conversations about the same task or workflow sit together under the latest one", () => {
+    const ordered = [
+      { ...row("a", 0), target_workflow_id: "wf-1" },
+      row("b", 0),
+      { ...row("c", 0), task_id: "task-1", target_workflow_id: "wf-1" },
+      { ...row("d", 0), target_workflow_id: "wf-1" },
+      { ...row("e", 0), task_id: "task-1" },
+    ];
+    expect(clusterBySubject(ordered).map((item) => item.id)).toEqual(["a", "d", "b", "c", "e"]);
+    const groups = groupConversations(
+      [
+        { ...row("t1", 0), last_activity_at: at(0, 14), target_workflow_id: "wf-1" },
+        { ...row("t2", 0), last_activity_at: at(0, 13) },
+        { ...row("t3", 0), last_activity_at: at(0, 12), target_workflow_id: "wf-1" },
+        { ...row("y1", 1), target_workflow_id: "wf-1" },
+      ],
+      new Set(),
+      NOW,
+    );
+    expect(groups.map((group) => group.items.map((item) => item.id))).toEqual([
+      ["t1", "t3", "t2"],
+      ["y1"],
+    ]);
   });
 
   test("a pin toggles on and off and survives broken storage", () => {

@@ -51,7 +51,7 @@ class LocalConnectorNavigationTest(unittest.TestCase):
         phase = journeys.by_id()[CASE].phases[0]
         starts = [i for i, step in enumerate(phase) if step.get("any") == ["Add connector"]]
         self.assertEqual(len(starts), 2)
-        self.assertEqual(starts[0] - 1, failed["index"])
+        self.assertEqual(phase[starts[0] - 1]["any"], ["Connectors"])
 
         source = [(HERE / "tests/connector_navigation.swift").read_text(), driver_press_source(),
                   "overview = " + json.dumps(failed["ax_texts"], ensure_ascii=False)]
@@ -62,7 +62,9 @@ class LocalConnectorNavigationTest(unittest.TestCase):
         ]
         expected = []
         for leg, start in zip(("http", "https"), starts):
-            steps = phase[start - 1:start + 1]
+            # Historical v13.3.0 boundary retains coverage of the driver reveal option.
+            steps = [{**journeys.press("Connectors"), "reveal_with": "Toggle navigation"},
+                     journeys.press("Add connector")]
             for step in steps:
                 self.assertFalse(step.get("optional"))
                 self.assertFalse(step.get("assert"))
@@ -82,3 +84,25 @@ class LocalConnectorNavigationTest(unittest.TestCase):
         for (leg, state, expected_trace), actual in zip(expected, traces):
             with self.subTest(leg=leg, navigation=state):
                 self.assertEqual(actual, expected_trace)
+
+    def test_bug_1446_released_settings_path_reaches_each_connector_wizard(self):
+        source = [(HERE / "tests/settings_navigation.swift").read_text(), driver_press_source()]
+        expected = []
+        for name in (CASE, "desktop-user-confirms-stdio-connector-in-local-workspace"):
+            phase = journeys.by_id()[name].phases[0]
+            starts = [i for i, step in enumerate(phase) if step.get("any") == ["Add connector"]]
+            for start in starts:
+                steps = phase[start - 2:start + 1]
+                self.assertTrue(all(not step.get("optional") for step in steps))
+                entry = ", ".join(swift_step(step) for step in steps)
+                for works, trace in (("true", "completed|Settings|Connectors|Add connector"),
+                                     ("false", "not-found|Settings")):
+                    source.append(f"replay([{entry}], settingsWorks: {works})")
+                    expected.append(trace)
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "settings.swift"
+            script.write_text("\n".join(source))
+            run = subprocess.run(["bash", HERE / "tests/run-swift-replay.sh", script],
+                                 capture_output=True, text=True, timeout=90)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(run.stdout.splitlines(), expected)

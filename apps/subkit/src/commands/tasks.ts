@@ -80,6 +80,7 @@ const PAUSED_WORDS: Record<NonNullable<Task["paused_reason"]>, string> = {
 const LIMIT_WORDS: Partial<Record<NonNullable<TaskRun["failure_code"]>, string>> = {
   turn_limit_reached: "it reached its round limit and ended; start the task again",
   deadline_exceeded: "it reached its time limit and ended; start the task again",
+  question_expired: "its question went unanswered in time and it ended; start the task again",
 };
 
 export function taskCockpitUrl(client: Pick<EngineClient, "base">, taskId: string): string {

@@ -15,6 +15,8 @@ import {
 } from "../../conversations/public/elicitation.ts";
 import {
   assertConversationWriter,
+  conversationTurnInFlight,
+  conversationTurnStartedAfter,
   getConversation,
   isConversationReadable,
   patchConversation,
@@ -22,6 +24,7 @@ import {
 } from "../../conversations/public/lifecycle.ts";
 import {
   approvalHandleFromElicitationInput,
+  CorrelationKeyTakenError,
   elicitationInputForClient,
   resolvePublicBaseUrl,
   suggestConversationsByTopic,
@@ -52,10 +55,13 @@ import {
   CONVERSATION_TASK_TTL_MS,
 } from "../tasks/task-store.ts";
 import { readConversationCommit } from "./conversation-commit.ts";
+import { normalizeCorrelationKey } from "./conversation-correlation.ts";
 import {
   deliverPendingNativeElicitationCore,
   type NativeElicitationTransport,
 } from "./conversation-native-elicitation.ts";
+import { StartArgs } from "./conversation-start-args.ts";
+import { correlatedStart } from "./conversation-start-correlated.ts";
 import { finalRunLinkReply } from "./final-run-link-reply.ts";
 import { buildToolAnnotations } from "./tool-meta.ts";
 import { projectTurnEnvelopeForClient } from "./turn-projection.ts";
@@ -70,19 +76,6 @@ export function isConversationToolName(name: string): boolean {
   return conversationToolNames.has(name);
 }
 
-const StartArgs = z.object({
-  connector_id: z.string().optional(),
-  workflow_id: z.string().optional(),
-  message: z.string(),
-  intake_item_ids: z.array(z.string().uuid()).min(1).max(100).optional(),
-  model: z
-    .string()
-    .min(1)
-    .optional()
-    .describe(
-      "Optional chat model for this conversation: one of access.chat_models from ai_connection_status. It runs first; the other chat models stay fallbacks.",
-    ),
-});
 const AppendArgs = z.object({
   conversation_id: z.string(),
   message: z.string(),
@@ -108,6 +101,11 @@ const CommitArgs = z.object({
 });
 const SuggestRelatedArgs = z.object({
   message: z.string().min(1),
+  workflow_id: z
+    .string()
+    .uuid()
+    .optional()
+    .describe("The workflow the work is about: its open conversations come first."),
 });
 
 async function refusedChatModel(
@@ -132,7 +130,7 @@ export function listConversationTools(): Tool[] {
     {
       name: "conversation_start",
       title: "Start conversation",
-      description: `Create or edit a workflow or connector, or set up the domain knowledge and conventions that ground authoring (knowledge sources and skills) — this is the ONLY way to author on this surface, and the entry point for OAuth authorization. There is no separate build, draft, or dry-run tool to call: the engine performs every authoring step inside this conversation and surfaces the results to you here. Pass intake_item_ids to begin a persisted, selected clip review; inspect and prepare the clips in the conversation, then use its authenticated Cockpit conversation link for a person's final knowledge confirmation. Opens a new authoring conversation and runs the first turn in the background — returns immediately with a task to poll via conversation_get. ${MCP_ELICITATION_BLURB}.`,
+      description: `Create or edit a workflow or connector, or set up the domain knowledge and conventions that ground authoring (knowledge sources and skills) — this is the ONLY way to author on this surface, and the entry point for OAuth authorization. There is no separate build, draft, or dry-run tool to call: the engine performs every authoring step inside this conversation and surfaces the results to you here. Pass intake_item_ids to begin a persisted, selected clip review; inspect and prepare the clips in the conversation, then use its authenticated Cockpit conversation link for a person's final knowledge confirmation. Opens a new authoring conversation and runs the first turn in the background — returns immediately with a task to poll via conversation_get. One conversation per piece of work, so its context, draft and decisions carry over: pass a correlation_key that identifies the work (for example your thread id plus its subject). A later start with the same key continues that conversation: the message runs as its next turn and the reply says resumed: true. If it waits for an answer, the reply points to the open question instead; if it is still answering, the reply says so and nothing is added. A key that belongs to a conversation about another workflow or connector is refused with correlation_key_conflict. Without a key every start opens a new conversation; with workflow_id, the reply lists your other open conversations about that workflow under related_open_conversations. To continue a conversation whose id you know, use conversation_append. ${MCP_ELICITATION_BLURB}.`,
       inputSchema: jsonSchema(StartArgs),
       annotations: buildToolAnnotations("tenant_write", "conversation_start"),
       execution: { taskSupport: "optional" },
@@ -158,7 +156,7 @@ export function listConversationTools(): Tool[] {
       name: "conversation_get",
       title: "Get conversation",
       description:
-        "Poll the state of a backgrounded conversation turn. Returns status (working | completed | failed | input_required), the turn events when finished, the pending elicitation form when input is required, and the committed workflow id when committed. While status is working it also carries a heartbeat — phase, elapsed_ms, and last_action (the newest authoring step) — so you can tell an in-progress turn from a hung one; keep polling until status is no longer working.",
+        "Poll the state of a backgrounded conversation turn. Returns status (working | completed | failed | input_required), the turn events when finished, the pending elicitation form when input is required, and the committed workflow id when committed. While status is working it also carries a heartbeat — phase, elapsed_ms, and last_action (the newest authoring step) — so you can tell an in-progress turn from a hung one; keep polling until status is no longer working. Status is working only while a turn is queued, running or parked; when no turn runs (for example after a question expired unanswered) it is completed with an idle_reason.",
       inputSchema: jsonSchema(GetArgs),
       annotations: buildToolAnnotations("tenant_read", "conversation_get"),
       execution: { taskSupport: "forbidden" },
@@ -176,7 +174,7 @@ export function listConversationTools(): Tool[] {
       name: "suggest_related_conversations",
       title: "Suggest related conversations",
       description:
-        "Before starting a NEW conversation, check whether this prompt continues a prior one. Returns your prior conversations whose topic is semantically related (ranked, the caller's own only), so you can resume with conversation_append(conversation_id) instead of losing the earlier context — or start fresh if none is returned. Suggestion only: it never resumes anything itself.",
+        "Before starting a NEW conversation, check whether this prompt continues a prior one. Returns your open conversations (active or waiting for an answer, the caller's own only): with workflow_id, the ones about that workflow first (match same_workflow), then those whose topic is semantically related (match topic). Resume one with conversation_append(conversation_id) instead of losing the earlier context, or start fresh if none is returned. Suggestion only: it never resumes anything itself.",
       inputSchema: jsonSchema(SuggestRelatedArgs),
       annotations: buildToolAnnotations("tenant_read", "suggest_related_conversations"),
       execution: { taskSupport: "forbidden" },
@@ -247,6 +245,7 @@ type BackgroundTurnParams = {
   answer_channel?: "model_relay" | "mcp_native";
   reuse_task_id?: string;
   resumed?: boolean;
+  extra?: Record<string, unknown>;
   conversation_url?: string;
   conversation_path?: string;
   conversation_next_action?: string;
@@ -347,6 +346,7 @@ async function backgroundTurnReserved(
     mcp_task_id: taskId,
     turn_id: p.turn_id,
     ...(p.resumed ? { resumed: true } : {}),
+    ...p.extra,
     ...(p.conversation_url ? { conversation_url: p.conversation_url } : {}),
     ...(p.conversation_path ? { conversation_path: p.conversation_path } : {}),
     ...(p.conversation_next_action ? { conversation_next_action: p.conversation_next_action } : {}),
@@ -511,6 +511,31 @@ export async function handleConversationTool(
     if (name === "conversation_start") {
       const parsed = StartArgs.safeParse(args);
       if (!parsed.success) return errorText("message is required");
+      const keyed = normalizeCorrelationKey(parsed.data.correlation_key);
+      if (!keyed.ok) return errorText(keyed.message);
+      const key = keyed.key;
+      const correlation = correlatedStart({
+        db,
+        principal,
+        key,
+        requested: {
+          workflow_id: parsed.data.workflow_id,
+          connector_id: parsed.data.connector_id,
+          intake_item_ids: parsed.data.intake_item_ids,
+        },
+        append: (conversation_id) =>
+          handleConversationTool({
+            ...p,
+            name: "conversation_append",
+            args: {
+              conversation_id,
+              message: parsed.data.message,
+              ...(parsed.data.model ? { model: parsed.data.model } : {}),
+            },
+          }),
+      });
+      const resumed = await correlation.resumeIfKnown();
+      if (resumed) return resumed;
       const refused = await refusedChatModel(db, principal.tenant_id, parsed.data.model);
       if (refused) return refused;
       if (parsed.data.intake_item_ids?.length) {
@@ -528,33 +553,58 @@ export async function handleConversationTool(
         if (selected.some((item) => item === null))
           return errorText("selected intake item not found");
       }
-      const created = await createConversation(
-        {
-          tenant_id: principal.tenant_id,
-          actor_id: principal.id,
+      let created: Awaited<ReturnType<typeof createConversation>>;
+      try {
+        created = await createConversation(
+          {
+            tenant_id: principal.tenant_id,
+            actor_id: principal.id,
+            principal,
+            ...(key ? { correlation_key: key, reserve_first_turn: true } : {}),
+            ...(parsed.data.connector_id ? { connector_id: parsed.data.connector_id } : {}),
+            ...(parsed.data.workflow_id ? { workflow_id: parsed.data.workflow_id } : {}),
+            ...(parsed.data.intake_item_ids?.length
+              ? { intake_item_ids: parsed.data.intake_item_ids }
+              : {}),
+            initial_message: parsed.data.message,
+            ...(parsed.data.model ? { model: parsed.data.model } : {}),
+            ...(playground ? { playground } : {}),
+            origin_client: principalOrigin(principal),
+            surface: "mcp",
+          },
+          db,
+        );
+      } catch (error) {
+        const winner =
+          error instanceof CorrelationKeyTakenError ? await correlation.resumeIfKnown() : null;
+        if (winner) return winner;
+        throw error;
+      }
+      const related = await correlation.related(created.conversation.id);
+      const turn = (turn_id?: string) =>
+        backgroundTurn({
+          db,
           principal,
-          ...(parsed.data.connector_id ? { connector_id: parsed.data.connector_id } : {}),
-          ...(parsed.data.workflow_id ? { workflow_id: parsed.data.workflow_id } : {}),
-          ...(parsed.data.intake_item_ids?.length
-            ? { intake_item_ids: parsed.data.intake_item_ids }
-            : {}),
-          initial_message: parsed.data.message,
-          ...(parsed.data.model ? { model: parsed.data.model } : {}),
-          ...(playground ? { playground } : {}),
-          origin_client: principalOrigin(principal),
-          surface: "mcp",
-        },
-        db,
-      );
-      return backgroundTurn({
-        db,
-        principal,
-        conversation_id: created.conversation.id,
-        kind: "start",
-        user_message_id: created.initial_message_id,
-        ...(taskAugmented ? { taskAugmented } : {}),
-        ...cockpitConversationHandoff(created.conversation.id),
-      });
+          conversation_id: created.conversation.id,
+          kind: "start",
+          user_message_id: created.initial_message_id,
+          ...(turn_id ? { turn_id } : {}),
+          ...(taskAugmented ? { taskAugmented } : {}),
+          ...cockpitConversationHandoff(created.conversation.id),
+          extra: {
+            ...(key ? { correlation_key: key } : {}),
+            ...(related ? { related_open_conversations: related } : {}),
+          },
+        });
+      return created.first_turn_id
+        ? withReservedConversationTurn(
+            db,
+            principal.tenant_id,
+            created.conversation.id,
+            turn,
+            created.first_turn_id,
+          )
+        : turn();
     }
 
     if (name === "conversation_append") {
@@ -674,7 +724,12 @@ export async function handleConversationTool(
       const parsed = SuggestRelatedArgs.safeParse(args);
       if (!parsed.success) return errorText("message is required");
       const suggestions = await suggestConversationsByTopic(
-        { tenant_id: principal.tenant_id, owner_id: principal.id, message: parsed.data.message },
+        {
+          tenant_id: principal.tenant_id,
+          owner_id: principal.id,
+          message: parsed.data.message,
+          ...(parsed.data.workflow_id ? { workflow_id: parsed.data.workflow_id } : {}),
+        },
         db,
       );
       return successText({ suggestions });
@@ -744,6 +799,8 @@ async function conversationGet(
     if (detail.conversation.status === "awaiting_input") {
       return successText({ status: "input_required", conversation_id, ...chosen });
     }
+    if (!(await conversationTurnInFlight(db, principal.tenant_id, conversation_id)))
+      return idleConversation(db, principal.tenant_id, conversation_id, chosen);
     return workingHeartbeat(
       db,
       principal.tenant_id,
@@ -761,7 +818,9 @@ async function conversationGet(
       failure_reason: latest.failure_reason,
     });
   }
+  const turnInFlight = await conversationTurnInFlight(db, principal.tenant_id, conversation_id);
   const respondInFlight =
+    turnInFlight &&
     latest.kind === "respond_elicitation" &&
     latest.job_id != null &&
     !latest.result &&
@@ -828,6 +887,17 @@ async function conversationGet(
       input: elicitationInputForClient(pending.input),
     });
   }
+  if (!turnInFlight) {
+    const idle = await idleReason(db, principal.tenant_id, conversation_id);
+    if (idle === "question_expired")
+      return idleConversation(db, principal.tenant_id, conversation_id, chosen, idle);
+    return successText({
+      status: "failed",
+      conversation_id,
+      ...chosen,
+      failure_reason: "conversation_turn_ended_without_result",
+    });
+  }
   return workingHeartbeat(
     db,
     principal.tenant_id,
@@ -835,6 +905,42 @@ async function conversationGet(
     latest.created_at.getTime(),
     chosen,
   );
+}
+
+async function idleReason(
+  db: Db,
+  tenant_id: string,
+  conversation_id: string,
+): Promise<"question_expired" | "idle"> {
+  const [newest] = await listElicitationsForConversation(tenant_id, conversation_id, db);
+  if (newest?.status !== "timeout") return "idle";
+  const answeredLater = await conversationTurnStartedAfter(
+    db,
+    tenant_id,
+    conversation_id,
+    new Date(newest.created_at),
+  );
+  return answeredLater ? "idle" : "question_expired";
+}
+
+async function idleConversation(
+  db: Db,
+  tenant_id: string,
+  conversation_id: string,
+  chosen: ReturnType<typeof conversationModel>,
+  known?: "question_expired" | "idle",
+): Promise<HandleConversationToolResult> {
+  const reason = known ?? (await idleReason(db, tenant_id, conversation_id));
+  return successText({
+    status: "completed",
+    conversation_id,
+    ...chosen,
+    idle_reason: reason,
+    note:
+      reason === "question_expired"
+        ? "No turn is running: the last question expired unanswered. Send conversation_append to continue the conversation."
+        : "No turn is running. Send conversation_append to continue the conversation.",
+  });
 }
 
 async function workingHeartbeat(

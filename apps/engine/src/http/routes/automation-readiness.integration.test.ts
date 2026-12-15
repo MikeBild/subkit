@@ -45,8 +45,11 @@ test("saving a workflow whose request depends on data reports that no approval c
   expect(created.automation_readiness?.state).toBe("repair_required");
   expect(created.automation_readiness?.issues).toContainEqual({
     step_id: "send",
-    code: "dynamic_request",
+    code: "no_boundary",
   });
+  expect(created.automation_readiness?.repair_guidance.map((entry) => entry.code)).toContain(
+    "no_boundary",
+  );
 
   const scheduled = await api("/v1/schedules", {
     method: "POST",

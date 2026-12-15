@@ -86,6 +86,13 @@ const ListExecutionsQuery = z
       .describe(
         "Filter by whether one or more steps were held. `true` returns only runs with held effects; `false` returns runs without them.",
       ),
+    hold_writes: z
+      .enum(["true", "false"])
+      .transform((value) => value === "true")
+      .optional()
+      .describe(
+        "Filter by trial runs. `true` returns only runs started with writes held (nothing was sent, even when no write step was reached); `false` returns only real runs.",
+      ),
     parent_execution_id: z.string().uuid().optional(),
     device_id: z
       .string()
@@ -161,6 +168,7 @@ function listOptionsFromQuery(q: ListQuery): Omit<ListExecutionsOptions, "princi
     ...(q.started_from !== undefined ? { started_from: new Date(q.started_from) } : {}),
     ...(q.started_to !== undefined ? { started_to: new Date(q.started_to) } : {}),
     ...(q.held_effects !== undefined ? { held_effects: q.held_effects } : {}),
+    ...(q.hold_writes !== undefined ? { hold_writes: q.hold_writes } : {}),
     ...(q.parent_execution_id !== undefined ? { parent_execution_id: q.parent_execution_id } : {}),
     ...(q.device_id !== undefined ? { device_id: q.device_id } : {}),
   };
