@@ -1,3 +1,4 @@
+import {fixtureWorkflow, fixturePath} from '../lib/recipe-fixture.mjs';
 import {recipeJson, RecipeCliError} from '../lib/recipe-cli.mjs';
 import assert from 'node:assert/strict';
 import {account,wanted,unrelated,callSid,from,to,other,reminder,root} from "./fixture.mjs";
@@ -139,8 +140,8 @@ async function screenshot(name) {
 async function workflow(slug, variant, edit) {
   const recipe=await api('GET','/v1/connector-templates/twilio/recipes/'+slug);
   originals[slug]=recipe;
-  const definition=structuredClone(recipe.workflow);
-  if (edit) edit(definition.steps[0],definition);
+  const definition=fixtureWorkflow(recipe,savedConnector);
+  if (edit) edit(definition.steps.find(step=>step.kind==='request'),definition);
   const identity='qa-twilio-'+slug+'-'+variant;
   const def={...definition,name:recipe.workflow.name+' '+variant,slug:identity};
   edited[identity]={base:slug,changed_steps:edit?definition.steps:null,workflow_name:def.name};
@@ -198,9 +199,8 @@ async function run(workflow,input,measurements) {
   return actual;
 }
 function bind(step, staticPath) {
-  const prefix='${connector.twilio.base_url}';
-  assert.ok(step.url.startsWith(prefix));
-  step.path=staticPath??step.url.slice(prefix.length);
+  const path=fixturePath(step,savedConnector);
+  step.path=staticPath??path;
   delete step.url;
   step.connector_id=connector.id;
   const variables=Object.fromEntries([...step.path.matchAll(/\$\{(input\.[a-z_]+)\}/g)]

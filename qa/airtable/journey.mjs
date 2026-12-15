@@ -1,3 +1,4 @@
+import {fixtureWorkflow, fixturePath} from '../lib/recipe-fixture.mjs';
 import {recipeJson} from '../lib/recipe-cli.mjs';
 import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -138,7 +139,7 @@ async function screenshot(name) {
 async function workflow(slug, variant, edit, activateOnly = false) {
   const recipe=await api('GET','/v1/connector-templates/airtable/recipes/'+slug);
   originals[slug]=recipe;
-  const definition=structuredClone(recipe.workflow);
+  const definition=fixtureWorkflow(recipe,savedConnector);
   if (edit) {
     bind(definition.steps[0]);
     edit(definition.steps[0],definition);
@@ -202,8 +203,8 @@ async function run(workflow,input,measurements) {
   return actual;
 }
 function bind(step) {
-  assert.ok(step.url.startsWith('${connector.airtable.base_url}'));
-  step.path=step.url.slice('${connector.airtable.base_url}'.length);
+  const path=fixturePath(step,savedConnector);
+  step.path=path;
   delete step.url;
   step.connector_id=connector.id;
   const variables=Object.fromEntries([...step.path.matchAll(/\$\{(input\.[a-z_]+)\}/g)]
