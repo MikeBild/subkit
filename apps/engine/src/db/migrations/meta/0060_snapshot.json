@@ -1,6 +1,6 @@
 {
-  "id": "e0faa0e1-82bb-427e-ae27-cb3ab7235f6f",
-  "prevId": "bc9b4e9a-7976-4654-a563-e7b5de359a59",
+  "id": "591fa430-1f58-41bf-b76b-0f469e63906b",
+  "prevId": "e0faa0e1-82bb-427e-ae27-cb3ab7235f6f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6199,6 +6199,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "seq": {
+          "name": "seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "nextval('conversation_event_seq')"
         }
       },
       "indexes": {
@@ -6347,6 +6354,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "seq": {
+          "name": "seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "nextval('conversation_event_seq')"
         }
       },
       "indexes": {
