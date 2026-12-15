@@ -69,15 +69,29 @@ export function receivedOf(requests) {
   };
 }
 
-// Renewal summary: authorization-server log (kind oauth) and MCP server log after the first
-// access token (serial `firstSerial`) expired, plus the reader's tool listing at that time.
-export function renewedOf({ inspected, oauthLines, mcpLines, firstSerial, authorizeTotal }) {
+// A refresh can precede the final inspection. Follow its fixture serial from
+// the original code exchange to an actual tools/list after that token expired.
+export function renewedOf({ inspected, cellLines, inspectedAfter, mcpHost, firstSerial }) {
+  const renewedSerials = new Set();
+  let accepted = false;
+  let browserSignIns = 0;
+  for (const line of cellLines) {
+    if (line.kind === 'oauth') {
+      if (line.endpoint === 'authorize' && line.status === 302) browserSignIns++;
+      if (line.endpoint === 'token' && line.grant_type === 'refresh_token' && line.status === 200 &&
+          Number.isInteger(firstSerial) && line.initial_serial === firstSerial &&
+          Number.isInteger(line.serial) && line.serial > firstSerial) renewedSerials.add(line.serial);
+    } else if (line.kind === 'mcp' && line.host === mcpHost && line.ts >= inspectedAfter &&
+               line.rpc === 'tools/list' && line.status === 200 && renewedSerials.has(line.serial)) {
+      accepted = true;
+    }
+  }
   return {
     status: inspected.status,
     tools: inspected.tools,
-    refreshed: oauthLines.some(l => l.endpoint === 'token' && l.grant_type === 'refresh_token' && l.status === 200),
-    newer_token_accepted: mcpLines.some(l => l.status === 200 && Number.isInteger(l.serial) && l.serial > firstSerial),
-    browser_sign_ins: authorizeTotal,
+    refreshed: renewedSerials.size > 0,
+    newer_token_accepted: accepted,
+    browser_sign_ins: browserSignIns,
   };
 }
 
