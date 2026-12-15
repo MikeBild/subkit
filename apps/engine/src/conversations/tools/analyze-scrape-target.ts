@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { XMLValidator } from "fast-xml-parser";
 import { getConfig } from "../../config/loader.ts";
 import { getDriverFetch } from "../../connectors/drivers/fetch-seam.ts";
 import { assertEgressAllowedResolved, EgressBlockedError } from "../../connectors/egress-guard.ts";
@@ -69,7 +70,7 @@ async function countSitemapEntries(
       return { count: null };
     }
     const text = await readBodyCapped(res, SITEMAP_MAX_BYTES, sitemapUrl, signal);
-    if (!hasSitemapRoot(text)) return { count: null };
+    if (!hasSitemapRoot(text) || XMLValidator.validate(text) !== true) return { count: null };
     let count = 0;
     for (const _ of text.matchAll(SITEMAP_LOC_RE)) count += 1;
     return { count };

@@ -299,6 +299,29 @@ describe("analyze_scrape_target / verification availability", () => {
     });
   }
 
+  for (const body of [
+    "<urlset><url><loc>https://example.com/a</loc></urlset>",
+    "<urlset><url></different></urlset>",
+  ]) {
+    seamTest(`AC-5: malformed sitemap content remains unverified: ${body}`, async () => {
+      fetchSpy = installFetch(
+        makeFetch({
+          "https://example.com/robots.txt": { status: 404 },
+          "https://example.com/sitemap.xml": { body },
+        }),
+      );
+      const out = await analyzeScrapeTargetTool.execute(ctx(), {
+        target_url: "https://example.com/",
+      });
+      expect(out.data).toMatchObject({
+        verdict: "yellow",
+        sitemap_entry_count: null,
+        details: { verification_unavailable: "sitemap" },
+      });
+      expect(draft.session?.scrape_findings).toHaveLength(1);
+    });
+  }
+
   seamTest("a verified empty sitemap still counts as zero", async () => {
     fetchSpy = installFetch(
       makeFetch({
