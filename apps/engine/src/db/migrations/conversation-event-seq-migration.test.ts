@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { runMigrations } from "../migrate.ts";
+import { createRowSecurityDb } from "../tests/row-security-setup.ts";
 import { createTestDb, TEST_DB_HOOK_TIMEOUT } from "../tests/setup.ts";
 import { EMBEDDED_MIGRATIONS } from "./embedded.ts";
 
@@ -16,6 +17,9 @@ test("the event order is added without rewriting the conversation tables", () =>
     );
   }
   expect(sql).not.toMatch(/ADD COLUMN "seq" bigint DEFAULT/);
+  expect(sql).toContain(
+    'ALTER SEQUENCE "conversation_event_seq" OWNED BY "conversation_messages"."seq";',
+  );
   const journal = JSON.parse(readFileSync(`${import.meta.dir}/meta/_journal.json`, "utf8"));
   const index = journal.entries.findIndex((entry: { tag: string }) => entry.tag === TAG);
   expect(index).toBeGreaterThan(0);
@@ -78,6 +82,28 @@ test(
       expect(new Set(order).size).toBe(3);
     } finally {
       await ctx.cleanup();
+    }
+  },
+  TEST_DB_HOOK_TIMEOUT,
+);
+
+test(
+  "the event order sequence moves with its table, so a new owner can dump it",
+  async () => {
+    const rls = await createRowSecurityDb("conversation_event_seq_owner");
+    try {
+      const { rows: owners } = await rls.ctx.pool.query<{ owner: string }>(
+        `SELECT pg_get_userbyid(c.relowner) AS owner
+           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'subkit' AND c.relname = 'conversation_event_seq'`,
+      );
+      expect(owners[0]?.owner).toBe(rls.owner.role);
+      const { rows } = await rls.owner.pool.query<{ is_called: boolean }>(
+        "SELECT is_called FROM subkit.conversation_event_seq",
+      );
+      expect(rows).toHaveLength(1);
+    } finally {
+      await rls.cleanup();
     }
   },
   TEST_DB_HOOK_TIMEOUT,
