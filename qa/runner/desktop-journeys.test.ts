@@ -140,6 +140,15 @@ test("AC-3: archived receipt retains preflight operands when no native case star
     plist_version_type: "str",
     matches: false,
   };
+  const outerPreflight = {
+    signature: { status: "failed", exit_code: 1 },
+    expected_version: "14.11.2",
+    plist_version_repr: "'14.11.2'",
+    plist_version_type: "str",
+    version_matches: true,
+    bundle_basename: "SubKit.app",
+    selected_cases: [ids[1]],
+  };
   try {
     const execution = await executeSuite(
       "desktop-nightly",
@@ -156,7 +165,8 @@ test("AC-3: archived receipt retains preflight operands when no native case star
 import os, sys
 from pathlib import Path
 (Path(os.environ['QA_EVIDENCE']) / 'desktop-preflight.json').write_text(${JSON.stringify(JSON.stringify(preflight))})
-sys.exit(1)
+(Path(os.environ['QA_EVIDENCE']) / 'desktop-outer-preflight.json').write_text(${JSON.stringify(JSON.stringify(outerPreflight))})
+sys.exit(77)
 `,
         ],
       },
@@ -170,9 +180,10 @@ sys.exit(1)
       },
     );
     const receipt = await Bun.file(join(execution.evidenceDir, "receipts.json")).json();
+    expect(receipt.outer_preflight).toEqual(outerPreflight);
     expect(receipt.preflight).toEqual(preflight);
     expect(receipt.cases).toEqual([]);
-    expect(execution.run.exitCode).toBe(1);
+    expect(execution.run.exitCode).toBe(77);
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }

@@ -101,3 +101,20 @@ Tests drive `main` with real plist fixtures and a mocked compiler boundary for
 matching, mismatching and non-string values, plus receipt export on early exit.
 The next owner-coordinated run uses the changed SHA and the same v14.11.2 pin;
 this instrumentation does not establish a native language or release defect.
+
+## v362: hosted wrapper decision
+
+The hosted catalog enters local.py before run.py; its preinstalled-bundle guard
+can exit before either subject or inner preflight exists. Persist a separate
+desktop-outer-preflight.json before that guard, and export it as outer_preflight
+in receipts.json. Retain only codesign status/exit code, expected version, typed
+bounded plist representation, bundle basename, selected cases and version match.
+Do not export subprocess output or parent paths. Keep inner preflight separate.
+
+Tests exercise real plist files with codesign and child processes replaced at the
+OS boundary: signature failure with matching version, version mismatch with valid
+signature, non-string version, both failures, and success. Verify early exits
+never launch the child, preserve the hosted bundle and retain evidence; success
+still checks the digest and reaches the child. Receipt integration covers zero
+cases and preserves both preflight records. Publish for one owner-coordinated
+v14.11.2 language run; only its new observations can resolve the native rejection.

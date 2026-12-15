@@ -7,6 +7,54 @@ import run
 
 
 class InputPreferencesTest(unittest.TestCase):
+    def test_ac3_outer_preflight_distinguishes_guards_and_success(self):
+        import hashlib
+        import os
+        import plistlib
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import local
+
+        for signature, actual, expected_exit in ((1, "14.11.2", 77),
+                (0, "14.11.3", 77), (0, 14, 77), (1, "14.11.3", 77),
+                (0, "14.11.2", 0)):
+            with self.subTest(signature=signature, actual=actual), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                app = root / "SubKit.app"
+                (app / "Contents").mkdir(parents=True)
+                (app / "Contents/Info.plist").write_bytes(plistlib.dumps({
+                    "CFBundleShortVersionString": actual}))
+                dmg = b"signed fixture"
+                (root / "subkit-desktop-mac-arm64.dmg").write_bytes(dmg)
+                release = {"version": "14.11.2", "tag": "v14.11.2",
+                    "product_commit": "a" * 40, "asset_digests": {
+                        "subkit-desktop-mac-arm64.dmg": hashlib.sha256(dmg).hexdigest()}}
+                calls = []
+                def process(command, **kwargs):
+                    calls.append(command)
+                    return SimpleNamespace(returncode=signature if command[0] == "/usr/bin/codesign" else 0)
+                with patch.dict(os.environ, QA_RUNTIME=tmp, QA_RELEASE=json.dumps(release)), \
+                     patch.object(local.platform, "system", return_value="Darwin"), \
+                     patch.object(local.platform, "machine", return_value="arm64"), \
+                     patch.object(local.subprocess, "run", side_effect=process), \
+                     patch.object(local.sys, "argv", ["local.py", "--only", "desktop-language-persists"]):
+                    self.assertEqual(local.main(), expected_exit)
+                path = root / "evidence/desktop-outer-preflight.json"
+                self.assertTrue(path.exists(), "outer operands must survive either guard")
+                self.assertEqual(json.loads(path.read_text()), {
+                    "signature": {"status": "passed" if signature == 0 else "failed", "exit_code": signature},
+                    "expected_version": "14.11.2",
+                    "plist_version_repr": repr(actual), "plist_version_type": type(actual).__name__,
+                    "version_matches": actual == "14.11.2", "bundle_basename": "SubKit.app",
+                    "selected_cases": ["desktop-language-persists"]})
+                self.assertNotIn(tmp, path.read_text())
+                self.assertEqual(len(calls), 2 if expected_exit == 0 else 1)
+                self.assertEqual(calls[0][:4], ["/usr/bin/codesign", "--verify", "--deep", "--strict"])
+                self.assertTrue(app.exists())
+                self.assertTrue((root / "evidence/teardown.json").exists())
+                self.assertEqual((root / "evidence/desktop-subject.json").exists(), expected_exit == 0)
+
     def test_ac3_preflight_records_version_operands_without_relaxing_guard(self):
         import os
         import plistlib
