@@ -20,6 +20,9 @@ import {
   getMcpConnector,
   makeMcpOAuthProvider,
   mcpLocalScope,
+  mcpRedirectUriProblem,
+  type RedirectUriProblem,
+  readResourceChallenge,
   redactUpstreamDetail,
   sdkAuth,
 } from "../../../mcp/index.ts";
@@ -40,6 +43,13 @@ export type McpAuthorizationStart =
   | { ok: false; failure: "not_found" }
   | { ok: false; failure: "not_this_route"; route: string | null }
   | { ok: false; failure: "no_public_address" }
+  | {
+      ok: false;
+      failure: "redirect_not_allowed";
+      problem: RedirectUriProblem;
+      redirect_uri: string;
+    }
+  | { ok: false; failure: "registration_failed"; issuer: string }
   | { ok: false; failure: "start_failed" };
 
 export async function startMcpAuthorization(p: {
@@ -67,6 +77,10 @@ export async function startMcpAuthorization(p: {
 
   const redirect_uri = buildMcpOAuthRedirectUri({ req: p.req });
   if (!redirect_uri) return { ok: false, failure: "no_public_address" };
+  const redirectProblem = mcpRedirectUriProblem(redirect_uri);
+  if (redirectProblem) {
+    return { ok: false, failure: "redirect_not_allowed", problem: redirectProblem, redirect_uri };
+  }
 
   const state = crypto.randomUUID();
 
@@ -88,8 +102,9 @@ export async function startMcpAuthorization(p: {
   const issuerForAudit = auth.issuer ?? server.url;
   const local_mcp = mcpLocalScope(server);
   const local_target = Boolean(local_mcp);
+  let provider: ReturnType<typeof makeMcpOAuthProvider> | null = null;
   try {
-    const provider = makeMcpOAuthProvider({
+    provider = makeMcpOAuthProvider({
       db,
       tenant_id,
       connector_id: id,
@@ -101,7 +116,15 @@ export async function startMcpAuthorization(p: {
       request_source: p.request_source,
       ...(local_mcp ? { local_mcp } : {}),
     });
-    const result = await sdkAuth(provider, { serverUrl: server.url, fetchFn: provider.fetch });
+    const challenge = await readResourceChallenge(server.url, provider.fetch);
+    const result = await sdkAuth(provider, {
+      serverUrl: server.url,
+      fetchFn: provider.fetch,
+      ...(challenge.resourceMetadataUrl
+        ? { resourceMetadataUrl: challenge.resourceMetadataUrl }
+        : {}),
+      ...(challenge.scope && auth.scope === undefined ? { scope: challenge.scope } : {}),
+    });
     if (result !== "REDIRECT") {
       throw new Error(`unexpected auth() result for interactive flow: ${result}`);
     }
@@ -142,6 +165,7 @@ export async function startMcpAuthorization(p: {
 
     return { ok: true, flow: { authorization_url: authorizationUrl, state } };
   } catch (err) {
+    const registrationIssuer = provider?.failedRegistrationIssuer ?? null;
     await discardMcpOAuthState(db, tenant_id, state);
     await recordConnectorMcpAuthorizationFailed({
       tenant_id,
@@ -166,7 +190,10 @@ export async function startMcpAuthorization(p: {
       sign_in_state: signInStateAfter({ type: "sign_in_failed" }),
       error_class: err instanceof Error ? err.name : "Error",
       error: redactUpstreamDetail(err instanceof Error ? err.message : String(err)),
+      registration_failed: registrationIssuer !== null,
     });
-    return { ok: false, failure: "start_failed" };
+    return registrationIssuer
+      ? { ok: false, failure: "registration_failed", issuer: registrationIssuer }
+      : { ok: false, failure: "start_failed" };
   }
 }

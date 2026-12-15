@@ -1,0 +1,216 @@
+import { describe, expect, test } from "bun:test";
+import {
+  type ConnectorEditDraft,
+  type ConnectorEditPrior,
+  connectorCreateBody,
+  connectorEditPlan,
+  connectorEditProblem,
+  EMPTY_OAUTH_CLIENT,
+  EMPTY_SIGNED_JWT,
+  mcpClientIdOf,
+  oauthClientOf,
+  offersMcpClientId,
+} from "./create-connector-model";
+
+const withClientId = (clientId: string) => ({ ...EMPTY_OAUTH_CLIENT, clientId });
+
+const createMcp = (overrides: Partial<Parameters<typeof connectorCreateBody>[0]> = {}) =>
+  connectorCreateBody({
+    target: "mcp",
+    signIn: "account",
+    name: "Tracker",
+    slug: "tracker",
+    address: "https://mcp.example.com/mcp",
+    ...overrides,
+  });
+
+describe("an MCP connector with an entered client ID", () => {
+  test("only MCP sign-in with an account offers the field", () => {
+    expect(offersMcpClientId("mcp", "account")).toBe(true);
+    expect(offersMcpClientId("mcp", "key")).toBe(false);
+    expect(offersMcpClientId("mcp", "none")).toBe(false);
+    expect(offersMcpClientId("web", "account")).toBe(false);
+  });
+
+  test("a new connector sends the client ID as one the operator entered", () => {
+    expect(createMcp({ oauth: withClientId("  public-app  ") }).config).toEqual({
+      mcp: {
+        transport: "http",
+        auth: { kind: "oauth2", client_id: "public-app", client_id_source: "operator" },
+      },
+    });
+  });
+
+  test("an empty or blank client ID leaves registration to the server", () => {
+    expect(createMcp({ oauth: withClientId("") }).config).toBeUndefined();
+    expect(createMcp({ oauth: withClientId("   ") }).config).toBeUndefined();
+    expect(createMcp().config).toBeUndefined();
+  });
+
+  test("a local HTTPS server keeps its TLS settings next to the client ID", () => {
+    const config = createMcp({
+      address: "https://localhost:8443/mcp",
+      oauth: withClientId("public-app"),
+      tls: { caPem: "", skipVerify: true },
+    }).config as { mcp: Record<string, unknown> };
+    expect(config.mcp.transport).toBe("http");
+    expect(config.mcp.auth).toEqual({
+      kind: "oauth2",
+      client_id: "public-app",
+      client_id_source: "operator",
+    });
+    expect(config.mcp.tls).toBeDefined();
+  });
+
+  test("a key sign-in ignores a typed client ID", () => {
+    expect(createMcp({ signIn: "key", oauth: withClientId("public-app") }).config).toBeUndefined();
+  });
+
+  test("a web connector still sends its client in the oauth block", () => {
+    const config = connectorCreateBody({
+      target: "web",
+      signIn: "account",
+      name: "Billing",
+      slug: "billing",
+      address: "https://api.example.com",
+      oauth: { ...withClientId("web-app"), issuer: "https://accounts.example.com" },
+    }).config as Record<string, unknown>;
+    expect(config.mcp).toBeUndefined();
+    expect(config.oauth).toMatchObject({ client_id: "web-app" });
+  });
+
+  test("only an operator-entered client ID is shown back", () => {
+    const entered = {
+      mcp: { auth: { kind: "oauth2", client_id: "a", client_id_source: "operator" } },
+    };
+    const registered = { mcp: { auth: { kind: "oauth2", client_id: "dynamic" } } };
+    expect(mcpClientIdOf(entered)).toBe("a");
+    expect(mcpClientIdOf(registered)).toBe("");
+    expect(mcpClientIdOf(null)).toBe("");
+    expect(mcpClientIdOf({ mcp: "broken" })).toBe("");
+    expect(oauthClientOf(entered).clientId).toBe("a");
+    expect(oauthClientOf(registered).clientId).toBe("");
+  });
+});
+
+const MCP_PRIOR: ConnectorEditPrior = {
+  driver: "mcp",
+  authType: "oauth2",
+  name: "Tracker",
+  address: "https://mcp.example.com/mcp",
+  config: {
+    mcp: {
+      transport: "http",
+      trusted_tools: ["search"],
+      auth: { kind: "oauth2", scope: "read", issuer: "https://auth.example.com" },
+    },
+    note: "kept",
+  },
+  headerNames: [],
+};
+
+function draftOf(overrides: Partial<ConnectorEditDraft> = {}): ConnectorEditDraft {
+  return {
+    name: "Tracker",
+    address: "https://mcp.example.com/mcp",
+    signIn: "account",
+    secret: "",
+    header: "",
+    headerValues: {},
+    oauth: EMPTY_OAUTH_CLIENT,
+    signedJwt: EMPTY_SIGNED_JWT,
+    ...overrides,
+  };
+}
+
+describe("editing the client ID of an MCP connector", () => {
+  test("entering one keeps every other setting of the connector", () => {
+    const plan = connectorEditPlan(MCP_PRIOR, draftOf({ oauth: withClientId(" public-app ") }));
+    expect(plan.patch.config).toEqual({
+      mcp: {
+        transport: "http",
+        trusted_tools: ["search"],
+        auth: {
+          kind: "oauth2",
+          scope: "read",
+          issuer: "https://auth.example.com",
+          client_id: "public-app",
+          client_id_source: "operator",
+        },
+      },
+      note: "kept",
+    });
+    expect(plan.startSignIn).toBe(false);
+    expect(plan.patch.auth_type).toBeUndefined();
+  });
+
+  test("an unchanged client ID sends no config", () => {
+    const prior = {
+      ...MCP_PRIOR,
+      config: {
+        mcp: { auth: { kind: "oauth2", client_id: "public-app", client_id_source: "operator" } },
+      },
+    };
+    const plan = connectorEditPlan(prior, draftOf({ oauth: withClientId("public-app ") }));
+    expect(plan.patch.config).toBeUndefined();
+  });
+
+  test("clearing it hands registration back to the server", () => {
+    const prior = {
+      ...MCP_PRIOR,
+      config: {
+        mcp: {
+          transport: "http",
+          auth: { kind: "oauth2", scope: "read", client_id: "a", client_id_source: "operator" },
+        },
+      },
+    };
+    const plan = connectorEditPlan(prior, draftOf({ oauth: withClientId("") }));
+    expect(plan.patch.config).toEqual({
+      mcp: { transport: "http", auth: { kind: "oauth2", scope: "read" } },
+    });
+  });
+
+  test("a registered client is left alone while the field stays empty", () => {
+    const prior = {
+      ...MCP_PRIOR,
+      config: { mcp: { transport: "http", auth: { kind: "oauth2", client_id: "dynamic" } } },
+    };
+    expect(connectorEditPlan(prior, draftOf()).patch.config).toBeUndefined();
+  });
+
+  test("switching from a key to an account takes the client ID along", () => {
+    const prior: ConnectorEditPrior = {
+      ...MCP_PRIOR,
+      authType: "bearer",
+      config: { mcp: { transport: "http", auth: { kind: "bearer" } } },
+    };
+    const plan = connectorEditPlan(prior, draftOf({ oauth: withClientId("public-app") }));
+    expect(plan.startSignIn).toBe(true);
+    expect(plan.patch.auth_type).toBe("oauth2");
+    expect(plan.patch.config).toEqual({
+      mcp: {
+        transport: "http",
+        auth: { kind: "oauth2", client_id: "public-app", client_id_source: "operator" },
+      },
+    });
+  });
+
+  test("switching to an account without a client ID only changes the sign-in kind", () => {
+    const prior: ConnectorEditPrior = {
+      ...MCP_PRIOR,
+      authType: "bearer",
+      config: { mcp: { transport: "http", auth: { kind: "bearer" } } },
+    };
+    const plan = connectorEditPlan(prior, draftOf());
+    expect(plan.patch).toEqual({ name: "Tracker", auth_type: "oauth2" });
+    expect(plan.startSignIn).toBe(true);
+  });
+
+  test("the client ID stays optional", () => {
+    expect(connectorEditProblem(MCP_PRIOR, draftOf(), "https://x/cb")).toBeNull();
+    expect(
+      connectorEditProblem(MCP_PRIOR, draftOf({ oauth: withClientId("a") }), "https://x/cb"),
+    ).toBeNull();
+  });
+});

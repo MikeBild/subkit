@@ -64,6 +64,8 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
   >();
   private responseCredentialCapacityReached = false;
   private clientRegistered = false;
+  private clientMissing = false;
+  private discoveredIssuer: string | undefined;
   private supportedAuthMethods: readonly string[] | undefined;
 
   get registrationMethod(): RegistrationAuthMethod {
@@ -72,6 +74,11 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
 
   get registeredClient(): boolean {
     return this.clientRegistered;
+  }
+
+  get failedRegistrationIssuer(): string | null {
+    if (!this.clientMissing || this.clientRegistered) return null;
+    return this.discoveredIssuer ?? null;
   }
 
   readonly fetch = async (
@@ -134,6 +141,7 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
   async saveDiscoveryState(state: OAuthDiscoveryState): Promise<void> {
     this.supportedAuthMethods =
       state.authorizationServerMetadata?.token_endpoint_auth_methods_supported;
+    this.discoveredIssuer = state.authorizationServerMetadata?.issuer ?? this.discoveredIssuer;
     this.tokenEvidence.saveDiscoveryState(state);
     this.localOAuthScope.restore(state);
     if (!this.interactive || this.callbackDiscoveryState) return;
@@ -247,6 +255,10 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
           }
         : { client_id: this.auth.client_id, issuer: this.auth.issuer };
     }
+    if (this.auth.client_id && this.auth.client_id_source === "operator") {
+      return { client_id: this.auth.client_id };
+    }
+    this.clientMissing = true;
     return undefined;
   }
 
@@ -599,8 +611,12 @@ export async function preloadMcpOAuthDiscovery(
   provider: McpDbOAuthClientProvider,
   serverUrl: string | URL,
   fetchFn: FetchLike = provider.fetch,
+  resourceMetadataUrl?: URL,
 ): Promise<void> {
   if ((await provider.discoveryState()) || (await provider.clientInformation())) return;
-  const state = await discoverOAuthServerInfo(serverUrl, { fetchFn });
+  const state = await discoverOAuthServerInfo(serverUrl, {
+    fetchFn,
+    ...(resourceMetadataUrl ? { resourceMetadataUrl } : {}),
+  });
   await provider.saveDiscoveryState(state);
 }

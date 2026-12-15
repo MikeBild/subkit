@@ -72,6 +72,43 @@ export function needsOAuthClient(target: ConnectorTarget, signIn: ConnectorSignI
   return target === "web" && signIn === "account";
 }
 
+export function offersMcpClientId(target: ConnectorTarget, signIn: ConnectorSignIn): boolean {
+  return target === "mcp" && signIn === "account";
+}
+
+function mcpBlockOf(config: unknown): Record<string, unknown> {
+  return isRecord(config) && isRecord(config.mcp) ? config.mcp : {};
+}
+
+function mcpAuthOf(config: unknown): Record<string, unknown> {
+  const mcp = mcpBlockOf(config);
+  return isRecord(mcp.auth) ? mcp.auth : {};
+}
+
+export function mcpClientIdOf(config: unknown): string {
+  const auth = mcpAuthOf(config);
+  return auth.client_id_source === "operator" ? textOf(auth, "client_id") : "";
+}
+
+export function editedMcpClientConfig(config: unknown, clientId: string): Record<string, unknown> {
+  const base = isRecord(config) ? config : {};
+  const mcp = mcpBlockOf(config);
+  const { client_id: _clientId, client_id_source: _source, ...auth } = mcpAuthOf(config);
+  const entered = clientId.trim();
+  return {
+    ...base,
+    mcp: {
+      transport: "http",
+      ...mcp,
+      auth: {
+        ...auth,
+        kind: "oauth2",
+        ...(entered ? { client_id: entered, client_id_source: "operator" } : {}),
+      },
+    },
+  };
+}
+
 const AUTH_TYPE: Record<ConnectorSignIn, CreateConnectorBody["auth_type"]> = {
   account: "oauth2",
   key: "bearer",
@@ -309,9 +346,21 @@ export function connectorCreateBody(p: {
     auth_type: header ? "header" : AUTH_TYPE[p.signIn],
   };
   const tls = isLocalHttpsAddress(p.address) ? tlsBlock(p.tls) : null;
+  const mcpClientId =
+    offersMcpClientId(p.target, p.signIn) && p.oauth ? p.oauth.clientId.trim() : "";
+  const mcp: Record<string, unknown> = {
+    ...(tls ? { tls } : {}),
+    ...(mcpClientId
+      ? { auth: { kind: "oauth2", client_id: mcpClientId, client_id_source: "operator" } }
+      : {}),
+  };
   const config: Record<string, unknown> = {
     ...(needsOAuthClient(p.target, p.signIn) && p.oauth ? { oauth: oauthBlock(p.oauth) } : {}),
-    ...(tls ? (p.target === "mcp" ? { mcp: { transport: "http", tls } } : { tls }) : {}),
+    ...(p.target === "mcp" && Object.keys(mcp).length > 0
+      ? { mcp: { transport: "http", ...mcp } }
+      : tls && p.target !== "mcp"
+        ? { tls }
+        : {}),
   };
   return Object.keys(config).length > 0 ? { ...body, config } : body;
 }
@@ -390,7 +439,7 @@ export function oauthClientOf(config: unknown): OAuthClientFields {
   const oauth = oauthOf(config);
   return {
     issuer: textOf(oauth, "issuer_url"),
-    clientId: textOf(oauth, "client_id"),
+    clientId: textOf(oauth, "client_id") || mcpClientIdOf(config),
     clientSecret: "",
     scopes: textOf(oauth, "scope"),
   };
@@ -521,6 +570,13 @@ export function connectorEditPlan(
       oauthChanged(oauthClientOf(prior.config), draft.oauth);
     if (editsClient) patch.config = editedOAuthConfig(prior.config, draft.oauth);
     if (
+      to === "account" &&
+      target !== null &&
+      offersMcpClientId(target, to) &&
+      mcpClientIdOf(prior.config) !== draft.oauth.clientId.trim()
+    )
+      patch.config = editedMcpClientConfig(prior.config, draft.oauth.clientId);
+    if (
       prior.authType === "signed_jwt" &&
       signedJwtChanged(signedJwtFieldsOf(prior.config), draft.signedJwt)
     )
@@ -543,6 +599,9 @@ export function connectorEditPlan(
       auth_type: "oauth2",
       ...(target && needsOAuthClient(target, to)
         ? { config: editedOAuthConfig(prior.config, draft.oauth) }
+        : {}),
+      ...(target && offersMcpClientId(target, to) && draft.oauth.clientId.trim()
+        ? { config: editedMcpClientConfig(prior.config, draft.oauth.clientId) }
         : {}),
     },
     credential: null,
