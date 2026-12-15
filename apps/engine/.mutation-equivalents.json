@@ -1960,7 +1960,7 @@
       "replacement": "\"Stryker was here!\"",
       "original": "\"\"",
       "statusReason": "",
-      "reason": "The literal is only the fallback for a missing diagnosis code that is looked up in LIMIT_PROPOSAL_CODES, a module-private list of four fixed codes. Neither the empty string nor the sentinel is in that list, so includes is false either way.",
+      "reason": "The literal is only the fallback for a nullish diagnosis code that is looked up in LIMIT_PROPOSAL_CODES, a module-private list of five fixed codes: no_boundary, no_scope, pagination_unbounded, pagination_without_boundary and boundary_contradicted_by_history. Neither the empty string nor the sentinel is in that list, so includes is false either way and the diagnosis remains ineligible for limits repair.",
       "independent_review": "Independently reviewed by a separate reviewer agent on 2026-11-20 that was given only the mutant text and asked to disprove equivalence. Verdict: equivalent, by reading the private constant and its single use.",
       "status": "Survived"
     },
