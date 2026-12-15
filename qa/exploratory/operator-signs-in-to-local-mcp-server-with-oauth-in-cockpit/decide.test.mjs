@@ -58,14 +58,20 @@ test('receivedOf needs every answered call to carry a token issued by the local 
   assert.equal(receivedOf([]).issued_token, false);
 });
 
-test('renewedOf: a refresh grant and a newer token, with one browser sign-in', () => {
-  const inspected = { status: 200, tools: TOOLS };
-  const renewed = renewedOf({ inspected, firstSerial: 1, authorizeTotal: 1,
-    oauthLines: [{ endpoint: 'token', grant_type: 'refresh_token', status: 200 }],
-    mcpLines: [{ status: 401, serial: 1 }, { status: 200, serial: 2 }] });
-  assert.deepEqual(renewed, { status: 200, tools: TOOLS, refreshed: true, newer_token_accepted: true, browser_sign_ins: 1 });
-  const stale = renewedOf({ inspected, firstSerial: 1, authorizeTotal: 2, oauthLines: [], mcpLines: [{ status: 200, serial: 1 }] });
-  assert.deepEqual([stale.refreshed, stale.newer_token_accepted, stale.browser_sign_ins], [false, false, 2]);
+test('renewal ties a successful grant to this login and its final tools readback', () => {
+  const signIn = { kind: 'oauth', endpoint: 'authorize', status: 302 };
+  const grant = { kind: 'oauth', endpoint: 'token', grant_type: 'refresh_token', status: 200, initial_serial: 1, serial: 2 };
+  const listing = { kind: 'mcp', rpc: 'tools/list', status: 200, serial: 2, host: 'localhost:9000', ts: '2026-01-01T10:01:01Z' };
+  const run = lines => renewedOf({ inspected: { status: 200, tools: TOOLS }, cellLines: [signIn, ...lines],
+    inspectedAfter: '2026-01-01T10:01:00Z', mcpHost: listing.host, firstSerial: 1 });
+  assert.deepEqual(run([grant, listing]), EXPECTATION.renewed);
+  for (const lines of [
+    [listing], [listing, grant], [{ ...grant, initial_serial: 3 }, listing],
+    [{ ...grant, status: 400 }, listing], [grant, { ...listing, serial: 3 }],
+    [grant, { ...listing, host: 'localhost:9001' }], [grant, { ...listing, rpc: 'initialize' }],
+    [grant, { ...listing, ts: '2026-01-01T10:00:59Z' }], [grant, { ...listing, status: 401 }],
+  ]) assert.equal(run(lines).newer_token_accepted, false);
+  assert.equal(run([signIn, grant, listing]).browser_sign_ins, 2);
 });
 
 const deviations = [

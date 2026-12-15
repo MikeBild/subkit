@@ -44379,6 +44379,24 @@
               "null"
             ]
           },
+          "task_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "focus_execution_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "correlation_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "status": {
             "type": "string"
           },
@@ -44720,6 +44738,13 @@
               "$ref": "#/components/schemas/ConversationReference"
             },
             "maxItems": 20
+          },
+          "correlation_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^\\P{Cc}*$/u",
+            "description": "A stable key for this piece of work. When one of your conversations already holds it, nothing is created and the reply is 409 conversation_exists with its conversation_id: send the message to POST /v1/conversations/{id}/messages instead. A key held for another workflow or connector returns 409 correlation_key_conflict. Abandoning a conversation frees its key."
           }
         }
       },
@@ -88224,7 +88249,7 @@
             }
           },
           "409": {
-            "description": "AI access requires setup or provider selection",
+            "description": "AI access requires setup or provider selection; or conversation_exists / correlation_key_conflict when the correlation_key is already held",
             "content": {
               "application/json": {
                 "schema": {

@@ -32,6 +32,7 @@ import {
 } from "@/components/cockpit/patterns";
 import { RefusalReasonLine } from "@/components/cockpit/refusal-reason";
 import { MISSING } from "@/components/cockpit/table-columns";
+import { useOpenConversationFor } from "@/features/chat";
 import { connectorAuthState } from "@/features/connectors/model";
 import { refusedSignIn } from "@/features/grants";
 import {
@@ -364,6 +365,11 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
     current.source_kind === "saved" &&
     Boolean(current.workflow_id) &&
     Boolean(current.workflow_version_id);
+  const canChat = session.permissions.includes("conversation:write");
+  const openConversationId = useOpenConversationFor(
+    current.workflow_id,
+    canChat && (failed || held),
+  );
   const remedy =
     failed || held
       ? remedyFor({
@@ -378,8 +384,9 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
             rerunnable &&
             !rerun.unavailable &&
             !isLive(current.status),
-          canChat: session.permissions.includes("conversation:write"),
+          canChat,
           prompt: t("remedy.chatPrompt"),
+          openConversationId,
         })
       : null;
   const heldAction = useHeldRunAction(
@@ -548,6 +555,15 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
                     testId: "run-detail-cause-remedy",
                   }
                 : undefined
+          }
+          secondary={
+            !heldAction && remedy?.newChatHref
+              ? {
+                  label: t("remedy.newChat"),
+                  onClick: () => router.history.push(absolute(remedy.newChatHref ?? "")),
+                  testId: "run-detail-cause-new-chat",
+                }
+              : undefined
           }
           rows={runFailureRows(
             {

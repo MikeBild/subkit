@@ -25,6 +25,7 @@ import {
 } from "@/app/links";
 import { LeadText, Section, StatusStrip } from "@/components/cockpit/patterns";
 import { Page } from "@/components/cockpit/patterns/page";
+import { useChatEntry } from "@/features/chat";
 import { RunOutputView } from "@/features/runs";
 import { LOCALE_TAGS, type TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
@@ -286,7 +287,8 @@ export function WorkflowDetail({
     };
   });
   const versionList = (versions.data?.items ?? []).slice().reverse();
-  const change = () => void navigate({ to: chatNewHref({ workflowId: id, references: [] }) });
+  const chat = useChatEntry(id, chatNewHref({ workflowId: id, references: [] }), canChat);
+  const change = () => void navigate({ to: chat.href });
   const authority = authorityOf(workflow);
   const confirmed = confirmedRun(authority, workflow.current_version_id);
   const environment = runEnvironmentOf(authority, workflow.current_version_id);
@@ -356,6 +358,16 @@ export function WorkflowDetail({
                 onClick={change}
               >
                 {t("wfc.change")}
+              </Button>
+            ) : null}
+            {canChat && chat.newChatHref ? (
+              <Button
+                data-testid="workflow-new-chat"
+                type="button"
+                variant="outline"
+                onClick={() => void navigate({ to: chat.newChatHref ?? chat.href })}
+              >
+                {t("remedy.newChat")}
               </Button>
             ) : null}
             {canWrite ? (

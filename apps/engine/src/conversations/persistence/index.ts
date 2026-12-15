@@ -35,6 +35,14 @@ import {
   TOOL_OUTPUT_VERBATIM_TURNS,
 } from "../tool-output-elision.ts";
 import type { ToolCallOutcome } from "../tools/result-payload.ts";
+import {
+  atOrAfterBoundary,
+  byEventOrder,
+  eventSeqAsc,
+  eventSeqDesc,
+  type ReplayBoundary,
+  replayBoundaryOf,
+} from "./replay-order.ts";
 import { fencedWrite } from "./turn-fence.ts";
 
 function keepReplayedOutput(
@@ -393,7 +401,9 @@ export async function buildModelMessages(
 ): Promise<ModelMessage[]> {
   const [latestCompactionRow] = await db
     .select({
+      id: conversationMessages.id,
       created_at: conversationMessages.created_at,
+      seq: conversationMessages.seq,
       content: conversationMessages.content,
     })
     .from(conversationMessages)
@@ -405,9 +415,29 @@ export async function buildModelMessages(
         sql`${conversationMessages.content}->>'kind' = 'compacted'`,
       ),
     )
-    .orderBy(desc(conversationMessages.created_at))
+    .orderBy(desc(conversationMessages.created_at), eventSeqDesc(conversationMessages.seq))
     .limit(1);
-  const replayStartAt = latestCompactionRow?.created_at ?? null;
+  let boundary: ReplayBoundary | null = latestCompactionRow
+    ? replayBoundaryOf(latestCompactionRow)
+    : null;
+  if (
+    latestCompactionRow &&
+    boundary?.kind === "row" &&
+    boundary.message_id !== latestCompactionRow.id
+  ) {
+    const [kept] = await db
+      .select({ id: conversationMessages.id })
+      .from(conversationMessages)
+      .where(
+        and(
+          eq(conversationMessages.tenant_id, tenant_id),
+          eq(conversationMessages.conversation_id, conversation_id),
+          eq(conversationMessages.id, boundary.message_id),
+        ),
+      )
+      .limit(1);
+    if (!kept) boundary = replayBoundaryOf({ ...latestCompactionRow, content: null });
+  }
 
   const recentUserRows = await db
     .select({ created_at: conversationMessages.created_at })
@@ -419,18 +449,18 @@ export async function buildModelMessages(
         eq(conversationMessages.role, "user"),
       ),
     )
-    .orderBy(desc(conversationMessages.created_at))
+    .orderBy(desc(conversationMessages.created_at), eventSeqDesc(conversationMessages.seq))
     .limit(TOOL_OUTPUT_VERBATIM_TURNS + 1);
   const verbatimWindowStartAt =
     recentUserRows.length > TOOL_OUTPUT_VERBATIM_TURNS
       ? (recentUserRows[recentUserRows.length - 2]?.created_at ?? null)
       : null;
 
-  const lowerBoundClauseMessages = replayStartAt
-    ? gte(conversationMessages.created_at, replayStartAt)
+  const lowerBoundClauseMessages = boundary
+    ? atOrAfterBoundary(conversationMessages.created_at, conversationMessages.seq, boundary)
     : undefined;
-  const lowerBoundClauseCalls = replayStartAt
-    ? gte(conversationToolCalls.created_at, replayStartAt)
+  const lowerBoundClauseCalls = boundary
+    ? atOrAfterBoundary(conversationToolCalls.created_at, conversationToolCalls.seq, boundary)
     : undefined;
 
   const callsVerbatimWhereTenant = and(
@@ -438,9 +468,8 @@ export async function buildModelMessages(
     eq(conversationToolCalls.conversation_id, conversation_id),
     ...(verbatimWindowStartAt
       ? [gte(conversationToolCalls.created_at, verbatimWindowStartAt)]
-      : lowerBoundClauseCalls
-        ? [lowerBoundClauseCalls]
-        : []),
+      : []),
+    ...(lowerBoundClauseCalls ? [lowerBoundClauseCalls] : []),
   );
   const callsSummaryWhereTenant = verbatimWindowStartAt
     ? and(
@@ -532,6 +561,7 @@ export async function buildModelMessages(
         tokens_in: conversationMessages.tokens_in,
         tokens_out: conversationMessages.tokens_out,
         created_at: conversationMessages.created_at,
+        seq: conversationMessages.seq,
       })
       .from(conversationMessages)
       .where(
@@ -543,12 +573,12 @@ export async function buildModelMessages(
             : []),
         ),
       )
-      .orderBy(asc(conversationMessages.created_at)),
+      .orderBy(asc(conversationMessages.created_at), eventSeqAsc(conversationMessages.seq)),
     db
       .select()
       .from(conversationToolCalls)
       .where(callsVerbatimWhereTenant)
-      .orderBy(asc(conversationToolCalls.created_at)),
+      .orderBy(asc(conversationToolCalls.created_at), eventSeqAsc(conversationToolCalls.seq)),
     callsSummaryWhereTenant
       ? db
           .select({
@@ -567,10 +597,11 @@ export async function buildModelMessages(
             confirmation_data: conversationToolCalls.confirmation_data,
             interaction_log: conversationToolCalls.interaction_log,
             created_at: conversationToolCalls.created_at,
+            seq: conversationToolCalls.seq,
           })
           .from(conversationToolCalls)
           .where(callsSummaryWhereTenant)
-          .orderBy(asc(conversationToolCalls.created_at))
+          .orderBy(asc(conversationToolCalls.created_at), eventSeqAsc(conversationToolCalls.seq))
       : Promise.resolve([] as Array<typeof conversationToolCalls.$inferSelect>),
     db
       .select()
@@ -618,21 +649,29 @@ export async function buildModelMessages(
   interface Item {
     kind: "msg" | "call" | "prose-answer";
     created_at: Date;
+    seq: number | null;
     msg?: (typeof msgs)[number];
     call?: (typeof calls)[number];
     answer?: string;
   }
   const items: Item[] = [
-    ...msgs.map((m): Item => ({ kind: "msg", created_at: m.created_at, msg: m })),
-    ...calls.map((c): Item => ({ kind: "call", created_at: c.created_at, call: c })),
+    ...msgs.map((m): Item => ({ kind: "msg", created_at: m.created_at, seq: m.seq, msg: m })),
+    ...calls.map((c): Item => ({ kind: "call", created_at: c.created_at, seq: c.seq, call: c })),
     ...elicitations.flatMap((row): Item[] => {
       const answer = proseQuestionAnswer(row);
       return answer === null
         ? []
-        : [{ kind: "prose-answer", created_at: row.decided_at ?? row.updated_at, answer }];
+        : [
+            {
+              kind: "prose-answer",
+              created_at: row.decided_at ?? row.updated_at,
+              seq: Number.MAX_SAFE_INTEGER,
+              answer,
+            },
+          ];
     }),
   ];
-  items.sort((a, b) => a.created_at.getTime() - b.created_at.getTime());
+  items.sort(byEventOrder);
 
   const out: ModelMessage[] = [];
   const latestCompactionSummary = latestCompactionRow
