@@ -4,11 +4,14 @@ var order: [String] = []
 var opened = false
 var works = true
 var exact = true
+var applicationDialog = false
 var presses: [String] = []
 var captures: [String: Any] = [:]
 func allElements() -> [String] { order }
 func role(_ e: String) -> String { e.hasPrefix("sheet") ? "AXGroup" : (e.contains("details") ? "AXButton" : "AXStaticText") }
-func subrole(_ e: String) -> String { e.hasPrefix("sheet") ? "AXDialog" : "" }
+func subrole(_ e: String) -> String {
+  e.hasPrefix("sheet") ? (applicationDialog ? "AXApplicationDialog" : "AXDialog") : ""
+}
 func labels(_ e: String) -> [String] { e.contains("details") ? ["Details"] : (e.hasPrefix("sheet") ? ["Environment names"] : [e]) }
 func visibleStrings(_ e: String) -> [String] { labels(e) }
 func walk(_ e: String) -> [String] {
@@ -21,13 +24,14 @@ func waitFor(_ t: Double, _ f: () -> Bool) -> Bool { for _ in 0..<4 { if f() { r
 func capture(_ name: String) -> String? { name }
 func list(_ s: [String: Any], _ k: String) -> [String] { s[k] as? [String] ?? [] }
 func runCases() {
-  for scenario in 0..<7 {
+  for scenario in 0..<8 {
     order = scenario == 1 ? ["sheet", "tool-details", "connector-details"] : ["connector-details", "sheet", "tool-details"]
     if scenario == 2 { order = ["connector-details"] }
     if scenario == 3 { order.append("sheet2") }
     if scenario == 4 { order.append("duplicate-details") }
     works = scenario != 5
     exact = scenario != 6
+    applicationDialog = scenario == 7
     opened = false; presses = []; captures = [:]
     let (ok, _) = execute(registeredStep)
     let texts = captures["tool_screen"] as? [String] ?? []

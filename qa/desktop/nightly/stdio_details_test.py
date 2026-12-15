@@ -40,4 +40,5 @@ class StdioDetailsTest(unittest.TestCase):
             'true|tool-details|true', 'true|tool-details|true',
             'false||false', 'false||false', 'false||false',
             'false|tool-details|false', 'false|tool-details|false',
+            'true|tool-details|true',
         ])
