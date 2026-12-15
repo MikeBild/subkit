@@ -58,7 +58,7 @@ export const createEn = {
   "create.connector.clientId": "Client ID",
   "create.connector.mcpClientId": "Client ID (optional)",
   "create.connector.mcpClientIdHelp":
-    "Only needed if the MCP server does not let SubKit register itself. Register an app with its sign-in service and enter the app’s public client ID here.",
+    "Only needed if the server does not let SubKit register itself. Register an app with its sign-in service and enter the app’s public client ID here.",
   "create.connector.clientIdMissing": "The client ID is missing.",
   "create.connector.clientSecret": "Client secret",
   "create.connector.scopes": "Scopes",
@@ -224,7 +224,7 @@ export const createDe: Record<keyof typeof createEn, string> = {
   "create.connector.clientId": "Client-ID",
   "create.connector.mcpClientId": "Client-ID (optional)",
   "create.connector.mcpClientIdHelp":
-    "Nur nötig, wenn sich SubKit beim MCP-Server nicht selbst registrieren darf. Lege beim Anmeldedienst des Servers eine App an und trag hier ihre öffentliche Client-ID ein.",
+    "Nur nötig, wenn sich SubKit beim Server nicht selbst registrieren darf. Lege beim Anmeldedienst des Servers eine App an und trag hier ihre öffentliche Client-ID ein.",
   "create.connector.clientIdMissing": "Client-ID fehlt.",
   "create.connector.clientSecret": "Client-Secret",
   "create.connector.scopes": "Berechtigungen",
