@@ -5,12 +5,12 @@ MCP journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Goal:** Concurrent partial edits to name and description both persist across HTTP and MCP.  
 **Who:** Workspace member  
 **Given:** Synthetic connectors and two isolated workspace identities.  
-**When:** Read the synthetic workspace through MCP and verify confirmation metrics and connector lists independently through Engine HTTP.  
+**When:** Two identities concurrently send partial edits to one synthetic connector, one changing only its name and one changing only its description. Then read the connector back through MCP and independently through Engine HTTP.  
 **Read back through:** MCP and Engine HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-connector-concurrent-edits`
 
 **Then (acceptance criteria):**
 
 1. Concurrent partial edits to name and description both persist across HTTP and MCP.
 
-Harness: [`qa/exploratory/mcp-connector-and-report-contracts/journey.mjs`](../../../qa/exploratory/mcp-connector-and-report-contracts/journey.mjs)
+Harness: [`qa/mcp/concurrent-edits/journey.mjs`](../../../qa/mcp/concurrent-edits/journey.mjs)

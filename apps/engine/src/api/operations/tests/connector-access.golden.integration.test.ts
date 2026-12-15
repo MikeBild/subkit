@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createServer, type Server } from "node:http";
 import { upsertCredential } from "../../../credentials/service.ts";
+import { externalApprovalPolicies } from "../../../db/index.ts";
 import { seedConnector, seedTimestamp, seedUuid } from "../../../test-helpers/seed.ts";
 import {
   type ConnectorWorld,
@@ -71,6 +72,13 @@ beforeAll(async () => {
     },
     w.ctx.db,
   );
+  await w.ctx.db.insert(externalApprovalPolicies).values({
+    tenant_id: w.ctx.tenantId,
+    revision: 1,
+    rules: [
+      { class: "egress", area: "workspace", connector_id: null, operation: null, mode: "allow" },
+    ],
+  });
 });
 
 afterAll(async () => {

@@ -144,6 +144,8 @@ export const SupportAnswered: Story = {
           reply: { text: "Sign in again from its settings.", at: "10:40" },
           busy: false,
           failed: false,
+          refused: false,
+          approvalNeeded: null,
         },
       ],
     },

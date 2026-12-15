@@ -294,6 +294,7 @@ export async function runPhase(p: FastPathParams, slugOrId: string): Promise<Fas
       tool: "run_workflow",
       pending_output: prepared.pending_output,
       rule: gate.rule,
+      reason: gate.reason,
       approval_id: confirm_id,
       approval_url: gate.approval_url,
       surface: gateSurface,

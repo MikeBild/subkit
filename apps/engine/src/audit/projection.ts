@@ -42,6 +42,7 @@ const DETAIL_FIELDS: Record<string, readonly string[]> = {
   "workflow.authority_revoked": ["workflow_version_id", "execution_environment"],
   "schedule.admission.changed": ["state", "reason_code"],
   "tool_policy.confirmation_skipped": [
+    "class",
     "tool",
     "environment",
     "resolver_reason",
@@ -359,6 +360,19 @@ function taskDetails(entry: AuditEntry): Record<string, Detail> | null {
   return details;
 }
 
+function safeRuleId(raw: string): string {
+  const withoutUrlSecrets = raw.replace(/https?:\/\/[^\s|]+/g, (value) => {
+    try {
+      const url = new URL(value);
+      const suffix = url.search || url.hash ? "?[redacted]" : "";
+      return `${url.origin}${url.pathname}${suffix}`;
+    } catch {
+      return "[redacted]";
+    }
+  });
+  return sanitizeForAudit(scrubSecrets(withoutUrlSecrets) as string, 512);
+}
+
 function recordedDetails(entry: AuditEntry): Record<string, string | number | boolean | null> {
   const task = taskDetails(entry);
   if (task) return task;
@@ -369,7 +383,15 @@ function recordedDetails(entry: AuditEntry): Record<string, string | number | bo
     fields.flatMap((field) => {
       if (!Object.hasOwn(entry.metadata, field)) return [];
       const raw = entry.metadata[field];
-      const value = ID_DETAIL_FIELDS.has(field) ? (recordedId(raw) ?? undefined) : detailValue(raw);
+      const value =
+        entry.action === "tool_policy.confirmation_skipped" &&
+        field === "rule_id" &&
+        typeof raw === "string" &&
+        raw.includes("|")
+          ? safeRuleId(raw)
+          : ID_DETAIL_FIELDS.has(field)
+            ? (recordedId(raw) ?? undefined)
+            : detailValue(raw);
       return value === undefined ? [] : [[field, value]];
     }),
   );

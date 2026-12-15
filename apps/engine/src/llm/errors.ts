@@ -75,6 +75,32 @@ export class LlmGenerationAborted extends LlmProviderError {
   }
 }
 
+export class LlmOutputTruncated extends LlmProviderError {
+  readonly output_tokens: number;
+  readonly max_output_tokens: number | null;
+  constructor(output_tokens: number, max_output_tokens: number | null) {
+    super(
+      "other",
+      `structured output stopped at the output token limit (${output_tokens} tokens) before it was complete`,
+      { finish_reason: "length", output_tokens, max_output_tokens },
+    );
+    this.name = "LlmOutputTruncated";
+    this.output_tokens = output_tokens;
+    this.max_output_tokens = max_output_tokens;
+  }
+}
+
+export class LlmOutputUnreadable extends LlmProviderError {
+  readonly finish_reason: string | null;
+  constructor(finish_reason: string | null) {
+    super("other", "structured output could not be read as JSON", {
+      ...(finish_reason ? { finish_reason } : {}),
+    });
+    this.name = "LlmOutputUnreadable";
+    this.finish_reason = finish_reason;
+  }
+}
+
 export class LlmOutputViolation extends Error {
   readonly violations: ReadonlyArray<{
     kind: string;

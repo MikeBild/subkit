@@ -11,7 +11,7 @@ export interface AutomationReadiness {
 export function formatAutomationReadiness(readiness: AutomationReadiness | undefined): string {
   if (!readiness) return "";
   if (readiness.state === "eligible")
-    return `${pc.green("automation:")} ready (${readiness.environment}); one confirmation on the final card in Cockpit saves it, turns it on and starts the first run, and the confirmed version then runs on its own until the confirmation is revoked.\n`;
+    return `${pc.green("automation:")} ready (${readiness.environment}); one confirmation on the final card in Cockpit saves it and turns it on (and starts the first run when its input was reviewed), and the confirmed version then runs on its own until the confirmation is revoked.\n`;
   if (readiness.state === "verification_unavailable")
     return `${pc.yellow("automation:")} readiness could not be verified (${readiness.environment}); check it in Cockpit before relying on a schedule.\n`;
   const guided = new Set(

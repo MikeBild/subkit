@@ -49,6 +49,25 @@ const ActionTargetSchema = z
 export const ApprovalActionSchema = z
   .object({
     reason: z.enum(APPROVAL_REASONS),
+    confirmation_reason: z
+      .object({
+        class: z.string(),
+        rule_id: z.string(),
+        scope: z.enum(["workspace", "driver", "connector", "action", "builtin"]),
+        change_url: z.string(),
+      })
+      .strict()
+      .optional(),
+    egress_target: z
+      .object({
+        class: z.literal("egress"),
+        area: z.string(),
+        connector_id: z.string().uuid(),
+        operation: z.string().min(1),
+        revision: z.number().int().nonnegative(),
+      })
+      .strict()
+      .optional(),
     always_asks: z.boolean(),
     mcp_change_setting: z.boolean().optional(),
     environment_bound: z.boolean(),
@@ -162,12 +181,16 @@ export async function captureApprovalAction(input: {
   readonly tool: string;
   readonly args: Record<string, unknown>;
   readonly reason: ConfirmReason;
+  readonly confirmation_reason?: ApprovalAction["confirmation_reason"];
+  readonly egress_target?: ApprovalAction["egress_target"];
   readonly always_asks: boolean;
   readonly mcp_change_setting?: boolean;
 }): Promise<ApprovalAction> {
   const { db, tenant_id, tool, args, reason } = input;
   return {
     reason,
+    ...(input.confirmation_reason ? { confirmation_reason: input.confirmation_reason } : {}),
+    ...(input.egress_target ? { egress_target: input.egress_target } : {}),
     always_asks: input.always_asks,
     ...(input.mcp_change_setting ? { mcp_change_setting: true } : {}),
     environment_bound: isEnvironmentBoundTool(tool),

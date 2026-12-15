@@ -69,6 +69,12 @@ export function callVerdict(
   return approvedEnvironment === environment ? "live" : "unconfirmed";
 }
 
+export function liveRunAllowed(invocation: Pick<WorkflowInvocation, "authority">): boolean {
+  return (["dev", "prod"] as const).some(
+    (environment) => invocation.authority[environment] === "live_run_allowed",
+  );
+}
+
 export const INVOCATION_MODES = ["schedule", "webhook", "http", "mcp", "cli"] as const;
 export type InvocationMode = (typeof INVOCATION_MODES)[number];
 
@@ -108,6 +114,16 @@ export const HOOK_STATE_KEYS = {
   held: "invocation.hook.state.held",
   inactive: "invocation.hook.state.inactive",
 } satisfies Record<InvocationHook["state"], TranslationKey>;
+
+export function hookBadge(
+  state: InvocationHook["state"],
+  approved: boolean,
+): { state: "active" | "pending" | "inactive"; key: TranslationKey } {
+  if (state === "active" && approved) return { state: "active", key: HOOK_STATE_KEYS.active };
+  if (state === "active" || state === "held")
+    return { state: "pending", key: HOOK_STATE_KEYS.held };
+  return { state: "inactive", key: HOOK_STATE_KEYS.inactive };
+}
 
 export const SCHEDULE_STATE_KEYS = {
   active: "invocation.schedule.state.active",

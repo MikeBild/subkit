@@ -168,8 +168,9 @@ async function tenantAskDefault(db: Executor, tenant: string): Promise<boolean> 
       .from(externalApprovalPolicies)
       .where(eq(externalApprovalPolicies.tenant_id, tenant));
     return (
-      row?.rules.find((r) => r.area === "workspace" && !r.connector_id && !r.operation)?.mode !==
-      "allow"
+      row?.rules.find(
+        (r) => r.class !== "egress" && r.area === "workspace" && !r.connector_id && !r.operation,
+      )?.mode !== "allow"
     );
   });
 }

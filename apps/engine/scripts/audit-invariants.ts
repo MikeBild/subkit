@@ -9,6 +9,11 @@ import { staleSnapshotsIn } from "../../../scripts/lib/migration-snapshots.ts";
 import { COMMENT_EXEMPT, COMMENT_SCOPE, findComments } from "./audit/comments.ts";
 import { parseFloorFile } from "./audit/coverage-floor.ts";
 import { listFiles } from "./audit/files.ts";
+import {
+  findGuessedLiveState,
+  GUESSED_LIVE_STATE_EXEMPT,
+  GUESSED_LIVE_STATE_SCOPE,
+} from "./audit/guessed-live-state.ts";
 import { parseSource, resolveImport } from "./audit/imports.ts";
 import { mutationClosureFiles } from "./audit/mutation-inputs.ts";
 import { assertCompletePureTargetInventory } from "./audit/pure-targets.ts";
@@ -803,6 +808,38 @@ function checkNoComments(): Result {
   };
 }
 
+function checkNoGuessedLiveState(): Result {
+  const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
+    cwd: REPO,
+    encoding: "utf8",
+  })
+    .split("\n")
+    .filter((f) => GUESSED_LIVE_STATE_SCOPE.test(f) && !GUESSED_LIVE_STATE_EXEMPT.test(f));
+  const violations: string[] = [];
+  for (const file of files) {
+    let text: string;
+    try {
+      text = readFileSync(join(REPO, file), "utf8");
+    } catch {
+      continue;
+    }
+    for (const hit of findGuessedLiveState(file, text))
+      violations.push(`${file}:${hit.line} ${hit.text}`);
+  }
+  if (violations.length === 0) {
+    return {
+      id: "no_guessed_live_state",
+      status: "PASS",
+      message: `no on or ready state read from lifecycle or trigger state alone in ${files.length} Cockpit workflow and chat files`,
+    };
+  }
+  return {
+    id: "no_guessed_live_state",
+    status: "FAIL",
+    message: `${violations.length} on or ready state(s) read from lifecycle or a schedule/hook state without the approval; derive them from live_run_allowed, operating_status or ready_for_new_run:\n  ${violations.join("\n  ")}`,
+  };
+}
+
 function checkTopLevelLayout(): Result {
   const paths = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
     cwd: REPO,
@@ -894,6 +931,7 @@ const CHECKS: Array<() => Result> = [
   checkExecutorCanonical,
   checkTestServersBindLoopback,
   checkNoComments,
+  checkNoGuessedLiveState,
   checkTopLevelLayout,
   checkNoTypedVersions,
   checkQualityShardPolicy,

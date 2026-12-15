@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Journey, Suite } from "../core/catalog.ts";
@@ -69,7 +70,7 @@ export async function executeSuite(
     ...(process.env as Record<string, string>),
     ...context.subjectEnv,
     QA_RUNTIME: runtime,
-    QA_PROJECT: `subkit-journeys-${name}`.slice(0, 60),
+    QA_PROJECT: `subkit-journeys-${name.slice(0, 24)}-${randomUUID().slice(0, 18)}`,
     SUBKIT_HOST_PORT: String(hostPort),
     SUBKIT_DB_PORT: String(dbPort),
     QA_FIXTURE_PORT: String(fixturePort),

@@ -43,6 +43,7 @@ import {
   AVERAGE_RUNS,
   authorityKey,
   averageMs,
+  configuredEnvironmentOf,
   confirmedRun,
   DETAIL_RUNS,
   latestResultValue,
@@ -288,7 +289,8 @@ export function WorkflowDetail({
   const change = () => void navigate({ to: chatNewHref({ workflowId: id, references: [] }) });
   const authority = authorityOf(workflow);
   const confirmed = confirmedRun(authority, workflow.current_version_id);
-  const environment = runEnvironmentOf(
+  const environment = runEnvironmentOf(authority, workflow.current_version_id);
+  const configured = configuredEnvironmentOf(
     authority,
     workflow.current_version_id,
     workflow.schedule?.execution_mode,
@@ -322,7 +324,7 @@ export function WorkflowDetail({
               {
                 id: "environment",
                 title: t("wfc.environment"),
-                content: t(ENV_KEYS[environment === "prod" ? "prod" : "dev"]),
+                content: t(ENV_KEYS[configured === "prod" ? "prod" : "dev"]),
               },
               {
                 id: "authority",
@@ -342,6 +344,7 @@ export function WorkflowDetail({
               approvedRun={confirmed ? { versionId: confirmed.versionId } : null}
               onRequestApproval={confirmed ? undefined : onRequestApproval}
               triggerLabel={t("wfc.run")}
+              secondary={!confirmed}
               disabled={!canRun}
               openOnAnchor={WORKFLOW_RUN_ANCHOR}
             />
@@ -349,7 +352,7 @@ export function WorkflowDetail({
               <Button
                 data-testid="workflow-change"
                 type="button"
-                variant="outline"
+                variant={confirmed ? "outline" : "default"}
                 onClick={change}
               >
                 {t("wfc.change")}
@@ -405,7 +408,12 @@ export function WorkflowDetail({
               <EmptyState inline title={t("wfc.noResult")} />
             </>
           ) : (
-            <RunOutputView value={result} label={t("wfc.result")} testId="workflow-latest-result" />
+            <RunOutputView
+              value={result}
+              label={t("wfc.result")}
+              executionId={latest?.id}
+              testId="workflow-latest-result"
+            />
           )}
         </section>
         {children}

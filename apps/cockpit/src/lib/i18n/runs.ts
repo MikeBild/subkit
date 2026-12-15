@@ -208,6 +208,8 @@ export const runsEn = {
   "runs.strip.done.other": "all {count} steps in {duration}",
   "runs.state.held": "Prepared",
   "runs.list.held": "Held · nothing written",
+  "runs.list.trial": "Trial run · nothing sent",
+  "runs.detail.trialBadge": "Trial run · nothing sent",
   "runs.state.partial": "Partly completed",
   "runs.outcome.truncated.pages": "{step}: page limit reached, result incomplete.",
   "runs.outcome.truncated.items": "{step}: item limit reached, result incomplete.",
@@ -321,6 +323,10 @@ export const runsEn = {
   "output.title": "Output",
   "output.none": "The result of the last step.",
   "runs.result.heading": "Result",
+  "runs.result.sealed": "This result is confidential and stored encrypted.",
+  "runs.result.reveal": "Show result",
+  "runs.result.revealDenied": "Only the person who started this run can open its result.",
+  "runs.result.revealFailed": "The result could not be opened. Try again.",
   "runs.result.data": "Data",
   "runs.result.lastOutput": "Last output",
   "runs.result.preview": "Preview result",
@@ -361,6 +367,11 @@ export const runsEn = {
   "runs.outcome.protected.status.timeout": "The service did not answer in time.",
   "runs.outcome.protected.body": "Request body: {size}.",
   "runs.outcome.protected.placeholders": "Values used, by type only: {list}.",
+  "runs.outcome.protected.model.truncated":
+    "The model stopped at its output limit: {output} of {limit} allowed.",
+  "runs.outcome.protected.model.finish": "The model stopped with finish reason {finish}.",
+  "runs.outcome.protected.model.provider": "Kind of provider error: {kind}.",
+  "runs.outcome.protected.model.schema": "Fields that did not match: {list}.",
 } as const;
 
 export const runsDe: Record<keyof typeof runsEn, string> = {
@@ -579,6 +590,8 @@ export const runsDe: Record<keyof typeof runsEn, string> = {
   "runs.strip.done.other": "alle {count} Schritte in {duration}",
   "runs.state.held": "Vorbereitet",
   "runs.list.held": "Gehalten · nichts geschrieben",
+  "runs.list.trial": "Prüf-Run · nichts gesendet",
+  "runs.detail.trialBadge": "Prüf-Run · nichts gesendet",
   "runs.state.partial": "Teilweise gelaufen",
   "runs.outcome.truncated.pages": "{step}: Seitenlimit erreicht, Ergebnis unvollständig.",
   "runs.outcome.truncated.items": "{step}: Eintragslimit erreicht, Ergebnis unvollständig.",
@@ -697,6 +710,11 @@ export const runsDe: Record<keyof typeof runsEn, string> = {
   "output.title": "Ausgabe",
   "output.none": "Ergebnis des letzten Schritts.",
   "runs.result.heading": "Ergebnis",
+  "runs.result.sealed": "Dieses Ergebnis ist vertraulich und verschlüsselt gespeichert.",
+  "runs.result.reveal": "Ergebnis anzeigen",
+  "runs.result.revealDenied":
+    "Nur die Person, die diesen Run gestartet hat, kann das Ergebnis öffnen.",
+  "runs.result.revealFailed": "Das Ergebnis ließ sich nicht öffnen. Versuch es noch einmal.",
   "runs.result.data": "Daten",
   "runs.result.lastOutput": "Letzte Ausgabe",
   "runs.result.preview": "Ergebnis der Vorschau",
@@ -737,4 +755,9 @@ export const runsDe: Record<keyof typeof runsEn, string> = {
   "runs.outcome.protected.status.timeout": "Der Dienst hat nicht rechtzeitig geantwortet.",
   "runs.outcome.protected.body": "Anfrage-Body: {size}.",
   "runs.outcome.protected.placeholders": "Verwendete Werte, nur nach Typ: {list}.",
+  "runs.outcome.protected.model.truncated":
+    "Das Modell hat an seinem Ausgabelimit gestoppt: {output} von {limit} erlaubt.",
+  "runs.outcome.protected.model.finish": "Das Modell hat mit der Finish-Reason {finish} gestoppt.",
+  "runs.outcome.protected.model.provider": "Art des Anbieterfehlers: {kind}.",
+  "runs.outcome.protected.model.schema": "Felder, die nicht gepasst haben: {list}.",
 };

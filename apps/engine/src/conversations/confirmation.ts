@@ -13,6 +13,7 @@ import {
   MCP_CHANGES_POLICY,
   mcpChangesWithoutGrant,
   resolveExternalPolicy,
+  resolveFileEgress,
 } from "../identity/index.ts";
 import { logger } from "../logging/index.ts";
 import {
@@ -26,8 +27,19 @@ import {
   recordApprovalSkippedByPolicy,
   requestApproval,
 } from "../tools/approval.ts";
-import { type PolicyDecideInput, type PolicyDecision, policyDecide } from "../tools/policy.ts";
-import type { ConfirmReason, ToolCategory, ToolModeRule, ToolPolicyMode } from "../tools/types.ts";
+import {
+  builtinConfirmationReason,
+  type PolicyDecideInput,
+  type PolicyDecision,
+  policyDecide,
+} from "../tools/policy.ts";
+import type {
+  ConfirmationReason,
+  ConfirmReason,
+  ToolCategory,
+  ToolModeRule,
+  ToolPolicyMode,
+} from "../tools/types.ts";
 import type { ConversationSurface } from "./lifecycle-view.ts";
 import { carriesCredential, changeAlwaysAsks, isReversibleSubkitChange } from "./subkit-changes.ts";
 import type { ToolEffect, ToolPrecheck, ToolResult } from "./tools/index.ts";
@@ -234,6 +246,7 @@ type ConfirmGateResult =
       approval_url: string | null;
       effect: ToolEffect | null;
       rule: ToolModeRule;
+      reason: ConfirmationReason;
       record: GateRecord;
     }
   | { kind: "approval_failed"; error: unknown; record: GateRecord };
@@ -334,6 +347,8 @@ export function confirmationSkippedMetadata(p: ConfirmationSkipped): Record<stri
     environment: p.environment,
     resolver_reason: "authority_covered",
     covering_authority_id: p.covering_authority_id,
+    class: "run",
+    rule_id: p.covering_authority_id,
   };
 }
 
@@ -402,7 +417,7 @@ export async function recordConfirmationSkipped(
         resource_id: p.conversation_id,
         result: "success",
         reason: "authority_covered",
-        metadata,
+        metadata: { ...metadata, actor: p.actor_id },
       },
       p.db,
     );
@@ -447,7 +462,35 @@ async function askedOnlyByDefault(input: ConfirmGateInput, rule: ToolModeRule): 
 }
 
 export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGateResult> {
-  let decision = policyDecide(input);
+  const source = input.principal?.auth_source?.kind;
+  const fullConnector = input.tool === "call_connector" && input.args.response_mode === "full";
+  const externalSource =
+    input.task_run !== true &&
+    source !== "task_run" &&
+    (input.via === "mcp" ||
+      source === "api_key" ||
+      source === "mcp_oauth" ||
+      source === "token_exchange");
+  const externalFull = fullConnector && externalSource;
+  const externalFile = input.tool === "read_file" && externalSource && !!input.principal;
+  const internalFull =
+    fullConnector &&
+    !externalFull &&
+    (input.task_run === true || source === "task_run" || source === "browser_session");
+  const classifiedFull =
+    !!input.principal && !!input.external_call && (externalFull || internalFull);
+  let decision = policyDecide(
+    classifiedFull ? { ...input, args: { ...input.args, response_mode: "sample" } } : input,
+  );
+  const egressRule =
+    externalFull && input.external_call && input.principal && !input.verified_claim
+      ? await resolveExternalPolicy(input.db, input.tenant_id, {
+          ...input.external_call,
+          class: "egress",
+        })
+      : externalFile && !input.verified_claim
+        ? await resolveFileEgress(input.db, input.tenant_id, input.args.file)
+        : null;
   let workspaceRule: Awaited<ReturnType<typeof resolveExternalPolicy>> = null;
   if (
     input.external_call &&
@@ -473,7 +516,9 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       const protectedCall =
         (write && personalAsk) ||
         input.execution_data_transfer ||
-        input.args.response_mode === "full" ||
+        (input.args.response_mode === "full" &&
+          !classifiedFull &&
+          !(input.tool === "call_connector" && input.task_run === true)) ||
         decision.rule === "inline_credential" ||
         input.overrides?.[input.tool] === "confirm_before_execution";
       if (
@@ -484,7 +529,11 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         decision = {
           kind: "needs_confirm",
           mode: "confirm_before_execution",
-          rule: personalAsk ? "ask_before_writing" : workspaceRule.reason,
+          rule: personalAsk
+            ? "ask_before_writing"
+            : protectedCall
+              ? decision.rule
+              : workspaceRule.reason,
         };
       } else if (workspaceRule.mode === "allow") {
         decision = {
@@ -506,6 +555,21 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         rule: "ask_before_writing",
       };
     }
+  }
+  let egressAsks = false;
+  if (
+    (externalFull || externalFile) &&
+    !input.verified_claim &&
+    decision.kind !== "not_available_on_surface" &&
+    !input.prior_approval &&
+    egressRule?.mode !== "allow"
+  ) {
+    egressAsks = true;
+    decision = {
+      kind: "needs_confirm",
+      mode: "confirm_before_execution",
+      rule: "computed_from_input",
+    };
   }
   let changeSkipped = false;
   let changeSettingCovers = false;
@@ -580,6 +644,58 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         reason: "reversible_change",
       });
     }
+    for (const skippedRule of [
+      egressRule?.mode === "allow" ? egressRule : null,
+      workspaceRule?.mode === "allow" && decision.rule === "workspace_external_rule"
+        ? workspaceRule
+        : null,
+    ]) {
+      if (!skippedRule || !input.principal) continue;
+      await auditAwait(
+        {
+          tenant_id: input.tenant_id,
+          actor_id: input.principal.id,
+          actor_type: input.principal.kind,
+          action: AuditAction.TOOL_POLICY_CONFIRMATION_SKIPPED,
+          resource_type: "connector",
+          resource_id: skippedRule.connector_id,
+          result: "success",
+          metadata: {
+            class: skippedRule.class ?? (skippedRule.write ? "write" : "read"),
+            rule_id: skippedRule.rule_id,
+            actor: input.principal.id,
+            tool: input.tool,
+          },
+        },
+        input.db,
+      );
+    }
+    if (
+      input.principal &&
+      (changeSkipped ||
+        decision.rule === "connector_trust" ||
+        decision.skip_reason !== "mode_not_confirm_before_execution")
+    ) {
+      await auditAwait(
+        {
+          tenant_id: input.tenant_id,
+          actor_id: input.principal.id,
+          actor_type: input.principal.kind,
+          action: AuditAction.TOOL_POLICY_CONFIRMATION_SKIPPED,
+          resource_type: "tool",
+          resource_id: input.tenant_id,
+          result: "success",
+          metadata: {
+            class: changeSkipped ? "write" : "guard",
+            rule_id: changeSkipped ? MCP_CHANGES_POLICY : decision.rule,
+            actor: input.principal.id,
+            tool: input.tool,
+            skip_reason: decision.skip_reason,
+          },
+        },
+        input.db,
+      );
+    }
     return emitted({
       kind: "proceed",
       decision,
@@ -616,6 +732,22 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
     });
   }
 
+  const decidingRule = egressAsks
+    ? egressRule
+    : decision.rule === "workspace_external_rule"
+      ? workspaceRule
+      : null;
+  const reasonClass = egressAsks ? "egress" : decidingRule?.write ? "write" : "read";
+  const ruleId = decidingRule?.rule_id ?? (egressAsks ? "egress|workspace|*|*" : null);
+  const reason: ConfirmationReason = ruleId
+    ? {
+        class: reasonClass,
+        rule_id: ruleId,
+        scope: decidingRule?.scope ?? "workspace",
+        change_url: `/cockpit/settings?area=rules&rule_id=${encodeURIComponent(ruleId)}`,
+      }
+    : builtinConfirmationReason(decision.rule);
+
   if (!input.principal) {
     logger.warn({
       module: "conversation_tool",
@@ -631,6 +763,7 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       approval_url: null,
       effect,
       rule: decision.rule,
+      reason,
       record: record("confirm"),
     });
   }
@@ -645,6 +778,18 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       surface: input.surface,
       via: input.via,
       reason: decision.rule,
+      confirmation_reason: reason,
+      ...(egressAsks && !externalFile && egressRule?.connector_id && egressRule.operation
+        ? {
+            egress_target: {
+              class: "egress" as const,
+              area: egressRule.area,
+              connector_id: egressRule.connector_id,
+              operation: egressRule.operation,
+              revision: egressRule.revision,
+            },
+          }
+        : {}),
       execution_mode: input.execution_mode,
       args: input.args,
       always_asks: changeAlwaysAsks(input.approval_tool, input.via),
@@ -656,6 +801,7 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       approval_url: requested.approval_url,
       effect,
       rule: decision.rule,
+      reason,
       record: record("confirm"),
     });
   } catch (error) {
