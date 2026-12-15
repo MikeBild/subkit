@@ -402,7 +402,8 @@ func stdioAXObservation() -> [String: Any] {
 func stdioToolDetails(_ timeout: Double) -> (Bool, [String: Any]) {
   func sheets() -> [AXUIElement] {
     allElements().filter { element in
-      (["AXDialog", "AXSheet"].contains(role(element)) || subrole(element) == "AXDialog") &&
+      (["AXDialog", "AXSheet"].contains(role(element)) ||
+       ["AXDialog", "AXApplicationDialog"].contains(subrole(element))) &&
         walk(element).contains { visibleStrings($0).contains("Environment names") }
     }
   }
