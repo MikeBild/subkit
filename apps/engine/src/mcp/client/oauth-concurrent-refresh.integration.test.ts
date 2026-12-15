@@ -182,7 +182,8 @@ test.each(["concurrent", "late", "empty access token"])(
         sdkAuth(renewals[1]!, {
           serverUrl,
           fetchFn: async (target, init) => {
-            if (scenario === "late" && String(target) === `${issuer.url.origin}/token`) await firstRenewal;
+            if (scenario === "late" && String(target) === `${issuer.url.origin}/token`)
+              await firstRenewal;
             return renewals[1]!.fetch(target, init);
           },
         }),
