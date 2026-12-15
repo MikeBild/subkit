@@ -40,6 +40,7 @@ export {
 export { cardStackOf, stackMessagesOf } from "./model/card-stack";
 export { composerHintFor } from "./model/composer-hint";
 export { historyPaused, sentEntries } from "./model/composer-history";
+export { type DecisionFailure, decisionFailure } from "./model/decision-failure";
 export type { ChatForm } from "./model/form";
 export {
   type AttachmentPreview,

@@ -1,6 +1,5 @@
 import { Checkbox } from "@ui/atoms/checkbox";
 import { RadioCard, RadioGroup } from "@ui/atoms/radio-group";
-import { ErrorNotice } from "@ui/molecules/error-notice";
 import { Check } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button, ChatCard, Spinner } from "@/components/cockpit/patterns";
@@ -8,6 +7,8 @@ import { useI18n } from "@/lib/i18n-context";
 import { hideTechnicalIdentifiers } from "@/lib/presentation";
 import { useNow } from "@/lib/use-now";
 import { type ChatChoice, type ChoiceAnswer, canSendMany } from "../model/choice";
+import type { DecisionFailure } from "../model/decision-failure";
+import { DecisionFailureNotice } from "./decision-failure-notice";
 
 export function ChatChoiceCard({
   choice,
@@ -20,7 +21,7 @@ export function ChatChoiceCard({
   choice: ChatChoice;
   busy: boolean;
   locked?: boolean;
-  error: boolean;
+  error: DecisionFailure | false;
   onAnswer: (id: string, answer: ChoiceAnswer) => void;
   testId: string;
 }) {
@@ -141,14 +142,7 @@ export function ChatChoiceCard({
         </RadioGroup>
       )}
       {expired && <p className="text-sm text-muted-foreground">{t("chat.decision.expired")}</p>}
-      {error && (
-        <ErrorNotice
-          kind="unknown"
-          technical={false}
-          title={t("chat.decision.failed")}
-          body={t("chat.decision.failedBody")}
-        />
-      )}
+      {error && <DecisionFailureNotice failure={error} />}
     </ChatCard>
   );
 }
