@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/client";
 import { loadConfig, setConfigKey } from "../../config/loader.ts";
 import { insertMcpOAuthState } from "../../connectors/oauth-states.ts";
+import { getCredentialForConnector } from "../../credentials/service.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
 import { now } from "../../utils/clock.ts";
@@ -33,6 +34,7 @@ afterAll(async () => {
 test.each([
   "concurrent",
   "late",
+  "pending save",
   "empty access token",
   "revoked HTTP 200",
   "revoked HTTP 400",
@@ -173,6 +175,7 @@ test.each([
     ).toBe("AUTHORIZED");
     expect((await callback.tokens())?.access_token).toBe("access-1");
     if (scenario.startsWith("issuer ")) {
+      const original = await getCredentialForConnector(tenant.id, connector.id, "prod", ctx.db);
       const renewal = provider(false);
       const saveTokens = renewal.saveTokens.bind(renewal);
       let pendingToken: string | undefined;
@@ -198,13 +201,21 @@ test.each([
             return response;
           },
         }),
-      );
+      ).catch((error: unknown) => error);
       expect(pendingToken).toBe("access-1");
-      expect(result).toBe(scenario === "issuer rejected" ? "REDIRECT" : "AUTHORIZED");
+      if (scenario === "issuer rejected") {
+        expect(result).toBeInstanceOf(Error);
+        expect((result as Error).message).toBe("OAuth issuer changed during refresh");
+      } else expect(result).toBe("AUTHORIZED");
       const saved = await callback.tokens();
       expect(saved?.access_token).toBe(scenario === "issuer rejected" ? "access-1" : "access-2");
       expect(saved?.refresh_token).toBe(scenario === "issuer rejected" ? "refresh-1" : "refresh-2");
       expect(saved?.issuer).toBe(issuer.url.origin);
+      if (scenario === "issuer rejected") {
+        const retained = await getCredentialForConnector(tenant.id, connector.id, "prod", ctx.db);
+        expect(retained?.row).toEqual(original?.row);
+        expect(retained?.value).toEqual(original?.value);
+      }
       expect(grants).toEqual(["authorization_code", "refresh_token"]);
       return;
     }
@@ -224,6 +235,16 @@ test.each([
       return;
     }
     const renewals = [provider(false), provider(false)];
+    const tokenReceived = Promise.withResolvers<void>();
+    const secondReceived = Promise.withResolvers<void>();
+    if (scenario === "pending save") {
+      const save = renewals[0]!.saveTokens.bind(renewals[0]);
+      renewals[0]!.saveTokens = async (tokens) => {
+        tokenReceived.resolve();
+        await secondReceived.promise;
+        return save(tokens);
+      };
+    }
     const firstRenewal = withMcpCredentialObserver(undefined, () =>
       sdkAuth(renewals[0]!, { serverUrl, fetchFn: renewals[0]!.fetch }),
     );
@@ -233,6 +254,14 @@ test.each([
         fetchFn: async (target, init) => {
           if (scenario === "late" && String(target) === `${issuer.url.origin}/token`)
             await firstRenewal;
+          if (scenario === "pending save" && String(target) === `${issuer.url.origin}/token`) {
+            await tokenReceived.promise;
+            try {
+              return await renewals[1]!.fetch(target, init);
+            } finally {
+              secondReceived.resolve();
+            }
+          }
           return renewals[1]!.fetch(target, init);
         },
       }),

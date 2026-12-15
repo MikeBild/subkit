@@ -39,10 +39,14 @@ import { OAuthTokenEvidence } from "./token-response-evidence.ts";
 
 const CLIENT_NAME = "subkit-mcp-client";
 
-const refreshFlights = new WeakMap<
-  Db,
-  Map<string, Promise<{ response: Response; generation: number }>>
->();
+type RefreshResult = {
+  response: Response;
+  generation: number;
+  persisted?: Promise<void>;
+  release?: () => void;
+};
+
+const refreshFlights = new WeakMap<Db, Map<string, Promise<RefreshResult>>>();
 
 export interface McpDbOAuthClientProviderInput {
   db: Db;
@@ -70,6 +74,7 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
       generation: number | undefined;
       credential_id: string | undefined;
       saved_generation?: number;
+      refresh?: RefreshResult;
     } | null
   >();
   private responseCredentialCapacityReached = false;
@@ -151,19 +156,14 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
           };
         }
         const response = await this.fetchResponse(target, init);
-        if (!response.ok) return { response, generation };
-        const parsed = OAuthTokensSchema.safeParse({
-          ...(await response.clone().json()),
-          issuer: prior?.value.mode === "oauth2" ? prior.value.issuer : undefined,
-        });
-        if (!parsed.success) return { response, generation };
-        const tokens = parsed.data;
-        this.captureResponseCredential(tokens.access_token, generation, credentialId);
-        await this.saveTokens(tokens);
-        return { response, generation: generation + 1 };
+        return { response, generation };
       })();
       flights.set(key, flight);
     }
+    let retained = false;
+    const release = () => {
+      if (flights.get(key) === flight) flights.delete(key);
+    };
     try {
       const result = await flight;
       const response = result.response.clone();
@@ -171,15 +171,21 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
         const parsed = OAuthTokensSchema.safeParse(await response.clone().json());
         if (!parsed.success) return response;
         const tokens = parsed.data;
+        if (!tokens.access_token) throw new Error("The refresh response has no access token.");
         this.captureResponseCredential(tokens.access_token, generation, credentialId);
         const binding = this.responseCredentials.get(
           createHash("sha256").update(tokens.access_token).digest("hex"),
         );
-        if (binding) binding.saved_generation = result.generation;
+        if (binding) {
+          if (result.generation > generation) binding.saved_generation = result.generation;
+          binding.refresh = result;
+          result.release = release;
+          retained = true;
+        }
       }
       return response;
     } finally {
-      if (flights.get(key) === flight) flights.delete(key);
+      if (!retained) release();
     }
   };
 
@@ -465,6 +471,30 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
   }
 
   async saveTokens(tokens: OAuthTokens): Promise<void> {
+    const binding = this.responseCredentialCapacityReached
+      ? null
+      : this.responseCredentials.get(
+          createHash("sha256").update(tokens.access_token).digest("hex"),
+        );
+    const refresh = binding?.refresh;
+    if (!refresh) return this.persistTokens(tokens);
+    try {
+      if (binding.saved_generation !== undefined) return await this.persistTokens(tokens);
+      if (!refresh.persisted) {
+        refresh.persisted = this.persistTokens(tokens);
+        await refresh.persisted;
+        binding.saved_generation = refresh.generation + 1;
+        return;
+      }
+      await refresh.persisted;
+      binding.saved_generation = refresh.generation + 1;
+      await this.persistTokens(tokens);
+    } finally {
+      refresh.release?.();
+    }
+  }
+
+  private async persistTokens(tokens: OAuthTokens): Promise<void> {
     if (!tokens.issuer) throw new Error("OAuth token issuer binding is required");
     const responseCredential = this.responseCredentialCapacityReached
       ? null
