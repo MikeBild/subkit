@@ -118,7 +118,7 @@ export async function startLocalOAuth({ hosts, port, log, accessTtlSeconds = 20,
           return send(res, 400, { error: 'invalid_grant' });
         }
         const issued = issue();
-        refresh.set(issued.renewal, { client_id: body.client_id });
+        refresh.set(issued.renewal, { client_id: body.client_id, initialSerial: serial });
         record({ host, endpoint: 'token', grant_type: body.grant_type, status: 200, serial });
         return send(res, 200, issued.body);
       }
@@ -131,7 +131,7 @@ export async function startLocalOAuth({ hosts, port, log, accessTtlSeconds = 20,
         refresh.delete(body.refresh_token);
         const issued = issue();
         refresh.set(issued.renewal, known);
-        record({ host, endpoint: 'token', grant_type: body.grant_type, status: 200, serial });
+        record({ host, endpoint: 'token', grant_type: body.grant_type, status: 200, serial, initial_serial: known.initialSerial });
         return send(res, 200, issued.body);
       }
       record({ host, endpoint: 'token', grant_type: body.grant_type ?? null, status: 400, serial: null });
