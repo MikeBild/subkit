@@ -205,7 +205,7 @@ test("AC-4: refusal rejects duplicate, replaced, missing and changed history ent
 });
 
 test("AC-5: missing Engine and recovery keep current case diagnostics through CLI serialization", async () => {
-  const { mkdtempSync, writeFileSync, readFileSync, rmSync } = await import("node:fs");
+  const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } = await import("node:fs");
   const dir = mkdtempSync("/tmp/qa7-recovery-");
   const id = "api-caller-gets-byte-limit-refusal-before-budget-or-dispatch";
   const pin = (await Bun.file("qa/coverage/release-pin.json").exists())
@@ -241,10 +241,30 @@ test("AC-5: missing Engine and recovery keep current case diagnostics through CL
   };
   try {
     writeFileSync(dir + "/subject-meta.json", JSON.stringify(subject));
+    const nested = dir + "/out/http-budget-utf8-input/evidence";
+    const unrelated = dir + "/out/http-budget-local-midnight/evidence";
+    for (const path of [nested, unrelated]) {
+      mkdirSync(path, { recursive: true });
+      writeFileSync(
+        path + "/spec-results.json",
+        JSON.stringify({ cases: [{ id, status: "passed" }] }),
+      );
+      writeFileSync(path + "/result.json", "previous observation");
+    }
     const missing = await run();
     expect(missing.code).toBe(77);
     expect(missing.receipt.cases[0]).toMatchObject({ id, status: "blocked" });
     expect(JSON.stringify(missing.receipt)).toContain("engine_linux_x64");
+    expect(await Bun.file(nested + "/result.json").exists()).toBe(false);
+    expect(JSON.parse(readFileSync(nested + "/spec-results.json", "utf8")).cases[0]).toMatchObject({
+      id,
+      status: "blocked",
+      actual: expect.stringContaining("engine_linux_x64"),
+    });
+    expect(JSON.parse(readFileSync(unrelated + "/spec-results.json", "utf8")).cases[0].status).toBe(
+      "passed",
+    );
+    expect(readFileSync(unrelated + "/result.json", "utf8")).toBe("previous observation");
     for (const name of [
       "engine_linux_x64",
       "SHA256SUMS",
@@ -260,5 +280,25 @@ test("AC-5: missing Engine and recovery keep current case diagnostics through CL
     if (pin !== null) writeFileSync("qa/coverage/release-pin.json", pin);
     else rmSync("qa/coverage/release-pin.json", { force: true });
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("AC-4: refusal requires both known failed executions even when both lists omit one", async () => {
+  const d = await import("../http-budget/decisions.mjs");
+  expect(d.failedRefusalHistoryMatches).toBeFunction();
+  const a = { id: "a", status: "failed" },
+    b = { id: "b", status: "failed" };
+  expect(d.failedRefusalHistoryMatches([a, b], [b, a], ["a", "b"])).toBe(true);
+  for (const bad of [
+    [],
+    [a],
+    [b],
+    [a, a],
+    [a, { ...b, status: "succeeded" }],
+    [a, { ...b, id: "c" }],
+  ]) {
+    expect(d.failedRefusalHistoryMatches(bad, bad, ["a", "b"])).toBe(false);
+    expect(d.failedRefusalHistoryMatches([a, b], bad, ["a", "b"])).toBe(false);
+    expect(d.failedRefusalHistoryMatches(bad, [a, b], ["a", "b"])).toBe(false);
   }
 });

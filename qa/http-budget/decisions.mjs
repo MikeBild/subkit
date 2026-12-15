@@ -56,3 +56,8 @@ export function exhaustedBudgetUnchanged(before, after) {
   return budgetMatches(before, 1) && budgetMatches(after, 1) &&
     isDeepStrictEqual(before.raw, after.raw);
 }
+
+export function failedRefusalHistoryMatches(before, after, ids) {
+  return new Set(ids).size === ids.length &&
+    failedHistoryMatches(before, ids) && failedHistoryMatches(after, ids);
+}

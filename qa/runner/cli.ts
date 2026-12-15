@@ -243,6 +243,15 @@ async function commandRun(args: string[]) {
         (id) => ({ id, status: "blocked", actual: reason }),
       ),
     }));
+    for (const report of reports) {
+      const evidenceDir = join(workDir, report.suite, "evidence");
+      await rm(evidenceDir, { recursive: true, force: true });
+      await mkdir(evidenceDir, { recursive: true });
+      await writeFile(
+        join(evidenceDir, "spec-results.json"),
+        JSON.stringify({ cases: report.cases }),
+      );
+    }
     await writeFile(join(workDir, "reports.json"), JSON.stringify(reports, null, 2));
     await writeFile(
       join(workDir, "spec-results.json"),

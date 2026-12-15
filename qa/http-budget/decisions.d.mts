@@ -44,3 +44,9 @@ export function exhaustedBudgetUnchanged(
   before: { used: number; limit: number; raw: unknown },
   after: { used: number; limit: number; raw: unknown },
 ): boolean;
+
+export function failedRefusalHistoryMatches(
+  before: { id: string; status: string }[],
+  after: { id: string; status: string }[],
+  ids: string[],
+): boolean;

@@ -1,4 +1,4 @@
-import { retryAfterMatches, requestEffectsMatch, budgetMatches, failedHistoryMatches, exhaustedBudgetUnchanged } from '../../http-budget/decisions.mjs';
+import { retryAfterMatches, requestEffectsMatch, budgetMatches, failedHistoryMatches, failedRefusalHistoryMatches, exhaustedBudgetUnchanged } from '../../http-budget/decisions.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
@@ -202,10 +202,11 @@ try {
   const refusalBudget = await readBudget('A');
   const afterRefusal = {budget: refusalBudget, usage: refusalBudget.used, history: listed, receiver: invocations};
   const refusalUnchanged = requestEffectsMatch(beforeRefusal, afterRefusal, null) &&
-    exhaustedBudgetUnchanged(beforeRefusal.budget, afterRefusal.budget);
+    exhaustedBudgetUnchanged(beforeRefusal.budget, afterRefusal.budget) &&
+    failedRefusalHistoryMatches(chargedHistory, listed, [before.id, after.id]);
   goal('api-caller-gets-retry-after-for-daily-budget-refusal',
     'Daily quota refusal returns 429 rate_limited with Retry-After seconds until the budget reset and no dispatch',
-    {status: refusal.status, code: refusal.data.code, retryAfter: refusal.retryAfter, resetsAt: reset, refusalRequests, lateRequests, beforeRefusal, afterRefusal},
+    {knownFailedExecutionIds: [before.id, after.id], status: refusal.status, code: refusal.data.code, retryAfter: refusal.retryAfter, resetsAt: reset, refusalRequests, lateRequests, beforeRefusal, afterRefusal},
     refusal.status === 429 && refusal.data.code === 'rate_limited' && refusalRequests === lateRequests &&
       retryAfterMatches(refusal.retryAfter, reset, refusalStart, refusalEnd) && refusalUnchanged);
   const controlInitial = await readBudget('B');
