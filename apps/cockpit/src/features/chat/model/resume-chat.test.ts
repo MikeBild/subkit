@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { ownConversationsAboutWorkflowQuery } from "@/api/client";
-import { chatEntry, isOpenConversation, openConversationFor } from "./resume-chat";
+import { chatNewHref } from "@/app/links";
+import {
+  chatEntry,
+  draftFor,
+  draftSeedFor,
+  isOpenConversation,
+  openConversationFor,
+} from "./resume-chat";
 
 const WORKFLOW = "11111111-1111-4111-8111-111111111111";
 const OTHER_WORKFLOW = "22222222-2222-4222-8222-222222222222";
@@ -71,8 +78,38 @@ describe("chat entry", () => {
     expect(chatEntry("abc", fresh)).toEqual({ href: "/chat/abc", newChatHref: fresh });
   });
 
+  test("the prepared prompt goes along as a draft for the continued conversation", () => {
+    const seeded = chatNewHref({ prompt: "Fix the subject line", workflowId: WORKFLOW });
+    expect(chatEntry("abc", seeded)).toEqual({
+      href: "/chat/abc?draft=Fix+the+subject+line",
+      newChatHref: seeded,
+    });
+  });
+
   test("starts a new chat when nothing is open", () => {
     expect(chatEntry(null, fresh)).toEqual({ href: fresh, newChatHref: null });
     expect(chatEntry(undefined, fresh)).toEqual({ href: fresh, newChatHref: null });
+  });
+});
+
+describe("draft for a continued conversation", () => {
+  test("is kept for the conversation it was prepared for", () => {
+    const seed = draftSeedFor({ kind: "existing", id: "abc" }, "  Fix it  ");
+    expect(seed).toEqual({ conversationId: "abc", text: "Fix it" });
+    expect(draftFor({ kind: "existing", id: "abc" }, seed)).toBe("Fix it");
+  });
+
+  test("never follows the person into another conversation or a new chat", () => {
+    const seed = draftSeedFor({ kind: "existing", id: "abc" }, "Fix it");
+    expect(draftFor({ kind: "existing", id: "other" }, seed)).toBe("");
+    expect(draftFor({ kind: "new" }, seed)).toBe("");
+    expect(draftFor({ kind: "automatic" }, seed)).toBe("");
+  });
+
+  test("is empty without text or outside an existing conversation", () => {
+    expect(draftSeedFor({ kind: "existing", id: "abc" }, "   ")).toBeNull();
+    expect(draftSeedFor({ kind: "new" }, "Fix it")).toBeNull();
+    expect(draftSeedFor({ kind: "automatic" }, "Fix it")).toBeNull();
+    expect(draftFor({ kind: "existing", id: "abc" }, null)).toBe("");
   });
 });

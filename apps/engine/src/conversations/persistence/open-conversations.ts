@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { conversations, type Executor, notTaskRunConversation } from "../../db/index.ts";
+import type { CorrelatedConversation } from "../core/correlation.ts";
 
 export const OPEN_CONVERSATION_STATUSES = ["active", "awaiting_input"] as const;
 
@@ -43,13 +44,7 @@ export async function openConversationsForWorkflow(
   }));
 }
 
-export interface CorrelatedConversation {
-  conversation_id: string;
-  title: string | null;
-  status: "active" | "awaiting_input" | "committed";
-  target_workflow_id: string | null;
-  target_connector_id: string | null;
-}
+export type { CorrelatedConversation } from "../core/correlation.ts";
 
 export async function conversationByCorrelationKey(
   exec: Executor,

@@ -2,7 +2,7 @@ import {
   attentionHref,
   chatNewHref,
   connectorHref,
-  conversationHref,
+  conversationContinueHref,
   workflowAutomationHref,
 } from "@/app/links";
 import { failureRemedy } from "@/lib/failure-remedy";
@@ -107,7 +107,7 @@ export function remedyFor(input: RemedyInput): Remedy | null {
       ? {
           kind: "chat",
           labelKey: REMEDY_LABEL.chat,
-          href: conversationHref(input.openConversationId),
+          href: conversationContinueHref(input.openConversationId, input.prompt ?? null),
           newChatHref,
         }
       : { kind: "chat", labelKey: REMEDY_LABEL.chat, href: newChatHref };

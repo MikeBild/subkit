@@ -127,9 +127,16 @@ describe("remedyFor", () => {
     expect(resumed).toEqual({
       kind: "chat",
       labelKey: "remedy.chat",
-      href: conversationHref(conversation),
+      href: `${conversationHref(conversation)}?draft=Fix`,
       newChatHref: fresh?.href ?? "",
     });
+  });
+
+  test("continuing without a prepared prompt opens the conversation as it is", () => {
+    const conversation = "5a7c2e91-0d4b-4f3a-9b6e-1c2d3e4f5a6b";
+    expect(
+      remedyFor({ ...base, canRun: false, prompt: null, openConversationId: conversation })?.href,
+    ).toBe(conversationHref(conversation));
   });
 
   test("a retryable cause without permission to run still leads to the chat", () => {
