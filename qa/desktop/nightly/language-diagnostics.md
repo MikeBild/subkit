@@ -168,3 +168,21 @@ Require visible Settings markers after the action, then keep the existing select
 language, restart identity, persistence and restoration readbacks unchanged.
 Replay the observed empty entry with a working menu, missing/ambiguous/disabled
 menus and absent Settings readback. Export only bounded menu counts and outcomes.
+
+## v579: shared isolation and post-menu capture boundary
+
+Both selected QA-1 cases must enter a fresh read-only pinned DMG runtime.
+The wrapper and child currently discover the same runtime app; invitation alone
+bypasses isolation, allowing in-place drift between observations. There is no
+evidence of a different path being selected or of which process changed it.
+Extend the existing isolation and before/after identity guard to invitation,
+retaining outer/inner version observations and per-case checks.
+
+The language receipt establishes a successful menu press, then missing Settings
+AX markers. Empty OCR markers currently conflate capture failure, OCR failure,
+and successful recognition without known labels. Retain bounded per-window
+capture/recognition outcomes and text counts, never arbitrary text or images.
+These diagnostics cannot satisfy the AX checkpoint. Tests cover invitation
+isolation and identity mutation, diagnostic retention, and existing menu controls.
+Publish this coherent repair/diagnosis part; the owner must coordinate changed
+singletons before an evidence-grounded Settings repair or native pass is possible.

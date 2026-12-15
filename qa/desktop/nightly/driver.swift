@@ -247,16 +247,24 @@ func capture(_ name: String, screen: Bool = false) -> URL? {
 
 struct OCRHit { let text: String; let point: CGPoint }
 
+var lastOCRObservations: [[String: Any]] = []
+
 func ocr(screen: Bool = false) -> [OCRHit] {
+  lastOCRObservations = []
   if screen { return ocrRegion(nil) }
   // A process can own several windows (for example a dialog next to the main window).
   return pidWindows().flatMap { ocrRegion($0) }
 }
 
 func ocrRegion(_ window: WindowInfo?) -> [OCRHit] {
+  var observation: [String: Any] = ["status": "capture-failed", "text_count": 0]
+  defer {
+    if lastOCRObservations.count < 8 { lastOCRObservations.append(observation) }
+  }
   let name = ".ocr-\(UUID().uuidString).png"
   let region = window?.frame ?? (NSScreen.screens.first.map { CGRect(origin: .zero, size: $0.frame.size) } ?? .zero)
   let output = evidence.appendingPathComponent(name)
+  defer { try? FileManager.default.removeItem(at: output) }
   let process = Process()
   process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
   process.arguments = window.map { ["-x", "-o", "-l", String($0.id), output.path] } ?? ["-x", output.path]
@@ -264,11 +272,13 @@ func ocrRegion(_ window: WindowInfo?) -> [OCRHit] {
   process.waitUntilExit()
   guard process.terminationStatus == 0 else { return [] }
   let url = output
-  defer { try? FileManager.default.removeItem(at: url) }
+  observation["status"] = "recognition-failed"
   let request = VNRecognizeTextRequest()
   request.recognitionLevel = .accurate
   request.recognitionLanguages = ["en-US", "de-DE"]
   do { try VNImageRequestHandler(url: url).perform([request]) } catch { return [] }
+  observation["status"] = "recognized"
+  observation["text_count"] = min(request.results?.count ?? 0, 1000)
   return (request.results ?? []).compactMap { hit in
     guard let candidate = hit.topCandidates(1).first else { return nil }
     let point = CGPoint(x: region.minX + region.width * hit.boundingBox.midX,
@@ -693,6 +703,7 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
         // known marker IDs from one OCR observation, never arbitrary screen text.
         if missing == "entry-surface" || missing == "settings-surface" {
           detail["visual_markers"] = settingsMarkers(ocr().map { $0.text })
+          detail["visual_capture"] = lastOCRObservations
         }
         return (missing == "none", ["source": "ax", "language_diagnostics": detail])
       }

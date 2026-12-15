@@ -37,6 +37,7 @@ func waitFor(_ timeout: Double, _ condition: () -> Bool) -> Bool {
   for _ in 0..<3 { if condition() { return true } }
   return false
 }
+var lastOCRObservations: [[String: Any]] = [["status": "recognized", "text_count": 0]]
 func ocr() -> [(text: String, point: Int)] { [] }
 func settingsMarkers(_ texts: [String]) -> [String] { [] }
 func replay(_ name: String, activation: Bool = true, same: Bool = true, bundle: Bool = true,
@@ -49,6 +50,11 @@ func replay(_ name: String, activation: Bool = true, same: Bool = true, bundle: 
   if !content && window && activation && same && bundle && front {
     let entry = diagnostic["entry_surface"] as? [String: Any] ?? [:]
     precondition(entry["observed"] as? Bool == false)
+  }
+  if diagnostic["first_missing"] as? String == "settings-surface" {
+    let capture = diagnostic["visual_capture"] as? [[String: Any]] ?? []
+    precondition(capture.count == 1)
+    precondition(capture[0]["status"] as? String == "recognized")
   }
   print(([name, ok ? "pass" : "inconclusive", diagnostic["first_missing"] as? String ?? "missing"] + calls).joined(separator: "|"))
 }

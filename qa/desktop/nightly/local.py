@@ -13,10 +13,10 @@ import tempfile
 from pathlib import Path
 
 
-def isolated_language(runtime):
-    """Own a separate pinned image mount for the entire restart journey."""
+def isolated_release(runtime):
+    """Own a separate pinned image mount for the entire selected journey."""
     runtime.mkdir(parents=True, exist_ok=True)
-    owned = Path(tempfile.mkdtemp(prefix="language-release-", dir=runtime))
+    owned = Path(tempfile.mkdtemp(prefix="desktop-release-", dir=runtime))
     mount = owned / "readonly"
     mount.mkdir()
     mounted = False
@@ -73,8 +73,8 @@ def main(runtime_override=None):
     selection = argparse.ArgumentParser(add_help=False)
     selection.add_argument("--only", nargs="*", default=[])
     selected, _ = selection.parse_known_args()
-    if runtime_override is None and (not selected.only or "desktop-language-persists" in selected.only):
-        return isolated_language(runtime)
+    if runtime_override is None and (not selected.only or set(selected.only) & {"desktop-language-persists", "desktop-correct-malformed-invitation-input"}):
+        return isolated_release(runtime)
     evidence = runtime / "evidence"
     evidence.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "QA_RUNTIME": str(runtime), "GITHUB_ENV": str(runtime / "bundle.env")}

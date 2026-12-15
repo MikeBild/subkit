@@ -200,7 +200,13 @@ class InputPreferencesTest(unittest.TestCase):
         self.assertEqual(run.phase_mapping(ctx, {})["original_language"], "en")
 
 class LocalReleaseTest(unittest.TestCase):
+    def test_invitation_uses_fresh_readonly_release_instead_of_smoke_bundle(self):
+        self.check_fresh_release("desktop-correct-malformed-invitation-input")
+
     def test_language_uses_fresh_readonly_release_instead_of_smoke_bundle(self):
+        self.check_fresh_release("desktop-language-persists")
+
+    def check_fresh_release(self, case):
         import hashlib
         import os
         import plistlib
@@ -241,7 +247,7 @@ class LocalReleaseTest(unittest.TestCase):
                  patch.object(local.platform, "system", return_value="Darwin"), \
                  patch.object(local.platform, "machine", return_value="arm64"), \
                  patch.object(local.subprocess, "run", side_effect=command), \
-                 patch.object(local.sys, "argv", ["local.py", "--only", "desktop-language-persists"]):
+                 patch.object(local.sys, "argv", ["local.py", "--only", case]):
                 self.assertEqual(local.main(), 0)
             self.assertEqual(len(launches), 1)
             self.assertFalse(launches[0].exists())
@@ -421,6 +427,15 @@ class AcceptanceRegressionTest(unittest.TestCase):
                 self.assertIn(unittest.mock.call(processes[0]), stop.call_args_list)
             return result
 
+    def test_invitation_rejects_bundle_change_during_execution(self):
+        for mutation in (None, 'version', 'executable', 'signature'):
+            with self.subTest(mutation=mutation):
+                result = self.execute(self.transcript(True), mutation=mutation)
+                self.assertEqual(result['status'], 'passed' if mutation is None else 'inconclusive')
+                self.assertEqual(len(result['bundle_checks']), 2)
+                if mutation:
+                    self.assertFalse(result['bundle_checks'][-1]['matches'])
+
     def test_ac2_binds_release_across_restart(self):
         transcripts = [
             {'pid': 101, 'status': 'completed', 'steps': [], 'captures': {
@@ -519,6 +534,20 @@ class AcceptanceRegressionTest(unittest.TestCase):
                 self.assertEqual(observation["first_missing"], "none" if observed else "settings-surface")
                 self.assertEqual(observation["settings_surface"], {"observed": observed,
                     "windows": [{"markers": ["launch-at-login", "notifications", "connect-form"], "roles": {"AXButton": 7}}]})
+
+    def test_post_menu_capture_outcomes_are_bounded_and_do_not_pass_settings(self):
+        for status in ("capture-failed", "recognition-failed", "recognized"):
+            row = {"index": 1, "op": "navigate_settings", "ok": False,
+                "detail": {"language_diagnostics": {"first_missing": "settings-surface",
+                    "visual_capture": [{"status": status, "text_count": 9000,
+                        "text": "private text", "path": "/private/profile"}] * 10}}}
+            result = self.execute({"pid": 101, "status": "step_failed", "steps": [row],
+                "failed_step": row}, journey_id="desktop-language-persists")
+            observation = result["language_diagnostics"]["observations"][0]
+            self.assertEqual(observation["visual_capture"],
+                [{"status": status, "text_count": 1000}] * 8)
+            self.assertNotIn("private", json.dumps(observation))
+            self.assertEqual(result["status"], "inconclusive")
 
     def test_ac2_supported_entry_evidence_survives_failed_navigation(self):
         for missing in ("entry-open", "entry-process", "frontmost", "entry-surface"):

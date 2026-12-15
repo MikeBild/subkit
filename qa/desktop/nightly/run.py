@@ -158,6 +158,13 @@ def language_diagnostics(transcripts):
                 "first_missing": missing if missing in {"de-toggle", "three-sibling-controls", "unique-selection",
                     "target-selection", "entry-window", "settings-menu-missing", "settings-menu-ambiguous", "settings-menu-disabled", "settings-menu-press-failed", "settings-surface", "entry-surface", "entry-open", "entry-process", "frontmost", "event-access", "shortcut-post", "none"} else "diagnostics-unavailable",
                 "controls": controls})
+            if "visual_capture" in raw:
+                observations[-1]["visual_capture"] = [{
+                    "status": item.get("status") if item.get("status") in
+                        {"capture-failed", "recognition-failed", "recognized"} else "unknown",
+                    "text_count": max(0, min(item.get("text_count", 0), 1000))
+                        if type(item.get("text_count")) is int else 0
+                } for item in raw.get("visual_capture", [])[:8] if isinstance(item, dict)]
             if "visual_markers" in raw:
                 observations[-1]["visual_markers"] = [marker for marker in raw.get("visual_markers", [])[:8]
                     if marker in {"welcome", "connect-form", "launch-at-login", "notifications"}]
@@ -638,7 +645,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             if running(executable):
                 blocked = "Desktop process outside this phase is running; close it before retrying"
                 break
-            if journey.id == "desktop-language-persists":
+            if journey.id in {"desktop-language-persists", "desktop-correct-malformed-invitation-input"}:
                 identity, valid = bundle_identity(app, executable, version)
                 bound_identity = bound_identity or identity
                 valid = valid and identity == bound_identity and app.resolve() == bound_path
@@ -764,7 +771,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                 ctx.update.update(wait_for_update(app, version, executable))
             result["phases"].append({"index": index, "status": transcript.get("status", "missing"),
                                      "exited_by_itself": ctx.exited_by_itself})
-            if journey.id == "desktop-language-persists":
+            if journey.id in {"desktop-language-persists", "desktop-correct-malformed-invitation-input"}:
                 identity, valid = bundle_identity(app, executable, version)
                 valid = valid and identity == bound_identity and app.resolve() == bound_path
                 result.setdefault("bundle_checks", []).append({
