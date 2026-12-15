@@ -464,3 +464,55 @@ describe("a promised final-run card always opens", () => {
       }
     }, 180_000);
 });
+
+function withDestructiveStep(plan: ConverseMockStep[]): ConverseMockStep[] {
+  return plan.map((step) => {
+    if (!("tool" in step) || step.tool !== "edit_workflow_patch") return step;
+    const args = step.args as { patches: unknown[] };
+    if (!args.patches.some((patch) => JSON.stringify(patch).includes('"forecast"'))) return step;
+    return {
+      ...step,
+      args: {
+        ...args,
+        patches: [
+          ...args.patches,
+          {
+            op: "add",
+            path: "/steps/-",
+            value: {
+              kind: "request",
+              id: "purge",
+              method: "DELETE",
+              connector_id: "$saved_connector_id",
+              path: "/v1/forecast",
+            },
+          },
+        ],
+      },
+    };
+  });
+}
+
+describe("the final card is only offered when one click can really do what it says", () => {
+  test("a draft the approval gate refuses gets no card, no promise, and none on a bare follow-up", async () => {
+    const plan = withDestructiveStep(cannedOpenMeteoBerlinPlan(weatherBase));
+    const c = await creation(false, plan);
+    try {
+      expect((await pending(c.conversation_id)).filter(finalRunCard)).toHaveLength(0);
+      const promised = (await toolOutputs(c.conversation_id)).filter(
+        (call) => (call.output as { status?: unknown } | null)?.status === "final_run_card_follows",
+      );
+      expect(promised).toEqual([]);
+
+      getMockProvider().setConversePlan(c.conversation_id, [{ text: "Not approvable yet." }]);
+      const again = await send(`/v1/conversations/${c.conversation_id}/messages`, c.headers, {
+        message: "what now?",
+      });
+      expect(again.status, JSON.stringify(again.body)).toBe(200);
+      expect((await pending(c.conversation_id)).filter(finalRunCard)).toHaveLength(0);
+    } finally {
+      await cancelConversationTurns(srv.db, srv.tenantId, c.conversation_id).catch(() => undefined);
+      await cleanSlug();
+    }
+  }, 120_000);
+});

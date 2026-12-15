@@ -8,6 +8,7 @@ import { localDatabaseUrl } from "../../../scripts/lib/local-database-url.ts";
 import { startOwnedChild } from "../../../scripts/lib/owned-process-watchdog.ts";
 import {
   createIsolatedTestHome,
+  playwrightBrowsersEnv,
   removeIsolatedTestHome,
 } from "../../subkit/src/tests/isolated-test-home.ts";
 import { runIsolatedTestFile } from "../../subkit/src/tests/run-isolated-test-file.ts";
@@ -206,6 +207,7 @@ async function runCoverageGroup(
   console.log(`COVERAGE ${grouping} [${index + 1}/${total}] ${group.join(" ")}`);
   const home = createIsolatedTestHome();
   try {
+    const testEnv = currentCoverageTestEnvironment();
     const child = startOwnedChild(
       "bun",
       [
@@ -222,7 +224,8 @@ async function runCoverageGroup(
       {
         cwd: REPO,
         env: {
-          ...currentCoverageTestEnvironment(),
+          ...testEnv,
+          ...playwrightBrowsersEnv(testEnv),
           HOME: home.path,
           USERPROFILE: home.path,
           SUBKIT_TEST_HOME: home.path,

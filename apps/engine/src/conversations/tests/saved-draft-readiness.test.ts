@@ -81,7 +81,7 @@ test("a body placeholder listed under variables is reported with its remedy at s
     }),
   );
   expect(readiness?.eligible_for_repeated_runs).toBe(false);
-  expect(readiness?.issues).toEqual([{ step_id: "ingest", code: "dynamic_request" }]);
+  expect(readiness?.issues).toEqual([{ step_id: "ingest", code: "variables_mismatch" }]);
   expect(readiness?.repair_guidance?.[0]?.instruction).toContain("only in the body gets no entry");
   expect(readiness?.message).toContain("ends the turn");
 });
@@ -123,8 +123,9 @@ test("an unscheduled saved change reports its review issues at save time", async
     await seed({ variables: dynamicVariables, scheduled: false }),
   );
   expect(readiness?.eligible_for_repeated_runs).toBe(false);
-  expect(readiness?.issues).toContainEqual({ step_id: "ingest", code: "dynamic_request" });
+  expect(readiness?.issues).toContainEqual({ step_id: "ingest", code: "variables_mismatch" });
   expect(readiness?.repair_guidance?.length).toBeGreaterThan(0);
+  expect(readiness?.message).toContain("Repair the steps below in THIS turn");
   expect(readiness?.environment).toBe("dev");
   expect(readiness?.message).toContain("review_workflow_automation");
 });
@@ -166,6 +167,6 @@ test("inspecting a bound inactive draft surfaces its review issues and a held pr
   expect(data.summary.next_suggested_tool).toBe("dry_run_workflow");
   expect(data.summary.readiness).not.toBe("saved");
   expect(data.saved_draft_readiness?.issues?.map((issue) => issue.code)).toContain(
-    "dynamic_request",
+    "variables_mismatch",
   );
 });

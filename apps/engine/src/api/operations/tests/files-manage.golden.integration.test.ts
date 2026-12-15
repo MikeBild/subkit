@@ -6,6 +6,7 @@ import { MAX_INLINE_BYTES } from "../../../api/files-schemas.ts";
 import { auditLog, users } from "../../../db/schema/index.ts";
 import { createHttpTestServer, type HttpTestServer } from "../../../http/tests/setup.ts";
 import { createDeterministicHexFactory } from "../../../test-helpers/determinism/ids.ts";
+import { allowWorkspaceEgress } from "../../../test-helpers/egress.ts";
 import { emptyRoleId } from "../../../test-helpers/roles.ts";
 
 const GOLDEN_PATH = new URL("./fixtures/files-manage.golden.json", import.meta.url).pathname;
@@ -97,6 +98,7 @@ async function deniedTrail(): Promise<string[]> {
 
 beforeAll(async () => {
   ctx = await createHttpTestServer("operations_files_manage_golden");
+  await allowWorkspaceEgress(ctx.db, ctx.tenantId);
   alphaId = await inline("alpha content", "alpha.txt");
   betaId = await inline("beta content", "beta.txt");
   const [denied] = await ctx.db

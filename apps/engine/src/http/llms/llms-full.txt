@@ -578,6 +578,8 @@ A new workflow does not touch anything outside SubKit until a person confirms it
 | **Then runs on its own** | The schedule, if the workflow has one. |
 | “The first run uses the inputs from the trial run.” | The first real run repeats the trial run, this time with its writes. |
 
+The card appears only when one click can do what it says. If a step still needs a limit, the chat names what to repair instead and repairs it first. If you asked for a draft only, for example “save it as a draft”, SubKit saves it and asks nothing; ask to run it or turn it on when you want the card. A card you have answered does not come back for a follow-up question.
+
 Choose one of three buttons:
 
 - **Save and run now** saves the workflow, turns it on and starts the first run. The chat carries on with the result.
@@ -651,6 +653,8 @@ You see **Run started**. If the button is unavailable, the hint says why, for ex
    ![Successful run of "CRM contact sync" with one "Query a service" step, the requester "API" and the collapsed "Why it was allowed" and "Technical details" sections](/docs-images/first-workflow-run-result.en.webp?v=d6f1c5541b42)
 
 3. Optional: Select **In the audit trail** to see who started and confirmed the run.
+
+For confidential workflows (`execution_privacy: sensitive`) the result reads “This result is confidential and stored encrypted.” Only the person who started the run can open it with **Show result**. Over the HTTP API, the same person reads it with `GET /v1/executions/{id}/result`.
 
 ### Try out a single step
 
@@ -1088,6 +1092,14 @@ Egress defaults to **Ask** in every workspace, including existing workspaces and
 A full read in a Cockpit conversation or a task run follows Read, independently of Egress. The **Allow changes to SubKit from AI clients without asking** switch does not cover connector reads. Workflow version confirmation and revocation, **Ask before writing**, inline credentials and the execution-data transfer guard keep their own checks.
 
 When Egress asks, `needs_confirm` includes `reason` with `class: "egress"`, `rule_id`, `scope` and `change_url`. Open `change_url` to find the deciding row in Rules. A rule-based skip records `tool_policy.confirmation_skipped` with the class, rule ID and actor. To revoke an Egress Allow, change or remove its row and check the inherited state; the next call uses the resulting rule.
+
+### Files and large documents in connector responses
+
+A connector response can carry a file: a PDF download, or an attachment that a JSON API such as Gmail returns as a base64 string. With `response_mode: "full"`, SubKit stores each file once in Files and puts a handle in the response instead of the bytes. The handle names `$file`, `filename`, `content_type`, `size_bytes` and `sha256`; the result also lists the files under `files`. The size of the attachment does not matter for this; the response limit `connectors.http.max_response_bytes` (100 MB by default) still protects the engine's memory.
+
+Read the text with `read_file`. It extracts the text of PDF, Word, PowerPoint and Excel files and returns it in parts: pass `offset` (or a PDF `page`) and continue with `next_offset` until it is `null`. Text extraction reads files up to 32 MB; for larger files the error names the size and the download path `/v1/files/{id}/content`. `read_file` needs the `file:read` permission and follows Egress: a file from a connector response follows that connector’s Egress rule, any other file the workspace Egress rule.
+
+`shape` and `sample` store nothing. They describe a file under `binary_content` (type and size) and tell you to repeat the call with `response_mode: "full"`, so the Egress rule still decides whether the content may leave SubKit.
 
 ### Tasks from an AI client
 
@@ -1762,7 +1774,7 @@ You get it when you save a workflow (`POST /v1/workflows`, `PUT /v1/workflows/{i
 | `repair_required` | No approval can cover the named steps until they change. |
 | `verification_unavailable` | The engine could not run the check. Try again later. |
 
-Each `issues` entry names a `step_id` and a `code`. `repair_guidance` says how to change that step. A paused schedule gets no verdict.
+Each `issues` entry names a `step_id` and a `code`. The codes are the approval check's own, the same that `GET /v1/workflows/{id}/diagnosis` returns, for example `no_boundary`, `variables_mismatch` or `pagination_without_boundary`. `repair_guidance` says how to change that step. For `pagination_without_boundary`, either drop the paging and set a fixed page size, or give the step a limit with a highest number of pages (`max_pages`). A paused schedule gets no verdict.
 
 ### Export and import a package
 
@@ -2662,7 +2674,7 @@ The budget lives in one place: **Settings** › **Budget**. It shows what this m
 - Only priced calls count. A local model, or a model without a price, never counts towards the AI budget.
 - Voice dictation counts when it uses the key of the engine operator. Before the transcription service is called, SubKit sets aside the length of the recording, or five minutes when the length is unknown. Afterwards it books the real length. It gives the amount back only when the service surely did not process the recording, for example because it rejected the key or the file; after a timeout or a server error the amount stays booked, is marked for review, and the same recording answers `transcription_unsettled` (HTTP 409). Dictation with your workspace's own key or with the local speech model never counts. If SubKit cannot close the amount within 10 minutes, it stays booked and is marked for review.
 - At 80% you get one item in the **Inbox** and one notification per month.
-- At 100% chat, tasks and model steps in workflows pause. A task run waits and continues on its own. A workflow run waits before its model step, frees its worker and continues on its own once the budget allows it again: after **Raise budget**, after **Continue without a limit this month**, or when the next month starts. Steps it already ran don't run again. Workflows without a model step keep running.
+- At 100% chat, tasks and model steps in workflows pause. A task run waits and continues on its own; if the budget still does not allow it when the run reaches its time limit, the run ends as failed with `deadline_exceeded` and the task's next scheduled start runs as usual. A workflow run waits before its model step, frees its worker and continues on its own once the budget allows it again: after **Raise budget**, after **Continue without a limit this month**, or when the next month starts. Steps it already ran don't run again. Workflows without a model step keep running.
 - One chat answer or one task run that costs more than $5 shows one notice. Nothing stops.
 
 What an administrator can do when the budget is reached:
@@ -3220,6 +3232,10 @@ These rules only cover requests to external systems (connector calls, external M
 Egress defaults to **Ask** in every workspace, including existing workspaces and connectors that have not been adopted into operational rules. An administrator changes it under **Settings → Team & costs → Rules**, at workspace, driver, connector or action level. The most specific matching Egress row wins; an operational Allow does not override Egress Ask. Changes are audited.
 
 A full read in a Cockpit conversation or a task run follows Read, independently of Egress. The **Allow changes to SubKit from AI clients without asking** switch does not cover connector reads. Workflow version confirmation and revocation, **Ask before writing**, inline credentials and the execution-data transfer guard keep their own checks.
+
+`read_file` follows Egress for an MCP client or an API-key caller. A file stored from a connector response follows that connector’s Egress rule; every other file (uploads, workflow outputs) follows the workspace Egress rule. Allow at connector, driver or workspace level to read without a question; an action-level row for the original call does not cover `read_file`. In a Cockpit conversation and a task run, `read_file` needs only `file:read`.
+
+The same rule applies to downloading the bytes with `GET /v1/files/{id}/content` and `GET /v1/files/{id}/versions/{version}/content` when you call with an API key, an MCP OAuth token or an exchanged token. When the rule allows the download, the file comes right away. When it asks, the route answers like `POST /v1/connectors/{id}/call` with `409 approval_required` and `details.needs_confirm`, `reason`, `approval_id` and `approval_url`; nothing is downloaded. The approval covers a `read_file` call on that file: once a person allows it, your client runs it with `confirm_tool_call` and receives the file’s text. If the person declines, nothing runs. For bytes without a question, for example files over 32 MB, allow Egress at connector, driver or workspace level. In the Cockpit, in SubKit Desktop and in a task run, the download still needs only `file:read`.
 
 When Egress asks, `needs_confirm` includes `reason` with `class: "egress"`, `rule_id`, `scope` and `change_url`. Open `change_url` to find the deciding row in Rules. A rule-based skip records `tool_policy.confirmation_skipped` with the class, rule ID and actor. To revoke an Egress Allow, change or remove its row and check the inherited state; the next call uses the resulting rule.
 
@@ -4356,6 +4372,7 @@ If SubKit cannot reach the server, write the report anyway and select **Queue**.
 | “No more than 3 files.” or “No more than 2 MB per file.” | Choose fewer or smaller files. |
 | “This file could not be read. …” | Choose the file again or pick another one. |
 | The screenshot is missing in SubKit Desktop | The window was hidden, or the picture was too large. Send without a picture or attach your own. |
+| A support request in the chat reads “Not sent: the workflow “subkit-support-send” has no approval in this workspace yet. …” | A person with approval rights approves the workflow `subkit-support-send` under **Workflows**. Then send again; your text is kept. |
 
 ### The same over the HTTP API
 
@@ -5160,7 +5177,7 @@ Both are in the Cockpit under **Settings** and apply to the whole engine, withou
 
 | Setting | Shown in the Cockpit as | Default | Effect |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.11.3`. |
+| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.12.1`. |
 | `server.desktop_dev_callback` | **Accept desktop development builds** | `false` | Also accepts `subkit-dev://callback` as a target. Outside `NODE_ENV=production` this applies without the setting. |
 
 This is how you raise the minimum version:
@@ -5177,7 +5194,7 @@ The app and the engine both enforce the minimum version. The app checks the publ
 | Confirmation page, when shown and when submitted | The same page with `426`. No code is issued. |
 | `POST /v1/identity/desktop-session` | `426` with the code `desktop_app_outdated`. The sign-in code is not consumed. The app shows “This version of the app is too old for this server. …” |
 
-A pre-release such as `14.11.3-beta.1` counts as older than `14.11.3`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
+A pre-release such as `14.12.1-beta.1` counts as older than `14.12.1`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
 
 Leave `server.desktop_dev_callback` switched off in production. Development builds are called “SubKit Dev”, use the scheme `subkit-dev://` and are meant only for developing the app.
 
@@ -5566,7 +5583,7 @@ Query parameters of `GET /v1/identity/desktop-login/start`:
 | `device_id` | A UUID the app creates once per server profile. |
 | `device_label` | 1 to 64 characters without control characters. |
 | `redirect_uri` | Optional: `subkit://callback` or, where accepted, `subkit-dev://callback`. |
-| `app_version` | The version of the app such as `14.11.3`, also with a pre-release tag such as `14.11.3-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
+| `app_version` | The version of the app such as `14.12.1`, also with a pre-release tag such as `14.12.1-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
 
 Body of `POST /v1/identity/desktop-session`: `code` (43 characters), `code_verifier` (43 to 128 characters), `app_version` and optionally `state`. The answer is `200` with `installation_id`, `cockpit_path` and `created`, and it sets the session cookie.
 
@@ -5647,7 +5664,7 @@ An action that ran in chat without a question is written as `tool_policy.confirm
 
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | Version such as `14.11.3` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
+| `server.desktop_min_version` | Version such as `14.12.1` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
 | `server.desktop_dev_callback` | `true` or `false` | `false` | Also accept `subkit-dev://callback` as a sign-in target, for development builds. |
 
 Both also appear in the generated settings reference. The thresholds for schedules, rules and notices are fixed and have no setting: backoff from 3 failures, pause at 5, history for 90 days, rules for 90 days with 20 runs a day, before an approval ends a notice in the overview 7 days before, with push also on devices, and a notification through channels and rules 3 days before.
@@ -6403,9 +6420,11 @@ A step with `kind: "model"` asks the AI model configured for your workspace one 
 | `output_schema` | JSON Schema the answer must match. |
 | `max_output_tokens` | Upper bound for the answer, at most 32,000. Default 1,024. |
 
-- The step's output is the parsed answer. If the answer is no valid JSON or does not match the schema, the step fails with `model_output_invalid`. `model_output_schema_invalid` means the `output_schema` itself is not a usable JSON Schema; saving the workflow already refuses such a schema.
+- The step's output is the parsed answer. If the answer stops at `max_output_tokens`, the step fails with `model_output_truncated`. If the answer is no valid JSON or does not match the schema, the step fails with `model_output_invalid`. `model_output_schema_invalid` means the `output_schema` itself is not a usable JSON Schema; saving the workflow already refuses such a schema.
+- Saving or editing the workflow estimates how long an answer the `output_schema` allows. It counts only what the schema bounds: `maxLength` of strings, `maxItems` of arrays, `enum` and `const` values, numbers, booleans, nested objects and the JSON punctuation, at about 4 characters per token. A string without `maxLength` or an array without `maxItems` adds nothing. When the estimate clearly exceeds `max_output_tokens` (or the default of 1,024), you get the warning `model.output_limit_below_schema` with the step, the estimate, the current limit and a suggested value of at most 32,000. The warning never blocks saving. Example: up to 20 items with a 1,200-character summary each need about 7,300 tokens, so set `max_output_tokens` to about 9,000.
 - A model step uses only `input`, `scope`, `item`, `state` and `caller` values. Credentials, secrets and connector settings are refused when you save the workflow and, at run time, with `model_step_secret_placeholder`, because they would reach the model provider.
 - Each call counts against your workspace's AI budget. When the monthly limit is reached, the step does not run and the run says so.
+- In a sensitive workflow a failed model step keeps its error code and shows only safe facts: the finish reason, the output token count and limit, the kind of provider error, and the `output_schema` paths and keywords the answer broke. It never shows the prompt, the input or the answer.
 - The approval review lists each model step as an AI model effect: it sends step data to the workspace AI model, names the data paths it sends, the output token cap per call, and whether it runs once per item. A new version that adds a model step, raises its `max_output_tokens`, runs it per item or sends new data paths needs a new approval. A change to the prompt wording alone keeps the existing approval.
 
 ### Read files with parse-file
@@ -6462,6 +6481,10 @@ A file may be at most 25 MB. The step does not accept an `expression`; everythin
 | `sftp_key_rejected` | The server refused the key for that username. |
 | `model_output_invalid` | The model's answer is no valid JSON or does not match `output_schema`. |
 | `model_output_schema_invalid` | `output_schema` is not a usable JSON Schema. |
+| `model_output_truncated` | The answer reached `max_output_tokens` before its JSON was complete. Raise `max_output_tokens` or ask for a shorter answer. |
+| `model_provider_error` | The AI provider could not complete the call, for example because it was overloaded or refused the key. |
+| `model_declined` | The model declined the task because the prompt or the data did not give it what it needed. |
+| `model_step_timeout` | The step took longer than its `timeout_ms`. |
 | `model_step_secret_placeholder` | The model step uses a credential, secret or connector setting. |
 | `parse_file_source_missing` | No file was found at `source`. |
 | `parse_file_unsupported_format` | The file type is not one of the five formats. |

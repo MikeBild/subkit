@@ -9,7 +9,12 @@ import { assessSuite, observedText, type SuiteResult } from "../core/outcome.ts"
 import { profileFor, selectedCases, type TriggerKind } from "../core/plan.ts";
 import { diagnosticTail, type PublishedEvidence, severityOf } from "../core/publication.ts";
 import { type Subject, subjectLabel } from "../core/subject.ts";
-import { IssueLedger, publishFinding } from "./publish.ts";
+import {
+  IssueLedger,
+  type PublicationReason,
+  PublicationRefused,
+  publishFinding,
+} from "./publish.ts";
 
 export interface RunRequest {
   readonly repo: string;
@@ -39,6 +44,10 @@ export interface RunPorts {
   readonly execute?: typeof executeSuite;
 }
 
+export type PublicationResult =
+  | { readonly status: "disabled" | "published"; readonly runUrl: string }
+  | { readonly status: "failed"; readonly reason: PublicationReason; readonly runUrl: string };
+
 export interface SuiteReport {
   readonly suite: string;
   readonly outcome: SuiteResult["outcome"];
@@ -46,7 +55,9 @@ export interface SuiteReport {
   readonly cases: readonly {
     readonly id: string;
     readonly status: string;
+    readonly actual?: string | undefined;
     readonly issue?: number | undefined;
+    readonly publication?: PublicationResult;
   }[];
   readonly verification?: { readonly id: string; readonly state: string };
   readonly diagnostic?: string;
@@ -132,13 +143,19 @@ async function runOne(
   if (diagnostic) ports.log(diagnostic.replace(/^/gm, "    "));
   const journeys = new Map(request.catalog.journeys.map((journey) => [journey.id, journey]));
   const issues = new Map<string, number>();
+  const publications = new Map<string, PublicationResult>();
   const evidence: PublishedEvidence[] = [];
   const handoffs: { number: number; severity: string }[] = [];
   for (const verdict of result.cases.filter((row) => row.status === "failed")) {
     const journey = journeys.get(verdict.id);
-    if (!journey || !ports.github || !ledger) continue;
+    if (!ports.github || !ledger) {
+      publications.set(verdict.id, { status: "disabled", runUrl: request.runUrl });
+      continue;
+    }
+    if (!journey) continue;
     if (journey.status === "known-failing" && journey.issue) {
       issues.set(verdict.id, journey.issue);
+      publications.set(verdict.id, { status: "published", runUrl: request.runUrl });
       continue;
     }
     const severity = severityOf(journey);
@@ -153,6 +170,7 @@ async function runOne(
     try {
       const published = await publishFinding(ports.github, ledger, finding, execution.evidenceDir);
       issues.set(verdict.id, published.number);
+      publications.set(verdict.id, { status: "published", runUrl: request.runUrl });
       evidence.push(...published.evidence);
       if (published.created || published.reopened)
         handoffs.push({ number: published.number, severity });
@@ -161,11 +179,29 @@ async function runOne(
       );
       for (const note of published.skipped) ports.log(`    evidence ${note}`);
     } catch (error) {
+      publications.set(verdict.id, {
+        status: "failed",
+        reason: error instanceof PublicationRefused ? error.reason : "publication-error",
+        runUrl: request.runUrl,
+      });
       ports.log(
         `  could not publish ${verdict.id}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }
+  const report: SuiteReport = {
+    suite: name,
+    outcome: result.outcome,
+    reason: result.reason,
+    cases: result.cases.map((row) => ({
+      id: row.id,
+      status: row.status,
+      ...(row.status === "blocked" && row.actual ? { actual: row.actual } : {}),
+      ...(issues.has(row.id) ? { issue: issues.get(row.id) } : {}),
+      ...(publications.has(row.id) ? { publication: publications.get(row.id)! } : {}),
+    })),
+    ...(diagnostic ? { diagnostic } : {}),
+  };
   let verification: SuiteReport["verification"];
   if (ticket && ports.sofakit) {
     const receiptFile = ["result.json", "spec-results.json", "cases.json", "receipts.json"].map(
@@ -184,14 +220,26 @@ async function runOne(
         ? "inconclusive"
         : result.outcome;
     const receiptId = `${request.attemptId}:${name}`;
-    const state = await ports.sofakit.submitReceipt(ticket, {
-      id: receiptId,
-      journey: name,
-      ...releaseSubject(request),
-      outcome,
-      observed: observedText(result, diagnostic),
-      evidence: [...evidence.map(({ url, sha256 }) => ({ url, sha256 })), ...proof].slice(0, 32),
-    });
+    let state: string;
+    try {
+      state = await ports.sofakit.submitReceipt(ticket, {
+        id: receiptId,
+        journey: name,
+        ...releaseSubject(request),
+        outcome,
+        observed: observedText(result, diagnostic),
+        evidence: [...evidence.map(({ url, sha256 }) => ({ url, sha256 })), ...proof].slice(0, 32),
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      ports.log(`  ${name} receipt submission failed: ${message}`);
+      return {
+        ...report,
+        outcome: "blocked",
+        reason: "The verification receipt could not be submitted",
+        error: message,
+      };
+    }
     verification = { id: ticket.id, state };
     if (outcome === "regression" && !request.retest)
       for (const handoff of handoffs.filter((entry) => HANDOFF_SEVERITIES.has(entry.severity)))
@@ -209,18 +257,7 @@ async function runOne(
             ),
           );
   }
-  return {
-    suite: name,
-    outcome: result.outcome,
-    reason: result.reason,
-    cases: result.cases.map((row) => ({
-      id: row.id,
-      status: row.status,
-      ...(issues.has(row.id) ? { issue: issues.get(row.id) } : {}),
-    })),
-    ...(verification ? { verification } : {}),
-    ...(diagnostic ? { diagnostic } : {}),
-  };
+  return { ...report, ...(verification ? { verification } : {}) };
 }
 
 export async function runSuites(

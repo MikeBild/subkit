@@ -5,7 +5,9 @@ import { previewWorkflowAuthority } from "./execution-authorities.ts";
 import { resolveWorkflowReviewEnvironment } from "./execution-environment.ts";
 import { diagnoseWorkflow } from "./gate-diagnosis.ts";
 import { repairGuidanceForIssues } from "./issue-remedies.ts";
+import { loadVersionDefinition } from "./persistence/version-definition.ts";
 import { inspectHeldPreviewEvidence } from "./report-delivery-proposal.ts";
+import { declaredScheduleInputGaps, type ScheduleInputGap } from "./schedule-input-readiness.ts";
 
 export interface EnvironmentReview {
   workflow_version_id: string | null | undefined;
@@ -14,8 +16,27 @@ export interface EnvironmentReview {
   issues?: WorkflowEffectManifest["issues"];
   unavailable_steps?: string[];
   verification_unavailable?: boolean;
-  repair_guidance?: ReturnType<typeof repairGuidanceForIssues>;
+  repair_guidance?: Array<
+    | ReturnType<typeof repairGuidanceForIssues>[number]
+    | {
+        step_id: ScheduleInputGap["step_id"];
+        code: ScheduleInputGap["code"];
+        instruction: string;
+        remedy_kind: "patch";
+      }
+  >;
+  diagnoses?: Array<{ step_id: string; code: string; remedy_kind: string }>;
   preview_evidence?: Awaited<ReturnType<typeof inspectHeldPreviewEvidence>>;
+  schedule_input_gaps?: ScheduleInputGap[];
+}
+
+async function scheduleInputGapsOf(
+  db: Executor,
+  tenant_id: string,
+  version_id: string,
+): Promise<ScheduleInputGap[]> {
+  const definition = await loadVersionDefinition(db, tenant_id, version_id);
+  return definition ? declaredScheduleInputGaps(definition) : [];
 }
 
 export async function reviewAutomationEnvironment(
@@ -45,12 +66,19 @@ export async function reviewAutomationEnvironment(
             held,
           })
         : null;
+    const scheduleGaps = version_id ? await scheduleInputGapsOf(db, tenant_id, version_id) : [];
     return {
       workflow_version_id: version_id,
       is_draft,
+      ...(scheduleGaps.length > 0 ? { schedule_input_gaps: scheduleGaps } : {}),
       eligible_for_repeated_runs: preview?.eligible_for_repeated_runs ?? false,
       issues: preview?.manifest.issues ?? [],
       unavailable_steps: preview?.unavailable_steps ?? [],
+      diagnoses: (diagnosis?.diagnoses ?? []).map((entry) => ({
+        step_id: entry.subject.step_id,
+        code: entry.code,
+        remedy_kind: entry.remedy_kind,
+      })),
       preview_evidence: held,
       repair_guidance: [
         ...repairGuidanceForIssues(
@@ -64,11 +92,55 @@ export async function reviewAutomationEnvironment(
           ...entry,
           remedy_kind: "reconnect" as const,
         })),
+        ...scheduleGaps.map(({ step_id, code, instruction }) => ({
+          step_id,
+          code,
+          instruction,
+          remedy_kind: "patch" as const,
+        })),
       ],
     };
   } catch {
     return { workflow_version_id: version_id, verification_unavailable: true };
   }
+}
+
+export function blockingIssues(
+  review: Pick<
+    EnvironmentReview,
+    "issues" | "diagnoses" | "eligible_for_repeated_runs" | "schedule_input_gaps"
+  >,
+): Array<{ step_id: string; code: string }> {
+  const fromGate = review.eligible_for_repeated_runs ? [] : (review.diagnoses ?? []);
+  const source = fromGate.length > 0 ? fromGate : (review.issues ?? []);
+  return [
+    ...source.map(({ step_id, code }) => ({ step_id, code })),
+    ...(review.schedule_input_gaps ?? []).map(({ step_id, code }) => ({ step_id, code })),
+  ];
+}
+
+export function blockingGuidance<G extends { step_id: string; code: string }>(
+  review: Pick<EnvironmentReview, "diagnoses" | "eligible_for_repeated_runs"> & {
+    repair_guidance?: readonly G[];
+  },
+): Array<Omit<G, "code"> & { code: string }> {
+  const gate = review.eligible_for_repeated_runs ? [] : (review.diagnoses ?? []);
+  return (review.repair_guidance ?? []).map((entry) => {
+    const own = gate.filter((diagnosis) => diagnosis.step_id === entry.step_id);
+    const label =
+      own.some((diagnosis) => diagnosis.code === entry.code) || own.length !== 1
+        ? entry.code
+        : (own[0]?.code ?? entry.code);
+    return { ...entry, code: label };
+  });
+}
+
+export function modelFacingReview(review: EnvironmentReview) {
+  return {
+    ...review,
+    issues: blockingIssues(review),
+    repair_guidance: blockingGuidance(review),
+  };
 }
 
 type AutomationReadinessState = "eligible" | "repair_required" | "verification_unavailable";
@@ -105,15 +177,15 @@ export async function inspectAutomationReadiness(
   );
   const state: AutomationReadinessState = review.verification_unavailable
     ? "verification_unavailable"
-    : review.eligible_for_repeated_runs
+    : review.eligible_for_repeated_runs && (review.schedule_input_gaps ?? []).length === 0
       ? "eligible"
       : "repair_required";
   return {
     environment: resolved,
     workflow_version_id: version_id,
     state,
-    issues: (review.issues ?? []).map(({ step_id, code }) => ({ step_id, code })),
-    repair_guidance: (review.repair_guidance ?? []).map(({ step_id, code, instruction }) => ({
+    issues: blockingIssues(review),
+    repair_guidance: blockingGuidance(review).map(({ step_id, code, instruction }) => ({
       step_id,
       code,
       instruction,

@@ -1,6 +1,4 @@
 import { Checkbox } from "@ui/atoms/checkbox";
-import { RadioCard, RadioGroup } from "@ui/atoms/radio-group";
-import { ErrorNotice } from "@ui/molecules/error-notice";
 import { Check } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button, ChatCard, Spinner } from "@/components/cockpit/patterns";
@@ -8,6 +6,11 @@ import { useI18n } from "@/lib/i18n-context";
 import { hideTechnicalIdentifiers } from "@/lib/presentation";
 import { useNow } from "@/lib/use-now";
 import { type ChatChoice, type ChoiceAnswer, canSendMany } from "../model/choice";
+import type { DecisionFailure } from "../model/decision-failure";
+import { DecisionFailureNotice } from "./decision-failure-notice";
+
+const OPTION_CLASS =
+  "flex min-h-10 w-full cursor-pointer items-start gap-2 rounded-md border px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=checked]:border-foreground/40 data-[state=checked]:bg-muted";
 
 export function ChatChoiceCard({
   choice,
@@ -20,7 +23,7 @@ export function ChatChoiceCard({
   choice: ChatChoice;
   busy: boolean;
   locked?: boolean;
-  error: boolean;
+  error: DecisionFailure | false;
   onAnswer: (id: string, answer: ChoiceAnswer) => void;
   testId: string;
 }) {
@@ -35,17 +38,14 @@ export function ChatChoiceCard({
   }, [choice.id]);
   const deadline = Date.parse(choice.expiresAt);
   const expired = !Number.isFinite(deadline) || deadline <= now;
-  const selected = choice.options.find((option) => option.value === value);
   const readable = (text: string) =>
     hideTechnicalIdentifiers(text, t("tool.referenceHiddenInline"));
   const disabled = busy || expired || locked;
-  const ready = choice.multiple ? canSendMany(choice, picked.length) : Boolean(selected);
-  const answer: ChoiceAnswer = choice.multiple
-    ? {
-        kind: "many",
-        values: choice.options.flatMap((o) => (picked.includes(o.value) ? [o.value] : [])),
-      }
-    : { kind: "one", value };
+  const ready = canSendMany(choice, picked.length);
+  const answer: ChoiceAnswer = {
+    kind: "many",
+    values: choice.options.flatMap((o) => (picked.includes(o.value) ? [o.value] : [])),
+  };
   const toggle = (option: string, on: boolean) =>
     setPicked((current) =>
       on ? [...current.filter((v) => v !== option), option] : current.filter((v) => v !== option),
@@ -57,14 +57,25 @@ export function ChatChoiceCard({
       line={readable(choice.question)}
       action={
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            disabled={disabled || !ready}
-            onClick={() => onAnswer(choice.id, answer)}
-            data-testid={`${testId}-submit`}
-          >
-            {busy && <Spinner aria-hidden="true" aria-label={undefined} />}
-            {t(busy ? "chat.decision.processing" : "chat.choice.submit")}
-          </Button>
+          {choice.multiple ? (
+            <Button
+              disabled={disabled || !ready}
+              onClick={() => onAnswer(choice.id, answer)}
+              data-testid={`${testId}-submit`}
+            >
+              {busy && <Spinner aria-hidden="true" aria-label={undefined} />}
+              {t(busy ? "chat.decision.processing" : "chat.choice.submit")}
+            </Button>
+          ) : busy ? (
+            <span
+              role="status"
+              className="inline-flex items-center gap-2 text-sm text-muted-foreground"
+              data-testid={`${testId}-sending`}
+            >
+              <Spinner aria-hidden="true" aria-label={undefined} />
+              {t("chat.decision.processing")}
+            </span>
+          ) : null}
           <Button
             variant="ghost"
             disabled={disabled}
@@ -113,42 +124,44 @@ export function ChatChoiceCard({
           })}
         </fieldset>
       ) : (
-        <RadioGroup
-          value={value}
-          onValueChange={setValue}
-          disabled={disabled}
-          aria-label={t("chat.choice.select")}
+        <fieldset
           className="flex flex-col gap-2"
+          disabled={disabled}
           data-testid={`${testId}-select`}
         >
-          {choice.options.map((option) => (
-            <RadioCard
-              key={option.value}
-              value={option.value}
-              data-testid={`${testId}-option-${option.value}`}
-            >
-              <span className="flex flex-1 flex-col gap-1">
-                <span>{readable(option.label)}</span>
-                {option.description && (
-                  <span className="text-xs text-muted-foreground">
-                    {readable(option.description)}
-                  </span>
-                )}
-              </span>
-              {value === option.value && <Check aria-hidden="true" className="size-4 shrink-0" />}
-            </RadioCard>
-          ))}
-        </RadioGroup>
+          <legend className="sr-only">{t("chat.choice.select")}</legend>
+          {choice.options.map((option) => {
+            const chosen = value === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                disabled={disabled}
+                data-state={chosen ? "checked" : "unchecked"}
+                onClick={() => {
+                  if (disabled) return;
+                  setValue(option.value);
+                  onAnswer(choice.id, { kind: "one", value: option.value });
+                }}
+                className={OPTION_CLASS}
+                data-testid={`${testId}-option-${option.value}`}
+              >
+                <span className="flex flex-1 flex-col gap-1">
+                  <span>{readable(option.label)}</span>
+                  {option.description && (
+                    <span className="text-xs text-muted-foreground">
+                      {readable(option.description)}
+                    </span>
+                  )}
+                </span>
+                {chosen && <Check aria-hidden="true" className="size-4 shrink-0" />}
+              </button>
+            );
+          })}
+        </fieldset>
       )}
       {expired && <p className="text-sm text-muted-foreground">{t("chat.decision.expired")}</p>}
-      {error && (
-        <ErrorNotice
-          kind="unknown"
-          technical={false}
-          title={t("chat.decision.failed")}
-          body={t("chat.decision.failedBody")}
-        />
-      )}
+      {error && <DecisionFailureNotice failure={error} />}
     </ChatCard>
   );
 }

@@ -1,3 +1,4 @@
+import { abortCase, runRunningAbort, runTerminalAbort } from './abort.mjs';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -20,6 +21,7 @@ let page;
 let fixtureUrl;
 let connector;
 let held;
+const releaseHold = () => { held?.end('{"released":true}'); held = undefined; };
 const save = () => writeFileSync(env.QA_FIRST_OUTPUT + '/result.json', JSON.stringify(report, null, 2) + '\n');
 const safe = value => String(value).replace(/wf_live_[\w-]+/g, '[redacted]').replaceAll(env.QA_FIRST_BOOTSTRAP, '[redacted]').replaceAll(process.cwd(), '[fixture]').slice(0, 1400);
 const request = promisify(execFile);
@@ -76,6 +78,13 @@ async function cli(row, args, key = admin, engine = base) {
 }
 
 async function check(id, expected, run) {
+  if (env.QA_CLI_OPERATIONS_SCENARIO === 'abort') {
+    const row = await abortCase(id, expected, run, safe);
+    report.cases.push(row);
+    writeFileSync(env.QA_FIRST_OUTPUT + '/' + id + '.json', JSON.stringify(row, null, 2) + '\n');
+    save();
+    return;
+  }
   const row = { id, expected, cli: [], http: [], observed: {} };
   report.cases.push(row);
   try {
@@ -90,8 +99,8 @@ async function check(id, expected, run) {
 }
 
 async function signin(key) {
-  const { chromium } = await import('/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
-  browser = await chromium.launch({ executablePath: '/usr/bin/chromium' });
+  const { chromium } = await import(env.QA_PLAYWRIGHT_MODULE || '/opt/codex/cua_node/lib/node_modules/playwright/index.mjs');
+  browser = await chromium.launch({ executablePath: env.QA_CHROMIUM_EXECUTABLE || '/usr/bin/chromium' });
   page = await browser.newPage();
   page.setDefaultTimeout(12000);
   await page.goto(base);
@@ -139,6 +148,7 @@ async function until(read, accept) {
     if (accept(value)) return value;
     await delay(150);
   }
+  if (env.QA_CLI_OPERATIONS_SCENARIO === 'abort') assert.fail('Independent readback did not settle');
   throw new Error('Independent readback did not settle');
 }
 function executionId(result) {
@@ -166,7 +176,11 @@ try {
   })).id;
   await signin(admin);
 
-  if (env.QA_CLI_OPERATIONS_SCENARIO === 'resume-and-names') {
+  if (env.QA_CLI_OPERATIONS_SCENARIO === 'abort') {
+    const ports = { check, cli, executionId, http, root, transform, workflow, calls, outbound, until, releaseHold };
+    await runRunningAbort(ports);
+    await runTerminalAbort(ports);
+  } else if (env.QA_CLI_OPERATIONS_SCENARIO === 'resume-and-names') {
     const { runContinuity } = await import('./resume-and-names.mjs');
     await runContinuity({ admin, base, calls, check, cli, digest, executionId, http, outbound,
       releaseHold: () => {
@@ -191,6 +205,10 @@ try {
   report.fixture_error = safe(error.message);
   process.exitCode = 1;
 } finally {
+  if (env.QA_CLI_OPERATIONS_SCENARIO === 'abort') {
+    process.exitCode = report.cases.some(row => row.status === 'failed') ? 0
+      : report.fixture_error || report.cases.some(row => row.status === 'blocked') ? 77 : 0;
+  }
   held?.end();
   await browser?.close();
   receiver.closeAllConnections();
@@ -263,37 +281,7 @@ async function runWorkflowOperations() {
       assert.deepEqual(observed.included, [selected]);
     });
 
-  await check('cli-abort-running-workflow-retains-completed-checkpoint',
-    'Abort during an in-flight connector call preserves a completed step and prevents the next receiver checkpoint.',
-    async (row, observed) => {
-      const id = await workflow(row, 'interrupt-active-dispatch', [
-        transform('completed-first', 'readied'), outbound('held-request', '/hold'),
-        outbound('must-not-send', '/after-hold'),
-      ]);
-      const launching = cli(row, ['workflows', 'run', id, '--follow']);
-      try {
-        await until(() => calls.some(call => call.path === '/hold'), Boolean);
-        const current = await http(row, root + '?limit=20');
-        const active = current.items.find(item => item.workflow_id === id);
-        observed.before = active?.status;
-        assert.equal(observed.before, 'running');
-        const aborted = await cli(row, ['executions', 'abort', active.id]);
-        assert.equal(aborted.exit, 0);
-        held?.end('{"released":true}');
-        const final = await until(() => http(row, root + '/' + active.id), value => value.status === 'aborted');
-        const steps = await http(row, root + '/' + active.id + '/steps');
-        observed.final = final.status;
-        observed.steps = steps.items.map(item => ({ key: item.step_key, status: item.status }));
-        await launching;
-        await delay(600);
-        observed.receiver = calls.filter(call => ['/hold', '/after-hold'].includes(call.path));
-        assert.ok(observed.steps.some(step => step.key === 'completed-first' && step.status === 'succeeded'));
-        assert.deepEqual(observed.receiver, [{ path: '/hold' }]);
-      } finally {
-        held?.end();
-        await launching;
-      }
-    });
+  await runRunningAbort({ check, cli, http, root, transform, workflow, calls, outbound, until, releaseHold });
 
   await check('cli-run-saved-workflow-with-local-document-input',
     'A CLI local document becomes the workflow multipart part while the separately supplied marker survives.',

@@ -44,6 +44,22 @@ export const Draft: Story = {
   },
 };
 
+export const NeedsApproval: Story = {
+  tags: ["visual"],
+  args: { approvalNeeded: { workflowId: "wf-support-send" } },
+  play: async ({ args, canvasElement, globals }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId("support-card-approval")).toHaveTextContent(
+      storyText(globals, "support.approvalLink"),
+    );
+    await expect(
+      canvas.getByRole("link", { name: storyText(globals, "support.approvalLink") }),
+    ).toHaveAttribute("href", expect.stringContaining("wf-support-send"));
+    await userEvent.click(canvas.getByRole("button", { name: storyText(globals, "support.send") }));
+    await expect(args.onSend).toHaveBeenCalledTimes(1);
+  },
+};
+
 export const Editing: Story = {
   tags: ["visual"],
   args: { editing: true, problem: "" },

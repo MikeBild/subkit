@@ -15,6 +15,7 @@ import {
 import { NOW, workflow } from "@/features/workflows/model/workflow-collection-fixtures";
 import {
   authorityKey,
+  configuredEnvironmentOf,
   confirmedRun,
   latestResultValue,
   opensFullWorkflowPage,
@@ -307,9 +308,9 @@ describe("a confirmed workflow on its detail page", () => {
       versionId: "v1",
       version: 1,
     });
-    expect(runEnvironmentOf(confirmed, "v1", null)).toBe("prod");
-    expect(runEnvironmentOf(confirmed, "v2", null)).toBeNull();
-    expect(runEnvironmentOf(confirmed, "v2", "dev")).toBe("dev");
+    expect(runEnvironmentOf(confirmed, "v1")).toBe("prod");
+    expect(runEnvironmentOf(confirmed, "v2")).toBeNull();
+    expect(configuredEnvironmentOf(confirmed, "v2", "dev")).toBe("dev");
     const revoked = {
       dev: null,
       prod: { ...UNTIL_REVOKED, state: "revoked" as const, ready_for_new_run: false },

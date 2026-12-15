@@ -172,15 +172,6 @@ export async function turnExecutionSuppression(input: {
   );
 }
 
-export async function conversationExecutionSuppressed(input: {
-  db: Db;
-  tenant_id: string;
-  conversation_id: string;
-  recent_user_message?: string | null;
-}): Promise<boolean> {
-  return (await conversationExecutionSuppression(input)).all;
-}
-
 export async function executionSuppressionRefusal(input: {
   db: Db;
   tenant_id: string;

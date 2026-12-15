@@ -79,11 +79,18 @@ function caseFrom(row: unknown, verified: boolean): CaseVerdict | null {
   const status: CaseStatus =
     raw === "passed" || raw === "failed" ? (verified ? raw : "inconclusive") : raw;
   const step = firstFailedStep(row);
+  const nested = isRecord(row.deviation) ? row.deviation.actual : undefined;
+  const observation =
+    typeof nested === "string" || typeof nested === "number" || typeof nested === "boolean"
+      ? nested
+      : undefined;
   return {
     id: row.id,
     status,
     expected: text(step?.expected ?? row.expected),
-    actual: text(step?.actual ?? row.actual ?? row.reason ?? row.message ?? row.error),
+    actual: text(
+      step?.actual ?? row.actual ?? row.reason ?? row.message ?? row.error ?? observation,
+    ),
     evidence: evidenceOf(row),
   };
 }
@@ -152,6 +159,20 @@ export function assessSuite(suite: Suite, run: SuiteRun): SuiteResult {
         run.exitCode === 0
           ? "The suite wrote no usable receipt"
           : `The suite exited ${run.exitCode} without a receipt`,
+    };
+  if (run.exitCode === 77 && relevant.some((row) => row.status === "blocked"))
+    return {
+      outcome: "blocked",
+      cases: filled,
+      reason:
+        [
+          ...new Set(
+            relevant
+              .filter((row) => row.status === "blocked")
+              .map((row) => row.actual)
+              .filter(Boolean),
+          ),
+        ].join("; ") || "A journey was blocked by its environment",
     };
   if (!verified && filled.some((row) => row.status === "blocked"))
     return {

@@ -1,6 +1,6 @@
 import { isFinalRunCard } from "@shared/typed-reply.ts";
 import type { WorkspaceLanguage } from "@shared/workspace-language.ts";
-import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { Executor } from "../../db/client.ts";
 import {
@@ -112,7 +112,10 @@ export async function getConversation(
         eq(conversationMessages.conversation_id, id),
       ),
     )
-    .orderBy(asc(conversationMessages.created_at));
+    .orderBy(
+      asc(conversationMessages.created_at),
+      sql`${conversationMessages.seq} ASC NULLS FIRST`,
+    );
   const calls = await exec
     .select()
     .from(conversationToolCalls)
@@ -122,7 +125,10 @@ export async function getConversation(
         eq(conversationToolCalls.conversation_id, id),
       ),
     )
-    .orderBy(asc(conversationToolCalls.created_at));
+    .orderBy(
+      asc(conversationToolCalls.created_at),
+      sql`${conversationToolCalls.seq} ASC NULLS FIRST`,
+    );
   const draft = await loadDraft(tenant_id, id, exec);
   const answeredElicitations = await exec
     .select()

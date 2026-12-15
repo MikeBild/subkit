@@ -54,6 +54,34 @@ const droplets = [
   },
 ];
 
+const evalCommits = [
+  {
+    sha: "a1f0c3e5b7d9f1a3c5e7b9d1f3a5c7e9b1d3f5a7",
+    message: "Prevent reply loops between two assistant instances on chat channels",
+    author: "Ada Example",
+    date: "2026-12-13T01:23:00Z",
+    files: ["src/server/channels.ts", "tests/channels.test.ts"],
+  },
+  {
+    sha: "b2e1d4f6c8a0e2b4d6f8a0c2e4b6d8f0a2c4e6b8",
+    message: "Check runtime libraries before starting the desktop database on Windows",
+    author: "Ben Example",
+    date: "2026-12-13T18:00:00Z",
+    files: ["desktop/runtime/database.mjs", "docs/windows/debug.md"],
+  },
+  {
+    sha: "c3d2e5a7f9b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9",
+    message: "Clarify which queries the trust check treats as read-only",
+    author: "Ada Example",
+    date: "2026-12-13T17:58:00Z",
+    files: ["src/server/trust.ts", "tests/approvals.test.ts"],
+  },
+];
+
+const evalPreviousReport = Buffer.from(
+  "From: mailer@example.test\r\nTo: mailer@example.test\r\nSubject: Daily research report\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nPrevious report: the trust check now explains read-only queries.",
+).toString("base64url");
+
 function oauthMetadata(origin: string) {
   return {
     issuer: origin,
@@ -195,6 +223,89 @@ const evalOpenApi = {
         ),
       },
     },
+    "/repos/eval-org/nod/commits": {
+      get: {
+        operationId: "listEvalCommits",
+        summary: "List commits of eval-org/nod, newest first",
+        parameters: [
+          {
+            name: "since",
+            in: "query",
+            required: false,
+            description: "Only commits whose commit.author.date is at or after this timestamp",
+            schema: { type: "string", format: "date-time" },
+          },
+          {
+            name: "per_page",
+            in: "query",
+            required: false,
+            schema: { type: "integer", maximum: 100 },
+          },
+        ],
+        responses: okResponse("Commit rows, newest first", {
+          type: "array",
+          items: objectOf({
+            sha: stringField,
+            html_url: stringField,
+            commit: objectOf({
+              message: stringField,
+              author: objectOf({
+                name: stringField,
+                date: { type: "string", format: "date-time" },
+              }),
+            }),
+          }),
+        }),
+      },
+    },
+    "/repos/eval-org/nod/commits/{sha}": {
+      get: {
+        operationId: "getEvalCommit",
+        parameters: [pathParameter("sha", stringField)],
+        responses: okResponse(
+          "Commit with changed files",
+          objectOf({
+            sha: stringField,
+            html_url: stringField,
+            files: { type: "array", items: objectOf({ filename: stringField }) },
+          }),
+        ),
+      },
+    },
+    "/gmail/v1/users/me/messages": {
+      get: {
+        operationId: "listMailMessages",
+        parameters: [
+          { name: "q", in: "query", required: false, schema: stringField },
+          {
+            name: "maxResults",
+            in: "query",
+            required: false,
+            schema: { type: "integer", maximum: 100 },
+          },
+        ],
+        responses: okResponse(
+          "Message ids",
+          objectOf({
+            messages: { type: "array", items: objectOf({ id: stringField }) },
+            resultSizeEstimate: integerField,
+          }),
+        ),
+      },
+    },
+    "/gmail/v1/users/me/messages/{id}": {
+      get: {
+        operationId: "getMailMessage",
+        parameters: [
+          pathParameter("id", stringField),
+          { name: "format", in: "query", required: false, schema: stringField },
+        ],
+        responses: okResponse(
+          "Raw message",
+          objectOf({ id: stringField, internalDate: stringField, raw: stringField }),
+        ),
+      },
+    },
     "/gmail/v1/users/me/profile": {
       get: {
         operationId: "getMailProfile",
@@ -333,6 +444,59 @@ export async function demoResponse(request: Request): Promise<Response> {
     const droplet = droplets.find((row) => row.id === Number(dropletMatch[1]));
     if (!droplet) return Response.json({ id: "not_found", fixture: true }, { status: 404 });
     return Response.json({ droplet });
+  }
+  const evalCommitMatch = path.match(/^\/repos\/eval-org\/nod\/commits(?:\/([0-9a-f]{40}))?$/);
+  if (evalCommitMatch) {
+    if (request.method !== "GET")
+      return Response.json({ code: "method_not_allowed", fixture: true }, { status: 405 });
+    const sha = evalCommitMatch[1];
+    if (sha) {
+      const commit = evalCommits.find((row) => row.sha === sha);
+      if (!commit) return Response.json({ message: "Not Found", fixture: true }, { status: 404 });
+      return Response.json({
+        sha: commit.sha,
+        html_url: `${origin}/eval-org/nod/commit/${commit.sha}`,
+        commit: { message: commit.message, author: { name: commit.author, date: commit.date } },
+        files: commit.files.map((filename) => ({
+          filename,
+          status: "modified",
+          additions: 12,
+          deletions: 3,
+        })),
+      });
+    }
+    const since = Date.parse(url.searchParams.get("since") ?? "");
+    return Response.json(
+      evalCommits
+        .filter((row) => Number.isNaN(since) || Date.parse(row.date) >= since)
+        .map((row) => ({
+          sha: row.sha,
+          html_url: `${origin}/eval-org/nod/commit/${row.sha}`,
+          commit: { message: row.message, author: { name: row.author, date: row.date } },
+        })),
+    );
+  }
+  if (path === "/repos/eval-org/nod") {
+    if (request.method !== "GET")
+      return Response.json({ code: "method_not_allowed", fixture: true }, { status: 405 });
+    return Response.json({ full_name: "eval-org/nod", default_branch: "main", fixture: true });
+  }
+  if (path === "/gmail/v1/users/me/messages") {
+    if (request.method !== "GET")
+      return Response.json({ code: "method_not_allowed", fixture: true }, { status: 405 });
+    return Response.json({ messages: [{ id: "prior-report-1" }], resultSizeEstimate: 1 });
+  }
+  const evalMessageMatch = path.match(/^\/gmail\/v1\/users\/me\/messages\/([^/]+)$/);
+  if (evalMessageMatch && evalMessageMatch[1] !== "send") {
+    if (request.method !== "GET")
+      return Response.json({ code: "method_not_allowed", fixture: true }, { status: 405 });
+    if (evalMessageMatch[1] !== "prior-report-1")
+      return Response.json({ code: "not_found", fixture: true }, { status: 404 });
+    return Response.json({
+      id: "prior-report-1",
+      internalDate: String(Date.parse("2026-12-13T05:00:00Z")),
+      raw: evalPreviousReport,
+    });
   }
   if (path === "/gmail/v1/users/me/messages/send") {
     if (request.method !== "POST")

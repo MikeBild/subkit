@@ -18,6 +18,7 @@ import { ConflictError } from "../http/errors.ts";
 import { log } from "../logging/index.ts";
 import { isUuid } from "../utils/index.ts";
 import { skillExamplesFromBlob } from "./examples-blob.ts";
+import { skillUsageDaily } from "./persistence/usage.ts";
 import {
   type CreateSkillInput,
   type Skill,
@@ -290,8 +291,14 @@ export async function listSkillSummaries(p: ListSkillsParams, db: Executor) {
     .orderBy(...skillListOrder(p))
     .limit(Math.min(p.limit ?? 100, 500))
     .offset(p.offset ?? 0);
+  const usage = await skillUsageDaily(
+    p.tenant_id,
+    rows.map((row) => row.id),
+    db,
+  );
   return rows.map((row) => ({
     ...row,
+    usage_daily: usage.get(row.id) ?? [],
     created_at: row.created_at.toISOString(),
     description_source: row.description_source === "human" ? ("human" as const) : ("llm" as const),
     updated_at: row.updated_at.toISOString(),

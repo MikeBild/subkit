@@ -6046,6 +6046,22 @@
         "cockpit-source-view-query-isolated-first-navigation"
       ]
     },
+    "launcher-connector-concurrent-edits": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/concurrent-edits/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "cases": [
+        "integration-connector-disjoint-concurrent-edits-survive"
+      ]
+    },
     "launcher-selected-note-review": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -6061,6 +6077,93 @@
         "chat-cli-starts-review-of-selected-same-category-notes"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa3-1": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/catalog-audit/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "auditor-exports-complete-ledger-beyond-list-ceiling"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa3-2": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/catalog-audit/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "catalog-category-clear-purpose-without-moving-members"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa3-3": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/catalog-audit/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "catalog-category-counts-reconcile-distinct-resource-kinds"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa3-4": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/catalog-audit/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "category-alias-accepts-eighty-unicode-characters"
+      ],
+      "cleanupReceipt": true
+    },
+    "cli-workflow-abort": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/workflow-operations/abort.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "result.json",
+        "release.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cli-abort-running-workflow-retains-completed-checkpoint",
+        "cli-abort-terminal-run-preserves-final-output"
+      ]
     }
   },
   "journeys": [
@@ -6068,77 +6171,81 @@
       "id": "auditor-exports-complete-ledger-beyond-list-ceiling",
       "surface": "cli",
       "persona": "Workspace auditor",
-      "goal": "Vollständigen Audit-Export über der 500er-Listengrenze abrufen",
-      "given": "Signed v12.1.6 Engine on Managed Cloud Linux, synthetic fixtures, independent readback, verified teardown.",
+      "goal": "Export the complete audit ledger beyond the 500-event list ceiling",
+      "given": "Signed runner-selected current-main Engine and CLI, isolated PostgreSQL and object storage, synthetic writer and separate reader.",
       "action": "Stream a filtered audit ledger with more than 500 persisted events to a CLI output file, then reconcile every ID and order against independently paginated HTTP reads.",
       "expected": "The filtered CLI NDJSON file contains every persisted update once and in the same order as independent page-by-page HTTP readback.",
-      "readback": "Die CLI-Datei enthielt 501 eindeutige IDs in genau der Reihenfolge der zwei HTTP-Seiten. Unicode blieb erhalten, der separat nachgewiesene Kontrollfall war ausgeschlossen.",
+      "readback": "Signed CLI NDJSON export compared with independently paginated HTTP audit reads",
       "channel": "Signed Linux CLI export and independently paged HTTP audit list",
       "source": {
-        "path": "qa/exploratory/audit-export-and-outcomes/journey.mjs",
-        "line": 75
+        "path": "qa/cli/catalog-audit/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The filtered CLI NDJSON file contains every persisted update once and in the same order as independent page-by-page HTTP readback."
-      ]
+      ],
+      "suite": "launcher-qa3-1"
     },
     {
       "id": "catalog-category-clear-purpose-without-moving-members",
       "surface": "cli",
       "persona": "Catalog curator",
       "goal": "Clear a manually entered category purpose without moving its catalog members.",
-      "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
+      "given": "Signed runner-selected current-main Engine and CLI, isolated PostgreSQL and object storage, synthetic writer and separate reader.",
       "action": "Save a manual Unicode purpose and an alias, clear the purpose and read the category and item from a separate account.",
       "expected": "Saving a null purpose without preserving the old one clears the manual purpose but keeps aliases and category members.",
       "readback": "HTTP confirmed the purpose and its ownership cleared without changing the alias or item membership. The signed CLI still counted one inbox item.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/category-metadata-boundaries/journey.mjs",
-        "line": 140
+        "path": "qa/cli/catalog-audit/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Saving a null purpose without preserving the old one clears the manual purpose but keeps aliases and category members."
-      ]
+      ],
+      "suite": "launcher-qa3-2"
     },
     {
       "id": "catalog-category-counts-reconcile-distinct-resource-kinds",
       "surface": "cli",
       "persona": "Catalog curator",
       "goal": "Reconcile shared category inventory totals by resource kind across CLI and HTTP.",
-      "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
+      "given": "Signed runner-selected current-main Engine and CLI, isolated PostgreSQL and object storage, synthetic writer and separate reader.",
       "action": "Classify one item of each of three kinds, confirm each object with a separate HTTP reader and compare the signed CLI categories list.",
       "expected": "One workflow, one file and one inbox item in the same category contribute one to each kind and three in total in both HTTP and CLI.",
       "readback": "HTTP and CLI counted exactly one workflow, file and inbox item; the total was three and the sibling category was excluded.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/category-counters/journey.mjs",
-        "line": 99
+        "path": "qa/cli/catalog-audit/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "One workflow, one file and one inbox item in the same category contribute one to each kind and three in total in both HTTP and CLI."
-      ]
+      ],
+      "suite": "launcher-qa3-3"
     },
     {
       "id": "category-alias-accepts-eighty-unicode-characters",
       "surface": "cli",
       "persona": "Catalog curator",
       "goal": "Save an alias at the published character limit even when characters occupy two UTF-16 units.",
-      "given": "Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.",
+      "given": "Signed runner-selected current-main Engine and CLI, isolated PostgreSQL and object storage, synthetic writer and separate reader.",
       "action": "Save an 80-character supplementary-plane alias after an ASCII control.",
       "expected": "An alias of 80 Unicode characters fits the OpenAPI maxLength, independently of its UTF-16 width.",
       "readback": "The independent reader recovered the exact alias of 80 code points and the CLI found the same category membership.",
       "channel": "HTTP + CLI",
       "source": {
-        "path": "qa/exploratory/category-edit-recovery/journey.mjs",
-        "line": 115
+        "path": "qa/cli/catalog-audit/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An alias of 80 Unicode characters fits the OpenAPI maxLength, independently of its UTF-16 width."
-      ]
+      ],
+      "suite": "launcher-qa3-4"
     },
     {
       "id": "category-cli-default-identify-intake-content",
@@ -6244,25 +6351,31 @@
       "readback": "The execution changed from running to aborted. Independent steps showed the first checkpoint succeeded and the held request aborted. The loopback receiver saw the held request once and never saw the following checkpoint.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/journey.mjs",
+        "path": "qa/cli/workflow-operations/abort.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Abort during an in-flight connector call preserves a completed step and prevents the next receiver checkpoint."
-      ]
+      ],
+      "suite": "cli-workflow-abort"
     },
     {
       "id": "cli-abort-terminal-run-preserves-final-output",
       "surface": "cli",
       "persona": "Workflow operator",
       "goal": "Avoid a false abort confirmation for an already completed execution",
-      "channel": "CLI",
-      "status": "spec-only",
+      "channel": "Signed Linux CLI and independent HTTP",
+      "status": "automated",
       "criteria": [
         "Avoid a false abort confirmation for an already completed execution"
       ],
-      "issue": 601
+      "issue": 601,
+      "suite": "cli-workflow-abort",
+      "source": {
+        "path": "qa/cli/workflow-operations/abort.mjs",
+        "line": null
+      }
     },
     {
       "id": "cli-add-profile-preserves-active-selection-until-use",
@@ -18063,20 +18176,22 @@
       "id": "operator-is-refused-plain-http-to-remote-address-in-cockpit",
       "surface": "cockpit",
       "persona": "Workspace administrator",
-      "goal": "The administrator cannot connect a remote service over plain http in the web Cockpit, while http to localhost stays possible.",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Cockpit: Connectors > Add connector > Set up by hand with http://api.example.com (web service) and http://mcp.example.com/mcp (MCP server), then http://localhost:<port>/none as control; a second administrator's key lists the stored connectors.",
-      "expected": "Enter an address with https://. A local server such as localhost also works with http://. (The Cockpit refuses http:// to a remote address and stores nothing; http://localhost is accepted.)",
-      "readback": "Bulk retest on v13.4.0 (runner suite launcher-operator-is-refused-plain-http-to-remote-address-in-cockpit, attempt shard-14/launcher-operator-is-refused-plain-http-to-remote-address-in-cockpit): verdict passed, classification engine_log_verified, assertions features/QA-11-1330-local-connectors-ui-chat/spec.md AC-2; apps/engine/src/http/reference/local-servers.en.md#L36; apps/cockpit/src/lib/i18n/create.ts#L50-L51. Launcher readback: R-1/R-2: http://api.example.com: step service, alert \"Enter an address with https://. A local server such as localhost also works with http://.\\n\\nNothing was changed.\"; http://mcp.example.com/mcp: step service, alert \"Enter an address with https://. A local server such as localhost also works with http://.\\n\\nNothing was changed.\"; http://localhost:42229/none: step signin, alert null; stored after: [\"http://localhost:42229/none\"]",
+      "goal": "The administrator saves HTTP and HTTPS addresses for Web and MCP connectors in the Cockpit.",
+      "given": "Isolated local workspace, committed ordinary Cockpit driver, synthetic example.test addresses; connection operations blocked by the browser harness.",
+      "action": "Save HTTP and HTTPS example.test addresses for Web and MCP with sign-in None, save the http://localhost:<port>/none control, and try an invalid address for each type. A second administrator reads every saved address.",
+      "expected": "Valid HTTP and HTTPS addresses for both Web and MCP advance to sign-in and save successfully. Independent readback returns the exact address and connector type for all four remote cases and the existing localhost HTTP control. Invalid Web and MCP addresses stay on the service step with “Enter an address with http:// or https://.” and create no connector.",
+      "readback": "Bulk retest on v13.4.0 (runner suite launcher-operator-is-refused-plain-http-to-remote-address-in-cockpit, attempt shard-14/launcher-operator-is-refused-plain-http-to-remote-address-in-cockpit): verdict passed, classification engine_log_verified, assertions features/QA-11-1330-local-connectors-ui-chat/spec.md AC-2; apps/engine/src/http/reference/local-servers.en.md#L36; apps/cockpit/src/lib/i18n/create.ts#L50-L51. Launcher readback: R-1/R-2: http://api.example.com: step service, alert \"Enter an address with https://. A local server such as localhost also works with http://.\\n\\nNothing was changed.\"; http://mcp.example.com/mcp: step service, alert \"Enter an address with https://. A local server such as localhost also works with http://.\\n\\nNothing was changed.\"; http://localhost:42229/none: step signin, alert null; stored after: [\"http://localhost:42229/none\"] Historical result retained unchanged above. Successor contract under the same case ID: issue #1417 and dce8d27e5416996b2705ba4f02302ef144fa9679 approve HTTP and HTTPS address entry and saving; new runs verify exact independent readback, not transport.",
       "channel": "Cockpit (Chromium) and HTTP",
       "source": {
         "path": "qa/exploratory/operator-is-refused-plain-http-to-remote-address-in-cockpit/decide.mjs",
-        "line": 45
+        "line": null
       },
       "suite": "launcher-operator-is-refused-plain-http-to-remote-address-in-cockpit",
       "status": "automated",
       "criteria": [
-        "Enter an address with https://. A local server such as localhost also works with http://. (The Cockpit refuses http:// to a remote address and stores nothing; http://localhost is accepted.)"
+        "Valid HTTP and HTTPS addresses for both Web and MCP advance to sign-in and save successfully.",
+        "Independent readback returns the exact address and connector type for all four remote cases and the existing localhost HTTP control.",
+        "Invalid Web and MCP addresses stay on the service step with “Enter an address with http:// or https://.” and create no connector."
       ]
     },
     {
@@ -22933,7 +23048,7 @@
       "persona": "Desktop user",
       "goal": "Only on this Mac runs a workspace with its own database and engine, without a server",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
-      "action": "Start the signed app on an empty profile, select Get started, Only on this Mac, keep the data folder, enter a name, set up the AI provider later and select Done.",
+      "action": "Start the signed app on an empty profile, select Get started, Only on this Mac, keep the data folder, enter a name, select Next, wait for successful provisioning and select the enabled Done button.",
       "expected": "With **Only on this Mac**, the database and the engine run on your Mac, without a server: the Cockpit opens, the bundled Engine under the profile answers it, the data folder holds the workspace data and no profile points at a server.",
       "readback": "no profile points at a server: yes; the bundled Engine on this Mac answered the Cockpit (its own log under the profile): yes; the workspace data lives in the profile's data folder on this Mac: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
@@ -31680,8 +31795,8 @@
       "surface": "http",
       "persona": "Workspace administrator",
       "goal": "Shut all connectors off from local services at once, and open them again, without restarting the engine, with both changes on record.",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Connect a local HTTP service (http://localhost:<port>) and reach it; PUT /v1/settings/connectors.local_servers {\"value\":\"deny\"}; probe and call; PUT ... {\"value\":\"allow\"}; probe and call; a separate workspace admin reads GET /v1/audit-log?action=settings.changed&resource_id=connectors.local_servers.",
+      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses. Synthetic operator in an isolated test workspace; no pre-existing consent for fixture connectors.",
+      "action": "First assert HTTP 409 approval_required (Egress) with zero fixture deliveries; the synthetic operator uses its administrator session to authorize only the fixture connector operations. Connect a local HTTP service (http://localhost:<port>) and reach it; PUT /v1/settings/connectors.local_servers {\"value\":\"deny\"}; probe and call; PUT ... {\"value\":\"allow\"}; probe and call; a separate workspace admin reads GET /v1/audit-log?action=settings.changed&resource_id=connectors.local_servers. Remove exactly the fixture grants and connectors in finally; read back preserved unrelated rules. Record this case ID, driver SHA and release version in its Linux result.",
       "expected": "\"connectors.local_servers | allow, deny | allow | Allows or blocks local addresses for all connectors. Takes effect immediately, without a restart.\" Troubleshooting: \"Local address blocked on a self-hosted engine | connectors.local_servers is set to deny. | Set it to allow.\"",
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-operator-blocks-and-reopens-local-connectors-without-restart, attempt shard-3/launcher-operator-blocks-and-reopens-local-connectors-without-restart): verdict passed, classification engine_log_verified, assertions features/QA-9-1330-local-connectors-api/spec.md AC-2; design.md row J2. Launcher readback: before: probe ok=true, call HTTP 200 upstream 200, service received 2. deny: PUT HTTP 200, effective deny; probe ok=false (private_ip_blocked: localhost), call HTTP 422 unprocessable_entity, service received 0. allow: PUT HTTP 200, effective allow; probe ok=true, call HTTP 200 upstream 200, service received 2. Reader audit HTTP 200: settings.changed connectors.local_servers at 2026-11-28T21:46:53.615Z success; settings.changed connectors.local_servers at 2026-11-28T21:46:55.601Z success.",
       "channel": "Engine HTTP API with the operator's API key; loopback fixture service; audit trail read with a separate admin key",
@@ -31692,7 +31807,12 @@
       "suite": "launcher-operator-blocks-and-reopens-local-connectors-without-restart",
       "status": "automated",
       "criteria": [
-        "connectors.local_servers | allow, deny | allow | Allows or blocks local addresses for all connectors. Takes effect immediately, without a restart.\" Troubleshooting: \"Local address blocked on a self-hosted engine | connectors.local_servers is set to deny. | Set it to allow."
+        "connectors.local_servers | allow, deny | allow | Allows or blocks local addresses for all connectors. Takes effect immediately, without a restart.\" Troubleshooting: \"Local address blocked on a self-hosted engine | connectors.local_servers is set to deny. | Set it to allow.",
+        "Before deny and after allow, independent probe and call windows each contain exactly the expected GET; deny delivers nothing and the separate audit reader sees both setting changes.",
+        "Before consent the full connector call returns HTTP 409 approval_required with reason class egress and the independent fixture receives nothing.",
+        "The synthetic operator grants Egress only for the fixture connector and explicit operations; no product authorization policy is changed.",
+        "Cleanup removes only test-owned grants and connectors, preserves unrelated rules by readback, and runs on failures too.",
+        "The regular Linux result retains this case ID, its own verdict, driver SHA and release version; another journey receipt is not evidence."
       ]
     },
     {
@@ -31806,18 +31926,19 @@
       "persona": "Workspace administrator",
       "goal": "Connect an HTTP service that runs on the same computer, under every local address form, without a tunnel and without sign-in.",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "For localhost, 127.0.0.2 and [::1]: POST /v1/connectors (driver http, auth_type none, base_url on that address), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/call (GET a marked path). The services log the requests they receive.",
-      "expected": "\"Every connector type can use one: HTTP, GraphQL, S3, SFTP, PostgreSQL and MCP.\" Local hosts: \"localhost\", \"every other address that starts with 127.\", \"[::1]\". \"Both http:// and https:// work, with any port\". \"Local services start without sign-in.\" Default \"connectors.local_servers | allow\".",
+      "action": "For localhost, 127.0.0.2 and [::1]: POST /v1/connectors (driver http, auth_type none, base_url on that address), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/call (GET a marked path). The services log the requests they receive. Before consent, require HTTP 409 approval_required with details.reason.class egress and no full-call delivery. Use the administrator session to allow Egress only for the fixture connector and marked GET action, retry the same API-key call, then remove only the fixture grant while preserving intervening administrator edits and delete the connector.",
+      "expected": "\"Every connector type can use one: HTTP, GraphQL, S3, SFTP, PostgreSQL and MCP.\" Local hosts: \"localhost\", \"every other address that starts with 127.\", \"[::1]\". \"Both http:// and https:// work, with any port\". \"Local services start without sign-in.\" Default \"connectors.local_servers | allow\". Full API-key responses require Egress consent (when-subkit-asks.en.md, Full connector responses to external clients). Probes remain unauthenticated; after scoped consent verify the full response and independent receiver log for each address.",
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-operator-reaches-local-http-service-on-every-loopback-address, attempt shard-5/launcher-operator-reaches-local-http-service-on-every-loopback-address): verdict passed, classification engine_log_verified, assertions features/QA-9-1330-local-connectors-api/spec.md AC-1; design.md row J1. Launcher readback: localhost: probe HTTP 200 ok=true; call HTTP 200 upstream 200; service log GET probe, GET call; other services 0. 127.0.0.2: probe HTTP 200 ok=true; call HTTP 200 upstream 200; service log GET probe, GET call; other services 0. [::1]: probe HTTP 200 ok=true; call HTTP 200 upstream 200; service log GET probe, GET call; other services 0.",
       "channel": "Engine HTTP API with the operator's API key; loopback fixture services on the same host",
       "source": {
         "path": "qa/exploratory/operator-reaches-local-http-service-on-every-loopback-address/journey.mjs",
-        "line": 40
+        "line": 46
       },
       "suite": "launcher-operator-reaches-local-http-service-on-every-loopback-address",
       "status": "automated",
       "criteria": [
-        "Every connector type can use one: HTTP, GraphQL, S3, SFTP, PostgreSQL and MCP.\" Local hosts: \"localhost\", \"every other address that starts with 127.\", \"[::1]\". \"Both http:// and https:// work, with any port\". \"Local services start without sign-in.\" Default \"connectors.local_servers | allow\"."
+        "Every connector type can use one: HTTP, GraphQL, S3, SFTP, PostgreSQL and MCP.\" Local hosts: \"localhost\", \"every other address that starts with 127.\", \"[::1]\". \"Both http:// and https:// work, with any port\". \"Local services start without sign-in.\" Default \"connectors.local_servers | allow\".",
+        "Before consent each full API-key call returns HTTP 409 approval_required with details.reason.class egress and no receiver delivery. After an administrator authorizes only the marked fixture action, the same request returns the full response and the independent receiver log contains exactly its marked GET. Remove only the fixture grant, preserve intervening administrator rules, and delete fixture connectors; preserve separate QA driver revision and pinned release provenance."
       ]
     },
     {
@@ -33298,18 +33419,18 @@
       "persona": "Workspace member",
       "goal": "Concurrent partial edits to name and description both persist across HTTP and MCP.",
       "given": "Synthetic connectors and two isolated workspace identities.",
-      "action": "Read the synthetic workspace through MCP and verify confirmation metrics and connector lists independently through Engine HTTP.",
+      "action": "Two identities concurrently send partial edits to one synthetic connector, one changing only its name and one changing only its description. Then read the connector back through MCP and independently through Engine HTTP.",
       "expected": "Concurrent partial edits to name and description both persist across HTTP and MCP.",
       "readback": "{\"http\": {\"description\": \"Revised synthetic description\", \"display_name\": \"Revised synthetic connector\"}, \"mcp\": {\"description\": \"Revised synthetic description\", \"display_name\": \"Revised synthetic connector\"}, \"statuses\": [200, 200]}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-and-report-contracts/journey.mjs",
-        "line": 80
+        "path": "qa/mcp/concurrent-edits/journey.mjs"
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Concurrent partial edits to name and description both persist across HTTP and MCP."
-      ]
+      ],
+      "suite": "launcher-connector-concurrent-edits"
     },
     {
       "id": "integration-connector-invalid-environment-filter-recovers",
@@ -36593,8 +36714,8 @@
       "surface": "mcp",
       "persona": "Workspace administrator",
       "goal": "Connect a GraphQL API and an MCP server that run on the same computer, without sign-in, and use them.",
-      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "POST /v1/connectors driver graphql (auth_type none, base_url http://[::1]:<port>/qa/<marker>/graphql), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/call with a query; POST /v1/connectors driver mcp (auth_type none, base_url http://localhost:<port>/qa/<marker>/mcp), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/mcp/inspect. The services log what they receive.",
+      "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses. Synthetic operator in an isolated test workspace; no pre-existing consent for fixture connectors.",
+      "action": "First assert HTTP 409 approval_required (Egress) with zero fixture deliveries; the synthetic operator uses its administrator session to authorize only the fixture connector operations. POST /v1/connectors driver graphql (auth_type none, base_url http://[::1]:<port>/qa/<marker>/graphql), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/call with a query; POST /v1/connectors driver mcp (auth_type none, base_url http://localhost:<port>/qa/<marker>/mcp), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/mcp/inspect. The services log what they receive. Remove exactly the fixture grants and connectors in finally; read back preserved unrelated rules. Record this case ID, driver SHA and release version in its Linux result.",
       "expected": "\"Every connector type can use one: HTTP, GraphQL, S3, SFTP, PostgreSQL and MCP.\" Example local MCP server: \"Choose MCP and enter http://localhost:8931/mcp as the address. Leave the sign-in at “None”. That is the default for local addresses. Save. SubKit checks the connection and lists the server’s tools.\"",
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-operator-reaches-local-graphql-and-mcp-servers, attempt shard-4/launcher-operator-reaches-local-graphql-and-mcp-servers): verdict passed, classification engine_log_verified, assertions features/QA-9-1330-local-connectors-api/spec.md AC-1; design.md row J3. Launcher readback: GraphQL [::1]: probe HTTP 200 ok=true; query HTTP 200 data.qa.service=::1; service log during probe 1, during query 1. MCP localhost: probe HTTP 200 ok=true (handshake ok — 1 tool(s)); inspect HTTP 200 tools qa_local_echo; service log during probe initialize, notifications/initialized, GET, tools/list; during inspect initialize, notifications/initialized, GET, tools/list.",
       "channel": "Engine HTTP API with the operator's API key; loopback GraphQL and MCP fixture services on the same host",
@@ -36605,7 +36726,11 @@
       "suite": "launcher-operator-reaches-local-graphql-and-mcp-servers",
       "status": "automated",
       "criteria": [
-        "None"
+        "GraphQL probe and consented marked query independently reach the IPv6 fixture; MCP probe and inspection each show their own handshake and tools/list with the expected tool.",
+        "Before consent the full connector call returns HTTP 409 approval_required with reason class egress and the independent fixture receives nothing.",
+        "The synthetic operator grants Egress only for the fixture connector and explicit operations; no product authorization policy is changed.",
+        "Cleanup removes only test-owned grants and connectors, preserves unrelated rules by readback, and runs on failures too.",
+        "The regular Linux result retains this case ID, its own verdict, driver SHA and release version; another journey receipt is not evidence."
       ]
     },
     {

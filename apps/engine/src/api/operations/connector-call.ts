@@ -190,6 +190,8 @@ export const callConnectorOperation = defineOperation<CallInput, CallBody>({
         ...(result.raw_ref ? { raw_ref: result.raw_ref } : {}),
         ...(result.health_suggestion ? { health_suggestion: result.health_suggestion } : {}),
         ...(result.next_best_actions ? { next_best_actions: result.next_best_actions } : {}),
+        ...(result.files ? { files: result.files } : {}),
+        ...(result.files_not_stored ? { files_not_stored: result.files_not_stored } : {}),
       };
     }
     if (result.error_code === "connector_not_found") return reject.notFound("connector");

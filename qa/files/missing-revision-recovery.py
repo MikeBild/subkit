@@ -12,6 +12,8 @@ from urllib.request import Request, build_opener, ProxyHandler
 
 BASE = os.environ["QA_BASE"]
 client = build_opener(ProxyHandler({}))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from workspace_egress import allow_workspace_egress
 def now():
     return datetime.now(timezone.utc).isoformat()
 
@@ -70,6 +72,7 @@ def trial(key):
 
 if __name__=="__main__":
     key=Path(sys.argv[1]).read_text().strip()
+    allow_workspace_egress(BASE,key)
     dest=Path(sys.argv[2])
     result={"first":trial(key)}
     dest.write_text(json.dumps(result,indent=2))

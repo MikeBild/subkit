@@ -62,6 +62,23 @@ and refuses anything it cannot read exactly:
   becomes invalid UTF-8 and the gate refuses with `not_utf8` or
   `header_control_byte`.
 
+## A report people can read
+
+- **Send `multipart/alternative`.** Pass both `text` and `html` to
+  `sk.buildMimeMessage` and declare `content_type: "multipart/alternative"`
+  when you declare `report_delivery`. Never send Markdown as `text/plain`:
+  mail clients show its `**`, backticks and `[…](…)` as raw characters.
+- **Links come from data.** Let the `model` step return structured items
+  (title, summary, source ids) and render links, commit ids and file names
+  from the step data in the transform, with HTML escaping. A URL the model
+  writes can be wrong.
+- **Dates in the recipient's time zone.** Format with
+  `sk.fmt.date(value, { tz: "Europe/Berlin", pattern: "dd.MM.yyyy HH:mm" })`
+  (or the recipient's zone), never a raw UTC timestamp with milliseconds.
+- **Changing the message format is a new version.** The approved profile
+  binds the content type, so the next version needs a review again before the
+  schedule sends it.
+
 ## What is never the fix
 
 - **`boundary` on the send step.** `boundary` bounds a generic HTTP request. A

@@ -3,6 +3,7 @@ import { decryptSecret, encryptSecret } from "../crypto/index.ts";
 import { DEVICE_STEP_ERROR_CODES, DEVICE_STEP_REMEDIES } from "../devices/core/step-output.ts";
 import { classifyFailure, type PreviewClassification } from "./core/classify.ts";
 import {
+  failureModelDiagnostics,
   failureStatusClass,
   isBodySizeBucket,
   recordedPlaceholderTypes,
@@ -100,6 +101,12 @@ const safeFailureCodes = new Set([
   "data_selector_error",
   "input_schema_violation",
   "output_transform_failed",
+  "model_output_truncated",
+  "model_output_invalid",
+  "model_output_schema_invalid",
+  "model_provider_error",
+  "model_declined",
+  "model_step_timeout",
   "invalid",
   "caller_required",
   "caller_saved_workflow_required",
@@ -182,6 +189,18 @@ const SAFE_FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   skipped_dependency_held:
     "This step was skipped because an earlier write step was held in the test run.",
   caller_saved_workflow_required: "This caller can only run a saved workflow version, not a draft.",
+  model_output_truncated:
+    "The model's answer reached the step's max_output_tokens before its JSON was complete. Raise max_output_tokens on the model step or ask for a shorter answer, then run again.",
+  model_output_invalid:
+    "The model's answer does not match the step's output_schema. The run view lists the schema paths that failed; adjust the prompt or the output_schema, then run again.",
+  model_output_schema_invalid:
+    "The model step's output_schema is not a usable JSON Schema. Fix it, then run again.",
+  model_provider_error:
+    "The AI provider could not complete the model call. The run view names the kind of provider error; retry, or check the AI connection under Settings › AI & models.",
+  model_declined:
+    "The model declined the task because the prompt or the data did not give it what it needed. Check the prompt and the data handed to the step, then run again.",
+  model_step_timeout:
+    "The model step took longer than its timeout_ms. Raise timeout_ms or ask for a shorter answer, then run again.",
   ...Object.fromEntries(
     Object.entries(DEVICE_STEP_REMEDIES).map(([code, remedy]) => [
       code,
@@ -276,10 +295,12 @@ function sensitiveDiagnostics(meta: RequestMeta | null | undefined, error: unkno
   const source = meta?.driver === "sensitive" ? meta : fieldOf(meta, "digest");
   const types = recordedPlaceholderTypes(fieldOf(source, "placeholder_types"));
   const size = fieldOf(source, "body_size");
+  const model = failureModelDiagnostics(error, meta?.driver === "sensitive" ? meta : null);
   return {
     ...(status ? { status_class: status } : {}),
     ...(types ? { placeholder_types: types } : {}),
     ...(isBodySizeBucket(size) ? { body_size: size } : {}),
+    ...(model ? { model } : {}),
   };
 }
 

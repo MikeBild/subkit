@@ -258,8 +258,13 @@ describe("service-layer wiring — code review", () => {
     const src = await fs.readFile(new URL("../service/elicit.ts", import.meta.url), "utf8");
     expect(src.includes('import("../confirmation.ts")')).toBe(true);
     expect(src.includes("recordTransition")).toBe(true);
+    expect(src.includes("confirmTransitionState(resolved.status, output)")).toBe(true);
+    const states = await fs.readFile(
+      new URL("../tools/ask-user/interpret-confirm.ts", import.meta.url),
+      "utf8",
+    );
     for (const state of ["confirmed", "declined", "partial", "tested"]) {
-      expect(src.includes(state)).toBe(true);
+      expect(states.includes(`"${state}"`)).toBe(true);
     }
   });
 });

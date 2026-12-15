@@ -17,10 +17,12 @@ import {
 } from "@/app/links";
 import {
   type ActionSpec,
+  renderAction,
   SECTION_LABEL,
   SectionSubheading,
   StatusStrip,
 } from "@/components/cockpit/patterns";
+import { useChatEntry } from "@/features/chat";
 import { useConnectorRecords } from "@/features/connectors";
 import { fixerKey, patchDecision } from "@/features/decisions";
 import {
@@ -69,6 +71,7 @@ import {
   automationHeadline,
   automationNow,
   automationSettled,
+  blockedStepCount,
   hasPreparedDraft,
   openRepair,
   stripHelp,
@@ -414,6 +417,15 @@ export function WorkflowStatus({
     waitingConnector,
     rights: { write: automation.canWrite, chat: automation.canChat },
   });
+  const chat = useChatEntry(
+    automation.workflowId,
+    chatNewHref({
+      workflowId: automation.workflowId,
+      prompt: t("automation.invalidPrompt"),
+      references: [{ type: "workflow", id: automation.workflowId }],
+    }),
+    strip.action?.kind === "chat",
+  );
   const anchor = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (window.location.hash === `#${WORKFLOW_AUTOMATION_ANCHOR}`)
@@ -446,7 +458,7 @@ export function WorkflowStatus({
   const repairFixer =
     repair?.detail.kind === "patch" ? fixerKey(repair.detail.evidence.fixer) : null;
   const repairDescription = repairFixer ? t(repairFixer) : repair?.summary;
-  const blocked = Math.max(1, automation.diagnosis?.diagnoses.length ?? 0);
+  const blocked = Math.max(1, blockedStepCount(automation.diagnosis?.diagnoses));
   const noticed = autoPaused && strip.kind === "paused";
   const line = stripLine(
     {
@@ -482,16 +494,7 @@ export function WorkflowStatus({
       case "retry":
         return { ...base, onClick: automation.retry, testId: "workflow-automation-failed-retry" };
       case "chat":
-        return {
-          ...base,
-          href: absolute(
-            chatNewHref({
-              workflowId: automation.workflowId,
-              prompt: t("automation.invalidPrompt"),
-              references: [{ type: "workflow", id: automation.workflowId }],
-            }),
-          ),
-        };
+        return { ...base, href: absolute(chat.href) };
       case "enable":
         return { ...base, onClick: () => enable.mutate(undefined), pending: enable.isPending };
       case "resume":
@@ -587,7 +590,21 @@ export function WorkflowStatus({
                 ) : null}
               </>
             }
-            action={action ?? undefined}
+            action={
+              action && strip.action?.kind === "chat" && chat.newChatHref ? (
+                <span className="flex flex-wrap gap-2">
+                  {renderAction(action)}
+                  {renderAction({
+                    label: t("remedy.newChat"),
+                    variant: "outline",
+                    href: absolute(chat.newChatHref),
+                    testId: "workflow-automation-new-chat",
+                  })}
+                </span>
+              ) : (
+                (action ?? undefined)
+              )
+            }
           />
         )}
       </div>

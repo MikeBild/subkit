@@ -119,7 +119,10 @@ describe("an MCP client finds, runs and follows a workflow, and an unapproved wr
 
   test("run_workflow starts it and hands back the echo result", async () => {
     const pending = await call("run_workflow", { workflow: "order-status" });
-    expect(pending.body).toMatchObject({ status: "needs_confirm", reason: "ask_before_writing" });
+    expect(pending.body).toMatchObject({
+      status: "needs_confirm",
+      reason: { class: "guard", rule_id: "ask_before_writing" },
+    });
     expect(hits).toHaveLength(0);
     await writeSetupPreferences(
       ctx.db,

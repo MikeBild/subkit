@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { asksToRun } from "./final-run-open.ts";
+import { asksToRun } from "./final-run-mode.ts";
 
 describe("the Cockpit retry after a declined final card", () => {
   const germanRetry = `F${String.fromCodePoint(0xfc)}hre ihn jetzt aus.`;

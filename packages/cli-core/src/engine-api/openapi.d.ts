@@ -13959,6 +13959,8 @@ export interface paths {
                     started_to?: string;
                     /** @description Filter by whether one or more steps were held. `true` returns only runs with held effects; `false` returns runs without them. */
                     held_effects?: "true" | "false";
+                    /** @description Filter by trial runs. `true` returns only runs started with writes held (nothing was sent, even when no write step was reached); `false` returns only real runs. */
+                    hold_writes?: "true" | "false";
                     parent_execution_id?: string;
                     /** @description Only runs that wait for this device (status `waiting_for_device`). */
                     device_id?: string;
@@ -23934,7 +23936,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description AI access requires setup or provider selection */
+                /** @description AI access requires setup or provider selection; or conversation_exists / correlation_key_conflict when the correlation_key is already held */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -26894,6 +26896,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description approval_required — an MCP client or API-key caller needs a person's approval under the Egress rule */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description range_not_satisfiable */
                 416: {
                     headers: {
@@ -27137,6 +27148,15 @@ export interface paths {
                 };
                 /** @description not_found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description approval_required — an MCP client or API-key caller needs a person's approval under the Egress rule */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -40036,6 +40056,7 @@ export interface components {
              * @enum {string}
              */
             body_size?: "<1KB" | "<10KB" | "<100KB" | "<1MB" | ">=1MB";
+            model?: components["schemas"]["ModelFailureDiagnostics"];
             extras?: {
                 [key: string]: unknown;
             };
@@ -40043,6 +40064,30 @@ export interface components {
         SensitiveConnectorRef: {
             connector_id: string;
             connector_slug: string;
+        };
+        /** @description Safe facts about a failed model step: finish reason, token counts, provider error kind and schema paths. Never prompt, input or answer values. */
+        ModelFailureDiagnostics: {
+            /**
+             * @description Why the model stopped answering. length means it reached max_output_tokens.
+             * @enum {string}
+             */
+            finish_reason?: "stop" | "length" | "content-filter" | "tool-calls" | "error" | "interrupted" | "other";
+            /** @description Tokens the model wrote before it stopped. */
+            output_tokens?: number;
+            /** @description Output token limit the model step ran with. */
+            max_output_tokens?: number;
+            /**
+             * @description Kind of AI provider failure. Never the provider's message.
+             * @enum {string}
+             */
+            provider_error_kind?: "rate_limit" | "quota_exhausted" | "overloaded" | "context_length_exceeded" | "key_rejected" | "model_unsupported" | "other";
+            /** @description Where the answer broke the step's output_schema. Never the values. */
+            schema_violations?: {
+                /** @description JSON Pointer into the answer, built only from property names declared in output_schema and array indexes; * marks a part that is not declared. */
+                path: string;
+                /** @description JSON Schema keyword that failed, such as maxLength. */
+                keyword: string;
+            }[];
         };
         SandboxRequestMeta: {
             /** @enum {string} */
@@ -40304,6 +40349,7 @@ export interface components {
              * @enum {string}
              */
             status_class?: "2xx" | "3xx" | "4xx" | "5xx" | "network" | "timeout";
+            model?: components["schemas"]["ModelFailureDiagnostics"] & unknown;
             error_code: string | null;
             /** @enum {string|null} */
             refusal_reason: "not_json_raw" | "not_base64url" | "not_utf8" | "header_control_byte" | "header_folded" | "header_not_allowed" | "header_duplicate" | "missing_headers" | "sender_invalid" | "recipient_invalid" | "extra_recipients" | "multipart_unsupported" | "content_type_unsupported" | "transfer_encoding_unsupported" | "body_not_base64" | "recipient_differs" | "sender_differs" | "content_type_differs" | null;
@@ -41677,7 +41723,34 @@ export interface components {
             health: "ok" | "auth_failed" | "endpoint_gone" | "deprecated" | "not_found" | "rate_limited" | "degraded";
             health_suggestion?: string;
             next_best_actions?: string[];
+            /** @description Files the response carried (a binary body or a base64 payload inside JSON). Each is stored once and replaced in `body` by its handle; download it from /v1/files/{id}/content or read its text in parts with the read_file tool. */
+            files?: components["schemas"]["ConnectorResponseFile"][];
+            /** @description Files the response carried that could not be stored, with the reason and next step. */
+            files_not_stored?: components["schemas"]["ConnectorResponseFileNotStored"][];
             metadata: components["schemas"]["ConnectorCallMetadata"];
+        };
+        ConnectorResponseFile: {
+            /** @description File reference (`fid_…`). */
+            $file: string;
+            filename: string;
+            content_type: string;
+            size_bytes: number;
+            sha256: string;
+            /** @description Where the file sat in the response body; empty for a binary body. */
+            path: (string | number)[];
+            /** @enum {string} */
+            read_with: "read_file";
+        };
+        ConnectorResponseFileNotStored: {
+            error: {
+                /** @enum {string} */
+                code: "file_not_stored";
+                message: string;
+            };
+            filename: string;
+            content_type: string;
+            size_bytes: number;
+            path: (string | number)[];
         };
         ConnectorCallMetadata: {
             connector_id: string;
@@ -42466,6 +42539,12 @@ export interface components {
             /** @enum {string} */
             scope: "global" | "connector" | "workflow";
             updated_at: string;
+            /** @description Successful explicit Chat loads per UTC day, today and the preceding 13 days. Missing dates have zero usage; empty history is an empty array. */
+            usage_daily: {
+                /** Format: date */
+                date: string;
+                count: number;
+            }[];
         };
         SkillSummaryListResponse: {
             items: components["schemas"]["SkillSummary"][];
@@ -42903,7 +42982,7 @@ export interface components {
             last_playbook_revision: number;
             trace_id: string;
             /** @enum {string|null} */
-            failure_code: "turn_failed" | "turn_interrupted" | "start_failed" | "playbook_tampered" | "playbook_cancelled" | "conversation_closed" | "task_changed" | "task_archived" | "owner_unavailable" | "budget_exhausted" | "deadline_exceeded" | "turn_limit_reached" | null;
+            failure_code: "turn_failed" | "turn_interrupted" | "start_failed" | "playbook_tampered" | "playbook_cancelled" | "conversation_closed" | "task_changed" | "task_archived" | "owner_unavailable" | "budget_exhausted" | "deadline_exceeded" | "turn_limit_reached" | "question_expired" | null;
             /** Format: date-time */
             result_ready_at: string | null;
             /** Format: date-time */
@@ -42977,7 +43056,7 @@ export interface components {
             last_playbook_revision: number;
             trace_id: string;
             /** @enum {string|null} */
-            failure_code: "turn_failed" | "turn_interrupted" | "start_failed" | "playbook_tampered" | "playbook_cancelled" | "conversation_closed" | "task_changed" | "task_archived" | "owner_unavailable" | "budget_exhausted" | "deadline_exceeded" | "turn_limit_reached" | null;
+            failure_code: "turn_failed" | "turn_interrupted" | "start_failed" | "playbook_tampered" | "playbook_cancelled" | "conversation_closed" | "task_changed" | "task_archived" | "owner_unavailable" | "budget_exhausted" | "deadline_exceeded" | "turn_limit_reached" | "question_expired" | null;
             /** Format: date-time */
             result_ready_at: string | null;
             /** Format: date-time */
@@ -44073,6 +44152,9 @@ export interface components {
             tenant_id: string;
             target_workflow_id: string | null;
             target_connector_id: string | null;
+            task_id?: string | null;
+            focus_execution_id?: string | null;
+            correlation_key?: string | null;
             status: string;
             owner_id: string | null;
             model: string | null;
@@ -44162,6 +44244,8 @@ export interface components {
             playbook_mode?: "off" | "auto";
             intake_item_ids?: string[];
             references?: components["schemas"]["ConversationReference"][];
+            /** @description A stable key for this piece of work. When one of your conversations already holds it, nothing is created and the reply is 409 conversation_exists with its conversation_id: send the message to POST /v1/conversations/{id}/messages instead. A key held for another workflow or connector returns 409 correlation_key_conflict. Abandoning a conversation frees its key. */
+            correlation_key?: string;
         };
         ConversationReference: {
             /** @enum {string} */

@@ -469,3 +469,12 @@ test("a finished sign-in for the same connection completes the open sign-in card
     }),
   ).toBe(false);
 });
+test("a support report is its own card, never a second “allow once” decision", () => {
+  const detail = fixture();
+  detail.tool_calls[0]!.input = {
+    kind: "support_report",
+    question: "The weekly report stops at the CRM.",
+    report: { problem: "The weekly report stops at the CRM.", context: {} },
+  };
+  expect(chatApproval(detail)).toBeNull();
+});

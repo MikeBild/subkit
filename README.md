@@ -494,6 +494,13 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| Long chats keep their most recent replies after they are compacted, and a single-choice question sends with one click | 14.12.1 |
+| One piece of work stays in one chat: MCP clients, the API and the Cockpit continue the open conversation instead of starting another one | 14.12.0 |
+| A task that binds a confidential workflow is refused when you save it, with the workflow named and the fix explained | 14.11.9 |
+| Scheduled task runs carry on and report what they could not check, instead of waiting for an answer nobody gives | 14.11.8 |
+| See why a model step failed in a confidential workflow, such as an answer cut off at its output limit, without any of the run’s content being shown | 14.11.6 |
+| Downloads of your files by an API key or an MCP client follow your Egress rules: without an Allow rule, a person approves the download first | 14.11.7 |
+| Let AI clients read long PDFs and documents from your connectors, such as an email attachment, page by page, within your Egress rules | 14.11.5 |
 | Edit an existing workflow in chat, try the new version and confirm it on one card. Open the card from Slack, Google Chat or Telegram. | 14.11.1 |
 | Finish a new workflow on one card that saves, turns it on and runs it once, confirm by typing “yes” or with an approval rule, and run confirmed workflows from the workflow page | 14.11.0 |
 | Start every job in the chat: the first answer brings a tested workflow, agent or connection you save with one click, and every other page is a visual second way in | 14.10.0 |

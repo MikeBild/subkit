@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { lstatSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { readRegularFile } from "../lib/path-input.ts";
 
@@ -11,6 +11,22 @@ const tempBase = realpathSync(tmpdir());
 const ownedHomes = new Map<string, string>();
 
 export type IsolatedTestHome = { path: string; token: string };
+
+export function playwrightBrowsersEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+  home: string = homedir(),
+): { PLAYWRIGHT_BROWSERS_PATH?: string } {
+  if (env.PLAYWRIGHT_BROWSERS_PATH)
+    return { PLAYWRIGHT_BROWSERS_PATH: env.PLAYWRIGHT_BROWSERS_PATH };
+  const cache =
+    platform === "darwin"
+      ? join(home, "Library", "Caches")
+      : platform === "win32"
+        ? env.LOCALAPPDATA
+        : env.XDG_CACHE_HOME || join(home, ".cache");
+  return cache ? { PLAYWRIGHT_BROWSERS_PATH: join(cache, "ms-playwright") } : {};
+}
 
 function record(token: string): string {
   return JSON.stringify({ base: tempBase, token });

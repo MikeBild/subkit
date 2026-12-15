@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { allowWorkspaceEgressWithKey } from '../../lib/workspace-egress.mjs';
 
 const env = process.env;
 const report = {
@@ -240,6 +241,7 @@ try {
   key = ensure(await call('/v1/identity/api-keys', { method: 'POST', credential: boot.api_key, body: {
     owner_kind: 'user', owner_id: boot.user_id, name: 'Synthetic data steward',
   } }), 201, 'steward key').plaintext_key;
+  await allowWorkspaceEgressWithKey(env.QA_BASE, key);
   const { chromium } = await import(env.QA_PLAYWRIGHT_MODULE ? pathToFileURL(env.QA_PLAYWRIGHT_MODULE).href : 'playwright');
   const browser = await chromium.launch({ executablePath: '/usr/bin/chromium' });
   try {

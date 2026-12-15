@@ -64,3 +64,29 @@ export function checkJsonSchemaContract(
     }),
   };
 }
+
+export interface JsonSchemaViolationFact {
+  pointer: string;
+  keyword: string;
+}
+
+export function jsonSchemaViolationFacts(
+  value: unknown,
+  schema: Record<string, unknown>,
+): JsonSchemaViolationFact[] {
+  let validate: ValidateFunction;
+  try {
+    validate = compile(schema);
+  } catch {
+    return [];
+  }
+  if (validate(value)) return [];
+  return (validate.errors ?? []).map((error) => {
+    const params = error.params as { missingProperty?: unknown };
+    const field =
+      error.keyword === "required" && typeof params.missingProperty === "string"
+        ? `/${params.missingProperty}`
+        : "";
+    return { pointer: `${error.instancePath}${field}`, keyword: error.keyword };
+  });
+}

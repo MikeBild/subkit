@@ -1,4 +1,3 @@
-import { ErrorNotice } from "@ui/molecules/error-notice";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   Button,
@@ -19,6 +18,7 @@ import {
 import { useI18n } from "@/lib/i18n-context";
 import { LabelText } from "@/lib/machine-label";
 import { useNow } from "@/lib/use-now";
+import type { DecisionFailure } from "../model/decision-failure";
 import {
   type ChatForm,
   formFieldLabel,
@@ -26,6 +26,7 @@ import {
   formValues,
   initialFieldValue,
 } from "../model/form";
+import { DecisionFailureNotice } from "./decision-failure-notice";
 
 export function ChatFormCard({
   form,
@@ -40,7 +41,7 @@ export function ChatFormCard({
   form: ChatForm;
   busy: boolean;
   locked?: boolean;
-  error: boolean;
+  error: DecisionFailure | false;
   onAnswer: (id: string, output: Record<string, unknown>) => void;
   testId: string;
   title?: ReactNode;
@@ -224,14 +225,7 @@ export function ChatFormCard({
         );
       })}
       {expired && <p className="text-sm text-muted-foreground">{t("chat.decision.expired")}</p>}
-      {error && (
-        <ErrorNotice
-          kind="unknown"
-          technical={false}
-          title={t("chat.decision.failed")}
-          body={t("chat.decision.failedBody")}
-        />
-      )}
+      {error && <DecisionFailureNotice failure={error} />}
     </ChatCard>
   );
 }

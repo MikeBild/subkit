@@ -9,5 +9,12 @@ type Workflow = Pick<
 export function savedWorkflowBadgeKey(workflow: Workflow | null | undefined): TranslationKey {
   if (!workflow?.current_version_id) return "chat.resume.stage.workflowSaved";
   if (workflow.operating_status === "disabled") return "status.disabled";
-  return workflow.lifecycle === "active" ? "status.enabled" : "chat.resume.stage.workflowSaved";
+  if (workflow.lifecycle !== "active") return "chat.resume.stage.workflowSaved";
+  if (workflow.operating_status === "repair_required") return "automation.state.repair";
+  if (
+    workflow.operating_status === "waiting_approval" ||
+    workflow.operating_status === "unapproved"
+  )
+    return "workflowStrip.state.grant";
+  return "status.enabled";
 }

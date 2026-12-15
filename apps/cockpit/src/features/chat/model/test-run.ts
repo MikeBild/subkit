@@ -3,7 +3,15 @@ import { toolNameOf } from "./tool-parts";
 
 export interface ChatSensitiveTestRun {
   succeeded: boolean;
-  steps: { succeeded: number; failed: number; held: number };
+  warned: boolean;
+  steps: {
+    total: number;
+    succeeded: number;
+    failed: number;
+    held: number;
+    skipped: number;
+    acceptedErrors: number;
+  };
   reads: Array<{ step: string; items: number; complete: boolean }>;
   checks: "passed" | "failed" | "none";
   executionId: string | null;
@@ -34,6 +42,9 @@ export function chatSensitiveTestRun(tool: ToolPart): ChatSensitiveTestRun | nul
   const failed = count(summary.counts.failed);
   const held = count(summary.counts.held);
   if (succeeded === null || failed === null || held === null) return null;
+  const total = count(summary.counts.total) ?? summary.steps.length;
+  const skipped = count(summary.counts.skipped) ?? 0;
+  const acceptedErrors = count(summary.counts.accepted_non_2xx) ?? 0;
   const checks = checksOf(summary.validation, summary.output_schema);
   const reads = summary.steps.flatMap((step) => {
     if (!record(step) || typeof step.id !== "string" || !record(step.pagination)) return [];
@@ -42,9 +53,11 @@ export function chatSensitiveTestRun(tool: ToolPart): ChatSensitiveTestRun | nul
       ? []
       : [{ step: step.id, items, complete: step.pagination.complete === true }];
   });
+  const ran = summary.status === "succeeded" && checks !== "failed";
   return {
-    succeeded: summary.status === "succeeded" && checks !== "failed",
-    steps: { succeeded, failed, held },
+    succeeded: ran && acceptedErrors === 0,
+    warned: ran && acceptedErrors > 0,
+    steps: { total, succeeded, failed, held, skipped, acceptedErrors },
     reads,
     checks,
     executionId: typeof data.execution_id === "string" ? data.execution_id : null,

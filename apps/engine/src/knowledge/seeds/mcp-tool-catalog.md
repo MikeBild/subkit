@@ -146,7 +146,16 @@ inside the conversation and surfaces results back to you.
 - `conversation_start` **[authoring]** — open a new authoring conversation
   (optional `connector_id` / `workflow_id`, plus `message`). Runs the first turn
   in the background; returns immediately with a task to poll. Also the entry
-  point for OAuth connector authorization.
+  point for OAuth connector authorization. Pass a `correlation_key` (for example
+  your thread id plus its subject) to keep one conversation per piece of work:
+  a later start with the same key continues that conversation (`resumed: true`)
+  instead of opening a new one, so its context and decisions carry over. If it
+  waits for an answer, the reply points to the open question; if it is still
+  answering, nothing is added. A key that belongs to a conversation about another
+  workflow or connector is refused with `correlation_key_conflict`. Keys belong to
+  the caller and are freed only when their conversation is abandoned. Without a
+  key, a start with `workflow_id` lists your other open conversations about that
+  workflow under `related_open_conversations`.
 - `conversation_append` **[authoring]** — send the next user message into an open
   conversation.
 - `conversation_get` **[authoring]** — fast read-only poll of conversation state,
@@ -158,8 +167,10 @@ inside the conversation and surfaces results back to you.
   persisted rows). Read-only: it never persists; a draft with unpersisted
   edits returns a NOT COMMITTED error.
 - `suggest_related_conversations` **[authoring]** — before starting fresh, check
-  whether this prompt continues a prior conversation (ranked, caller's own only)
-  so you can resume via `conversation_append`. Suggestion only.
+  whether this prompt continues a prior conversation (caller's own open ones,
+  including those waiting for an answer) so you can resume via
+  `conversation_append`. With `workflow_id`, that workflow's open conversations
+  come first (`match: same_workflow`), then topic matches. Suggestion only.
 
 Poll loop: `conversation_start`/`conversation_append` return a task →
 poll `conversation_get` until the turn settles (answer or elicitation).
