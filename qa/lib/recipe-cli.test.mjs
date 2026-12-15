@@ -48,3 +48,21 @@ test('classifies unknown stderr without copying values or trusting subsequent er
 test('no normal exit cannot yield a valid receipt', () => {
   assert.throws(() => recipeJson(run, { status: null, stdout: '{}' }), RecipeCliError);
 });
+
+test('prepared refusals keep only fixed states and environments from the first line', () => {
+  const reason = 'prepared_credential_unavailable';
+  for (const [message, suffix] of [
+    ['Connector "private-name" in dev does not exist; add it before this workflow can run.', ' detail=missing environment=dev'],
+    ['Connector "private-name" in prod is disabled; enable it before this workflow can run.', ' detail=disabled environment=prod'],
+    ['Connector "private-name" in dev must be reconnected before this workflow can run.', ' detail=needs_reauth environment=dev'],
+    ['Connector "private-name" in dev has no usable credential; connect it before this workflow can run.', ' detail=credential_unavailable environment=dev'],
+    ['This workflow references more connectors than one run can prepare.', ' detail=too_many_references'],
+    ['Connector "private-name" in private is disabled; enable it before this workflow can run.', ''],
+    ['private\nConnector "private-name" in dev must be reconnected before this workflow can run.', ''],
+    ['Connector "private-name" in dev must be reconnected before this workflow can run. private', ''],
+  ]) {
+    assert.throws(() => recipeJson(run, {
+      status: 1, stdout: '', stderr: 'error: ' + reason + ': ' + message + '\n  trace: private-id',
+    }), {message: 'workflow-run exit=1 stdout=empty reason=' + reason + suffix});
+  }
+});
