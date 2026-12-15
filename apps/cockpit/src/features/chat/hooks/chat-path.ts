@@ -10,9 +10,17 @@ export function selectionFromPath(initialPrompt: string): ConversationSelection 
 }
 
 export function dropSendFlag(): void {
+  dropQueryParam("send");
+}
+
+export function dropDraftSeed(): void {
+  dropQueryParam("draft");
+}
+
+function dropQueryParam(name: string): void {
   const params = new URLSearchParams(window.location.search);
-  if (!params.has("send")) return;
-  params.delete("send");
+  if (!params.has(name)) return;
+  params.delete(name);
   const query = params.toString();
   window.history.replaceState(
     window.history.state,

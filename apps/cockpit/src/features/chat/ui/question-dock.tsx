@@ -20,6 +20,7 @@ import { useI18n } from "@/lib/i18n-context";
 import type { ChatTurn } from "../hooks/turn";
 import type { ChatApproval } from "../model/approval";
 import type { ChatChoice } from "../model/choice";
+import type { DecisionFailure } from "../model/decision-failure";
 import type { ChatForm } from "../model/form";
 import { showsSuggestion } from "../model/next-suggestion";
 import { liveTestState } from "../model/resume";
@@ -57,7 +58,7 @@ export function QuestionDock({
   activeId: string | null;
   busy: boolean;
   status: "streaming" | "ready";
-  decisionErrorFor: (id: string | undefined) => boolean;
+  decisionErrorFor: (id: string | undefined) => DecisionFailure | false;
   unanchoredDecision: ChatApproval | null;
   unanchoredChoice: ChatChoice | null;
   unanchoredForm: ChatForm | null;

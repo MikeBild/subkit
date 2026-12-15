@@ -19,6 +19,9 @@ const { createKnowledgeSource } = await import("../../knowledge/service.ts");
 let fixture: TestDb;
 let tenantId: string;
 let matchId: string;
+let waitingId: string;
+let workflowChatId: string;
+const workflowId = "33333333-3333-4333-8333-333333333333";
 const ownerId = "00000000-0000-0000-0000-0000000000aa";
 
 beforeAll(async () => {
@@ -51,6 +54,26 @@ beforeAll(async () => {
     ])
     .returning();
   matchId = match!.id;
+  const [waiting, workflowChat] = await fixture.db
+    .insert(conversations)
+    .values([
+      {
+        ...base,
+        status: "awaiting_input" as const,
+        title: "Billing migration question",
+        updated_at: new Date(Date.UTC(2026, 0, 1)),
+      },
+      {
+        ...base,
+        title: "Change the weekly report",
+        topic_embedding: [0, 1],
+        target_workflow_id: workflowId,
+        updated_at: new Date(Date.UTC(2026, 0, 2)),
+      },
+    ])
+    .returning();
+  waitingId = waiting!.id;
+  workflowChatId = workflowChat!.id;
   await createKnowledgeSource(
     {
       tenant_id: tenantId,
@@ -79,8 +102,50 @@ test("bug #1046: cold topic lookup returns the exact match with owner, workspace
     fixture.db,
   );
   expect(suggestions).toEqual([
-    { conversation_id: matchId, title: "Billing migration", cosine: 1 },
+    {
+      conversation_id: matchId,
+      title: "Billing migration",
+      status: "active",
+      match: "topic",
+      cosine: 1,
+    },
+    {
+      conversation_id: waitingId,
+      title: "Billing migration question",
+      status: "awaiting_input",
+      match: "topic",
+      cosine: 1,
+    },
   ]);
+});
+
+test("a workflow's open conversation comes first, even without a topic match", async () => {
+  const suggestions = await suggestConversationsByTopic(
+    {
+      tenant_id: tenantId,
+      owner_id: ownerId,
+      message: "Continue the billing migration conversation",
+      workflow_id: workflowId,
+    },
+    fixture.db,
+  );
+  expect(suggestions.map((row) => [row.conversation_id, row.match])).toEqual([
+    [workflowChatId, "same_workflow"],
+    [matchId, "topic"],
+    [waitingId, "topic"],
+  ]);
+  expect(suggestions[0]).toMatchObject({ status: "active", cosine: null });
+  const onlyWorkflow = await suggestConversationsByTopic(
+    {
+      tenant_id: tenantId,
+      owner_id: ownerId,
+      message: "Continue the billing migration conversation",
+      workflow_id: workflowId,
+      limit: 1,
+    },
+    fixture.db,
+  );
+  expect(onlyWorkflow.map((row) => row.conversation_id)).toEqual([workflowChatId]);
 });
 
 test("cold knowledge search still returns full-text results without local inference", async () => {

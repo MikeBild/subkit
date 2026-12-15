@@ -19,6 +19,7 @@ import {
   SchemaForm,
   SegmentedControl,
 } from "@/components/cockpit/patterns";
+import { useChatEntry } from "@/features/chat";
 import { invalidateWorkflowAutomation } from "@/features/grants";
 import { cronWords } from "@/features/workflows/model/cron-words";
 import { preserveCalendarGates } from "@/features/workflows/model/schedule-input";
@@ -271,6 +272,15 @@ export function WorkflowScheduleSection({
   const { query, schedule } = useWorkflowSchedule(workflowId);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const chat = useChatEntry(
+    workflowId,
+    chatNewHref({
+      workflowId,
+      prompt: t("schedule.chatPrompt"),
+      references: [{ type: "workflow", id: workflowId }],
+    }),
+    canChat && !query.isPending && !query.error && !schedule,
+  );
   const refresh = async () => {
     await invalidateWorkflowAutomation(client, workflowId);
     await client.invalidateQueries({ queryKey: ["workflow-invocation", workflowId] });
@@ -351,14 +361,20 @@ export function WorkflowScheduleSection({
                   items={[
                     {
                       label: t("schedule.inChat"),
-                      href: absolute(
-                        chatNewHref({
-                          workflowId,
-                          prompt: t("schedule.chatPrompt"),
-                          references: [{ type: "workflow", id: workflowId }],
-                        }),
-                      ),
+                      href: absolute(chat.href),
                       testId: "schedule-chat",
+                    },
+                  ]}
+                />
+              ) : null}
+              {canChat && chat.newChatHref ? (
+                <ActionMenu
+                  size="sm"
+                  items={[
+                    {
+                      label: t("remedy.newChat"),
+                      href: absolute(chat.newChatHref),
+                      testId: "schedule-new-chat",
                     },
                   ]}
                 />

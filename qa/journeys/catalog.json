@@ -23106,7 +23106,7 @@
       "persona": "Desktop user",
       "goal": "Only on this Mac runs a workspace with its own database and engine, without a server",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
-      "action": "Start the signed app on an empty profile, select Get started, Only on this Mac, keep the data folder, enter a name, set up the AI provider later and select Done.",
+      "action": "Start the signed app on an empty profile, select Get started, Only on this Mac, keep the data folder, enter a name, select Next, wait for successful provisioning and select the enabled Done button.",
       "expected": "With **Only on this Mac**, the database and the engine run on your Mac, without a server: the Cockpit opens, the bundled Engine under the profile answers it, the data folder holds the workspace data and no profile points at a server.",
       "readback": "no profile points at a server: yes; the bundled Engine on this Mac answered the Cockpit (its own log under the profile): yes; the workspace data lives in the profile's data folder on this Mac: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
