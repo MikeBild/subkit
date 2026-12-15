@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { attentionHref, chatNewHref, connectorHref, workflowAutomationHref } from "@/app/links";
+import {
+  attentionHref,
+  chatNewHref,
+  connectorHref,
+  conversationHref,
+  workflowAutomationHref,
+} from "@/app/links";
 import {
   expectedFailureRemedy,
   type Remedy,
@@ -106,6 +112,24 @@ describe("remedyFor", () => {
         labelKey: "remedy.retry",
       });
     }
+  });
+
+  test("an open conversation about the workflow is continued, a new chat stays the second choice", () => {
+    const conversation = "5a7c2e91-0d4b-4f3a-9b6e-1c2d3e4f5a6b";
+    const fresh = remedyFor({ ...base, canRun: false, prompt: "Fix" });
+    const resumed = remedyFor({
+      ...base,
+      canRun: false,
+      prompt: "Fix",
+      openConversationId: conversation,
+    });
+    expect(fresh?.newChatHref).toBeUndefined();
+    expect(resumed).toEqual({
+      kind: "chat",
+      labelKey: "remedy.chat",
+      href: conversationHref(conversation),
+      newChatHref: fresh?.href ?? "",
+    });
   });
 
   test("a retryable cause without permission to run still leads to the chat", () => {
