@@ -1,8 +1,17 @@
-import { ConversationTurnInProgressError } from "../../conversations/index.ts";
-import type {
-  CorrelatedConversation,
-  OpenConversation,
-} from "../../conversations/public/tool-contract.ts";
+export interface CorrelatedConversation {
+  conversation_id: string;
+  title: string | null;
+  status: "active" | "awaiting_input" | "committed";
+  target_workflow_id: string | null;
+  target_connector_id: string | null;
+}
+
+export interface OpenConversation {
+  conversation_id: string;
+  title: string | null;
+  status: "active" | "awaiting_input";
+  updated_at: string;
+}
 
 export const CORRELATION_KEY_MAX_LENGTH = 200;
 export const CORRELATION_KEY_CONFLICT = "correlation_key_conflict";
@@ -128,7 +137,7 @@ interface ToolResult {
   content: Array<{ type: "text"; text: string }>;
 }
 
-const TURN_IN_PROGRESS = new ConversationTurnInProgressError().code;
+const TURN_IN_PROGRESS = "conversation_turn_in_progress";
 
 function isTurnInProgress(result: ToolResult): boolean {
   const text = result.content[0]?.text ?? "";
@@ -165,7 +174,7 @@ export async function resumeCorrelated<T extends ToolResult>(p: {
       return jsonResult(true, turnInProgressReply(p.existing, p.key));
     return withResumed(appended, p.key);
   } catch (error) {
-    if (error instanceof ConversationTurnInProgressError)
+    if ((error as { code?: unknown } | null)?.code === TURN_IN_PROGRESS)
       return jsonResult(true, turnInProgressReply(p.existing, p.key));
     throw error;
   }

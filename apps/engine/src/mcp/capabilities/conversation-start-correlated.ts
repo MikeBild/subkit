@@ -1,9 +1,8 @@
-import type { ResolvedPrincipal } from "../../auth/types.ts";
 import {
   conversationByCorrelationKey,
   openConversationsForWorkflow,
 } from "../../conversations/public/tool-contract.ts";
-import type { Db } from "../../db/client.ts";
+import type { Db } from "../../db/index.ts";
 import {
   type CorrelationRequest,
   openConversationHint,
@@ -17,7 +16,7 @@ interface ToolResult {
 
 export function correlatedStart<T extends ToolResult>(p: {
   db: Db;
-  principal: ResolvedPrincipal;
+  principal: { tenant_id: string; id: string };
   key: string | null;
   requested: CorrelationRequest;
   append: (conversation_id: string) => Promise<T>;

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { ConversationTurnInProgressError } from "../../conversations/index.ts";
-import type { CorrelatedConversation } from "../../conversations/public/tool-contract.ts";
 import {
   CORRELATION_KEY_CONFLICT,
   CORRELATION_KEY_MAX_LENGTH,
+  type CorrelatedConversation,
   correlationConflict,
   normalizeCorrelationKey,
   openConversationHint,
