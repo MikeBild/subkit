@@ -42,9 +42,9 @@ class StdioObservationTest(unittest.TestCase):
  var wide = false
  func children(_ e: Int) -> [Int] { e == 0 ? (wide ? Array(1...700) : [1, 2, 3]) : (e >= 3 && e < 600 ? [e + 1] : []) }
  func role(_ e: Int) -> String { e == 1 || e == 2 ? "AXButton" : "AXGroup" }
- func subrole(_ e: Int) -> String { "" }
+ func subrole(_ e: Int) -> String { e == 3 ? "AXDialog" : "" }
  func visibleStrings(_ e: Int) -> [String] { e == 1 || e == 2 ? ["Details", "SECRET"] : ["Environment names", "Environment names PRIVATE_DESCRIPTION", "user text"] }
- func attr(_ e: Int, _ key: String) -> Any? { key == "AXExpanded" && e == 2 ? false : "ENV_SECRET" }
+ func attr(_ e: Int, _ key: String) -> Any? { key == "AXExpanded" && e == 2 ? false : (key == "AXExpanded" && e == 4 ? true : "ENV_SECRET") }
  let kAXExpandedAttribute = "AXExpanded"
 '''
         arm = driver.split('  case "stdio_ax_observation":')[1].split('\n  case ')[0]
@@ -55,12 +55,14 @@ let (ok, _) = observe()
 precondition(ok)
 precondition(((captures["stdio_ax_observation"] as! [String: Any])["nodes"] as! [[String: Any]])[0]["synthetic_title_prefix"] as! Bool)
 let observation = captures["stdio_ax_observation"] as! [String: Any]
+precondition(Set(observation.keys) == Set(["schema_version", "nodes", "truncated"]))
 wide = true
 let broad = stdioAXObservation()
 precondition((broad["nodes"] as! [[String: Any]]).count == 512)
 precondition(broad["truncated"] as! Bool)
 print(observation["truncated"]!)
 for node in observation["nodes"] as! [[String: Any]] {
+  precondition(Set(node.keys) == Set(["index", "parent", "role", "subrole", "labels", "synthetic_title_prefix", "expanded"]))
   print("\(node["index"]!)|\(node["parent"]!)|\(node["role"]!)|\(node["subrole"]!)|\((node["labels"] as! [String]).joined(separator: ","))|\(node["expanded"]!)")
 }
 '''
@@ -75,10 +77,14 @@ for node in observation["nodes"] as! [[String: Any]] {
             index, parent, role, subrole, labels, expanded = line.split('|')
             value['nodes'].append({'index': int(index), 'parent': int(parent), 'role': role,
                                    'subrole': subrole, 'labels': labels.split(',') if labels else [],
-                                   'expanded': False if expanded == 'false' else expanded})
+                                   'expanded': {'true': True, 'false': False}.get(expanded, expanded)})
         self.assertTrue(value['truncated'])
         self.assertLessEqual(len(value['nodes']), 512)
         self.assertEqual(value['nodes'][1]['parent'], 0)
+        self.assertEqual(value['nodes'][4]['parent'], 3)
+        self.assertEqual(value['nodes'][1]['role'], 'AXButton')
+        self.assertEqual(value['nodes'][3]['subrole'], 'AXDialog')
+        self.assertEqual(value['nodes'][4]['expanded'], True)
         self.assertEqual(value['nodes'][2]['expanded'], False)
         self.assertEqual(value['nodes'][1]['expanded'], 'unknown')
         self.assertEqual(value['nodes'][1]['labels'], ['Details'])
