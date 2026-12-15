@@ -1,3 +1,4 @@
+import {recipeJson, RecipeCliError} from '../lib/recipe-cli.mjs';
 import assert from 'node:assert/strict';
 import {account,wanted,unrelated,callSid,from,to,other,reminder,root} from "./fixture.mjs";
 import {setTimeout as delay} from 'node:timers/promises';
@@ -37,8 +38,7 @@ function cli(args) {
     encoding:'utf8',timeout:30000,env:{PATH:process.env.PATH,HOME:process.cwd()+'/home',
     SUBKIT_ENGINE_URL:base.origin,SUBKIT_API_KEY:key,NO_UPDATE_CHECK:'1',NO_COLOR:'1'},
   });
-  assert.ok(Number.isInteger(res.status), 'CLI did not exit normally');
-  return {exit:res.status, value:JSON.parse(res.stdout), stderr:redact(res.stderr).trim().slice(0,400)};
+  return {exit:res.status, value:recipeJson(args,res), stderr:redact(res.stderr).trim().slice(0,400)};
 }
 async function goal(id,expected,fn) {
   const caseRecord={id,expected,measurements:[]};
@@ -52,6 +52,7 @@ async function goal(id,expected,fn) {
       ? 'passed_with_explicit_configuration' : 'passed';
     if(caseRecord.status==='failed')process.exitCode=1;
   } catch (error) {
+    if (error instanceof RecipeCliError) caseRecord.cli_failure=error.message;
     caseRecord.diagnostic=redact(error.stack).replaceAll(base.origin,'[engine]').replaceAll(receiver.origin,'[provider]').replaceAll(new URL('.',import.meta.url).href,'[replay]/').replaceAll('growth@example.test','[growth member]').replaceAll('owner@example.test','[owner]').slice(0,1400);
     caseRecord.status=caseRecord.product_discrepancy?'failed':'needs_review';
     process.exitCode=1;

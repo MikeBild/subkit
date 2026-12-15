@@ -1,3 +1,4 @@
+import {recipeJson} from '../lib/recipe-cli.mjs';
 import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
 import {spawnSync} from 'node:child_process';
@@ -37,8 +38,7 @@ function cli(args) {
     encoding:'utf8',timeout:30000,env:{PATH:process.env.PATH,HOME:process.cwd()+'/home',
     SUBKIT_ENGINE_URL:base.origin,SUBKIT_API_KEY:key,NO_UPDATE_CHECK:'1',NO_COLOR:'1'},
   });
-  assert.ok(Number.isInteger(res.status), 'CLI did not exit normally');
-  return {exit:res.status, value:JSON.parse(res.stdout), stderr:redact(res.stderr).trim().slice(0,400)};
+  return {exit:res.status, value:recipeJson(args,res), stderr:redact(res.stderr).trim().slice(0,400)};
 }
 async function goal(id,expected,fn) {
   const caseRecord={id,expected,measurements:[]};
