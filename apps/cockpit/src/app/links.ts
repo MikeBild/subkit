@@ -157,6 +157,15 @@ export function conversationHref(id: string): string {
   return record("chat", id);
 }
 
+export function conversationContinueHref(id: string, draft?: string | null): string {
+  return withQuery(conversationHref(id), { draft: draft?.trim() || null });
+}
+
+export function promptOfChatHref(href: string): string | null {
+  const query = href.split("?")[1];
+  return query ? new URLSearchParams(query).get("prompt") || null : null;
+}
+
 export function chatMessageAnchor(messageId: string): string {
   return `message-${messageId}`;
 }
@@ -306,10 +315,12 @@ export function chatSeedFromUrl(search: string): {
   intakeItemIds: string[];
   references: ChatReferenceSeed[];
   send: boolean;
+  draft: string;
 } {
   const params = new URLSearchParams(search);
   return {
     prompt: params.get("prompt") ?? "",
+    draft: params.get("draft") ?? "",
     send: params.get("send") === "1",
     workflowId: params.get("workflow_id") || null,
     connectorId: params.get("connector_id") || null,

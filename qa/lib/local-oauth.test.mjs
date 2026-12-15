@@ -77,6 +77,7 @@ test('register, authorize with automatic consent, code exchange and refresh; tok
     const text = readFileSync(log, 'utf8');
     for (const secret of [first.access_token, first.refresh_token, renewed.access_token, code]) assert.ok(!text.includes(secret));
     const lines = text.trim().split('\n').map(l => JSON.parse(l));
+    assert.equal(lines.find(l => l.grant_type === 'refresh_token' && l.status === 200)?.initial_serial, 1);
     assert.deepEqual(lines.filter(l => l.endpoint === 'token').map(l => [l.grant_type, l.status, l.serial]),
       [['authorization_code', 400, null], ['authorization_code', 200, 1], ['authorization_code', 400, null], ['refresh_token', 200, 2]]);
   } finally {

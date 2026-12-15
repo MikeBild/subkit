@@ -23936,7 +23936,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description AI access requires setup or provider selection */
+                /** @description AI access requires setup or provider selection; or conversation_exists / correlation_key_conflict when the correlation_key is already held */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -44122,6 +44122,9 @@ export interface components {
             tenant_id: string;
             target_workflow_id: string | null;
             target_connector_id: string | null;
+            task_id?: string | null;
+            focus_execution_id?: string | null;
+            correlation_key?: string | null;
             status: string;
             owner_id: string | null;
             model: string | null;
@@ -44211,6 +44214,8 @@ export interface components {
             playbook_mode?: "off" | "auto";
             intake_item_ids?: string[];
             references?: components["schemas"]["ConversationReference"][];
+            /** @description A stable key for this piece of work. When one of your conversations already holds it, nothing is created and the reply is 409 conversation_exists with its conversation_id: send the message to POST /v1/conversations/{id}/messages instead. A key held for another workflow or connector returns 409 correlation_key_conflict. Abandoning a conversation frees its key. */
+            correlation_key?: string;
         };
         ConversationReference: {
             /** @enum {string} */

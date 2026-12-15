@@ -10,8 +10,10 @@
 // receives nothing.
 // Runner: hosted Linux bulk runner with Docker only (journeys.yml); a factory job cannot run it.
 // Row J10 in features/QA-9-1330-local-connectors-api/design.md; expected values fixed before the run.
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { consentVerified, withFixtureConsent } from '../../lib/functional-connector-consent.mjs';
 import { all, connectorSteps, exactGets, now, operatorEvidence, probeReached, sourceUrl, startLoopbackService, verdictOf, windowOf, within } from '../../lib/local-connectors.mjs';
 import { createJourney, flipped, runJourney } from '../../lib/product-journey.mjs';
 
@@ -74,6 +76,8 @@ export function decide(o, expectation = EXPECTATION) {
   const loopback = o.legs.find(l => l?.leg === 'loopback-only');
   if (!bridge || loopback?.listen !== '127.0.0.1' || !notReached(loopback) || !upstreamRefused(loopback, o.gateway)) return 'failed';
   if (!o.gateway || bridge.listen !== o.gateway) return 'failed';
+  const consent = all(...o.legs.map(l => consentVerified(l.consent)));
+  if (consent !== true) return verdictOf(consent);
   const refused = notReached(bridge) && upstreamRefused(bridge, o.gateway);
   const hint = refused && (dockerHint(bridge.probe.body.detail) || dockerHint(bridge.call.body.message));
   // Source proof for the run receipt.
@@ -81,12 +85,39 @@ export function decide(o, expectation = EXPECTATION) {
   return hint ? 'passed' : verdictOf(reached(bridge, o.gateway));
 }
 
-/** First owner of a server-mode engine: `POST /v1/bootstrap/complete` with the launcher's bootstrap key. */
-async function bootstrapOwner(journey) {
-  const boot = await journey.ok('/v1/bootstrap/complete', { method: 'POST', body: {
+/** Browser setup creates the synthetic administrator session used for explicit scoped consent. */
+export async function bootstrapOwner(journey) {
+  const boot = await journey.api('/v1/setup/browser', { method: 'POST', body: {
     token: process.env.SUBKIT_BOOTSTRAP_KEY, admin_email: 'qa-docker-operator@example.test',
+    admin_password: randomUUID(), export_master_key: false,
     tenant_name: 'QA Docker operator', llm_provider: 'mock', llm_api_key: 'mock' } });
-  return { key: boot.api_key };
+  assert.equal(boot.status, 200, 'browser setup');
+  const cookie = boot.response.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
+  assert.ok(cookie.includes('subkit_session='), 'owner session');
+  const headers = { cookie, origin: process.env.QA_BASE };
+  const bootstrap = await journey.ok('/v1/cockpit/bootstrap', { headers });
+  headers['x-subkit-csrf'] = bootstrap.csrf_token;
+  assert.ok(headers['x-subkit-csrf'], 'session CSRF token');
+  const session = {
+    prefix: () => '',
+    api: (path, options = {}) => journey.api(path, { ...options, session: false, headers }),
+    ok: (path, options = {}, expected) => journey.ok(path, { ...options, session: false, headers }, expected),
+  };
+  const me = await session.ok('/v1/identity/whoami');
+  const key = (await session.ok('/v1/identity/api-keys', { method: 'POST', body: {
+    name: 'QA Docker operator', owner_kind: 'user', owner_id: me.id } }, [201])).plaintext_key;
+  return { key, session };
+}
+
+export async function approvedCall(session, steps, key, connectorId, marker, baseUrl, requests) {
+  const denied = await within(requests, () => steps.call(key, connectorId, marker));
+  const grant = { class: 'egress', area: 'http', connector_id: connectorId,
+    operation: `GET ${baseUrl}/qa/${marker}/call`, mode: 'allow' };
+  let call;
+  const consent = await withFixtureConsent(session, denied, [grant], async () => {
+    call = await within(requests, () => steps.call(key, connectorId, marker));
+  });
+  return { call, consent };
 }
 
 async function main() {
@@ -96,15 +127,15 @@ async function main() {
   const row = { id: ID, status: 'inconclusive',
     ...evidence(),
     goal: 'Connect an HTTP service that runs on the computer next to the Docker engine through host.docker.internal, and learn what to change when the service is not reachable from the container.',
-    action: `Engine from the release Compose stack. Two services on the host: one on the Docker bridge address (${gateway}), one only on 127.0.0.1. For each: POST /v1/connectors (driver http, auth_type none, base_url http://host.docker.internal:<port>), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/call (GET a marked path). The services log the requests they receive.`,
+    action: `Engine from the release Compose stack. Two services on the host: one on the Docker bridge address (${gateway}), one only on 127.0.0.1. For each: verify Egress denial without receiver traffic, explicitly allow only the marked GET using the administrator browser session, retry, and remove only that grant. POST /v1/connectors (driver http, auth_type none, base_url http://host.docker.internal:<port>), POST /v1/connectors/{id}/test, POST /v1/connectors/{id}/call (GET a marked path). The services log the requests they receive.`,
     expected: '"Engine in Docker on your computer | Yes, through http://host.docker.internal:8931". Troubleshooting: "“Connection refused” with localhost while the engine runs in Docker | Inside the container, localhost is the engine itself. | Use http://host.docker.internal:8931. On Linux, the service must listen on 0.0.0.0 or on the Docker bridge, not only on 127.0.0.1."',
-    contract: 'features/QA-9-1330-local-connectors-api/spec.md AC-4; design.md row J10' };
+    contract: 'features/QA-9-1330-local-connectors-api/spec.md AC-4; design.md row J10; when-subkit-asks.en.md Full connector responses to external clients; commit 0511484e3 (#1366)' };
   const services = [];
   await runJourney(row, async () => {
     if (!/^\d+\.\d+\.\d+\.\d+$/.test(gateway ?? '')) throw new Error('QA_DOCKER_HOST_GATEWAY is not set: this journey needs the Docker launcher');
     services.push({ leg: 'bridge', listen: gateway, service: await startLoopbackService(gateway) });
     services.push({ leg: 'loopback-only', listen: '127.0.0.1', service: await startLoopbackService('127.0.0.1') });
-    const { key } = await bootstrapOwner(journey);
+    const { key, session } = await bootstrapOwner(journey);
     const steps = connectorSteps(journey);
     const at = now();
     const legs = [];
@@ -113,8 +144,8 @@ async function main() {
       const baseUrl = `http://${HOST}:${s.service.port}`;
       const connector = await steps.createHttp(key, { slug: 'qa-docker-' + marker, baseUrl, marker });
       const probe = await within(s.service.requests, () => steps.probe(key, connector.id));
-      const call = await within(s.service.requests, () => steps.call(key, connector.id, marker));
-      legs.push({ leg: s.leg, listen: s.listen, base_url: baseUrl, marker, connector_id: connector.id, probe: probe.result, probe_hits: probe.hits,
+      const { call, consent } = await approvedCall(session, steps, key, connector.id, marker, baseUrl, s.service.requests);
+      legs.push({ consent, leg: s.leg, listen: s.listen, base_url: baseUrl, marker, connector_id: connector.id, probe: probe.result, probe_hits: probe.hits,
         call: { status: call.result.status, body: call.result.body }, call_hits: call.hits, hits: s.service.requests });
     }
     const observed = { at, gateway, legs };

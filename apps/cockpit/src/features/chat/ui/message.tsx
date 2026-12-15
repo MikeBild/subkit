@@ -46,6 +46,7 @@ import {
 import { bubbleSide } from "../model/bubble-model";
 import type { ChatChoice, ChoiceAnswer } from "../model/choice";
 import { answerSources } from "../model/citations";
+import type { DecisionFailure } from "../model/decision-failure";
 import { type ExpiredRequest, expiredRequest } from "../model/expired-request";
 import type { ChatForm } from "../model/form";
 import {
@@ -151,7 +152,7 @@ export function ChatMessage({
   answersQuestion?: boolean;
   approvalBusy: boolean;
   busyCardId?: string | null;
-  approvalError: boolean;
+  approvalError: DecisionFailure | false;
   onApproval: (id: string, approved: boolean, options?: ChatApprovalOptions) => void;
   onDecision: (toolCallId: string, approved: boolean) => void;
   onReauth: (action: ChatReauth) => void;

@@ -62,10 +62,14 @@ try{
   await key.locator('xpath=ancestor::form').locator('button[type=submit]').click();
   await page.waitForURL(/\/cockpit(?:[/?#]|$)/);
   const skip=visible(page,'setup-skip');
-  await visible(page,'nav-usage').or(skip).first().waitFor();
+  const ready=visible(page,'nav-settings');
+  await ready.or(skip).first().waitFor();
   if(await skip.isVisible())await skip.click();
+  await ready.waitFor();
   await page.clock.setFixedTime(new Date(at));
-  await visible(page,'nav-usage').click();
+  const usage=new URL('/cockpit/usage',base);
+  await page.goto(usage.href,{waitUntil:'domcontentloaded'});
+  await page.waitForURL(url=>url.origin===usage.origin && url.pathname===usage.pathname);
   await visible(page,'usage-tab-breakdown').click();
   for(const window of ['24h','lastWeek']){
    await visible(page,'usage-window-'+window).click();

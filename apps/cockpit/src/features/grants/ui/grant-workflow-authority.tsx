@@ -24,6 +24,7 @@ import {
   Section,
   Textarea,
 } from "@/components/cockpit/patterns";
+import { useChatEntry } from "@/features/chat";
 import {
   useConnectorCommands,
   useConnectorNames,
@@ -677,12 +678,14 @@ export function GrantWorkflowAuthority({
     environment,
     open && Boolean(unsupported) && (proposals?.rows.length ?? 0) === 0,
   );
-  const adjustUrl = absolute(
+  const adjust = useChatEntry(
+    workflowId,
     chatNewHref({
       workflowId,
       prompt: t("authority.adjustPrompt"),
       references: [{ type: "workflow", id: workflowId }],
     }),
+    open && Boolean(unsupported) && !onAdjust,
   );
   function leaveReview() {
     setOpen(false);
@@ -890,11 +893,18 @@ export function GrantWorkflowAuthority({
                   </Button>
                 ) : (
                   <Button asChild variant={remedy ? "outline" : "default"}>
-                    <a href={adjustUrl} data-testid="authority-adjust">
+                    <a href={absolute(adjust.href)} data-testid="authority-adjust">
                       {t("authority.adjust")}
                     </a>
                   </Button>
                 )}
+                {!onAdjust && adjust.newChatHref ? (
+                  <Button asChild variant="outline">
+                    <a href={absolute(adjust.newChatHref)} data-testid="authority-new-chat">
+                      {t("remedy.newChat")}
+                    </a>
+                  </Button>
+                ) : null}
                 {remedy && (
                   <GrantRemedyAction
                     remedy={remedy}

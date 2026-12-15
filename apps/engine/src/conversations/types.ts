@@ -20,6 +20,9 @@ export interface ConversationRecord {
   tenant_id: string;
   target_workflow_id: string | null;
   target_connector_id: string | null;
+  task_id?: string | null;
+  focus_execution_id?: string | null;
+  correlation_key?: string | null;
   status: ConversationStatus;
   owner_id: string | null;
   model: string | null;

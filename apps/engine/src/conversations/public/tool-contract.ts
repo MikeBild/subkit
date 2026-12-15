@@ -2,6 +2,13 @@ export { persistedWorkflowResource } from "../authoring-state/summary.ts";
 export { runConfirmGate } from "../confirmation.ts";
 export { DirectInvokeError, invokeConversationToolDirect } from "../direct-invoke.ts";
 export { classifyDraftVsPersisted } from "../persistence/draft-diff.ts";
+export {
+  type CorrelatedConversation,
+  CorrelationKeyTakenError,
+  conversationByCorrelationKey,
+  type OpenConversation,
+  openConversationsForWorkflow,
+} from "../persistence/open-conversations.ts";
 export type { FinalizeFollowUp } from "../persistence/workflow-review-run.ts";
 export { describeToolExecutionFailure } from "../tool-execution-failure.ts";
 export {
