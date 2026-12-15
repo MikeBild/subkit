@@ -506,10 +506,10 @@ const dockerSeen = (marker, port, kind) => ({ at: '2026-11-27T16:40:00.000Z', li
 const dockerRun = () => {
   const seen = [dockerSeen('m-bridge', 41001, 'probe'), dockerSeen('m-bridge', 41001, 'call')];
   return { at: '2026-11-27T16:40:00.000Z', gateway: '172.17.0.1', legs: [
-    { leg: 'bridge', listen: '172.17.0.1', base_url: 'http://host.docker.internal:41001', marker: 'm-bridge',
+    { consent: consent(), leg: 'bridge', listen: '172.17.0.1', base_url: 'http://host.docker.internal:41001', marker: 'm-bridge',
       probe: { status: 200, body: { ok: true } }, call: { status: 200, body: { status: 200, body: { ok: true, service: '172.17.0.1' } } },
       hits: seen, probe_hits: [seen[0]], call_hits: [seen[1]] },
-    { leg: 'loopback-only', listen: '127.0.0.1', base_url: 'http://host.docker.internal:41002', marker: 'm-loop',
+    { consent: consent(), leg: 'loopback-only', listen: '127.0.0.1', base_url: 'http://host.docker.internal:41002', marker: 'm-loop',
       probe: { status: 200, body: { ok: false, detail: 'connect ECONNREFUSED 172.17.0.1:41002' } },
       call: { status: 502, body: { code: 'upstream_unreachable', message: 'Connection refused' } }, hits: [], probe_hits: [], call_hits: [] },
   ] };
@@ -1515,5 +1515,20 @@ test('bug #1447: J3 discovery still requires exactly the fixture tool', () => {
   const o = j3Discovery();
   for (const tools of [[], [{ name: 'unrelated' }], [...o.mcp.inspect.body.tools, { name: 'extra' }]]) {
     assert.equal(servers.decide(edit(o, c => { c.mcp.inspect.body.tools = tools; })), 'failed');
+  }
+});
+
+ test('bug #1357: Docker legs require consent before their original call observations', () => {
+  const o = dockerRun();
+  assert.equal(docker.decide(o), 'passed');
+  for (const index of [0, 1]) {
+    for (const change of [
+      c => { c.denied.status = 200; },
+      c => { c.denied_hits.push({ method: 'GET', path: '/leaked' }); },
+      c => { c.authorization.status = 403; },
+      c => { c.cleanup.status = 409; },
+    ]) assert.equal(docker.decide(edit(o, x => change(x.legs[index].consent))), 'failed');
+    assert.equal(docker.decide(edit(o, x => { delete x.legs[index].consent; })), 'inconclusive');
+    assert.equal(docker.decide(edit(o, x => { x.legs[index].call = consent().denied; })), 'failed');
   }
 });
