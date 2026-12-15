@@ -19,5 +19,7 @@ describe("decisionFailure", () => {
     expect(decisionFailure(apiError(409, "elicitation_already_resolved"))).toBe("retry");
     expect(decisionFailure(new Error("network down"))).toBe("retry");
     expect(decisionFailure(undefined)).toBe("retry");
+    expect(decisionFailure({ status: "401", code: "unauthorized" })).toBe("retry");
+    expect(decisionFailure({ status: 401 })).toBe("sign_in");
   });
 });
