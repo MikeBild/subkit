@@ -159,6 +159,16 @@ class InputPreferencesTest(unittest.TestCase):
             self.assertEqual(run.classify([{"status": "step_failed", "failed_step": row}], [], None, None)[0],
                 "inconclusive")
 
+    def test_ac2_native_menu_outcomes_are_retained_without_private_labels(self):
+        for status in ("missing", "ambiguous", "disabled", "press-failed", "pressed"):
+            missing = "none" if status == "pressed" else "settings-menu-" + status
+            row = {"index": 1, "op": "navigate_settings", "detail": {"language_diagnostics": {
+                "first_missing": missing, "settings_menu": {"status": status, "matches": 2,
+                "enabled": False, "title": "private"}}}}
+            observation = run.language_diagnostics([{"steps": [row]}])["observations"][0]
+            self.assertEqual(observation["first_missing"], missing)
+            self.assertEqual(observation["settings_menu"], {"status": status, "matches": 2, "enabled": False})
+
     def test_ac2_profile_snapshots_are_diagnostics_only(self):
         for snapshot in (None, {}, [], "unexpected", {"settings": None},
                          {"settings": []}, {"settings": {"locale": "en"}}):

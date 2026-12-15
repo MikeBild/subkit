@@ -63,7 +63,8 @@ test("AC-3: uploaded desktop receipt retains actual artifact identity and native
         {
           phase: 0,
           index: 1,
-          first_missing: "entry-surface",
+          first_missing: "settings-menu-ambiguous",
+          settings_menu: { status: "ambiguous", matches: 2, enabled: false },
           activation: {
             requested: true,
             completed: true,

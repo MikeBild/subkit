@@ -62,13 +62,19 @@ func settingsMarkers(_ texts: [String]) -> [String] {
   }
 }
 
-// A native shell with no rendered markers is not ready to receive navigation.
+// Entry markers describe the first view; the native app menu is independent.
 func entrySurfaceReady(_ windows: [[String: Any]]) -> Bool {
   windows.contains { window in
     let markers = window["markers"] as? [String] ?? []
     return markers.contains("welcome") || markers.contains("connect-form")
       || (markers.contains("launch-at-login") && markers.contains("notifications"))
   }
+}
+
+func settingsMenuStatus(count: Int, enabled: Bool) -> String {
+  if count == 0 { return "missing" }
+  if count != 1 { return "ambiguous" }
+  return enabled ? "ready" : "disabled"
 }
 
 if CommandLine.arguments.count == 2 && CommandLine.arguments[1] == "--self-test" {
@@ -395,6 +401,26 @@ func press(_ element: AXUIElement) -> String? {
   return nil
 }
 
+// Read only this process's native application menu, never a tray or web control.
+func openSettingsMenu() -> [String: Any] {
+  guard let raw = attr(app, kAXMenuBarAttribute as String),
+        CFGetTypeID(raw) == AXUIElementGetTypeID() else {
+    return ["status": "missing", "matches": 0, "enabled": false]
+  }
+  let bar = raw as! AXUIElement
+  let candidates = walk(bar).filter {
+    role($0) == "AXMenuItem" && matches(attr($0, kAXTitleAttribute as String) as? String ?? "",
+      ["Settings", "Settings…", "Settings...", "Einstellungen", "Einstellungen…", "Einstellungen..."], contains: false)
+  }
+  let enabled = candidates.count == 1 && (attr(candidates[0], kAXEnabledAttribute as String) as? NSNumber)?.boolValue == true
+  let status = settingsMenuStatus(count: candidates.count, enabled: enabled)
+  guard status == "ready" else {
+    return ["status": status, "matches": min(candidates.count, 100), "enabled": enabled]
+  }
+  let pressed = AXUIElementPerformAction(candidates[0], kAXPressAction as CFString) == .success
+  return ["status": pressed ? "pressed" : "press-failed", "matches": 1, "enabled": true]
+}
+
 // MARK: menu bar status item (tray)
 
 func extrasItems() -> [AXUIElement] {
@@ -655,12 +681,14 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
       let beforeActivation = settingsSurface()
       var activation: [String: Any] = [:]
       var entry: [String: Any] = [:]
+      var menu: [String: Any] = [:]
       func result(_ missing: String) -> (Bool, [String: Any]) {
         var detail = diagnosticDetail(missing)
         detail["activation"] = activation
         detail["before_activation"] = beforeActivation
         detail["navigation"] = navigation
         detail["entry_surface"] = entry
+        detail["settings_menu"] = menu
         // A blank AX tree does not identify the visible surface. Export only
         // known marker IDs from one OCR observation, never arbitrary screen text.
         if missing == "entry-surface" || missing == "settings-surface" {
@@ -676,30 +704,28 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
       let frontmost = activate()
       navigation["frontmost"] = frontmost
       guard frontmost else { return result("frontmost") }
-      let ready = waitFor(timeout) {
+      let visible = waitFor(timeout) {
         enableAccessibility()
         entry = settingsSurface()
-        return !pidWindows().isEmpty && entrySurfaceReady(entry["windows"] as? [[String: Any]] ?? [])
+        return !pidWindows().isEmpty
       }
+      let ready = entrySurfaceReady(entry["windows"] as? [[String: Any]] ?? [])
       entry["observed"] = ready
       navigation["entry_ready"] = ready
-      guard ready else { return result("entry-surface") }
-      let eventAccess = CGPreflightPostEventAccess()
-      navigation["event_access"] = eventAccess
-      guard eventAccess else { return result("event-access") }
-      let posted = key("comma", modifiers: ["cmd"])
-      navigation["shortcut_posted"] = posted
-      guard posted else { return result("shortcut-post") }
+      guard visible else { return result("entry-window") }
+      menu = openSettingsMenu()
+      let menuStatus = menu["status"] as? String ?? "missing"
+      guard menuStatus == "pressed" else { return result("settings-menu-" + menuStatus) }
       let observed = waitFor(timeout) {
         enableAccessibility()
-        return settingsSurface()["observed"] as? Bool == true
+        return !pidWindows().isEmpty && settingsSurface()["observed"] as? Bool == true
       }
       return result(observed ? "none" : "settings-surface")
     }
     if op == "verify_settings" {
       let observed = waitFor(timeout) {
         enableAccessibility()
-        return settingsSurface()["observed"] as? Bool == true
+        return !pidWindows().isEmpty && settingsSurface()["observed"] as? Bool == true
       }
       return (observed, ["source": "ax", "language_diagnostics":
         diagnosticDetail(observed ? "none" : "settings-surface")])

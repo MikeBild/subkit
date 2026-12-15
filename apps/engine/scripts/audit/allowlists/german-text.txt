@@ -993,7 +993,6 @@ qa/journeys/cockpit/workflow-schedule-history-coalesces-same-held-reason.md     
 qa/journeys/cockpit/workspace-monthly-spend-member-task-continues-this-month.md                                        6
 qa/journeys/cockpit/workspace-monthly-spend-park-and-resume-model-work.md                                              6
 qa/journeys/cockpit/workspace-zone-preserves-existing-personal-override.md                                             5
-qa/journeys/desktop/desktop-language-persists.md                                                                       1
 qa/journeys/desktop/desktop-language-switch-localizes-menu-bar.md                                                      1
 qa/journeys/desktop/README.md                                                                                          1
 qa/journeys/http/appointment-rebook-dst-gap.md                                                                         4

@@ -156,7 +156,7 @@ def language_diagnostics(transcripts):
             missing = raw.get("first_missing")
             observations.append({"phase": phase, "index": row.get("index"), "op": row["op"],
                 "first_missing": missing if missing in {"de-toggle", "three-sibling-controls", "unique-selection",
-                    "target-selection", "settings-surface", "entry-surface", "entry-open", "entry-process", "frontmost", "event-access", "shortcut-post", "none"} else "diagnostics-unavailable",
+                    "target-selection", "entry-window", "settings-menu-missing", "settings-menu-ambiguous", "settings-menu-disabled", "settings-menu-press-failed", "settings-surface", "entry-surface", "entry-open", "entry-process", "frontmost", "event-access", "shortcut-post", "none"} else "diagnostics-unavailable",
                 "controls": controls})
             if "visual_markers" in raw:
                 observations[-1]["visual_markers"] = [marker for marker in raw.get("visual_markers", [])[:8]
@@ -166,6 +166,14 @@ def language_diagnostics(transcripts):
             if isinstance(activation, dict):
                 observations[-1]["activation"] = {key: activation.get(key) if type(activation.get(key)) is bool else None
                     for key in ("requested", "completed", "same_process", "same_bundle", "error")}
+            menu = raw.get("settings_menu")
+            if isinstance(menu, dict):
+                count = menu.get("matches")
+                observations[-1]["settings_menu"] = {
+                    "status": menu.get("status") if menu.get("status") in
+                        {"missing", "ambiguous", "disabled", "press-failed", "pressed"} else "unknown",
+                    "matches": min(count, 100) if type(count) is int and count >= 0 else None,
+                    "enabled": menu.get("enabled") if type(menu.get("enabled")) is bool else None}
             navigation = raw.get("navigation")
             if isinstance(navigation, dict):
                 observations[-1]["navigation"] = {key: navigation.get(key) if type(navigation.get(key)) is bool else None

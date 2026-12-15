@@ -1,5 +1,9 @@
 # QA-1 language diagnostic capture
 
+Current navigation plan: see **v523: native application menu** below. Earlier
+sections record the diagnostic iterations; entry markers are now observations,
+not a prerequisite for invoking the native Settings menu.
+
 The owner approved an observation-only build on 2026-12-14. The reader and
 classifier stay unchanged until a new signed v14.11.2 run supplies real evidence.
 
@@ -152,3 +156,15 @@ Test receipt redaction and each missing activation boundary, then the existing
 stable/changed identity and language readback replays. A Swift replay of the actual navigation branch covers
 activation-before-readiness ordering with native boundary doubles. Publish the changed driver for the owner's
 signed v14.11.2 run; Linux cannot establish the product cause or native success.
+
+## v523: native application menu
+
+The hosted marker-free visible window must not gate the independent native Settings
+command. After verified activation, retain the first AX surface and require a
+visible window. Inspect the confirmed PID's application menu, select only a unique
+Settings item with AXEnabled true, and perform AXPress. Missing, ambiguous,
+disabled and unsuccessful actions remain distinct inconclusive observations.
+Require visible Settings markers after the action, then keep the existing selected
+language, restart identity, persistence and restoration readbacks unchanged.
+Replay the observed empty entry with a working menu, missing/ambiguous/disabled
+menus and absent Settings readback. Export only bounded menu counts and outcomes.
