@@ -526,9 +526,7 @@ export const TOOL_POLICIES: Readonly<Record<string, ToolPolicyDefinition>> = {
   call_connector: {
     defaultMode: "no_confirm",
     computeModeFromInput: (input) =>
-      callConnectorSideEffect(input) === "write" || asObj(input).response_mode === "full"
-        ? "confirm_before_execution"
-        : "no_confirm",
+      callConnectorSideEffect(input) === "write" ? "confirm_before_execution" : "no_confirm",
     computeDangerFromInput: (input) => callConnectorSideEffect(input) === "write",
   },
   web_search: { defaultMode: "confirm_before_execution" },
@@ -584,7 +582,8 @@ export function decideToolMode(args: {
 
   if (
     (tool === "call_connector" || tool === "probe_connector" || tool === "probe_connector_draft") &&
-    asObj(input).response_mode === "full"
+    asObj(input).response_mode === "full" &&
+    !(tool === "call_connector" && args.task_run === true)
   ) {
     return { mode: "confirm_before_execution", rule: "computed_from_input" };
   }

@@ -47,10 +47,12 @@ function Marker({
   state,
   size,
   motion,
+  working,
 }: {
   state: StepState;
   size: StatusRailSize;
   motion: "pulse" | "spin" | "none";
+  working: boolean;
 }) {
   if (state === "failed")
     return (
@@ -74,6 +76,17 @@ function Marker({
         )}
       >
         <Hand strokeWidth={3} />
+      </span>
+    );
+  if (state === "active" && working)
+    return (
+      <span
+        aria-hidden="true"
+        className={cn("relative inline-flex shrink-0", MARKER_SIZE[size])}
+        data-slot="status-rail-working-marker"
+      >
+        <span className="absolute inset-0 rounded-full bg-accent/60 motion-safe:animate-ping" />
+        <span className="relative inline-block size-full rounded-full bg-accent" />
       </span>
     );
   return (
@@ -102,6 +115,7 @@ export function StatusRail({
   title,
   aside,
   live = true,
+  working = false,
   testId,
   className,
 }: {
@@ -114,6 +128,7 @@ export function StatusRail({
   title?: string;
   aside?: ReactNode;
   live?: boolean;
+  working?: boolean;
   testId?: string;
   className?: string;
 }) {
@@ -162,7 +177,7 @@ export function StatusRail({
                     )}
                   />
                 ) : null}
-                <Marker state={step.state} size={size} motion={motion} />
+                <Marker state={step.state} size={size} motion={motion} working={working} />
                 <span className="sr-only">{`${step.label}: ${stepWords[step.state]}`}</span>
               </li>
             );

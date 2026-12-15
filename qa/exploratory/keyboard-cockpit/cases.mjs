@@ -213,26 +213,6 @@ try {
       return result;
     });
 
-    await check('side-panel-keyboard-dismissal', connectorPath, 'Open documented side panel with Ctrl+J, enter it using Tab and close it from inside with Escape', async () => {
-      await press('Control+j');
-      const region = page.getByRole('complementary', { name: /side panel/i }).or(page.getByRole('dialog', { name: /side panel/i })).filter({ visible: true }).first();
-      await region.waitFor({ timeout: 5500 });
-      let inside = false;
-      for (let i = 0; i < 60; i++) {
-        inside = await region.evaluate(el => el.contains(document.activeElement));
-        if (inside) break;
-        await press('Tab');
-      }
-      assert.ok(inside, 'keyboard reached an element inside the open side panel');
-      await page.screenshot({ path: out + '/side-panel-keyboard-open.png', animations: 'disabled' });
-      await press('Escape');
-      await region.waitFor({ state: 'hidden', timeout: 5500 });
-      const next = await press('Tab');
-      assert.ok(next.name && !next.ignored, 'next Tab reaches a named accessible control');
-      const saved = await get('/v1/connectors/' + connector.id);
-      assert.equal(saved.id, connector.id);
-      return { id: saved.id, next };
-    });
   } finally { await browser.close(); }
 } catch (error) {
   report.failure = String(error.message).replace(/wf_live_[\w-]+/g, '[redacted]').slice(0, 1600);

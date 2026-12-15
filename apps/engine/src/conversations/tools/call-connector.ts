@@ -10,7 +10,13 @@ import {
   parseDeprecation,
 } from "../../connectors/health.ts";
 import type { ConnectorView } from "../../connectors/index.ts";
-import { getConnector } from "../../connectors/index.ts";
+import {
+  bodyWithBinaryPlaceholders,
+  describeBinaryContent,
+  getConnector,
+  READ_FILE_TOOL,
+  storeConnectorResponseFiles,
+} from "../../connectors/index.ts";
 import { clearReauthIfProved } from "../../connectors/reauth.ts";
 import {
   callConnectorDisabledRefusal,
@@ -27,6 +33,11 @@ import {
 } from "../../tools/direct-connector-binding.ts";
 import { truncateForLlm } from "../../tools/truncate.ts";
 import { auditActorFromToolContext } from "./audit-actor.ts";
+import {
+  isRetryableRead,
+  type ReadRetryAttempt,
+  withReadRetry,
+} from "./call-connector-read-retry.ts";
 import { directConnectorGuard, preflightDirectConnector } from "./direct-connector-guard.ts";
 import type { ConversationTool, ToolContext, ToolEffect, ToolResult } from "./index.ts";
 import { summarizeProbeBody } from "./probe-shape.ts";
@@ -151,7 +162,7 @@ export const callConnectorTool: ConversationTool = {
   name: "call_connector",
   external_output: "connector",
   description:
-    "Invoke an HTTP/GraphQL/Postgres/S3 endpoint against a persisted connector. Read-only calls return a bounded response shape by default; request response_mode:sample for a few short values or response_mode:full for a confirmed full response. Writes and full responses require confirmation. Use this after saving the connector to verify actual field shapes or pagination.",
+    "Invoke an HTTP/GraphQL/Postgres/S3 endpoint against a persisted connector. Read-only calls return a bounded response shape by default; request response_mode:sample for a few short values or response_mode:full for the full response. External full responses follow the Egress rule as well as the Read/Write rule; internal full reads follow Read. Egress defaults to Ask. Writes retain their confirmation protections. Use this after saving the connector to verify actual field shapes or pagination.",
   use_case:
     "Reach for this when the connector is saved and the user (or you) needs to see the actual vendor response shape — for endpoint discovery, pagination probing, sampling rows, or field-name verification — without committing to a workflow draft.",
   important_notes: [
@@ -225,12 +236,48 @@ export const callConnectorTool: ConversationTool = {
     let status = 0;
     let responseBody: unknown = null;
     let responseHeaders: Record<string, string> = {};
+    let responseRaw: Buffer | undefined;
+    let responseUrl = connector.base_url ?? "";
     let usedHost = "";
     let storedCredentialUsed = false;
     let errorDetail: string | null = null;
     let authorityChanged = false;
     let auditMethod = args.method ?? "";
     let auditPathSummary = args.path ?? "";
+    let retried: ReadRetryAttempt | null = null;
+    const readRetry = {
+      retryable: isRetryableRead(driver, args),
+      signal: ctx.abortSignal,
+      onRetry: async (attempt: ReadRetryAttempt) => {
+        logger.info({
+          module: "conversation_tool",
+          action: "call_connector.retried",
+          tenant_id: ctx.tenant_id,
+          conversation_id: ctx.conversation_id,
+          connector_id: connector.id,
+          driver,
+          method: auditMethod,
+          status: attempt.status,
+          waited_ms: attempt.waited_ms,
+        });
+        await recordConnectorInvoked({
+          tenant_id: ctx.tenant_id,
+          ...auditActorFromToolContext(ctx),
+          executor: ctx.db,
+          connector_id: connector.id,
+          connector_slug: connector.slug,
+          driver,
+          environment: connector.environment,
+          method: auditMethod || "",
+          path: auditPathSummary,
+          url_host: hostOf(connector.base_url ?? "") || driver,
+          status_code: attempt.status,
+          latency_ms: attempt.latency_ms,
+          outcome: "error",
+          conversation_id: ctx.conversation_id,
+        });
+      },
+    };
 
     try {
       if (driver === "graphql") {
@@ -271,7 +318,9 @@ export const callConnectorTool: ConversationTool = {
         ) {
           opArg.operation = b.operation;
         }
-        const res = await graphqlQuery(opArg);
+        const sent = await withReadRetry(() => graphqlQuery(opArg), readRetry);
+        const res = sent.result;
+        retried = sent.retried;
         status = res.status;
         responseHeaders = res.headers;
         responseBody = res.body;
@@ -285,6 +334,7 @@ export const callConnectorTool: ConversationTool = {
           method: args.method ?? "GET",
           path_or_url: args.path ?? "",
           timeout_ms: args.timeout_ms,
+          capture_binary: true,
           ...(guard ? { before_dispatch: guard } : {}),
         };
         const receipt = ctx.external_receipt;
@@ -308,10 +358,14 @@ export const callConnectorTool: ConversationTool = {
         if (args.query) execArgs.query = args.query;
         if (args.body !== undefined) execArgs.body = args.body;
         if (ctx.abortSignal) execArgs.signal = ctx.abortSignal;
-        const res = await executeConnectorHttpRequest(execArgs);
+        const sent = await withReadRetry(() => executeConnectorHttpRequest(execArgs), readRetry);
+        const res = sent.result;
+        retried = sent.retried;
         status = res.status;
         responseHeaders = res.headers;
         responseBody = res.body;
+        responseRaw = res.body_raw;
+        responseUrl = res.url;
         usedHost = hostOf(res.url);
         storedCredentialUsed = res.stored_credential_used;
       } else if (driver === "postgres") {
@@ -347,19 +401,31 @@ export const callConnectorTool: ConversationTool = {
               : args.body === undefined
                 ? null
                 : null;
-        const res = await executeS3Request({
-          db: ctx.db,
-          tenant_id: ctx.tenant_id,
-          connector,
-          method,
-          path,
-          body: s3Body,
-          ...(guard ? { before_dispatch: guard, timeout_ms: args.timeout_ms } : {}),
-          ...(ctx.abortSignal ? { signal: ctx.abortSignal } : {}),
-        });
+        const sent = await withReadRetry(
+          () =>
+            executeS3Request({
+              db: ctx.db,
+              tenant_id: ctx.tenant_id,
+              connector,
+              method,
+              path,
+              body: s3Body,
+              ...(guard ? { before_dispatch: guard, timeout_ms: args.timeout_ms } : {}),
+              ...(ctx.abortSignal ? { signal: ctx.abortSignal } : {}),
+            }),
+          readRetry,
+        );
+        const res = sent.result;
+        retried = sent.retried;
         status = res.status;
         responseHeaders = res.headers;
-        responseBody = res.body;
+        if (Buffer.isBuffer(res.body)) {
+          responseRaw = res.body;
+          responseBody = undefined;
+        } else {
+          responseBody = res.body;
+        }
+        responseUrl = `${connector.base_url ?? ""}${path}`;
         usedHost = hostOf(connector.base_url ?? "") || "s3";
         storedCredentialUsed = true;
       }
@@ -418,14 +484,50 @@ export const callConnectorTool: ConversationTool = {
       );
     }
 
-    if (status >= 200 && status < 300 && responseBody !== null && args.method && args.path) {
+    const binarySource = {
+      connector,
+      url: responseUrl,
+      headers: responseHeaders,
+      body: responseBody,
+      body_raw: responseRaw,
+    };
+    const upstreamBody = responseBody;
+    const body_byte_count = responseRaw?.byteLength ?? approximateByteLength(responseBody);
+    let storedFiles: Awaited<ReturnType<typeof storeConnectorResponseFiles>> | null = null;
+    let binaryContent: ReturnType<typeof describeBinaryContent> = [];
+    const succeeded = status >= 200 && status < 300;
+    if (succeeded && args.response_mode === "full") {
+      storedFiles = await storeConnectorResponseFiles({
+        db: ctx.db,
+        tenant_id: ctx.tenant_id,
+        ...auditActorFromToolContext(ctx),
+        ...binarySource,
+      });
+      responseBody = storedFiles.body;
+    } else if (succeeded) {
+      binaryContent = describeBinaryContent(binarySource);
+      if (binaryContent.length > 0)
+        responseBody = bodyWithBinaryPlaceholders(
+          responseRaw !== undefined ? null : responseBody,
+          binaryContent,
+        );
+    }
+
+    if (
+      status >= 200 &&
+      status < 300 &&
+      upstreamBody !== null &&
+      responseRaw === undefined &&
+      args.method &&
+      args.path
+    ) {
       try {
         await recordSuccessShape(
           {
             tenant_id: ctx.tenant_id,
             connector_id: connector.id,
             endpoint_key: `${args.method} ${endpointKeyPath(args.path)}`,
-            value: responseBody,
+            value: upstreamBody,
           },
           ctx.db,
         );
@@ -441,7 +543,6 @@ export const callConnectorTool: ConversationTool = {
       }
     }
 
-    const body_byte_count = approximateByteLength(responseBody);
     const truncatedBody =
       args.response_mode === "full"
         ? truncateForLlm(responseBody)
@@ -498,16 +599,40 @@ export const callConnectorTool: ConversationTool = {
     if (truncatedBody.truncated && truncatedBody.raw_ref) {
       data.raw_ref = truncatedBody.raw_ref;
     }
+    if (retried) {
+      data.retried = { first_status: retried.status, waited_ms: retried.waited_ms };
+    }
     if (body_byte_count > RESPONSE_BODY_BUDGET_BYTES) {
       data.body_byte_count_exceeded_budget = true;
     }
+    if (storedFiles && storedFiles.files.length > 0) {
+      data.files = storedFiles.files;
+      data.files_note = `The response carried ${storedFiles.files.length} file(s). SubKit stored them instead of returning raw bytes. Read the text of each with ${READ_FILE_TOOL}({file: "<$file>"}) and continue with next_offset until it is null.`;
+    }
+    if (storedFiles && storedFiles.failed.length > 0) {
+      data.files_not_stored = storedFiles.failed;
+    }
+    if (binaryContent.length > 0) {
+      data.binary_content = binaryContent;
+      data.binary_content_note = `The response carries ${binaryContent.length} file(s) (${binaryContent
+        .map((entry) => `${entry.content_type}, ${entry.size_bytes} bytes`)
+        .join(
+          "; ",
+        )}). Repeat this call with response_mode:"full" to store them as files, then read them with ${READ_FILE_TOOL}.`;
+    }
+    const fileActions = [
+      ...(storedFiles && storedFiles.files.length > 0 ? [READ_FILE_TOOL] : []),
+      ...(binaryContent.length > 0 ? ["call_connector"] : []),
+    ];
     const hint = connectorHealthHint(health, connector.slug, {
       path: args.path ?? null,
       deprecation: parseDeprecation(responseHeaders),
     });
     if (hint) {
       data.health_suggestion = hint.suggestion;
-      data.next_best_actions = hint.next_best_actions;
+      data.next_best_actions = [...hint.next_best_actions, ...fileActions];
+    } else if (fileActions.length > 0) {
+      data.next_best_actions = fileActions;
     }
 
     return { ok: true, data };

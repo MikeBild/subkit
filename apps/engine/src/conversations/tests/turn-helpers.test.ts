@@ -101,6 +101,44 @@ describe("completionEvidenceGuard", () => {
     ).toContain("not saved");
   });
 
+  test("a later save of the bound workflow supersedes an earlier unscoped refusal", () => {
+    expect(
+      completionEvidenceGuard([
+        {
+          type: "tool_result",
+          call_id: "save-early",
+          tool: "save_workflow_draft",
+          output: { mode: "workflow", error: "workflow_not_ready" },
+        },
+        {
+          type: "tool_result",
+          call_id: "save-final",
+          tool: "save_workflow_draft",
+          output: { ok: true, data: { workflow_id: "workflow-1", version: 4 } },
+        },
+      ]),
+    ).toBeNull();
+  });
+
+  test("a save of another workflow does not hide a refused save of this one", () => {
+    expect(
+      completionEvidenceGuard([
+        {
+          type: "tool_result",
+          call_id: "save-a",
+          tool: "save_workflow_draft",
+          output: { ok: false, error: "draft_conflict", workflow_id: "workflow-a" },
+        },
+        {
+          type: "tool_result",
+          call_id: "save-b",
+          tool: "save_workflow_draft",
+          output: { ok: true, workflow_id: "workflow-b" },
+        },
+      ]),
+    ).toContain("not saved");
+  });
+
   test("reports held writes as not live execution", () => {
     expect(
       completionEvidenceGuard([

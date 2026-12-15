@@ -35,6 +35,18 @@ export const Running: Story = {
   },
 };
 
+export const WorkingInBackground: Story = {
+  args: { working: true, size: "xs" },
+  play: async ({ canvasElement }) => {
+    const marker = canvasElement.querySelector('[data-slot="status-rail-working-marker"]');
+    await expect(marker).not.toBeNull();
+    await expect(marker?.closest("li")).toHaveAttribute("aria-current", "step");
+    await expect(
+      canvasElement.querySelectorAll('[data-slot="status-rail-working-marker"]'),
+    ).toHaveLength(1);
+  },
+};
+
 export const WaitingForYou: Story = {
   tags: ["visual"],
   args: {

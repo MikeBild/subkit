@@ -190,7 +190,7 @@ Du bekommst es beim Speichern eines Workflows (`POST /v1/workflows`, `PUT /v1/wo
 | `repair_required` | Keine Freigabe kann die genannten Schritte abdecken, solange sie nicht geändert sind. |
 | `verification_unavailable` | Die Engine konnte die Prüfung nicht durchführen. Versuch es später erneut. |
 
-Jeder Eintrag in `issues` nennt `step_id` und `code`. `repair_guidance` sagt, wie du den Schritt änderst. Ein pausierter Zeitplan bekommt kein Urteil.
+Jeder Eintrag in `issues` nennt `step_id` und `code`. Die Codes sind die der Freigabeprüfung selbst, dieselben, die `GET /v1/workflows/{id}/diagnosis` liefert, etwa `no_boundary`, `variables_mismatch` oder `pagination_without_boundary`. `repair_guidance` sagt, wie du den Schritt änderst. Bei `pagination_without_boundary` verzichtest du entweder aufs Blättern und setzt eine feste Seitengröße oder gibst dem Schritt eine Grenze mit einer höchsten Zahl von Seiten (`max_pages`). Ein pausierter Zeitplan bekommt kein Urteil.
 
 ### Ein Paket exportieren und importieren
 

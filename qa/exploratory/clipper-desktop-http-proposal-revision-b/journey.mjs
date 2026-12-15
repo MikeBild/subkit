@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { allowWorkspaceEgress } from '../../lib/workspace-egress.mjs';
 const env = process.env;
 const base = env.QA_BASE;
 assert.equal(new URL(base).hostname, '127.0.0.1');
@@ -51,6 +52,7 @@ try {
   cookie=local.response.headers.getSetCookie()[0].split(';')[0];
   prefix='/cockpit/i/'+local.result.installation_id+'/api';
   csrf=(await ok(prefix+'/v1/cockpit/bootstrap',{session:true})).csrf_token;
+  await allowWorkspaceEgress({base,prefix,cookie});
   const first=await identity('collector');
   const observer=await identity('observer');
   assert.notEqual(first.id,observer.id);
@@ -88,8 +90,9 @@ try {
     const p=await draft([a,a,b],'Opening and closing hours');
     const saved=await getProposal(p.id);
     row.actual={ids:saved.revision.items.map(x=>x.id),urls:saved.revision.items.map(x=>x.source_url)};
-    assert.deepEqual(row.actual.ids,[a.id,b.id]);
-    assert.deepEqual(row.actual.urls,[a.original_snapshot.source_url,b.original_snapshot.source_url]);
+    const expected=[a,b].sort((left,right)=>left.id.localeCompare(right.id));
+    assert.deepEqual(row.actual.ids,expected.map(item=>item.id));
+    assert.deepEqual(row.actual.urls,expected.map(item=>item.original_snapshot.source_url));
   });
   await goal('clipper-http-proposal-freshens-after-source-edit',guide+':132-133; '+land+':756-785',
     'After editing a cited clip, a reviewer sees a stale proposal and can save a new draft with the current source version.',async row=>{

@@ -2,7 +2,7 @@ import { remoteSupportStatus } from "@shared/i18n/support-status.ts";
 import type { ResolvedPrincipal } from "../../auth/index.ts";
 import type { Db } from "../../db/index.ts";
 import { completedRun, createRunWorkflow } from "../../execution/index.ts";
-import { workflowExecutionEnvironment } from "../../workflows/index.ts";
+import { workflowExecutionEnvironment, workflowRunAuthority } from "../../workflows/index.ts";
 import { exportSupportDiagnostics } from "../diagnostic-export.ts";
 import { installedWorkflowRow } from "./persistence/support-rows.ts";
 
@@ -39,6 +39,27 @@ function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
+}
+
+export interface SupportRelayReadiness {
+  readonly workflow_id: string;
+  readonly ready: boolean;
+}
+
+export async function supportRelayReadiness(
+  db: Db,
+  tenant_id: string,
+): Promise<SupportRelayReadiness | null> {
+  const send = await installedSupportWorkflow(db, tenant_id, SUPPORT_SEND_WORKFLOW);
+  if (!send) return null;
+  const environment = await workflowExecutionEnvironment(db, tenant_id, send.id);
+  const authority = await workflowRunAuthority(db, {
+    tenant_id,
+    id: send.id,
+    lifecycle: "active",
+    current_version_id: send.version_id,
+  });
+  return { workflow_id: send.id, ready: authority[environment] === "live_run_allowed" };
 }
 
 export async function runSupportWorkflow(

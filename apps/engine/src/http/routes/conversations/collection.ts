@@ -19,6 +19,7 @@ import {
 } from "../../../conversations/public/authoring.ts";
 import {
   buildMessages,
+  CorrelationKeyTakenError,
   countConversations,
   getConversation,
   isConversationHiddenFor,
@@ -30,12 +31,18 @@ import {
   unregisterConversationAbort,
 } from "../../../conversations/public/lifecycle.ts";
 import * as intake from "../../../knowledge/index.ts";
+import {
+  CHAT_MODEL_NOT_CONFIGURED,
+  CHAT_MODEL_NOT_CONFIGURED_MESSAGE,
+  chatModelAllowed,
+} from "../../../llm/index.ts";
 import { setupSampleActions } from "../../../onboarding/index.ts";
-import { BadRequestError, NotFoundError } from "../../errors.ts";
+import { BadRequestError, HttpError, NotFoundError } from "../../errors.ts";
 import { requireAuth } from "../../middleware/auth.ts";
 import { ensurePermission } from "../../middleware/require-permission.ts";
 import type { AppEnv } from "../../openapi.ts";
 import { streamTenantSSE as streamSSE } from "../../tenant-stream.ts";
+import { correlationRefusal } from "./correlation.ts";
 import { conversationLocale } from "./locale.ts";
 import {
   buildRuntimeContextFromRequest,
@@ -60,7 +67,13 @@ const createRouteSpec = createRoute({
     403: { description: "Forbidden", content: { "application/json": { schema: ErrorSchema } } },
     404: { description: "Not found", content: { "application/json": { schema: ErrorSchema } } },
     409: {
-      description: "AI access requires setup or provider selection",
+      description:
+        "AI access requires setup or provider selection; or conversation_exists / correlation_key_conflict when the correlation_key is already held",
+      content: { "application/json": { schema: ErrorSchema } },
+    },
+    422: {
+      description:
+        "conversation_model_not_configured — the model is not one of the workspace's chat models",
       content: { "application/json": { schema: ErrorSchema } },
     },
   },
@@ -109,6 +122,15 @@ export function registerCollectionRoutes(app: OpenAPIHono<AppEnv>): void {
         workflow_id: body.workflow_id,
       });
     }
+    const correlation = {
+      workflow_id: body.workflow_id ?? focus?.workflow_id ?? undefined,
+      connector_id: body.connector_id,
+      intake_item_ids: intakeItemIds,
+    };
+    const held = await correlationRefusal(db, principal, body.correlation_key, correlation);
+    if (held) throw held;
+    if (body.model && !(await chatModelAllowed(db, principal.tenant_id, body.model)))
+      throw new HttpError(422, CHAT_MODEL_NOT_CONFIGURED, CHAT_MODEL_NOT_CONFIGURED_MESSAGE);
     const createParams = {
       tenant_id: principal.tenant_id,
       actor_id: principal.id,
@@ -132,9 +154,15 @@ export function registerCollectionRoutes(app: OpenAPIHono<AppEnv>): void {
       ...(body.playground ? { playground: body.playground } : {}),
       ...(intakeItemIds.length ? { intake_item_ids: intakeItemIds } : {}),
       ...(body.references && body.references.length > 0 ? { references: body.references } : {}),
+      ...(body.correlation_key ? { correlation_key: body.correlation_key } : {}),
       origin_client: principalOrigin(principal),
       surface: surfaceFromClientHeader(c.req.header("x-subkit-client")),
     } as const;
+    const create = () =>
+      createConversation(createParams, db).catch(async (error: unknown) => {
+        if (!(error instanceof CorrelationKeyTakenError)) throw error;
+        throw (await correlationRefusal(db, principal, body.correlation_key, correlation)) ?? error;
+      });
     const runtimeContext = buildRuntimeContextFromRequest(c, principal);
     const turnSurface = turnSurfaceFromClientHeader(c.req.header("x-subkit-client"));
 
@@ -189,7 +217,7 @@ export function registerCollectionRoutes(app: OpenAPIHono<AppEnv>): void {
       return streamSSE(c, async (stream) => {
         let createdId: string | null = null;
         try {
-          const created = await createConversation(createParams, db);
+          const created = await create();
           createdId = created.conversation.id;
           await stream.writeSSE({
             event: "conversation_started",
@@ -220,7 +248,7 @@ export function registerCollectionRoutes(app: OpenAPIHono<AppEnv>): void {
       }) as Response & RouteConfigToTypedResponse<typeof createRouteSpec>;
     }
 
-    const created = await createConversation(createParams, db);
+    const created = await create();
     if (!created.initial_message) {
       return c.json(
         {

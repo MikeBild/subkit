@@ -28,7 +28,7 @@ const NON_CHAT_PATTERNS: readonly RegExp[] = [
 const EMBEDDING_MODEL = /embed/i;
 const TRANSCRIPTION_MODEL = /whisper|transcrib|(^|[-_/])(stt|asr)([-_]|$)|speech-to-text/i;
 const KNOWN_CHAT_FAMILY =
-  /(^|[/])(claude|gpt-[45]|gpt-oss|gemini-[0-9]|o[134]-|o[134]$|chatgpt|mistral-(large|medium|small)|llama-?[0-9])/i;
+  /(^|[/])(claude|gpt-[0-9]|gpt-oss|gemini-[0-9]|o[134]-|o[134]$|chatgpt|mistral-(large|medium|small)|llama-?[0-9])/i;
 const NO_EMBEDDINGS: ReadonlySet<AiConnectionKind> = new Set(["anthropic", "anthropic_compatible"]);
 const NO_TRANSCRIPTION: ReadonlySet<AiConnectionKind> = new Set([
   "anthropic",

@@ -24,10 +24,7 @@ import {
 } from "../persistence/workflow-state-context.ts";
 import { PLAYBOOK_GUIDANCE, readPlaybook } from "../playbook.ts";
 import { lockedToolsBySkill } from "../tools/authoring-palette.ts";
-import {
-  TASK_RUN_UNTRUSTED_CONTENT_NOTE,
-  taskRunMarkerOf,
-} from "../tools/sdk-wrap/task-run-guard.ts";
+import { taskRunMarkerOf, taskRunNotes } from "../tools/sdk-wrap/task-run-guard.ts";
 import { renderAuthoringContextBlock } from "./authoring-context-block.ts";
 import { appendVolatileSystemContext } from "./shared.ts";
 import type {
@@ -220,8 +217,8 @@ export async function assembleTurnPrompt(
   if (!base.textOnly) await appendPlaybookContext(base, prompt);
   const decisionNote = resumedDecisionNote(p.resumed_decision);
   if (decisionNote) appendVolatileSystemContext(prompt, decisionNote);
-  if (taskRunMarkerOf(base.ctx))
-    appendVolatileSystemContext(prompt, TASK_RUN_UNTRUSTED_CONTENT_NOTE);
+  const taskRun = taskRunMarkerOf(base.ctx);
+  if (taskRun) for (const note of taskRunNotes(taskRun)) appendVolatileSystemContext(prompt, note);
   reportAssembledContext(
     {
       tenant_id: p.tenant_id,

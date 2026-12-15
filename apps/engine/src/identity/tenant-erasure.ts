@@ -289,8 +289,6 @@ export async function eraseExpiredTenant(
         .update(tenants)
         .set({
           display_name: "Deleted workspace",
-          llm_primary: null,
-          llm_fallback: null,
           egress_guard_mode: null,
           timezone: "UTC",
           deleted_at: new Date(now()),

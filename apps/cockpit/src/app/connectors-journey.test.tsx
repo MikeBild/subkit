@@ -199,3 +199,72 @@ isolated("Connectors (de) › pending templates show the template grids, not an 
 isolated("Connectors (en) › pending templates show the template grids, not an empty line", () =>
   templatesPending("en"),
 );
+
+isolated("bug #1431: approving stdio keeps health and tool handshakes sequential", async () => {
+  let confirmed = false;
+  let active = 0;
+  let peak = 0;
+  const pending: (() => void)[] = [];
+  const handshake = async (result: unknown) => {
+    active++;
+    peak = Math.max(peak, active);
+    await new Promise<void>((resolve) => pending.push(resolve));
+    active--;
+    return result;
+  };
+  const routes = catalog();
+  const app = await mount(`/connectors/${CONNECTOR}`, {
+    locale: "en",
+    permissions: ALL_PERMISSIONS,
+    routes: {
+      ...routes,
+      [`GET /v1/connectors/${CONNECTOR}`]: () => ({
+        ...routes[`GET /v1/connectors/${CONNECTOR}`](),
+        driver: "mcp",
+        auth_type: "none",
+        mcp_transport: "stdio",
+        config: {
+          mcp: {
+            transport: "stdio",
+            command: "node",
+            args: ["fixture.mjs"],
+            cwd: "/workspace",
+            env: { LOG_LEVEL: "debug" },
+            confirmed_command_hash: confirmed ? "confirmed" : null,
+          },
+        },
+      }),
+      [`POST /v1/connectors/${CONNECTOR}/mcp/confirm-command`]: () => {
+        confirmed = true;
+        return { command_hash: "confirmed", already_confirmed: false };
+      },
+      [`POST /v1/connectors/${CONNECTOR}/test`]: () =>
+        handshake({ ok: true, latency_ms: 42, status: 200 }),
+      [`POST /v1/connectors/${CONNECTOR}/mcp/inspect`]: () =>
+        handshake({ tools: [{ name: "echo", description: "Echo input", inputSchema: {} }] }),
+    },
+  });
+  expect(active).toBe(0);
+  await app.click("connector-command-unconfirmed-allow");
+  const dialog = app.find("connector-command-confirm");
+  expect(dialog?.textContent).toContain("node fixture.mjs");
+  expect(dialog?.textContent).toContain("LOG_LEVEL");
+  expect(dialog?.textContent).toContain("/workspace");
+  expect(active).toBe(0);
+  const submit = dialog?.querySelector('button[type="submit"]');
+  if (!submit) throw new Error("Allow submit missing");
+  await app.clickElement(submit);
+  expect(confirmed).toBe(true);
+  expect(active).toBe(1);
+  for (let round = 0; round < 6; round++) {
+    pending.shift()?.();
+    await app.settle();
+  }
+  expect(peak).toBe(1);
+  expect(app.seen).toContain(`POST /v1/connectors/${CONNECTOR}/test`);
+  expect(app.seen).toContain(`POST /v1/connectors/${CONNECTOR}/mcp/inspect`);
+  expect(app.find("connector-probe-result")?.textContent).toContain("42 ms");
+  await app.press("connector-tab-tools");
+  expect(app.find("connector-mcp-tool-list")?.textContent).toContain("Echo input");
+  expect(app.find("connector-mcp-inspect-failed")).toBeNull();
+});

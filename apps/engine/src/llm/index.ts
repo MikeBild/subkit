@@ -135,7 +135,13 @@ export {
   pilotRoute,
   pilotRouteForTenant,
 } from "./runtime/pilot-route.ts";
-export { namedModelRoute } from "./runtime/role-route.ts";
+export {
+  CHAT_MODEL_NOT_CONFIGURED,
+  CHAT_MODEL_NOT_CONFIGURED_MESSAGE,
+  namedModelRoute,
+  preferRouteTarget,
+  routeOffersModel,
+} from "./runtime/role-route.ts";
 export { isNoSuchTool } from "./runtime/sdk-errors.ts";
 export { prepareStep, type StepRouterSignals, withStepNudge } from "./runtime/step-router.ts";
 export { loadVisibleCatalog } from "./runtime/tenant-summary.ts";

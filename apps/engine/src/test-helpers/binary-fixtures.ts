@@ -111,7 +111,7 @@ export function buildPdfTableFixture(rows: string[][], ruled = true): Buffer {
   return Buffer.from(header + body + xref + trailer, "binary");
 }
 
-export function buildPdfPagesFixture(texts: string[]): Buffer {
+export function buildPdfPagesFixture(texts: string[], paddingBytes = 0): Buffer {
   const esc = (text: string) =>
     text.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
   const pageIds = texts.map((_, index) => 3 + index * 2);
@@ -130,7 +130,7 @@ export function buildPdfPagesFixture(texts: string[]): Buffer {
   });
   const fontId = pageIds.at(-1)! + 2;
   objects.push(`${fontId} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n`);
-  const header = "%PDF-1.4\n%âãÏÓ\n";
+  const header = `%PDF-1.4\n%âãÏÓ\n${paddingBytes > 0 ? `%${"x".repeat(paddingBytes)}\n` : ""}`;
   const offsets: number[] = [];
   let body = "";
   let offset = Buffer.byteLength(header, "binary");

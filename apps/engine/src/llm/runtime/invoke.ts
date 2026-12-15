@@ -29,6 +29,8 @@ import {
   LlmAccessMissing,
   LlmContextTooLarge,
   LlmGenerationAborted,
+  LlmOutputTruncated,
+  LlmOutputUnreadable,
   LlmProviderError,
   LlmSpendLimitReached,
 } from "../errors.ts";
@@ -59,7 +61,12 @@ import {
   validateProviderSetup,
   withToolInputExamples,
 } from "./model-init.ts";
-import { namedModelRoute, routeForTargets, withSettingsFallbackAccess } from "./role-route.ts";
+import {
+  namedModelRoute,
+  routeForTargets,
+  routeOffersModel,
+  withSettingsFallbackAccess,
+} from "./role-route.ts";
 import { safeParseJson } from "./safe-json.ts";
 
 export async function resolveLanguageModel(
@@ -212,7 +219,7 @@ export async function resolveModelRoute(
   const db = exec ?? getDb();
 
   const tenantRows = await db
-    .select()
+    .select({ id: tenants.id })
     .from(tenants)
     .where(and(eq(tenants.id, tenant_id)))
     .limit(1);
@@ -236,15 +243,10 @@ export async function resolveModelRoute(
   } catch {}
   const provider = currentProvider(tenant_id, flow);
   const fallback_provider = currentFallbackProvider(provider, tenant_id);
-  const primary =
-    modelForProvider(provider, tenant?.llm_primary || cfgModel, "primary", tenant_id) ?? "";
+  const primary = modelForProvider(provider, cfgModel, "primary", tenant_id) ?? "";
   const fallback =
-    modelForProvider(
-      fallback_provider,
-      tenant?.llm_fallback || cfgFallback,
-      "fallback",
-      tenant_id,
-    ) ?? (fallback_provider === provider ? primary : "");
+    modelForProvider(fallback_provider, cfgFallback, "fallback", tenant_id) ??
+    (fallback_provider === provider ? primary : "");
 
   return withSettingsFallbackAccess(db, {
     tenant_id,
@@ -254,6 +256,14 @@ export async function resolveModelRoute(
     fallback_provider,
     context_cap: contextCapFor(primary),
   });
+}
+
+export async function chatModelAllowed(
+  db: Executor,
+  tenantId: string,
+  model: string,
+): Promise<boolean> {
+  return routeOffersModel(await resolveModelRoute(tenantId, db, "converse"), model);
 }
 
 function flowEnvKey(flow: LlmFlow): string {
@@ -342,7 +352,12 @@ interface InvokeResult<T = unknown> {
 }
 
 export function mapProviderError(err: unknown): LlmProviderError {
-  if (err instanceof LlmGenerationAborted) return err;
+  if (
+    err instanceof LlmGenerationAborted ||
+    err instanceof LlmOutputTruncated ||
+    err instanceof LlmOutputUnreadable
+  )
+    return err;
   const msg = err instanceof Error ? err.message : String(err);
   return new LlmProviderError(llmProviderErrorKind(err), msg);
 }
@@ -758,6 +773,10 @@ async function dispatchReal<T>(
         text = JSON.stringify(object);
       } else if (r.abort) {
         throw new LlmGenerationAborted(r.abort);
+      } else if (r.finish_reason === "length") {
+        throw new LlmOutputTruncated(usage.output_tokens, params.max_output_tokens ?? null);
+      } else if (r.no_object) {
+        throw new LlmOutputUnreadable(r.finish_reason ?? null);
       } else {
         throw new LlmProviderError("other", String(r.response));
       }

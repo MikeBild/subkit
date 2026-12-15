@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {appendFileSync, readFileSync, writeFileSync} from 'node:fs';
 import {spawn} from 'node:child_process';
 import {writeEngineRequestProof} from '../engine-request-proof.mjs';
+import { allowWorkspaceEgressWithKey } from '../../lib/workspace-egress.mjs';
 
 const base = process.env.QA_BASE;
 const output = process.env.QA_HISTORY_OUTPUT;
@@ -159,6 +160,7 @@ try {
   await api('POST', '/v1/identity/invites/redeem', {token: member.invite.plaintext_token}, 200);
   const reader = await issueKey(member.id, 'Dispatch reader');
   admin = await issueKey(boot.user_id, 'Dispatch owner');
+  await allowWorkspaceEgressWithKey(base, admin);
   await api('PUT', '/v1/settings/egress.mode', {value: 'permissive'}, 200);
   const connector = (await api('POST', '/v1/connectors', {
     name: 'Synthetic dispatch intake', slug: 'dispatch-intake', driver: 'http', environment: 'dev',

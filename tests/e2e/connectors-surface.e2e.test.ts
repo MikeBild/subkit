@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { browserSessionHeaders } from "../../apps/engine/src/http/tests/setup.ts";
 import { seedConnector } from "./_helpers/factories.ts";
 import { apiClient } from "./_helpers/http.ts";
 import { assertLogEvent } from "./_helpers/logs.ts";
@@ -13,7 +14,7 @@ afterAll(async () => {
 }, 30_000);
 
 describe("connector create → probe → call (HTTP)", () => {
-  test("create, /test probe, and /call against the engine's own health endpoint", async () => {
+  test("bug #1407: create, probe, and call health with Egress approval", async () => {
     const api = apiClient(env);
     const { id, slug } = await seedConnector(env, {
       name: "Self Engine",
@@ -28,6 +29,47 @@ describe("connector create → probe → call (HTTP)", () => {
     expect(probe.status).toBe(200);
     expect(typeof probe.body.ok).toBe("boolean");
     expect(typeof probe.body.latency_ms).toBe("number");
+
+    const unapproved = await api.post(`/v1/connectors/${id}/call`, {
+      method: "GET",
+      path: "/health",
+    });
+    expect(unapproved.status).toBe(409);
+    expect(unapproved.body).toMatchObject({
+      code: "approval_required",
+      details: {
+        needs_confirm: true,
+        reason: {
+          class: "egress",
+          rule_id: "egress|workspace|*|*",
+          scope: "workspace",
+          change_url: "/cockpit/settings?area=rules&rule_id=egress%7Cworkspace%7C*%7C*",
+        },
+      },
+    });
+
+    const approval = {
+      expected_tenant_id: env.tenantId,
+      revision: 0,
+      rules: [
+        {
+          class: "egress",
+          area: "http",
+          connector_id: id,
+          operation: `GET ${env.baseUrl}/health`,
+          mode: "allow",
+        },
+      ],
+      adopt: [],
+    };
+    expect((await api.put("/v1/workspace/approval-rules", approval)).status).toBe(403);
+    const saved = await fetch(`${env.baseUrl}/v1/workspace/approval-rules`, {
+      method: "PUT",
+      headers: await browserSessionHeaders(env, env.personas.admin.userId),
+      body: JSON.stringify(approval),
+    });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ revision: 1, rules: approval.rules });
 
     const call = await api.post<{ status: number; latency_ms: number }>(
       `/v1/connectors/${id}/call`,

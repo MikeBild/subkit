@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { allowWorkspaceEgress } from '../../lib/workspace-egress.mjs';
 const env = process.env;
 const base = env.QA_BASE;
 assert.equal(new URL(base).hostname, '127.0.0.1');
@@ -51,6 +52,7 @@ try {
   cookie=local.response.headers.getSetCookie()[0].split(';')[0];
   prefix='/cockpit/i/'+local.result.installation_id+'/api';
   csrf=(await ok(prefix+'/v1/cockpit/bootstrap',{session:true})).csrf_token;
+  await allowWorkspaceEgress({base,prefix,cookie});
   const first=await identity('collector');
   const observer=await identity('observer');
   assert.notEqual(first.id,observer.id);

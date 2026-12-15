@@ -46,7 +46,7 @@ import {
   recordCategory,
   useCatalogMetadataActions,
 } from "@/features/catalog";
-import { ConversationsAbout } from "@/features/chat";
+import { ConversationsAbout, useChatEntry } from "@/features/chat";
 import { ServiceIcon, useConnectorRecords } from "@/features/connectors";
 import {
   CurrentApprovalBody,
@@ -340,6 +340,11 @@ export function WorkflowPage({
   const canWrite = permissions.includes("workflow:write");
   const canRun = permissions.includes("workflow:run");
   const canChat = permissions.includes("conversation:write");
+  const chat = useChatEntry(
+    id,
+    chatNewHref({ workflowId: id, references: [{ type: "workflow", id }] }),
+    canChat,
+  );
   const versionId = text(record, "current_version_id");
   const workflow = workflowSummary(record);
   const draftVersionId = workflow.draft_version_id;
@@ -484,9 +489,18 @@ export function WorkflowPage({
       ? [
           {
             label: t("workflowPage.changeInChat"),
-            href: absolute(chatNewHref({ workflowId: id, references: [{ type: "workflow", id }] })),
+            href: absolute(chat.href),
             testId: "workflow-menu-ask",
           },
+          ...(chat.newChatHref
+            ? [
+                {
+                  label: t("remedy.newChat"),
+                  href: absolute(chat.newChatHref),
+                  testId: "workflow-menu-new-chat",
+                },
+              ]
+            : []),
         ]
       : []),
     ...(canWrite

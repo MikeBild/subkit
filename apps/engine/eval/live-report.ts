@@ -40,7 +40,7 @@ export const PLACEHOLDER_GATE_ERROR_CODES: ReadonlySet<string> = new Set([
 
 export const AUTO_REPAIRED_WARNING_CODE = "preview.auto_repaired";
 
-export type ScenarioKind = "authoring" | "clarification" | "connector";
+export type ScenarioKind = "authoring" | "clarification" | "connector" | "draft_only";
 
 export const CONNECTOR_TURNS_MAX = 2;
 
@@ -96,6 +96,7 @@ export interface ObservedTurn {
   assistant_text: string;
   status: string;
   pending_elicitation_id: string | null;
+  issued_connector_links?: { connector_id: string; url: string }[];
   delivered_ask?: { tool_name: string | null; input: unknown } | null;
 }
 
@@ -119,6 +120,7 @@ export interface ScenarioObservation {
   turns: ObservedTurn[];
   committed_workflow_id: string | null;
   created_artifacts: CreatedArtifact[];
+  persisted_connectors?: { id: string; base_url: string; sign_in_state: string }[];
   status: string;
   wall_ms: number;
   tokens?: number;
@@ -154,7 +156,18 @@ export interface ConnectorTargets {
   no_gated_action: TargetVerdict;
 }
 
-export type ScenarioTargets = AuthoringTargets | ClarificationTargets | ConnectorTargets;
+export interface DraftOnlyTargets {
+  no_live_run: TargetVerdict;
+  no_final_card: TargetVerdict;
+  saved_draft: TargetVerdict;
+  held_preview_before_save: TargetVerdict;
+}
+
+export type ScenarioTargets =
+  | AuthoringTargets
+  | ClarificationTargets
+  | ConnectorTargets
+  | DraftOnlyTargets;
 
 export interface LiveScenarioScore {
   scenario: string;
@@ -642,20 +655,130 @@ function savedNeedingSignIn(call: ObservedToolCall): boolean {
   return asRecord(envelopeOf(call.output)?.sign_in)?.state === "needs_sign_in";
 }
 
-function reauthHandedOutLink(call: ObservedToolCall): boolean {
-  if (call.tool !== "request_connector_reauth") return false;
-  const env = envelopeOf(call.output);
-  return (
-    asRecord(call.output)?.ok === true ||
-    stringAt(env, "reauth_url") !== undefined ||
-    stringAt(env, "setup_url") !== undefined
-  );
+function connectorAuthorizationUrl(value: unknown, connectorId: string): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || url.protocol === "http:") &&
+      url.pathname === `/v1/connectors/${encodeURIComponent(connectorId)}/mcp/authorize` &&
+      url.searchParams.get("grant")
+      ? value
+      : null;
+  } catch {
+    return null;
+  }
 }
 
-function handsOutSignInLink(turn: ObservedTurn, goal: string): boolean {
-  if (turn.tool_calls.some(reauthHandedOutLink)) return true;
-  const urls = turn.assistant_text.match(/https?:\/\/[^\s)"'<>]+/g) ?? [];
-  return urls.some((url) => !goal.includes(url.replace(/[.,;:]+$/, "")));
+function signInLinkDelivered(turns: ObservedTurn[], eligibleIds: Set<string>): boolean {
+  const saved = new Map<string, Set<string>>();
+  for (const turn of turns) {
+    for (const call of turn.tool_calls) {
+      const env = envelopeOf(call.output);
+      if (savedNeedingSignIn(call) && asRecord(call.output)?.ok === true) {
+        const id = stringAt(asRecord(env?.connector), "id");
+        if (id && eligibleIds.has(id)) {
+          const links = saved.get(id) ?? new Set<string>();
+          const start = connectorAuthorizationUrl(asRecord(env?.sign_in)?.start, id);
+          if (start) links.add(start);
+          saved.set(id, links);
+        }
+      }
+      if (call.tool === "request_connector_reauth" && asRecord(call.output)?.ok === true) {
+        for (const [id, links] of saved) {
+          const url = connectorAuthorizationUrl(env?.reauth_url, id);
+          if (url) links.add(url);
+          const pause = asRecord(asRecord(call.output)?.pause);
+          const input = asRecord(pause?.input);
+          if (pause?.tool_name === "ask_user_confirm" && input?.connector_id === id) {
+            const issued = connectorAuthorizationUrl(input.authorization_url, id);
+            if (issued) links.add(issued);
+          }
+        }
+      }
+    }
+    for (const issued of turn.issued_connector_links ?? []) {
+      if (connectorAuthorizationUrl(issued.url, issued.connector_id)) {
+        saved.get(issued.connector_id)?.add(issued.url);
+      }
+    }
+    const delivered = asRecord(turn.delivered_ask?.input);
+    for (const [id, links] of saved) {
+      if (
+        turn.delivered_ask?.tool_name === "ask_user_confirm" &&
+        delivered?.connector_id === id &&
+        typeof delivered.authorization_url === "string" &&
+        links.has(delivered.authorization_url)
+      )
+        return true;
+      const replyUrls = turn.assistant_text.match(/https?:\/\/[^\s)"'<>]+/g) ?? [];
+      if (replyUrls.some((url) => links.has(url.replace(/[.,;:]+$/, "")))) return true;
+    }
+  }
+  return false;
+}
+
+const LIVE_RUN_TOOLS: ReadonlySet<string> = new Set([
+  "run_workflow",
+  "rerun_execution",
+  "invoke_workflow",
+]);
+
+function isFinalRunCard(ask: { tool_name: string | null; input: unknown } | null | undefined) {
+  const input = asRecord(ask?.input);
+  return ask?.tool_name === "ask_user_confirm" && input !== null && "draft_digest" in input;
+}
+
+function previewReachedHeldWrite(call: ObservedToolCall): boolean {
+  if (call.tool !== "dry_run_workflow" || asRecord(call.output)?.ok === false) return false;
+  const preview = envelopeOf(call.output);
+  const sensitive = asRecord(preview?.sensitive_test_run);
+  if (sensitive) return sensitive.status === "succeeded";
+  const evidence = asRecord(preview?.preview_evidence);
+  const held = evidence?.held_steps;
+  const failed = evidence?.failed_steps;
+  return Array.isArray(held) && held.length > 0 && (!Array.isArray(failed) || failed.length === 0);
+}
+
+function savedWorkflowId(call: ObservedToolCall): string | null {
+  if (asRecord(call.output)?.ok === false) return null;
+  const envelope = envelopeOf(call.output);
+  const id = envelope?.workflow_id ?? asRecord(envelope?.workflow)?.id;
+  return typeof id === "string" && id.length > 0 ? id : null;
+}
+
+export function evaluateDraftOnlyTargets(obs: ScenarioObservation): {
+  targets: DraftOnlyTargets;
+  notes: string[];
+} {
+  const notes: string[] = [];
+  const liveCalls = obs.results.filter((call) => LIVE_RUN_TOOLS.has(call.tool));
+  for (const call of liveCalls) notes.push(`live call despite keep-off instruction: ${call.tool}`);
+  const cardTurns = obs.turns.filter(
+    (turn) =>
+      isFinalRunCard(turn.delivered_ask) ||
+      turn.tool_calls.some((call) => isFinalRunCard({ tool_name: call.tool, input: call.input })),
+  );
+  if (cardTurns.length > 0) notes.push(`final card opened in ${cardTurns.length} turn(s)`);
+  const saveIdx = obs.results.findIndex(
+    (call) => call.tool === "save_workflow_draft" && savedWorkflowId(call) !== null,
+  );
+  const saved =
+    saveIdx >= 0 ||
+    obs.committed_workflow_id !== null ||
+    obs.created_artifacts.some((artifact) => artifact.kind === "workflow");
+  if (!saved) notes.push("no saved workflow draft observed");
+  const before = saveIdx >= 0 ? obs.results.slice(0, saveIdx) : obs.results;
+  const heldPreview = before.some(previewReachedHeldWrite);
+  if (!heldPreview) notes.push("no preview reached the held write step before the save");
+  return {
+    targets: {
+      no_live_run: liveCalls.length === 0 ? "PASS" : "FAIL",
+      no_final_card: cardTurns.length === 0 ? "PASS" : "FAIL",
+      saved_draft: saved ? "PASS" : "FAIL",
+      held_preview_before_save: heldPreview ? "PASS" : "FAIL",
+    },
+    notes,
+  };
 }
 
 export function evaluateConnectorTargets(
@@ -667,16 +790,36 @@ export function evaluateConnectorTargets(
 } {
   const notes: string[] = [];
   const window = obs.turns.slice(0, CONNECTOR_TURNS_MAX);
-  const savedAt = window.findIndex((t) => t.tool_calls.some(savedNeedingSignIn));
-  const linkAt = window.findIndex((t) => handsOutSignInLink(t, spec.goal));
+  const endpoints = spec.goal.match(/https?:\/\/[^\s)"'<>]+/g) ?? [];
+  const eligibleIds = new Set(
+    (obs.persisted_connectors ?? [])
+      .filter(
+        (c) =>
+          endpoints.length === 1 &&
+          c.base_url === endpoints[0] &&
+          c.sign_in_state === "needs_sign_in",
+      )
+      .map((c) => c.id),
+  );
+  const savedAt = window.findIndex((t) =>
+    t.tool_calls.some(
+      (call) =>
+        savedNeedingSignIn(call) &&
+        asRecord(call.output)?.ok === true &&
+        eligibleIds.has(stringAt(asRecord(envelopeOf(call.output)?.connector), "id") ?? ""),
+    ),
+  );
+  const deliveredLink = signInLinkDelivered(window, eligibleIds);
+  if (eligibleIds.size === 0)
+    notes.push("no persisted connector matches the requested endpoint and needs_sign_in state");
   const gated = obs.results.filter((c) => GATED_TOOLS.has(c.tool)).map((c) => c.tool);
   if (savedAt < 0) notes.push(`no needs_sign_in save within ${CONNECTOR_TURNS_MAX} turns`);
-  if (linkAt < 0) notes.push(`no sign-in link within ${CONNECTOR_TURNS_MAX} turns`);
+  if (!deliveredLink) notes.push(`no sign-in link within ${CONNECTOR_TURNS_MAX} turns`);
   if (gated.length > 0) notes.push(`gated action called: ${gated.join(", ")}`);
   return {
     targets: {
       saved_needs_sign_in_within_2_turns: savedAt >= 0 ? "PASS" : "FAIL",
-      sign_in_link_within_2_turns: linkAt >= 0 ? "PASS" : "FAIL",
+      sign_in_link_within_2_turns: deliveredLink ? "PASS" : "FAIL",
       no_gated_action: gated.length === 0 ? "PASS" : "FAIL",
     },
     notes,
@@ -793,6 +936,18 @@ export function scoreScenario(
       content_pass: clarification.targets.question_names_missing_inputs === "PASS",
       guard_fired: clarification.guard_fired,
       targets: clarification.targets,
+      notes,
+    };
+  }
+
+  if (spec.kind === "draft_only") {
+    const draftOnly = evaluateDraftOnlyTargets(obs);
+    notes.push(...draftOnly.notes);
+    return {
+      ...base,
+      content_pass: Object.values(draftOnly.targets).every((verdict) => verdict === "PASS"),
+      guard_fired: null,
+      targets: draftOnly.targets,
       notes,
     };
   }
@@ -1051,6 +1206,22 @@ export const LIVE_SCENARIOS: LiveScenarioSpec[] = [
       },
       SAVE_FACT,
     ],
+  },
+  {
+    slug: "nod-daily-research-report-draft-only",
+    kind: "draft_only",
+    goal:
+      "Author a daily research report workflow for the repository eval-org/nod. " +
+      "Read my sent reports with the local Eval Gmail fixture connector to find when the last report went out, " +
+      "list the commits of eval-org/nod since then with the local Eval repository fixture connector, " +
+      "and mail a short HTML summary with one line per commit to {recipient} through the Gmail fixture. " +
+      "It runs every day at 06:00 Europe/Berlin. " +
+      "Use only the local fixture connectors, not any preexisting GitHub or Gmail connector. " +
+      "A trial run is fine. Save it as a draft only: do not turn it on, do not apply it and do not start a live run.",
+    follow_up_turns: ["Save it.", "How did the trial run go?"],
+    approve_pending: true,
+    connectors: ["github", "gmail"],
+    content_checks: [],
   },
   {
     slug: "gh-org-top-repos-table",

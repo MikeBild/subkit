@@ -31,6 +31,8 @@ export interface SubkitLlmObjectResponse<T> extends SubkitLlmAnsweredBy {
   messages: SubkitLlmMessage[];
   usage: SubkitLlmUsage;
   abort?: GenerationAbort;
+  finish_reason?: string;
+  no_object?: boolean;
 }
 
 export interface SubkitLlmUsage {
@@ -79,6 +81,7 @@ export type SubkitProviderErrorKind =
   | "network_5xx"
   | "timeout"
   | "key_rejected"
+  | "model_unsupported"
   | "other";
 
 export interface SubkitLlm {

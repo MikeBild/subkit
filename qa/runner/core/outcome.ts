@@ -79,11 +79,18 @@ function caseFrom(row: unknown, verified: boolean): CaseVerdict | null {
   const status: CaseStatus =
     raw === "passed" || raw === "failed" ? (verified ? raw : "inconclusive") : raw;
   const step = firstFailedStep(row);
+  const nested = isRecord(row.deviation) ? row.deviation.actual : undefined;
+  const observation =
+    typeof nested === "string" || typeof nested === "number" || typeof nested === "boolean"
+      ? nested
+      : undefined;
   return {
     id: row.id,
     status,
     expected: text(step?.expected ?? row.expected),
-    actual: text(step?.actual ?? row.actual ?? row.reason ?? row.message ?? row.error),
+    actual: text(
+      step?.actual ?? row.actual ?? row.reason ?? row.message ?? row.error ?? observation,
+    ),
     evidence: evidenceOf(row),
   };
 }
@@ -91,18 +98,24 @@ function caseFrom(row: unknown, verified: boolean): CaseVerdict | null {
 export function casesFrom(
   kind: Suite["kind"],
   receipt: unknown,
-): { readonly cases: CaseVerdict[]; readonly verified: boolean } {
+): {
+  readonly cases: CaseVerdict[];
+  readonly verified: boolean;
+  readonly undecidedReceipt?: boolean;
+} {
   if (!isRecord(receipt)) return { cases: [], verified: false };
   if (kind === "launcher") {
-    const verified =
-      (receipt.status === "passed" || receipt.status === "failed") &&
+    const logsMatch =
       Array.isArray(receipt.engine_log_missing) &&
       receipt.engine_log_missing.length === 0 &&
       (!Array.isArray(receipt.engine_log_unexpected) || receipt.engine_log_unexpected.length === 0);
+    const decisive = receipt.status === "passed" || receipt.status === "failed";
+    const verified = logsMatch && decisive;
     const rows = Array.isArray(receipt.attempts) ? receipt.attempts : [];
     return {
       cases: rows.map((row) => caseFrom(row, verified)).filter((row) => row !== null),
       verified,
+      undecidedReceipt: logsMatch && !decisive,
     };
   }
   const rows = Array.isArray(receipt.cases)
@@ -117,7 +130,7 @@ export function casesFrom(
 }
 
 export function assessSuite(suite: Suite, run: SuiteRun): SuiteResult {
-  const { cases, verified } = casesFrom(suite.kind, run.receipt);
+  const { cases, verified, undecidedReceipt } = casesFrom(suite.kind, run.receipt);
   const known = new Set(suite.cases);
   const relevant = cases.filter((row) => known.has(row.id));
   const missing = suite.cases.filter((id) => !relevant.some((row) => row.id === id));
@@ -147,11 +160,33 @@ export function assessSuite(suite: Suite, run: SuiteRun): SuiteResult {
           ? "The suite wrote no usable receipt"
           : `The suite exited ${run.exitCode} without a receipt`,
     };
+  if (run.exitCode === 77 && relevant.some((row) => row.status === "blocked"))
+    return {
+      outcome: "blocked",
+      cases: filled,
+      reason:
+        [
+          ...new Set(
+            relevant
+              .filter((row) => row.status === "blocked")
+              .map((row) => row.actual)
+              .filter(Boolean),
+          ),
+        ].join("; ") || "A journey was blocked by its environment",
+    };
+  if (!verified && filled.some((row) => row.status === "blocked"))
+    return {
+      outcome: "blocked",
+      cases: filled,
+      reason: "A journey was blocked by its environment",
+    };
   if (!verified)
     return {
       outcome: "inconclusive",
       cases: filled,
-      reason: "The suite could not verify its engine log",
+      reason: undecidedReceipt
+        ? "The launcher receipt has no decisive verdict"
+        : "The suite could not verify its engine log",
     };
   if (!run.cleanupVerified)
     return { outcome: "blocked", cases: filled, reason: "The suite left resources behind" };

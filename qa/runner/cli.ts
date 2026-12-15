@@ -125,6 +125,24 @@ function summarize(reports: readonly SuiteReport[], subject: Subject | null): st
       `| \`${report.suite}\` | ${report.outcome} | ${passed}/${report.cases.length} | ${issues} |`,
     );
   }
+  const publicationRows = reports.flatMap((report) =>
+    report.cases.flatMap((row) => (row.publication ? [{ suite: report.suite, ...row }] : [])),
+  );
+  if (publicationRows.length) {
+    lines.push("", "| Suite / Case | Outcome | Issue publication | Run |", "|---|---|---|---|");
+    for (const row of publicationRows) {
+      const publication = row.publication!;
+      const result =
+        publication.status === "failed"
+          ? `failed (${publication.reason})`
+          : publication.status === "published"
+            ? `published #${row.issue}`
+            : "disabled";
+      lines.push(
+        `| \`${row.suite} / ${row.id}\` | ${row.status} | ${result} | [workflow run](${publication.runUrl}) |`,
+      );
+    }
+  }
   for (const report of reports.filter((entry) => entry.diagnostic))
     lines.push(
       "",
@@ -170,6 +188,7 @@ async function commandPlan(args: string[]) {
     args,
     options: {
       kind: { type: "string" },
+      subject: { type: "string" },
       platform: { type: "string" },
       shards: { type: "string" },
       only: { type: "string" },
@@ -181,7 +200,7 @@ async function commandPlan(args: string[]) {
   const kind = values.kind === "release" ? "release" : "main";
   const planned = selectSuites(catalog, {
     platform: platformOf(values.platform),
-    subject: { kind } as Subject,
+    subject: values.subject ? await readSubject(resolve(values.subject)) : ({ kind } as Subject),
     only: selectionOf(catalog, values.only, values.tier),
     retestFirst: new Set(listOf(values.retest) ?? []),
   });
@@ -208,11 +227,7 @@ async function commandRun(args: string[]) {
     },
   });
   const { catalog, version } = await loadCatalog();
-  const only = selectionOf(
-    catalog,
-    [values.only, values.suites].filter(Boolean).join(" ") || undefined,
-    values.tier,
-  );
+  const only = selectionOf(catalog, values.only, values.tier);
   const workDir = resolve(values.out ?? ".journeys/run");
   await mkdir(workDir, { recursive: true });
   const subjectDir = values.subject ? resolve(values.subject) : join(workDir, "subject");
@@ -245,7 +260,7 @@ async function commandRun(args: string[]) {
       subjectEnv,
       trigger,
       occurrence: values.occurrence ?? occurrenceOf(trigger, subject, new Date(), runId),
-      runnerRevision: process.env.GITHUB_SHA ?? subject.commit,
+      runnerRevision: (await capture(["git", "rev-parse", "HEAD"], ROOT)).trim(),
       runUrl: process.env.GITHUB_RUN_ID
         ? `${process.env.GITHUB_SERVER_URL}/${REPO}/actions/runs/${process.env.GITHUB_RUN_ID}`
         : `https://github.com/${REPO}/tree/${subject.commit}`,
@@ -275,6 +290,7 @@ async function reportRetest(
   subject: Subject,
 ) {
   const row = reports
+    .filter((report) => report.error === undefined)
     .flatMap((report) => report.cases)
     .find((entry) => entry.id === retest.journey);
   if (row?.status !== "passed") return;

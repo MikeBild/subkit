@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { allowWorkspaceEgress } from '../../lib/workspace-egress.mjs';
 const env = process.env;
 const base = env.QA_BASE;
 assert.equal(new URL(base).hostname, '127.0.0.1');
@@ -60,6 +61,7 @@ try {
   cookie=local.response.headers.getSetCookie()[0].split(';')[0];
   prefix='/cockpit/i/'+local.result.installation_id+'/api';
   csrf=(await ok(prefix+'/v1/cockpit/bootstrap',{session:true})).csrf_token;
+  await allowWorkspaceEgress({base,prefix,cookie});
   const writer=await identity('collector');
   const independent=await identity('reader');
   assert.notEqual(writer.id, independent.id);
@@ -98,14 +100,7 @@ try {
     docs+':37-58; apps/engine/src/http/reference/subkit-desktop.en.md:135-146',
     'A PDF appears as a one-line filename summary with an exact, downloadable attachment. Non-PDF bytes labeled application/pdf get 422 and create neither an item nor a file.',async row=>{
       const filename='Übergabe 東京.pdf';
-      const pdf=execFileSync('python3',['-c',`
-import sys
-from reportlab.pdfgen import canvas
-document=canvas.Canvas(sys.stdout.buffer, invariant=1)
-document.drawString(72,720,"Synthetic QA handover")
-document.showPage()
-document.save()
-`]);
+      const pdf=readFileSync(new URL('./handover.pdf',import.meta.url));
       const inventory=async()=>({items:ids(await ok(route,reader)),files:ids(await ok('/v1/files',reader))});
       const before=await inventory();
       const wrong=await post(payload(filename,Buffer.from('Synthetic text only'),{content_type:'application/pdf'}));

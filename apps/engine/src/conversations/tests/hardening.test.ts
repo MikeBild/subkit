@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
-import { conversationMessages, llmUsage, tenants } from "../../db/schema/index.ts";
+import { conversationMessages, llmUsage } from "../../db/schema/index.ts";
 import type { LlmProviderError } from "../../llm/errors.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
-
+import { setWorkspaceModel } from "../../test-helpers/workspace-model.ts";
 import type { ConversationTool, ToolContext, ToolResult } from "../tools/index.ts";
 import { type TurnSignals, wrapTools } from "../tools/sdk-wrap.ts";
 import type { TurnEvent } from "../types.ts";
@@ -131,10 +131,7 @@ describe("conversations/hardening", () => {
 
   test("turn-level fallback retries with the fallback model on overloaded", async () => {
     resetMockProvider();
-    await ctx.testDb.db
-      .update(tenants)
-      .set({ llm_primary: "hardening-primary", llm_fallback: "hardening-fallback" })
-      .where(eq(tenants.id, ctx.tenant_id));
+    await setWorkspaceModel(ctx.tenant_id, "hardening-primary", "hardening-fallback");
 
     getMockProvider().setFailure("hardening-primary", "overloaded");
 
@@ -177,10 +174,7 @@ describe("conversations/hardening", () => {
 
   test("a provider that fails on primary and fallback leaves a visible reply pointing to the AI settings", async () => {
     resetMockProvider();
-    await ctx.testDb.db
-      .update(tenants)
-      .set({ llm_primary: "notice-primary", llm_fallback: "notice-fallback" })
-      .where(eq(tenants.id, ctx.tenant_id));
+    await setWorkspaceModel(ctx.tenant_id, "notice-primary", "notice-fallback");
     getMockProvider().setFailure("notice-primary", "overloaded");
     getMockProvider().setFailure("notice-fallback", "overloaded");
 
@@ -204,10 +198,7 @@ describe("conversations/hardening", () => {
 
   test("quota-exhausted on the same provider does not waste a fallback attempt", async () => {
     resetMockProvider();
-    await ctx.testDb.db
-      .update(tenants)
-      .set({ llm_primary: "quota-primary", llm_fallback: "quota-fallback" })
-      .where(eq(tenants.id, ctx.tenant_id));
+    await setWorkspaceModel(ctx.tenant_id, "quota-primary", "quota-fallback");
 
     getMockProvider().setFailure("quota-primary", "quota_exhausted");
     const noticesBefore = (await providerFailureNotices()).length;

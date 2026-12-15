@@ -1,6 +1,6 @@
 import { DEVICE_COMMAND_KINDS } from "@shared/device/protocol.ts";
 import { inferGraphqlOperation } from "@shared/side-effects.ts";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { AuditAction } from "../../audit/index.ts";
 import type { ResolvedPrincipal } from "../../auth/index.ts";
 import { DriverEnum, findConnectorRowBySlug, resolveUrl } from "../../connectors/index.ts";
@@ -11,6 +11,7 @@ import {
   connectors,
   type ExternalApprovalRule,
   externalApprovalPolicies,
+  fileLinks,
   schemaVersions,
   tasks,
   tenants,
@@ -27,7 +28,12 @@ type Policy = Pick<
 >;
 export type Action = Omit<ExternalApprovalRule, "mode">;
 export function sameAction(a: Action, b: Action): boolean {
-  return a.area === b.area && a.connector_id === b.connector_id && a.operation === b.operation;
+  return (
+    a.class === b.class &&
+    a.area === b.area &&
+    a.connector_id === b.connector_id &&
+    a.operation === b.operation
+  );
 }
 export function participates(policy: Policy, resource: Participation): boolean {
   return (
@@ -67,6 +73,7 @@ export async function readExternalPolicy(db: Executor, tenant: string) {
   });
 }
 export interface ExternalCall {
+  class?: "egress" | undefined;
   source?: "workflow";
   connector_id: string | null;
   method?: string;
@@ -113,17 +120,25 @@ export async function resolveExternalPolicy(db: Executor, tenant: string, call: 
   const policy = await readExternalPolicy(db, tenant);
   const inWorkflow = call.source === "workflow" || !!call.workflow_id;
   const direct = !inWorkflow && !call.task_id && !call.device_area;
-  if (!policy.rules.length && !direct) return null;
+  if (!policy.rules.length && !direct && call.class !== "egress") return null;
   const described = await describeExternalCall(db, tenant, call, policy);
   if (!described) return null;
   const { effect, base, operation } = described;
   const { area, write } = effect;
-  const implicitAsk = write && direct;
+  const implicitAsk = call.class === "egress" || (write && direct);
   const governing = governingRule(policy.rules, effect);
   const mode = governing?.mode ?? (implicitAsk ? "ask" : null);
   return mode
     ? {
+        class: call.class,
         mode,
+        scope: governing?.operation
+          ? ("action" as const)
+          : governing?.connector_id
+            ? ("connector" as const)
+            : governing && governing.area !== "workspace"
+              ? ("driver" as const)
+              : ("workspace" as const),
         reason: governing ? ("workspace_external_rule" as const) : ("write_gate" as const),
         ...(governing ? { rule_id: approvalRuleId(governing) } : {}),
         area,
@@ -136,6 +151,58 @@ export async function resolveExternalPolicy(db: Executor, tenant: string, call: 
         base,
       }
     : null;
+}
+
+const FILE_REFERENCE = /^(?:fid_)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+export async function resolveFileEgress(db: Executor, tenant: string, file: unknown) {
+  const id = typeof file === "string" ? FILE_REFERENCE.exec(file)?.[1] : undefined;
+  const [origin] = id
+    ? await db
+        .select({ connector_id: fileLinks.resource_id })
+        .from(fileLinks)
+        .where(
+          and(
+            eq(fileLinks.tenant_id, tenant),
+            eq(fileLinks.file_id, id),
+            eq(fileLinks.resource_type, "connector"),
+            eq(fileLinks.role, "call_output"),
+          ),
+        )
+        .orderBy(asc(fileLinks.created_at))
+        .limit(1)
+    : [];
+  const connectorRule = origin
+    ? await resolveExternalPolicy(db, tenant, {
+        class: "egress",
+        connector_id: origin.connector_id,
+        method: "GET",
+        path: "/",
+      })
+    : null;
+  if (connectorRule) return connectorRule;
+  const policy = await readExternalPolicy(db, tenant);
+  const governing = governingRule(policy.rules, {
+    class: "egress",
+    area: "workspace",
+    connector_id: null,
+    operation: null,
+  });
+  return {
+    class: "egress" as const,
+    mode: governing?.mode ?? ("ask" as const),
+    scope: "workspace" as const,
+    reason: governing ? ("workspace_external_rule" as const) : ("write_gate" as const),
+    ...(governing ? { rule_id: approvalRuleId(governing) } : {}),
+    area: "http" as const,
+    write: false,
+    revision: policy.revision,
+    operation: "read_file",
+    connector_id: null,
+    task_id: null,
+    workflow_id: null,
+    base: null,
+  };
 }
 
 export async function describeExternalCall(
@@ -165,7 +232,8 @@ export async function describeExternalCall(
     : [];
   if (
     call.connector_id
-      ? !connector || (policy.revision > 0 && !participates(policy, connector))
+      ? !connector ||
+        (call.class !== "egress" && policy.revision > 0 && !participates(policy, connector))
       : !call.device_area && (!inWorkflow || !call.path)
   )
     return null;
@@ -205,7 +273,7 @@ export async function describeExternalCall(
         ? operation !== "read"
         : area === "mcp" || (call.write ?? !["GET", "HEAD", "LIST"].includes(call.method ?? "GET"));
   return {
-    effect: { area, connector_id: call.connector_id, operation, write },
+    effect: { class: call.class, area, connector_id: call.connector_id, operation, write },
     operation,
     base: connector?.base ?? null,
   };
@@ -366,6 +434,7 @@ export async function verifyExternalReceipt(
   });
   if (
     current?.mode !== "allow" ||
+    current.class !== receipt.class ||
     current.area !== receipt.area ||
     current.revision !== receipt.revision ||
     current.base !== receipt.base ||

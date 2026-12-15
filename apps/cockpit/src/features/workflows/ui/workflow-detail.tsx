@@ -25,6 +25,7 @@ import {
 } from "@/app/links";
 import { LeadText, Section, StatusStrip } from "@/components/cockpit/patterns";
 import { Page } from "@/components/cockpit/patterns/page";
+import { useChatEntry } from "@/features/chat";
 import { RunOutputView } from "@/features/runs";
 import { LOCALE_TAGS, type TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
@@ -43,6 +44,7 @@ import {
   AVERAGE_RUNS,
   authorityKey,
   averageMs,
+  configuredEnvironmentOf,
   confirmedRun,
   DETAIL_RUNS,
   latestResultValue,
@@ -285,10 +287,12 @@ export function WorkflowDetail({
     };
   });
   const versionList = (versions.data?.items ?? []).slice().reverse();
-  const change = () => void navigate({ to: chatNewHref({ workflowId: id, references: [] }) });
+  const chat = useChatEntry(id, chatNewHref({ workflowId: id, references: [] }), canChat);
+  const change = () => void navigate({ to: chat.href });
   const authority = authorityOf(workflow);
   const confirmed = confirmedRun(authority, workflow.current_version_id);
-  const environment = runEnvironmentOf(
+  const environment = runEnvironmentOf(authority, workflow.current_version_id);
+  const configured = configuredEnvironmentOf(
     authority,
     workflow.current_version_id,
     workflow.schedule?.execution_mode,
@@ -322,7 +326,7 @@ export function WorkflowDetail({
               {
                 id: "environment",
                 title: t("wfc.environment"),
-                content: t(ENV_KEYS[environment === "prod" ? "prod" : "dev"]),
+                content: t(ENV_KEYS[configured === "prod" ? "prod" : "dev"]),
               },
               {
                 id: "authority",
@@ -342,6 +346,7 @@ export function WorkflowDetail({
               approvedRun={confirmed ? { versionId: confirmed.versionId } : null}
               onRequestApproval={confirmed ? undefined : onRequestApproval}
               triggerLabel={t("wfc.run")}
+              secondary={!confirmed}
               disabled={!canRun}
               openOnAnchor={WORKFLOW_RUN_ANCHOR}
             />
@@ -349,10 +354,20 @@ export function WorkflowDetail({
               <Button
                 data-testid="workflow-change"
                 type="button"
-                variant="outline"
+                variant={confirmed ? "outline" : "default"}
                 onClick={change}
               >
                 {t("wfc.change")}
+              </Button>
+            ) : null}
+            {canChat && chat.newChatHref ? (
+              <Button
+                data-testid="workflow-new-chat"
+                type="button"
+                variant="outline"
+                onClick={() => void navigate({ to: chat.newChatHref ?? chat.href })}
+              >
+                {t("remedy.newChat")}
               </Button>
             ) : null}
             {canWrite ? (
@@ -405,7 +420,12 @@ export function WorkflowDetail({
               <EmptyState inline title={t("wfc.noResult")} />
             </>
           ) : (
-            <RunOutputView value={result} label={t("wfc.result")} testId="workflow-latest-result" />
+            <RunOutputView
+              value={result}
+              label={t("wfc.result")}
+              executionId={latest?.id}
+              testId="workflow-latest-result"
+            />
           )}
         </section>
         {children}

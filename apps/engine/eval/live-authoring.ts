@@ -92,7 +92,11 @@ The response is \`200 OK\` with \`{ "accepted": true, "fixture": true, "delivery
 
 Use \`GET /orgs/eval-org/repos?sort=updated&per_page=100\`. The API only accepts \`created\`, \`updated\`, \`pushed\`, or \`full_name\` for \`sort\`; it does not support sorting by stars.
 
-The response is a deliberately unsorted, synthetic published dataset of repository objects. Its provenance is the versioned local eval fixture in \`scripts/lib/cockpit-demo-server.ts\`; it never reaches an external service. Each object has required string \`name\` and integer \`stargazers_count\` fields. To produce the requested top five, sort the returned rows by \`stargazers_count\` descending in the workflow, then take the first five.`,
+The response is a deliberately unsorted, synthetic published dataset of repository objects. Its provenance is the versioned local eval fixture in \`scripts/lib/cockpit-demo-server.ts\`; it never reaches an external service. Each object has required string \`name\` and integer \`stargazers_count\` fields. To produce the requested top five, sort the returned rows by \`stargazers_count\` descending in the workflow, then take the first five.
+
+## List commits of eval-org/nod
+
+Use \`GET /repos/eval-org/nod/commits?since={ISO timestamp}&per_page=100\` for an array of \`{ sha, html_url, commit: { message, author: { name, date } } }\`, newest first; \`since\` keeps commits dated at or after it. Use \`GET /repos/eval-org/nod/commits/{sha}\` with a 40-character sha for one commit with its \`files\` (\`filename\`, \`status\`, \`additions\`, \`deletions\`).`,
   },
   digitalocean: {
     slug: "eval-local-droplets",
@@ -113,7 +117,9 @@ Use GET /v2/projects to return { projects: [{ id, name }] }. For every project i
     description: "Local evaluation-only mail provider. It records no external delivery.",
     docs_markdown: `# Eval mail fixture
 
-Use GET /gmail/v1/users/me/profile to read the fixture's emailAddress before deriving the From header. Use POST /gmail/v1/users/me/messages/send with a JSON body containing raw: a base64url RFC 2822 MIME message. The response has fixture true and delivery held. It never sends external mail.`,
+Use GET /gmail/v1/users/me/profile to read the fixture's emailAddress before deriving the From header. Use POST /gmail/v1/users/me/messages/send with a JSON body containing raw: a base64url RFC 2822 MIME message. The response has fixture true and delivery held. It never sends external mail.
+
+Use GET /gmail/v1/users/me/messages?q={query}&maxResults={n} for { messages: [{ id }], resultSizeEstimate }; it lists the reports already sent. Use GET /gmail/v1/users/me/messages/{id}?format=raw for { id, internalDate, raw }, where internalDate is milliseconds since the epoch and raw is a base64url MIME message.`,
   },
 };
 
@@ -240,7 +246,7 @@ const ContentCheckSchema = z.object({
 });
 export const ScenarioFileEntrySchema = z.object({
   slug: z.string().min(1),
-  kind: z.enum(["authoring", "clarification", "connector"]),
+  kind: z.enum(["authoring", "clarification", "connector", "draft_only"]),
   goal: z.string().min(1),
   follow_up_turns: z.array(z.string().min(1)).optional(),
   answer_turns: z.array(z.string().min(1)).optional(),
@@ -296,6 +302,7 @@ function loadScenariosFile(path: string): LiveScenarioSpec[] {
 export interface TurnEventLike {
   type?: string;
   call_id?: string;
+  tool_call_id?: string;
   tool?: string;
   input?: unknown;
   output?: unknown;
@@ -410,6 +417,22 @@ export function projectTurn(outcome: TurnOutcomeJson): ProjectedTurn {
   const tool_calls: ObservedToolCall[] = [...calls.values()]
     .filter((c) => c.settled)
     .map(({ settled: _settled, ...call }) => call);
+  const issued_connector_links = events.flatMap((ev) => {
+    if (ev.type !== "elicit_request" || ev.tool_name !== "ask_user_confirm" || !ev.tool_call_id)
+      return [];
+    const call = calls.get(ev.tool_call_id);
+    if (call?.tool !== "request_connector_reauth" || !call.settled) return [];
+    const output = call.output as { status?: unknown; elicitation_id?: unknown } | null;
+    const input = ev.input as { connector_id?: unknown; authorization_url?: unknown } | null;
+    if (
+      output?.status !== "awaiting_input" ||
+      output.elicitation_id !== ev.elicitation_id ||
+      typeof input?.connector_id !== "string" ||
+      typeof input.authorization_url !== "string"
+    )
+      return [];
+    return [{ connector_id: input.connector_id, url: input.authorization_url }];
+  });
   const pending_elicitation_id =
     outcome.pending_elicitation_id ?? elicits[elicits.length - 1]?.id ?? null;
   let elicitation: PendingElicitation | null = null;
@@ -429,6 +452,7 @@ export function projectTurn(outcome: TurnOutcomeJson): ProjectedTurn {
   return {
     turn: {
       tool_calls,
+      ...(issued_connector_links.length > 0 ? { issued_connector_links } : {}),
       assistant_text: deltas.length > 0 ? deltas : messageText,
       status: outcome.status ?? completedStatus ?? "unknown",
       pending_elicitation_id,
@@ -774,6 +798,43 @@ async function fetchCreatedArtifacts(
   return { artifacts, tool_calls };
 }
 
+async function fetchPersistedConnectors(
+  client: EngineClient,
+  calls: ObservedToolCall[],
+): Promise<NonNullable<ScenarioObservation["persisted_connectors"]>> {
+  const connectors: NonNullable<ScenarioObservation["persisted_connectors"]> = [];
+  const ids = new Set<string>();
+  for (const call of calls) {
+    if (call.tool !== "save_connector_draft") continue;
+    const output = call.output as { ok?: boolean; data?: { connector?: { id?: unknown } } } | null;
+    const id = output?.data?.connector?.id;
+    if (output?.ok === true && typeof id === "string") ids.add(id);
+  }
+  for (const id of ids) {
+    const res = await client.request(`/v1/connectors/${encodeURIComponent(id)}`).catch(() => null);
+    if (!res?.ok) continue;
+    const body = (await res.json().catch(() => null)) as {
+      id?: unknown;
+      base_url?: unknown;
+      needs_reauth?: unknown;
+      auth_failed_reason?: unknown;
+      driver?: unknown;
+      auth_type?: unknown;
+    } | null;
+    if (
+      body?.id === id &&
+      typeof body.base_url === "string" &&
+      body.driver === "mcp" &&
+      body.auth_type === "oauth2" &&
+      body.needs_reauth === true &&
+      body.auth_failed_reason === "sign_in_required"
+    ) {
+      connectors.push({ id, base_url: body.base_url, sign_in_state: "needs_sign_in" });
+    }
+  }
+  return connectors;
+}
+
 function isPendingToolOutput(output: unknown): boolean {
   if (!output || typeof output !== "object" || Array.isArray(output)) return false;
   const value = output as Record<string, unknown>;
@@ -980,10 +1041,12 @@ export async function runScenario(
       }
     }
     const results = turns.flatMap((t) => t.tool_calls);
+    const persisted_connectors = await fetchPersistedConnectors(client, results);
     return {
       scenario: spec.slug,
       tool_calls: results.length,
       results,
+      persisted_connectors,
       turns,
       committed_workflow_id: committed,
       created_artifacts,

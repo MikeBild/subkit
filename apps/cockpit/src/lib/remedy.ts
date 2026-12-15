@@ -1,4 +1,10 @@
-import { attentionHref, chatNewHref, connectorHref, workflowAutomationHref } from "@/app/links";
+import {
+  attentionHref,
+  chatNewHref,
+  connectorHref,
+  conversationContinueHref,
+  workflowAutomationHref,
+} from "@/app/links";
 import { failureRemedy } from "@/lib/failure-remedy";
 import type { TranslationKey } from "@/lib/i18n";
 
@@ -29,6 +35,7 @@ export interface Remedy {
   kind: RemedyKind;
   labelKey: TranslationKey;
   href: string;
+  newChatHref?: string;
 }
 
 export interface RemedyInput {
@@ -45,6 +52,7 @@ export interface RemedyInput {
   canRun: boolean;
   canChat: boolean;
   prompt?: string | null;
+  openConversationId?: string | null;
 }
 
 export function remedyFor(input: RemedyInput): Remedy | null {
@@ -86,19 +94,23 @@ export function remedyFor(input: RemedyInput): Remedy | null {
     return { kind: "retry", labelKey: REMEDY_LABEL.retry, href: "" };
   }
   if (input.canChat) {
-    return {
-      kind: "chat",
-      labelKey: REMEDY_LABEL.chat,
-      href: chatNewHref({
-        prompt: input.prompt ?? null,
-        workflowId: input.workflowId ?? null,
-        executionId: input.executionId ?? null,
-        references: [
-          ...(input.workflowId ? [{ type: "workflow" as const, id: input.workflowId }] : []),
-          ...(input.executionId ? [{ type: "execution" as const, id: input.executionId }] : []),
-        ],
-      }),
-    };
+    const newChatHref = chatNewHref({
+      prompt: input.prompt ?? null,
+      workflowId: input.workflowId ?? null,
+      executionId: input.executionId ?? null,
+      references: [
+        ...(input.workflowId ? [{ type: "workflow" as const, id: input.workflowId }] : []),
+        ...(input.executionId ? [{ type: "execution" as const, id: input.executionId }] : []),
+      ],
+    });
+    return input.openConversationId
+      ? {
+          kind: "chat",
+          labelKey: REMEDY_LABEL.chat,
+          href: conversationContinueHref(input.openConversationId, input.prompt ?? null),
+          newChatHref,
+        }
+      : { kind: "chat", labelKey: REMEDY_LABEL.chat, href: newChatHref };
   }
   return null;
 }

@@ -6,7 +6,7 @@ import {
 } from "@/features/chat/model/declined-save-fixture";
 import type { Locale } from "@/lib/i18n";
 import { CONVERSATION, conversationRecord, textMessage } from "./conversation-journey-fixtures";
-import { journeys, mount } from "./journey-fixtures";
+import { journeys, type MountOptions, mount } from "./journey-fixtures";
 import { BASE_PERMISSIONS, USER } from "./workspace-journey-fixtures";
 
 const isolated = journeys(import.meta.path);
@@ -33,17 +33,23 @@ const LIST = [
   record(WAITING, "Preisseite beobachten", yesterday, { outcome: "awaiting_you" }),
 ];
 
-async function open(path: string, locale: Locale) {
+async function open(
+  path: string,
+  locale: Locale,
+  extra: Pick<MountOptions, "bootstrap" | "routes"> = {},
+) {
   return mount(path, {
     locale,
     permissions: [...BASE_PERMISSIONS, "conversation:read", "conversation:write"],
+    ...(extra.bootstrap ? { bootstrap: extra.bootstrap } : {}),
     routes: {
+      ...extra.routes,
       "/v1/conversations": (url) => ({
         items: url.searchParams.get("hidden") === "only" ? [] : LIST,
         next_cursor: null,
       }),
       [`/v1/conversations/${CONVERSATION}`]: () => ({
-        conversation: { ...conversationRecord("Rechnungen ablegen"), model: "claude-sonnet" },
+        conversation: { ...conversationRecord("Rechnungen ablegen"), model: "claude-sonnet-5-5" },
         owner: { id: USER, kind: "user", name: "Mira" },
         created_resources: [],
         messages: [textMessage("m1", "user", "Lege die Rechnungen ab.")],
@@ -87,13 +93,65 @@ async function groupsAndPin(locale: Locale) {
 async function detailsAndModel(locale: Locale) {
   const app = await open(`/chat/${CONVERSATION}`, locale);
   app.at(`/chat/${CONVERSATION}`);
-  expect(app.find("chat-composer-model")?.textContent).toContain("claude-sonnet");
+  const model = app.find("chat-composer-model");
+  expect(model?.textContent).toContain("Claude Sonnet 5.5");
+  expect(model?.textContent).not.toContain("claude-sonnet-5-5");
+  expect(model?.getAttribute("title")).toBe("claude-sonnet-5-5");
   expect(app.find("chat-context")).toBeNull();
   await app.click("chat-context-toggle");
   expect(app.find("chat-context")).not.toBeNull();
   expect(app.find("chat-context-toggle")?.getAttribute("aria-expanded")).toBe("true");
   await app.click("details-close");
   expect(app.find("chat-context")).toBeNull();
+  expect(app.missingKeys()).toEqual([]);
+}
+
+async function chooseModel(locale: Locale) {
+  const patches: unknown[] = [];
+  const app = await open(`/chat/${CONVERSATION}`, locale, {
+    bootstrap: {
+      ai_access: {
+        configured: true,
+        provider: "openai",
+        model: "gpt-6.2-astra",
+        own_key: true,
+        chat_models: [
+          { model: "gpt-6.2-astra", name: "GPT-6.2 Astra", provider: "openai", checked: null },
+          {
+            model: "claude-opus-5-5",
+            name: "Claude Opus 5.5",
+            provider: "anthropic",
+            checked: true,
+          },
+          { model: "gpt-5.6-sol", name: "GPT-5.6 Sol", provider: "openai", checked: false },
+        ],
+      },
+    },
+    routes: {
+      [`PATCH /v1/conversations/${CONVERSATION}`]: (_url, init) => {
+        const body = JSON.parse(String(init?.body ?? "{}")) as { model?: string };
+        patches.push(body);
+        return { ...conversationRecord("Rechnungen ablegen"), model: body.model ?? null };
+      },
+    },
+  });
+  app.at(`/chat/${CONVERSATION}`);
+  const trigger = app.find("chat-composer-model");
+  expect(trigger?.textContent).toContain("GPT-6.2 Astra");
+  expect(trigger?.getAttribute("title")).toBe("gpt-6.2-astra");
+  expect(trigger?.getAttribute("aria-label")).toBe(
+    app.t("chat.composer.modelPick", { model: "GPT-6.2 Astra" }),
+  );
+  await app.press("chat-composer-model");
+  expect(app.find("chat-composer-model-gpt-6.2-astra")?.textContent).toContain(
+    app.t("chat.composer.modelUnchecked"),
+  );
+  const failed = app.find("chat-composer-model-gpt-5.6-sol");
+  expect(failed?.textContent).toContain(app.t("chat.composer.modelFailed"));
+  expect(failed?.getAttribute("aria-disabled")).toBe("true");
+  await app.press("chat-composer-model-claude-opus-5-5");
+  expect(patches).toEqual([{ model: "claude-opus-5-5" }]);
+  expect(app.find("chat-composer-model")?.textContent).toContain("Claude Opus 5.5");
   expect(app.missingKeys()).toEqual([]);
 }
 
@@ -137,6 +195,12 @@ isolated("Chat page (en) › focus, groups, pin moves to Pinned, list closes", (
   groupsAndPin("en"),
 );
 
+isolated("Chat page (de) › the composer switches to another chat model by its display name", () =>
+  chooseModel("de"),
+);
+isolated("Chat page (en) › the composer switches to another chat model by its display name", () =>
+  chooseModel("en"),
+);
 isolated("Chat page (de) › details open and close, the composer shows the model", () =>
   detailsAndModel("de"),
 );

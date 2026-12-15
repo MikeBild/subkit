@@ -33,6 +33,8 @@ EXPECTED = {
     },
 }
 extra = import_module("workflow-data")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from workspace_egress import allow_workspace_egress
 EXPECTED.update(extra.EXPECTED)
 receipts = []
 
@@ -230,6 +232,7 @@ try:
                   admin_email="qa-editor@example.test", tenant_name="Synthetic QA files",
                   llm_provider="mock", llm_api_key="mock"), expected=200)
     admin = boot["api_key"]
+    allow_workspace_egress(BASE, admin)
     author = identity(admin, "editor")
     reader = identity(admin, "reviewer", "admin" if MODE in extra.EXPRESSIONS else "member")
     if MODE in extra.EXPRESSIONS:

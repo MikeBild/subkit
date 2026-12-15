@@ -52,8 +52,6 @@ export const tenants = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     slug: text("slug").notNull(),
     display_name: text("display_name").notNull(),
-    llm_primary: text("llm_primary"),
-    llm_fallback: text("llm_fallback"),
     egress_guard_mode: egressGuardModeEnum("egress_guard_mode"),
     timezone: text("timezone"),
     language: text("language").$type<WorkspaceLanguage>().default("en").notNull(),

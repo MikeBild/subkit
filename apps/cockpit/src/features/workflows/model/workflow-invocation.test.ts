@@ -5,6 +5,7 @@ import {
   hasFixedInput,
   hiddenInvocationKey,
   hiddenInvocationLists,
+  hookBadge,
   invocationModes,
   isWorkflowInvocation,
   SCHEDULE_STATE_KEYS,
@@ -179,5 +180,20 @@ describe("what a call will be", () => {
     expect(CATALOGS.de["invocation.http.unconfirmed"]).toContain("nicht bestätigt");
     expect(CATALOGS.de["invocation.http.unconfirmed"]).toContain("Probe-Run");
     expect(CATALOGS.en["invocation.http.unconfirmed"]).toContain("not confirmed");
+  });
+});
+
+describe("hookBadge", () => {
+  test("shows a hook as active only with a live run approval", () => {
+    expect(hookBadge("active", true)).toEqual({
+      state: "active",
+      key: "invocation.hook.state.active",
+    });
+    expect(hookBadge("active", false)).toEqual({
+      state: "pending",
+      key: "invocation.hook.state.held",
+    });
+    expect(hookBadge("held", true).state).toBe("pending");
+    expect(hookBadge("inactive", true).state).toBe("inactive");
   });
 });

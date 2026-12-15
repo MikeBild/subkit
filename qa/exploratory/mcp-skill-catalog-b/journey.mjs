@@ -10,7 +10,7 @@ assert.equal(new URL(base).hostname, '127.0.0.1');
 const now = () => new Date().toISOString();
 const report = { started: now(), surface: 'MCP skill catalog and independent Engine HTTP', http: [], mcp: [], attempts: [] };
 const trace = () => randomBytes(16).toString('hex');
-let cookie, prefix, csrf, browser;
+let cookie, prefix, csrf, browser, editorContext;
 
 async function http(path, { method = 'GET', body, key, session, headers = {} } = {}) {
   const id = trace();
@@ -101,18 +101,27 @@ try {
       if (typeof pending.approval_url!=='string' || !pending.approval_url) throw new Error('No hosted approval URL returned by the configured Engine');
       const destination=new URL(pending.approval_url,base);
       if(destination.origin!==base) throw new Error('Approval is not on the isolated Engine');
-      if(!browser) {
-        const { chromium }=createRequire(import.meta.url)('playwright');
-        browser=await chromium.launch({executablePath: env.QA_CHROMIUM_EXECUTABLE});
+      if (!editorContext) {
+        const { chromium } = createRequire(import.meta.url)('playwright');
+        browser ??= await chromium.launch({executablePath: env.QA_CHROMIUM_EXECUTABLE});
+        const context = await browser.newContext({locale: 'en-US'});
+        try {
+          const login = await context.newPage();
+          await login.goto(base+'/cockpit');
+          await login.getByTestId('auth-provider-api-key').click({timeout:8000});
+          const field = login.locator('input[name=api_key]').filter({visible:true}).first();
+          await field.fill(author.key);
+          await field.locator('xpath=ancestor::form').locator('button[type=submit]').click();
+          await login.waitForURL(/\/cockpit(?:[/?#]|$)/,{timeout:8000});
+          await field.waitFor({state:'hidden',timeout:8000});
+          await login.close();
+          editorContext = context;
+        } catch (error) {
+          await context.close();
+          throw error;
+        }
       }
-      const context=await browser.newContext({locale:'en-US'});
-      const page=await context.newPage();
-      await page.goto(base+'/cockpit');
-      await page.getByTestId('auth-provider-api-key').click({timeout:8000});
-      const field=page.locator('input[name=api_key]').filter({visible:true}).first();
-      await field.fill(author.key);
-      await field.locator('xpath=ancestor::form').locator('button[type=submit]').click();
-      await page.waitForURL(/\/cockpit(?:[/?#]|$)/,{timeout:8000});
+      const page = await editorContext.newPage();
       const observed=[];
       const capture=async response=>{
         const url=new URL(response.url());
@@ -124,12 +133,12 @@ try {
       try {
         await page.goto(destination.href);
         await page.getByRole('button',{name:'Allow once',exact:true}).click({timeout:10000});
-        await page.getByRole('heading',{name:'Allowed once',exact:true}).waitFor({timeout:10000});
+        await page.getByRole('heading',{name:'Allowed',exact:true}).waitFor({timeout:10000});
         row.edit.approval='Allow once';
         result=await client.call('confirm_tool_call',{tool:'update_skill',confirm_id:pending.tool_call_id},{includeProtocolStatus:true});
       } finally {
         await Promise.all(observed);
-        await context.close();
+        await page.close();
       }
     }
     row.edit.final={status:result.status??null,ok:result.ok??null,error:result.data?.error??result.error??null,

@@ -20,6 +20,7 @@ export {
   type SpokenEntry,
 } from "./bubble-model";
 export { type ChatChoice, chatChoice } from "./choice";
+export { type DecisionFailure, decisionFailure } from "./decision-failure";
 export {
   type DeviceApprovalRow,
   type DeviceConfirmation,

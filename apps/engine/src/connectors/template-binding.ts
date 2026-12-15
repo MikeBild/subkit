@@ -161,6 +161,19 @@ export async function resolveConnectorOAuthConfig(
   return res.ok ? res.config : null;
 }
 
+function pairedClientSecret(
+  client_id: string,
+  sources: readonly { client_id?: unknown; client_secret?: unknown }[],
+): string | null {
+  for (const source of sources) {
+    const secret = nonEmptyString(source.client_secret);
+    if (!secret) continue;
+    const owner = nonEmptyString(source.client_id);
+    if (owner === null || owner === client_id) return secret;
+  }
+  return null;
+}
+
 export async function resolveConnectorOAuthConfigDetailed(
   db: Executor,
   tenant_id: string,
@@ -201,10 +214,11 @@ export async function resolveConnectorOAuthConfigDetailed(
     issuer_url,
     client_id,
   };
-  const client_secret =
-    nonEmptyString(dynamicCred?.client_secret) ??
-    nonEmptyString(o.client_secret) ??
-    nonEmptyString(templateCreds?.client_secret);
+  const client_secret = pairedClientSecret(client_id, [
+    { client_id: dynamicCred?.client_id, client_secret: dynamicCred?.client_secret },
+    { client_id: o.client_id, client_secret: o.client_secret },
+    { client_id: templateCreds?.client_id, client_secret: templateCreds?.client_secret },
+  ]);
   if (client_secret) out.client_secret = client_secret;
   const authorization_endpoint =
     nonEmptyString(o.authorization_endpoint) ??

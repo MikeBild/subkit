@@ -1,10 +1,10 @@
 // Mutation check (spec quality rule): the recorded observations of a real run on the pinned
-// release pass under the journey's expectation and fail under the flipped one. Live variant:
-// QA_FLIP_EXPECTATION=1 bash local.sh <results> must report `failed`.
+// 13.3.0 release pass under its frozen historical expectation and fail under the flipped one.
+// Current form observations are covered by qa/runner/connector-address-form.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { EXPECTATION, FLIPPED, MESSAGE, decide, shows } from './decide.mjs';
+import { EXPECTATION, FLIPPED, MESSAGE, decide, shows } from './fixtures/decide-v13.3.0.mjs';
 
 const recorded = JSON.parse(readFileSync(new URL('./fixtures/observed-v13.3.0.json', import.meta.url))).observed;
 const copy = () => JSON.parse(JSON.stringify(recorded));

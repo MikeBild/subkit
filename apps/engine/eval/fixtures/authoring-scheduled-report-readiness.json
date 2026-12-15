@@ -1,0 +1,183 @@
+{
+  "name": "authoring-scheduled-report-readiness",
+  "description": "A scheduled research report modeled on the one SubKit's authoring agent saved on 13.12.2026 (list sent reports, read each one, read the repository's commits, send a multipart report mail). The shape as first saved is not approvable, and the gate names every blocking step with a code the repair loop can act on: unbounded paging, a per-item read without a boundary and a report mail without a declared delivery. The repaired shape is approvable for repeated runs. A declared schedule that starts without the workflow's required input is not approvable either: readiness names the trigger with schedule_input_missing, because every scheduled run would stop for missing input. Hosts and addresses are anonymised.",
+  "flow": "generate",
+  "input": {
+    "environment": "prod",
+    "broken": {
+      "name": "Daily research report (modeled on the first saved shape)",
+      "execution_privacy": "sensitive",
+      "steps": [
+        {
+          "kind": "request",
+          "id": "gmail_list",
+          "method": "GET",
+          "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages",
+          "query": {
+            "q": "in:sent subject:\"Daily research report\"",
+            "maxResults": 20
+          },
+          "pagination": {
+            "strategy": "cursor",
+            "cursor_request_param": "pageToken",
+            "cursor_response_path": "$.nextPageToken",
+            "max_pages": 3
+          }
+        },
+        {
+          "kind": "request",
+          "id": "gmail_messages",
+          "method": "GET",
+          "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/${item.id}",
+          "for_each": "(s) => s.gmail_list.data.messages",
+          "query": {
+            "format": "raw"
+          }
+        },
+        {
+          "kind": "request",
+          "id": "commits",
+          "method": "GET",
+          "url": "https://api.github.example.test/repos/eval-org/nod/commits",
+          "query": {
+            "per_page": 100
+          },
+          "expected_statuses": [200]
+        },
+        {
+          "kind": "transform",
+          "id": "build_mime",
+          "language": "javascript",
+          "expression": "return { raw: 'eval' };"
+        },
+        {
+          "kind": "request",
+          "id": "send_report",
+          "method": "POST",
+          "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body": {
+            "raw": "${scope.build_mime.data.raw}"
+          },
+          "max_retries": 0,
+          "expected_statuses": [200]
+        }
+      ]
+    },
+    "repaired": {
+      "name": "Daily research report (repaired)",
+      "execution_privacy": "sensitive",
+      "steps": [
+        {
+          "kind": "request",
+          "id": "gmail_list",
+          "method": "GET",
+          "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages",
+          "query": {
+            "q": "in:sent subject:\"Daily research report\"",
+            "maxResults": 20
+          }
+        },
+        {
+          "kind": "request",
+          "id": "gmail_messages",
+          "method": "GET",
+          "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/${item.id}",
+          "for_each": "(s) => s.gmail_list.data.messages",
+          "query": {
+            "format": "raw"
+          },
+          "boundary": {
+            "variables": {
+              "item.id": {
+                "class": "identifier"
+              }
+            },
+            "max_body_bytes": 0,
+            "max_calls": 20
+          }
+        },
+        {
+          "kind": "request",
+          "id": "commits",
+          "method": "GET",
+          "url": "https://api.github.example.test/repos/eval-org/nod/commits",
+          "query": {
+            "per_page": 100
+          },
+          "expected_statuses": [200]
+        },
+        {
+          "kind": "transform",
+          "id": "build_mime",
+          "language": "javascript",
+          "expression": "return { raw: 'eval' };"
+        },
+        {
+          "kind": "request",
+          "id": "send_report",
+          "method": "POST",
+          "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body": {
+            "raw": "${scope.build_mime.data.raw}"
+          },
+          "max_retries": 0,
+          "expected_statuses": [200],
+          "report_delivery": {
+            "kind": "gmail_report",
+            "to": "owner@example.test",
+            "from": "owner@example.test",
+            "content_type": "multipart/alternative"
+          }
+        }
+      ]
+    },
+    "scheduled_without_required_input": {
+      "trigger": {
+        "kind": "schedule",
+        "cron": "0 6 * * *",
+        "tz": "Europe/Berlin"
+      },
+      "input_schema": {
+        "type": "object",
+        "required": ["recipient"],
+        "properties": {
+          "recipient": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      }
+    }
+  },
+  "expected": {
+    "broken_state": "repair_required",
+    "broken_issues": [
+      {
+        "step_id": "gmail_list",
+        "code": "pagination_without_boundary"
+      },
+      {
+        "step_id": "gmail_messages",
+        "code": "no_boundary"
+      },
+      {
+        "step_id": "send_report",
+        "code": "report_delivery_unprepared"
+      }
+    ],
+    "repaired_state": "eligible",
+    "scheduled_without_required_input": {
+      "state": "repair_required",
+      "issue": {
+        "step_id": "trigger",
+        "code": "schedule_input_missing"
+      }
+    }
+  }
+}

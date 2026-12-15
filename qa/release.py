@@ -8,6 +8,7 @@ import shutil
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
@@ -176,12 +177,8 @@ def engine_image(version):
     return f"{ENGINE}:{version}@{digest}", platform_digest, config_digest, config["config"].get("Labels") or {}
 
 
-def resolve(metadata, *, native_only=False):
-    record(metadata)
+def release_assets(metadata):
     tag = metadata["tag"]
-    version = tag.removeprefix("v")
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-.][0-9A-Za-z.-]+)?", version):
-        raise ValueError("Release tag does not map to a supported SubKit version")
     release = api(f"releases/{metadata['release_id']}")
     if (release["draft"] or release["tag_name"] != tag or
             release["published_at"] != metadata["published_at"]):
@@ -203,6 +200,39 @@ def resolve(metadata, *, native_only=False):
             asset_sizes[asset["name"]] = size
         if len(current) < 100:
             break
+    return assets, asset_sizes
+
+
+def check_entries(metadata, manifest, entries, verified, assets, asset_sizes):
+    # The desktop job uploads signed manifests alongside binaries, then updater
+    # metadata. Only missing desktop digests can be pending publication.
+    delays = iter((1, 2, 4, 8))
+    while True:
+        for name, digest in verified.items():
+            if assets.get(name) != digest:
+                raise ValueError(f"Signed checksum disagrees with GitHub for {name}")
+        missing = []
+        for name, digest in entries.items():
+            if assets.get(name) is None and manifest == "SHA256SUMS-desktop":
+                missing.append(name)
+            elif assets.get(name) != digest:
+                raise ValueError(f"Signed checksum disagrees with GitHub for {name}")
+        if not missing:
+            return assets, asset_sizes
+        delay = next(delays, None)
+        if delay is None:
+            raise ValueError(f"Desktop publication incomplete, missing GitHub digest for {missing[0]}")
+        time.sleep(delay)
+        assets, asset_sizes = release_assets(metadata)
+
+
+def resolve(metadata, *, native_only=False):
+    record(metadata)
+    tag = metadata["tag"]
+    version = tag.removeprefix("v")
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-.][0-9A-Za-z.-]+)?", version):
+        raise ValueError("Release tag does not map to a supported SubKit version")
+    assets, asset_sizes = release_assets(metadata)
     verified = {}
     # A release may ship without a Desktop build (v13.0.2). Its Desktop manifest is then
     # absent; only native (Desktop) resolution requires it.
@@ -228,10 +258,8 @@ def resolve(metadata, *, native_only=False):
         for name in required:
             if name not in entries:
                 raise ValueError(f"{name} missing from signed {manifest}")
-        for name, digest in entries.items():
-            if assets.get(name) != digest or (name in verified and verified[name] != digest):
-                raise ValueError(f"Signed checksum disagrees with GitHub for {name}")
-            verified[name] = digest
+        assets, asset_sizes = check_entries(metadata, manifest, entries, verified, assets, asset_sizes)
+        verified.update(entries)
 
     for name in ("docker-compose.yml", "latest-mac.yml") if has_desktop else ("docker-compose.yml",):
         download(tag, name, verified[name], EVIDENCE / name)
@@ -339,7 +367,7 @@ if __name__ == "__main__":
             prepare(target)
         elif command == "download":
             name = sys.argv[2]
-            if name not in CLI_AND_COMPOSE + DESKTOP:
+            if name not in CLI_AND_COMPOSE + DESKTOP + ("engine_linux_x64",):
                 raise ValueError(f"Unexpected QA asset: {name}")
             download(target["tag"], name, target["asset_digests"][name], RUNTIME / name)
         else:

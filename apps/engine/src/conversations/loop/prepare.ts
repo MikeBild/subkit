@@ -8,6 +8,7 @@ import {
   engineUrlFromConfig,
   LlmAccessMissing,
   namedModelRoute,
+  preferRouteTarget,
   resolveModelRoute,
   type StepRouterSignals,
   workspaceAccessFor,
@@ -242,13 +243,14 @@ export async function openTurn(
   const mockRoute = configuredMock && !trial ? await resolveModelRoute(p.tenant_id, p.db) : null;
   if (mockRoute && mockRoute.provider !== "mock")
     throw new LlmAccessMissing(aiAccessMissingMessage(role));
-  const normalRoute =
+  const configuredRoute =
     assigned ??
     (ownsProviderKey
       ? (workspaceAccess.route ?? (await resolveModelRoute(p.tenant_id, p.db)))
       : mockRoute
         ? { ...mockRoute, fallback: "", fallback_provider: mockRoute.provider }
         : null);
+  const normalRoute = configuredRoute && preferRouteTarget(configuredRoute, p.model_override);
   const trialStatus = trial ? await hostedTrialStatus(p.db, { tenant_id: p.tenant_id }) : null;
   const route =
     normalRoute ??
@@ -266,10 +268,8 @@ export async function openTurn(
         ? (() => {
             throw new LlmAccessMissing(aiAccessMissingMessage(role));
           })()
-        : await resolveModelRoute(p.tenant_id, p.db));
-  const seedModel = route.funded_trial
-    ? route.primary
-    : (assigned?.primary ?? p.model_override ?? route.primary);
+        : preferRouteTarget(await resolveModelRoute(p.tenant_id, p.db), p.model_override));
+  const seedModel = route.primary;
   if (!seedModel) throw new Error("hosted trial route has no configured model");
 
   const stepRouterSignals: StepRouterSignals = {

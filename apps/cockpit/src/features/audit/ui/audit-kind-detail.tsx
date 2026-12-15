@@ -3,13 +3,13 @@ import { Pill } from "@ui/atoms/pill";
 import { Skel } from "@ui/atoms/skeleton";
 import { ROLE_ICON } from "@ui/lib/flow-vocabulary";
 import { TechDetail } from "@ui/molecules/error-notice";
-import { VersionChips } from "@ui/molecules/version-chips";
 import { ArrowRight, Check, X } from "lucide-react";
 import { apiCall } from "@/api/call";
 import { absolute } from "@/app/links";
 import { Button, FactList } from "@/components/cockpit/patterns";
 import { useRunStepVocabulary } from "@/features/workflows";
 import { useI18n } from "@/lib/i18n-context";
+import { auditChangeValue, changeFieldLabel } from "../model/audit-change-copy";
 import { auditReasonLabel, auditResultLabel } from "../model/audit-entries";
 import { type AuditKind, auditEffects, auditJumps } from "../model/audit-kinds";
 import { accessLabel, sourceLabel } from "../model/audit-labels";
@@ -115,13 +115,24 @@ function detail(entry: TimelineEntry, key: string): string | null {
   return value === undefined || value === null || value === "" ? null : String(value);
 }
 
-export function AuditKindDetail({ entry, kind }: { entry: TimelineEntry; kind: AuditKind }) {
+export function AuditKindDetail({
+  entry,
+  kind,
+  technicalDisclosure = "inline",
+}: {
+  entry: TimelineEntry;
+  kind: AuditKind;
+  technicalDisclosure?: "inline" | "external";
+}) {
   const { t, dateTime } = useI18n();
   const missing = t("audit.timeline.notRecorded");
   const environment = detail(entry, "execution_environment") ?? detail(entry, "environment");
   const version = detail(entry, "version") ?? detail(entry, "workflow_version_id");
   const reason = auditReasonLabel(entry.reason, t);
-  const reasonText = reason && !reason.machine ? reason.text : null;
+  const reasonText =
+    reason && !reason.machine && !(kind === "error" && /\bHTTP\s+\d{3}\b/i.test(reason.text))
+      ? reason.text
+      : null;
   const via = sourceLabel(entry.origin_source ?? entry.request_source, t);
   const fields: Field[] = [];
   if (kind === "run") {
@@ -196,20 +207,27 @@ export function AuditKindDetail({ entry, kind }: { entry: TimelineEntry; kind: A
       ) : null}
       {kind === "change" ? (
         entry.changes.length > 0 ? (
-          <VersionChips
-            chips={entry.changes.map((change) => ({
-              text: `${change.field}: ${String(change.before)} → ${String(change.after)}`,
-              tone: "neutral" as const,
-            }))}
-          />
+          <span className="inline-flex flex-wrap items-center gap-2">
+            {entry.changes.map((change) => (
+              <Pill
+                key={change.field}
+                tone="neutral"
+                className="h-auto min-h-6 whitespace-normal break-words py-1"
+              >
+                {`${changeFieldLabel(change.field, t)}: ${auditChangeValue(change.field, change.before, entry.resource_type, t)} → ${auditChangeValue(change.field, change.after, entry.resource_type, t)}`}
+              </Pill>
+            ))}
+          </span>
         ) : (
           <p className="text-xs text-muted-foreground">{t("audit.detail.noDiff")}</p>
         )
       ) : null}
       <Fields fields={fields} />
-      {kind === "error" ? (
+      {kind === "error" && technicalDisclosure === "inline" ? (
         <TechDetail
+          layout="block"
           kind="audit"
+          disclosureLabel={t("audit.detail.technical")}
           title={t("audit.detail.technical")}
           testId="audit-error-tech"
           rows={tech}

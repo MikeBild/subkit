@@ -1,6 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Suite } from "../core/catalog.ts";
+import type { Journey, Suite } from "../core/catalog.ts";
 import type { SuiteRun } from "../core/outcome.ts";
 import { PLAYWRIGHT_RECEIPT } from "../core/playwright-receipt.ts";
 import type { Subject } from "../core/subject.ts";
@@ -8,6 +9,7 @@ import { type TeardownReceipt, teardownClean } from "../core/teardown.ts";
 import { readJson, runProcess } from "./system.ts";
 
 export interface SuiteContext {
+  readonly journeys: readonly Journey[];
   readonly root: string;
   readonly workDir: string;
   readonly subject: Subject;
@@ -68,7 +70,7 @@ export async function executeSuite(
     ...(process.env as Record<string, string>),
     ...context.subjectEnv,
     QA_RUNTIME: runtime,
-    QA_PROJECT: `subkit-journeys-${name}`.slice(0, 60),
+    QA_PROJECT: `subkit-journeys-${name.slice(0, 24)}-${randomUUID().slice(0, 18)}`,
     SUBKIT_HOST_PORT: String(hostPort),
     SUBKIT_DB_PORT: String(dbPort),
     QA_FIXTURE_PORT: String(fixturePort),
@@ -86,10 +88,19 @@ export async function executeSuite(
   let receiptPath: string | null = null;
   if (suite.kind === "launcher") {
     const reservation = join(evidenceDir, "reservation.json");
+    const goals: Record<string, string> = {};
+    const docProof: Record<string, string> = {};
+    for (const { id, expected, source } of context.journeys) {
+      if (expected) goals[id] = expected;
+      if (source) docProof[id] = source.line ? `${source.path}:${source.line}` : source.path;
+    }
     await writeFile(
       reservation,
       JSON.stringify({
         producer: "Bulk retest",
+        ...(context.only?.length ? { selectedCases: context.only } : {}),
+        goals,
+        doc_proof: docProof,
         release: { commit: context.subject.commit, tag: context.subject.tag },
       }),
     );
@@ -112,15 +123,26 @@ export async function executeSuite(
   }
   const timeoutMs = suite.budgetMinutes * 60_000 + 120_000;
   const result = await runProcess(command, { cwd: context.root, env, timeoutMs, logPath });
-  const blockedByPrerequisite = result.exitCode === 77;
   let receipt: unknown = null;
-  if (!blockedByPrerequisite) {
-    if (suite.kind === "desktop") receipt = await desktopReceipt(join(runtime, "evidence"));
-    else if (receiptPath) receipt = await readJson(receiptPath);
-    else
-      receipt =
-        (await readJson(join(evidenceDir, "spec-results.json"))) ??
-        (await readJson(join(evidenceDir, "cases.json")));
+  if (suite.kind === "desktop") receipt = await desktopReceipt(join(runtime, "evidence"));
+  else if (receiptPath) receipt = await readJson(receiptPath);
+  else
+    receipt =
+      (await readJson(join(evidenceDir, "spec-results.json"))) ??
+      (await readJson(join(evidenceDir, "cases.json")));
+  // Exit 77 can supply environment diagnostics, but cannot prove a product verdict.
+  if (result.exitCode === 77) {
+    const blocked = receipt as {
+      status?: string;
+      attempts?: { status?: string }[];
+      cases?: { status?: string }[];
+    } | null;
+    receipt =
+      suite.kind === "launcher" && blocked?.status === "blocked" && Array.isArray(blocked.attempts)
+        ? { ...blocked, attempts: blocked.attempts.filter((row) => row.status === "blocked") }
+        : suite.kind === "receipt" && Array.isArray(blocked?.cases)
+          ? { cases: blocked.cases.filter((row) => row.status === "blocked") }
+          : null;
   }
   const cleanupVerified = await teardownVerified(evidenceDir, suite.cleanupReceipt === true);
   const evidenceComplete = await requiredFilesPresent(evidenceDir, suite.requiredFiles);

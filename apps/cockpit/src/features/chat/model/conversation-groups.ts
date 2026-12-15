@@ -14,6 +14,8 @@ export interface GroupableConversation {
   updated_at: string;
   last_activity_at?: string | null | undefined;
   outcome?: string | null | undefined;
+  target_workflow_id?: string | null | undefined;
+  task_id?: string | null | undefined;
 }
 
 export interface ConversationGroup<T> {
@@ -46,6 +48,32 @@ export function conversationGroupOf(
   return "older";
 }
 
+export function subjectOf(conversation: GroupableConversation): string | null {
+  if (conversation.task_id) return `task:${conversation.task_id}`;
+  if (conversation.target_workflow_id) return `workflow:${conversation.target_workflow_id}`;
+  return null;
+}
+
+export function clusterBySubject<T extends GroupableConversation>(ordered: readonly T[]): T[] {
+  const clusters = new Map<string, T[]>();
+  const slots: (T | T[])[] = [];
+  for (const conversation of ordered) {
+    const subject = subjectOf(conversation);
+    if (!subject) {
+      slots.push(conversation);
+      continue;
+    }
+    const cluster = clusters.get(subject);
+    if (cluster) cluster.push(conversation);
+    else {
+      const fresh = [conversation];
+      clusters.set(subject, fresh);
+      slots.push(fresh);
+    }
+  }
+  return slots.flat() as T[];
+}
+
 export function groupConversations<T extends GroupableConversation>(
   conversations: readonly T[],
   pinned: ReadonlySet<string>,
@@ -54,7 +82,9 @@ export function groupConversations<T extends GroupableConversation>(
   const ordered = [...conversations].sort((a, b) => activityAt(b).localeCompare(activityAt(a)));
   return CONVERSATION_GROUPS.map((id) => ({
     id,
-    items: ordered.filter((conversation) => conversationGroupOf(conversation, pinned, now) === id),
+    items: clusterBySubject(
+      ordered.filter((conversation) => conversationGroupOf(conversation, pinned, now) === id),
+    ),
   })).filter((group) => group.items.length > 0);
 }
 

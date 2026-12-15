@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { DriverEnum } from "../connectors/types.ts";
-import { connectors, externalApprovalPolicies, tenants } from "../db/schema/index.ts";
+import {
+  connectors,
+  externalApprovalPolicies,
+  fileLinks,
+  files,
+  tenants,
+} from "../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../db/tests/setup.ts";
 import { createDeterministicUuidFactory } from "../test-helpers/determinism/ids.ts";
 import {
@@ -10,6 +16,7 @@ import {
   externalPolicyView,
   httpOperation,
   resolveExternalPolicy,
+  resolveFileEgress,
   verifyExternalReceipt,
 } from "./persistence/external-approval-policy.ts";
 import { storedAskBeforeWriting } from "./setup-preferences.ts";
@@ -131,4 +138,153 @@ test("every driver inherits its own workspace default, supports an exception and
     expect((await resolveExternalPolicy(db, tenant.id, call))?.mode).toBe("ask");
     await expect(verifyExternalReceipt(db, tenant.id, call, receipt)).rejects.toThrow();
   }
+});
+
+test("bug #1366: Egress rules resolve independently for legacy connectors without changing Write defaults", async () => {
+  const { db } = fixture;
+  const [tenant] = await db
+    .insert(tenants)
+    .values({ slug: "egress-isolation", display_name: "Egress" })
+    .returning();
+  if (!tenant) throw new Error("missing tenant");
+  const [connector] = await db
+    .insert(connectors)
+    .values({
+      tenant_id: tenant.id,
+      driver: "http",
+      slug: "mail",
+      display_name: "Mail",
+      base_url: base,
+    })
+    .returning();
+  if (!connector) throw new Error("missing connector");
+  const call = {
+    connector_id: connector.id,
+    method: "GET",
+    path: "responses",
+    class: "egress" as const,
+  };
+  expect((await resolveExternalPolicy(db, tenant.id, call))?.mode).toBe("ask");
+  const workspace = {
+    area: "workspace" as const,
+    connector_id: null,
+    operation: null,
+    mode: "allow" as const,
+    class: "egress" as const,
+  };
+  await db.insert(externalApprovalPolicies).values({
+    tenant_id: tenant.id,
+    revision: 1,
+    legacy_before: connector.created_at,
+    rules: [workspace],
+  });
+  expect((await resolveExternalPolicy(db, tenant.id, call))?.mode).toBe("allow");
+  expect(
+    await storedAskBeforeWriting(db, {
+      tenant_id: tenant.id,
+      user_id: createDeterministicUuidFactory(4538)(),
+    }),
+  ).toBe(true);
+  expect(await resolveExternalPolicy(db, tenant.id, { ...call, class: undefined })).toBeNull();
+  const target = {
+    area: "http" as const,
+    connector_id: connector.id,
+    operation: null,
+    mode: "ask" as const,
+    class: "egress" as const,
+  };
+  await db
+    .update(externalApprovalPolicies)
+    .set({ rules: [workspace, target] })
+    .where(eq(externalApprovalPolicies.tenant_id, tenant.id));
+  expect((await resolveExternalPolicy(db, tenant.id, call))?.mode).toBe("ask");
+  await db
+    .update(externalApprovalPolicies)
+    .set({
+      rules: [workspace, target, { ...target, operation: `GET ${base}/responses`, mode: "allow" }],
+    })
+    .where(eq(externalApprovalPolicies.tenant_id, tenant.id));
+  const receipt = await resolveExternalPolicy(db, tenant.id, call);
+  expect(receipt?.mode).toBe("allow");
+  if (!receipt) throw new Error("missing receipt");
+  expect(await verifyExternalReceipt(db, tenant.id, call, receipt)).toEqual({ redirect: "manual" });
+  await db
+    .update(externalApprovalPolicies)
+    .set({ adopted: [connector.id], rules: [workspace, { ...workspace, class: undefined }] })
+    .where(eq(externalApprovalPolicies.tenant_id, tenant.id));
+  await expect(
+    verifyExternalReceipt(db, tenant.id, { ...call, class: undefined }, receipt),
+  ).rejects.toThrow();
+});
+
+test("read_file Egress follows the connector that stored the file, else the workspace rule", async () => {
+  const db = fixture.db;
+  const [tenant] = await db
+    .insert(tenants)
+    .values({ slug: "file-egress", display_name: "file-egress" })
+    .returning();
+  if (!tenant) throw new Error("missing tenant");
+  const [connector] = await db
+    .insert(connectors)
+    .values({
+      tenant_id: tenant.id,
+      driver: "http",
+      slug: "mail",
+      display_name: "Mail",
+      base_url: base,
+    })
+    .returning();
+  if (!connector) throw new Error("missing connector");
+  const [stored, upload] = await db
+    .insert(files)
+    .values(
+      ["stored.pdf", "upload.txt"].map((filename) => ({
+        tenant_id: tenant.id,
+        filename,
+        storage_uri: `memory://${filename}`,
+        status: "ready" as const,
+      })),
+    )
+    .returning();
+  if (!stored || !upload) throw new Error("missing files");
+  await db.insert(fileLinks).values({
+    tenant_id: tenant.id,
+    file_id: stored.id,
+    resource_type: "connector",
+    resource_id: connector.id,
+    role: "call_output",
+  });
+
+  expect(await resolveFileEgress(db, tenant.id, `fid_${stored.id}`)).toMatchObject({
+    class: "egress",
+    mode: "ask",
+    connector_id: connector.id,
+  });
+  expect(await resolveFileEgress(db, tenant.id, upload.id)).toMatchObject({
+    class: "egress",
+    mode: "ask",
+    scope: "workspace",
+    connector_id: null,
+    reason: "write_gate",
+  });
+  expect((await resolveFileEgress(db, tenant.id, "not-a-file"))?.mode).toBe("ask");
+
+  await db.insert(externalApprovalPolicies).values({
+    tenant_id: tenant.id,
+    revision: 1,
+    rules: [
+      { class: "egress", area: "workspace", connector_id: null, operation: null, mode: "allow" },
+      { class: "egress", area: "http", connector_id: connector.id, operation: null, mode: "ask" },
+    ],
+  });
+  expect(await resolveFileEgress(db, tenant.id, `fid_${stored.id}`)).toMatchObject({
+    mode: "ask",
+    scope: "connector",
+  });
+  expect(await resolveFileEgress(db, tenant.id, upload.id)).toMatchObject({
+    mode: "allow",
+    scope: "workspace",
+    reason: "workspace_external_rule",
+    rule_id: "egress|workspace|*|*",
+  });
 });

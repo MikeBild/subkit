@@ -455,6 +455,8 @@ export class AiSdkModel implements SubkitLlm {
           response: `structured output rejected: ${err.message}`,
           messages: seeded,
           usage: usageOf(err.usage, undefined),
+          ...(err.finishReason ? { finish_reason: err.finishReason } : {}),
+          no_object: true,
           model_used: this.modelId,
           fell_back: false,
         };
@@ -497,6 +499,7 @@ export class AiSdkModel implements SubkitLlm {
         response: structuredStopMessage(result, steps, maxAttempts),
         messages,
         usage,
+        ...(result.finishReason ? { finish_reason: result.finishReason } : {}),
         ...answeredBy,
       };
     }

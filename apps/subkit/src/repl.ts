@@ -52,6 +52,7 @@ interface PersonaSnapshot {
 }
 
 import { loadBootstrap } from "./lib/bootstrap.ts";
+import { chatModelOption } from "./lib/chat-models.ts";
 
 async function resolvePersona(
   client: EngineClient,
@@ -340,7 +341,7 @@ export async function runRepl(opts: ReplRunOptions): Promise<number> {
             initial_message: resolved.prompt,
             ...(resolved.references.length > 0 ? { references: resolved.references } : {}),
             ...(turnMemory ? { memory: turnMemory } : {}),
-            ...(settings.merged.model ? { model: settings.merged.model } : {}),
+            ...(await chatModelOption(client, settings.merged.model)),
           },
           traceContext(),
         );

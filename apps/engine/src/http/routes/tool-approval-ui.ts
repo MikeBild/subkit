@@ -32,6 +32,40 @@ export function approvalDisplayTarget(value: string | null): string | null {
 
 type ApprovalCopy = ReturnType<typeof approvalCopy>;
 
+type RequestKind = "read" | "write" | "delete";
+
+function requestKind(method: string | null): RequestKind | null {
+  const verb = method?.toUpperCase();
+  if (verb === "GET" || verb === "HEAD") return "read";
+  if (verb === "POST" || verb === "PUT" || verb === "PATCH") return "write";
+  if (verb === "DELETE") return "delete";
+  return null;
+}
+
+function requestHost(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    return scrubString(new URL(url).host) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function requestPlace(view: ApprovalPortalView, url: string | null): string | null {
+  const target = view.preview?.action?.target;
+  const name = target?.kind === "connector" ? (target.name ?? target.slug) : null;
+  return name ? scrubString(name) : requestHost(url);
+}
+
+function plainRequest(
+  method: string | null,
+  place: string | null,
+  phrases: Record<RequestKind, string>,
+): string | null {
+  const kind = requestKind(method);
+  return kind && place ? phrases[kind].replace("{target}", place) : null;
+}
+
 export const WORKSPACE_APPROVALS_HREF = "/cockpit/settings?area=rules";
 export const ASK_FIRST_HREF = "/cockpit/settings?area=rules";
 export const MCP_CHANGES_HREF = "/cockpit/settings?area=rules#mcp-change-approvals";
@@ -43,6 +77,14 @@ export function approvalReason(
 ): { text: string; link: { href: string; label: string } | null } {
   const workspace = { href: WORKSPACE_APPROVALS_HREF, label: copy.openWorkspaceApprovals };
   if (action.always_asks) return { text: copy.reasonAlwaysAsks, link: null };
+  if (action.confirmation_reason?.class === "egress")
+    return {
+      text: copy.reasonEgress,
+      link: {
+        href: `/cockpit/settings?area=rules&rule_id=${encodeURIComponent(action.confirmation_reason.rule_id)}`,
+        label: copy.openWorkspaceApprovals,
+      },
+    };
   if (action.mcp_change_setting)
     return {
       text: copy.reasonChangeOptOut,
@@ -184,6 +226,9 @@ function shortLabel(value: string): string {
   return value.length > MAX_LABEL ? `${value.slice(0, MAX_LABEL - 1)}…` : value;
 }
 
+const shortLabelOrNull = (value: string | null): string | null =>
+  value ? shortLabel(value) : null;
+
 export function decisionSubject(view: ApprovalPortalView, copy: ApprovalCopy): string {
   const result = copy.result;
   const direct = view.preview?.direct_connector;
@@ -193,6 +238,14 @@ export function decisionSubject(view: ApprovalPortalView, copy: ApprovalCopy): s
   const bound = reviews.length > 0 ? reviews : (view.preview?.would_write ?? []);
   if (bound.length > 1) return result.whatRequests.replace("{count}", String(bound.length));
   const first = bound[0];
+  const plain = first
+    ? plainRequest(first.method, shortLabelOrNull(requestPlace(view, first.url)), {
+        read: result.whatRead,
+        write: result.whatWrite,
+        delete: result.whatDelete,
+      })
+    : null;
+  if (plain) return plain;
   const target = first ? approvalDisplayTarget(first.url) : null;
   if (first && target)
     return result.whatTarget
@@ -250,7 +303,7 @@ export function decidedResult(
   view: ApprovalPortalView,
   look: PageLook,
   decision: "approve" | "decline",
-  opts: { resumed: boolean; conversationId?: string | null },
+  opts: { resumed: boolean; conversationId?: string | null; durable?: boolean },
 ): DecisionResult {
   const copy = approvalCopy(look.locale);
   const what = decisionSubject(view, copy);
@@ -258,7 +311,10 @@ export function decidedResult(
   return {
     kind: allowed ? "allowed" : "declined",
     title: allowed ? copy.result.allowedTitle : copy.result.declinedTitle,
-    sentence: (allowed ? copy.result.allowed : copy.result.declined).replace("{what}", what),
+    sentence:
+      opts.durable && allowed
+        ? copy.durableSaved
+        : (allowed ? copy.result.allowed : copy.result.declined).replace("{what}", what),
     next: opts.resumed && allowed ? copy.result.continues : copy.result.close,
     conversationId: opts.conversationId ?? null,
   };
@@ -327,7 +383,7 @@ export function problemResult(
 export function buildApprovalDecisionHtml(
   view: ApprovalPortalView,
   grant: string,
-  approver: { email: string; user_id?: string },
+  approver: { email: string; user_id?: string; can_allow_egress?: boolean },
   csrfToken: string,
   look: PageLook,
   actionPath = APPROVAL_PORTAL_PATH,
@@ -341,6 +397,13 @@ export function buildApprovalDecisionHtml(
   }).format(view.expires_at);
   const environment = environmentLabel(view, copy);
   const action = view.preview?.action;
+  const durable =
+    approver.can_allow_egress &&
+    action?.confirmation_reason?.class === "egress" &&
+    action.egress_target;
+  const alwaysButton = durable
+    ? `<button class="button outline" type="submit" name="decision" value="always">${copy.approveAlways}</button>`
+    : "";
   const binding = view.preview?.prepared_workflow;
   const requester = view.requester;
   const requesterLabel = requester
@@ -373,18 +436,28 @@ export function buildApprovalDecisionHtml(
   const boundRequests = direct ? [direct.review] : reviews;
   const firstBound = boundRequests[0];
   const boundTarget = firstBound ? approvalDisplayTarget(firstBound.url) : null;
-  const title =
-    boundRequests.length > 1
+  const plainTitle = firstBound
+    ? plainRequest(firstBound.method, requestPlace(view, firstBound.url), {
+        read: copy.titleForRead,
+        write: copy.titleForWrite,
+        delete: copy.titleForDelete,
+      })
+    : null;
+  const title = durable
+    ? copy.egressTitle
+    : boundRequests.length > 1
       ? copy.titleForRequests.replace("{count}", String(boundRequests.length))
-      : firstBound && boundTarget
-        ? copy.titleForTarget
-            .replace("{operation}", scrubString(firstBound.method ?? copy.unspecified))
-            .replace("{target}", boundTarget)
-        : subject
-          ? subjectTitle(subject, copy)
-          : action
-            ? actionTitle(view.tool, action, copy)
-            : copy.title;
+      : plainTitle
+        ? plainTitle
+        : firstBound && boundTarget
+          ? copy.titleForTarget
+              .replace("{operation}", scrubString(firstBound.method ?? copy.unspecified))
+              .replace("{target}", boundTarget)
+          : subject
+            ? subjectTitle(subject, copy)
+            : action
+              ? actionTitle(view.tool, action, copy)
+              : copy.title;
   const actionRows = action
     ? [
         [copy.action, scrubString(view.tool)] as const,
@@ -439,7 +512,7 @@ ${review ? `<dt>${copy.attempts}</dt><dd>${escapeHtml(copy.attemptsValue.replace
   const language = `<form method="POST" action="${escapeHtml(actionPath)}" aria-label="${copy.language}">${hidden}<button class="button ghost" type="submit" name="language" value="de" lang="de" aria-pressed="${locale === "de"}">Deutsch</button><button class="button ghost" type="submit" name="language" value="en" lang="en" aria-pressed="${locale === "en"}">English</button></form>`;
   return portalPage(
     look,
-    `${pageHead({ title, slot: "auth-heading", line: copy.intro, chip: { tone: "warning", word: copy.pending } })}
+    `${pageHead({ title, slot: "auth-heading", line: durable ? copy.egressIntro : copy.intro, chip: { tone: "warning", word: copy.pending } })}
 <dl class="facts">${glance}</dl>${inputs}${boundRequests.length === 0 && !subject && !action ? `<p class="muted">${copy.unknownEffect}</p>` : ""}${why}
 <details><summary>${copy.details}</summary><div class="stack">
 <p>${copy.contextNote}</p>
@@ -449,7 +522,7 @@ ${action ? "" : `<h2>${copy.why}</h2><p>${copy.whyHelp}</p>`}<h2>${copy.changes}
 <p class="note" role="note"><span class="strong">${copy.outcome}.</span> ${copy.outcomeHelp}</p>
 <p>${copy.attribution}</p></div></details>
 <p>${copy.signed} <strong>${escapeHtml(approver.email)}</strong>.</p>
-<form method="POST" action="${escapeHtml(actionPath)}">${hidden}<input type="hidden" name="language" value="${locale}">${pageActions(`<button class="button outline" type="submit" name="decision" value="decline">${copy.decline}</button><button class="button primary" type="submit" name="decision" value="approve">${copy.approve}</button>`)}</form>`,
+<form method="POST" action="${escapeHtml(actionPath)}">${hidden}<input type="hidden" name="language" value="${locale}">${pageActions(`<button class="button outline" type="submit" name="decision" value="decline">${copy.decline}</button><button class="button primary" type="submit" name="decision" value="approve">${copy.approve}</button>${alwaysButton}`)}</form>`,
     { wide: true, footer: language },
   );
 }

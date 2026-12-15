@@ -28,6 +28,7 @@ export interface SensitiveStepMetadata {
   status: string;
   duration_ms: number | null;
   held: boolean;
+  accepted_status_class?: "3xx" | "4xx" | "5xx";
   failure?: { code: string; message: string };
   pagination?: {
     strategy: string;
@@ -43,7 +44,14 @@ export interface SensitiveTestRunSummary {
   duration_ms: number;
   content_withheld: true;
   steps: SensitiveStepMetadata[];
-  counts: { total: number; succeeded: number; failed: number; held: number };
+  counts: {
+    total: number;
+    succeeded: number;
+    failed: number;
+    held: number;
+    skipped: number;
+    accepted_non_2xx: number;
+  };
   validation: SensitiveCheckVerdict;
   output_schema: SensitiveCheckVerdict;
   output: Record<string, SensitiveOutputField>;
@@ -86,8 +94,21 @@ function finiteCount(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
+function acceptedStatusClass(
+  step: RunResult["steps"][number],
+): SensitiveStepMetadata["accepted_status_class"] {
+  if (step.status !== "succeeded") return undefined;
+  const status = (step.request_meta as { status?: unknown } | null | undefined)?.status;
+  if (typeof status !== "number" || !Number.isInteger(status)) return undefined;
+  if (status >= 300 && status < 400) return "3xx";
+  if (status >= 400 && status < 500) return "4xx";
+  if (status >= 500 && status < 600) return "5xx";
+  return undefined;
+}
+
 function stepMetadata(step: RunResult["steps"][number]): SensitiveStepMetadata {
   const meta = sensitiveRequestMeta(step.request_meta);
+  const accepted = acceptedStatusClass(step);
   const pagination = meta && "pagination" in meta ? meta.pagination : undefined;
   const failure = step.error ? sensitiveFailure(errorCodeOf(step.error)) : null;
   return {
@@ -96,6 +117,7 @@ function stepMetadata(step: RunResult["steps"][number]): SensitiveStepMetadata {
     status: STEP_STATUSES.has(step.status) ? step.status : "failed",
     duration_ms: typeof step.duration_ms === "number" ? step.duration_ms : null,
     held: step.held === true,
+    ...(accepted ? { accepted_status_class: accepted } : {}),
     ...(failure ? { failure: { code: failure.code, message: failure.message } } : {}),
     ...(pagination
       ? {
@@ -148,6 +170,8 @@ export function sensitiveTestRunSummary(
       succeeded: steps.filter((step) => step.status === "succeeded" && !step.held).length,
       failed: steps.filter((step) => FAILED_STEP_STATUSES.has(step.status)).length,
       held: steps.filter((step) => step.held).length,
+      skipped: steps.filter((step) => step.status === "skipped").length,
+      accepted_non_2xx: steps.filter((step) => step.accepted_status_class !== undefined).length,
     },
     validation: verdictOf(run.sensitive_checks?.validation),
     output_schema: verdictOf(run.sensitive_checks?.output_schema),
@@ -164,7 +188,11 @@ function summaryLine(summary: SensitiveTestRunSummary): string {
       : summary.status === "succeeded"
         ? "ran, but the output does not match output_schema"
         : "failed";
-  return `Sensitive test run ${outcome}: ${counts.total} step(s), ${counts.succeeded} succeeded, ${counts.failed} failed, ${counts.held} held. ${SENSITIVE_CONTENT_NOTE}`;
+  const accepted =
+    counts.accepted_non_2xx > 0
+      ? ` ${counts.accepted_non_2xx} request step(s) counted as succeeded although the service answered with an error status (see accepted_status_class): check expected_statuses before calling this green.`
+      : "";
+  return `Sensitive test run ${outcome}: ${counts.total} step(s), ${counts.succeeded} succeeded, ${counts.failed} failed, ${counts.held} held, ${counts.skipped} skipped.${accepted} ${SENSITIVE_CONTENT_NOTE}`;
 }
 
 export function sensitiveFailureCode(summary: SensitiveTestRunSummary): string | undefined {

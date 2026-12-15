@@ -7,7 +7,7 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Synthetic intake records and independent HTTP reader in an isolated signed Engine.  
 **When:** Run positive and negative HTTP requests and independently read the intake records.  
 **Read back through:** HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-http-clip-note-controls`
 
 **Then (acceptance criteria):**
 

@@ -7,7 +7,7 @@ MCP journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Synthetic connector metadata, two identities and isolated signed Engine.  
 **When:** Read both category lists, move one connector over HTTP, and read both again without reconnecting.  
 **Read back through:** MCP and HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-mcp-connector-navigation`
 
 **Then (acceptance criteria):**
 

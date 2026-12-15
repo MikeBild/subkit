@@ -57,26 +57,6 @@ export async function hasWorkflowEdit(
   return (await workflowCurrentVersionId(db, tenantId, workflowId)) !== bound.version_id;
 }
 
-export async function finalRunCardFollows(p: {
-  db: Db;
-  tenant_id: string;
-  surface: string | undefined;
-  principal: ResolvedPrincipal | null | undefined;
-  draft: DraftDocument;
-  workflow_id: string;
-  active: boolean;
-}): Promise<boolean> {
-  const bound = p.draft.state?.persisted_resources.find(
-    (resource) => resource.kind === "workflow" && resource.id === p.workflow_id,
-  );
-  return (
-    (!p.active || (await hasWorkflowEdit(p.db, p.tenant_id, p.draft, p.workflow_id))) &&
-    finalRunCardReachable(p.surface, p.principal) &&
-    bound !== undefined &&
-    finalRunDraftDigest(p.draft) !== null
-  );
-}
-
 export const FINAL_RUN_CARD_FOLLOWS = {
   status: "final_run_card_follows",
   user_action: "final_run_card",

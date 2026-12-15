@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import pg from "pg";
 import { auditAwait } from "../audit/audit.ts";
 import { AuditAction } from "../audit/types.ts";
@@ -246,6 +246,45 @@ export async function reserveConversationTurn(
   return reserved.id;
 }
 
+export async function conversationTurnInFlight(
+  db: Executor,
+  tenantId: string,
+  conversationId: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: conversationTurns.id })
+    .from(conversationTurns)
+    .where(
+      and(
+        eq(conversationTurns.tenant_id, tenantId),
+        eq(conversationTurns.conversation_id, conversationId),
+        inArray(conversationTurns.state, ["queued", "running", "parked"]),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}
+
+export async function conversationTurnStartedAfter(
+  db: Executor,
+  tenantId: string,
+  conversationId: string,
+  since: Date,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: conversationTurns.id })
+    .from(conversationTurns)
+    .where(
+      and(
+        eq(conversationTurns.tenant_id, tenantId),
+        eq(conversationTurns.conversation_id, conversationId),
+        gt(conversationTurns.created_at, since),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}
+
 export async function assertConversationAvailable(
   db: Db,
   tenantId: string,
@@ -267,13 +306,30 @@ export async function assertConversationAvailable(
     throw new ConversationTurnInProgressError();
 }
 
+export async function reserveFirstConversationTurn(
+  tx: Executor,
+  tenantId: string,
+  conversationId: string,
+  afterCommit: (record: () => void) => void,
+): Promise<string> {
+  const [row] = await tx
+    .insert(conversationTurns)
+    .values({ tenant_id: tenantId, conversation_id: conversationId, state: "queued" })
+    .onConflictDoNothing()
+    .returning({ id: conversationTurns.id });
+  if (!row) throw new ConversationTurnInProgressError();
+  await changed(tx, tenantId, conversationId, row.id, "queued", afterCommit);
+  return row.id;
+}
+
 export async function withReservedConversationTurn<T extends { isError: boolean }>(
   db: Db,
   tenantId: string,
   conversationId: string,
   prepare: (turnId: string) => Promise<T>,
+  reservedTurnId?: string | null,
 ): Promise<T> {
-  const id = await reserveConversationTurn(db, tenantId, conversationId);
+  const id = reservedTurnId ?? (await reserveConversationTurn(db, tenantId, conversationId));
   try {
     const result = await prepare(id);
     if (result.isError) await finishConversationTurn(db, tenantId, conversationId, id, "failed");

@@ -38,6 +38,11 @@ import {
   conversationChrome,
   conversationFailureKind,
   conversationVisibility,
+  type DecisionFailure,
+  decisionFailure,
+  draftFor,
+  draftSeedFor,
+  dropDraftSeed,
   historyPaused,
   openSupport,
   openSupportForm,
@@ -72,6 +77,7 @@ import {
   useConversation,
   useConversationDialogs,
   useConversationList,
+  useConversationModel,
   usePinnedConversations,
   useRunOfConversation,
   useSavedWorkflowBadgeKey,
@@ -174,6 +180,7 @@ export function ChatPage() {
   const [selection, setSelection] = useState<ConversationSelection>(() =>
     selectionFromPath(initialPrompt),
   );
+  const [draftSeed] = useState(() => draftSeedFor(selection, seed.draft));
   const [showHidden, setShowHidden] = useState(false);
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [preview, setPreview] = useState<AttachmentPreview | null>(null);
@@ -192,6 +199,9 @@ export function ChatPage() {
   useEffect(() => {
     if (selection.kind === "automatic" && activeId) setChatPath(activeId, true);
   }, [activeId, selection.kind]);
+  useEffect(() => {
+    dropDraftSeed();
+  }, []);
   const { detail, cards, messages } = useConversation(activeId);
   const turn = useChatTurn({
     selection,
@@ -274,6 +284,7 @@ export function ChatPage() {
     });
   };
   const session = useSession();
+  const conversationModel = useConversationModel(current);
   const runState = useRunOfConversation(run?.taskRunId ?? "", session.permissions).data?.state;
   const playbook =
     storedPlaybook && run ? runPlaybook(storedPlaybook, t, runState) : storedPlaybook;
@@ -434,10 +445,11 @@ export function ChatPage() {
       !anyQuestion &&
       status === "ready",
   );
-  const decisionErrorFor = (id: string | undefined) =>
+  const decisionErrorFor = (id: string | undefined): DecisionFailure | false =>
     decide.isError &&
     decide.variables?.operation.session === sessionKey &&
-    decide.variables?.elicitationId === id;
+    decide.variables?.elicitationId === id &&
+    decisionFailure(decide.error);
   const menuItems =
     current && !conversationFailed
       ? [
@@ -692,7 +704,7 @@ export function ChatPage() {
             status={status}
             runScope={run ? t("chat.taskRun.scope") : null}
             composerHint={composerHint}
-            initialInput={selection.kind === "new" ? initialPrompt : ""}
+            initialInput={selection.kind === "new" ? initialPrompt : draftFor(selection, draftSeed)}
             autoSend={
               selection.kind === "new" &&
               seed.send &&
@@ -704,7 +716,9 @@ export function ChatPage() {
             setPreview={setPreview}
             restoreComposer={restoreComposer}
             budget={budget}
-            model={current?.model ?? session.ai_access?.model ?? null}
+            models={conversationModel.selection}
+            onModelChange={conversationModel.onChange}
+            modelChanging={conversationModel.changing}
             usage={detail.data?.usage ?? null}
             sent={sent}
             keepHistory={!historyPaused(pendingForm)}

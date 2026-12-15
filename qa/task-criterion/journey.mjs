@@ -1541,7 +1541,7 @@ async function planBoundary(owner, admin, bootstrap) {
     const automaticCli = cliRuns(blocked,'budget-waiting');
     await withAdminPage(admin,async page => {
       await page.goto(new URL('/cockpit/tasks/'+blocked.taskId,base).href);
-      const allowance = page.getByText('The run is waiting for AI allowance and continues on its own once allowance is available again.',{exact:true});
+      const allowance = page.getByText('The run is waiting for AI allowance and continues on its own once allowance is available again. It ends at its time limit.',{exact:true});
       await allowance.waitFor();
       goal.observed.cockpit = await allowance.innerText();
       await page.screenshot({path:'evidence/task-budget-wait-after-start.png'});
