@@ -103,6 +103,16 @@ async function disabledFilter(page,q) {
   await page.waitForURL(url=>atCollection(url,q)&&url.searchParams.get('filter')==='off');
   assert.equal(await off.getAttribute('aria-pressed'),'true');
 }
+async function openMenu(page,id) {
+  const detail=url=>url.origin===base.origin && url.pathname==='/cockpit/workflows/'+id;
+  await page.waitForURL(detail);
+  // A fresh hit opens the summary. Rename and lifecycle operations live in the full editor.
+  if(new URL(page.url()).searchParams.get('edit')!=='1') {
+    await visible(page,'workflow-edit').click();
+    await page.waitForURL(url=>detail(url)&&url.searchParams.get('edit')==='1');
+  }
+  await visible(page,'workflow-menu').click();
+}
 async function find(q,key,filter={}) {
   const data=await api('/v1/workflows?'+new URLSearchParams({q,...filter}),key);
   return data.items.map(({id,name,description,lifecycle,operating_status})=>({id,name,description,lifecycle,operating_status}));
@@ -149,7 +159,7 @@ try {
   await goal('rename-and-requery','Rename updates the hit and the same workflow ID/version opens in a fresh Member session. The former unique label is absent.',admin,async actual=>{
     await query(admin,'Northbound'); await text(admin,a.name).click();
     const beforeHistory=(await api('/v1/workflows/'+a.id+'/history',owner.key)).items.map(row=>row.id);
-    await visible(admin,'workflow-menu').click();await visible(admin,'workflow-menu-edit').click();
+    await openMenu(admin,a.id);await visible(admin,'workflow-menu-edit').click();
     await admin.locator('#detail-metadata-name').fill(renamed);
     const [res]=await Promise.all([admin.waitForResponse(r=>r.request().method()==='PATCH'&&new URL(r.url()).pathname.endsWith('/'+a.id+'/metadata')),visible(admin,'detail-metadata-save').click()]);
     assert.equal(res.status(),200);
@@ -176,7 +186,7 @@ try {
   const name=updated?renamed:a.name, term=updated?'Eastbound':'Northbound';
   await goal('disable-and-reenable','Disabled workflow is returned by the Disabled filter and can be opened and re-enabled. Search returns the original ID and version.',admin,async actual=>{
     if(!route(admin).endsWith('/'+a.id)){await query(admin,term);await text(admin,name).click();}
-    await visible(admin,'workflow-menu').click();await visible(admin,'workflow-menu-disable').click();
+    await openMenu(admin,a.id);await visible(admin,'workflow-menu-disable').click();
     const dialog=visible(admin,'workflow-disable-confirm');
     const confirm=dialog.getByRole('button',{name:/switch off|disable/i}).last();
     await confirm.click();
@@ -192,7 +202,7 @@ try {
     const archived=await detail(a.id,reader.key);
     actual.memberOpened={id:archived.id,lifecycle:archived.lifecycle,version:archived.current_version_id};
     assert.deepEqual(actual.memberOpened,{id:a.id,lifecycle:'archived',version:a.version});
-    await visible(admin,'workflow-menu').click();
+    await openMenu(admin,a.id);
     const enabled=admin.waitForResponse(r=>r.request().method()==='PATCH'&&new URL(r.url()).pathname.endsWith('/'+a.id+'/metadata'));
     await visible(admin,'workflow-menu-enable').click();
     actual.enableHttp=(await enabled).status();
