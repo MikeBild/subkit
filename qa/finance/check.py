@@ -10,6 +10,10 @@ from pathlib import Path
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else "evidence")
 raw = json.loads((root / "usage.json").read_text())
+# v14 added connection and region. Archived pre-v14 receipts keep their original schema.
+release = json.loads((root / "release.json").read_text())["tag"]
+legacy = re.fullmatch(r"v(\d+)\.\d+\.\d+", release)
+dimensions = () if legacy and int(legacy[1]) < 14 else ("connection", "region")
 checks = []
 failures = []
 def check(case, field, actual, expected):
@@ -41,9 +45,15 @@ for row in raw["windows"]:
     file = root / row["evidence_file"]
     with file.open(encoding="utf-8-sig", newline="") as stream:
         header, *body = list(csv.reader(stream, strict=True))
-    assert len(header) == 10 and body and all(len(cells) == 10 for cells in body)
+    width = 10 + len(dimensions)
+    if len(header) != width or not body or any(len(cells) != width for cells in body):
+        raise ValueError(f"{case} expected nonempty {width}-column CSV for {release}")
+    if dimensions:
+        label = {"de-DE": "KI-Verbindungs-ID", "en-US": "AI connection ID"}[row["locale"]]
+        check(case, "CSV dimension headers", header[10:], [label, "Region"])
+        check(case, "export grouping", q["group_by"], "flow,model,connection,region")
     actual = Counter((r[0], r[2], int(r[3]), int(r[4]), int(r[5]), int(r[6]), int(r[7]),
-                      amount(r[8]), r[9]) for r in body)
+                      amount(r[8]), r[9], *r[10:]) for r in body)
     expected = Counter()
     for group in row["grouped"]["groups"]:
         for bucket in group["buckets"]:
@@ -53,7 +63,8 @@ for row in raw["windows"]:
                 price = None
             expected[(bucket["ts"][:13 if q["bucket"] == "hour" else 10], group["key"]["model"],
                       bucket["calls"], *[bucket["tokens"].get(t, 0) for t in ("prompt", "completion", "cache_read", "cache_creation")],
-                      amount(price), "" if price is None else row["grouped"]["cost"]["currency"])] += 1
+                      amount(price), "" if price is None else row["grouped"]["cost"]["currency"],
+                      *(group["key"].get(axis) or "" for axis in dimensions))] += 1
     check(case, "CSV vs grouped API buckets", list(actual.items()) if actual != expected else "match",
           list(expected.items()) if actual != expected else "match")
     csv_totals = tuple(sum(int(r[i]) for r in body) for i in (3, 4, 5))
