@@ -64,6 +64,19 @@ test("AC-3: uploaded desktop receipt retains actual artifact identity and native
           phase: 0,
           index: 1,
           first_missing: "entry-surface",
+          activation: {
+            requested: true,
+            completed: true,
+            same_process: true,
+            same_bundle: true,
+            error: false,
+          },
+          before_activation: {
+            observed: false,
+            visible_windows: 1,
+            web_area: false,
+            windows: [],
+          },
           navigation: {
             entry_ready: false,
             frontmost: null,

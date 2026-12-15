@@ -156,17 +156,21 @@ def language_diagnostics(transcripts):
             missing = raw.get("first_missing")
             observations.append({"phase": phase, "index": row.get("index"), "op": row["op"],
                 "first_missing": missing if missing in {"de-toggle", "three-sibling-controls", "unique-selection",
-                    "target-selection", "settings-surface", "entry-surface", "frontmost", "event-access", "shortcut-post", "none"} else "diagnostics-unavailable",
+                    "target-selection", "settings-surface", "entry-surface", "entry-open", "entry-process", "frontmost", "event-access", "shortcut-post", "none"} else "diagnostics-unavailable",
                 "controls": controls})
             if "visual_markers" in raw:
                 observations[-1]["visual_markers"] = [marker for marker in raw.get("visual_markers", [])[:8]
                     if marker in {"welcome", "connect-form", "launch-at-login", "notifications"}]
                 observations[-1]["visual_source"] = "ocr"
+            activation = raw.get("activation")
+            if isinstance(activation, dict):
+                observations[-1]["activation"] = {key: activation.get(key) if type(activation.get(key)) is bool else None
+                    for key in ("requested", "completed", "same_process", "same_bundle", "error")}
             navigation = raw.get("navigation")
             if isinstance(navigation, dict):
                 observations[-1]["navigation"] = {key: navigation.get(key) if type(navigation.get(key)) is bool else None
                     for key in ("entry_ready", "frontmost", "event_access", "shortcut_posted")}
-            for surface_key in ("entry_surface", "settings_surface"):
+            for surface_key in ("before_activation", "entry_surface", "settings_surface"):
                 surface = raw.get(surface_key)
                 if isinstance(surface, dict):
                     windows = []
@@ -179,6 +183,11 @@ def language_diagnostics(transcripts):
                                       and type(v) is int and v >= 0}})
                     observations[-1][surface_key] = {
                         "observed": surface.get("observed") is True, "windows": windows}
+                    if "visible_windows" in surface:
+                        count = surface.get("visible_windows")
+                        observations[-1][surface_key]["visible_windows"] = min(count, 8) if type(count) is int and count >= 0 else None
+                    if "web_area" in surface:
+                        observations[-1][surface_key]["web_area"] = surface.get("web_area") is True
     return {"source": "ax", "observations": observations, "first_failed_step": first_failed}
 
 
@@ -643,7 +652,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             transcript_path = phase_dir / "transcript.json"
             try:
                 subprocess.run([str(driver), str(process.pid), str(script), str(transcript_path), str(phase_dir)],
-                               timeout=max(5, remaining - 8), capture_output=True, env=driver_env(journey))
+                               timeout=max(5, remaining - 8), capture_output=True, env={**driver_env(journey), "QA_TESTED_APP_BUNDLE": str(app.resolve())})
             except subprocess.TimeoutExpired:
                 harness_error = f"driver timed out in phase {index}"
             transcript = {}

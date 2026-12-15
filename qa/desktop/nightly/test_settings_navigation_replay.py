@@ -1,0 +1,43 @@
+"""Replay the production navigation branch with deterministic native boundaries."""
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+HERE = Path(__file__).resolve().parent
+
+
+class SettingsNavigationReplayTest(unittest.TestCase):
+    def test_supported_entry_precedes_readiness_and_never_skips_visibility(self):
+        driver = (HERE / 'driver.swift').read_text()
+        start = driver.index('func entrySurfaceReady(')
+        readiness = driver[start:driver.index('\nif CommandLine.arguments', start)]
+        start = driver.index('    if op == "navigate_settings" {')
+        branch = driver[start:driver.index('    if op == "verify_settings"', start)]
+        source = (HERE / 'tests/settings_navigation.swift').read_text() + readiness
+        source += '\nfunc executeNavigation() -> (Bool, [String: Any]) {\nlet op = "navigate_settings"\nlet timeout = 1.0\n'
+        source += branch + '\nreturn (false, [:])\n}\n'
+        source += '''
+replay("stable")
+replay("open-failed", activation: false)
+replay("wrong-process", same: false)
+replay("wrong-bundle", bundle: false)
+replay("hidden", window: false)
+replay("empty-ax", content: false)
+replay("background", front: false)
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / 'settings.swift'
+            script.write_text(source)
+            result = subprocess.run(['bash', str(HERE / 'tests/run-swift-replay.sh'), str(script)],
+                                    capture_output=True, text=True, timeout=120)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            'stable|pass|none|open-entry|activate|shortcut',
+            'open-failed|inconclusive|entry-open|open-entry',
+            'wrong-process|inconclusive|entry-process|open-entry',
+            'wrong-bundle|inconclusive|entry-process|open-entry',
+            'hidden|inconclusive|entry-surface|open-entry|activate',
+            'empty-ax|inconclusive|entry-surface|open-entry|activate',
+            'background|inconclusive|frontmost|open-entry|activate',
+        ])

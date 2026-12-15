@@ -281,6 +281,31 @@ func activate() -> Bool {
   return NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
 }
 
+// Address the supported entry to the verified running copy, never the default
+// protocol handler (which may still point at the startup-smoke installation).
+func openTestedEntry(_ timeout: Double) -> [String: Any] {
+  var result: [String: Any] = ["requested": false, "completed": false,
+    "same_process": false, "same_bundle": false, "error": false]
+  guard let expected = ProcessInfo.processInfo.environment["QA_TESTED_APP_BUNDLE"],
+        let running = NSRunningApplication(processIdentifier: pid),
+        let bundle = running.bundleURL,
+        bundle.resolvingSymlinksInPath().path == URL(fileURLWithPath: expected).resolvingSymlinksInPath().path,
+        !running.isTerminated else { return result }
+  let configuration = NSWorkspace.OpenConfiguration()
+  configuration.activates = true
+  configuration.createsNewApplicationInstance = false
+  result["requested"] = true
+  NSWorkspace.shared.open([URL(string: "subkit://open")!], withApplicationAt: bundle,
+      configuration: configuration) { application, error in
+    result["completed"] = true
+    result["error"] = error != nil
+    result["same_process"] = application?.processIdentifier == pid
+    result["same_bundle"] = application?.bundleURL?.resolvingSymlinksInPath() == bundle.resolvingSymlinksInPath()
+  }
+  _ = waitFor(timeout) { result["completed"] as? Bool == true }
+  return result
+}
+
 func clickAt(_ point: CGPoint) -> Bool {
   guard CGPreflightPostEventAccess() else { return false }
   for type in [CGEventType.leftMouseDown, .leftMouseUp] {
@@ -591,7 +616,9 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
         let markers = $0["markers"] as? [String] ?? []
         return markers.contains("launch-at-login") && markers.contains("notifications")
       }
-      return ["observed": observed, "windows": windows]
+      return ["observed": observed, "windows": windows,
+        "visible_windows": min(pidWindows().count, 8),
+        "web_area": windows.contains { ($0["roles"] as? [String: Int])?["AXWebArea"] != nil }]
     }
     func diagnosticDetail(_ firstMissing: String) -> [String: Any] {
       var controls: [[String: Any]] = []
@@ -625,9 +652,13 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
     if op == "navigate_settings" {
       var navigation: [String: Any] = ["entry_ready": false, "frontmost": NSNull(),
         "event_access": NSNull(), "shortcut_posted": false]
+      let beforeActivation = settingsSurface()
+      var activation: [String: Any] = [:]
       var entry: [String: Any] = [:]
       func result(_ missing: String) -> (Bool, [String: Any]) {
         var detail = diagnosticDetail(missing)
+        detail["activation"] = activation
+        detail["before_activation"] = beforeActivation
         detail["navigation"] = navigation
         detail["entry_surface"] = entry
         // A blank AX tree does not identify the visible surface. Export only
@@ -637,17 +668,22 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
         }
         return (missing == "none", ["source": "ax", "language_diagnostics": detail])
       }
+      activation = openTestedEntry(timeout)
+      guard activation["completed"] as? Bool == true,
+            activation["error"] as? Bool == false else { return result("entry-open") }
+      guard activation["same_process"] as? Bool == true,
+            activation["same_bundle"] as? Bool == true else { return result("entry-process") }
+      let frontmost = activate()
+      navigation["frontmost"] = frontmost
+      guard frontmost else { return result("frontmost") }
       let ready = waitFor(timeout) {
         enableAccessibility()
         entry = settingsSurface()
-        return entrySurfaceReady(entry["windows"] as? [[String: Any]] ?? [])
+        return !pidWindows().isEmpty && entrySurfaceReady(entry["windows"] as? [[String: Any]] ?? [])
       }
       entry["observed"] = ready
       navigation["entry_ready"] = ready
       guard ready else { return result("entry-surface") }
-      let frontmost = activate()
-      navigation["frontmost"] = frontmost
-      guard frontmost else { return result("frontmost") }
       let eventAccess = CGPreflightPostEventAccess()
       navigation["event_access"] = eventAccess
       guard eventAccess else { return result("event-access") }

@@ -348,6 +348,7 @@ class AcceptanceRegressionTest(unittest.TestCase):
         real_popen = run.subprocess.Popen
         def command(args, **kwargs):
             if args[0] == 'driver':
+                self.assertEqual(kwargs['env']['QA_TESTED_APP_BUNDLE'], str(app.resolve()))
                 if crash:
                     (Path(folder) / journey.id / 'console.raw').write_text('private runtime token\n')
                     raise crash
@@ -508,6 +509,28 @@ class AcceptanceRegressionTest(unittest.TestCase):
                 self.assertEqual(observation["first_missing"], "none" if observed else "settings-surface")
                 self.assertEqual(observation["settings_surface"], {"observed": observed,
                     "windows": [{"markers": ["launch-at-login", "notifications", "connect-form"], "roles": {"AXButton": 7}}]})
+
+    def test_ac2_supported_entry_evidence_survives_failed_navigation(self):
+        for missing in ("entry-open", "entry-process", "frontmost", "entry-surface"):
+            row = {"index": 1, "op": "navigate_settings", "ok": False,
+                "detail": {"language_diagnostics": {"first_missing": missing,
+                    "activation": {"requested": True, "completed": True, "same_process": False,
+                        "same_bundle": False, "error": True, "private": "private path"},
+                    "before_activation": {"observed": False, "visible_windows": 1,
+                        "web_area": False, "windows": []},
+                    "entry_surface": {"observed": False, "visible_windows": 2,
+                        "web_area": True, "windows": []}}}}
+            result = self.execute({"pid": 101, "status": "step_failed", "steps": [row], "failed_step": row},
+                journey_id="desktop-language-persists")
+            observation = result["language_diagnostics"]["observations"][0]
+            self.assertEqual(observation["first_missing"], missing)
+            self.assertEqual(observation["activation"], {"requested": True, "completed": True,
+                "same_process": False, "same_bundle": False, "error": True})
+            self.assertEqual(observation["before_activation"]["visible_windows"], 1)
+            self.assertFalse(observation["before_activation"]["web_area"])
+            self.assertTrue(observation["entry_surface"]["web_area"])
+            self.assertNotIn("private", json.dumps(observation))
+            self.assertEqual(result["status"], "inconclusive")
 
     def test_ac2_unready_entry_is_archived_as_inconclusive(self):
         row = {"index": 1, "op": "navigate_settings", "ok": False,

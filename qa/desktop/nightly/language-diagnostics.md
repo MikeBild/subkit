@@ -133,3 +133,22 @@ observations remain in result.json. The updater cannot write the mounted bundle.
 Tests replay stable and changed-version/signature/executable boundaries and
 exercise isolated preparation with a preexisting changed smoke bundle. Native
 mounting and the Settings flow require the coordinated signed Apple Silicon run.
+
+## Supported entry activation after run 49453688072
+
+The pinned source handles subkit://open in index.ts open-url and shell.ts
+handleDeepLink/open, revealing and rendering the connection surface. The failing
+run waited for rendered entry markers before navigation activation. Target the
+supported URL at the already verified running bundle using LaunchServices,
+require the returned PID and bundle to match, then require foreground visibility
+and the existing AX entry/Settings markers. Never route through the default URL
+handler, which could select the smoke-test copy. Retain bounded before/after
+window counts, web-area presence, activation outcomes and allowlisted AX markers.
+No unknown window titles, URLs or content are exported. Missing visibility or
+routing remains inconclusive. The same path executes after the profile restart;
+identity/signature guards and all language assertions remain intact.
+
+Test receipt redaction and each missing activation boundary, then the existing
+stable/changed identity and language readback replays. A Swift replay of the actual navigation branch covers
+activation-before-readiness ordering with native boundary doubles. Publish the changed driver for the owner's
+signed v14.11.2 run; Linux cannot establish the product cause or native success.
