@@ -30,9 +30,9 @@ afterAll(async () => {
   rmSync(configDir, { recursive: true, force: true });
 });
 
-test.each([false, true])(
-  "bug #1448: concurrent local MCP renewals keep the rotated credential (late request: %s)",
-  async (late) => {
+test.each(["concurrent", "late", "empty access token"])(
+  "bug #1448: local MCP renewal preserves credentials (%s)",
+  async (scenario) => {
     const grants: string[] = [];
     const redeemed = new Set<string>();
     let expiredThrough = 0;
@@ -74,7 +74,10 @@ test.each([false, true])(
             await Bun.sleep(100);
           }
           return Response.json({
-            access_token: `access-${grants.length}`,
+            access_token:
+              scenario === "empty access token" && grants.length > 1
+                ? ""
+                : `access-${grants.length}`,
             refresh_token: `refresh-${grants.length}`,
             token_type: "Bearer",
             expires_in: 0,
@@ -126,7 +129,7 @@ test.each([false, true])(
         url: serverUrl,
         auth: { kind: "oauth2" },
       });
-      const state = `local-issuer-state-${late}`;
+      const state = `local-issuer-state-${scenario}`;
       const redirect_uri = "http://localhost:3000/v1/connectors/mcp/oauth/callback";
       await insertMcpOAuthState(ctx.db, {
         tenant_id: tenant.id,
@@ -160,6 +163,20 @@ test.each([false, true])(
         }),
       ).toBe("AUTHORIZED");
       expect((await callback.tokens())?.access_token).toBe("access-1");
+      if (scenario === "empty access token") {
+        const renewal = provider(false);
+        const result = await withMcpCredentialObserver(undefined, () =>
+          sdkAuth(renewal, { serverUrl, fetchFn: renewal.fetch }).then(
+            (value) => ({ value }),
+            (error: unknown) => ({ error }),
+          ),
+        );
+        expect((await callback.tokens())?.access_token).toBe("access-1");
+        expect((await callback.tokens())?.refresh_token).toBe("refresh-1");
+        expect(result).toHaveProperty("error");
+        expect(grants).toEqual(["authorization_code", "refresh_token"]);
+        return;
+      }
       const renewals = [provider(false), provider(false)];
       const firstRenewal = withMcpCredentialObserver(undefined, () =>
         sdkAuth(renewals[0]!, { serverUrl, fetchFn: renewals[0]!.fetch }),
@@ -168,7 +185,7 @@ test.each([false, true])(
         sdkAuth(renewals[1]!, {
           serverUrl,
           fetchFn: async (target, init) => {
-            if (late && String(target) === `${issuer.url.origin}/token`) await firstRenewal;
+            if (scenario === "late" && String(target) === `${issuer.url.origin}/token`) await firstRenewal;
             return renewals[1]!.fetch(target, init);
           },
         }),
