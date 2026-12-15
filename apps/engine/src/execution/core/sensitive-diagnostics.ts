@@ -152,3 +152,108 @@ export function recordedPlaceholderTypes(value: unknown): Record<string, Placeho
     .slice(0, MAX_PLACEHOLDER_TYPES);
   return entries.length > 0 ? Object.fromEntries(entries) : null;
 }
+
+export const MODEL_FINISH_REASONS = [
+  "stop",
+  "length",
+  "content-filter",
+  "tool-calls",
+  "error",
+  "interrupted",
+  "other",
+] as const;
+export type ModelFinishReason = (typeof MODEL_FINISH_REASONS)[number];
+
+export const MODEL_PROVIDER_ERROR_KINDS = [
+  "rate_limit",
+  "quota_exhausted",
+  "overloaded",
+  "context_length_exceeded",
+  "key_rejected",
+  "model_unsupported",
+  "other",
+] as const;
+export type ModelProviderErrorKind = (typeof MODEL_PROVIDER_ERROR_KINDS)[number];
+
+export interface ModelSchemaViolation {
+  path: string;
+  keyword: string;
+}
+
+export interface ModelFailureDiagnostics {
+  finish_reason?: ModelFinishReason;
+  output_tokens?: number;
+  max_output_tokens?: number;
+  provider_error_kind?: ModelProviderErrorKind;
+  schema_violations?: ModelSchemaViolation[];
+}
+
+export const MAX_MODEL_SCHEMA_VIOLATIONS = 10;
+const MAX_TOKEN_COUNT = 10_000_000;
+const SCHEMA_SEGMENT = /^(?:[A-Za-z0-9_$.-]{1,64}|\*)$/;
+const SCHEMA_KEYWORD = /^[A-Za-z]{1,32}$/;
+const FINISH_REASON_SET: ReadonlySet<unknown> = new Set(MODEL_FINISH_REASONS);
+const PROVIDER_KIND_SET: ReadonlySet<unknown> = new Set(MODEL_PROVIDER_ERROR_KINDS);
+
+function tokenCount(value: unknown): number | undefined {
+  return typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= MAX_TOKEN_COUNT
+    ? value
+    : undefined;
+}
+
+export function isSchemaPath(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > 256) return false;
+  if (value === "") return true;
+  if (!value.startsWith("/")) return false;
+  return value
+    .slice(1)
+    .split("/")
+    .every((segment) => SCHEMA_SEGMENT.test(segment));
+}
+
+export function isSchemaSegment(value: string): boolean {
+  return SCHEMA_SEGMENT.test(value);
+}
+
+function schemaViolations(value: unknown): ModelSchemaViolation[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const violations = value
+    .filter(
+      (entry): entry is ModelSchemaViolation =>
+        isSchemaPath(fieldOf(entry, "path")) &&
+        SCHEMA_KEYWORD.test(String(fieldOf(entry, "keyword"))),
+    )
+    .slice(0, MAX_MODEL_SCHEMA_VIOLATIONS)
+    .map((entry) => ({ path: entry.path, keyword: entry.keyword }));
+  return violations.length > 0 ? violations : undefined;
+}
+
+export function modelFailureDiagnostics(value: unknown): ModelFailureDiagnostics | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const finish = fieldOf(value, "finish_reason");
+  const kind = fieldOf(value, "provider_error_kind");
+  const output = tokenCount(fieldOf(value, "output_tokens"));
+  const limit = tokenCount(fieldOf(value, "max_output_tokens"));
+  const violations = schemaViolations(fieldOf(value, "schema_violations"));
+  const diagnostics: ModelFailureDiagnostics = {
+    ...(FINISH_REASON_SET.has(finish) ? { finish_reason: finish as ModelFinishReason } : {}),
+    ...(output !== undefined ? { output_tokens: output } : {}),
+    ...(limit !== undefined ? { max_output_tokens: limit } : {}),
+    ...(PROVIDER_KIND_SET.has(kind) ? { provider_error_kind: kind as ModelProviderErrorKind } : {}),
+    ...(violations ? { schema_violations: violations } : {}),
+  };
+  return Object.keys(diagnostics).length > 0 ? diagnostics : null;
+}
+
+export function failureModelDiagnostics(
+  error: unknown,
+  meta?: unknown,
+): ModelFailureDiagnostics | null {
+  return (
+    modelFailureDiagnostics(fieldOf(meta, "model")) ??
+    modelFailureDiagnostics(fieldOf(error, "details"))
+  );
+}

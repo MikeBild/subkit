@@ -319,3 +319,9 @@ export function stripHelp(
       : []),
   ];
 }
+
+export function blockedStepCount(
+  diagnoses: ReadonlyArray<{ subject: { step_id: string } }> | null | undefined,
+): number {
+  return new Set((diagnoses ?? []).map((entry) => entry.subject.step_id)).size;
+}

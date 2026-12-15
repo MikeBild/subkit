@@ -7,7 +7,6 @@ import {
 } from "../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../db/tests/setup.ts";
 import {
-  conversationExecutionSuppressed,
   conversationExecutionSuppression,
   executionSuppressionRefusal,
   turnExecutionSuppression,
@@ -68,24 +67,28 @@ test("keeps an explicit no-live veto after many neutral turns and a later run re
     },
   ]);
   expect(
-    await conversationExecutionSuppressed({
-      db: testDb.db,
-      tenant_id,
-      conversation_id: created.id,
-      recent_user_message: "Führe den Workflow jetzt aus.",
-    }),
+    (
+      await conversationExecutionSuppression({
+        db: testDb.db,
+        tenant_id,
+        conversation_id: created.id,
+        recent_user_message: "Führe den Workflow jetzt aus.",
+      })
+    ).all,
   ).toBe(true);
 });
 
 test("honors a current no-live instruction before it is persisted", async () => {
   const created = await conversation();
   expect(
-    await conversationExecutionSuppressed({
-      db: testDb.db,
-      tenant_id,
-      conversation_id: created.id,
-      recent_user_message: "Do not run this workflow live.",
-    }),
+    (
+      await conversationExecutionSuppression({
+        db: testDb.db,
+        tenant_id,
+        conversation_id: created.id,
+        recent_user_message: "Do not run this workflow live.",
+      })
+    ).all,
   ).toBe(true);
 });
 
@@ -98,11 +101,13 @@ test("does not read a veto from another tenant", async () => {
     content: "Nicht live ausführen.",
   });
   expect(
-    await conversationExecutionSuppressed({
-      db: testDb.db,
-      tenant_id: "00000000-0000-4000-8000-000000000099",
-      conversation_id: created.id,
-    }),
+    (
+      await conversationExecutionSuppression({
+        db: testDb.db,
+        tenant_id: "00000000-0000-4000-8000-000000000099",
+        conversation_id: created.id,
+      })
+    ).all,
   ).toBe(false);
 });
 
@@ -137,11 +142,13 @@ test("a no-live-effects preparation suppresses live execution only, also on a re
     }),
   ).toEqual({ live: true, all: false });
   expect(
-    await conversationExecutionSuppressed({
-      db: testDb.db,
-      tenant_id,
-      conversation_id: created.id,
-    }),
+    (
+      await conversationExecutionSuppression({
+        db: testDb.db,
+        tenant_id,
+        conversation_id: created.id,
+      })
+    ).all,
   ).toBe(false);
 });
 
@@ -219,6 +226,20 @@ test("a later explicit delivery request lifts an earlier draft-only instruction"
       recent_user_message: "Bitte sende dieses Problem jetzt an den Dienst.",
     }),
   ).toEqual({ live: false, all: false });
+});
+
+test("“as a draft” holds live effects until the person asks to run it", async () => {
+  const created = await conversation();
+  await userTurns(created.id, ["Save the workflow as a draft.", "what now?"]);
+  const input = { db: testDb.db, tenant_id, conversation_id: created.id };
+  expect(
+    (await turnExecutionSuppression({ ...input, recent_user_message: "what now?" })).live,
+  ).toBe(true);
+  await userTurns(created.id, ["Run the workflow now."]);
+  expect(
+    (await turnExecutionSuppression({ ...input, recent_user_message: "Run the workflow now." }))
+      .live,
+  ).toBe(false);
 });
 
 test("a later case status request permits a saved read after a draft-only instruction", async () => {

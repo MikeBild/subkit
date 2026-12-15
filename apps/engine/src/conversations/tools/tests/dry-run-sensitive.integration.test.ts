@@ -162,7 +162,7 @@ test("a skipped dependency never replaces the actual sensitive failure code", ()
       status: "failed",
       duration_ms: 0,
       content_withheld: true,
-      counts: { total: 2, succeeded: 0, failed: 1, held: 1 },
+      counts: { total: 2, succeeded: 0, failed: 1, held: 1, skipped: 0, accepted_non_2xx: 0 },
       validation: "not_run",
       output_schema: "not_run",
       output: {},

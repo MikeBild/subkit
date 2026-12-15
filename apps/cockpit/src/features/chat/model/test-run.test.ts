@@ -35,7 +35,8 @@ test("a sensitive test run reads status, step counts, reads and checks", () => {
   ])
     expect(chatSensitiveTestRun(part(output))).toEqual({
       succeeded: true,
-      steps: { succeeded: 2, failed: 0, held: 1 },
+      warned: false,
+      steps: { total: 3, succeeded: 2, failed: 0, held: 1, skipped: 0, acceptedErrors: 0 },
       reads: [{ step: "read", items: 120, complete: false }],
       checks: "passed",
       executionId: null,
@@ -51,7 +52,8 @@ test("a failed run or failed check is reported as failed", () => {
   };
   expect(chatSensitiveTestRun(part({ ok: false, data: { sensitive_test_run: failed } }))).toEqual({
     succeeded: false,
-    steps: { succeeded: 1, failed: 1, held: 1 },
+    warned: false,
+    steps: { total: 3, succeeded: 1, failed: 1, held: 1, skipped: 0, acceptedErrors: 0 },
     reads: [{ step: "read", items: 120, complete: false }],
     checks: "failed",
     executionId: null,
@@ -75,7 +77,8 @@ test("a failed run reloaded from history as a tool error still shows the card", 
     ),
   ).toEqual({
     succeeded: false,
-    steps: { succeeded: 1, failed: 1, held: 1 },
+    warned: false,
+    steps: { total: 3, succeeded: 1, failed: 1, held: 1, skipped: 0, acceptedErrors: 0 },
     reads: [{ step: "read", items: 120, complete: false }],
     checks: "passed",
     executionId: null,
@@ -114,4 +117,34 @@ test("other tools, ordinary previews and pending calls are not sensitive test ru
   expect(
     chatSensitiveTestRun(part({ data: { sensitive_test_run: { status: "succeeded" } } })),
   ).toBe(null);
+});
+
+test("skipped steps and accepted error answers are counted; such a run is not called green", () => {
+  const run = chatSensitiveTestRun(
+    part({
+      data: {
+        sensitive_test_run: {
+          ...summary,
+          counts: {
+            total: 17,
+            succeeded: 12,
+            failed: 0,
+            held: 1,
+            skipped: 4,
+            accepted_non_2xx: 1,
+          },
+        },
+      },
+    }),
+  );
+  expect(run?.steps).toEqual({
+    total: 17,
+    succeeded: 12,
+    failed: 0,
+    held: 1,
+    skipped: 4,
+    acceptedErrors: 1,
+  });
+  expect(run?.succeeded).toBe(false);
+  expect(run?.warned).toBe(true);
 });

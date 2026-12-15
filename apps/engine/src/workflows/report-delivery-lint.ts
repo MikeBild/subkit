@@ -16,6 +16,12 @@ interface ReportDeliveryLintError {
   message: string;
 }
 
+interface ValidationWarning {
+  path: string;
+  rule_id: string;
+  message: string;
+}
+
 interface MessageFinding {
   rule: ReportMessageRefusal;
   detail: string;
@@ -211,4 +217,27 @@ export function reportDeliveryLintErrors(
     }
   }
   return errors;
+}
+
+export const REPORT_MODEL_TEXT_RULE = "report.model_text_as_plain_mail";
+
+export function reportModelTextWarnings(steps: ReadonlyArray<StepDef>): ValidationWarning[] {
+  const byId = new Map(steps.map((step) => [step.id, step]));
+  const out: ValidationWarning[] = [];
+  for (const step of steps) {
+    if (step.kind !== "request" || step.report_delivery?.content_type !== "text/plain") continue;
+    const body = step.body as { raw?: unknown } | null | undefined;
+    if (!body || typeof body !== "object" || typeof body.raw !== "string") continue;
+    const reads = new Set<string>();
+    for (const transform of upstreamTransforms(body.raw, byId))
+      for (const match of transform.expression.matchAll(SCOPE_READ)) reads.add(match[1]!);
+    const model = [...reads].find((id) => byId.get(id)?.kind === "model");
+    if (!model) continue;
+    out.push({
+      path: `steps.${step.id}.report_delivery.content_type`,
+      rule_id: REPORT_MODEL_TEXT_RULE,
+      message: `step ${step.id} mails text written by model step ${model} as text/plain, so Markdown, links and dates arrive raw. Let ${model} return structured items, render text and HTML in a transform, build the message with sk.buildMimeMessage({ text, html }) and set report_delivery.content_type to "multipart/alternative".`,
+    });
+  }
+  return out;
 }

@@ -2,7 +2,11 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { startOwnedChild } from "../../../../scripts/lib/owned-process-watchdog.ts";
-import { createIsolatedTestHome, removeIsolatedTestHome } from "./isolated-test-home";
+import {
+  createIsolatedTestHome,
+  playwrightBrowsersEnv,
+  removeIsolatedTestHome,
+} from "./isolated-test-home";
 
 export type IsolatedTestFileOptions = {
   cwd: string;
@@ -69,6 +73,7 @@ export async function runIsolatedTestFile(
     const childEnv: NodeJS.ProcessEnv = {
       ...process.env,
       ...env,
+      ...playwrightBrowsersEnv({ ...process.env, ...env }),
       HOME: home.path,
       USERPROFILE: home.path,
       ...(ownsDockerConfig ? { DOCKER_CONFIG: join(home.path, ".docker") } : {}),

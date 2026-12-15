@@ -8,6 +8,16 @@ export class HttpRequestInvalidError extends Error {
   }
 }
 
+function mb(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function responseTooLargeMessage(maxBytes: number, declared?: number): string {
+  const size =
+    declared === undefined ? `over ${mb(maxBytes)}` : `${declared} bytes (${mb(declared)})`;
+  return `response too large: ${declared === undefined ? "" : `${declared} bytes `}exceeds max_response_bytes ${maxBytes}. The response is ${size}; SubKit reads at most ${mb(maxBytes)} per connector response (setting connectors.http.max_response_bytes). Request it in parts (pagination, a Range header or a narrower field selection), or ask an admin to raise the limit.`;
+}
+
 export async function readBodyBytesCapped(
   res: Response,
   maxBytes: number,
@@ -19,20 +29,14 @@ export async function readBodyBytesCapped(
     const declared = Number(cl);
     if (Number.isFinite(declared) && declared > maxBytes) {
       void res.body?.cancel().catch(() => {});
-      throw new HttpRequestInvalidError(
-        `response too large: ${declared} bytes exceeds max_response_bytes ${maxBytes}`,
-        path,
-      );
+      throw new HttpRequestInvalidError(responseTooLargeMessage(maxBytes, declared), path);
     }
   }
   const body = res.body;
   if (!body || typeof body.getReader !== "function") {
     const buf = Buffer.from(await awaitWithAbort(res.arrayBuffer(), signal));
     if (buf.byteLength > maxBytes) {
-      throw new HttpRequestInvalidError(
-        `response too large: exceeds max_response_bytes ${maxBytes}`,
-        path,
-      );
+      throw new HttpRequestInvalidError(responseTooLargeMessage(maxBytes), path);
     }
     return buf;
   }
@@ -49,10 +53,7 @@ export async function readBodyBytesCapped(
         total += value.byteLength;
         if (total > maxBytes) {
           void reader.cancel().catch(() => {});
-          throw new HttpRequestInvalidError(
-            `response too large: exceeds max_response_bytes ${maxBytes}`,
-            path,
-          );
+          throw new HttpRequestInvalidError(responseTooLargeMessage(maxBytes), path);
         }
         chunks.push(value);
       }

@@ -107,16 +107,32 @@ test("trace evidence only builds an audit link for a recorded trace and permitte
 test("the run header badge shows a held run as waiting and every other run by its status", () => {
   expect(runHeaderBadge({ status: "succeeded", outcome: { kind: "held" } })).toEqual({
     held: true,
+    trial: false,
     state: "you",
   });
   expect(runHeaderBadge({ status: "succeeded", outcome: null, held_effects: true })).toEqual({
     held: true,
+    trial: false,
     state: "you",
   });
-  expect(runHeaderBadge({ status: "succeeded" })).toEqual({ held: false, state: "done" });
+  expect(runHeaderBadge({ status: "succeeded" })).toEqual({
+    held: false,
+    trial: false,
+    state: "done",
+  });
   expect(runHeaderBadge({ status: "failed", outcome: { kind: "failed" } })).toEqual({
     held: false,
+    trial: false,
     state: "failed",
   });
-  expect(runHeaderBadge({ status: "unknown_status" })).toEqual({ held: false, state: "stopped" });
+  expect(runHeaderBadge({ status: "succeeded", hold_writes: true })).toEqual({
+    held: false,
+    trial: true,
+    state: "done",
+  });
+  expect(runHeaderBadge({ status: "unknown_status" })).toEqual({
+    held: false,
+    trial: false,
+    state: "stopped",
+  });
 });

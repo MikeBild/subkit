@@ -17,6 +17,12 @@ import {
 import { clearReauthIfProved } from "../reauth.ts";
 import { getConnector } from "../service.ts";
 import type { ConnectorView } from "../types.ts";
+import {
+  READ_FILE_TOOL,
+  type StoredResponseFile,
+  storeConnectorResponseFiles,
+  type UnstoredResponseFile,
+} from "./response-files.ts";
 
 export type CallConnectorMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD";
 
@@ -51,6 +57,8 @@ interface CallConnectorOk {
   health: ConnectorHealth;
   health_suggestion?: string;
   next_best_actions?: string[];
+  files?: StoredResponseFile[];
+  files_not_stored?: UnstoredResponseFile[];
   metadata: {
     connector_id: string;
     connector_slug: string;
@@ -149,6 +157,8 @@ interface DispatchSuccess {
   status: number;
   headers: Record<string, string>;
   body: unknown;
+  body_raw?: Buffer;
+  url: string;
   url_host: string;
   stored_credential_used: boolean;
 }
@@ -165,6 +175,7 @@ async function dispatchHttp(
     path_or_url: req.path,
     ...(req.before_dispatch ? { before_dispatch: req.before_dispatch } : {}),
     timeout_ms: req.timeout_ms ?? 30_000,
+    capture_binary: true,
   };
   if (req.headers) execArgs.headers = req.headers;
   if (req.query) execArgs.query = req.query;
@@ -175,6 +186,8 @@ async function dispatchHttp(
     status: res.status,
     headers: res.headers,
     body: res.body,
+    ...(res.body_raw !== undefined ? { body_raw: res.body_raw } : {}),
+    url: res.url,
     url_host: hostOf(res.url),
     stored_credential_used: res.stored_credential_used,
   };
@@ -219,6 +232,7 @@ async function dispatchGraphql(
     status: res.status,
     headers: res.headers,
     body: res.body,
+    url: connector.base_url ?? "",
     url_host: hostOf(connector.base_url ?? ""),
     stored_credential_used: res.stored_credential_used,
   };
@@ -415,8 +429,25 @@ export async function callConnector(req: CallConnectorRequest): Promise<CallConn
     };
   }
 
-  const body_byte_count = approximateByteLength(dispatch.body);
-  const truncatedBody = truncateForLlm(dispatch.body);
+  const stored =
+    status >= 200 && status < 300
+      ? await storeConnectorResponseFiles({
+          db: req.db,
+          tenant_id: req.tenant_id,
+          actor_id: req.actor_id,
+          actor_type: req.actor_type ?? (req.actor_id ? "unknown" : "system"),
+          connector,
+          url: dispatch.url,
+          headers: dispatch.headers,
+          body: dispatch.body,
+          body_raw: dispatch.body_raw,
+        })
+      : { body: dispatch.body, files: [], failed: [] };
+  const body_byte_count =
+    dispatch.body_raw !== undefined
+      ? dispatch.body_raw.byteLength
+      : approximateByteLength(dispatch.body);
+  const truncatedBody = truncateForLlm(stored.body);
   const truncatedHeaders = truncateForLlm(dispatch.headers);
 
   logger.info({
@@ -458,9 +489,14 @@ export async function callConnector(req: CallConnectorRequest): Promise<CallConn
     path: req.path,
     deprecation: dispatch ? parseDeprecation(dispatch.headers) : null,
   });
+  if (stored.files.length > 0) ok.files = stored.files;
+  if (stored.failed.length > 0) ok.files_not_stored = stored.failed;
+  const fileActions = stored.files.length > 0 ? [READ_FILE_TOOL] : [];
   if (hint) {
     ok.health_suggestion = hint.suggestion;
-    ok.next_best_actions = hint.next_best_actions;
+    ok.next_best_actions = [...hint.next_best_actions, ...fileActions];
+  } else if (fileActions.length > 0) {
+    ok.next_best_actions = fileActions;
   }
   return ok;
 }

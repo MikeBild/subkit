@@ -4,6 +4,7 @@ import { parseFileIdOrThrow } from "../../api/files-schemas.ts";
 import { auditLog, files, intakeItems } from "../../db/schema/index.ts";
 import { findRetainedFileReferences } from "../../files/reference-protection.ts";
 import * as scanner from "../../files/scanner.ts";
+import { allowWorkspaceEgress } from "../../test-helpers/egress.ts";
 import { ctx, issueUserKey, request, setupIntakeHttp } from "./intake-fixtures.ts";
 
 setupIntakeHttp();
@@ -68,6 +69,7 @@ describe("POST /v1/intake/items/file", () => {
         .original_snapshot.attachment?.file_id,
     ).toBe(item.attachment!.file_id);
 
+    await allowWorkspaceEgress(ctx.db, ctx.tenantId);
     const download = await request(`/v1/files/${detail.attachment!.file_id}/content`, "GET");
     expect(download.status).toBe(200);
     expect(Buffer.from(await download.arrayBuffer()).equals(PDF)).toBe(true);

@@ -13,6 +13,7 @@ import {
   MCP_CHANGES_POLICY,
   mcpChangesWithoutGrant,
   resolveExternalPolicy,
+  resolveFileEgress,
 } from "../identity/index.ts";
 import { logger } from "../logging/index.ts";
 import {
@@ -463,14 +464,15 @@ async function askedOnlyByDefault(input: ConfirmGateInput, rule: ToolModeRule): 
 export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGateResult> {
   const source = input.principal?.auth_source?.kind;
   const fullConnector = input.tool === "call_connector" && input.args.response_mode === "full";
-  const externalFull =
-    fullConnector &&
+  const externalSource =
     input.task_run !== true &&
     source !== "task_run" &&
     (input.via === "mcp" ||
       source === "api_key" ||
       source === "mcp_oauth" ||
       source === "token_exchange");
+  const externalFull = fullConnector && externalSource;
+  const externalFile = input.tool === "read_file" && externalSource && !!input.principal;
   const internalFull =
     fullConnector &&
     !externalFull &&
@@ -486,7 +488,9 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
           ...input.external_call,
           class: "egress",
         })
-      : null;
+      : externalFile && !input.verified_claim
+        ? await resolveFileEgress(input.db, input.tenant_id, input.args.file)
+        : null;
   let workspaceRule: Awaited<ReturnType<typeof resolveExternalPolicy>> = null;
   if (
     input.external_call &&
@@ -554,7 +558,7 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
   }
   let egressAsks = false;
   if (
-    externalFull &&
+    (externalFull || externalFile) &&
     !input.verified_claim &&
     decision.kind !== "not_available_on_surface" &&
     !input.prior_approval &&
@@ -775,7 +779,7 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       via: input.via,
       reason: decision.rule,
       confirmation_reason: reason,
-      ...(egressAsks && egressRule?.connector_id && egressRule.operation
+      ...(egressAsks && !externalFile && egressRule?.connector_id && egressRule.operation
         ? {
             egress_target: {
               class: "egress" as const,

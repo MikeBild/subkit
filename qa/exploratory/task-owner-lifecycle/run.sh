@@ -87,7 +87,7 @@ fi
 cli_digest=$(awk '$2 == "subkit-linux-x64" {print $1}' "$assets/SHA256SUMS")
 printf '%s  %s\n' "$cli_digest" "$cli" | sha256sum -c -
 chmod 700 "$cli"
-test "$("$cli" --version)" = "${tag#v}"
+bash "$root/qa/lib/cli-subject-version.sh" "$("$cli" --version)"
 export QA_FIRST_CLI="$cli" QA_FIRST_CLI_SHA="$cli_digest" QA_FIRST_CLI_HOME="$runtime/home"
 cd "$runtime"
 env -i TZ=UTC PATH="$PATH" HOME="$runtime/home" CONFIGURATION_DIRECTORY="$runtime/config" STATE_DIRECTORY="$runtime/state" \

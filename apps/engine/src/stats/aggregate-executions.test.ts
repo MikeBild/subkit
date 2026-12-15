@@ -295,4 +295,28 @@ describe.skipIf(skip)("aggregateExecutions", () => {
     expect(dur.p99).toBeGreaterThanOrEqual(dur.p95);
     expect(dur.max).toBeGreaterThanOrEqual(dur.p99);
   });
+
+  test("a trial run with held writes counts as held, not as a success", async () => {
+    const base = {
+      tenant_id: tenantId,
+      workflow_id: workflowId,
+      status: "succeeded" as const,
+      request_source: "api",
+      execution_mode: "prod" as const,
+      started_at: INSIDE_TS,
+    };
+    await testDb.db.insert(executions).values([base, { ...base, hold_writes: true }]);
+    const result = await aggregateExecutions(testDb.db, {
+      tenantId,
+      bucket: "hour",
+      from: FROM,
+      to: TO,
+      tz: "UTC",
+      groupBy: ["outcome"],
+    });
+    const counts = Object.fromEntries(
+      result.groups.map((group) => [group.key.outcome, group.totals.executions]),
+    );
+    expect(counts).toEqual({ succeeded: 1, held: 1 });
+  });
 });

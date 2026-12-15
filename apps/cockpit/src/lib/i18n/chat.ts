@@ -325,7 +325,12 @@ export const chatEn = {
   "chat.testRun.confidential":
     "Confidential workflow: contents stay hidden, only counts are shown.",
   "chat.testRun.steps": "Steps",
-  "chat.testRun.stepCounts": "{succeeded} done · {failed} failed · {held} held back",
+  "chat.testRun.stepCountsOf":
+    "{succeeded} of {total} done · {skipped} skipped · {held} held back · {failed} failed",
+  "chat.testRun.warned": "Trial run finished with error answers",
+  "chat.testRun.acceptedLabel": "Error answers",
+  "chat.testRun.acceptedErrors":
+    "{count} requests got an error answer that still counted as success. Check the steps before you rely on this run.",
   "chat.testRun.read": "Read in {step}",
   "chat.testRun.itemsComplete": "{count} entries, complete",
   "chat.testRun.itemsTruncated": "{count} entries, cut off",
@@ -380,7 +385,7 @@ export const chatEn = {
   "chat.activity.step.writesResource": "Writing {resource} to {connector}",
   "chat.activity.step.workflow": "Running “{name}”",
   "chat.activity.retry": "{step} – failed, trying again ({attempt} of {of})",
-  "chat.activity.idle": "{minutes} min",
+  "chat.activity.idle": "{minutes} min without a new step",
   "chat.activity.history.ok": "done",
   "chat.activity.history.failed": "failed",
   "chat.activity.history.running": "running",
@@ -885,8 +890,12 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.testRun.confidential":
     "Vertraulicher Workflow: Inhalte bleiben verborgen, du siehst nur Anzahlen.",
   "chat.testRun.steps": "Schritte",
-  "chat.testRun.stepCounts":
-    "{succeeded} erledigt · {failed} fehlgeschlagen · {held} zurückgehalten",
+  "chat.testRun.stepCountsOf":
+    "{succeeded} von {total} erledigt · {skipped} übersprungen · {held} zurückgehalten · {failed} fehlgeschlagen",
+  "chat.testRun.warned": "Probe-Run beendet, mit Fehlerantworten",
+  "chat.testRun.acceptedLabel": "Fehlerantworten",
+  "chat.testRun.acceptedErrors":
+    "{count} Anfragen bekamen eine Fehlerantwort, die trotzdem als Erfolg zählte. Prüf die Schritte, bevor du dich auf diesen Run verlässt.",
   "chat.testRun.read": "Gelesen in {step}",
   "chat.testRun.itemsComplete": "{count} Einträge, vollständig",
   "chat.testRun.itemsTruncated": "{count} Einträge, abgeschnitten",
@@ -952,7 +961,7 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.activity.step.writesResource": "Schreibt {resource} in {connector}",
   "chat.activity.step.workflow": "Führt „{name}“ aus",
   "chat.activity.retry": "{step} – fehlgeschlagen, neuer Versuch ({attempt} von {of})",
-  "chat.activity.idle": "{minutes} min",
+  "chat.activity.idle": "{minutes} min ohne neuen Schritt",
   "chat.activity.history.ok": "erledigt",
   "chat.activity.history.failed": "fehlgeschlagen",
   "chat.activity.history.running": "läuft",

@@ -238,6 +238,7 @@ export type RequestBoundaryRefusal =
   | "not_http_step"
   | "pagination_unsupported"
   | "pagination_unbounded"
+  | "pagination_without_boundary"
   | "pagination_param_conflict"
   | "pagination_body_unsupported"
   | "query_placeholder_unsupported"

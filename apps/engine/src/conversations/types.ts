@@ -395,6 +395,7 @@ export interface TaskRunMarker {
   workflow_ids: string[];
   connector_ids: string[];
   web_search: boolean;
+  unattended?: true;
   sealed?: true;
 }
 

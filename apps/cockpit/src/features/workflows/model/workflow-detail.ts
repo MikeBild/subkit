@@ -35,9 +35,23 @@ export function confirmedRun(
 export function runEnvironmentOf(
   environments: AuthorityEnvironments | undefined,
   currentVersionId: string | null,
+): RunEnvironment | null {
+  return confirmedRun(environments, currentVersionId)?.environment ?? null;
+}
+
+export function configuredEnvironmentOf(
+  environments: AuthorityEnvironments | undefined,
+  currentVersionId: string | null,
   scheduled: RunEnvironment | null | undefined,
 ): RunEnvironment | null {
-  return confirmedRun(environments, currentVersionId)?.environment ?? scheduled ?? null;
+  return runEnvironmentOf(environments, currentVersionId) ?? scheduled ?? null;
+}
+
+export type ChannelState = "on" | "off" | "waiting";
+
+export function channelState(enabled: boolean, approved: boolean): ChannelState {
+  if (!enabled) return "off";
+  return approved ? "on" : "waiting";
 }
 
 export function authorityKey(

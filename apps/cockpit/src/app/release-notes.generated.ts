@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "efcc6b7a132b82c8aaa8da080851799f76b3d010",
+  "source": "e9b1d9843f5cdfc9ba038e76746aab0fa8d34d36",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2776,6 +2776,66 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Quick notes from SubKit Desktop stay separate notes. Two people can edit two different notes at the same time without a conflict.",
         "The Cockpit opens faster: it makes fewer requests the first time you open a page."
       ]
+    },
+    {
+      "version": "v14.11.4",
+      "notes": [],
+      "highlights": [
+        "Full connector responses that leave SubKit for an AI client or API key now follow their own Egress rule, separate from read and write rules. It asks by default, and an administrator can allow it for the workspace, a driver, a connector or a single action.",
+        "An administrator can choose “Always allow this connector and action” on an Egress approval card. That saves a lasting rule and runs the pending call.",
+        "A full read in a Cockpit conversation or a task run follows your read rules, so scheduled tasks no longer stop for it.",
+        "When SubKit asks, the reason now names the rule class and links to the exact rule that decided.",
+        "The audit trail records which rule skipped a question and who acted, also for connector trust and standing rules."
+      ]
+    },
+    {
+      "version": "v14.11.5",
+      "notes": [
+        "offer the final card only when one click can do what it says (#1408)"
+      ],
+      "highlights": [
+        "Large documents from connectors no longer hit a size wall. When a full connector response carries a file, such as a PDF attached to an email, SubKit stores it in Files and returns a short reference instead of the raw content.",
+        "The new `read_file` tool reads the text of stored PDF, Word, PowerPoint, Excel and text files in parts, page by page or from an offset, so AI clients can read long contracts and terms without workarounds.",
+        "Reading a stored file from an AI client or with an API key follows Egress. A file from a connector follows that connector’s Egress rule, and any other file follows the workspace rule.",
+        "While an answer is still being worked on, the chat now shows it clearly: the current step pulses and the elapsed time counts up.",
+        "Status, disclosures and wording in the Cockpit follow one calm, consistent pattern, with one indicator per state and plain terms instead of technical ones.",
+        "The chat offers the final “save and turn on” card only when the workflow can actually be approved, and it no longer reopens after you answer. Steps that still block approval are named the same way in the chat, on the workflow page and in the API, including a clear reason when a step pages through results without a limit.",
+        "Clearer status across the workflow and run pages: a workflow shows as on only once it has an approval, trial runs no longer count toward the success rate, confidential results can be opened with “Show result”, and the support card tells you before you write that sending still needs an approval."
+      ]
+    },
+    {
+      "version": "v14.11.6",
+      "notes": [],
+      "highlights": [
+        "A task run whose question nobody answered in time now ends as failed and says why, instead of waiting forever and holding back the task’s next scheduled runs.",
+        "A question or approval still open when a task run reaches its deadline or turn limit now ends the run, so the schedule moves on.",
+        "When a model step in a confidential workflow fails, the run now says why: the answer was cut off at its output limit, did not match the output schema, or the provider refused it. It names the next step, and no content from the run is shown.",
+        "A cut-off model answer names the output limit it hit and tells you to raise it.",
+        "Connecting a local (stdio) connector in the Cockpit no longer fails after you allow it, because the test and the tool inspection no longer start it twice at the same time."
+      ]
+    },
+    {
+      "version": "v14.11.7",
+      "notes": [],
+      "highlights": [
+        "When you ask the assistant to save a workflow as a draft and not turn it on, it now keeps to that: it no longer starts a live run or offers the card that saves, turns on and runs the workflow.",
+        "“A trial run is fine, but do not start a live run” now leaves the trial run available, so the assistant can test the workflow with outgoing messages held and save a checked draft.",
+        "Asking how the trial run went no longer reopens a card you already answered.",
+        "A workflow whose declared schedule cannot supply a required input (such as the report recipient) is no longer reported as ready to approve: readiness names the trigger with schedule_input_missing and says how to fix it, instead of letting every scheduled run stop for missing input.",
+        "Downloading a file with an API key or through an MCP client now follows your Egress rules: without an Allow rule, SubKit asks a person first, the same way it does for connector calls.",
+        "A task run that waits for AI budget or AI access now ends at its time limit or round limit, so the next scheduled run can start.",
+        "A model step whose output schema needs more room than its max_output_tokens now gets a warning with a suggested limit while you build the workflow, before an answer is cut off."
+      ]
+    },
+    {
+      "version": "v14.11.8",
+      "notes": [],
+      "highlights": [
+        "Scheduled task runs carry on instead of waiting for an answer nobody gives: they ask only when they cannot go on at all, and they name every gap in the result.",
+        "A task run that may search the web learns when the workspace model has no web search. It carries on with its bound connectors and workflows and names the sources it could not check.",
+        "OAuth sign-in for a connector with its own client id no longer borrows the template's client secret. Without a matching secret, the sign-in stops before you leave for the provider.",
+        "Tabs on detail pages follow the address bar again, also after quick switching and back navigation."
+      ]
     }
   ],
   "unpublished": {
@@ -3119,6 +3179,41 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "A full read in a Cockpit conversation or a task run follows your read rules, so scheduled tasks no longer stop for it.",
       "When SubKit asks, the reason now names the rule class and links to the exact rule that decided.",
       "The audit trail records which rule skipped a question and who acted, also for connector trust and standing rules."
+    ],
+    "14.11.5": [
+      "Large documents from connectors no longer hit a size wall. When a full connector response carries a file, such as a PDF attached to an email, SubKit stores it in Files and returns a short reference instead of the raw content.",
+      "The new `read_file` tool reads the text of stored PDF, Word, PowerPoint, Excel and text files in parts, page by page or from an offset, so AI clients can read long contracts and terms without workarounds.",
+      "Reading a stored file from an AI client or with an API key follows Egress. A file from a connector follows that connector’s Egress rule, and any other file follows the workspace rule.",
+      "While an answer is still being worked on, the chat now shows it clearly: the current step pulses and the elapsed time counts up.",
+      "Status, disclosures and wording in the Cockpit follow one calm, consistent pattern, with one indicator per state and plain terms instead of technical ones.",
+      "The chat offers the final “save and turn on” card only when the workflow can actually be approved, and it no longer reopens after you answer. Steps that still block approval are named the same way in the chat, on the workflow page and in the API, including a clear reason when a step pages through results without a limit.",
+      "Clearer status across the workflow and run pages: a workflow shows as on only once it has an approval, trial runs no longer count toward the success rate, confidential results can be opened with “Show result”, and the support card tells you before you write that sending still needs an approval."
+    ],
+    "14.11.6": [
+      "A task run whose question nobody answered in time now ends as failed and says why, instead of waiting forever and holding back the task’s next scheduled runs.",
+      "A question or approval still open when a task run reaches its deadline or turn limit now ends the run, so the schedule moves on.",
+      "When a model step in a confidential workflow fails, the run now says why: the answer was cut off at its output limit, did not match the output schema, or the provider refused it. It names the next step, and no content from the run is shown.",
+      "A cut-off model answer names the output limit it hit and tells you to raise it.",
+      "Connecting a local (stdio) connector in the Cockpit no longer fails after you allow it, because the test and the tool inspection no longer start it twice at the same time."
+    ],
+    "14.11.7": [
+      "When you ask the assistant to save a workflow as a draft and not turn it on, it now keeps to that: it no longer starts a live run or offers the card that saves, turns on and runs the workflow.",
+      "“A trial run is fine, but do not start a live run” now leaves the trial run available, so the assistant can test the workflow with outgoing messages held and save a checked draft.",
+      "Asking how the trial run went no longer reopens a card you already answered.",
+      "A workflow whose declared schedule cannot supply a required input (such as the report recipient) is no longer reported as ready to approve: readiness names the trigger with schedule_input_missing and says how to fix it, instead of letting every scheduled run stop for missing input.",
+      "Downloading a file with an API key or through an MCP client now follows your Egress rules: without an Allow rule, SubKit asks a person first, the same way it does for connector calls.",
+      "A task run that waits for AI budget or AI access now ends at its time limit or round limit, so the next scheduled run can start.",
+      "A model step whose output schema needs more room than its max_output_tokens now gets a warning with a suggested limit while you build the workflow, before an answer is cut off."
+    ],
+    "14.11.8": [
+      "Scheduled task runs carry on instead of waiting for an answer nobody gives: they ask only when they cannot go on at all, and they name every gap in the result.",
+      "A task run that may search the web learns when the workspace model has no web search. It carries on with its bound connectors and workflows and names the sources it could not check.",
+      "OAuth sign-in for a connector with its own client id no longer borrows the template's client secret. Without a matching secret, the sign-in stops before you leave for the provider.",
+      "Tabs on detail pages follow the address bar again, also after quick switching and back navigation."
+    ],
+    "14.11.9": [
+      "A task can no longer bind a confidential workflow. Saving it is refused and names the workflow, instead of a task that saves but can never run.",
+      "The task's permission dialog says how to fix such a task: make the workflow not confidential in the chat, then allow the task again."
     ]
   }
 };

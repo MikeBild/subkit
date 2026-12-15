@@ -2,8 +2,12 @@ import { describe, expect, test } from "bun:test";
 import {
   bodyByteLength,
   bodySizeBucket,
+  failureModelDiagnostics,
   failureStatusClass,
   isBodySizeBucket,
+  isSchemaPath,
+  isSchemaSegment,
+  modelFailureDiagnostics,
   placeholderTypes,
   recordedPlaceholderTypes,
   statusClass,
@@ -210,5 +214,64 @@ describe("recorded diagnostics are re-read strictly", () => {
     expect(isBodySizeBucket("<10KB")).toBe(true);
     expect(isBodySizeBucket("1234")).toBe(false);
     expect(isBodySizeBucket(undefined)).toBe(false);
+  });
+});
+
+describe("modelFailureDiagnostics keeps only safe model facts", () => {
+  test("allowed facts pass and everything else is dropped", () => {
+    expect(
+      modelFailureDiagnostics({
+        finish_reason: "length",
+        output_tokens: 1024,
+        max_output_tokens: 1024,
+        provider_error_kind: "overloaded",
+        schema_violations: [
+          { path: "/items/0/title", keyword: "maxLength" },
+          { path: "", keyword: "required" },
+          { path: "items/0", keyword: "type" },
+          { path: "/a b", keyword: "type" },
+          { path: "/items", keyword: "not a keyword" },
+        ],
+        text_excerpt: "PRIVATE",
+      }),
+    ).toEqual({
+      finish_reason: "length",
+      output_tokens: 1024,
+      max_output_tokens: 1024,
+      provider_error_kind: "overloaded",
+      schema_violations: [
+        { path: "/items/0/title", keyword: "maxLength" },
+        { path: "", keyword: "required" },
+      ],
+    });
+  });
+
+  test("nothing safe reads as null", () => {
+    expect(modelFailureDiagnostics(null)).toBeNull();
+    expect(modelFailureDiagnostics([])).toBeNull();
+    expect(modelFailureDiagnostics({ finish_reason: "PRIVATE", output_tokens: -1 })).toBeNull();
+    expect(modelFailureDiagnostics({ schema_violations: "PRIVATE" })).toBeNull();
+  });
+
+  test("request meta wins over error details", () => {
+    expect(
+      failureModelDiagnostics(
+        { details: { finish_reason: "stop" } },
+        { model: { finish_reason: "length" } },
+      ),
+    ).toEqual({ finish_reason: "length" });
+    expect(failureModelDiagnostics({ details: { finish_reason: "stop" } })).toEqual({
+      finish_reason: "stop",
+    });
+    expect(failureModelDiagnostics(null)).toBeNull();
+  });
+
+  test("schema paths and segments allow only plain names, indexes and *", () => {
+    expect(isSchemaPath("/items/3/*")).toBe(true);
+    expect(isSchemaPath("")).toBe(true);
+    expect(isSchemaPath(42)).toBe(false);
+    expect(isSchemaPath(`/${"a".repeat(300)}`)).toBe(false);
+    expect(isSchemaSegment("summary")).toBe(true);
+    expect(isSchemaSegment("a b")).toBe(false);
   });
 });

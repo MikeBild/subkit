@@ -291,7 +291,7 @@ const journeys = {
       at('verify-limit-and-audit');
       const refused = await run(409, 'persona-limit', approved.authority_id);
       // reference-pair-invites-pause.en.md:34-37: the approved run limit binds.
-      // Observe the independent receiver even if the legacy reason assertion fails.
+      // Observe the independent receiver before checking the refusal reason.
       const afterRefusalCount = await fixtureCount();
       prove({ repeatHttpStatus: 409, repeatRefusal: refused.code, afterRefusalCount });
       assert.equal(afterRefusalCount, 1);
@@ -313,7 +313,7 @@ const journeys = {
         prove({ auditAction: action, auditId: entry.id, resourceId, ...(actorId ? { actorId } : {}) });
       }
       prove({ ...review, effectCount: 1, repeatRefusal: refused.code });
-      assert.equal(refused.code, 'execution_authority_unavailable');
+      assert.equal(refused.code, 'execution_authority_exhausted');
     } finally {
       await Promise.all(contexts.map(context => context.close()));
     }
@@ -353,7 +353,17 @@ const journeys = {
       if (run.authorityId) assert.equal(result.execution_authority_id, run.authorityId);
       const outcome = session.page.getByTestId('run-detail-done').filter({ visible: true }).first();
       await outcome.waitFor();
-      assert.match(await outcome.innerText(), /succeeded|success/i);
+      // Shape-aware results (6b20a8d44) put completion in the header, not the output.
+      const badge = session.page.getByTestId('run-detail-meta')
+        .locator('[data-slot="status-badge"]').filter({ visible: true }).first();
+      await badge.waitFor();
+      assert.equal(await badge.getAttribute('data-state'), 'done');
+      assert.equal((await badge.innerText()).trim(), 'Done');
+      const heading = session.page.getByTestId('run-page').getByRole('heading', { level: 1 });
+      assert.equal((await heading.innerText()).trim(),
+        run.authorityId ? 'Persona local notice' : 'Persona result summary');
+      assert.match(await outcome.innerText(),
+        run.authorityId ? /(?:^|\n)persona-notice-1(?:\n|$)/ : /(?:^|\n)1(?:\n|$)/);
       prove({ ...run, status: result.status, role: 'persona-viewer' });
       await screenshot(session.page, 'observer-result');
     } finally {

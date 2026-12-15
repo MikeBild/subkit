@@ -231,6 +231,7 @@ export function Collection<T>({
   onDone,
   keyboard = false,
   render,
+  renderGroup,
   className,
 }: {
   model: CollectionModel<T>;
@@ -245,6 +246,7 @@ export function Collection<T>({
   loadMore?: CollectionLoadMore | undefined;
   onDone?: ((item: T) => void) | undefined;
   keyboard?: boolean;
+  renderGroup?: ((items: readonly T[]) => ReactNode) | undefined;
   render?: ((item: T, view: CollectionView) => ReactNode) | undefined;
   className?: string | undefined;
 }) {
@@ -531,11 +533,15 @@ export function Collection<T>({
             ) : null}
             {group.open ? (
               <>
-                <ul className={tiles ? TILE_GRID : ROW_LIST}>
-                  {group.items.map((item) =>
-                    tiles ? tile(item, group.label) : row(item, group.label),
-                  )}
-                </ul>
+                {renderGroup ? (
+                  renderGroup(group.items)
+                ) : (
+                  <ul className={tiles ? TILE_GRID : ROW_LIST}>
+                    {group.items.map((item) =>
+                      tiles ? tile(item, group.label) : row(item, group.label),
+                    )}
+                  </ul>
+                )}
                 {group.hidden > 0 || group.expanded ? (
                   <Button
                     type="button"

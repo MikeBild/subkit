@@ -7,7 +7,7 @@ import {
 } from "../workflows/report-delivery-boundary.ts";
 import { WorkflowDefSchema } from "../workflows/types.ts";
 import { classifyRunFailure, type PreviewClassification } from "./core/classify.ts";
-import { failureStatusClass } from "./core/sensitive-diagnostics.ts";
+import { failureModelDiagnostics, failureStatusClass } from "./core/sensitive-diagnostics.ts";
 
 export { classifyRunFailure } from "./core/classify.ts";
 
@@ -63,6 +63,7 @@ export function deriveExecutionOutcome(
       refusal_reason: stopping ? reportRefusalReason(stopping.error) : null,
       connector: refusedConnector(exec.failure),
       status_class: failureStatusClass(stopping?.error, fieldStatus(stopping?.request_meta)),
+      model: stopping ? failureModelDiagnostics(stopping.error, stopping.request_meta) : null,
     },
   });
 }

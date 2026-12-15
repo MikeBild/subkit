@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { conversationElicitations, conversations, mcpTasks } from "../../db/schema/index.ts";
+import {
+  conversationElicitations,
+  conversations,
+  conversationTurns,
+  mcpTasks,
+} from "../../db/schema/index.ts";
 import { FROZEN_NOW } from "../../test-helpers/determinism/clock.ts";
 import { handleConversationTool } from "./conversations.ts";
 import {
@@ -201,6 +206,9 @@ describe("conversation_get — respond_elicitation in-flight vs crashed", () => 
       request_source: "mcp",
       job_id: "job-inflight",
     });
+    await testDb.db
+      .insert(conversationTurns)
+      .values({ tenant_id: principal.tenant_id, conversation_id, state: "running" });
 
     const got = await handleConversationTool({
       db: testDb.db,
@@ -211,6 +219,34 @@ describe("conversation_get — respond_elicitation in-flight vs crashed", () => 
     expect(got.isError).toBe(false);
     const body = JSON.parse(got.content[0]?.text ?? "{}") as { status: string };
     expect(body.status).toBe("working");
+  });
+
+  test("a respond_elicitation whose turn is gone re-surfaces the pending form instead of working", async () => {
+    const { conversation_id, elicitation_id } = await seedAwaitingInputWithPendingElicitation();
+    await testDb.db.insert(mcpTasks).values({
+      tenant_id: principal.tenant_id,
+      conversation_id,
+      turn_seq: 1,
+      kind: "respond_elicitation",
+      actor_id: principal.id,
+      actor_kind: "user",
+      request_source: "mcp",
+      job_id: "job-lost",
+    });
+
+    const got = await handleConversationTool({
+      db: testDb.db,
+      principal,
+      name: "conversation_get",
+      args: { conversation_id },
+    });
+    expect(got.isError).toBe(false);
+    const body = JSON.parse(got.content[0]?.text ?? "{}") as {
+      status: string;
+      pending_elicitation_id?: string;
+    };
+    expect(body.status).toBe("input_required");
+    expect(body.pending_elicitation_id).toBe(elicitation_id);
   });
 
   test("a CRASHED respond_elicitation (no job_id) re-surfaces the pending form instead of working forever", async () => {
