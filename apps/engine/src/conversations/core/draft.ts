@@ -307,6 +307,14 @@ export function normalizeDraftDocument(now: DraftClock, raw: unknown): Refreshed
     ...(() => {
       if (!isRecord(raw.session)) return {};
       const session: DraftDocument["session"] = {};
+      if (Array.isArray(raw.session.scrape_findings)) {
+        session.scrape_findings = raw.session.scrape_findings.filter(
+          (finding): finding is { target_url: string; message: string } =>
+            isRecord(finding) &&
+            typeof finding.target_url === "string" &&
+            typeof finding.message === "string",
+        );
+      }
       if (raw.session.playground === true) session.playground = true;
       const setupSample = setupSampleSession(raw.session.setup_sample);
       if (setupSample) session.setup_sample = setupSample;

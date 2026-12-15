@@ -35,6 +35,7 @@ const BLOCK_KEYS = {
 export interface FinalRunNotes {
   modelUnchecked: boolean;
   judgeGap: boolean;
+  scrapeFindings?: Array<{ target_url: string; message: string }>;
 }
 
 const NO_NOTES: FinalRunNotes = { modelUnchecked: false, judgeGap: false };
@@ -237,6 +238,11 @@ export function FinalRunCardView({
             <p className="text-muted-foreground" data-testid={`${testId}-first-run`}>
               {t(receipt.run_input_available ? "finalRun.firstRun" : "finalRun.noRunInput")}
             </p>
+            {(receipt.scrape_findings ?? notes.scrapeFindings)?.map((finding) => (
+              <p role="note" className="break-words" key={finding.target_url}>
+                {finding.target_url}: {finding.message}
+              </p>
+            ))}
             {notes.modelUnchecked ? (
               <p role="note" data-testid={`${testId}-model-trust`}>
                 {t("finalRun.modelUnchecked")}

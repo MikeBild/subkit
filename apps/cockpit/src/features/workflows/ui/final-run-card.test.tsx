@@ -278,3 +278,15 @@ describe("final run model", () => {
     }
   });
 });
+
+test("AC-5: the final-run card displays yellow findings next to its confirmation", () => {
+  const { text } = render("ready", receipt(), "en", undefined, {
+    modelUnchecked: false,
+    judgeGap: false,
+    scrapeFindings: [
+      { target_url: "https://example.com/cars", message: "Cannot verify robots.txt." },
+    ],
+  } as FinalRunNotes);
+  expect(text).toContain("https://example.com/cars");
+  expect(text).toContain("Cannot verify robots.txt.");
+});

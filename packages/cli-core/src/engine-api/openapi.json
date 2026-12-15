@@ -47542,6 +47542,24 @@
               "type": "string"
             }
           },
+          "scrape_findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "target_url": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target_url",
+                "message"
+              ]
+            }
+          },
           "effects": {
             "type": "array",
             "items": {

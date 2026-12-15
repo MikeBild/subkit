@@ -5,6 +5,7 @@ const REVIEW_ERROR_STATUS: Record<string, number> = {
   workflow_review_forbidden: 403,
   workflow_review_not_found: 404,
   workflow_review_stale: 409,
+  scrape_acknowledgment_required: 409,
   pair_approval_required: 422,
   conversation_not_found: 404,
   review_elicitation_unavailable: 410,

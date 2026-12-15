@@ -14,6 +14,7 @@ export interface ChatApproval {
   savesInactiveWorkflow: boolean;
   modelUnchecked?: boolean;
   judgeGap?: boolean;
+  scrapeFindings?: Array<{ target_url: string; message: string }>;
   expiresAt: string;
   oauth?: "start" | "complete";
   oauthConnectorId?: string;
@@ -142,6 +143,15 @@ export function chatApproval(
       : {}),
     ...(intent.kind === "save_workflow_draft" && record(call.input).judge === "gap"
       ? { judgeGap: true }
+      : {}),
+    ...(Array.isArray(record(call.input).scrape_findings)
+      ? {
+          scrapeFindings: (record(call.input).scrape_findings as unknown[]).filter(
+            (finding): finding is { target_url: string; message: string } =>
+              typeof record(finding).target_url === "string" &&
+              typeof record(finding).message === "string",
+          ),
+        }
       : {}),
     expiresAt: device?.deadline_at ?? pending.expires_at,
     ...(intent.kind === "run_workflow"

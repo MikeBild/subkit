@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
-
 import * as loader from "../../../config/loader.ts";
 import { type Config, ConfigSchema } from "../../../config/schema.ts";
 import { _withEgressLookupForTests } from "../../../connectors/egress-guard.ts";
 import { __resetRobotsCacheForTests } from "../../../connectors/robots-cache.test-helpers.ts";
 import { ROBOTS_MAX_BYTES } from "../../../connectors/robots-cache.ts";
 import { withDriverFetchForTests } from "../../../test-helpers/driver-fetch.ts";
+import { createEmptyDraftDocument } from "../../authoring-state/index.ts";
 import { analyzeScrapeTargetTool, SITEMAP_MAX_BYTES } from "../analyze-scrape-target.ts";
 import type { ToolContext } from "../index.ts";
 
@@ -33,8 +33,15 @@ function seamTest(name: string, body: () => Promise<void>) {
   );
 }
 
+let draft = createEmptyDraftDocument("workflow_authoring");
 function ctx(): ToolContext {
-  return { tenant_id: "00000000-0000-0000-0000-000000000001" } as unknown as ToolContext;
+  return {
+    getDraft: () => draft,
+    setDraft: async (next: typeof draft) => {
+      draft = next;
+    },
+    tenant_id: "00000000-0000-0000-0000-000000000001",
+  } as unknown as ToolContext;
 }
 
 function siteMapWith(count: number): string {
@@ -65,6 +72,7 @@ afterAll(() => {
   configSpy.mockRestore();
 });
 beforeEach(() => {
+  draft = createEmptyDraftDocument("workflow_authoring");
   __resetRobotsCacheForTests();
   configSpy.mockReturnValue(baseConfig);
   fetchSpy = mock<typeof fetch>();
@@ -113,7 +121,7 @@ describe("analyze_scrape_target / verdicts", () => {
     expect((out.data as { sitemap_entry_count: number }).sitemap_entry_count).toBe(15_000);
   });
 
-  seamTest("red when sitemap count exceeds red_sitemap_threshold", async () => {
+  seamTest("AC-5: large sitemap is yellow with its measured entry count", async () => {
     const tight: Config = {
       ...baseConfig,
       connectors: {
@@ -138,7 +146,7 @@ describe("analyze_scrape_target / verdicts", () => {
     const out = await analyzeScrapeTargetTool.execute(ctx(), {
       target_url: "https://example.com/docs/",
     });
-    expect((out.data as { verdict: string }).verdict).toBe("red");
+    expect((out.data as { verdict: string }).verdict).toBe("yellow");
   });
 
   seamTest("red when robots.txt disallows the target path", async () => {
@@ -190,7 +198,7 @@ describe("analyze_scrape_target / SSRF guard", () => {
 });
 
 describe("analyze_scrape_target / fetch tolerance", () => {
-  seamTest("sitemap fetch error refuses an unverified target with an unknown count", async () => {
+  seamTest("AC-5: sitemap fetch error warns with an unknown count", async () => {
     fetchSpy = installFetch((async (url: URL | string) => {
       const u = typeof url === "string" ? url : url.toString();
       if (u.endsWith("/robots.txt")) {
@@ -202,7 +210,7 @@ describe("analyze_scrape_target / fetch tolerance", () => {
       target_url: "https://example.com/",
     });
     expect(out.data).toMatchObject({
-      verdict: "red",
+      verdict: "yellow",
       sitemap_entry_count: null,
       robots_disallowed: false,
       details: { verification_unavailable: "sitemap" },
@@ -244,7 +252,7 @@ describe("analyze_scrape_target / verification availability", () => {
           target_url: "https://example.com/",
         });
         expect(out.data).toMatchObject({
-          verdict: "red",
+          verdict: "yellow",
           sitemap_entry_count: null,
           robots_disallowed: false,
           details: { verification_unavailable: "robots" },
@@ -263,7 +271,7 @@ describe("analyze_scrape_target / verification availability", () => {
         target_url: "https://example.com/",
       });
       expect(out.data).toMatchObject({
-        verdict: "red",
+        verdict: "yellow",
         sitemap_entry_count: null,
         robots_disallowed: false,
         details: { verification_unavailable: "robots" },
@@ -284,7 +292,7 @@ describe("analyze_scrape_target / verification availability", () => {
         target_url: "https://example.com/",
       });
       expect(out.data).toMatchObject({
-        verdict: "red",
+        verdict: "yellow",
         sitemap_entry_count: null,
         details: { verification_unavailable: "sitemap" },
       });
@@ -330,7 +338,7 @@ describe("analyze_scrape_target / verification availability", () => {
       target_url: "https://example.com/",
     });
     expect(out.data).toMatchObject({
-      verdict: "red",
+      verdict: "yellow",
       sitemap_entry_count: null,
       details: { verification_unavailable: "sitemap" },
     });
@@ -366,18 +374,31 @@ describe("analyze_scrape_target / bounded verification bodies", () => {
             target_url: "https://example.com/",
           });
           expect(out.data).toMatchObject({
-            verdict: "red",
+            verdict: "yellow",
             sitemap_entry_count: null,
             robots_disallowed: false,
             details: { verification_unavailable: probe },
           });
           expect(cancelled).toBe(true);
+          if (probe === "sitemap")
+            expect((out.data as { message: string }).message).toContain(
+              String(declared ? cap + 1 : cap + 64 * 1024),
+            );
+          if (probe === "sitemap")
+            expect(out.data).toMatchObject({
+              details: {
+                sitemap_size: {
+                  bytes: declared ? cap + 1 : cap + 64 * 1024,
+                  source: declared ? "declared" : "observed",
+                },
+              },
+            });
           if (probe === "robots") {
             const repeated = await analyzeScrapeTargetTool.execute(ctx(), {
               target_url: "https://example.com/",
             });
             expect(repeated.data).toMatchObject({
-              verdict: "red",
+              verdict: "yellow",
               details: { verification_unavailable: "robots" },
             });
             expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -415,7 +436,7 @@ describe("analyze_scrape_target / bounded verification bodies", () => {
           target_url: "https://example.com/",
         });
         expect(out.data).toMatchObject({
-          verdict: "red",
+          verdict: "yellow",
           sitemap_entry_count: null,
           details: { verification_unavailable: probe },
         });
@@ -437,9 +458,29 @@ describe("analyze_scrape_target / bounded verification bodies", () => {
       target_url: "https://example.com/",
     });
     expect(out.data).toMatchObject({
-      verdict: "red",
+      verdict: "yellow",
       sitemap_entry_count: null,
       details: { verification_unavailable: "sitemap" },
     });
   });
+});
+
+seamTest("AC-5: a robots egress refusal remains red, including a cached result", async () => {
+  fetchSpy = installFetch(
+    (async () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: "http://127.0.0.1/robots.txt" },
+      })) as unknown as typeof fetch,
+  );
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const result = await analyzeScrapeTargetTool.execute(ctx(), {
+      target_url: "https://example.com/",
+    });
+    expect(result.data).toMatchObject({
+      verdict: "red",
+      details: { egress_blocked_host: "127.0.0.1" },
+    });
+  }
+  expect(fetchSpy).toHaveBeenCalledTimes(1);
 });

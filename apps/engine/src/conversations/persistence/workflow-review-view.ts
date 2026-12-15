@@ -22,6 +22,7 @@ export function receiptView(
     environment: s.environment,
     description: s.description,
     checks: s.checks,
+    ...(Array.isArray(s.scrape_findings) ? { scrape_findings: s.scrape_findings } : {}),
     effects: s.effects,
     affected_triggers: s.affected_triggers,
     actions: s.actions,

@@ -52,7 +52,7 @@ const meta = {
   decorators: [
     withI18n,
     (Story) => (
-      <div className="w-[36rem] p-4">
+      <div className="w-full max-w-[36rem] p-4">
         <Story />
       </div>
     ),
@@ -197,3 +197,25 @@ export const Confirmed: Story = {
 };
 
 export const ConfirmedEnglish: Story = { ...Confirmed, globals: { locale: "en" } };
+
+export const YellowPreflight: Story = {
+  globals: { locale: "en" },
+  args: {
+    notes: {
+      modelUnchecked: false,
+      judgeGap: false,
+      scrapeFindings: [
+        {
+          target_url: "https://example.com/used-motorhomes",
+          message:
+            "Cannot verify robots.txt. Prepare the draft, then acknowledge this uncertainty on the final-run card.",
+        },
+      ],
+    },
+  },
+  play: async ({ canvas, userEvent, args }) => {
+    await expect(canvas.getByText(/Cannot verify robots.txt/)).toBeVisible();
+    await userEvent.click(canvas.getByTestId("final-run-run-now"));
+    await expect(args.onAct).toHaveBeenCalledWith("run");
+  },
+};

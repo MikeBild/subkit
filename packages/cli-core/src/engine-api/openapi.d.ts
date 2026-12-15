@@ -44879,6 +44879,10 @@ export interface components {
             environment: "dev" | "prod" | null;
             description: string;
             checks: string[];
+            scrape_findings?: {
+                target_url: string;
+                message: string;
+            }[];
             effects: {
                 step_id: string;
                 connector_name: string | null;

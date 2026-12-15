@@ -46,9 +46,12 @@ const JUDGE_HINTS: ReadonlySet<string> = new Set(["judge_goal_mismatch", "judge_
 
 export function finalCardNotes(
   tenantId: string,
-  draft: Pick<DraftDocument, "latest_preview">,
-): { model_trust?: "unchecked"; judge?: "gap" } {
+  draft: Pick<DraftDocument, "latest_preview" | "session">,
+) {
   return {
+    ...(draft.session?.scrape_findings?.length
+      ? { scrape_findings: draft.session.scrape_findings }
+      : {}),
     ...(modelUnchecked(tenantId) ? { model_trust: "unchecked" as const } : {}),
     ...(draft.latest_preview?.warnings?.some((warning) => JUDGE_HINTS.has(warning.code ?? ""))
       ? { judge: "gap" as const }
@@ -123,11 +126,15 @@ export async function openFinalRunCardAfterTurn(
   const base = FINAL_RUN_CARD_COPY[p.locale ?? "de"];
   const copy = mode === "run" ? base : { ...base, ...base.turnOn };
   const text = link ? copy.linkText : probedThisTurn(result.events) ? copy.probed : copy.ready;
+  const findings = draft.session?.scrape_findings ?? [];
+  const summary = findings.length
+    ? `${copy.summary}\n${findings.map((finding) => `${finding.target_url}: ${finding.message}`).join("\n")}`
+    : copy.summary;
   const input = {
     question: copy.question,
     kind: "save_workflow_draft",
-    summary: copy.summary,
-    commit_intent: { kind: "save_workflow_draft", payload: {}, description: copy.summary },
+    summary,
+    commit_intent: { kind: "save_workflow_draft", payload: {}, description: summary },
     draft_digest: digest,
     ...finalCardNotes(p.tenant_id, draft),
     ...link?.fields,
@@ -137,7 +144,7 @@ export async function openFinalRunCardAfterTurn(
     tenant_id: p.tenant_id,
     conversation_id: p.conversation_id,
     text,
-    summary: copy.summary,
+    summary,
     input,
   });
   logger.info({
@@ -169,7 +176,7 @@ export async function openFinalRunCardAfterTurn(
       elicitation_id: opened.elicitation_id,
       tool_call_id: opened.tool_call_id,
       tool_name: "ask_user_confirm",
-      summary: copy.summary,
+      summary,
       input,
       parent_message_id: opened.message_id,
     },

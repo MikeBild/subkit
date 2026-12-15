@@ -9638,7 +9638,7 @@ Per-connector tunables. Each sub-section is owned by one connector template.
 | `connectors.mcp.stdio_limits.stderr_ring_bytes` | number | `16384` | global | no | no | Bytes of redacted stderr kept per stdio MCP server process for diagnostics |
 | `connectors.mcp.tools_list_max_pages` | number | `5` | tenant | no | no | Max tools/list pages followed per external MCP handshake; a server paginating past this keeps only the pages read |
 | `connectors.web_scraper.authoring.extract_too_large_yellow_pct` | number | `30` | tenant | no | no | Past-run extract_too_large ratio (over last 20 runs) above which the gate Yellows. |
-| `connectors.web_scraper.authoring.red_sitemap_threshold` | number | `100000` | tenant | no | no | Sitemap entry count above which analyze_scrape_target refuses (Red). |
+| `connectors.web_scraper.authoring.red_sitemap_threshold` | number | `100000` | tenant | no | no | Sitemap entry count above which analyze_scrape_target recommends narrowing scope (Yellow). |
 | `connectors.web_scraper.authoring.yellow_sitemap_threshold` | number | `10000` | tenant | no | no | Sitemap entry count above which analyze_scrape_target returns Yellow. |
 | `connectors.web_scraper.optimization.min_runs_before_proposing` | number | `3` | tenant | no | no | Minimum recent runs before any candidate is emitted. |
 | `connectors.web_scraper.optimization.sample_size` | number | `10` | tenant | no | no | Number of recent runs the analyzer reads per recipe. |

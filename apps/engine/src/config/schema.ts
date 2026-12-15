@@ -1543,7 +1543,9 @@ const WebScraperAuthoring = z
       .min(1_000)
       .max(10_000_000)
       .default(100_000)
-      .describe("Sitemap entry count above which analyze_scrape_target refuses (Red).")
+      .describe(
+        "Sitemap entry count above which analyze_scrape_target recommends narrowing scope (Yellow).",
+      )
       .meta(tenant()),
     extract_too_large_yellow_pct: z
       .number()
