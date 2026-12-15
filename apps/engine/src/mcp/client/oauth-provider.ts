@@ -152,10 +152,13 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
         }
         const response = await this.fetchResponse(target, init);
         if (!response.ok) return { response, generation };
-        const tokens = OAuthTokensSchema.parse({
+        const parsed = OAuthTokensSchema.safeParse({
           ...(await response.clone().json()),
           issuer: prior?.value.mode === "oauth2" ? prior.value.issuer : undefined,
         });
+        // Let the SDK classify OAuth errors, including errors returned with HTTP 200.
+        if (!parsed.success) return { response, generation };
+        const tokens = parsed.data;
         this.captureResponseCredential(tokens.access_token, generation, credentialId);
         await this.saveTokens(tokens);
         return { response, generation: generation + 1 };
@@ -166,7 +169,9 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
       const result = await flight;
       const response = result.response.clone();
       if (response.ok) {
-        const tokens = OAuthTokensSchema.parse(await response.clone().json());
+        const parsed = OAuthTokensSchema.safeParse(await response.clone().json());
+        if (!parsed.success) return response;
+        const tokens = parsed.data;
         this.captureResponseCredential(tokens.access_token, generation, credentialId);
         const binding = this.responseCredentials.get(
           createHash("sha256").update(tokens.access_token).digest("hex"),
