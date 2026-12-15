@@ -33,7 +33,5 @@ class LocalCompletionTest(unittest.TestCase):
         self.assertEqual(steps[title + 3]['op'], 'stdio_tool_details')
         self.assertFalse(any(step['op'] == 'press' and step.get('any') == ['Details']
                              for step in steps))
-        # Execute the registered scoped operation: exact-name capture succeeds,
-        # while ambiguity, a closed disclosure and a near-match name fail.
-        from stdio_details_test import StdioDetailsTest
-        StdioDetailsTest().test_scoped_disclosure_is_independent_of_candidate_order_and_fails_closed()
+        # Exact-name capture and ambiguity rejection are exercised by the
+        # compiled stdio_details_test.py replay; this checks journey wiring.
