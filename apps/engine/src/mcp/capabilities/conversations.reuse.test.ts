@@ -74,12 +74,15 @@ async function setStatus(id: string, status: "awaiting_input" | "committed" | "a
   await testDb.db.update(conversations).set({ status }).where(eq(conversations.id, id));
 }
 
+let colleagues = 0;
+
 async function colleague(): Promise<Principal> {
+  colleagues += 1;
   const [user] = await testDb.db
     .insert(users)
     .values({
       tenant_id: principal.tenant_id,
-      email: `colleague-${crypto.randomUUID()}@test.local`,
+      email: `colleague-${colleagues}@test.local`,
       role_id: await builtinRoleId(testDb.db, "admin"),
     })
     .returning();
