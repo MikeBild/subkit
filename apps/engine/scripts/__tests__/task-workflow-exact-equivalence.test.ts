@@ -24,8 +24,6 @@ const binding = (file: string, original: string): MutationEquivalent => {
   return entries[0]!;
 };
 
-// Bundle the real entry and dependencies, replacing only the registered source span.
-// No production file is written, and no dependency or exported caller is mocked.
 async function substituted<T>(
   entry: MutationEquivalent,
   replacement = entry.replacement,
@@ -145,7 +143,6 @@ for (const [original, control, changes] of [
       }
     }
     expect(changed).toBe(changes);
-    // Equality changes Date identity, not the instant stored by tasks/service/runs.ts.
     const equality = original === "at > now" ? 0 : 60_000;
     const baseline = decide(timing, "retry", equality).next_check_at;
     const mutated = decide(exact, "retry", equality).next_check_at;
@@ -172,7 +169,6 @@ test("workflow fallback preserves the complete caller result for ten codes; a re
   ];
   let changed = 0;
   for (const [index, code] of codes.entries()) {
-    // null is a legacy wire input outside the current optional-string type.
     const diagnosis = {
       code,
       subject: { step_id: "send" },
