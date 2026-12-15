@@ -19,7 +19,30 @@ test('rejected run exposes only the known reason', () => {
 test('rejects invalid readback without reflecting output, unknown code or parser text', () => {
   assert.throws(() => recipeJson(['executions','get'], {
     status: 0, stdout: 'private-value', stderr: 'error: private_code: private-message',
-  }), { message: 'execution-read exit=0 stdout=invalid-json reason=unknown' });
+  }), { message: 'execution-read exit=0 stdout=invalid-json reason=unknown stderr=unrecognized-code' });
+});
+
+test('reports only fixed admission and validation codes from the CLI error line', () => {
+  for (const code of [
+    'execution_authority_changed', 'execution_authority_expired', 'execution_authority_revoked',
+    'workspace_approval_required', 'workflow_archived', 'connector_environment_mismatch',
+    'prepared_credential_unavailable', 'unprocessable_entity', 'bad_request',
+  ]) {
+    assert.throws(() => recipeJson(run, {
+      status: 1, stdout: '', stderr: 'error: ' + code + ': private-message\n  hint: private-input',
+    }), { message: 'workflow-run exit=1 stdout=empty reason=' + code });
+  }
+});
+
+test('classifies unknown stderr without copying values or trusting subsequent error lines', () => {
+  for (const [stderr, shape] of [
+    [undefined, 'empty'], [' \n', 'empty'], ['private-message', 'other'],
+    ['error: private-message\nerror: approval_required: private', 'uncoded'],
+    ['error: private_code: private-message\nerror: approval_required: private', 'unrecognized-code'],
+  ]) {
+    assert.throws(() => recipeJson(run, {status: 1, stdout: '', stderr}),
+      { message: 'workflow-run exit=1 stdout=empty reason=unknown stderr=' + shape });
+  }
 });
 
 test('no normal exit cannot yield a valid receipt', () => {
