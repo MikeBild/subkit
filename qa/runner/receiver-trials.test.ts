@@ -9,7 +9,7 @@ for (const [script, fault, want] of [
   ["streamed-file-delivery.py", "none", "passed"],
   ["streamed-file-delivery.py", "mime", "failed"],
   ["streamed-file-delivery.py", "bytes", "failed"],
-])
+] as const)
   test(`AC-2/3: actual receiver catches ${script} ${fault}`, async () => {
     const dir = await mkdtemp(join(tmpdir(), "qa13-receiver-"));
     try {
