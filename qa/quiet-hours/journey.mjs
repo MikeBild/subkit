@@ -280,24 +280,20 @@ try {
         assert.deepEqual(saved, {notifications: daily, timezone: zone, critical_breakthrough: false});
         await shot(fresh, 'daily-fresh-session-' + attempt);
         reopens.push({attempt, setup: saved, notifications_at: daily.at, documented_summary_line_present: documentedLinePresent});
+        if (attempt === 2) {
+          await goal('needs-you-retains-identical-item-under-daily-mode', 'Reopen the Inbox in the second fresh daily session and find the same pending approval.', async () => {
+            assert.ok(originalItem, 'Blocked by initial attention proof');
+            assert.deepEqual(scoped(await reads()).notifications, daily);
+            const item = await pending(fresh, 'needs-you-daily');
+            assert.equal(item.id, originalItem.id);
+            return item;
+          });
+        }
       } finally {
         await fresh.context().close();
       }
     }
     return {reopens};
-  });
-
-  await goal('needs-you-retains-identical-item-under-daily-mode', 'The persisted daily mode still shows the same actual pending approval.', async login => {
-    assert.ok(originalItem, 'Blocked by initial attention proof');
-    const page = await login();
-    try {
-      assert.deepEqual(scoped(await reads()).notifications, daily);
-      const item = await pending(page, 'needs-you-daily');
-      assert.equal(item.id, originalItem.id);
-      return item;
-    } finally {
-      await page.context().close();
-    }
   });
 } finally {
   await browser.close();
