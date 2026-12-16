@@ -1,3 +1,4 @@
+import {openBuilder} from './editor.mjs';
 import {observeBrowserStartup} from '../lib/browser-readiness.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -38,20 +39,6 @@ const browser=await chromium.launch({executablePath:process.env.QA_CHROMIUM_EXEC
 let page;
 let stage='sign-in';
 const visible=(name)=>page.getByTestId(name).filter({visible:true}).first();
-// The steps list is folded behind workflow-section-steps-toggle since 14.9.0; open it when it is closed.
-async function openSteps(id) {
-  stage='editor';
-  const detail=url=>url.origin===base.origin && url.pathname==='/cockpit/workflows/'+id;
-  await page.waitForURL(detail);
-  if(new URL(page.url()).searchParams.get('edit')!=='1') {
-    await visible('workflow-edit').click();
-    await page.waitForURL(url=>detail(url)&&url.searchParams.get('edit')==='1');
-  }
-  await visible('workflow-section-steps').waitFor();
-  const edit=page.getByTestId('workflow-steps-edit').filter({visible:true});
-  if (await edit.count()) return;
-  await visible('workflow-section-steps-toggle').click();
-}
 const field=id=>page.locator('#'+id).filter({visible:true}).first();
 async function screenshot(name) {
   await page.screenshot({path:'evidence/'+name+'.png',mask:[
@@ -141,8 +128,8 @@ try {
   await api(path+'/draft',key,'PUT',{expected_draft_version_id:empty.version_id,
     definition:{...empty.definition,input_schema:schema}});
   await page.reload();
-  await openSteps(id);
-  await visible('workflow-steps-edit').click();
+  stage='editor';
+  await openBuilder(page,base.origin,id);
   stage='steps';
   const trigger=await visible('workflow-flow-trigger').innerText();
   assert.match(trigger,/manual|request/i);
@@ -189,8 +176,9 @@ try {
   await signIn();
   await visible('nav-workflows').click();
   await page.getByText('Synthetic invoice dispatch',{exact:true}).filter({visible:true}).first().click();
-  await openSteps(id);
-  await visible('workflow-steps-edit').click();
+  await page.waitForURL(url=>url.origin===base.origin && url.pathname==='/cockpit/workflows/'+id);
+  stage='reopen-editor';
+  await openBuilder(page,base.origin,id);
   await visible('workflow-step-1').click();
   await visible('workflow-step-1-sheet-edit').click();
   await visible('step-code-technical-toggle').click();

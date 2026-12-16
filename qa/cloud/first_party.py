@@ -540,7 +540,7 @@ def receipt(suite, folder, tag):
             if suite == "workflow-authoring" and row is None and isinstance(report, dict):
                 stage = report.get("stoppedAt")
                 if stage in ("sign-in", "fixture", "usage", "create", "editor", "steps", "save",
-                             "reopen", "help", "cancel", "preview"):
+                             "reopen", "reopen-editor", "help", "cancel", "preview"):
                     row = {"stoppedAt": stage}
             status = (row or {}).get("status", (row or {}).get("state"))
             status = "failed" if status == "confirmed-defect" else status
