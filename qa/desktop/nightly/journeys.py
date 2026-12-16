@@ -1080,7 +1080,7 @@ journey(
     title="Allowing a website origin stores it for local browser steps",
     persona="Desktop user automating a shop", action="Under Websites, enter https://qa-shop.example:8443 and select Add; relaunch.",
     expected="The origin is listed and still listed in a fresh process.",
-    basis=[(GUIDE, 164, "**Websites**: enter an origin"), (GUIDE, 157, "or an address in your local network, without a path, and select **Add**.")],
+    basis=[(GUIDE, 164, "**Websites**: enter an origin, for example `https://shop.example.com:8443` or an address in your local network, without a path, and select **Add**.")],
     phases=[[attach(), WELCOME, *WEBSITES, field_(["Website", "https://host:port"], SITE), press("Add"),
              text(SITE, timeout=8, assert_=True), shot("website-added.png")],
             [attach(), *LOCAL, tab("Websites"), {"op": "probe_text", "any": [SITE], "as": "site_relaunch"}]],
