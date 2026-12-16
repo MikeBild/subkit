@@ -6265,6 +6265,68 @@
         "cli-bootstrap-reject-wrong-token-and-retry",
         "cli-category-rename-needs-write-for-affected-intake"
       ]
+    },
+    "cli-concurrent-files": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/concurrent-files/run.sh"
+      ],
+      "budgetMinutes": 10,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "spec-results.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cli-concurrent-file-replacements-retain-three-readable-versions"
+      ]
+    },
+    "cli-upload-owner": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/upload-managed.sh",
+        "cli-correct-invalid-upload-owner-before-transmitting-file"
+      ],
+      "budgetMinutes": 10,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "spec-results.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cli-correct-invalid-upload-owner-before-transmitting-file"
+      ]
+    },
+    "cli-upload-media-type": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/upload-managed.sh",
+        "cli-deliver-export-with-declared-media-type"
+      ],
+      "budgetMinutes": 10,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "spec-results.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cli-deliver-export-with-declared-media-type"
+      ]
     }
   },
   "journeys": [
@@ -6602,13 +6664,14 @@
       "readback": "The two POST requests overlapped in the engine log and both returned 200. The three version download hashes matched the original and both replacement files, with one current version and the original file ID.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round4.mjs",
-        "line": 62
+        "path": "qa/cli/concurrent-files/run.sh",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Two successful concurrent replacements preserve the original and both replacements as separate, readable versions under one file ID."
-      ]
+      ],
+      "suite": "cli-concurrent-files"
     },
     {
       "id": "cli-correct-invalid-upload-owner-before-transmitting-file",
@@ -6616,11 +6679,16 @@
       "persona": "Workspace CLI operator",
       "goal": "Correct a malformed file owner before any content is transmitted",
       "channel": "CLI",
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Correct a malformed file owner before any content is transmitted"
       ],
-      "issue": 581
+      "issue": 581,
+      "suite": "cli-upload-owner",
+      "source": {
+        "path": "qa/cli/upload-managed.sh",
+        "line": 1
+      }
     },
     {
       "id": "cli-deliver-export-with-declared-media-type",
@@ -6633,13 +6701,14 @@
       "readback": "The receiver read back the original 6,291,514 bytes. Both registration and the byte transfer used application/json. The CLI exited 0.",
       "channel": "Released Linux CLI and independent loopback HTTP receiver",
       "source": {
-        "path": "qa/cli/streamed-file-delivery.py",
-        "line": null
+        "path": "qa/cli/upload-managed.sh",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Publish a synthetic JSON export exceeding 5 MiB with a generic .bin filename and an explicitly chosen application/json media type. The independent receiver must store the exact bytes and receive that type in the transfer and registration."
-      ]
+      ],
+      "suite": "cli-upload-media-type"
     },
     {
       "id": "cli-deliver-two-distinct-named-documents-in-one-run",

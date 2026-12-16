@@ -5,8 +5,10 @@ CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Goal:** Correct a malformed file owner before any content is transmitted  
 **Who:** Workspace CLI operator  
 **Read back through:** CLI  
-**Status:** spec only, waiting for a harness · [#581](https://github.com/MikeBild/subkit/issues/581)
+**Status:** automated · suite `cli-upload-owner` · [#581](https://github.com/MikeBild/subkit/issues/581)
 
 **Then (acceptance criteria):**
 
 1. Correct a malformed file owner before any content is transmitted
+
+Harness: [`qa/cli/upload-managed.sh`](../../../qa/cli/upload-managed.sh)

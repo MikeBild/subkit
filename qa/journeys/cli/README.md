@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 90 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 93 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -21,9 +21,9 @@
 | [cli-admin-retarget-paused-outbound-subscription](cli-admin-retarget-paused-outbound-subscription.md) | Change a paused outbound subscription destination before rollout | automated |
 | [cli-bootstrap-reject-wrong-token-and-retry](cli-bootstrap-reject-wrong-token-and-retry.md) | Reject a wrong bootstrap token and recover setup | automated |
 | [cli-category-rename-needs-write-for-affected-intake](cli-category-rename-needs-write-for-affected-intake.md) | Protect intake from a cross-catalog rename without intake write authority | automated |
-| [cli-concurrent-file-replacements-retain-three-readable-versions](cli-concurrent-file-replacements-retain-three-readable-versions.md) | Keep both overlapping file replacements and the original readable | spec only |
-| [cli-correct-invalid-upload-owner-before-transmitting-file](cli-correct-invalid-upload-owner-before-transmitting-file.md) | Correct a malformed file owner before any content is transmitted | spec only |
-| [cli-deliver-export-with-declared-media-type](cli-deliver-export-with-declared-media-type.md) | Deliver a large JSON export with its chosen media type | spec only |
+| [cli-concurrent-file-replacements-retain-three-readable-versions](cli-concurrent-file-replacements-retain-three-readable-versions.md) | Keep both overlapping file replacements and the original readable | automated |
+| [cli-correct-invalid-upload-owner-before-transmitting-file](cli-correct-invalid-upload-owner-before-transmitting-file.md) | Correct a malformed file owner before any content is transmitted | automated |
+| [cli-deliver-export-with-declared-media-type](cli-deliver-export-with-declared-media-type.md) | Deliver a large JSON export with its chosen media type | automated |
 | [cli-deliver-two-distinct-named-documents-in-one-run](cli-deliver-two-distinct-named-documents-in-one-run.md) | Pass the purchase order and matching receipt as two document inputs in one saved run | spec only |
 | [cli-download-binary-to-slow-pipeline-without-corruption](cli-download-binary-to-slow-pipeline-without-corruption.md) | Deliver an intact binary document to a slow consumer through stdout | spec only |
 | [cli-download-invalid-destination-reports-recoverable-error](cli-download-invalid-destination-reports-recoverable-error.md) | Recover from an invalid local file-download destination | spec only |

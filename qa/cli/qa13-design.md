@@ -1,0 +1,25 @@
+# QA-13 design
+
+Scope stays under qa/ per the repository rule (including this design).
+
+Reuse the signed CLI receiver trials in upload-owner-recovery.py and
+streamed-file-delivery.py through a receipt adapter and verified release launcher.
+Use a separate Compose suite for concurrent replacements, with the established
+installed-cockpit-positive launcher and separate synthetic HTTP reader identity.
+No product code or criteria change.
+
+Inputs: runner/core/plan.ts selectedCases selects automated catalog cases;
+runner/README.md supplies QA_RELEASE, QA_RUNTIME and isolated project ports.
+release.sh verifies the runner-selected assets, including main's signed build.
+Historical v12.1.6 is not a target restriction (binding check decision).
+
+Core: concurrentCase({cli, versions, read}, row) collects overlapping CLI results
+and independent version bytes before asserting all three versions and current.
+Receiver adapter maps trials to passed/failed, reserving blocked for environmental
+exceptions; saves original observations with per-case receipts and teardown.
+
+Tests: AC-1 rejects lost versions, duplicate bytes, wrong current and failed CLI
+writes; AC-2/3 exercise real receiver trials with a controlled subprocess client;
+AC-4 selects each real catalog entry, tests missing Docker exit 77, and runs each
+--target main command. Full factory checks run on the committed result.
+Compose behavior remains blocked without Docker; the receiver cases run locally.
