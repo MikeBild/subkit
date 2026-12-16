@@ -39,7 +39,13 @@ test("monthly spend enables only its mock provider inside the clean engine envir
     end,
   );
   for (const provider of ["mock", "openai"]) {
-    const result = run(`model_provider=${provider}\n${start}printenv`).split("\n");
+    const url = provider === "openai" ? "http://127.0.0.1:39123/v1" : "";
+    const result = run(`model_url=${url}\nmodel_provider=${provider}\n${start}printenv`).split(
+      "\n",
+    );
+    expect(result.filter((line) => line.startsWith("OPENAI_BASE_URL="))).toEqual(
+      provider === "openai" ? [`OPENAI_BASE_URL=${url}`] : [],
+    );
     expect(result).toContain(`LLM_PROVIDER=${provider}`);
     expect(result.filter((line) => line.startsWith("SUBKIT_ALLOW_MOCK="))).toEqual(
       provider === "mock" ? ["SUBKIT_ALLOW_MOCK=1"] : [],
