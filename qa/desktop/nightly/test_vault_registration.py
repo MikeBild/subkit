@@ -84,8 +84,7 @@ class DispatchTest(unittest.TestCase):
                 self.assertEqual(argv[:4], ["gh", "workflow", "run", "journeys.yml"])
                 self.assertIn("only=" + case, argv)
                 self.assertIn("target=v14.12.1", argv)
-                # The runner selects exactly that case and nothing else.
-                self.assertEqual(run.select([j.id for j in journeys.JOURNEYS], None, [case]), [case])
+                self.assertIn(case, journeys.by_id())
         for target in ("main", "", "14.12.1", "v14.12.1 extra"):
             with self.assertRaises(ValueError):
                 vb.dispatch_args(MODEL_CASE, target)
@@ -110,9 +109,15 @@ class DispatchTest(unittest.TestCase):
         self.assertIn('--only "$ONLY" --trigger "$TRIGGER"', workflow)
         catalog = json.loads((ledger.ROOT / "qa/journeys/catalog.json").read_text())
         suite = catalog["suites"]["desktop-nightly"]
-        self.assertEqual(suite["command"], ["python3", "qa/desktop/nightly/run.py"])
+        self.assertEqual(suite["platform"], "macos-arm64")
         self.assertEqual(suite["subjects"], ["release"])
         self.assertTrue(set(vb.CASES).issubset(suite["cases"]))
+        registered = {row["id"] for row in catalog["journeys"]
+                      if row.get("suite") == "desktop-nightly" and row["status"] in ("automated", "known-failing")}
+        self.assertTrue(set(vb.CASES).issubset(registered))
+        for case in vb.CASES:
+            with self.subTest(case):
+                self.assertEqual(run.select(suite["cases"], None, [case]), [case])
 
     def test_dispatch_requires_explicit_target_and_no_reservation(self):
         case = next(iter(vb.CASES))
