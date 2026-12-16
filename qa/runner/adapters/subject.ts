@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
   mainTag,
   pinFile,
+  type ReleaseEvidence,
   releaseMetadata,
   type Subject,
   validateSubject,
@@ -186,7 +187,7 @@ export async function resolveReleaseSubject(
     .split("\n")
     .find((entry) => entry.startsWith("release="));
   if (!line) throw new Error(`Release ${tag} did not resolve`);
-  const metadata = JSON.parse(line.slice("release=".length)) as {
+  const metadata = JSON.parse(line.slice("release=".length)) as ReleaseEvidence & {
     tag: string;
     version: string;
     product_commit: string;
@@ -211,6 +212,13 @@ export async function resolveReleaseSubject(
     assetDigests: metadata.asset_digests,
     releaseId: metadata.release_id,
     publishedAt: metadata.published_at,
+    releaseEvidence: {
+      asset_sizes: metadata.asset_sizes,
+      engine_linux_amd64_digest: metadata.engine_linux_amd64_digest,
+      engine_config_digest: metadata.engine_config_digest,
+      engine_revision_label: metadata.engine_revision_label,
+      artifact_scope: metadata.artifact_scope,
+    },
   });
 }
 
