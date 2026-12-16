@@ -115,6 +115,8 @@ let pid = pid_t(rawPID)
 let scriptURL = URL(fileURLWithPath: CommandLine.arguments[2])
 let transcriptURL = URL(fileURLWithPath: CommandLine.arguments[3])
 let evidence = URL(fileURLWithPath: CommandLine.arguments[4])
+let stdioPrivateEvidence = ProcessInfo.processInfo.environment["QA_STDIO_PRIVATE_EVIDENCE"] == "1"
+var stdioExpectedCommand = ""
 let app = AXUIElementCreateApplication(pid)
 let started = Date()
 // Set by run.py for every journey except the update journeys: an older build than the newest
@@ -133,6 +135,8 @@ func attr(_ element: AXUIElement, _ name: String) -> AnyObject? {
 }
 
 func role(_ element: AXUIElement) -> String { attr(element, kAXRoleAttribute as String) as? String ?? "" }
+
+func subrole(_ element: AXUIElement) -> String { attr(element, kAXSubroleAttribute as String) as? String ?? "" }
 
 func children(_ element: AXUIElement) -> [AXUIElement] {
   attr(element, kAXChildrenAttribute as String) as? [AXUIElement] ?? []
@@ -231,6 +235,7 @@ func pidWindows() -> [WindowInfo] {
 }
 
 func capture(_ name: String, screen: Bool = false) -> URL? {
+  guard !stdioPrivateEvidence else { return nil }
   let output = evidence.appendingPathComponent(name)
   let process = Process()
   process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -257,6 +262,7 @@ func ocr(screen: Bool = false) -> [OCRHit] {
 }
 
 func ocrRegion(_ window: WindowInfo?) -> [OCRHit] {
+  guard !stdioPrivateEvidence else { return [] }
   var observation: [String: Any] = ["status": "capture-failed", "text_count": 0]
   defer {
     if lastOCRObservations.count < 8 { lastOCRObservations.append(observation) }
@@ -483,6 +489,102 @@ func closeTray() {
   RunLoop.current.run(until: Date().addingTimeInterval(0.3))
 }
 
+// MARK: stdio AX observation
+
+// Observation only: do not infer a tool region or change the selector from this tree.
+// Breadth-first indices retain ancestry even when WebKit exposes no AXDialog.
+func stdioAXObservation() -> [String: Any] {
+  let limit = 512
+  let maxDepth = 40
+  let allowed = ["Environment names", "Details", "Name on the server", "env_dump", "Copy identifier"]
+  let windows = appWindows()
+  var queue: [(AXUIElement, Int?, Int)] = windows.prefix(limit).map { ($0, nil, 0) }
+  var nodes: [[String: Any]] = []
+  var truncated = windows.count > limit
+  func structural(_ value: String) -> String {
+    value.hasPrefix("AX") && value.count <= 64 && value.allSatisfy({ $0.isASCII && $0.isLetter }) ? value : ""
+  }
+  while nodes.count < queue.count && nodes.count < limit {
+    let index = nodes.count
+    let (element, parent, depth) = queue[index]
+    let expanded = attr(element, kAXExpandedAttribute as String) as? Bool
+    let texts = visibleStrings(element)
+    nodes.append(["index": index, "parent": parent ?? -1,
+                  "role": structural(role(element)), "subrole": structural(subrole(element)),
+                  "labels": Array(Set(texts.filter { allowed.contains($0) })).sorted(),
+                  "synthetic_title_prefix": texts.contains { $0.hasPrefix("Environment names ") || $0.hasPrefix("Environment names\n") },
+                  "expanded": expanded.map { $0 as Any } ?? "unknown"])
+    let descendants = children(element)
+    let remaining = limit - queue.count
+    if depth < maxDepth {
+      for child in descendants.prefix(remaining) { queue.append((child, index, depth + 1)) }
+      if descendants.count > remaining { truncated = true }
+    } else if !descendants.isEmpty { truncated = true }
+  }
+  return ["schema_version": 1, "nodes": nodes, "truncated": truncated]
+}
+
+// MARK: stdio tool readback
+
+func stdioLabels(_ texts: [String]) -> [String] {
+  let allowed = ["Environment names", "Details", "Name on the server", "env_dump", "Copy identifier"]
+  return Array(Set(texts.filter { allowed.contains($0) })).sorted()
+}
+
+// Deliberately separate from generic press: this journey must never fall back to
+// the background connector's Details control or an unscoped OCR click.
+func stdioToolDetails(_ timeout: Double) -> (Bool, [String: Any]) {
+  func sheets() -> [AXUIElement] {
+    allElements().filter { element in
+      (["AXDialog", "AXSheet"].contains(role(element)) ||
+       ["AXDialog", "AXApplicationDialog"].contains(subrole(element))) &&
+        walk(element).contains { visibleStrings($0).contains("Environment names") }
+    }
+  }
+  func snapshot(_ element: AXUIElement) -> [String: Any] {
+    let roles = ["AXDialog", "AXSheet", "AXGroup", "AXButton", "AXStaticText", "AXHeading", "AXDisclosureTriangle", "AXCheckBox"]
+    let subroles = ["AXDialog", "AXApplicationDialog"]
+    return ["role": roles.contains(role(element)) ? role(element) : "",
+     "subrole": subroles.contains(subrole(element)) ? subrole(element) : "", "labels": stdioLabels(labels(element)),
+     "enabled": isEnabled(element)]
+  }
+  var roots: [AXUIElement] = []
+  var targets: [AXUIElement] = []
+  let ready = waitFor(timeout) {
+    roots = sheets()
+    targets = roots.count == 1 ? walk(roots[0]).filter {
+      pressRoles.contains(role($0)) && labels($0).contains("Details") && isEnabled($0)
+    } : []
+    return roots.count == 1 && targets.count == 1
+  }
+  var detail: [String: Any] = ["dialogs": roots.map { snapshot($0) },
+                              "candidates": targets.map { snapshot($0) }]
+  guard ready else {
+    detail["reason"] = "tool-disclosure-not-unique"
+    return (false, detail)
+  }
+  detail["selected"] = snapshot(targets[0])
+  detail["before"] = walk(roots[0]).map { snapshot($0) }
+  guard let method = press(targets[0]) else {
+    detail["reason"] = "tool-disclosure-press-failed"
+    return (false, detail)
+  }
+  detail["method"] = method
+  var texts: [String] = []
+  let opened = waitFor(timeout) {
+    let current = sheets()
+    texts = current.count == 1 ? walk(current[0]).flatMap { visibleStrings($0) } : []
+    return texts.contains("Name on the server") && texts.contains("env_dump")
+  }
+  // Retain the scoped readback even on failure; it is not an absent later capture.
+  captures["tool_screen"] = stdioLabels(texts)
+  detail["after"] = stdioLabels(texts)
+  detail["disclosure_open"] = texts.contains("Name on the server")
+  detail["exact_name_visible"] = texts.contains("env_dump")
+  if !opened { detail["reason"] = "tool-disclosure-readback-missing" }
+  return (opened, detail)
+}
+
 // MARK: step execution
 
 var captures: [String: Any] = [:]
@@ -512,6 +614,12 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
     let windowed = step["window"] as? Bool ?? true
     let ready = !windowed || waitFor(timeout) { !appWindows().isEmpty && !pidWindows().isEmpty }
     return (ready, ["trusted": AXIsProcessTrusted(), "frontmost": activate(), "windows": appWindows().count])
+  case "stdio_ax_observation":
+    let observation = stdioAXObservation()
+    captures["stdio_ax_observation"] = observation
+    return (true, observation)
+  case "stdio_tool_details":
+    return stdioToolDetails(timeout)
   case "sleep":
     RunLoop.current.run(until: Date().addingTimeInterval(step["seconds"] as? Double ?? 1))
     return (true, [:])
@@ -1091,6 +1199,32 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
   }
 }
 
+// MARK: stdio transcript privacy
+
+// Keep machine outcomes and the exact synthetic proof; never persist general AX dumps.
+func stdioTranscript(_ payload: [String: Any], command: String) -> [String: Any] {
+  var safe = payload
+  func row(_ value: [String: Any]) -> [String: Any] {
+    var result = value.filter { ["index", "op", "ok", "assert", "seconds"].contains($0.key) }
+    let op = value["op"] as? String ?? ""
+    if ["stdio_ax_observation", "stdio_tool_details"].contains(op) {
+      result["detail"] = value["detail"]
+    }
+    return result
+  }
+  safe["steps"] = (payload["steps"] as? [[String: Any]] ?? []).map(row)
+  if let failed = payload["failed_step"] as? [String: Any] { safe["failed_step"] = row(failed) }
+  safe.removeValue(forKey: "harness_actions")
+  let raw = payload["captures"] as? [String: Any] ?? [:]
+  var captured = raw.filter { ["before_pids", "allow_click", "save_at", "stdio_ax_observation"].contains($0.key) }
+  captured["tool_screen"] = stdioLabels(raw["tool_screen"] as? [String] ?? [])
+  captured["dialog"] = (raw["dialog"] as? [String] ?? []).filter { !command.isEmpty && $0 == command }
+  captured["save_screen"] = (raw["save_screen"] as? [String] ?? []).contains { $0.contains("Not saved") } ? ["Not saved"] : []
+  safe["captures"] = captured
+  return safe
+}
+
+// MARK: transcript output
 func writeTranscript(_ status: String, failed: [String: Any]?) {
   var payload: [String: Any] = [
     "schema_version": 1, "pid": Int(pid), "status": status, "steps": steps, "captures": captures,
@@ -1099,7 +1233,8 @@ func writeTranscript(_ status: String, failed: [String: Any]?) {
   ]
   if let failed { payload["failed_step"] = failed }
   if !harnessActions.isEmpty { payload["harness_actions"] = harnessActions }
-  let data = try! JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys])
+  let output = stdioPrivateEvidence ? stdioTranscript(payload, command: stdioExpectedCommand) : payload
+  let data = try! JSONSerialization.data(withJSONObject: output, options: [.prettyPrinted, .sortedKeys])
   try! data.write(to: transcriptURL)
 }
 
@@ -1112,23 +1247,31 @@ guard let data = try? Data(contentsOf: scriptURL),
   writeTranscript("harness_error", failed: ["reason": "invalid-script"])
   exit(3)
 }
+if stdioPrivateEvidence {
+  stdioExpectedCommand = script.first { ($0["assert"] as? Bool == true) && ($0["contains"] as? Bool == false) }
+    .flatMap { ($0["any"] as? [String])?.first } ?? ""
+}
 var outcome = "completed"
 var failedStep: [String: Any]? = nil
 for (index, step) in script.enumerated() {
   if index > 0 { dismissUpdateAlertIfShown(force: true) }  // step 0 attaches to the process
   let begin = Date()
   let (ok, detail) = execute(step)
+  // Once the scoped disclosure is open, a missing exact name is a failed
+  // assertion. Targeting or opening failures remain harness failures.
+  let isAssertion = (step["assert"] as? Bool ?? false) ||
+    ((step["op"] as? String == "stdio_tool_details") && (detail["disclosure_open"] as? Bool == true))
   var row: [String: Any] = ["index": index, "op": step["op"] as? String ?? "", "ok": ok, "detail": detail,
-                            "assert": step["assert"] as? Bool ?? false,
+                            "assert": isAssertion,
                             "seconds": (Date().timeIntervalSince(begin) * 100).rounded() / 100]
   if let label = step["label"] as? String { row["label"] = label }
   steps.append(row)
   writeTranscript("running", failed: nil)
   if !ok && !(step["optional"] as? Bool ?? false) {
-    outcome = (step["assert"] as? Bool ?? false) ? "assertion_failed" : "step_failed"
+    outcome = isAssertion ? "assertion_failed" : "step_failed"
     failedStep = row
     // Accessibility dump of what the driver saw at the failing step (harness-vs-product diagnosis).
-    failedStep?["ax_texts"] = Array(allTexts().prefix(200))
+    if !stdioPrivateEvidence { failedStep?["ax_texts"] = Array(allTexts().prefix(200)) }
     _ = capture("failure-\(index).png")
     break
   }
