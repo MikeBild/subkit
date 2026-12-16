@@ -147,7 +147,11 @@ def known_rate_refresh_defect(actual):
 for short,case_id in mapping.items():
     row=rows.get(short)
     if not isinstance(row, dict):
-        raw, actual, status = "missing", {}, "blocked"
+        raw, actual, status = "missing", {"outcome_status": "missing"}, "blocked"
+        stage = (report.get("setup_error") or {}).get("stage")
+        if stage in ("bootstrap", "browser-start", "cockpit-login", "approve-fixture-workflows",
+                     "initial-workloads", "usage-breakdown"):
+            actual["stopped_at"] = stage
     else:
         raw=row.get("status", "missing")
         actual=dict(row.get("actual") or {})
