@@ -107,7 +107,11 @@ if [[ ${2:-} == task-continue ]]; then
   printf '{"llm":{"providers":{"openai":{"base_url":"%s"}}}}\n' "$model_url" >config/subkit.config.json
   export QA_SPEND_TASK_CONTINUE=true
 fi
-env -i TZ="${QA_SPEND_ENGINE_TZ:-Europe/Berlin}" PATH="$PATH" HOME="$runtime/home" CONFIGURATION_DIRECTORY="$runtime/config" STATE_DIRECTORY="$runtime/state" \
+provider_env=()
+if [[ "$model_provider" == mock ]]; then
+  provider_env+=(SUBKIT_ALLOW_MOCK=1)
+fi
+env -i "${provider_env[@]}" TZ="${QA_SPEND_ENGINE_TZ:-Europe/Berlin}" PATH="$PATH" HOME="$runtime/home" CONFIGURATION_DIRECTORY="$runtime/config" STATE_DIRECTORY="$runtime/state" \
   NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" \
   DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$SUBKIT_DB_PORT/subkit" \
   MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$bootstrap" LLM_PROVIDER="$model_provider" OPENAI_BASE_URL="$model_url" OPENAI_API_KEY=synthetic-offline \
