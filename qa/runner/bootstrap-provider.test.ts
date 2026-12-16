@@ -1,0 +1,50 @@
+import { expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+// Run the launcher's actual clean environment with printenv in place of the
+// engine. No Docker services or network are needed for this boundary.
+function fixture(name: string, suite = "") {
+  const script = readFileSync(new URL(`../${name}/run.sh`, import.meta.url), "utf8");
+  const engine = script.match(/env -i TZ=[\s\S]*?\n +"\$binary"(?= >)/)?.[0];
+  if (!engine) throw new Error("Missing isolated engine command");
+  const select = suite
+    ? [
+        script.match(/case "\$\{2:-round-budget\}" in[\s\S]*?\nesac/)?.[0],
+        script.match(/llm_provider=openai[\s\S]*?(?=\nprovider=)/)?.[0],
+      ].join("\n")
+    : "";
+  const result = execFileSync("bash", ["-ec", `${select}\n${engine}`, "fixture", "output", suite], {
+    env: { PATH: process.env.PATH, binary: "printenv", SUBKIT_ALLOW_MOCK: "ambient" },
+    encoding: "utf8",
+  });
+  return result.trim().split("\n");
+}
+
+for (const name of ["airtable", "business-data", "finance", "intercom", "notion", "twilio"]) {
+  test(`${name} opts the isolated production engine into synthetic bootstrap`, () => {
+    const env = fixture(name);
+    expect(env).toContain("NODE_ENV=production");
+    expect(env).toContain("LLM_PROVIDER=mock");
+    expect(env).toContain("SUBKIT_ALLOW_MOCK=1");
+  });
+}
+
+for (const suite of [
+  "catalog-discovery",
+  "workflow-authoring",
+  "round-budget",
+  "knowledge-search",
+]) {
+  test(`shared launcher scopes synthetic bootstrap for ${suite}`, () => {
+    const env = fixture("task-budget", suite);
+    expect(env).toContain("NODE_ENV=production");
+    expect(env).toContain(
+      suite === "knowledge-search" ? "LLM_PROVIDER=mock" : "LLM_PROVIDER=openai",
+    );
+    const enabled = suite === "catalog-discovery" || suite === "workflow-authoring";
+    expect(env.filter((line) => line.startsWith("SUBKIT_ALLOW_MOCK="))).toEqual(
+      enabled ? ["SUBKIT_ALLOW_MOCK=1"] : [],
+    );
+  });
+}

@@ -19,7 +19,7 @@ cases = []
 for row in report["cases"]:
     verdict = verdicts.get(row["status"], "inconclusive")
     actual = {key: row[key] for key in ("actual", "measurements", "shipped_provider_outcome",
-                                      "product_discrepancy", "error") if key in row}
+                                      "product_discrepancy", "error", "cli_failure") if key in row}
     actual["observed_variant_outcome"] = row["status"]
     cases.append({
         "id": row["id"],
