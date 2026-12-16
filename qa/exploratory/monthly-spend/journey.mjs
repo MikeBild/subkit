@@ -197,7 +197,7 @@ try {
     environment: 'dev', base_url: ordinaryReceiver, auth_type: 'none',
   }});
   const {chromium} = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
-  browser = await chromium.launch({executablePath: process.env.QA_CHROMIUM ?? '/usr/bin/chromium'});
+  browser = await chromium.launch({executablePath: process.env.QA_CHROMIUM_EXECUTABLE ?? process.env.QA_CHROMIUM ?? '/usr/bin/chromium'});
   const setup = await login(admin);
   await budgetPage(setup.page);
   await uiLimit(setup.page, 20);
