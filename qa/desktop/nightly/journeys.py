@@ -818,7 +818,7 @@ journey(
     basis=[(GUIDE, 103, "**Launch when you log in to your computer** and **Updates** are in **Settings**."), (COPY, 764, "Launch when you log in to your computer")],
     phases=[[attach(), WELCOME, TRAY_SETTINGS, {"op": "toggle", "any": [LAUNCH_AT_LOGIN], "state": True},
              {"op": "sleep", "seconds": 2}],
-            [attach(), TRAY_SETTINGS, {"op": "read_toggle", "any": [LAUNCH_AT_LOGIN], "as": "login_relaunch"},
+            [attach(), WELCOME, TRAY_SETTINGS, {"op": "read_toggle", "any": [LAUNCH_AT_LOGIN], "as": "login_relaunch"},
              shot("login-item-on.png"), {"op": "toggle", "any": [LAUNCH_AT_LOGIN], "state": False},
              {"op": "sleep", "seconds": 2}, {"op": "read_toggle", "any": [LAUNCH_AT_LOGIN], "as": "login_restored"}]],
     check=check_login_item, timeout=110)
