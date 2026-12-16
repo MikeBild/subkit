@@ -37,7 +37,7 @@ export SUBKIT_HOST_PORT=${SUBKIT_HOST_PORT:-39075} SUBKIT_DB_PORT=${SUBKIT_DB_PO
 export BIND_ADDRESS=127.0.0.1
 export QA_BASE="http://127.0.0.1:$SUBKIT_HOST_PORT"
 project=${QA_PROJECT:-subkit-support-${suffix,,}}
-compose=(docker compose -p "$project" -f "$QA_RUNTIME/docker-compose.yml" -f qa/exploratory/notifications/compose.yml)
+compose=(docker compose -p "$project" -f "$QA_RUNTIME/docker-compose.yml" -f qa/exploratory/notifications/compose.yml -f qa/exploratory/cli-support/compose.yml)
 mkdir -p "$QA_RUNTIME/evidence"
 cleanup() {
   rm -f "$QA_RUNTIME/key"
