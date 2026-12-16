@@ -1,3 +1,4 @@
+import {observeRequest, scanEvidence, stepHeader} from './scan.mjs';
 import {observeBrowserStartup} from '../../lib/browser-readiness.mjs';
 import {timeoutSummary} from './observation.mjs';
 import {modelStep, localGateway, splitLedger, checkedUsage} from './model-step.mjs';
@@ -18,6 +19,7 @@ const gateway = localGateway(readFileSync('model-port', 'utf8'));
 const model = gateway.verify_model;
 let gatewayId, tenantId;
 const catalogErrors = {};
+const unmarked = [];
 const fixture = createServer(async (req, res) => {
   const send = (status, value) => {
     res.writeHead(status, {'Content-Type': 'application/json'});
@@ -26,7 +28,7 @@ const fixture = createServer(async (req, res) => {
   const name = req.url?.slice(1);
   if (req.method !== 'GET' || !['prepare', 'finished', 'control'].includes(name))
     return send(404, {code: 'unsupported_fixture_route'});
-  counts[name]++;
+  observeRequest(counts, unmarked, name, req.headers[stepHeader], Date.now());
   record('fixture-step', {name, ordinal: counts[name]});
   send(200, {ok: true, step: name});
 });
@@ -250,7 +252,7 @@ try {
   const baseline = await readBudget();
   assert.deepEqual([baseline.limit_usd, baseline.currency, baseline.spent_usd], [20, 'USD', 0]);
   const request = (id, path, extra = {}) => ({id, kind: 'request', method: 'GET',
-    connector_id: ordinaryConnector.id, path, ...extra});
+    connector_id: ordinaryConnector.id, path, headers: {[stepHeader]: id}, ...extra});
   const workflow = await api('POST', '/v1/workflows', {want: 201, body: {
     name: 'Synthetic monthly model work', slug: 'monthly-model-work',
     steps: [
@@ -318,11 +320,12 @@ try {
   }, pending);
   const audits = sql("SELECT coalesce(jsonb_agg(action ORDER BY ts),'[]') FROM audit_log WHERE action LIKE '%spend_limit%' OR action='execution.budget_parked';");
   const rows = usage('resumed');
+  const scan = scanEvidence(unmarked, readFileSync('engine.private.log', 'utf8'), tenantId);
   goal('workspace-monthly-spend-raise-and-resume', 'A finance owner raises the budget in Cockpit. The same run completes once without replaying its earlier step and the new limit survives a fresh session',
     {resumed: state(done), reopenedRun: state(reread), freshBrowserRun: browserRead, budget: after, visibleLimit: visible, meter,
       counterDeltas: {model: counts.model - before.model, prepare: counts.prepare - before.prepare,
-        finished: counts.finished - before.finished}, counts: {...counts}, steps, usage: rows, audits, catalogErrors},
-    browserRead.http === 200 && browserRead.status === 'succeeded' && !browserRead.waiting_reason &&
+        finished: counts.finished - before.finished}, counts: {...counts}, steps, usage: rows, audits, catalogErrors, scan},
+    scan.matched && counts.control === 1 && browserRead.http === 200 && browserRead.status === 'succeeded' && !browserRead.waiting_reason &&
       reread.status === 'succeeded' && !reread.waiting_reason && after.limit_usd === 50 &&
       matchesBudget && counts.model === 2 && counts.prepare === before.prepare &&
       counts.finished === before.finished + 1 && steps.prepare === 1 && steps.ask === 1 && steps.finished === 1 &&
