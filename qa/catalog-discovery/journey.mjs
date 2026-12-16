@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
+import { observeBrowserStartup } from '../lib/browser-readiness.mjs';
 import { PIN } from '../release-pin.mjs';
 const {chromium}=await import(process.env.QA_PLAYWRIGHT_MODULE??'playwright');
 
@@ -38,7 +39,7 @@ async function shot(page,name) {
     page.getByText(/@example\.test|wf_live_/).filter({visible:true}),
   ]});
 }
-async function login(actor) {
+async function login(actor,receipt) {
   const context=await browser.newContext({locale:'en-US',timezoneId:'UTC',viewport:{width:1440,height:940}});
   const page=await context.newPage();
   page.setDefaultTimeout(10000);
@@ -49,17 +50,33 @@ async function login(actor) {
       ...(url.searchParams.has('q')?{q:url.searchParams.get('q')}:{}),
       ...(url.searchParams.has('operating_status')?{operating_status:url.searchParams.get('operating_status')}:{})});
   });
-  await page.goto(base.href);
+  const startup=observeBrowserStartup(page,base.origin);
+  receipt.stage='open-sign-in';
+  receipt.signInDocuments=0;
+  const countDocument=request=>{
+    if(request.isNavigationRequest() && request.frame()===page.mainFrame()) receipt.signInDocuments++;
+  };
+  page.on('request',countDocument);
+  try {
+    await page.goto(base.href);
+    await startup(tab=>visible(tab,'auth-provider-api-key').waitFor(),receipt);
+  } finally {
+    page.off('request',countDocument);
+  }
+  receipt.stage='choose-method';
   await visible(page,'auth-provider-api-key').click();
   const field=page.locator('input[name=api_key]');
+  receipt.stage='submit-sign-in';
   await field.fill(actor.key);
   await field.locator('xpath=ancestor::form').locator('button[type=submit]').click();
   await page.waitForURL(/\/cockpit(?:[/?#]|$)/);
+  receipt.stage='open-workspace';
   const nav=visible(page,'nav-workflows'),skip=visible(page,'setup-skip');
   await nav.or(skip).first().waitFor();
   if(await skip.isVisible()) await skip.click();
   await nav.waitFor();
   assert.equal(await page.evaluate(async()=> (await (await fetch('/v1/cockpit/bootstrap')).json()).principal.id),actor.id);
+  receipt.stage='identity-verified';
   return page;
 }
 const specs=[
@@ -85,25 +102,33 @@ async function seed(page, spec) {
   assert.equal(workflow.current_version_id,draft.version_id);
   return {...spec,id:draft.workflow_id,version:draft.version_id};
 }
+const collection=page=>visible(page,'workflows-page').locator('[data-slot="collection"]');
+function atCollection(url,q) {
+  return url.origin===base.origin && url.pathname==='/cockpit/workflows' && url.searchParams.get('q')===q;
+}
 async function query(page,q) {
   await visible(page,'nav-workflows').click();
-  const field=visible(page,'catalog-search');
-  if (await field.inputValue()===q) return;
-  const [res]=await Promise.all([
-    page.waitForResponse(r=>new URL(r.url()).pathname==='/v1/workflows'&&new URL(r.url()).searchParams.get('q')===q),
-    field.fill(q),
-  ]);
-  assert.equal(res.status(),200);
+  const field=collection(page).getByRole('searchbox');
+  // The collection searches the loaded rows locally. The separate find() read still checks the API.
+  await field.fill(q);
+  await page.waitForURL(url=>atCollection(url,q));
+  assert.equal(await field.inputValue(),q);
 }
-async function disabledFilter(page) {
-  await visible(page,'filter-bar-open').click();
-  await visible(page,'catalog-status-filter').click();
-  await visible(page,'catalog-status-filter-option-disabled').click();
-  const [response]=await Promise.all([
-    page.waitForResponse(r=>new URL(r.url()).pathname==='/v1/workflows'&&new URL(r.url()).searchParams.get('operating_status')==='disabled'),
-    visible(page,'filter-bar-apply').click(),
-  ]);
-  assert.equal(response.status(),200);
+async function disabledFilter(page,q) {
+  const off=collection(page).locator('[data-slot="filter-chips"]').getByRole('button',{name:/^(Off|Aus)(?:\s+\d+)?$/});
+  await off.click();
+  await page.waitForURL(url=>atCollection(url,q)&&url.searchParams.get('filter')==='off');
+  assert.equal(await off.getAttribute('aria-pressed'),'true');
+}
+async function openMenu(page,id) {
+  const detail=url=>url.origin===base.origin && url.pathname==='/cockpit/workflows/'+id;
+  await page.waitForURL(detail);
+  // A fresh hit opens the summary. Rename and lifecycle operations live in the full editor.
+  if(new URL(page.url()).searchParams.get('edit')!=='1') {
+    await visible(page,'workflow-edit').click();
+    await page.waitForURL(url=>detail(url)&&url.searchParams.get('edit')==='1');
+  }
+  await visible(page,'workflow-menu').click();
 }
 async function find(q,key,filter={}) {
   const data=await api('/v1/workflows?'+new URLSearchParams({q,...filter}),key);
@@ -117,10 +142,12 @@ async function goal(id,expected,page,exercise) {
   finally{save();console.log(id,row.status,row.error??'');}
 }
 try {
-  const admin=await login(owner);
+  report.ownerSession={};
+  const admin=await login(owner,report.ownerSession);
   const [a,b]=await Promise.all(specs.map(s=>seed(admin,s)));
   report.fixture=[a,b];save();
-  const memberPage=await login(reader);
+  report.readerSession={};
+  const memberPage=await login(reader,report.readerSession);
   await goal('disambiguate-hits','Common title finds both fixtures. Unique description opens the corresponding workflow of the fresh Member.',memberPage,async actual=>{
     await query(memberPage,'Cedar Intake');
     await text(memberPage,a.name).waitFor();await text(memberPage,b.name).waitFor();
@@ -151,14 +178,15 @@ try {
   await goal('rename-and-requery','Rename updates the hit and the same workflow ID/version opens in a fresh Member session. The former unique label is absent.',admin,async actual=>{
     await query(admin,'Northbound'); await text(admin,a.name).click();
     const beforeHistory=(await api('/v1/workflows/'+a.id+'/history',owner.key)).items.map(row=>row.id);
-    await visible(admin,'workflow-menu').click();await visible(admin,'workflow-menu-edit').click();
+    await openMenu(admin,a.id);await visible(admin,'workflow-menu-edit').click();
     await admin.locator('#detail-metadata-name').fill(renamed);
     const [res]=await Promise.all([admin.waitForResponse(r=>r.request().method()==='PATCH'&&new URL(r.url()).pathname.endsWith('/'+a.id+'/metadata')),visible(admin,'detail-metadata-save').click()]);
     assert.equal(res.status(),200);
     const record=await detail(a.id,owner.key);
     actual.saved={id:record.id,name:record.name,version:record.current_version_id};
     assert.deepEqual(actual.saved,{id:a.id,name:renamed,version:a.version});updated=true;
-    const fresh=await login(reader);
+    actual.freshSession={};
+    const fresh=await login(reader,actual.freshSession);
     await query(fresh,'Northbound');
     actual.old=await find('Northbound',reader.key);
     assert.deepEqual(actual.old,[]);
@@ -178,7 +206,7 @@ try {
   const name=updated?renamed:a.name, term=updated?'Eastbound':'Northbound';
   await goal('disable-and-reenable','Disabled workflow is returned by the Disabled filter and can be opened and re-enabled. Search returns the original ID and version.',admin,async actual=>{
     if(!route(admin).endsWith('/'+a.id)){await query(admin,term);await text(admin,name).click();}
-    await visible(admin,'workflow-menu').click();await visible(admin,'workflow-menu-disable').click();
+    await openMenu(admin,a.id);await visible(admin,'workflow-menu-disable').click();
     const dialog=visible(admin,'workflow-disable-confirm');
     const confirm=dialog.getByRole('button',{name:/switch off|disable/i}).last();
     await confirm.click();
@@ -187,14 +215,14 @@ try {
     assert.deepEqual(actual.disabled.map(r=>r.id),[a.id]);
     assert.equal(actual.disabled[0].lifecycle,'archived');
     await query(memberPage,term);
-    await disabledFilter(memberPage);
+    await disabledFilter(memberPage,term);
     await text(memberPage,name).waitFor();
     await shot(memberPage,'member-disabled-hit');
     await text(memberPage,name).click();await memberPage.waitForURL(url=>url.pathname.endsWith('/'+a.id));
     const archived=await detail(a.id,reader.key);
     actual.memberOpened={id:archived.id,lifecycle:archived.lifecycle,version:archived.current_version_id};
     assert.deepEqual(actual.memberOpened,{id:a.id,lifecycle:'archived',version:a.version});
-    await visible(admin,'workflow-menu').click();
+    await openMenu(admin,a.id);
     const enabled=admin.waitForResponse(r=>r.request().method()==='PATCH'&&new URL(r.url()).pathname.endsWith('/'+a.id+'/metadata'));
     await visible(admin,'workflow-menu-enable').click();
     actual.enableHttp=(await enabled).status();
@@ -204,7 +232,8 @@ try {
     const restored=await detail(a.id,reader.key);
     actual.restored={id:restored.id,lifecycle:restored.lifecycle,version:restored.current_version_id};
     assert.deepEqual(actual.restored,{id:a.id,lifecycle:'active',version:a.version});
-    const after=await login(reader);
+    actual.freshSession={};
+    const after=await login(reader,actual.freshSession);
     await query(after,term);await text(after,name).waitFor();await shot(after,'member-reenabled-hit');
   });
 } catch(error){report.setupFailure=String(error.message).split('\n')[0].slice(0,250);}

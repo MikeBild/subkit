@@ -27003,7 +27003,7 @@
       "surface": "http",
       "suite": "launcher-docker-engine-reaches-host-through-host-docker-internal",
       "status": "automated",
-      "goal": "Declared by launcher-docker-engine-reaches-host-through-host-docker-internal"
+      "goal": "Verify Docker host probe and call outcomes after explicit fixture-scoped Egress consent; retain destination diagnostics and zero loopback receiver traffic."
     },
     {
       "id": "engine-agent-skill-installer-includes-same-engine-reference-set",
