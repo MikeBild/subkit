@@ -1,3 +1,4 @@
+import {installedWorkflow, legacyUrl} from './binding.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
@@ -9,7 +10,7 @@ const receiver = process.env.QA_FIXTURE_BASE;
 const key = process.env.SUBKIT_API_KEY;
 const evidence = process.env.QA_RUNTIME + '/evidence';
 const report = { schema_version: 1, release: process.env.QA_RELEASE_TAG, family: 'Linear planning and issue lifecycle', started_at: new Date().toISOString(), cases: [] };
-let connector;
+let connector, originalConnector;
 
 async function http(path, { method = 'GET', body, status = 200, page, csrf } = {}) {
   const options = { method, headers: {
@@ -70,7 +71,7 @@ async function signIn(browser) {
 const state = () => fixture('/_state');
 const hash = object => createHash('sha256').update(JSON.stringify(object)).digest('hex');
 const catalogPath = '/v1/connector-templates/linear/recipes';
-const requirePath = '${connector.linear.base_url}';
+
 
 function records(node, predicate) {
   const found = new Map();
@@ -92,15 +93,13 @@ async function runRecipe(goal, slug, input, {writes=false, edit, invocationKeys=
   assert.ok(recipe.workflow.steps.length);
   writeFileSync(evidence+'/recipe-'+slug+'.json',JSON.stringify(recipe,null,2)+'\n');
   entry.release={version:recipe.version,name:recipe.workflow.name,definition_sha256:hash(recipe.workflow)};
-  const definition=structuredClone(recipe.workflow);
-  for (const step of definition.steps.filter(item=>item.kind==='request')) {
-    assert.equal(step.url,requirePath);
-  }
+  const definition=installedWorkflow(recipe,originalConnector,connector,Boolean(edit));
   if (edit) {
     edit(definition);
     entry.changes={before:recipe.workflow.steps,after:definition.steps};
   }
   definition.slug='qa-linear-'+slug+(edit?'-'+slot:'');
+  entry.binding=definition.steps.filter(step=>step.kind==='request').map(step=>step.connector_id??'legacy-url');
   entry.submitted_sha256=hash(definition);
   const before=await state();
   try {
@@ -174,10 +173,15 @@ const external=async(id)=>{
 
 function configureRequest(definition, variables, query, operation){
   const [step]=definition.steps;
-  assert.equal(step.url,requirePath);
-  delete step.url;
-  step.connector_id=connector;
-  step.path='/graphql';
+  if(step.url!==undefined){
+    assert.equal(step.url,legacyUrl);
+    delete step.url;
+    step.connector_id=connector;
+    step.path='/graphql';
+  } else {
+    assert.equal(step.connector_id,connector);
+    assert.equal(step.path,undefined);
+  }
   step.graphql={operation,query:query??step.graphql.query,variables};
 }
 
@@ -213,6 +217,7 @@ try{
       base_url:url,template_slug:'linear',
     }});
     if(slug==='linear-control')connector=saved.id;
+    else originalConnector=saved.id;
   }
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN??'/usr/bin/chromium',args:['--no-sandbox']});
   session=await signIn(browser);
