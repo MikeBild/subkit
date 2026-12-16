@@ -4,7 +4,15 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-type Step = { id?: string; name?: string; run?: string; env?: Record<string, string> };
+type Step = {
+  id?: string;
+  name?: string;
+  run?: string;
+  env?: Record<string, string>;
+  uses?: string;
+  if?: string;
+  with?: { name?: string; path?: string };
+};
 type Job = {
   needs?: string | string[];
   if?: string;
@@ -39,6 +47,19 @@ const ancestorsOf = (name: string): Set<string> => {
 const STATUS_CHECK = /\b(always|cancelled|success|failure)\(\)/;
 
 describe("journeys workflow wiring", () => {
+  test("Linux retains the CLI setup teardown receipt even on failure", () => {
+    const upload = jobs.linux?.steps?.find(
+      (step) =>
+        step.uses?.startsWith("actions/upload-artifact@") &&
+        step.with?.name === `journeys-linux-\${{ matrix.shard }}`,
+    );
+    expect(upload?.if).toBe("always()");
+    const files = upload?.with?.path?.trim().split("\n") ?? [];
+    expect(files.filter((file) => file.endsWith("/teardown.json"))).toEqual([
+      `\${{ env.REPORT_DIR }}/run/cli-setup-category/evidence/teardown.json`,
+    ]);
+  });
+
   test("every job behind a job that can be skipped checks status itself instead of inheriting the skip", () => {
     const offenders = Object.keys(jobs).filter((name) => {
       const conditionalAncestors = [...ancestorsOf(name)].filter((job) => jobs[job]?.if);
