@@ -7,10 +7,10 @@ CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.  
 **When:** Use a scoped CLI credential to rename an ordinary category, then attempt the same on a mixed workflow and intake category.  
 **Read back through:** Signed Linux CLI and independent HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `cli-setup-category`
 
 **Then (acceptance criteria):**
 
 1. A scoped curator can rename an ordinary category, but a mixed category with protected intake is denied and the workflow and intake record stay in place.
 
-Harness: [`qa/cli/workflow-operations/reject-and-recover.mjs`](../../../qa/cli/workflow-operations/reject-and-recover.mjs)
+Harness: [`qa/cli/setup-category/cases.mjs`](../../../qa/cli/setup-category/cases.mjs)
