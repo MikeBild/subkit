@@ -435,9 +435,17 @@ jobs:
             echo "No shard wrote a report: linux $LINUX_RESULT, desktop $DESKTOP_RESULT" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          bun qa/runner/cli.ts summary --digest "$REPORT_DIR/digest.json" "${reports[@]}" >> "$GITHUB_STEP_SUMMARY"
+          digest_file=$(mktemp "$REPORT_DIR/digest.XXXXXXXX")
+          summary_status=0
+          bun qa/runner/cli.ts summary --digest "$digest_file" "${reports[@]}" >> "$GITHUB_STEP_SUMMARY" || summary_status=$?
+          if (( summary_status != 0 )); then
+            if [[ -s "$digest_file" ]]; then
+              jq -r '"::error title=journeys-summary-failed::Blocked suites: \(.blocked). Raw cases passed: \(.journeysPassed)/\(.journeys)."' "$digest_file" || true
+            fi
+            exit "$summary_status"
+          fi
           digest=$(jq -c --arg target "$TARGET" --arg trigger "$TRIGGER" --arg desktop "$DESKTOP_TARGET" --arg sha "$GITHUB_SHA" \
-            '. + {target: $target, trigger: $trigger, desktopTarget: $desktop, commit: $sha}' "$REPORT_DIR/digest.json")
+            '. + {target: $target, trigger: $trigger, desktopTarget: $desktop, commit: $sha}' "$digest_file")
           echo "::notice title=journeys-digest::$digest"
           if [[ -n "$missing" ]]; then exit 1; fi
 

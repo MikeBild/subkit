@@ -32,7 +32,8 @@ const run = (artifacts: Record<string, string | null>, retest = "", linux = "suc
           JSON.stringify([
             {
               suite: id.split(":")[0],
-              outcome: id.endsWith(":old") ? "blocked" : "passed",
+              outcome: id.endsWith(":old") || id.endsWith(":closed") ? "blocked" : "passed",
+              ...(id.endsWith(":closed") ? { error: "private diagnostic" } : {}),
               cases: [{ id, status: id.endsWith(":old") ? "blocked" : "passed" }],
             },
           ]),
@@ -91,4 +92,13 @@ test("a retry without any upload cannot silently reuse the previous artifact", (
   expect(result.code).toBe(1);
   expect(result.output).toContain("journeys-retry-failed");
   expect(result.output).not.toContain("journeys-digest");
+});
+test("receipt failure counts raw results once and remains an error", () => {
+  const result = run({ "linux-1-attempt-1": "a", "linux-1-attempt-10": "a:closed" });
+  expect(result.code).toBe(1);
+  expect(result.output).toContain("::error title=journeys-summary-failed::");
+  expect(result.output).toContain("Blocked suites: 1");
+  expect(result.output).toContain("Raw cases passed: 1/1");
+  expect(result.output).not.toContain("private diagnostic");
+  expect(result.output).not.toContain("::notice title=journeys-digest::");
 });
