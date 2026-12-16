@@ -143,7 +143,7 @@ try {
   const created = (await call('POST', '/v1/workflows', personal,
     {id: workflow, ...definition(1)}, [201])).data;
   const {chromium} = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
-  browser = await chromium.launch({executablePath: process.env.QA_CHROMIUM ?? '/usr/bin/chromium'});
+  browser = await chromium.launch({executablePath: process.env.QA_CHROMIUM_EXECUTABLE ?? process.env.QA_CHROMIUM ?? '/usr/bin/chromium'});
   const page = await browser.newPage();
   await page.goto(base, {waitUntil: 'domcontentloaded'});
   await page.getByTestId('auth-provider-api-key').click();

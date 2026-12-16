@@ -164,6 +164,40 @@ for (const status of ["passed", "failed"]) {
   });
 }
 
+test("QA-7: exit 77 retains receipt-suite prerequisite reasons but no product verdict", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "qa-receipt77-"));
+  try {
+    const suite: Suite = {
+      kind: "receipt",
+      platform: "linux-x64",
+      subjects: ["main"],
+      cases: ["missing", "old-pass", "old-fail"],
+      budgetMinutes: 1,
+      command: [
+        "bash",
+        "-c",
+        `printf '%s' '{"cases":[null,{"id":"missing","status":"blocked","reason":"Missing Chromium"},{"id":"old-pass","status":"passed"},{"id":"old-fail","status":"failed"}]}' > "$1/spec-results.json"; exit 77`,
+        "fixture",
+      ],
+    };
+    const execution = await executeSuite("budget", suite, {
+      journeys: [],
+      root,
+      workDir: dir,
+      subject: { commit: "fixture", tag: "fixture" } as Subject,
+      subjectEnv: {},
+      ports: [0, 0, 0],
+    });
+    const result = assessSuite(suite, execution.run);
+    expect(result.cases[0]).toMatchObject({ status: "blocked", actual: "Missing Chromium" });
+    expect(result.cases.slice(1).map((row) => row.status)).toEqual([
+      "inconclusive",
+      "inconclusive",
+    ]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 for (const status of ["blocked", "passed", "failed"]) {
   test(`receipt suite exit 77 retains only blocked diagnostics: ${status}`, async () => {
     const dir = await mkdtemp(join(tmpdir(), "qa-receipt77-"));

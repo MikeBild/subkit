@@ -4,10 +4,10 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 
 **Goal:** Keep a charge for a dispatched failure and refund a failure before dispatch  
 **Who:** Public API caller with a configured daily budget  
-**Given:** Managed Cloud, signed v12.1.6 Engine, synthetic OIDC users, disposable PostgreSQL and S3-compatible store, independent HTTP provider.  
+**Given:** Managed Cloud, signed Engine from the runner-selected subject, synthetic OIDC users, disposable PostgreSQL and S3-compatible store, independent HTTP provider.  
 **When:** Use one failing workflow with a failure before dispatch and a second failure after a successful independent provider receipt. Reopen usage and history and exercise the quota with a fresh unit and a separate caller.  
 **Read back through:** Public executions and budget HTTP API, independent synthetic HTTP provider  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `http-budget-after-dispatch`
 
 **Then (acceptance criteria):**
 

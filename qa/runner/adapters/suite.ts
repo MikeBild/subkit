@@ -141,7 +141,7 @@ export async function executeSuite(
       suite.kind === "launcher" && blocked?.status === "blocked" && Array.isArray(blocked.attempts)
         ? { ...blocked, attempts: blocked.attempts.filter((row) => row.status === "blocked") }
         : suite.kind === "receipt" && Array.isArray(blocked?.cases)
-          ? { cases: blocked.cases.filter((row) => row.status === "blocked") }
+          ? { cases: blocked.cases.filter((row) => row?.status === "blocked") }
           : null;
   }
   const cleanupVerified = await teardownVerified(evidenceDir, suite.cleanupReceipt === true);

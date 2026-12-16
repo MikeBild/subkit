@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -219,6 +219,17 @@ export async function installSubject(
   subject: Subject,
   subjectFile: string,
 ): Promise<Record<string, string>> {
+  if (subject.kind === "main" && subject.assetsDir) {
+    for (const name of new Set([
+      "engine_linux_x64",
+      "SHA256SUMS",
+      "SHA256SUMS.sig",
+      "subject-public-key.pem",
+      ...Object.keys(subject.assetDigests),
+    ])) {
+      await access(join(subject.assetsDir, name));
+    }
+  }
   await writeFile(
     join(root, "qa/coverage/release-pin.json"),
     `${JSON.stringify(pinFile(subject), null, 2)}\n`,

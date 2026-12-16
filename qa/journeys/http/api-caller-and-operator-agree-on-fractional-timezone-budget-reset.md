@@ -7,7 +7,7 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Managed Cloud, signed Linux Engine, synthetic OIDC caller, operator view, independent provider and host IANA calendar calculation. No system clock changes.  
 **When:** Set Pacific/Marquesas, start a synthetic billable call while its calendar date differs from UTC, and reopen both budget views against independently calculated local midnight.  
 **Read back through:** Public caller budget and operator app HTTP, independent provider and host IANA time zone calculation  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `http-budget-local-midnight`
 
 **Then (acceptance criteria):**
 
