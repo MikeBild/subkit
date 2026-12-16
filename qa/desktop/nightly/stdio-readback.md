@@ -9,8 +9,8 @@ contain both “Name on the server” and the standalone `env_dump` string.
 
 The transcript records the dialog, candidate and selected-control attributes,
 the pre-press subtree, press method, post-press text, disclosure state and exact
-name visibility. Before/after screenshots supplement the driver's existing
-failure screenshot and AX text dump. A missing/ambiguous dialog is a driver
+name visibility. All persisted sheet labels use the five-label synthetic allowlist.
+This journey records no diagnostic images, raw AX text dumps or app console text. A missing/ambiguous dialog is a driver
 failure; it does not establish a product defect. The independent Engine log
 and fixture start journal remain separate evidence.
 
@@ -28,8 +28,8 @@ The replay cannot prove native AX exposure or rendering. Rerun the stdio case
 on signed macOS arm64 with the synthetic env-dump fixture. Require the exact
 command, no start before Allow, a same-connector owner grant and post-grant
 handshake, independent post-grant inspect HTTP 200, the visible title and exact
-server name in the tool sheet. Inspect the selected control context and both
-screenshots. If it fails, retain the transcript and failure screenshot alongside
+server name in the tool sheet. Inspect the allowlisted selected control context.
+If it fails, retain the filtered transcript alongside
 the independent Engine log; do not treat an AX press acknowledgement as proof
 that the disclosure opened.
 
@@ -74,3 +74,23 @@ for the capture placement, bounded tree, privacy and official receipt regression
 The owner will coordinate one signed v14.11.8 macOS run using the published
 factory commit. That receipt must establish actual native ancestry before a
 selector correction; this deliverable does not establish product acceptance.
+
+## Privacy correction (2026-12-16)
+
+The stdio-only driver environment disables window captures and OCR image creation
+at source, including generic failure and journey screenshot calls. Other journeys
+keep their existing behavior. The transcript projects generic steps to machine
+outcomes and retains only filtered stdio diagnostics. Command readback retains only
+the exact synthetic command from the journey's assertion; arbitrary dialog text
+is discarded. The Python assertion boundary also filters tool-screen labels before
+result.json and the official receipt are written. App console output is discarded
+for this case; independent Engine requests and fixture-start proof remain available.
+
+Run `python3 -m unittest discover -s qa/desktop/nightly -p stdio_privacy_test.py`.
+The regression exercises success, missing readback and timeout evidence with harmless
+sentinels, compiled native diagnostic and transcript projections, image guards and
+complete official receipt serialization. Positive exact-name/inspect proof and
+negative selector/readback controls remain mandatory. The signed result at
+`e81b4997d4413ede109551d7ee353732093f759c` is historical only; the published privacy
+correction needs an independent signed v14.11.8 retest. No hosted dispatch is made
+by the worker.

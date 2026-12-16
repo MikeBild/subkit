@@ -239,7 +239,7 @@ journey(
 def check_stdio_command(ctx):
     """Match the recorded Desktop actions and first fixture start to one confirmed connector."""
     if 'allow_click' not in ctx.captures:
-        screen = [line for line in ctx.captures.get('save_screen', []) if 'Not saved' in line]
+        screen = ['Not saved'] if any('Not saved' in line for line in ctx.captures.get('save_screen', [])) else []
         rejected = [e for e in ctx.stdio_events if e.get('method') == 'POST' and e.get('path') == '/v1/connectors'
                     and e['ts'] >= ctx.captures.get('save_at', '') and 400 <= e['status'] < 600]
         if screen and rejected:
@@ -268,7 +268,8 @@ def check_stdio_command(ctx):
     before = [s for s in ctx.stdio_starts if s['ts'] < click]
     clean = pids == [] and not before
     flip = os.environ.get('QA_FLIP_EXPECTATION') == '1'
-    tool_screen = ctx.captures.get('tool_screen', [])
+    tool_screen = [text for text in ctx.captures.get('tool_screen', [])
+                   if text in ('Environment names', 'Details', 'Name on the server', 'env_dump', 'Copy identifier')]
     inspect = request('POST', route + '/mcp/inspect', False, lambda s: s == 200)
     return [
         ok('no fixture process or start before Allow' if not flip else 'flipped: fixture starts before Allow',

@@ -61,6 +61,8 @@ let pid = pid_t(rawPID)
 let scriptURL = URL(fileURLWithPath: CommandLine.arguments[2])
 let transcriptURL = URL(fileURLWithPath: CommandLine.arguments[3])
 let evidence = URL(fileURLWithPath: CommandLine.arguments[4])
+let stdioPrivateEvidence = ProcessInfo.processInfo.environment["QA_STDIO_PRIVATE_EVIDENCE"] == "1"
+var stdioExpectedCommand = ""
 let app = AXUIElementCreateApplication(pid)
 let started = Date()
 // Set by run.py for every journey except the update journeys: an older build than the newest
@@ -179,6 +181,7 @@ func pidWindows() -> [WindowInfo] {
 }
 
 func capture(_ name: String, screen: Bool = false) -> URL? {
+  guard !stdioPrivateEvidence else { return nil }
   let output = evidence.appendingPathComponent(name)
   let process = Process()
   process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -202,6 +205,7 @@ func ocr(screen: Bool = false) -> [OCRHit] {
 }
 
 func ocrRegion(_ window: WindowInfo?) -> [OCRHit] {
+  guard !stdioPrivateEvidence else { return [] }
   let name = ".ocr-\(UUID().uuidString).png"
   let region = window?.frame ?? (NSScreen.screens.first.map { CGRect(origin: .zero, size: $0.frame.size) } ?? .zero)
   let output = evidence.appendingPathComponent(name)
@@ -397,6 +401,11 @@ func stdioAXObservation() -> [String: Any] {
 
 // MARK: stdio tool readback
 
+func stdioLabels(_ texts: [String]) -> [String] {
+  let allowed = ["Environment names", "Details", "Name on the server", "env_dump", "Copy identifier"]
+  return Array(Set(texts.filter { allowed.contains($0) })).sorted()
+}
+
 // Deliberately separate from generic press: this journey must never fall back to
 // the background connector's Details control or an unscoped OCR click.
 func stdioToolDetails(_ timeout: Double) -> (Bool, [String: Any]) {
@@ -408,7 +417,10 @@ func stdioToolDetails(_ timeout: Double) -> (Bool, [String: Any]) {
     }
   }
   func snapshot(_ element: AXUIElement) -> [String: Any] {
-    ["role": role(element), "subrole": subrole(element), "labels": labels(element),
+    let roles = ["AXDialog", "AXSheet", "AXGroup", "AXButton", "AXStaticText", "AXHeading", "AXDisclosureTriangle", "AXCheckBox"]
+    let subroles = ["AXDialog", "AXApplicationDialog"]
+    return ["role": roles.contains(role(element)) ? role(element) : "",
+     "subrole": subroles.contains(subrole(element)) ? subrole(element) : "", "labels": stdioLabels(labels(element)),
      "enabled": isEnabled(element)]
   }
   var roots: [AXUIElement] = []
@@ -428,7 +440,6 @@ func stdioToolDetails(_ timeout: Double) -> (Bool, [String: Any]) {
   }
   detail["selected"] = snapshot(targets[0])
   detail["before"] = walk(roots[0]).map { snapshot($0) }
-  _ = capture("stdio-tool-before-details.png")
   guard let method = press(targets[0]) else {
     detail["reason"] = "tool-disclosure-press-failed"
     return (false, detail)
@@ -441,11 +452,10 @@ func stdioToolDetails(_ timeout: Double) -> (Bool, [String: Any]) {
     return texts.contains("Name on the server") && texts.contains("env_dump")
   }
   // Retain the scoped readback even on failure; it is not an absent later capture.
-  captures["tool_screen"] = texts
-  detail["after"] = texts
+  captures["tool_screen"] = stdioLabels(texts)
+  detail["after"] = stdioLabels(texts)
   detail["disclosure_open"] = texts.contains("Name on the server")
   detail["exact_name_visible"] = texts.contains("env_dump")
-  _ = capture("stdio-tool-after-details.png")
   if !opened { detail["reason"] = "tool-disclosure-readback-missing" }
   return (opened, detail)
 }
@@ -880,6 +890,32 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
   }
 }
 
+// MARK: stdio transcript privacy
+
+// Keep machine outcomes and the exact synthetic proof; never persist general AX dumps.
+func stdioTranscript(_ payload: [String: Any], command: String) -> [String: Any] {
+  var safe = payload
+  func row(_ value: [String: Any]) -> [String: Any] {
+    var result = value.filter { ["index", "op", "ok", "assert", "seconds"].contains($0.key) }
+    let op = value["op"] as? String ?? ""
+    if ["stdio_ax_observation", "stdio_tool_details"].contains(op) {
+      result["detail"] = value["detail"]
+    }
+    return result
+  }
+  safe["steps"] = (payload["steps"] as? [[String: Any]] ?? []).map(row)
+  if let failed = payload["failed_step"] as? [String: Any] { safe["failed_step"] = row(failed) }
+  safe.removeValue(forKey: "harness_actions")
+  let raw = payload["captures"] as? [String: Any] ?? [:]
+  var captured = raw.filter { ["before_pids", "allow_click", "save_at", "stdio_ax_observation"].contains($0.key) }
+  captured["tool_screen"] = stdioLabels(raw["tool_screen"] as? [String] ?? [])
+  captured["dialog"] = (raw["dialog"] as? [String] ?? []).filter { !command.isEmpty && $0 == command }
+  captured["save_screen"] = (raw["save_screen"] as? [String] ?? []).contains { $0.contains("Not saved") } ? ["Not saved"] : []
+  safe["captures"] = captured
+  return safe
+}
+
+// MARK: transcript output
 func writeTranscript(_ status: String, failed: [String: Any]?) {
   var payload: [String: Any] = [
     "schema_version": 1, "pid": Int(pid), "status": status, "steps": steps, "captures": captures,
@@ -888,7 +924,8 @@ func writeTranscript(_ status: String, failed: [String: Any]?) {
   ]
   if let failed { payload["failed_step"] = failed }
   if !harnessActions.isEmpty { payload["harness_actions"] = harnessActions }
-  let data = try! JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys])
+  let output = stdioPrivateEvidence ? stdioTranscript(payload, command: stdioExpectedCommand) : payload
+  let data = try! JSONSerialization.data(withJSONObject: output, options: [.prettyPrinted, .sortedKeys])
   try! data.write(to: transcriptURL)
 }
 
@@ -900,6 +937,10 @@ guard let data = try? Data(contentsOf: scriptURL),
       let script = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
   writeTranscript("harness_error", failed: ["reason": "invalid-script"])
   exit(3)
+}
+if stdioPrivateEvidence {
+  stdioExpectedCommand = script.first { ($0["assert"] as? Bool == true) && ($0["contains"] as? Bool == false) }
+    .flatMap { ($0["any"] as? [String])?.first } ?? ""
 }
 var outcome = "completed"
 var failedStep: [String: Any]? = nil
@@ -917,7 +958,7 @@ for (index, step) in script.enumerated() {
     outcome = (step["assert"] as? Bool ?? false) ? "assertion_failed" : "step_failed"
     failedStep = row
     // Accessibility dump of what the driver saw at the failing step (harness-vs-product diagnosis).
-    failedStep?["ax_texts"] = Array(allTexts().prefix(200))
+    if !stdioPrivateEvidence { failedStep?["ax_texts"] = Array(allTexts().prefix(200)) }
     _ = capture("failure-\(index).png")
     break
   }

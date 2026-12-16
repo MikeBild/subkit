@@ -359,6 +359,9 @@ def driver_env(journey) -> dict:
     dismisses a modal "Update ready" alert (pressing "Later", logged as a harness action): an app
     older than the newest release must never block the suite. The update journeys need that alert."""
     env = dict(os.environ)
+    env.pop("QA_STDIO_PRIVATE_EVIDENCE", None)
+    if journey.local_stdio:
+        env["QA_STDIO_PRIVATE_EVIDENCE"] = "1"
     env.pop("QA_DISMISS_UPDATE_ALERT", None)
     if not journey.update_from_previous:
         env["QA_DISMISS_UPDATE_ALERT"] = "1"
@@ -508,7 +511,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             phase_dir.mkdir()
             script = phase_dir / "script.json"
             script.write_text(json.dumps(substitute(phase, phase_mapping(ctx, mapping)), indent=1))
-            console = (work / "console.raw").open("ab")
+            console = open(os.devnull, "ab") if journey.local_stdio else (work / "console.raw").open("ab")
             ctx.phase_starts.append(time.time())
             process = subprocess.Popen([str(app / "Contents/MacOS" / executable), f"--user-data-dir={ctx.profile}"],
                                        cwd=work if journey.local_stdio else None,
