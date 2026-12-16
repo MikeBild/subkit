@@ -54,6 +54,17 @@ class UpdateTest(unittest.TestCase):
         with patch.dict(os.environ, {}, clear=True):
             self.assertFalse(source.hosted_update())
 
+    def test_suite_adapter_environment_identifies_hosted_mac_only(self):
+        # executeSuite strips GITHUB_ACTIONS and also sets QA_EXECUTION_HOST on local runs.
+        hosted = dict(QA_EXECUTION_HOST="github-actions-journeys", RUNNER_ENVIRONMENT="github-hosted",
+                      RUNNER_OS="macOS", QA_RELEASE="{}")
+        with patch.dict(os.environ, hosted, clear=True):
+            self.assertTrue(source.hosted_update())
+        for override in (dict(RUNNER_ENVIRONMENT="self-hosted"), dict(RUNNER_OS="Linux"),
+                         dict(QA_EXECUTION_HOST=""), dict(QA_RELEASE=""), dict(RUNNER_ENVIRONMENT="")):
+            with self.subTest(override=override), patch.dict(os.environ, {**hosted, **override}, clear=True):
+                self.assertFalse(source.hosted_update())
+
     def test_budget_includes_discovery_and_reserves_teardown(self):
         with patch.object(source.time, "time", return_value=100), patch.object(source.subprocess, "run") as call:
             with self.assertRaises(TimeoutError):
@@ -76,7 +87,7 @@ class UpdateTest(unittest.TestCase):
             receipt.parent.mkdir(parents=True)
             receipt.write_text('{"status":"passed"}')
             env = dict(QA_RUNTIME=tmp, QA_VERSION="1.0.4", QA_SKIP_JOURNEYS="{}", QA_RELEASE="{}",
-                       GITHUB_ACTIONS="true", RUNNER_OS="macOS")
+                       QA_EXECUTION_HOST="github-actions-journeys", RUNNER_ENVIRONMENT="github-hosted", RUNNER_OS="macOS")
 
             def send(result):
                 self.assertEqual(json.loads(receipt.read_text()), result)

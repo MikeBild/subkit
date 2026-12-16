@@ -39,7 +39,9 @@ DIALOG = "Version {version} installs when you restart or quit SubKit."
 
 
 def hosted_update():
-    return (os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_OS") == "macOS"
+    return (os.environ.get("QA_EXECUTION_HOST") == "github-actions-journeys"
+            and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+            and os.environ.get("RUNNER_OS") == "macOS"
             and bool(os.environ.get("QA_RELEASE")))
 
 
