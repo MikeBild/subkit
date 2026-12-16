@@ -603,6 +603,24 @@ class AcceptanceRegressionTest(unittest.TestCase):
                 self.assertEqual(observation["settings_surface"], {"observed": observed,
                     "windows": [{"markers": ["launch-at-login", "notifications", "connect-form"], "roles": {"AXButton": 7}}]})
 
+    def test_recovery_status_is_bounded_and_retained_in_failed_case(self):
+        sample = {"web_areas": 0, "markers": 0, "private": "private text"}
+        row = {"index": 1, "op": "navigate_settings", "ok": False,
+            "detail": {"language_diagnostics": {"first_missing": "recovery-write",
+                "post_menu_surface": {"observed": False, "web_area": False,
+                    "windows": [{"markers": [], "roles": {"AXWindow": 1, "AXGroup": 9, "AXButton": 3}}]},
+                "ax_recovery": [{"before": sample, "after": sample,
+                    "off_status": -25204, "on_status": 0, "private": "private"}] * 8}}}
+        result = self.execute({"pid": 101, "status": "step_failed", "steps": [row],
+            "failed_step": row}, journey_id="desktop-language-persists")
+        observation = result["language_diagnostics"]["observations"][0]
+        self.assertEqual(observation["first_missing"], "recovery-write")
+        self.assertEqual(observation["post_menu_surface"], row["detail"]["language_diagnostics"]["post_menu_surface"])
+        self.assertEqual(observation["ax_recovery"], [{"before": {"web_areas": 0, "markers": 0},
+            "after": {"web_areas": 0, "markers": 0}, "off_status": -25204, "on_status": 0}] * 3)
+        self.assertNotIn("private", json.dumps(observation))
+        self.assertEqual(result["status"], "inconclusive")
+
     def test_post_menu_capture_outcomes_are_bounded_and_do_not_pass_settings(self):
         for status in ("capture-failed", "recognition-failed", "recognized"):
             row = {"index": 1, "op": "navigate_settings", "ok": False,

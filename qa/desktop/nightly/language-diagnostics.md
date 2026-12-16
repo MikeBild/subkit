@@ -198,3 +198,18 @@ incomplete cleanup, and records the final aggregate teardown. The Desktop adapte
 also rejects nonzero execution or explicit case cleanup failure as verified cleanup.
 Tests cover each singleton with clean teardown, profile-only failure, detach failure,
 and a real non-root permission error removing an owned directory.
+
+## v773: bounded manual accessibility recovery
+
+Compare normal-desktop-signin.swift's post-window off/on recovery with nightly's
+true-only refresh. After the unique Settings press, preserve the first surface.
+Only if web content is absent, attempt at most three off/on cycles on the confirmed
+PID and resolved QA_TESTED_APP_BUNDLE. Recheck identity before each write. Use one
+navigation deadline shared by activation, visibility, recovery and Settings wait.
+Retain numeric AX status and bounded web-area/marker counts before/after each
+cycle in the official case receipt; never export raw text. Failed writes and
+identity changes stop recovery inconclusively. Web presence alone cannot pass.
+Replay the production branch with successful recovery, persistent empty AX,
+unrelated web content, wrong identity, failed writes and exhausted time controls.
+Preserve invitation, identity binding across restart, selected-state assertions,
+cleanup and connector navigation. Native effectiveness awaits signed coordination.

@@ -15,9 +15,17 @@ class SettingsNavigationReplayTest(unittest.TestCase):
         start = driver.index('    if op == "navigate_settings" {')
         branch = driver[start:driver.index('    if op == "verify_settings"', start)]
         source = (HERE / 'tests/language_settings_navigation.swift').read_text() + readiness
-        source += '\nfunc executeNavigation() -> (Bool, [String: Any]) {\nlet op = "navigate_settings"\nlet timeout = 1.0\n'
+        source += '\nfunc executeNavigation() -> (Bool, [String: Any]) {\nlet op = "navigate_settings"\nlet timeout = 10.0\n'
         source += branch + '\nreturn (false, [:])\n}\n'
         source += '''
+recoveryReplay("recovered")
+recoveryReplay("persistent-empty", works: false)
+recoveryReplay("identity-lost", valid: false)
+recoveryReplay("write-failed", fails: true)
+recoveryReplay("unrelated", works: false, unrelated: true)
+recoveryReplay("expired", expired: true)
+recoveryReplay("identity-lost-after-off", lost: true)
+recoveryReplay("on-failed", onFails: true)
 replay("stable")
 replay("open-failed", activation: false)
 replay("wrong-process", same: false)
@@ -38,6 +46,14 @@ replay("press-failed", content: false, pressWorks: false)
                                     capture_output=True, text=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(), [
+            'recovered|pass|none|open-entry|activate|menu|ax-off|ax-on',
+            'persistent-empty|inconclusive|settings-surface|open-entry|activate|menu|ax-off|ax-on|ax-off|ax-on|ax-off|ax-on',
+            'identity-lost|inconclusive|recovery-identity|open-entry|activate|menu',
+            'write-failed|inconclusive|recovery-write|open-entry|activate|menu|ax-off|ax-on',
+            'unrelated|inconclusive|settings-surface|open-entry|activate|menu|ax-off|ax-on',
+            'expired|inconclusive|settings-surface|open-entry|activate',
+            'identity-lost-after-off|inconclusive|recovery-identity|open-entry|activate|menu|ax-off',
+            'on-failed|inconclusive|recovery-write|open-entry|activate|menu|ax-off|ax-on',
             'stable|pass|none|open-entry|activate|menu',
             'open-failed|inconclusive|entry-open|open-entry',
             'wrong-process|inconclusive|entry-process|open-entry',
@@ -48,6 +64,6 @@ replay("press-failed", content: false, pressWorks: false)
             'missing-menu|inconclusive|settings-menu-missing|open-entry|activate|menu',
             'ambiguous-menu|inconclusive|settings-menu-ambiguous|open-entry|activate|menu',
             'disabled-menu|inconclusive|settings-menu-disabled|open-entry|activate|menu',
-            'missing-settings|inconclusive|settings-surface|open-entry|activate|menu',
+            'missing-settings|inconclusive|settings-surface|open-entry|activate|menu|ax-off|ax-on|ax-off|ax-on|ax-off|ax-on',
             'press-failed|inconclusive|settings-menu-press-failed|open-entry|activate|menu',
         ])

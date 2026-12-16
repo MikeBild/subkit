@@ -378,6 +378,22 @@ extension Array {
   }
 }
 
+// Language navigation owns a single deadline; other journeys retain their AX behavior.
+func navigationNow() -> Double { ProcessInfo.processInfo.systemUptime }
+func recoveryPause(_ seconds: Double) {
+  RunLoop.current.run(until: Date().addingTimeInterval(max(0, seconds)))
+}
+func testedIdentityMatches() -> Bool {
+  guard let expected = ProcessInfo.processInfo.environment["QA_TESTED_APP_BUNDLE"],
+        let running = NSRunningApplication(processIdentifier: pid), !running.isTerminated,
+        let bundle = running.bundleURL else { return false }
+  return bundle.resolvingSymlinksInPath().path == URL(fileURLWithPath: expected).resolvingSymlinksInPath().path
+}
+func setManualAccessibility(_ enabled: Bool) -> Int {
+  Int(AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString,
+    enabled ? kCFBooleanTrue : kCFBooleanFalse).rawValue)
+}
+
 func enableAccessibility() {
   _ = AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
   _ = AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
@@ -686,12 +702,21 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
       return ["first_missing": firstMissing, "controls": controls, "settings_surface": settingsSurface()]
     }
     if op == "navigate_settings" {
+      let deadline = navigationNow() + timeout
+      func remaining() -> Double { max(0, deadline - navigationNow()) }
+      var recovery: [[String: Any]] = []
+      func counts(_ surface: [String: Any]) -> [String: Int] {
+        let windows = surface["windows"] as? [[String: Any]] ?? []
+        return ["web_areas": windows.reduce(0) { $0 + (($1["roles"] as? [String: Int])?["AXWebArea"] ?? 0) },
+          "markers": windows.reduce(0) { $0 + ($1["markers"] as? [String] ?? []).count }]
+      }
       var navigation: [String: Any] = ["entry_ready": false, "frontmost": NSNull(),
         "event_access": NSNull(), "shortcut_posted": false]
       let beforeActivation = settingsSurface()
       var activation: [String: Any] = [:]
       var entry: [String: Any] = [:]
       var menu: [String: Any] = [:]
+      var postMenu: [String: Any] = [:]
       func result(_ missing: String) -> (Bool, [String: Any]) {
         var detail = diagnosticDetail(missing)
         detail["activation"] = activation
@@ -699,6 +724,8 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
         detail["navigation"] = navigation
         detail["entry_surface"] = entry
         detail["settings_menu"] = menu
+        detail["ax_recovery"] = recovery
+        detail["post_menu_surface"] = postMenu
         // A blank AX tree does not identify the visible surface. Export only
         // known marker IDs from one OCR observation, never arbitrary screen text.
         if missing == "entry-surface" || missing == "settings-surface" {
@@ -707,7 +734,7 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
         }
         return (missing == "none", ["source": "ax", "language_diagnostics": detail])
       }
-      activation = openTestedEntry(timeout)
+      activation = openTestedEntry(remaining())
       guard activation["completed"] as? Bool == true,
             activation["error"] as? Bool == false else { return result("entry-open") }
       guard activation["same_process"] as? Bool == true,
@@ -715,7 +742,7 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
       let frontmost = activate()
       navigation["frontmost"] = frontmost
       guard frontmost else { return result("frontmost") }
-      let visible = waitFor(timeout) {
+      let visible = waitFor(remaining()) {
         enableAccessibility()
         entry = settingsSurface()
         return !pidWindows().isEmpty
@@ -724,12 +751,33 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
       entry["observed"] = ready
       navigation["entry_ready"] = ready
       guard visible else { return result("entry-window") }
+      guard remaining() > 0 else { return result("settings-surface") }
       menu = openSettingsMenu()
       let menuStatus = menu["status"] as? String ?? "missing"
       guard menuStatus == "pressed" else { return result("settings-menu-" + menuStatus) }
-      let observed = waitFor(timeout) {
-        enableAccessibility()
-        return !pidWindows().isEmpty && settingsSurface()["observed"] as? Bool == true
+      // Preserve the post-menu observation before attempting bounded Chromium AX recovery.
+      var surface = settingsSurface()
+      postMenu = surface
+      for _ in 0..<3 {
+        if surface["web_area"] as? Bool == true || surface["observed"] as? Bool == true { break }
+        guard remaining() > 1.3, !pidWindows().isEmpty else { break }
+        guard testedIdentityMatches() else { return result("recovery-identity") }
+        let before = counts(surface)
+        let off = setManualAccessibility(false)
+        recoveryPause(min(0.3, remaining()))
+        guard testedIdentityMatches() else {
+          recovery.append(["before": before, "after": counts(settingsSurface()), "off_status": off])
+          return result("recovery-identity")
+        }
+        // Always restore true, including when the off write failed.
+        let on = setManualAccessibility(true)
+        recoveryPause(min(1.0, remaining()))
+        surface = settingsSurface()
+        recovery.append(["before": before, "after": counts(surface), "off_status": off, "on_status": on])
+        guard off == 0, on == 0 else { return result("recovery-write") }
+      }
+      let observed = remaining() > 0 && waitFor(remaining()) {
+        return testedIdentityMatches() && !pidWindows().isEmpty && settingsSurface()["observed"] as? Bool == true
       }
       return result(observed ? "none" : "settings-surface")
     }

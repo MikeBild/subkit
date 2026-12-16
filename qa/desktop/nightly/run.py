@@ -156,8 +156,18 @@ def language_diagnostics(transcripts):
             missing = raw.get("first_missing")
             observations.append({"phase": phase, "index": row.get("index"), "op": row["op"],
                 "first_missing": missing if missing in {"de-toggle", "three-sibling-controls", "unique-selection",
-                    "target-selection", "entry-window", "settings-menu-missing", "settings-menu-ambiguous", "settings-menu-disabled", "settings-menu-press-failed", "settings-surface", "entry-surface", "entry-open", "entry-process", "frontmost", "event-access", "shortcut-post", "none"} else "diagnostics-unavailable",
+                    "target-selection", "recovery-identity", "recovery-write", "entry-window", "settings-menu-missing", "settings-menu-ambiguous", "settings-menu-disabled", "settings-menu-press-failed", "settings-surface", "entry-surface", "entry-open", "entry-process", "frontmost", "event-access", "shortcut-post", "none"} else "diagnostics-unavailable",
                 "controls": controls})
+            if "ax_recovery" in raw:
+                def counts(sample):
+                    sample = sample if isinstance(sample, dict) else {}
+                    return {key: max(0, min(sample.get(key), 20000))
+                        if type(sample.get(key)) is int else 0 for key in ("web_areas", "markers")}
+                observations[-1]["ax_recovery"] = [{
+                    "before": counts(item.get("before")), "after": counts(item.get("after")),
+                    **{key: item[key] for key in ("off_status", "on_status")
+                       if type(item.get(key)) is int and -100000 <= item[key] <= 100000}
+                } for item in raw.get("ax_recovery", [])[:3] if isinstance(item, dict)]
             if "visual_capture" in raw:
                 observations[-1]["visual_capture"] = [{
                     "status": item.get("status") if item.get("status") in
@@ -185,7 +195,7 @@ def language_diagnostics(transcripts):
             if isinstance(navigation, dict):
                 observations[-1]["navigation"] = {key: navigation.get(key) if type(navigation.get(key)) is bool else None
                     for key in ("entry_ready", "frontmost", "event_access", "shortcut_posted")}
-            for surface_key in ("before_activation", "entry_surface", "settings_surface"):
+            for surface_key in ("before_activation", "entry_surface", "post_menu_surface", "settings_surface"):
                 surface = raw.get(surface_key)
                 if isinstance(surface, dict):
                     windows = []
