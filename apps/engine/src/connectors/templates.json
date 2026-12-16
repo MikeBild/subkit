@@ -9164,6 +9164,7 @@
               "method": "POST",
               "connector_id": "00000000-0000-0000-0000-000000000000",
               "path": "/crm/v3/objects/deals/search",
+              "boundary": { "variables": {}, "max_body_bytes": 4096, "max_calls": 1 },
               "headers": {
                 "Content-Type": "application/json"
               },
