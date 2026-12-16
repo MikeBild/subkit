@@ -39,9 +39,18 @@ for (const name of [
   });
 }
 
+test("quiet hours explicitly enables its isolated mock bootstrap", () => {
+  const env = fixture("quiet-hours");
+  expect(env).toContain("ENGINE_LISTEN_HOST=127.0.0.1");
+  expect(env).toContain("NODE_ENV=production");
+  expect(env).toContain("LLM_PROVIDER=mock");
+  expect(env).toContain("SUBKIT_ALLOW_MOCK=1");
+});
+
 for (const suite of [
   "catalog-discovery",
   "workflow-authoring",
+  "source-pagination",
   "round-budget",
   "knowledge-search",
 ]) {
@@ -51,7 +60,10 @@ for (const suite of [
     expect(env).toContain(
       suite === "knowledge-search" ? "LLM_PROVIDER=mock" : "LLM_PROVIDER=openai",
     );
-    const enabled = suite === "catalog-discovery" || suite === "workflow-authoring";
+    expect(env).toContain("ENGINE_LISTEN_HOST=127.0.0.1");
+    const enabled = ["catalog-discovery", "workflow-authoring", "source-pagination"].includes(
+      suite,
+    );
     expect(env.filter((line) => line.startsWith("SUBKIT_ALLOW_MOCK="))).toEqual(
       enabled ? ["SUBKIT_ALLOW_MOCK=1"] : [],
     );
