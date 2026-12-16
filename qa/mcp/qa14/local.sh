@@ -15,6 +15,25 @@ if [[ -z "${QA_EXTERNAL_DATABASE_URL:-}" ]] && ! (docker info >/dev/null 2>&1 &&
     '{status:"blocked",attempts:[($ids | split(" ")[]) | {id:.,status:"blocked",reason:$reason}]}' > "$QA_RESULTS/result.json"
   exit 77
 fi
+# Match the launcher's storage selection: an explicit endpoint uses external S3;
+# without one, storage requires Compose. Region is optional.
+storage_reason=
+if [[ -n "${QA_EXTERNAL_OBJECT_STORAGE_ENDPOINT:-}" ]]; then
+  missing_storage=()
+  for binding in QA_EXTERNAL_OBJECT_STORAGE_BUCKET QA_EXTERNAL_OBJECT_STORAGE_ACCESS_KEY_ID QA_EXTERNAL_OBJECT_STORAGE_SECRET_ACCESS_KEY; do
+    [[ -n "${!binding:-}" ]] || missing_storage+=("$binding")
+  done
+  if (( ${#missing_storage[@]} )); then
+    storage_reason="Object storage is unavailable: configure ${missing_storage[*]} for the external S3-compatible store."
+  fi
+elif ! (docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1); then
+  storage_reason='Object storage is unavailable: configure QA_EXTERNAL_OBJECT_STORAGE_ENDPOINT and its bucket/credentials or provide a working Docker Compose environment.'
+fi
+if [[ -n "$storage_reason" ]]; then
+  jq -n --arg ids "$QA_ONLY" --arg reason "$storage_reason" \
+    '{status:"blocked",attempts:[($ids | split(" ")[]) | {id:.,status:"blocked",reason:$reason}]}' > "$QA_RESULTS/result.json"
+  exit 77
+fi
 python3 qa/release.py resolve-tag "$QA_PIN_TAG"
 qa_launcher_assert_release "$QA_PIN_COMMIT"
 QA_DEPLOYMENT_MODE=server qa_launcher_start_engine --allow-mock --mock-provider

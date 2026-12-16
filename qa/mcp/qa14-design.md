@@ -23,3 +23,14 @@ Keep generated text English. No product fixes or new dependencies.
 Validation uses separate run output directories: the runner's default directory
 is reusable state and parallel invocations can overwrite its subject/evidence.
 The factory PostgreSQL and S3 bindings let these launcher cases execute locally.
+
+## Acceptance round 1: unavailable object storage
+
+The server launcher chooses external storage whenever an endpoint is present,
+so validate its required bucket, access key and secret before release/startup.
+Without an endpoint, require working Docker Compose. Keep the optional region
+default and the existing PostgreSQL guard. Emit one blocked attempt per selected
+ID and exit 77 before database or bucket setup. Regression tests run local.sh
+with startup boundaries replaced; live runner checks verify receipts and cleanup
+with each binding absent independently. No shared launcher or product behavior
+changes.
