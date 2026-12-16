@@ -44,3 +44,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | PROJ-2 | Use glossary terms in engine chat replies | Spec ready | features/PROJ-2-engine-chat-glossary |
 | QA-10 | Automate 2 cli journeys | Spec ready | features/QA-10-automate-2-cli-journeys |
 | QA-12 | Automate 2 cli journeys | Spec ready | features/QA-12-automate-2-cli-journeys |
+| QA-14 | Automate 3 mcp journeys | Spec ready | features/QA-14-automate-3-mcp-journeys |
