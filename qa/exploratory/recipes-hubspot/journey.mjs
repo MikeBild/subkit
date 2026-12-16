@@ -1,3 +1,4 @@
+import {installRecipe, contactRequest} from './install.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
@@ -73,7 +74,6 @@ const email = 'new-sales@example.invalid';
 const inputContact = {email, firstname:'Ada', lastname:'Fixture'};
 const hash = object => createHash('sha256').update(JSON.stringify(object)).digest('hex');
 const catalogPath = '/v1/connector-templates/hubspot/recipes';
-const requirePath = '${connector.hubspot.base_url}';
 
 function records(node, predicate) {
   const found = new Map();
@@ -95,10 +95,8 @@ async function runRecipe(goal, slug, input, {writes=false, edit, repeat=false, s
   assert.ok(recipe.workflow.steps.length);
   writeFileSync(evidence+'/recipe-'+slug+'.json',JSON.stringify(recipe,null,2)+'\n');
   entry.release={version:recipe.version,name:recipe.workflow.name,definition_sha256:hash(recipe.workflow)};
-  const definition=structuredClone(recipe.workflow);
-  for (const step of definition.steps.filter(item=>item.kind==='request')) {
-    assert.ok(step.url.startsWith(requirePath+'/crm/v3/'));
-  }
+  const definition=installRecipe(recipe,connector,Boolean(edit));
+  entry.installed_sha256=hash(definition);
   if (edit) {
     edit(definition);
     entry.changes={before:recipe.workflow.steps,after:definition.steps};
@@ -152,15 +150,6 @@ async function runRecipe(goal, slug, input, {writes=false, edit, repeat=false, s
   return entry;
 }
 
-function bindRequests(definition){
-  for(const step of definition.steps){
-    if(step.kind!=='request')continue;
-    assert.ok(step.url.startsWith(requirePath+'/'));
-    step.path=step.url.slice(requirePath.length);
-    step.connector_id=connector;
-    delete step.url;
-  }
-}
 function output(entry){return entry.attempts[0]?.output;}
 function good(entry){assert.equal(entry.result,'executed',entry.slug+' did not execute');}
 async function goal(id,expected,work){
@@ -195,7 +184,7 @@ try {
       const before=await state();
       let create=await runRecipe(row,'create-contact',inputContact,{writes:true});
       if(create.result==='blocked'&&create.provider_calls.length===0&&create.diagnostic.stage==='approve'){
-        create=await runRecipe(row,'create-contact',inputContact,{writes:true,edit(definition){bindRequests(definition);definition.steps[0].body={properties:inputContact};},slot:'fixed-contact-payload-and-connector'});
+        create=await runRecipe(row,'create-contact',inputContact,{writes:true,edit(definition){contactRequest(definition,'').body={properties:inputContact};},slot:'fixed-contact-payload-and-connector'});
       }
       const after=await state();
       assert.equal(after.contacts.length,before.contacts.length+1);
@@ -205,7 +194,7 @@ try {
       assert.deepEqual(create.provider_calls.map(r=>[r.method,r.status]),[['POST',201]]);
       let search=await runRecipe(row,'search-contacts-by-email',{email},{writes:true});
       if(search.result==='blocked'&&search.provider_calls.length===0&&search.diagnostic.stage==='approve'){
-        search=await runRecipe(row,'search-contacts-by-email',{email},{writes:true,edit(definition){bindRequests(definition);definition.steps[0].body.filterGroups[0].filters[0].value=email;},slot:'fixed-search-criteria-and-connector'});
+        search=await runRecipe(row,'search-contacts-by-email',{email},{writes:true,edit(definition){contactRequest(definition,'/search').body.filterGroups[0].filters[0].value=email;},slot:'fixed-search-criteria-and-connector'});
       }
       good(search);
       const matches=records(output(search),o=>o.properties?.email===email);
