@@ -17,7 +17,7 @@ for (const suite of [
       new URL(`../exploratory/${suite}/run.sh`, import.meta.url),
       "utf8",
     );
-    const starts = launcher.split("\n").filter((line) => line.includes('"${compose[@]}" up '));
+    const starts = launcher.split("\n").filter((line) => /"\$\{compose\[@\]\}" up /.test(line));
     expect(starts).toHaveLength(1);
     expect(launcher).toContain("node qa/smoke.mjs bootstrap cockpit");
     expect(launcher).toContain("export BIND_ADDRESS=127.0.0.1");
