@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { mcpOauthStates, vaultItems } from "../../db/schema/index.ts";
+import { withMcpCredentialObserver } from "./credential-observation.ts";
 import { makeMcpOAuthProvider } from "./oauth-provider.ts";
 import {
   ctx,
@@ -9,6 +10,7 @@ import {
   FAKE_SERVER_URL,
   makeInteractiveProvider,
   makeNonInteractiveProvider,
+  saveRefreshResponse,
   seedOAuth2Server,
   seedStateRow,
   setupOauthProvider,
@@ -296,3 +298,74 @@ describe("McpDbOAuthClientProvider tenant isolation", () => {
     expect(aInfo).toBeUndefined();
   });
 });
+
+test("bug #1448: a rejected old refresh cannot invalidate its replacement", async () => {
+  const serverId = await seedOAuth2Server(tenantA, "stale-refresh-invalidation");
+  const interactive = makeInteractiveProvider(tenantA, serverId, "stale-refresh");
+  await interactive.saveTokens({
+    issuer: FAKE_ISSUER,
+    access_token: "old",
+    token_type: "Bearer",
+    refresh_token: "old-refresh",
+  });
+  const stale = makeNonInteractiveProvider(tenantA, serverId);
+  await withMcpCredentialObserver(undefined, async () => {
+    await stale.tokens();
+    await saveRefreshResponse(makeNonInteractiveProvider(tenantA, serverId), {
+      issuer: FAKE_ISSUER,
+      access_token: "replacement",
+      token_type: "Bearer",
+      refresh_token: "new-refresh",
+    });
+    await stale.invalidateCredentials("tokens");
+  });
+  expect((await interactive.tokens())?.access_token).toBe("replacement");
+  const revoked = makeNonInteractiveProvider(tenantA, serverId);
+  await withMcpCredentialObserver(undefined, async () => {
+    await revoked.tokens();
+    await revoked.invalidateCredentials("tokens");
+  });
+  expect(await interactive.tokens()).toBeUndefined();
+});
+
+for (const scope of ["tokens", "all"] as const) {
+  test(`bug #1448: '${scope}' invalidation preserves credentials observed in another environment`, async () => {
+    const serverId = await seedOAuth2Server(tenantA, `environment-invalidation-${scope}`);
+    const prod = makeInteractiveProvider(tenantA, serverId, `environment-prod-${scope}`);
+    const dev = makeMcpOAuthProvider({
+      db: ctx.db,
+      tenant_id: tenantA,
+      connector_id: serverId,
+      environment: "dev",
+      redirect_uri: FAKE_REDIRECT_URI,
+      state: `environment-dev-${scope}`,
+      auth: { kind: "oauth2", issuer: FAKE_ISSUER },
+      interactive: true,
+      request_source: "api",
+    });
+    await prod.saveTokens({
+      issuer: FAKE_ISSUER,
+      access_token: "prod-token",
+      token_type: "Bearer",
+    });
+    await dev.saveTokens({
+      issuer: FAKE_ISSUER,
+      access_token: "dev-token",
+      token_type: "Bearer",
+    });
+
+    await withMcpCredentialObserver(undefined, async () => {
+      expect((await dev.tokens())?.access_token).toBe("dev-token");
+      await prod.invalidateCredentials(scope);
+    });
+    expect((await dev.tokens())?.access_token).toBe("dev-token");
+    expect((await prod.tokens())?.access_token).toBe("prod-token");
+
+    await withMcpCredentialObserver(undefined, async () => {
+      await prod.tokens();
+      await prod.invalidateCredentials(scope);
+    });
+    expect(await prod.tokens()).toBeUndefined();
+    expect((await dev.tokens())?.access_token).toBe("dev-token");
+  });
+}
