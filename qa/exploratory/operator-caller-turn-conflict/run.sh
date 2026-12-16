@@ -2,6 +2,8 @@
 source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
 set -euo pipefail
 umask 077
+export QA_RECOVERY_DRIVER=operator-caller-turn-conflict
+export QA_RECOVERY_ID=api-caller-keeps-active-turn-after-second-key-conflict
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 test "$(uname -s)" = Linux
 test "${GITHUB_ACTIONS:-}" != true
@@ -14,7 +16,7 @@ git -C "$root" rev-parse HEAD >"$output/qa-commit.txt"
 hostname | sha256sum | cut -d' ' -f1 >"$output/host-sha256.txt"
 runtime=$(mktemp -d)
 project="subkit-operator-caller-turn-conflict-${runtime##*.}"
-project=${project,,}
+project=${QA_PROJECT:-${project,,}}
 mkdir -p "$runtime"/{home,config,state,evidence,docker}
 # Keep the managed host proxy for release downloads and out of the Compose fixtures.
 printf '{}\n' >"$runtime/docker/config.json"
@@ -40,7 +42,7 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
-read -r port SUBKIT_DB_PORT s3_port < <(python3 - <<'PY'
+read -r allocated_port allocated_db_port s3_port < <(python3 - <<'PY'
 import socket
 with socket.socket() as a, socket.socket() as b, socket.socket() as c:
     for item in (a, b, c):
@@ -48,7 +50,9 @@ with socket.socket() as a, socket.socket() as b, socket.socket() as c:
     print(*(item.getsockname()[1] for item in (a, b, c)))
 PY
 )
-export SUBKIT_DB_PORT SUBKIT_DB_PASSWORD="$(openssl rand -hex 20)"
+port=${SUBKIT_HOST_PORT:-$allocated_port}
+export SUBKIT_DB_PORT=${SUBKIT_DB_PORT:-$allocated_db_port}
+export SUBKIT_DB_PASSWORD="$(openssl rand -hex 20)"
 bootstrap=$(openssl rand -hex 32)
 master=$(openssl rand -hex 32)
 printf '%s' "$bootstrap" >"$runtime/bootstrap-token"
@@ -96,4 +100,4 @@ curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null
 cp evidence/release.json "$output/release.json"
 sha256sum "$binary" | cut -d' ' -f1 >"$output/engine-sha256.txt"
 export QA_OPERATOR_OUTPUT="$output"
-node "$root/qa/exploratory/operator-caller-turn-conflict/journey.mjs"
+node "$root/qa/http-recovery/driver.mjs"

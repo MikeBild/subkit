@@ -7,7 +7,7 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Managed Cloud, signed Linux Engine, synthetic approved workflow, independent operator readback, intentional response loss in a local fixture and Engine process crash after the accepted execution has settled.  
 **When:** Lose the response after the Engine accepts an approved write, let the independent receiver record the outcome, kill and restart the Engine, then retry using the same Idempotency-Key and reopen the execution.  
 **Read back through:** Public execution HTTP API, independent synthetic HTTP receiver, Engine process and boot status  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `http-operator-replay-after-crash`
 
 **Then (acceptance criteria):**
 
