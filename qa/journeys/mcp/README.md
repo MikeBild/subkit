@@ -1,6 +1,6 @@
 # MCP journeys
 
-184 journeys, 124 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 127 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -17,9 +17,9 @@
 | [integration-catalog-category-order-keeps-uncategorized-last](integration-catalog-category-order-keeps-uncategorized-last.md) | Grouping by category keeps uncategorized connectors at the end, even when an uncategorized connector sorts first by name. | automated |
 | [integration-connector-description-search-reconciles-mcp-detail](integration-connector-description-search-reconciles-mcp-detail.md) | A description-only keyword selects the intended integration and the same description is readable via MCP detail. | automated |
 | [integration-connector-disjoint-concurrent-edits-survive](integration-connector-disjoint-concurrent-edits-survive.md) | Concurrent partial edits to name and description both persist across HTTP and MCP. | automated |
-| [integration-connector-invalid-environment-filter-recovers](integration-connector-invalid-environment-filter-recovers.md) | A misspelled environment is refused, and the corrected filter reads the same integration. | spec only |
-| [integration-connector-name-order-ignores-case](integration-connector-name-order-ignores-case.md) | Alphabetic integration ordering is case-insensitive and can be reversed without changing membership. | spec only |
-| [integration-connector-offset-past-last-retains-filtered-total](integration-connector-offset-past-last-retains-filtered-total.md) | An empty page beyond the last filtered integration still reports the correct total. | spec only |
+| [integration-connector-invalid-environment-filter-recovers](integration-connector-invalid-environment-filter-recovers.md) | A misspelled environment is refused, and the corrected filter reads the same integration. | automated |
+| [integration-connector-name-order-ignores-case](integration-connector-name-order-ignores-case.md) | Alphabetic integration ordering is case-insensitive and can be reversed without changing membership. | automated |
+| [integration-connector-offset-past-last-retains-filtered-total](integration-connector-offset-past-last-retains-filtered-total.md) | An empty page beyond the last filtered integration still reports the correct total. | automated |
 | [integration-connector-search-by-url-path](integration-connector-search-by-url-path.md) | A keyword present only in a connector URL selects that connector, whose URL can be independently read in MCP. | spec only |
 | [integration-connector-search-rejects-overlong-query-and-recovers](integration-connector-search-rejects-overlong-query-and-recovers.md) | Connector search refuses a query beyond 200 characters and a corrected query returns the expected integration. | spec only |
 | [integration-description-source-human-filters-authored-connector](integration-description-source-human-filters-authored-connector.md) | An authored description is discoverable under human provenance and can be read in MCP detail. | spec only |

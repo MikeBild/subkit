@@ -1,0 +1,25 @@
+# QA-14 design
+
+All changes stay under qa/ as required by the approved scope. Reuse the signed
+subject launcher (qa/lib/launcher.sh), MCP Client and QA-5 receipt log verifier.
+Add qa/mcp/qa14 with one selectable launcher suite and three exercises. The
+catalog feeds core/plan.ts selectedCases and adapters/suite.ts supplies QA_ONLY.
+Each exercise seeds its own category and reads through independent HTTP and MCP
+member credentials. Existing exploratory journeys supply the documented HTTP
+query and MCP response shapes; their criteria supply expectations.
+
+exercise(index, {request, mcp}) performs I/O and records observations;
+judge(index, actual) is a pure verdict function. HTTP supports an explicit raw
+response for the expected invalid-filter rejection. Unexpected errors fail;
+unavailable infrastructure blocks. Receipts retain expected/actual and principals.
+The launcher owns isolation, release identity, startup and teardown.
+
+Tests exercise all three cases through injected boundary ports, including wrong
+rejection, lost membership, case-sensitive ordering, wrong totals and unrelated
+MCP identities. Planner tests cover individual selection (AC-4). Run each ID on
+main with the job services, runner tests, generated specs and all factory checks.
+Keep generated text English. No product fixes or new dependencies.
+
+Validation uses separate run output directories: the runner's default directory
+is reusable state and parallel invocations can overwrite its subject/evidence.
+The factory PostgreSQL and S3 bindings let these launcher cases execute locally.
