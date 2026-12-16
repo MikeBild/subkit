@@ -58,6 +58,8 @@ mkdir -p "$FIXTURE_LIB"
 npm pack graphql@16.11.0 --pack-destination "$QA_RUNTIME" --cache "$QA_RUNTIME/npm-cache" --silent >/dev/null
 [[ $(openssl dgst -sha512 -binary "$QA_RUNTIME/graphql-16.11.0.tgz" | base64 -w0) == mS1lbMsxgQj6hge1XZ6p7GPhbrtFwUFYi3wRzXAC/FmYnyXMTvvI3td3rjmQ2u8ewXueaSvRPWaEcgVVOT9Jnw== ]]
 tar -xzf "$QA_RUNTIME/graphql-16.11.0.tgz" -C "$FIXTURE_LIB" --strip-components=1
+# Only the verified public library is mounted for the separate node UID.
+chmod -R a+rX "$FIXTURE_LIB"
 SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up -d --wait --wait-timeout 180
 engine=$("${compose[@]}" ps -q engine)
 actual=$(docker inspect --format '{{.Image}}' "$engine")
