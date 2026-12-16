@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "5c4ddf1de4540180de91180ddb91387892af872e",
+  "source": "1890efd65ecf5a00dc9a91c9ffb59243ef99322d",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2853,6 +2853,16 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "The Cockpit continues your open chat about a workflow and puts the prepared text into its message box, without sending it. Starting a new chat stays one click away, and the chat list groups conversations by what they are about.",
         "When a decision in the chat fails because your session ended, the Cockpit asks you to sign in again instead of showing a generic error."
       ]
+    },
+    {
+      "version": "v14.12.1",
+      "notes": [],
+      "highlights": [
+        "Long chats that were compacted keep their most recent replies. After a compaction the assistant sees the kept messages again, in the order they were written.",
+        "A single-choice question in the chat sends with one click on the option.",
+        "A connector read that the service answers with \"too many requests\" or \"temporarily unavailable\" is retried once, never a write.",
+        "In SubKit Desktop, signing in to an MCP connector opens in the sign-in sheet."
+      ]
     }
   ],
   "unpublished": {
@@ -3242,6 +3252,10 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "A single-choice question in the chat sends with one click on the option.",
       "A connector read that the service answers with \"too many requests\" or \"temporarily unavailable\" is retried once, never a write.",
       "In SubKit Desktop, signing in to an MCP connector opens in the sign-in sheet."
+    ],
+    "14.12.2": [
+      "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
+      "When a connector on `host.docker.internal` refuses the connection, the error names that address and port."
     ]
   }
 };
