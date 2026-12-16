@@ -72,7 +72,7 @@ chmod +x "$QA_RUNTIME/subkit-linux-x64"
 export SUBKIT_CLI="$QA_RUNTIME/subkit-linux-x64"
 [[ $("$SUBKIT_CLI" --version) == ${QA_RELEASE_TAG#v} ]]
 stage=compose
-"${compose[@]}" up -d --wait --wait-timeout 180
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up -d --wait --wait-timeout 180
 engine=$("${compose[@]}" ps -q engine)
 actual=$(docker inspect --format '{{.Image}}' "$engine")
 expected=$(jq -r .engine_config_digest <<< "$QA_RELEASE")
