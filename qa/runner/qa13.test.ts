@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
-import catalog from "../journeys/catalog.json";
+import rawCatalog from "../journeys/catalog.json";
+import { parseCatalog } from "./core/catalog.ts";
 import { selectedCases } from "./core/plan.ts";
 
+const catalog = parseCatalog(rawCatalog);
 const ids = [
   "cli-concurrent-file-replacements-retain-three-readable-versions",
   "cli-correct-invalid-upload-owner-before-transmitting-file",
@@ -10,7 +12,23 @@ const ids = [
 test("AC-4: each requested journey is selected independently", () => {
   for (const id of ids) {
     const journey = catalog.journeys.find((j) => j.id === id)!;
-    expect(selectedCases(catalog, journey.suite ?? "", { kind: "main" }, [id])).toEqual([id]);
+    expect(
+      selectedCases(
+        catalog,
+        journey.suite ?? "",
+        {
+          kind: "main",
+          tag: "v14.12.2-main.123456789abc",
+          version: "14.12.2",
+          commit: "123456789abc".padEnd(40, "0"),
+          engineImage: "local",
+          artifactSha256: "a".repeat(64),
+          assetDigests: {},
+          assetsDir: "/synthetic/subject",
+        },
+        [id],
+      ),
+    ).toEqual([id]);
   }
 });
 const moduleUrl = new URL("../cli/concurrent-files/case.mjs", import.meta.url);
@@ -19,7 +37,7 @@ for (const fault of [undefined, "lost", "duplicate", "current", "exit", "id"])
     const { concurrentCase } = await import(moduleUrl.href);
     let started = 0;
     const ports = {
-      cli: async (args) => {
+      cli: async (args: string[]) => {
         if (args[1] === "upload") return { exit: 0, stdout: '{"id":"file"}' };
         started++;
         await new Promise((resolve) => setTimeout(resolve, 5));
@@ -34,7 +52,7 @@ for (const fault of [undefined, "lost", "duplicate", "current", "exit", "id"])
           version,
           current: version === 3,
         })),
-      read: async (_id, version) => ({
+      read: async (_id: string, version?: number) => ({
         status: 200,
         text:
           version === 1
@@ -67,7 +85,9 @@ test("AC-4: unavailable Compose produces a blocked receipt and exit 77", async (
     });
     expect(await child.exited).toBe(77);
     const receipt = JSON.parse(await readFile(join(dir, "out/spec-results.json"), "utf8"));
-    expect(receipt.cases.map((row) => [row.id, row.status])).toEqual([[ids[0], "blocked"]]);
+    expect(
+      receipt.cases.map((row: { id: string; status: string }) => [row.id, row.status]),
+    ).toEqual([[ids[0], "blocked"]]);
     expect(
       JSON.parse(await readFile(join(dir, "out/teardown.json"), "utf8")).database_started,
     ).toBe(false);
