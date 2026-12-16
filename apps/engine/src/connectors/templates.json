@@ -10783,7 +10783,7 @@
               "method": "POST",
               "connector_id": "00000000-0000-0000-0000-000000000000",
               "graphql": {
-                "query": "query($t:String!) { team(id:$t) { issues(first:50, filter:{state:{type:{eq:\"started\"}}}) { nodes { id identifier title state { name } } } } }",
+                "query": "query($t:String!) { team(id:$t) { issues(first:50, filter:{state:{type:{in:[\"unstarted\",\"started\",\"backlog\"]}}}) { nodes { id identifier title state { name } } } } }",
                 "variables": {
                   "t": "${input.team_id}"
                 }
