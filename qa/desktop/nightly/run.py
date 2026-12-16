@@ -854,6 +854,8 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         if dumps:
             (work / "accessibility-dump.json").write_text(json.dumps(dumps, indent=1, ensure_ascii=False) + "\n")
     downscale(work, keep_png=status != "passed" or bool(journey.vault_plan))
+    if status == "passed" and ((work / "profile").exists() or (folder_root and folder_root.exists())):
+        status, reason = "inconclusive", "harness: owned files remain after teardown"
     result.update(
         status=status, reason=reason, finished=utc(timespec=precision), seconds=round(time.time() - started, 1),
         assertions=assertions, app_log=ctx.app_log, receiver_journal=ctx.journal,
@@ -1238,7 +1240,9 @@ def main():
         lines += [f"| {r['id']} | {r['status']} | {r.get('seconds', '')} | {str(r.get('reason', ''))[:120]} |" for r in results]
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as stream:
             stream.write("\n".join(lines) + "\n\n")
-    return 0
+    return 1 if any(r.get("teardown", {}).get("profile_removed") is False
+                    or r.get("teardown", {}).get("folder_removed") is False
+                    or r.get("teardown", {}).get("remaining_pids") for r in results) else 0
 
 
 if __name__ == "__main__":

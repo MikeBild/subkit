@@ -186,3 +186,15 @@ These diagnostics cannot satisfy the AX checkpoint. Tests cover invitation
 isolation and identity mutation, diagnostic retention, and existing menu controls.
 Publish this coherent repair/diagnosis part; the owner must coordinate changed
 singletons before an evidence-grounded Settings repair or native pass is possible.
+
+## v663 teardown correction
+
+Both isolated case commands must publish cleanup observations outside the owned
+runtime after detach and deletion. Copy diagnostic evidence without profiles,
+raw console files or symlinks. Preserve per-case observations and original failed
+verdicts; incomplete case cleanup makes an otherwise passing case inconclusive.
+The wrapper checks case teardown and actual residual paths, returns nonzero on
+incomplete cleanup, and records the final aggregate teardown. The Desktop adapter
+also rejects nonzero execution or explicit case cleanup failure as verified cleanup.
+Tests cover each singleton with clean teardown, profile-only failure, detach failure,
+and a real non-root permission error removing an owned directory.

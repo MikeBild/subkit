@@ -204,3 +204,113 @@ sys.exit(77)
     await rm(workDir, { recursive: true, force: true });
   }
 });
+
+test("AC-3: desktop teardown and exit failures cannot pass; product failures survive", async () => {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { executeSuite } = await import("./adapters/suite.ts");
+  const { assessSuite } = await import("./core/outcome.ts");
+  const catalog = parseCatalog(await Bun.file("qa/journeys/catalog.json").json());
+  for (const id of ids) {
+    for (const mode of ["clean", "exit", "profile", "runtime", "product-failure"]) {
+      const workDir = await mkdtemp(join(tmpdir(), "desktop-cleanup-"));
+      try {
+        const suite = {
+          ...catalog.suites["desktop-nightly"]!,
+          cases: [id],
+          command: [
+            "python3",
+            "-c",
+            `
+import json, os, sys
+from pathlib import Path
+root = Path(os.environ['QA_EVIDENCE'])
+case = root / 'nightly' / '${id}'
+case.mkdir(parents=True)
+(case / 'result.json').write_text(json.dumps({'id':'${id}', 'status':'${mode === "product-failure" ? "failed" : "passed"}', 'reason':'original observation', 'teardown':{'profile_removed':${mode === "profile" ? "False" : "True"}, 'remaining_pids':[], 'folder_removed':True}}))
+(root / 'teardown.json').write_text(json.dumps({'compose_down_exit':0,'remaining_project_resources':${mode === "runtime" || mode === "product-failure" ? 1 : 0}}))
+sys.exit(${mode === "exit" || mode === "runtime" || mode === "product-failure" ? 1 : 0})
+`,
+          ],
+        };
+        const execution = await executeSuite("desktop-nightly", suite, {
+          journeys: catalog.journeys,
+          root: process.cwd(),
+          workDir,
+          subject,
+          subjectEnv: {},
+          ports: [18001, 18002, 18003],
+          only: [id],
+        });
+        expect(execution.run.cleanupVerified).toBe(mode === "clean");
+        const result = assessSuite(suite, execution.run);
+        expect(result.outcome).toBe(
+          mode === "clean" ? "passed" : mode === "product-failure" ? "regression" : "blocked",
+        );
+        if (mode === "product-failure")
+          expect(result.cases[0]?.actual).toBe("original observation");
+      } finally {
+        await rm(workDir, { recursive: true, force: true });
+      }
+    }
+  }
+});
+
+test("AC-3: actual isolated wrapper removal outcomes reach the suite assessor", async () => {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { executeSuite } = await import("./adapters/suite.ts");
+  const { assessSuite } = await import("./core/outcome.ts");
+  const catalog = parseCatalog(await Bun.file("qa/journeys/catalog.json").json());
+  for (const id of ids) {
+    for (const failure of [null, "profile", "removal", "detach"]) {
+      for (const verdict of ["passed", "failed"]) {
+        const workDir = await mkdtemp(join(tmpdir(), "desktop-real-cleanup-"));
+        try {
+          const suite = {
+            ...catalog.suites["desktop-nightly"]!,
+            cases: [id],
+            command: [
+              "python3",
+              "-c",
+              `
+import os, sys
+sys.path.insert(0, 'qa/desktop/nightly')
+from test_input_preferences import LocalReleaseTest
+sys.exit(LocalReleaseTest().check_fresh_release('${id}', ${failure ? `'${failure}'` : "None"}, '${verdict}', os.environ['QA_RUNTIME']))
+`,
+            ],
+          };
+          const execution = await executeSuite("desktop-nightly", suite, {
+            journeys: catalog.journeys,
+            root: process.cwd(),
+            workDir,
+            subject,
+            subjectEnv: {},
+            ports: [18001, 18002, 18003],
+            only: [id],
+          });
+          expect(execution.run.exitCode).toBe(failure ? 1 : 0);
+          expect(execution.run.cleanupVerified).toBe(!failure);
+          const result = assessSuite(suite, execution.run);
+          expect(result.outcome).toBe(
+            verdict === "failed" ? "regression" : failure ? "blocked" : "passed",
+          );
+          const receipt = await Bun.file(join(execution.evidenceDir, "receipts.json")).json();
+          expect(receipt.teardown.remaining_project_resources).toBe(
+            failure === "removal" || failure === "detach" ? 1 : 0,
+          );
+          expect(receipt.teardown.compose_down_exit).toBe(failure ? 1 : 0);
+          expect(receipt.cases[0].status).toBe(verdict);
+          expect(
+            await Bun.file(join(execution.evidenceDir, "nightly", id, "profile/private")).exists(),
+          ).toBe(false);
+        } finally {
+          await rm(workDir, { recursive: true, force: true });
+        }
+      }
+    }
+  }
+}, 30_000);

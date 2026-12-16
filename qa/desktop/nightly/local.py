@@ -49,20 +49,53 @@ def isolated_release(runtime):
         (owned / apps[0].name).symlink_to(apps[0], target_is_directory=True)
         result = main(runtime_override=owned)
     finally:
-        try:
-            if (owned / "evidence").exists():
-                shutil.copytree(owned / "evidence", runtime / "evidence", dirs_exist_ok=True)
-        finally:
-            if mounted:
-                detached = subprocess.run(["hdiutil", "detach", str(mount)], timeout=120).returncode == 0
         evidence = runtime / "evidence"
         evidence.mkdir(exist_ok=True)
-        (evidence / "release-isolation.json").write_text(json.dumps({
-            "source": "pinned-dmg", "read_only": mounted, "detached": detached,
-            "owned_runtime_removed": detached}) + "\n")
+        errors = []
+        cases_clean = True
+        source = owned / "evidence"
+        profiles_removed = not any(source.glob("nightly/*/profile"))
+        for receipt in source.glob("nightly/*/result.json"):
+            try:
+                case = json.loads(receipt.read_text())
+                teardown = case.get("teardown", {})
+            except (OSError, ValueError, AttributeError) as error:
+                errors.append("case-receipt:" + type(error).__name__)
+                cases_clean = False
+                continue
+            if (teardown.get("profile_removed") is False or teardown.get("folder_removed") is False
+                    or teardown.get("remaining_pids")):
+                cases_clean = False
+        try:
+            if source.exists():
+                shutil.copytree(source, evidence, dirs_exist_ok=True,
+                                ignore=lambda directory, names: [name for name in names
+                                    if name in ("profile", "console.raw") or (Path(directory) / name).is_symlink()])
+        except OSError as error:
+            errors.append("evidence-export:" + type(error).__name__)
+        if mounted:
+            try:
+                detached = subprocess.run(["hdiutil", "detach", str(mount)], timeout=120).returncode == 0
+            except (OSError, subprocess.TimeoutExpired) as error:
+                detached = False
+                errors.append("detach:" + type(error).__name__)
         if detached:
-            shutil.rmtree(owned)
-    return result if detached else 77
+            try:
+                shutil.rmtree(owned)
+            except OSError as error:
+                errors.append("runtime-removal:" + type(error).__name__)
+        removed = not owned.exists()
+        clean = detached and removed and profiles_removed and cases_clean and not errors
+        observation = {"source": "pinned-dmg", "read_only": mounted, "detached": detached,
+                       "owned_runtime_removed": removed, "profiles_removed": profiles_removed,
+                       "cases_clean": cases_clean, "errors": errors}
+        (evidence / "release-isolation.json").write_text(json.dumps(observation) + "\n")
+        (evidence / "teardown.json").write_text(json.dumps({
+            **observation, "compose_down_exit": 0 if clean else 1,
+            "remaining_project_resources": 0 if detached and removed else 1, "compose_started": False}) + "\n")
+        if not clean:
+            result = 1
+    return result
 
 
 def main(runtime_override=None):

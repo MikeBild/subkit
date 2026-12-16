@@ -54,6 +54,7 @@ async function desktopReceipt(evidenceDir: string): Promise<unknown> {
     if (result) cases.push({ ...result, id: result.id ?? id });
   }
   const receipt = {
+    teardown: await readJson(join(evidenceDir, "teardown.json")),
     subject: await readJson(join(evidenceDir, "desktop-subject.json")),
     isolation: await readJson(join(evidenceDir, "release-isolation.json")),
     outer_preflight: await readJson(join(evidenceDir, "desktop-outer-preflight.json")),
@@ -153,7 +154,27 @@ export async function executeSuite(
           ? { cases: blocked.cases.filter((row) => row.status === "blocked") }
           : null;
   }
-  const cleanupVerified = await teardownVerified(evidenceDir, suite.cleanupReceipt === true);
+  let cleanupVerified = await teardownVerified(evidenceDir, suite.cleanupReceipt === true);
+  if (suite.kind === "desktop") {
+    const desktop = receipt as {
+      cases?: {
+        teardown?: {
+          profile_removed?: boolean;
+          folder_removed?: boolean;
+          remaining_pids?: unknown[];
+        };
+      }[];
+    } | null;
+    cleanupVerified =
+      cleanupVerified &&
+      result.exitCode === 0 &&
+      !desktop?.cases?.some(
+        (row) =>
+          row.teardown?.profile_removed === false ||
+          row.teardown?.folder_removed === false ||
+          Boolean(row.teardown?.remaining_pids?.length),
+      );
+  }
   const evidenceComplete = await requiredFilesPresent(evidenceDir, suite.requiredFiles);
   return {
     run: {

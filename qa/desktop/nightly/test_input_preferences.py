@@ -206,7 +206,7 @@ class LocalReleaseTest(unittest.TestCase):
     def test_language_uses_fresh_readonly_release_instead_of_smoke_bundle(self):
         self.check_fresh_release("desktop-language-persists")
 
-    def check_fresh_release(self, case):
+    def check_fresh_release(self, case, failure=None, verdict="passed", output=None):
         import hashlib
         import os
         import plistlib
@@ -224,6 +224,7 @@ class LocalReleaseTest(unittest.TestCase):
             release = {"version": "14.11.2", "tag": "v14.11.2", "product_commit": "a" * 40,
                        "asset_digests": {"subkit-desktop-mac-arm64.dmg": hashlib.sha256(dmg).hexdigest()}}
             launches = []
+            locked = []
             def command(args, **kwargs):
                 if args[0] == "bash":
                     prepared = Path(kwargs["env"]["QA_RUNTIME"])
@@ -242,19 +243,66 @@ class LocalReleaseTest(unittest.TestCase):
                     self.assertTrue(app.is_symlink())
                     self.assertNotEqual(app.resolve(), smoke)
                     launches.append(app.resolve())
+                    work = runtime / "evidence/nightly" / case
+                    work.mkdir(parents=True)
+                    (work / "result.json").write_text(json.dumps({"id": case, "status": verdict,
+                        "reason": "original observation", "teardown": {"profile_removed": failure != "profile",
+                        "remaining_pids": [], "folder_removed": True}}))
+                    if failure == "profile":
+                        (work / "profile").mkdir()
+                        (work / "profile/private").write_text("synthetic secret")
+                    if failure == "removal":
+                        directory = runtime / "locked"
+                        directory.mkdir()
+                        (directory / "file").write_text("synthetic")
+                        directory.chmod(0o500)
+                        locked.append(directory)
+                elif args[:2] == ["hdiutil", "detach"] and failure == "detach":
+                    return SimpleNamespace(returncode=1)
                 return SimpleNamespace(returncode=0)
             with patch.dict(os.environ, QA_RUNTIME=folder, QA_RELEASE=json.dumps(release)), \
                  patch.object(local.platform, "system", return_value="Darwin"), \
                  patch.object(local.platform, "machine", return_value="arm64"), \
                  patch.object(local.subprocess, "run", side_effect=command), \
                  patch.object(local.sys, "argv", ["local.py", "--only", case]):
-                self.assertEqual(local.main(), 0)
+                try:
+                    code = local.main()
+                finally:
+                    for directory in locked:
+                        if directory.exists():
+                            directory.chmod(0o700)
+                self.assertEqual(code == 0, failure is None)
+            self.assertEqual(bool(list(root.glob("desktop-release-*"))), failure in ("removal", "detach"))
+            if failure == "removal":
+                self.assertEqual(len(list(root.glob("desktop-release-*/locked/file"))), 1)
+            isolation = json.loads((root / "evidence/release-isolation.json").read_text())
+            teardown = json.loads((root / "evidence/teardown.json").read_text())
+            self.assertEqual(isolation["owned_runtime_removed"], failure not in ("removal", "detach"))
+            self.assertEqual(teardown["remaining_project_resources"], 1 if failure in ("removal", "detach") else 0)
+            self.assertEqual(teardown["compose_down_exit"] == 0, failure is None)
+            exported = root / "evidence/nightly" / case
+            self.assertFalse((exported / "profile").exists())
+            self.assertEqual(json.loads((exported / "result.json").read_text())["status"], verdict)
             self.assertEqual(len(launches), 1)
-            self.assertFalse(launches[0].exists())
+            if failure != "removal":
+                self.assertEqual(launches[0].exists(), failure == "detach")
             self.assertEqual((smoke / "changed").read_text(), "14.11.9")
             receipt = json.loads((root / "evidence/desktop-outer-preflight.json").read_text())
             self.assertTrue(receipt["version_matches"])
             self.assertTrue((root / "evidence/desktop-subject.json").exists())
+            if output:
+                import shutil
+                shutil.copytree(root / "evidence", Path(output) / "evidence", dirs_exist_ok=True)
+            return code
+
+    def test_both_commands_verify_cleanup_after_real_removal(self):
+        import os
+        self.assertNotEqual(os.geteuid(), 0, "permission regression requires non-root execution")
+        for case in ("desktop-language-persists", "desktop-correct-malformed-invitation-input"):
+            for failure in (None, "profile", "removal", "detach"):
+                for verdict in ("passed", "failed"):
+                    with self.subTest(case=case, failure=failure, verdict=verdict):
+                        self.check_fresh_release(case, failure, verdict)
 
     def test_ac3_prepares_pinned_bundle_records_identity_and_cleans_up(self):
         import hashlib
@@ -348,7 +396,7 @@ class LocalReleaseTest(unittest.TestCase):
 
 class AcceptanceRegressionTest(unittest.TestCase):
     def execute(self, transcript, existing=(), crash=False, late_process=False,
-                journey_id='desktop-correct-malformed-invitation-input', mutation=None):
+                journey_id='desktop-correct-malformed-invitation-input', mutation=None, profile_failure=False):
         import json
         import tempfile
         from pathlib import Path
@@ -406,6 +454,13 @@ class AcceptanceRegressionTest(unittest.TestCase):
             launch = stack.enter_context(patch.object(run.subprocess, 'Popen', side_effect=processes))
             stop = stack.enter_context(patch.object(run, 'stop', side_effect=stopped))
             kill = stack.enter_context(patch.object(run.os, 'kill'))
+            if profile_failure:
+                remove = run.shutil.rmtree
+                def remove_except_profile(path, *args, **kwargs):
+                    if Path(path).name == 'profile':
+                        return None
+                    return remove(path, *args, **kwargs)
+                stack.enter_context(patch.object(run.shutil, 'rmtree', side_effect=remove_except_profile))
             args = (journey, app, 'SubKit', Path('driver'), Path(folder), '14.11.2', 'localhost')
             result = run.run_journey(*args)
             work = Path(folder) / journey.id
@@ -435,6 +490,19 @@ class AcceptanceRegressionTest(unittest.TestCase):
                 self.assertEqual(len(result['bundle_checks']), 2)
                 if mutation:
                     self.assertFalse(result['bundle_checks'][-1]['matches'])
+
+    def test_profile_removal_failure_never_passes_and_preserves_product_failure(self):
+        language = [
+            {'status': 'completed', 'steps': [], 'captures': {'original_language': 'system', 'target_language': 'de'}},
+            {'status': 'completed', 'steps': [], 'captures': {'reopened_language': 'de', 'restored_language': 'system'}}]
+        for case, transcript in [('desktop-language-persists', language),
+                                 ('desktop-correct-malformed-invitation-input', self.transcript(True))]:
+            result = self.execute(transcript, journey_id=case, profile_failure=True)
+            self.assertFalse(result['teardown']['profile_removed'])
+            self.assertEqual(result['status'], 'inconclusive')
+        result = self.execute(self.transcript(False), profile_failure=True)
+        self.assertEqual(result['status'], 'failed')
+        self.assertFalse(result['teardown']['profile_removed'])
 
     def test_ac2_binds_release_across_restart(self):
         transcripts = [
