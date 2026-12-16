@@ -43,7 +43,12 @@ export async function readForecast(page, base, run) {
   assert.ok(index >= 0);
   const target = new URL('/cockpit/runs/' + encodeURIComponent(run.id), base);
   await page.goto(target.href, {waitUntil:'domcontentloaded'});
-  await page.getByTestId('run-detail-step-' + index).click({timeout:10000});
+  const steps = page.getByTestId('run-detail-steps');
+  const disclosure = steps.getByTestId('run-detail-steps-toggle');
+  await disclosure.waitFor({state:'visible', timeout:10000});
+  if (await disclosure.getAttribute('aria-expanded') === 'false') await disclosure.click();
+  assert.equal(await disclosure.getAttribute('aria-expanded'), 'true');
+  await steps.getByTestId('run-detail-step-' + index).click({timeout:10000});
   const details = page.getByTestId('run-step-sheet').getByTestId('run-step-technical');
   const toggle = details.getByTestId('run-step-technical-toggle');
   if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
