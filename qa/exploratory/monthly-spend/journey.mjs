@@ -1,3 +1,4 @@
+import {observeBrowserStartup} from '../../lib/browser-readiness.mjs';
 import {timeoutSummary} from './observation.mjs';
 import {modelStep, localGateway, checkedUsage} from './model-step.mjs';
 import assert from 'node:assert/strict';
@@ -90,11 +91,23 @@ function usage(phase) {
   record('usage-ledger', {phase, rows});
   return work;
 }
-async function login(key) {
+async function login(key, phase) {
   const context = await browser.newContext({locale: 'en-US', timezoneId: 'UTC', viewport: {width: 1440, height: 960}});
   const page = await context.newPage();
-  await page.goto(base, {waitUntil: 'domcontentloaded'});
-  await page.getByTestId('auth-provider-api-key').click();
+  const startup = observeBrowserStartup(page, new URL(base).origin);
+  const receipt = {};
+  const method = page.getByTestId('auth-provider-api-key').filter({visible: true});
+  try {
+    await page.goto(base, {waitUntil: 'domcontentloaded'});
+    await startup(() => method.waitFor({timeout: 30000}), receipt);
+  } finally {
+    const observation = receipt.startup;
+    const scriptLimited = observation?.failures.some(f => f.type === 'script' && f.status === 429) ?? false;
+    const recovered = observation?.recoveredAfterReload === true;
+    record('login-startup', {phase, observed: !!observation, scriptLimited, recovered});
+    if (observation) console.error('login=' + phase + ' script429=' + scriptLimited + ' recovered=' + recovered);
+  }
+  await method.click();
   const field = page.locator('input[name="api_key"]');
   await field.fill(key);
   await field.locator('xpath=ancestor::form').locator('button[type="submit"]').click();
@@ -213,7 +226,7 @@ try {
   }});
   const {chromium} = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
   browser = await chromium.launch({executablePath: process.env.QA_CHROMIUM_EXECUTABLE ?? process.env.QA_CHROMIUM ?? '/usr/bin/chromium'});
-  const setup = await login(admin);
+  const setup = await login(admin, 'setup');
   await budgetPage(setup.page);
   await uiLimit(setup.page, 20);
   const baseline = await readBudget();
@@ -262,7 +275,7 @@ try {
   goal('workspace-monthly-spend-non-model-control', 'A separate non-model work item completes while the workspace limit is reached',
     {execution: state(controlDone), counts: {...counts}}, counts.control === 1 && counts.model === 1);
   await setup.context.close();
-  const recovery = await login(admin);
+  const recovery = await login(admin, 'recovery');
   await budgetPage(recovery.page);
   await recovery.page.getByTestId('us-spend').screenshot({path: output + '/budget-reached.png'});
   await uiLimit(recovery.page, 50);
@@ -270,7 +283,7 @@ try {
   const steps = stepCounts(pending);
   const after = await waitFor(readBudget, value => value.spent_usd === 42, 'second priced usage row');
   await recovery.context.close();
-  const reopened = await login(admin);
+  const reopened = await login(admin, 'reopened');
   await budgetPage(reopened.page);
   const visible = await reopened.page.getByTestId('us-spend-limit').innerText();
   await reopened.page.getByTestId('us-spend').screenshot({path: output + '/budget-restored.png'});
