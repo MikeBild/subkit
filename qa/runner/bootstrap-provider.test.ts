@@ -51,6 +51,7 @@ for (const suite of [
   "catalog-discovery",
   "workflow-authoring",
   "source-pagination",
+  "workflow-history",
   "round-budget",
   "knowledge-search",
 ]) {
@@ -61,9 +62,12 @@ for (const suite of [
       suite === "knowledge-search" ? "LLM_PROVIDER=mock" : "LLM_PROVIDER=openai",
     );
     expect(env).toContain("ENGINE_LISTEN_HOST=127.0.0.1");
-    const enabled = ["catalog-discovery", "workflow-authoring", "source-pagination"].includes(
-      suite,
-    );
+    const enabled = [
+      "catalog-discovery",
+      "workflow-authoring",
+      "source-pagination",
+      "workflow-history",
+    ].includes(suite);
     expect(env.filter((line) => line.startsWith("SUBKIT_ALLOW_MOCK="))).toEqual(
       enabled ? ["SUBKIT_ALLOW_MOCK=1"] : [],
     );
