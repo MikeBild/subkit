@@ -1307,7 +1307,7 @@ def check_update(ctx):
             ok("quiet hours set before the update are still on after it", quiet.get("enabled") is True, quiet),
             ok("local use of this Mac switched on before the update is still on", local is True, local),
             ok("the updated app shows the new version in a fresh process", captured(ctx, "new_version_shown") is True,
-               captured(ctx, "new_version_shown"))]
+               {"welcome": captured(ctx, "welcome_after_update"), "footer": captured(ctx, "new_version_shown")})]
 
 
 journey(
@@ -1316,7 +1316,7 @@ journey(
     persona="Desktop user on an older release",
     action="Install the previous signed release, switch on quiet hours and local use of this Mac, let the app download "
            "the newest release, restart to install it, relaunch the same profile.",
-    expected="The app offers and downloads the newest version (“Version <new> installs when you restart or quit SubKit.”), "
+    expected="The app offers and downloads the newest version (“Version {version} installs when you restart or quit SubKit.”), "
              "installs it in place on restart, and quiet hours and local use of this Mac are unchanged afterwards.",
     basis=[(GUIDE, 50, "The app updates itself, so you download it only once."),
            (COPY, 6, "SubKit Desktop {version}"),
@@ -1338,7 +1338,9 @@ journey(
              press("Back", timeout=5), shot("settings-before-restart.png"),
              press("Restart now", roles=["AXButton"], timeout=20),
              {"op": "wait_exit", "timeout": 60, "optional": True}],
-            [attach(), {"op": "probe_text", "any": ["SubKit Desktop {version}"], "as": "new_version_shown", "timeout": 15},
+            [attach(), {**WELCOME, "op": "probe_text", "as": "welcome_after_update"},
+             {"op": "probe_text", "any": ["SubKit Desktop {version}"], "contains": False,
+              "as": "new_version_shown", "timeout": 15},
              shot("after-update.png")]],
     check=check_update, timeout=330)
 

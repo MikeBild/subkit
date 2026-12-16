@@ -22331,7 +22331,7 @@
       "goal": "Desktop on the previous release updates itself to the newest release and keeps the user's settings",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
       "action": "Install the previous signed release, switch on quiet hours and local use of this Mac, let the app download the newest release, restart to install it, relaunch the same profile.",
-      "expected": "The app offers and downloads the newest version (“Version <new> installs when you restart or quit SubKit.”), installs it in place on restart, and quiet hours and local use of this Mac are unchanged afterwards.",
+      "expected": "The app offers and downloads the newest version (“Version {version} installs when you restart or quit SubKit.”), installs it in place on restart, and quiet hours and local use of this Mac are unchanged afterwards.",
       "readback": "the installed bundle started as the previous signed release: yes; app log records update.available and the downloaded update in the run window: yes; the same bundle path holds the newest release after the restart (Info.plist): yes; the updated bundle keeps a valid signature: yes; quiet hours set before the update are still on after it: yes; local use of this Mac switched on before the update is still on: yes; the updated app shows the new version in a fresh process: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
@@ -22340,7 +22340,7 @@
       },
       "status": "automated",
       "criteria": [
-        "Version <new> installs when you restart or quit SubKit."
+        "Version {version} installs when you restart or quit SubKit."
       ],
       "suite": "desktop-nightly"
     },

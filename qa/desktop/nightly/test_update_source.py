@@ -105,6 +105,16 @@ class UpdateTest(unittest.TestCase):
                 execute.assert_called_once()
                 self.assertEqual(execute.call_args.args[0].id, second)
 
+    def test_relaunch_waits_for_onboarding_before_reading_exact_footer(self):
+        journey = journeys.by_id()[source.CASE]
+        phase = run.substitute(journey.phases[1], {"version": "14.12.1"})
+        self.assertEqual(phase[0]["op"], "attach")
+        self.assertEqual(phase[1], {**journeys.WELCOME, "op": "probe_text", "as": "welcome_after_update"})
+        self.assertEqual(phase[2]["as"], "new_version_shown")
+        self.assertEqual(phase[2]["any"], ["SubKit Desktop 14.12.1"])
+        self.assertFalse(phase[2]["contains"])
+        self.assertIn(source.DIALOG, journey.expected)
+
     def test_readback_requires_distinct_versions_prompt_and_preserved_settings(self):
         update = dict(version_before="1.0.3", from_version="1.0.3", version_after="1.0.4", codesign_ok=True)
         log = [{"event": "update.available"}, {"event": "update.prompt"}]

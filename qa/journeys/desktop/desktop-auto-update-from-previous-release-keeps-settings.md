@@ -11,6 +11,6 @@ Desktop journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 
 **Then (acceptance criteria):**
 
-1. Version <new> installs when you restart or quit SubKit.
+1. Version {version} installs when you restart or quit SubKit.
 
 Harness: [`qa/desktop/nightly/journeys.py`](../../../qa/desktop/nightly/journeys.py)
