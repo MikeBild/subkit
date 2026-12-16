@@ -54,6 +54,7 @@ RUN set -eux; \
       ca-certificates curl tzdata; \
     DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends; \
     rm -rf /var/lib/apt/lists/*; \
+    rm -f /usr/bin/pebble; \
     groupadd --gid 1001 subkit; \
     useradd --uid 1001 --gid 1001 --no-create-home --home-dir /tmp/subkit-home \
       --shell /usr/sbin/nologin subkit
