@@ -256,7 +256,7 @@ class UpdateAlertTest(unittest.TestCase):
         subprocess.run(["swiftc", str(HERE / "driver.swift"), "-o", str(out)], check=True, capture_output=True,
                        timeout=600)
         result = subprocess.run([str(out), "--self-test"], capture_output=True, text=True, check=True, timeout=60)
-        self.assertEqual(json.loads(result.stdout), {"status": "passed", "checks": 9})
+        self.assertEqual(json.loads(result.stdout), {"status": "passed", "checks": 24})
 
 
 class ReceiverTest(unittest.TestCase):
