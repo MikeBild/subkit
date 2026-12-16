@@ -39,7 +39,7 @@ test('rejects undeclared, unrelated, pre-bound and ambiguous targets', () => {
 test('contact edits target only the matching POST even with a preceding transform', () => {
   for (const [slug, suffix] of [['create-contact',''], ['search-contacts-by-email','/search']]) {
     const source = recipes.find(item => item.slug === slug);
-    const installed = installRecipe(source, connector, true);
+    const installed = installRecipe(source, connector, {bindLegacyContact:true});
     const request = contactRequest(installed, suffix);
     const transforms = structuredClone(installed.steps.filter(step => step.kind === 'transform'));
     request.body = {properties:{}};
@@ -50,10 +50,21 @@ test('contact edits target only the matching POST even with a preceding transfor
 
 test('legacy URL remains unchanged until explicit configuration', () => {
   const step = {kind:'request', method:'POST', url:'${connector.hubspot.base_url}/crm/v3/objects/contacts'};
-  const source = {workflow:{steps:[step]}};
+  const source = {slug:'create-contact',workflow:{steps:[step]}};
   assert.deepEqual(installRecipe(source, connector), source.workflow);
-  const installed = installRecipe(source, connector, true);
+  const installed = installRecipe(source, connector, {bindLegacyContact:true});
   assert.equal(contactRequest(installed, '').connector_id, connector);
   assert.equal(installed.steps[0].url, undefined);
   assert.ok(step.url);
+});
+
+test('legacy forecast projection does not rebind the request', () => {
+  const request = {kind:'request', method:'GET', url:'${connector.hubspot.base_url}/crm/v3/objects/deals',
+    query:{properties:'amount,dealstage'}};
+  const source = {slug:'list-deals', workflow:{steps:[request, {kind:'transform'}]}};
+  const installed = installRecipe(source, connector);
+  installed.steps[0].query.properties += ',pipeline,hubspot_owner_id';
+  assert.equal(installed.steps[0].url, request.url);
+  assert.equal(installed.steps[0].connector_id, undefined);
+  assert.throws(() => installRecipe(source, connector, {bindLegacyContact:true}));
 });
