@@ -4,13 +4,13 @@ MCP journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 
 **Goal:** A description-only keyword selects the intended integration and the same description is readable via MCP detail.  
 **Who:** Workspace member  
-**Given:** Synthetic connectors and two isolated workspace identities.  
-**When:** Read the synthetic workspace through MCP and verify confirmation metrics and connector lists independently through Engine HTTP.  
+**Given:** Current-main server Engine, synthetic identities, independent credentials and disposable PostgreSQL and S3 storage.  
+**When:** Search HTTP integrations for a description-only keyword and compare the result with independent MCP detail.  
 **Read back through:** MCP and Engine HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa5-mcp`
 
 **Then (acceptance criteria):**
 
 1. A description-only keyword selects the intended integration and the same description is readable via MCP detail.
 
-Harness: [`qa/exploratory/mcp-integration-catalog-discovery/journey.mjs`](../../../qa/exploratory/mcp-integration-catalog-discovery/journey.mjs)
+Harness: [`qa/mcp/qa5/journey.mjs`](../../../qa/mcp/qa5/journey.mjs)
