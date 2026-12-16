@@ -1,3 +1,4 @@
+import {checkSweep} from './sweep.mjs';
 import {installRecipe, contactRequest} from './install.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -102,6 +103,9 @@ async function runRecipe(goal, slug, input, {writes=false, edit, bindLegacyConta
     entry.changes={before:recipe.workflow.steps,after:definition.steps};
   }
   definition.slug='qa-hubspot-'+slug+(edit?'-configured':'');
+  const search = repeat && definition.steps.some(step=>step.kind==='request' &&
+    step.method==='POST' && step.path==='/crm/v3/objects/deals/search');
+  if (repeat) entry.sweepMode=search?'search':'legacy';
   entry.submitted_sha256=hash(definition);
   const before=await state();
   try {
@@ -116,10 +120,10 @@ async function runRecipe(goal, slug, input, {writes=false, edit, bindLegacyConta
     const body={workflow_version_id:draft.version_id,expected_manifest_digest:preview.digest,execution_environment:'dev'};
     stage='approve';
     let authority;
-    if(writes){
+    if(writes || search){
       authority=await http(path+'/execution-authorities',{...session,method:'POST',status:201,body:{
         ...body,valid_from:preview.suggested_bounds.valid_from,valid_until:preview.suggested_bounds.valid_until,
-        max_runs:1,activation:{expected_current_version_id:null},
+        max_runs:search?2:1,activation:{expected_current_version_id:null},
       }});
       entry.authority_id=authority.id;
     } else {
@@ -133,6 +137,7 @@ async function runRecipe(goal, slug, input, {writes=false, edit, bindLegacyConta
         ...(authority&&{execution_authority_id:authority.id}),
       }});
       const item={id:run.execution_id,status:run.status,output:run.output};
+      if (search) item.callsThroughAttempt=(await state()).journal.length-before.journal.length;
       entry.attempts.push(item);
       const executionPath='/v1/executions/'+run.execution_id;
       const steps=await http(executionPath+'/steps');
@@ -261,14 +266,15 @@ try {
   await goal('postmortem-due-list-and-persisted-watermark',
     'Two invocations of one saved workflow show only the due closed-lost deal, and invocation two reads a persisted first-run watermark without notifying twice.',
     async row=>{
+      const before=await state();
       const sweep=await runRecipe(row,'postmortem-due-in-n-days-via-state',{}, {repeat:true});
       row.actual={selector:sweep.provider_calls.map(r=>r.query),
         returned:sweep.attempts.map(a=>({status:a.status,output:a.output})),
         invocation:'explicit saved-workflow invocation; scheduler and notifications were not exercised'};
       good(sweep);
       assert.equal(sweep.attempts.length,2);
-      assert.match(JSON.stringify(sweep.attempts[0].output),/"deals_in_window":1(?=[,}])/);
-      assert.doesNotMatch(JSON.stringify(sweep.attempts[1].output),/"prior_sweep":null/);
+      checkSweep(sweep, before.deals);
+      assert.deepEqual((await state()).deals,before.deals);
     });
 
   assert.ok(report.cases.length,'No matching business goal');
