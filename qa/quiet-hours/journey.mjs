@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {chromium} from 'playwright';
+import {observeBrowserStartup} from '../lib/browser-readiness.mjs';
 
 const base = new URL(process.env.QA_BASE);
 assert.equal(base.hostname, '127.0.0.1');
@@ -19,12 +20,14 @@ async function api(method, path, key, body, expected = 200) {
 }
 async function goal(id, expected, run) {
   console.log(id);
+  const sessions = [];
   try {
-    report.cases.push({id, expected, actual: await run(), status: 'passed'});
+    report.cases.push({id, expected, actual: await run(() => login(sessions)), status: 'passed'});
   } catch (error) {
     report.cases.push({id, expected, diagnostic: String(error).replaceAll(key, '[redacted-key]').replaceAll(base.origin, '[loopback]').split('\n').slice(0, 9).join('\n'), status: 'needs_review'});
     process.exitCode = 1;
   } finally {
+    report.cases.at(-1).sessions = sessions;
     save();
   }
 }
@@ -52,9 +55,18 @@ async function open(page) {
   await settings(page, 'setup');
   await test(page, 'settings-setup-change-notify').click();
 }
-async function login() {
+async function login(sessions) {
   const context = await browser.newContext({locale: 'en-US', timezoneId: 'Europe/Berlin', viewport: {width: 1440, height: 960}});
-  const page = await context.newPage();
+  try {
+    const session = {};
+    sessions.push(session);
+    return await signIn(await context.newPage(), session);
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
+}
+async function signIn(page, session) {
   page.setDefaultTimeout(9000);
   page.on('request', (request) => {
     if (request.method() === 'PUT' && request.url() === new URL(setup, base).href) report.cockpit_setup_write_attempts++;
@@ -65,7 +77,9 @@ async function login() {
       report.http.push({surface: 'cockpit', method: response.request().method(), path: url.pathname, status: response.status()});
     }
   });
+  const startup = observeBrowserStartup(page, base.origin);
   await page.goto(base.href);
+  await startup(tab => test(tab, 'auth-provider-api-key').waitFor(), session);
   await test(page, 'auth-provider-api-key').click();
   const field = page.locator('input[name=api_key]');
   await field.fill(key);
@@ -124,19 +138,28 @@ const schedule = await api('POST', '/v1/schedules', key, {
 }, 201);
 async function pending(page, image) {
   const rows = (await api('GET', attention, key)).items;
-  const row = rows.find((item) => item.subject?.id === workflow.id);
+  const matches = rows.filter(item => item.subject?.id === workflow.id && item.reason === 'version_awaiting_approval');
+  assert.equal(matches.length, 1);
+  const [row] = matches;
   assert.equal(row?.reason, 'version_awaiting_approval');
-  await page.goto(new URL('/cockpit', base).href);
-  await page.getByText('Needs you', {exact: true}).filter({visible: true}).first().waitFor();
-  const item = test(page, 'attention-list').getByText(name, {exact: false}).filter({visible: true}).first();
-  await item.waitFor();
+  assert.ok(row.id);
+  const inbox = new URL('/cockpit/intake', base);
+  await page.goto(inbox.href);
+  assert.equal(new URL(page.url()).origin, inbox.origin);
+  assert.equal(new URL(page.url()).pathname, inbox.pathname);
+  const list = page.getByTestId('inbox-page').locator('[data-slot="collection"]');
+  const searchId = await list.getByRole('searchbox').getAttribute('id');
+  assert.ok(searchId);
+  const item = list.getByRole('listitem').filter({has: page.getByText(name, {exact: true})});
+  await item.waitFor({state: 'visible'});
+  assert.equal(await item.getAttribute('id'), searchId + '-attention:' + row.id);
   await shot(page, image);
   return {id: row.id, reason: row.reason, label: await item.innerText()};
 }
 let workingSaved;
 let originalItem;
 try {
-  await goal('save-cross-midnight-choices-in-cockpit', 'Visible controls save both times, ordered weekdays, personal timezone and an explicitly enabled critical switch.', async () => {
+  await goal('save-cross-midnight-choices-in-cockpit', 'Visible controls save both times, ordered weekdays, personal timezone and an explicitly enabled critical switch.', async login => {
     const page = await login();
     try {
       await open(page);
@@ -172,7 +195,7 @@ try {
     return {request_fields: ['notifications'], before: scoped({...after, notifications: working}), after: scoped(after), all_other_fields_equal: true};
   });
 
-  await goal('reject-no-days-and-preserve-saved-choice', 'Fresh Cockpit session rehydrates the schedule, rejects an empty day set and reloads the earlier selection.', async () => {
+  await goal('reject-no-days-and-preserve-saved-choice', 'Fresh Cockpit session rehydrates the schedule, rejects an empty day set and reloads the earlier selection.', async login => {
     assert.ok(workingSaved, 'Blocked by working-hours save');
     const current = workingSaved.notifications;
     const page = await login();
@@ -203,7 +226,7 @@ try {
     }
   });
 
-  await goal('needs-you-visible-outside-saved-working-hours', 'With critical breakthrough off, a real pending approval remains visible on Overview while neither the current nor previous local day is enabled.', async () => {
+  await goal('needs-you-visible-outside-saved-working-hours', 'With critical breakthrough off, a real pending approval remains visible in the Inbox while neither the current nor previous local day is enabled.', async login => {
     assert.ok(workingSaved, 'Blocked by working-hours save');
     const page = await login();
     try {
@@ -228,7 +251,7 @@ try {
     }
   });
 
-  await goal('change-to-daily-and-reopen-in-two-new-sessions', 'The same operator saves daily delivery and sees the saved choice in both Settings surfaces in two fresh sessions.', async () => {
+  await goal('change-to-daily-and-reopen-in-two-new-sessions', 'The same operator saves daily delivery and sees the saved choice in both Settings surfaces in two fresh sessions.', async login => {
     const page = await login();
     try {
       await open(page);
@@ -264,7 +287,7 @@ try {
     return {reopens};
   });
 
-  await goal('needs-you-retains-identical-item-under-daily-mode', 'The persisted daily mode still shows the same actual pending approval.', async () => {
+  await goal('needs-you-retains-identical-item-under-daily-mode', 'The persisted daily mode still shows the same actual pending approval.', async login => {
     assert.ok(originalItem, 'Blocked by initial attention proof');
     const page = await login();
     try {
