@@ -1,3 +1,4 @@
+import {modelStep} from './model-step.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {appendFileSync, readFileSync} from 'node:fs';
@@ -10,30 +11,13 @@ assert.equal(new URL(base).hostname, '127.0.0.1');
 assert.match(process.env.QA_SPEND_POSTGRES, /^subkit-monthly-spend-[a-z0-9]+-postgres-1$/);
 const record = (event, value) => appendFileSync(output + '/runtime.jsonl',
   JSON.stringify({event, at: new Date().toISOString(), ...value}) + '\n');
-const counts = {model: 0, prepare: 0, finished: 0, control: 0};
+const counts = {get model() { return readFileSync('model-calls', 'utf8').split('\n').filter(Boolean).length; }, prepare: 0, finished: 0, control: 0};
 const model = 'gpt-4.1-mini';
 const fixture = createServer(async (req, res) => {
   const send = (status, value) => {
     res.writeHead(status, {'Content-Type': 'application/json'});
     res.end(JSON.stringify(value));
   };
-  if (req.method === 'POST' && req.url === '/v1/responses') {
-    let raw = '';
-    for await (const data of req) {
-      raw += data;
-      if (raw.length > 2048) return send(413, {code: 'oversize'});
-    }
-    const input = JSON.parse(raw);
-    if (input.model !== model) return send(400, {code: 'unexpected_model'});
-    counts.model++;
-    record('fixture-model', {ordinal: counts.model, model, input: input.input,
-      prompt_tokens: 0, completion_tokens: 1000000});
-    if (counts.model > 3) return send(429, {code: 'synthetic_invocation_bound'});
-    return send(200, {
-      model, output_text: 'synthetic priced result',
-      usage: {prompt_tokens: 0, completion_tokens: 1000000, total_tokens: 1000000},
-    });
-  }
   const name = req.url?.slice(1);
   if (req.method !== 'GET' || !['prepare', 'finished', 'control'].includes(name))
     return send(404, {code: 'unsupported_fixture_route'});
@@ -41,11 +25,8 @@ const fixture = createServer(async (req, res) => {
   record('fixture-step', {name, ordinal: counts[name]});
   send(200, {ok: true, step: name});
 });
-await new Promise(resolve => fixture.listen(0, '127.0.0.1', resolve));
-const receiver = 'http://127.0.0.1:' + fixture.address().port;
-const ordinary = createServer(fixture.listeners('request')[0]);
-await new Promise(resolve => ordinary.listen(0, '127.0.0.2', resolve));
-const ordinaryReceiver = 'http://127.0.0.2:' + ordinary.address().port;
+await new Promise(resolve => fixture.listen(0, '127.0.0.2', resolve));
+const ordinaryReceiver = 'http://127.0.0.2:' + fixture.address().port;
 const budgetPath = '/v1/workspace/spend-limit';
 let browser, admin, member;
 const hide = value => String(value).replace(/\x1b\[[0-9;]*m/g, '').replaceAll(/[a-f0-9-]{36}/g, ':id').replaceAll(/127\.0\.0\.[12]:\d+/g, 'loopback').replaceAll(/\b[\w.-]+@subkit-qa\.example\b/g, '[synthetic email]');
@@ -83,7 +64,7 @@ function stepCounts(id) {
 }
 function usage() {
   return sql(`SELECT coalesce(jsonb_agg(t),'[]') FROM
-    (SELECT model, prompt_tokens, completion_tokens, total_tokens, result
+    (SELECT execution_id, flow, model, prompt_tokens, completion_tokens, total_tokens, result
      FROM llm_usage WHERE model='gpt-4.1-mini' ORDER BY created_at) t;`);
 }
 async function login(key) {
@@ -168,7 +149,7 @@ function goal(id, expected, actual, passed) {
 try {
   const boot = await api('POST', '/v1/bootstrap/complete', {key: null, want: 200, body: {
     token: readFileSync('bootstrap-token', 'utf8'), admin_email: 'finance@subkit-qa.example',
-    tenant_name: 'Synthetic workspace spend', llm_provider: 'mock', llm_api_key: 'mock',
+    tenant_name: 'Synthetic workspace spend', llm_provider: 'openai', llm_api_key: 'synthetic-offline', llm_model: model,
   }});
   const issueKey = (owner, label, key) => api('POST', '/v1/identity/api-keys', {key, want: 201,
     body: {owner_kind: 'user', owner_id: owner, name: label, expires_at: new Date(Date.now() + 3600000).toISOString()}});
@@ -184,14 +165,9 @@ try {
   assert.equal(identity.role_name, 'member');
   record('operator-role', {kind: identity.kind, role: identity.role_name});
   await api('PUT', '/v1/settings/egress.mode', {want: 200, body: {value: 'permissive'}});
-  await api('PUT', '/v1/settings/egress.provider_hosts_extra', {want: 200, body: {value: ['127.0.0.1']}});
   await api('PUT', '/v1/settings/tokens.currency?tenant=' + boot.tenant_id, {want: 200, body: {value: 'USD'}});
   await api('PUT', '/v1/settings/tokens.prices?tenant=' + boot.tenant_id, {want: 200,
     body: {value: [{model, input_per_mtok: 0, output_per_mtok: 21}]}});
-  const connector = await api('POST', '/v1/connectors', {want: 201, body: {
-    name: 'Synthetic priced model', slug: 'monthly-spend-fixture', driver: 'http',
-    environment: 'dev', base_url: receiver, auth_type: 'none',
-  }});
   const ordinaryConnector = await api('POST', '/v1/connectors', {want: 201, body: {
     name: 'Synthetic non-model steps', slug: 'monthly-work-control', driver: 'http',
     environment: 'dev', base_url: ordinaryReceiver, auth_type: 'none',
@@ -209,8 +185,7 @@ try {
     name: 'Synthetic monthly model work', slug: 'monthly-model-work',
     steps: [
       request('prepare', '/prepare'),
-      request('ask', '/v1/responses', {connector_id: connector.id, method: 'POST', depends_on: ['prepare'],
-        body: {model, input: 'Return a synthetic spend meter result'}}),
+      modelStep,
       request('finished', '/finished', {depends_on: ['ask']}),
     ],
   }});
@@ -225,17 +200,24 @@ try {
   const reached = await waitFor(readBudget, value => value.state === 'reached', 'priced spend posted');
   record('threshold', {budget: reached, counts: {...counts}, usage: usage()});
   assert.equal(reached.spent_usd, 21);
+  const initialUsage = usage();
+  assert.equal(counts.model, 1);
+  assert.equal(initialUsage.length, 1);
+  assert.equal(initialUsage[0].execution_id, first);
   const pending = await run(workflow, authority);
+  assert.notEqual(pending, first);
   const waiting = await waitFor(() => detail(pending), value => value.waiting_reason === 'budget', 'durable parked execution');
   const before = {...counts};
   const waitingSteps = stepCounts(pending);
   await sleep(1500);
   const stillWaiting = await detail(pending);
   const unchangedWhileParked = counts.model === before.model && counts.finished === before.finished;
+  const parkedUsage = usage();
   goal('workspace-monthly-spend-park', 'After $21 synthetic spend against $20, the next run parks before invoking the provider',
-    {budget: reached, waiting: state(waiting), reread: state(stillWaiting), counts: before, waitingSteps},
-    waiting.status === 'queued' && stillWaiting.waiting_reason === 'budget' && before.model === 1 &&
-      before.prepare === 2 && before.finished === 1 && unchangedWhileParked);
+    {budget: reached, waiting: state(waiting), reread: state(stillWaiting), counts: before, waitingSteps, initialUsage, parkedUsage},
+    parkedUsage.length === 1 && parkedUsage[0].execution_id === first &&
+      waiting.status === 'queued' && stillWaiting.status === 'queued' && stillWaiting.waiting_reason === 'budget' && before.model === 1 &&
+      waitingSteps.prepare === 1 && !waitingSteps.ask && !waitingSteps.finished && before.prepare === 2 && before.finished === 1 && unchangedWhileParked);
   const noModel = await run(control, controlAuthority);
   const controlDone = await waitFor(() => detail(noModel), value => value.status === 'succeeded', 'non-model control');
   goal('workspace-monthly-spend-non-model-control', 'A separate non-model work item completes while the workspace limit is reached',
@@ -268,7 +250,9 @@ try {
     browserRead.http === 200 && browserRead.status === 'succeeded' && !browserRead.waiting_reason &&
       reread.status === 'succeeded' && !reread.waiting_reason && after.limit_usd === 50 &&
       visible.includes('50') && counts.model === 2 && counts.prepare === before.prepare &&
-      counts.finished === before.finished + 1 && steps.prepare === 1 && steps.ask === 1 && rows.length === 2 &&
+      counts.finished === before.finished + 1 && steps.prepare === 1 && steps.ask === 1 && steps.finished === 1 &&
+      rows.length === 2 && rows[0].execution_id === first && rows[1].execution_id === pending &&
+      rows.every(row => row.flow === 'workflow_step' && row.result === 'success' && row.completion_tokens === 1000000) &&
       audits.filter(action => action === 'workspace.spend_limit_changed').length === 2 &&
       audits.filter(action => action === 'execution.budget_parked').length === 1);
 } catch (error) {
@@ -277,6 +261,5 @@ try {
 } finally {
   await browser?.close();
   fixture.close();
-  ordinary.close();
 }
 if (failed) process.exitCode = 1;

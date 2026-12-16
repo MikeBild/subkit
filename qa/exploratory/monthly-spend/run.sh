@@ -94,8 +94,13 @@ s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
 cd "$runtime"
 model_provider=mock
 model_url=
-if [[ ${2:-} == task-continue ]]; then
-  node "$root/qa/task-personas/provider.mjs" "$runtime/model-port" >model.private.log 2>&1 &
+if [[ ${2:-existing} == existing || ${2:-} == task-continue ]]; then
+  provider="$root/qa/exploratory/monthly-spend/provider.mjs"
+  if [[ ${2:-} == task-continue ]]; then
+    provider="$root/qa/task-personas/provider.mjs"
+    export QA_SPEND_TASK_CONTINUE=true
+  fi
+  node "$provider" "$runtime/model-port" >model.private.log 2>&1 &
   model_pid=$!
   for _ in $(seq 1 25); do
     [[ -s model-port ]] && break
@@ -105,7 +110,6 @@ if [[ ${2:-} == task-continue ]]; then
   model_provider=openai
   model_url="http://127.0.0.1:$(cat model-port)/v1"
   printf '{"llm":{"providers":{"openai":{"base_url":"%s"}}}}\n' "$model_url" >config/subkit.config.json
-  export QA_SPEND_TASK_CONTINUE=true
 fi
 provider_env=()
 if [[ "$model_provider" == mock ]]; then

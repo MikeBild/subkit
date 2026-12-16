@@ -1,0 +1,49 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {mkdtempSync, readFileSync, rmSync, existsSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {createOpenAI} from '@ai-sdk/openai';
+import {generateText, jsonSchema, Output} from 'ai';
+import {modelStep} from './model-step.mjs';
+
+test('local budget fixture meters model steps independently of the setup probe', async () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'monthly-provider-'));
+  const port = join(cwd, 'port');
+  const child = spawn('node', [fileURLToPath(new URL('./provider.mjs', import.meta.url)), port], {cwd});
+  try {
+    for (let i=0; i<100 && !existsSync(port) && child.exitCode === null; i++) await sleep(50);
+    const baseURL = 'http://127.0.0.1:' + readFileSync(port, 'utf8') + '/v1';
+    const calls = () => readFileSync(join(cwd, 'model-calls'), 'utf8');
+    const provider = createOpenAI({baseURL, apiKey: 'synthetic-offline'});
+    let n=0;
+    for (const model of [provider.responses('gpt-4.1-mini'), provider.chat('gpt-4.1-mini')]) {
+      const before = calls();
+      const probe = await generateText({model, prompt:'Reply with OK.', maxOutputTokens:16, maxRetries:0});
+      assert.equal(probe.text, 'OK');
+      assert.equal(calls(), before);
+      const measured = await generateText({
+        model, messages: [{role: 'user', content: modelStep.prompt}],
+        output: Output.object({schema: jsonSchema(modelStep.output_schema)}),
+        maxRetries: 0,
+      });
+      assert.equal(measured.usage.outputTokens, 1000000);
+      assert.equal(measured.output.summary, 'synthetic priced result');
+      assert.equal(calls(), before + (++n) + '\n');
+    }
+    const model = provider.responses('gpt-4.1-mini');
+    await assert.rejects(generateText({model, prompt: 'unexpected', maxRetries:0}));
+    assert.equal(calls(), '1\n2\n');
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      const closed = once(child, 'close');
+      child.kill();
+      await closed;
+    }
+    rmSync(cwd, {recursive:true, force:true});
+  }
+});
