@@ -36,6 +36,15 @@ const server = createServer(async (req, res) => {
   record(body?.model !== model ? 'different_model' : body.stream ? 'stream' : probe ? 'probe'
     : !marked ? 'missing_marker'
     : req.url === '/v1/responses' ? 'responses' : 'chat');
+  if (body?.model === model && body.stream === true && probe && req.url === '/v1/chat/completions') {
+    res.writeHead(200, {'content-type': 'text/event-stream'});
+    const chunk = {id: 'chatcmpl_probe', object: 'chat.completion.chunk', created: 1, model};
+    const emit = data => res.write('data: ' + JSON.stringify({...chunk, ...data}) + '\n\n');
+    emit({choices: [{index: 0, delta: {role: 'assistant', content: 'OK'}, finish_reason: null}]});
+    emit({choices: [{index: 0, delta: {}, finish_reason: 'stop'}]});
+    emit({choices: [], usage: {prompt_tokens: 0, completion_tokens: 0, total_tokens: 0}});
+    return res.end('data: [DONE]\n\n');
+  }
   if (body?.model !== model || body.stream || (!probe && !marked))
     return send(400, {code: 'unexpected_model_request'});
   const text = probe ? 'OK' : result;

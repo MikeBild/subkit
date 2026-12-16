@@ -1,5 +1,5 @@
 import {timeoutSummary} from './observation.mjs';
-import {modelStep} from './model-step.mjs';
+import {modelStep, localGateway} from './model-step.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {appendFileSync, readFileSync} from 'node:fs';
@@ -13,7 +13,9 @@ assert.match(process.env.QA_SPEND_POSTGRES, /^subkit-monthly-spend-[a-z0-9]+-pos
 const record = (event, value) => appendFileSync(output + '/runtime.jsonl',
   JSON.stringify({event, at: new Date().toISOString(), ...value}) + '\n');
 const counts = {get model() { return readFileSync('model-calls', 'utf8').split('\n').filter(Boolean).length; }, prepare: 0, finished: 0, control: 0};
-const model = 'gpt-4.1-mini';
+const gateway = localGateway(readFileSync('model-port', 'utf8'));
+const model = gateway.verify_model;
+let gatewayId;
 const fixture = createServer(async (req, res) => {
   const send = (status, value) => {
     res.writeHead(status, {'Content-Type': 'application/json'});
@@ -78,9 +80,24 @@ function stepCounts(id) {
     (SELECT step_key,count(*) AS n FROM execution_steps WHERE execution_id='${id}' AND status='succeeded' GROUP BY step_key) t;`);
 }
 function usage() {
-  return sql(`SELECT coalesce(jsonb_agg(t),'[]') FROM
-    (SELECT execution_id, flow, model, prompt_tokens, completion_tokens, total_tokens, result
-     FROM llm_usage WHERE model='gpt-4.1-mini' ORDER BY created_at) t;`);
+  const rows = sql(`SELECT coalesce(jsonb_agg(t ORDER BY t.created_at),'[]') FROM
+    (SELECT execution_id, flow, model, prompt_tokens, completion_tokens, total_tokens, result,
+      created_at, connection_id, connection_cost->>'price_source' AS source,
+      connection_cost->>'currency' AS currency, connection_cost->'amount' AS amount
+     FROM llm_usage) t;`);
+  const [probe, ...work] = rows;
+  assert.equal(probe?.flow, 'capability_test');
+  for (const row of rows) {
+    assert.equal(row.connection_id, gatewayId);
+    assert.equal(row.model, model);
+    assert.equal(row.result, 'success');
+    assert.equal(row.currency, 'USD');
+    assert.equal(row.source, 'catalog_estimate');
+    assert.equal(row.amount, row === probe ? 0 : 21);
+    assert.equal(row.completion_tokens, row === probe ? 0 : 1000000);
+  }
+  assert.ok(work.every(row => row.flow === 'workflow_step'));
+  return work;
 }
 async function login(key) {
   const context = await browser.newContext({locale: 'en-US', timezoneId: 'UTC', viewport: {width: 1440, height: 960}});
@@ -167,7 +184,7 @@ function goal(id, expected, actual, passed) {
 try {
   const boot = await api('POST', '/v1/bootstrap/complete', {key: null, want: 200, body: {
     token: readFileSync('bootstrap-token', 'utf8'), admin_email: 'finance@subkit-qa.example',
-    tenant_name: 'Synthetic workspace spend', llm_provider: 'openai', llm_api_key: 'synthetic-offline', llm_model: model,
+    tenant_name: 'Synthetic workspace spend',
   }});
   const issueKey = (owner, label, key) => api('POST', '/v1/identity/api-keys', {key, want: 201,
     body: {owner_kind: 'user', owner_id: owner, name: label, expires_at: new Date(Date.now() + 3600000).toISOString()}});
@@ -186,6 +203,19 @@ try {
   await api('PUT', '/v1/settings/tokens.currency?tenant=' + boot.tenant_id, {want: 200, body: {value: 'USD'}});
   await api('PUT', '/v1/settings/tokens.prices?tenant=' + boot.tenant_id, {want: 200,
     body: {value: [{model, input_per_mtok: 0, output_per_mtok: 21}]}});
+  const connection = await api('POST', '/v1/settings/ai/connections', {want: 201, body: gateway});
+  gatewayId = connection.id;
+  assert.equal(connection.base_url, gateway.base_url);
+  assert.equal(connection.preset_id, gateway.preset_id);
+  assert.equal(connection.last_test_result?.model, model);
+  await api('PUT', '/v1/settings/ai/roles/background', {want: 200,
+    body: {targets: [{connection_id: gatewayId, model}]}});
+  const route = sql("SELECT jsonb_agg(jsonb_build_array(c.id,c.kind,c.base_url,c.preset_id,r.model)) " +
+    "FROM llm_role_routes r JOIN llm_connections c ON c.id=r.connection_id WHERE r.role='background';");
+  assert.deepEqual(route, [[gatewayId, gateway.kind, gateway.base_url, gateway.preset_id, model]]);
+  assert.deepEqual(usage(), []);
+  assert.equal(counts.model, 0);
+  record('model-route', {role: 'background', local: true, preset: gateway.preset_id, model});
   const ordinaryConnector = await api('POST', '/v1/connectors', {want: 201, body: {
     name: 'Synthetic non-model steps', slug: 'monthly-work-control', driver: 'http',
     environment: 'dev', base_url: ordinaryReceiver, auth_type: 'none',
