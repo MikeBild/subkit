@@ -153,6 +153,13 @@ async function budgetPage(page) {
   }
   await page.getByTestId('us-spend').waitFor({timeout: 12000});
 }
+function matchesRestoredBudget(meter, visible) {
+  const clean = text => text.replace(/\s+/g, ' ').trim();
+  const label = clean(meter.text);
+  return meter.value === 42 && meter.max === 50 &&
+    ['$42.00 of $50.00', '42,00 $ von 50,00 $'].includes(label) &&
+    clean(visible).split(' · ')[0] === label;
+}
 async function uiLimit(page, amount) {
   await page.getByTestId('us-spend-raise').click();
   const changed = page.waitForResponse(response => response.request().method() === 'PUT' &&
@@ -285,7 +292,12 @@ try {
   await recovery.context.close();
   const reopened = await login(admin, 'reopened');
   await budgetPage(reopened.page);
-  const visible = await reopened.page.getByTestId('us-spend-limit').innerText();
+  const panel = reopened.page.getByTestId('us-spend').locator('[data-slot="meter"]');
+  const meter = await panel.locator('meter').evaluate(node => ({
+    value: node.value, max: node.max, text: node.textContent.trim(),
+  }));
+  const visible = await panel.locator('span.tabular-nums').filter({visible: true}).innerText();
+  const matchesBudget = matchesRestoredBudget(meter, visible);
   await reopened.page.getByTestId('us-spend').screenshot({path: output + '/budget-restored.png'});
   const reread = await detail(pending);
   const browserRead = await reopened.page.evaluate(async id => {
@@ -296,12 +308,12 @@ try {
   const audits = sql("SELECT coalesce(jsonb_agg(action ORDER BY ts),'[]') FROM audit_log WHERE action LIKE '%spend_limit%' OR action='execution.budget_parked';");
   const rows = usage('resumed');
   goal('workspace-monthly-spend-raise-and-resume', 'A finance owner raises the budget in Cockpit. The same run completes once without replaying its earlier step and the new limit survives a fresh session',
-    {resumed: state(done), reopenedRun: state(reread), freshBrowserRun: browserRead, budget: after, visibleLimit: visible,
+    {resumed: state(done), reopenedRun: state(reread), freshBrowserRun: browserRead, budget: after, visibleLimit: visible, meter,
       counterDeltas: {model: counts.model - before.model, prepare: counts.prepare - before.prepare,
         finished: counts.finished - before.finished}, counts: {...counts}, steps, usage: rows, audits},
     browserRead.http === 200 && browserRead.status === 'succeeded' && !browserRead.waiting_reason &&
       reread.status === 'succeeded' && !reread.waiting_reason && after.limit_usd === 50 &&
-      visible.includes('50') && counts.model === 2 && counts.prepare === before.prepare &&
+      matchesBudget && counts.model === 2 && counts.prepare === before.prepare &&
       counts.finished === before.finished + 1 && steps.prepare === 1 && steps.ask === 1 && steps.finished === 1 &&
       rows.length === 2 && rows[0].execution_id === first && rows[1].execution_id === pending &&
       rows.every(row => row.flow === 'workflow_step' && row.result === 'success' && row.completion_tokens === 1000000) &&
