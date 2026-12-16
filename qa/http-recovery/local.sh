@@ -27,7 +27,11 @@ docker=${QA_RECOVERY_DOCKER:-docker}
 export QA_CHROMIUM=${QA_CHROMIUM_EXECUTABLE:-${QA_CHROMIUM:-/usr/bin/chromium}}
 node --input-type=module -e 'const {chromium}=await import(process.env.QA_PLAYWRIGHT_MODULE ?? "playwright"); const browser=await chromium.launch({executablePath:process.env.QA_CHROMIUM}); await browser.close();' || blocked 'Chromium and Playwright are required for synthetic operator approval.'
 source "$root/qa/release-pin.sh"
-export QA_RELEASE="$QA_PIN_RELEASE_JSON"
+# Keep the selected subject's complete metadata, including its CLI version.
+if [[ -z "${QA_RELEASE:-}" ]]; then
+  QA_RELEASE=$(jq -c --arg version "$QA_PIN_VERSION" '. + {version: $version}' <<<"$QA_PIN_RELEASE_JSON")
+fi
+export QA_RELEASE
 # Each invocation has a fresh child evidence directory; old receipts cannot prove this run.
 child=$(mktemp -d "$output/$QA_RECOVERY_ID.XXXXXX")
 status=0

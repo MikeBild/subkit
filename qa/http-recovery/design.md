@@ -50,3 +50,11 @@ and after SIGKILL. Regression tests execute those clean environments with printe
 at the Engine boundary, so an ambient setting cannot hide a missing opt-in.
 Direct verification uses the job PostgreSQL and S3 with unchanged journey drivers;
 Compose isolation and teardown still require the Docker runner.
+
+## Acceptance rework: subject version
+
+The shared wrapper preserves QA_RELEASE from the runner's installSubject output.
+Standalone invocations add QA_PIN_VERSION to the pin metadata before handing it
+to the child launcher. The CLI version guard remains unchanged and still rejects
+a different package version. Regression tests run the wrapper and version guard
+with runner-generated main/release metadata and a standalone pin for both drivers.
