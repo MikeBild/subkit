@@ -359,6 +359,9 @@ def driver_env(journey) -> dict:
     dismisses a modal "Update ready" alert (pressing "Later", logged as a harness action): an app
     older than the newest release must never block the suite. The update journeys need that alert."""
     env = dict(os.environ)
+    env.pop("QA_STDIO_PRIVATE_EVIDENCE", None)
+    if journey.local_stdio:
+        env["QA_STDIO_PRIVATE_EVIDENCE"] = "1"
     env.pop("QA_DISMISS_UPDATE_ALERT", None)
     if not journey.update_from_previous:
         env["QA_DISMISS_UPDATE_ALERT"] = "1"
@@ -508,7 +511,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             phase_dir.mkdir()
             script = phase_dir / "script.json"
             script.write_text(json.dumps(substitute(phase, phase_mapping(ctx, mapping)), indent=1))
-            console = (work / "console.raw").open("ab")
+            console = open(os.devnull, "ab") if journey.local_stdio else (work / "console.raw").open("ab")
             ctx.phase_starts.append(time.time())
             process = subprocess.Popen([str(app / "Contents/MacOS" / executable), f"--user-data-dir={ctx.profile}"],
                                        cwd=work if journey.local_stdio else None,
@@ -708,6 +711,8 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                   "folder_removed": not folder_root or not folder_root.exists()},
         expected=journey.expected, action=journey.action, persona=journey.persona,
         basis=[{"file": f, "line": line, "quote": quote} for f, line, quote in journey.basis])
+    if journey.local_stdio and "stdio_ax_observation" in ctx.captures:
+        result["stdio_ax_observation"] = ctx.captures["stdio_ax_observation"]
     result["diagnosis"] = diagnosis_module.diagnose(result, ctx.transcripts, work)
     (work / "result.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
     return result
@@ -746,6 +751,15 @@ def spec_result(result: dict):
                     "--actual", json.dumps({"reason": result["reason"], "assertions": result["assertions"]},
                                            ensure_ascii=False)[:4000],
                     "--status", status, "--evidence", f"nightly/{result['id']}/result.json"], check=False, timeout=60)
+
+    # Keep structural evidence outside the human summary's 4000-character limit.
+    # The driver emits only bounded structure and exact synthetic allowlist labels.
+    if result["id"] == "desktop-user-confirms-stdio-connector-in-local-workspace" and "stdio_ax_observation" in result:
+        receipt = Path(os.environ["QA_RUNTIME"]) / "evidence" / "spec-results.json"
+        payload = json.loads(receipt.read_text())
+        case = next(item for item in payload["cases"] if item["id"] == result["id"])
+        case["stdio_ax_observation"] = result["stdio_ax_observation"]
+        receipt.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
 
 
 def engine_log_size() -> int:
