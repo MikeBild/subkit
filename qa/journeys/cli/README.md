@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 88 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 90 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -19,8 +19,8 @@
 | [cli-admin-delegate-workflow-inventory-read](cli-admin-delegate-workflow-inventory-read.md) | Delegate inventory workflow read to a reporting coworker | automated |
 | [cli-admin-provision-named-automation-identity](cli-admin-provision-named-automation-identity.md) | Provision a named automation identity for inventory replenishment | automated |
 | [cli-admin-retarget-paused-outbound-subscription](cli-admin-retarget-paused-outbound-subscription.md) | Change a paused outbound subscription destination before rollout | automated |
-| [cli-bootstrap-reject-wrong-token-and-retry](cli-bootstrap-reject-wrong-token-and-retry.md) | Reject a wrong bootstrap token and recover setup | spec only |
-| [cli-category-rename-needs-write-for-affected-intake](cli-category-rename-needs-write-for-affected-intake.md) | Protect intake from a cross-catalog rename without intake write authority | spec only |
+| [cli-bootstrap-reject-wrong-token-and-retry](cli-bootstrap-reject-wrong-token-and-retry.md) | Reject a wrong bootstrap token and recover setup | automated |
+| [cli-category-rename-needs-write-for-affected-intake](cli-category-rename-needs-write-for-affected-intake.md) | Protect intake from a cross-catalog rename without intake write authority | automated |
 | [cli-concurrent-file-replacements-retain-three-readable-versions](cli-concurrent-file-replacements-retain-three-readable-versions.md) | Keep both overlapping file replacements and the original readable | spec only |
 | [cli-correct-invalid-upload-owner-before-transmitting-file](cli-correct-invalid-upload-owner-before-transmitting-file.md) | Correct a malformed file owner before any content is transmitted | spec only |
 | [cli-deliver-export-with-declared-media-type](cli-deliver-export-with-declared-media-type.md) | Deliver a large JSON export with its chosen media type | spec only |

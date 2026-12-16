@@ -964,10 +964,18 @@ journey(
     persona="Desktop user", action="Open the invitation form, submit incomplete text and replace it.",
     expected="Desktop explains the incomplete invitation and accepts replacement text.",
     basis=[(COPY, 489, "This isn’t a complete invitation link. Copy the whole link from the invitation email.")],
-    phases=[[attach(), WELCOME, *open_invite("incomplete"),
-             text("This isn’t a complete invitation link. Copy the whole link from the invitation email.", assert_=True),
-             shot("invalid-invitation.png"), field_(["Invitation link"], "replacement text", only_field=True),
-             {"op": "read_field", "any": ["Invitation link"], "as": "invitation_replacement"},
+    phases=[[attach(),
+             text("Welcome to SubKit Desktop", "Willkommen bei SubKit Desktop", timeout=25, label="welcome visible"),
+             press("Use an invitation link", "Einladungslink verwenden"),
+             text("Invitation link", "Einladungslink", label="invitation form"),
+             field_(["Invitation link", "Einladungslink"], "incomplete", only_field=True),
+             press("Open invitation", "Einladung öffnen"),
+             text("This isn’t a complete invitation link. Copy the whole link from the invitation email.",
+                  "Das ist kein vollständiger Einladungslink. Kopiere den ganzen Link aus der Einladungs-Mail.",
+                  assert_=True),
+             shot("invalid-invitation.png"),
+             field_(["Invitation link", "Einladungslink"], "replacement text", only_field=True),
+             {"op": "read_field", "any": ["Invitation link", "Einladungslink"], "as": "invitation_replacement"},
              shot("replacement-invitation.png")]], check=check_malformed_invitation)
 
 

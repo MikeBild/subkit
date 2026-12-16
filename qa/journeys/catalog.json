@@ -6243,6 +6243,28 @@
         "integration-connector-description-search-reconciles-mcp-detail"
       ],
       "cleanupReceipt": true
+    },
+    "cli-setup-category": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/setup-category/run.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "requiredFiles": [
+        "result.json",
+        "release.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cli-bootstrap-reject-wrong-token-and-retry",
+        "cli-category-rename-needs-write-for-affected-intake"
+      ]
     }
   },
   "journeys": [
@@ -6540,13 +6562,14 @@
       "readback": "The wrong token returned HTTP 401 with invalid_token and CLI exit 2. Setup stayed pending and no profile existed. The valid retry completed and HTTP returned exactly one admin with the intended identity.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/lifecycle/journey.mjs",
+        "path": "qa/cli/setup-category/cases.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Reject a wrong bootstrap token without saving a profile or completing setup. A valid token can then establish the sole intended administrator."
-      ]
+      ],
+      "suite": "cli-setup-category"
     },
     {
       "id": "cli-category-rename-needs-write-for-affected-intake",
@@ -6559,13 +6582,14 @@
       "readback": "The workflow-only rename persisted. CLI refused the mixed rename with permission_denied:intake:write. Independent catalog and object reads showed both records stayed in place.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/reject-and-recover.mjs",
+        "path": "qa/cli/setup-category/cases.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A scoped curator can rename an ordinary category, but a mixed category with protected intake is denied and the workflow and intake record stay in place."
-      ]
+      ],
+      "suite": "cli-setup-category"
     },
     {
       "id": "cli-concurrent-file-replacements-retain-three-readable-versions",

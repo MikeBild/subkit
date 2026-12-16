@@ -94,6 +94,38 @@ class InputPreferencesTest(unittest.TestCase):
             read_json=lambda _: {"settings": {"locale": "system"}},
             store_after_phase=lambda i: {"settings": {"locale": "de" if i == 0 else "system"}})
 
+    def test_ac1_registered_phase_accepts_both_release_locales(self):
+        # Literal labels from v14.11.2 i18n.ts: removing any locale selector
+        # must stop this phase before the independent replacement readback.
+        locales = [
+            ("Welcome to SubKit Desktop", "Use an invitation link", "Invitation link",
+             "Open invitation",
+             "This isn’t a complete invitation link. Copy the whole link from the invitation email."),
+            ("Willkommen bei SubKit Desktop", "Einladungslink verwenden", "Einladungslink",
+             "Einladung öffnen",
+             "Das ist kein vollständiger Einladungslink. Kopiere den ganzen Link aus der Einladungs-Mail."),
+        ]
+        journey = journeys.by_id()["desktop-correct-malformed-invitation-input"]
+        for welcome, entry, field, submit, error in locales:
+            with self.subTest(welcome=welcome):
+                phase = journey.phases[0]
+                self.assertEqual([s["op"] for s in phase],
+                    ["attach", "wait_text", "press", "wait_text", "set_field",
+                     "press", "wait_text", "screenshot", "set_field", "read_field", "screenshot"])
+                # Check the emitted driver contract at every localized boundary.
+                for index, label in ((1, welcome), (2, entry), (3, field),
+                                     (4, field), (5, submit), (6, error),
+                                     (8, field), (9, field)):
+                    self.assertIn(label, phase[index]["any"], f"step {index}")
+                self.assertTrue(phase[6]["assert"])
+                self.assertEqual(phase[4]["text"], "incomplete")
+                self.assertEqual(phase[8]["text"], "replacement text")
+                self.assertEqual(phase[9]["as"], "invitation_replacement")
+                ctx = self.context(**{phase[9]["as"]: phase[8]["text"]})
+                self.assertTrue(all(a["passed"] for a in journey.check(ctx)))
+                ctx.captures[phase[9]["as"]] = phase[4]["text"]
+                self.assertFalse(all(a["passed"] for a in journey.check(ctx)))
+
     def test_ac1_replacement_is_independently_read_back(self):
         self.assertIn("desktop-correct-malformed-invitation-input", journeys.by_id())
         ctx = self.context(invitation_replacement="replacement text")

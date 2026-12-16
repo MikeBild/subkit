@@ -213,3 +213,16 @@ Replay the production branch with successful recovery, persistent empty AX,
 unrelated web content, wrong identity, failed writes and exhausted time controls.
 Preserve invitation, identity binding across restart, selected-state assertions,
 cleanup and connector navigation. Native effectiveness awaits signed coordination.
+
+## German invitation correction
+
+The owner observed the registered invitation case stopping at its English-only
+welcome selector on signed v14.11.2. Limit the repair to that case's phase:
+use the exact EN/DE welcome.title, welcome.invite, welcome.invite.label,
+welcome.invite.open and welcome.invite.invalid strings from product commit
+50198ff74001851b9c81e5db90b7ba839f864ed0. Preserve step order, mandatory error
+assertion, English source citation, both writes and independent field readback.
+Keep shared selectors, other journeys, driver privacy and teardown untouched.
+Regression tests exercise the registered phase's selectors for each locale,
+including both writes and readback, and retain negative readback checks.
+Native results from the owner's comparison patch are not evidence for this head.
