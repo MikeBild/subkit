@@ -1,3 +1,4 @@
+import {transitionIssue} from './transition.mjs';
 import {installedWorkflow, legacyUrl} from './binding.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -98,7 +99,7 @@ async function runRecipe(goal, slug, input, {writes=false, edit, invocationKeys=
     edit(definition);
     entry.changes={before:recipe.workflow.steps,after:definition.steps};
   }
-  definition.slug='qa-linear-'+slug+(edit?'-'+slot:'');
+  definition.slug='qa-linear-'+slug+(edit?'-'+slot:writes?'-'+input.changes.stateId:'');
   entry.binding=definition.steps.filter(step=>step.kind==='request').map(step=>step.connector_id??'legacy-url');
   entry.submitted_sha256=hash(definition);
   const before=await state();
@@ -194,7 +195,7 @@ async function capture(session,goal){
       const expected=attempt?(attempt.status==='failed'?'Failed':'Succeeded'):recipe.release.name;
       const visible=await session.page.getByText(expected,{exact:true}).first()
         .waitFor({timeout:3500}).then(()=>true,()=>false);
-      const file=recipe.slug+'-'+recipe.slot+'.png';
+      const file=recipe.workflow.id+'-'+recipe.slot+'.png';
       await session.page.screenshot({path:evidence+'/'+file,mask:[session.page.locator('input'),session.page.getByText(/qa\.example/i)]});
       recipe.capture={file,path,expected_text_visible:visible};
     }catch(error){recipe.capture={unavailable:String(error.message).split('\n')[0]};}
@@ -265,42 +266,14 @@ try{
 
   await goal('move-linear-issue-through-team-states',
     'Move OPS-10 from Todo through In Progress to Done using approved mutations. Independently reopen exact provider ID after each change and leave neighboring issues unchanged.',async row=>{
-      const before=await state();
-      const initial=await external(target.id);
-      assert.equal(initial.state.name,'Todo');
-      const input={issue_id:target.id,title:initial.title,state_id:'state-started',description:initial.description};
-      const stock=await runRecipe(row,'update-issue',input,{writes:true});
-      const stockReadback=await external(target.id);
-      row.stock_readback=stockReadback;
-      assert.equal(stockReadback.state.name,'Todo');
-      const renamed=await runRecipe(row,stock.slug,input,{writes:true,slot:'bound-stock-title-only',edit(definition){
-        configureRequest(definition,{id:target.id,t:initial.title},undefined,'mutation');
+      await transitionIssue(row,target,{state,external,execute:async input=>{
+        const entry=await runRecipe(row,'update-issue',input,{writes:true});
+        if(entry.result==='executed'){
+          const result=records(output(entry),o=>o.id===target.id&&o.state);
+          assert.equal(result[0]?.state?.id,input.changes.stateId);
+        }
+        return entry;
       }});
-      good(renamed);
-      const unchanged=await external(target.id);
-      assert.equal(unchanged.state.name,'Todo');
-      assert.equal(unchanged.title,initial.title);
-      const actual=[];
-      for(const [stateId,name] of [['state-started','In Progress'],['state-done','Done']]){
-        const transitioned=await runRecipe(row,stock.slug,input,{writes:true,slot:stateId,edit(definition){
-          configureRequest(definition,{id:target.id,stateId},
-            'mutation($id:String!,$stateId:String!) { issueUpdate(id:$id,input:{stateId:$stateId}) { success issue { id identifier title state { id name type } } } }','mutation');
-        }});
-        good(transitioned);
-        assert.equal(transitioned.provider_calls.length,1);
-        assert.equal(transitioned.provider_calls[0].request.variables.stateId,stateId);
-        const result=records(output(transitioned),o=>o.id===target.id&&o.state);
-        assert.equal(result[0]?.state?.name,name);
-        const reopened=await external(target.id);
-        actual.push(reopened);
-        assert.equal(reopened.state.id,stateId);
-        assert.equal(reopened.description,initial.description);
-        assert.equal(reopened.title,initial.title);
-      }
-      const after=await state();
-      assert.deepEqual(after.issues.filter(o=>o.id!==target.id),before.issues.filter(o=>o.id!==target.id));
-      row.actual={initial,after_bound_stock:unchanged,transitions:actual};
-      row.status='original-contract-unmet-edited-variant-passed';
     });
   report.fixture=await state();
   for(const row of report.cases)await capture(session,row);
