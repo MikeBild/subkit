@@ -10,7 +10,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {createOpenAI} from '@ai-sdk/openai';
 import {createOpenAICompatible} from '@ai-sdk/openai-compatible';
 import {generateText, streamText, jsonSchema, Output} from 'ai';
-import {modelStep, localGateway, checkedUsage} from './model-step.mjs';
+import {modelStep, localGateway, splitLedger, checkedUsage} from './model-step.mjs';
 
 test('local budget fixture meters model steps independently of the setup probe', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'monthly-provider-'));
@@ -87,4 +87,16 @@ test('only the single unbilled pre-call refusal separates the two paid workflow 
   assert.throws(() => check([probe, first], 'parked'));
   assert.throws(() => check([probe, first, refusal, refusal, second], 'resumed'));
   assert.throws(() => check([probe, first, refusal, {...second, connection_id: null}], 'resumed'));
+});
+
+test('only unrelated unbilled catalog errors on this model and gateway are counted separately', () => {
+  const row = {flow: 'catalog_describe', result: 'error', tenant_id: 'tenant', connection_id: 'local',
+    model: 'fixture', execution_id: null, unpriced: true, prompt_tokens: 0, completion_tokens: 0,
+    total_tokens: 0, cache_read_tokens: 0, cache_creation_tokens: 0, audio_seconds: 0};
+  const split = rows => splitLedger(rows, 'tenant', 'local', 'fixture');
+  assert.deepEqual(split([row, row]), {rows: [], catalogErrors: 2});
+  for (const [key, value] of Object.entries(row)) {
+    const changed = {...row, [key]: typeof value === 'number' ? 1 : value === true ? false : 'other'};
+    assert.deepEqual(split([row, changed, row]), {rows: [changed], catalogErrors: 2});
+  }
 });

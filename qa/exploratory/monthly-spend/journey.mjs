@@ -1,6 +1,6 @@
 import {observeBrowserStartup} from '../../lib/browser-readiness.mjs';
 import {timeoutSummary} from './observation.mjs';
-import {modelStep, localGateway, checkedUsage} from './model-step.mjs';
+import {modelStep, localGateway, splitLedger, checkedUsage} from './model-step.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {appendFileSync, readFileSync} from 'node:fs';
@@ -16,7 +16,8 @@ const record = (event, value) => appendFileSync(output + '/runtime.jsonl',
 const counts = {get model() { return readFileSync('model-calls', 'utf8').split('\n').filter(Boolean).length; }, prepare: 0, finished: 0, control: 0};
 const gateway = localGateway(readFileSync('model-port', 'utf8'));
 const model = gateway.verify_model;
-let gatewayId;
+let gatewayId, tenantId;
+const catalogErrors = {};
 const fixture = createServer(async (req, res) => {
   const send = (status, value) => {
     res.writeHead(status, {'Content-Type': 'application/json'});
@@ -81,12 +82,21 @@ function stepCounts(id) {
     (SELECT step_key,count(*) AS n FROM execution_steps WHERE execution_id='${id}' AND status='succeeded' GROUP BY step_key) t;`);
 }
 function usage(phase) {
-  const rows = sql(`SELECT coalesce(jsonb_agg(t ORDER BY t.created_at),'[]') FROM
-    (SELECT execution_id, flow, model, prompt_tokens, completion_tokens, total_tokens, result,
+  const entries = sql(`SELECT coalesce(jsonb_agg(t ORDER BY t.id),'[]') FROM
+    (SELECT id, tenant_id, cache_read_tokens, cache_creation_tokens, audio_seconds,
+      execution_id, flow, model, prompt_tokens, completion_tokens, total_tokens, result,
       created_at, connection_id, latency_ms, error='llm_spend_limit_reached' AS spend_refusal,
       connection_cost IS NULL AS unpriced, connection_cost->>'price_source' AS source,
       connection_cost->>'currency' AS currency, connection_cost->'amount' AS amount
      FROM llm_usage) t;`);
+  const {rows, catalogErrors: count} = splitLedger(entries, tenantId, gatewayId, model);
+  catalogErrors[phase] = count;
+  const unexpected = rows.filter(row => row.result === 'error');
+  const catalog = unexpected.filter(row => row.flow === 'catalog_describe').length;
+  const workflow = unexpected.filter(row => row.flow === 'workflow_step').length;
+  if (count || unexpected.length) console.error('ledger=' + phase + ' unbilledCatalogErrors=' + count +
+    ' unexpectedCatalog=' + catalog + ' workflowErrors=' + workflow + ' otherErrors=' + (unexpected.length - catalog - workflow));
+  assert.ok(rows.every(row => row.tenant_id === tenantId));
   const work = checkedUsage(rows, phase, gatewayId, model);
   record('usage-ledger', {phase, rows});
   return work;
@@ -215,6 +225,7 @@ try {
   await api('PUT', '/v1/settings/tokens.prices?tenant=' + boot.tenant_id, {want: 200,
     body: {value: [{model, input_per_mtok: 0, output_per_mtok: 21}]}});
   const connection = await api('POST', '/v1/settings/ai/connections', {want: 201, body: gateway});
+  tenantId = boot.tenant_id;
   gatewayId = connection.id;
   assert.equal(connection.base_url, gateway.base_url);
   assert.equal(connection.preset_id, gateway.preset_id);
@@ -310,7 +321,7 @@ try {
   goal('workspace-monthly-spend-raise-and-resume', 'A finance owner raises the budget in Cockpit. The same run completes once without replaying its earlier step and the new limit survives a fresh session',
     {resumed: state(done), reopenedRun: state(reread), freshBrowserRun: browserRead, budget: after, visibleLimit: visible, meter,
       counterDeltas: {model: counts.model - before.model, prepare: counts.prepare - before.prepare,
-        finished: counts.finished - before.finished}, counts: {...counts}, steps, usage: rows, audits},
+        finished: counts.finished - before.finished}, counts: {...counts}, steps, usage: rows, audits, catalogErrors},
     browserRead.http === 200 && browserRead.status === 'succeeded' && !browserRead.waiting_reason &&
       reread.status === 'succeeded' && !reread.waiting_reason && after.limit_usd === 50 &&
       matchesBudget && counts.model === 2 && counts.prepare === before.prepare &&

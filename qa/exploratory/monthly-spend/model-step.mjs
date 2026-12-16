@@ -22,6 +22,20 @@ export const modelStep = {
   },
 };
 
+export function splitLedger(entries, tenant, gatewayId, model) {
+  const rows = [];
+  let catalogErrors = 0;
+  for (const row of entries) {
+    if (row.flow === 'catalog_describe' && row.result === 'error' &&
+        row.tenant_id === tenant && row.connection_id === gatewayId && row.model === model &&
+        row.execution_id === null && row.unpriced === true && row.audio_seconds === 0 &&
+        row.prompt_tokens === 0 && row.completion_tokens === 0 && row.total_tokens === 0 &&
+        row.cache_read_tokens === 0 && row.cache_creation_tokens === 0) catalogErrors++;
+    else rows.push(row);
+  }
+  return {rows, catalogErrors};
+}
+
 export function checkedUsage(rows, phase, gatewayId, model) {
   const [probe, ...work] = rows.filter(row => row.result === 'success');
   const expected = ['success'];
