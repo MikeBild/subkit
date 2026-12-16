@@ -38,6 +38,8 @@ test('local budget fixture meters model steps independently of the setup probe',
     const model = provider.responses('gpt-4.1-mini');
     await assert.rejects(generateText({model, prompt: 'unexpected', maxRetries:0}));
     assert.equal(calls(), '1\n2\n');
+    assert.equal(readFileSync(join(cwd, 'provider-events'), 'utf8'),
+      'probe\nresponses\nprobe\nchat\nmissing_marker\ninvalid\n');
   } finally {
     if (child.exitCode === null && child.signalCode === null) {
       const closed = once(child, 'close');
@@ -46,4 +48,12 @@ test('local budget fixture meters model steps independently of the setup probe',
     }
     rmSync(cwd, {recursive:true, force:true});
   }
+});
+
+test('timeout summary keeps only known observations', async () => {
+  const {timeoutSummary} = await import('./observation.mjs');
+  const message = timeoutSummary({status:'failed',error:{code:'private diagnostic'}},
+    [{key:'ask',status:'failed',code:'model_provider_error'}, {key:'private name',status:'private value'}],
+    ['probe','different_model','private message']);
+  assert.equal(message, 'execution=failed error=other\nstep=ask status=failed error=model_provider_error\nstep=other status=other error=none\nprovider=probe,different_model,other');
 });

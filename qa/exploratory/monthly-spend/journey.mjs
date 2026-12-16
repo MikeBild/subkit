@@ -1,3 +1,4 @@
+import {timeoutSummary} from './observation.mjs';
 import {modelStep} from './model-step.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -43,13 +44,27 @@ async function api(method, path, {key = admin, body, want, environment} = {}) {
   if (want !== undefined) assert.equal(response.status, want, method + ' ' + hide(path) + ' ' + data.code);
   return data;
 }
+let lastDetail;
+function reportTimeout() {
+  let rows = [];
+  let events = [];
+  try {
+    if (lastDetail) rows = sql(`SELECT coalesce(jsonb_agg(jsonb_build_object('key',step_key,'status',status,'code',error->>'code') ORDER BY step_index),'[]') FROM execution_steps WHERE execution_id='${lastDetail.id}'`);
+  } catch { console.error('step readback unavailable'); }
+  try { events = readFileSync('provider-events', 'utf8').trim().split('\n'); }
+  catch { console.error('provider readback unavailable'); }
+  console.error(timeoutSummary(lastDetail?.value, rows, events));
+  console.error('model-calls=' + counts.model + ' prepare=' + counts.prepare + ' finished=' + counts.finished);
+}
 async function waitFor(read, matches, description, timeout = 22000) {
+  lastDetail = undefined;
   const limit = Date.now() + timeout;
   while (Date.now() < limit) {
     const value = await read();
     if (matches(value)) return value;
     await sleep(400);
   }
+  try { reportTimeout(); } catch { console.error('timeout readback unavailable'); }
   throw new Error('Timeout observing ' + description);
 }
 function sql(query) {
@@ -136,8 +151,11 @@ async function run(workflow, authority) {
   assert.match(value.execution_id, /^[a-f0-9-]{36}$/);
   return value.execution_id;
 }
-function detail(id) {
-  return api('GET', '/v1/executions/' + id, {key: member, want: 200});
+async function detail(id) {
+  assert.match(id, /^[a-f0-9-]{36}$/);
+  const value = await api('GET', '/v1/executions/' + id, {key: member, want: 200});
+  lastDetail = {id, value};
+  return value;
 }
 const state = value => ({status: value.status, waiting_reason: value.waiting_reason, error: value.error?.code,
   execution_id: value.execution_id ?? value.id});

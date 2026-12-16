@@ -4,8 +4,10 @@ import {createServer} from 'node:http';
 const model = 'gpt-4.1-mini';
 const result = JSON.stringify({summary: 'synthetic priced result'});
 let calls = 0;
+const record = value => appendFileSync('provider-events', value + '\n');
 const server = createServer(async (req, res) => {
   const send = (status, data) => {
+    if (status !== 200) record(({404: 'unsupported', 400: 'invalid', 413: 'oversize'})[status] ?? 'other');
     res.writeHead(status, {'content-type': 'application/json'});
     res.end(JSON.stringify(data));
   };
@@ -30,7 +32,11 @@ const server = createServer(async (req, res) => {
     ? messages[0].content : undefined;
   const prompt = Array.isArray(content) && content.length === 1 ? content[0]?.text : content;
   const probe = prompt === 'Reply with OK.';
-  if (body?.model !== model || body.stream || (!probe && !JSON.stringify(messages ?? '').includes('monthly-spend-marker')))
+  const marked = JSON.stringify(messages ?? '').includes('monthly-spend-marker');
+  record(body?.model !== model ? 'different_model' : body.stream ? 'stream' : probe ? 'probe'
+    : !marked ? 'missing_marker'
+    : req.url === '/v1/responses' ? 'responses' : 'chat');
+  if (body?.model !== model || body.stream || (!probe && !marked))
     return send(400, {code: 'unexpected_model_request'});
   const text = probe ? 'OK' : result;
   const tokens = probe ? 1 : 1000000;
@@ -53,4 +59,5 @@ const server = createServer(async (req, res) => {
   });
 });
 writeFileSync('model-calls', '');
+writeFileSync('provider-events', '');
 server.listen(0, '127.0.0.1', () => writeFileSync(process.argv[2], String(server.address().port)));
