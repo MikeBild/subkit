@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "e9b1d9843f5cdfc9ba038e76746aab0fa8d34d36",
+  "source": "5c4ddf1de4540180de91180ddb91387892af872e",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2836,6 +2836,23 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "OAuth sign-in for a connector with its own client id no longer borrows the template's client secret. Without a matching secret, the sign-in stops before you leave for the provider.",
         "Tabs on detail pages follow the address bar again, also after quick switching and back navigation."
       ]
+    },
+    {
+      "version": "v14.11.9",
+      "notes": [],
+      "highlights": [
+        "A task can no longer bind a confidential workflow. Saving it is refused and names the workflow, instead of a task that saves but can never run.",
+        "The task's permission dialog says how to fix such a task: make the workflow not confidential in the chat, then allow the task again."
+      ]
+    },
+    {
+      "version": "v14.12.0",
+      "notes": [],
+      "highlights": [
+        "One piece of work stays in one chat. MCP clients pass a `correlation_key` to continue their conversation instead of opening another one, also when several requests arrive at once, and `POST /v1/conversations` answers a key that is already in use with the conversation to continue.",
+        "The Cockpit continues your open chat about a workflow and puts the prepared text into its message box, without sending it. Starting a new chat stays one click away, and the chat list groups conversations by what they are about.",
+        "When a decision in the chat fails because your session ended, the Cockpit asks you to sign in again instead of showing a generic error."
+      ]
     }
   ],
   "unpublished": {
@@ -3214,6 +3231,17 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     "14.11.9": [
       "A task can no longer bind a confidential workflow. Saving it is refused and names the workflow, instead of a task that saves but can never run.",
       "The task's permission dialog says how to fix such a task: make the workflow not confidential in the chat, then allow the task again."
+    ],
+    "14.12.0": [
+      "One piece of work stays in one chat. MCP clients pass a `correlation_key` to continue their conversation instead of opening another one, also when several requests arrive at once, and `POST /v1/conversations` answers a key that is already in use with the conversation to continue.",
+      "The Cockpit continues your open chat about a workflow and puts the prepared text into its message box, without sending it. Starting a new chat stays one click away, and the chat list groups conversations by what they are about.",
+      "When a decision in the chat fails because your session ended, the Cockpit asks you to sign in again instead of showing a generic error."
+    ],
+    "14.12.1": [
+      "Long chats that were compacted keep their most recent replies. After a compaction the assistant sees the kept messages again, in the order they were written.",
+      "A single-choice question in the chat sends with one click on the option.",
+      "A connector read that the service answers with \"too many requests\" or \"temporarily unavailable\" is retried once, never a write.",
+      "In SubKit Desktop, signing in to an MCP connector opens in the sign-in sheet."
     ]
   }
 };

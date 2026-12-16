@@ -1,4 +1,6 @@
 export const OAUTH_CALLBACK_PATH = "/v1/oauth/callback";
+export const MCP_OAUTH_CALLBACK_PATH = "/v1/connectors/mcp/oauth/callback";
+const CALLBACK_PATHS: ReadonlySet<string> = new Set([OAUTH_CALLBACK_PATH, MCP_OAUTH_CALLBACK_PATH]);
 export const SIGNIN_FINISHED_EVENT = "connector.oauth.signin_finished";
 
 export type SheetPhase = "open" | "succeeded" | "failed";
@@ -28,7 +30,7 @@ export function isConnectorSignIn(raw: string, serverOrigin: string): boolean {
   if (!url.searchParams.get("client_id")) return false;
   const redirect = parse(url.searchParams.get("redirect_uri") ?? "");
   return Boolean(
-    redirect && redirect.origin === serverOrigin && redirect.pathname === OAUTH_CALLBACK_PATH,
+    redirect && redirect.origin === serverOrigin && CALLBACK_PATHS.has(redirect.pathname),
   );
 }
 

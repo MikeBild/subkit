@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   index,
   integer,
@@ -102,6 +103,7 @@ export const conversationMessages = pgTable(
     tokens_in: integer("tokens_in"),
     tokens_out: integer("tokens_out"),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    seq: bigint("seq", { mode: "number" }).default(sql`nextval('conversation_event_seq')`),
   },
   (t) => [index("conversation_messages_conv_created_idx").on(t.conversation_id, t.created_at)],
 );
@@ -131,6 +133,7 @@ export const conversationToolCalls = pgTable(
       .default([])
       .notNull(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    seq: bigint("seq", { mode: "number" }).default(sql`nextval('conversation_event_seq')`),
   },
   (t) => [
     index("conversation_tool_calls_conv_created_idx").on(t.conversation_id, t.created_at),
