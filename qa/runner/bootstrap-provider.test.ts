@@ -22,7 +22,12 @@ function fixture(name: string, suite = "") {
 }
 
 for (const name of [
-  "airtable", "business-data", "finance", "intercom", "notion", "twilio",
+  "airtable",
+  "business-data",
+  "finance",
+  "intercom",
+  "notion",
+  "twilio",
   "exploratory/operator-caller-turn-conflict",
   "exploratory/operator-replay-after-crash",
 ]) {

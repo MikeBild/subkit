@@ -41,3 +41,12 @@ Shell edges own processes and Compose cleanup; HTTP edges remain in the drivers.
 Reuse exploratory drivers rather than duplicate their provider/receiver logic.
 Current signed main is the target; v12.1.6 is historical per the approved check.
 No product changes, shared runner changes, or acceptance-criterion changes.
+
+## Acceptance rework: synthetic bootstrap
+
+Both isolated production Engine commands must explicitly set SUBKIT_ALLOW_MOCK=1
+alongside LLM_PROVIDER=mock. The crash fixture uses the same start function before
+and after SIGKILL. Regression tests execute those clean environments with printenv
+at the Engine boundary, so an ambient setting cannot hide a missing opt-in.
+Direct verification uses the job PostgreSQL and S3 with unchanged journey drivers;
+Compose isolation and teardown still require the Docker runner.
