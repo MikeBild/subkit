@@ -1,3 +1,4 @@
+import {forecastDeals, checkForecast, readForecast} from './forecast.mjs';
 import {checkSweep} from './sweep.mjs';
 import {installRecipe, contactRequest} from './install.mjs';
 import assert from 'node:assert/strict';
@@ -240,27 +241,15 @@ try {
       const before=await state();
       const pipeline=await runRecipe(row,'list-pipelines',{});
       const owners=await runRecipe(row,'list-owners',{});
-      const released=await runRecipe(row,'list-deals',{});
-      let deals=released;
-      if(released.diagnostic?.stage==='save-draft'){
-        deals=await runRecipe(row,'list-deals',{}, {slot:'edited-transform-and-owner-projection',edit(definition){
-          const [list,transform]=definition.steps;
-          list.query.properties+=',pipeline,hubspot_owner_id';
-          transform.language='javascript';
-          transform.expression='const rows = input.scope.list.data; return rows.map(({id,properties}) => ({ id, name: properties.dealname, amount: properties.amount, stage: properties.dealstage, pipeline: properties.pipeline, owner: properties.hubspot_owner_id }));';
-        }});
-      }
+      const deals=await forecastDeals(row,runRecipe);
       [pipeline,owners,deals].forEach(good);
       const stages=records(output(pipeline),o=>o.metadata?.probability!==undefined);
       const agents=records(output(owners),o=>o.firstName&&o.lastName);
       const result=records(output(deals),o=>o.amount&&o.stage);
-      const mapped=result.map(d=>[d.id,d.amount,stages.find(s=>s.id===d.stage)?.label,agents.find(o=>o.id===d.owner)?.firstName]);
-      row.actual={mapped};
-      assert.deepEqual(mapped,before.deals.map(d=>[d.id,d.properties.amount,
-        before.pipelines[0].stages.find(s=>s.id===d.properties.dealstage).label,
-        before.owners.find(o=>o.id===d.properties.hubspot_owner_id).firstName]));
+      row.actual={mapped:checkForecast(result,stages,agents,before)};
+      row.actual.cockpit=await readForecast(session.page,base,deals.attempts[0]);
       assert.deepEqual((await state()).deals,before.deals);
-      row.status=released.result==='executed'?'passed':'original-blocked-edited-variant-passed';
+      row.status='passed-with-explicit-configuration';
     });
 
   await goal('postmortem-due-list-and-persisted-watermark',
