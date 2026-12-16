@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+import { deflateSync } from "node:zlib";
 import { and, eq } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../../auth/types.ts";
 import { auditLog, externalApprovalPolicies, files } from "../../../db/schema/index.ts";
@@ -112,6 +113,37 @@ function expectEgressAsk(envelope: ToolEnvelope): string {
   expect(JSON.stringify(envelope.confirm)).toContain("egress");
   expect(JSON.stringify(envelope)).not.toContain("AGB-START");
   return envelope.confirm.tool_call_id;
+}
+
+function scanOnlyPdf(pages: number): Buffer {
+  const pixels = deflateSync(Buffer.alloc(64 * 64 * 3, 200)).toString("binary");
+  const pageIds = Array.from({ length: pages }, (_, index) => 3 + index * 3);
+  const objects = [
+    "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+    `2 0 obj\n<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pages} >>\nendobj\n`,
+  ];
+  for (const id of pageIds) {
+    const content = "q 595 0 0 842 0 0 cm /Scan Do Q";
+    objects.push(
+      `${id} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${id + 1} 0 R /Resources << /XObject << /Scan ${id + 2} 0 R >> >> >>\nendobj\n`,
+      `${id + 1} 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n`,
+      `${id + 2} 0 obj\n<< /Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${pixels.length} >>\nstream\n${pixels}\nendstream\nendobj\n`,
+    );
+  }
+  const header = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  let body = "";
+  for (const object of objects) {
+    offsets.push(Buffer.byteLength(header + body, "binary"));
+    body += object;
+  }
+  let xref = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) xref += `${offset.toString().padStart(10, "0")} 00000 n \n`;
+  const start = Buffer.byteLength(header + body, "binary");
+  return Buffer.from(
+    `${header}${body}${xref}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`,
+    "binary",
+  );
 }
 
 describe("large documents over MCP call_connector", () => {
@@ -270,6 +302,24 @@ describe("large documents over MCP call_connector", () => {
     await setEgressRules(env.tenant_id, [{ connector_id: env.connector_id, mode: "allow" }]);
     const text = okData(await readFile(deps, { file: stored?.$file }));
     expect(String(text.text)).toContain("Rechnung");
+  }, 60_000);
+
+  test("a PDF made only of scanned pages says it has no text layer", async () => {
+    const env = await seedProbeConnector({ slug: "scan_only" });
+    const deps = depsFor(principalFor(env.tenant_id, "71111111-1111-4111-8111-111111111111"));
+    const { row } = await persistInlineUpload(ctx.db, {
+      tenant_id: env.tenant_id,
+      actor_id: null,
+      filename: "Vertrag.pdf",
+      content_type: "application/pdf",
+      bytes: scanOnlyPdf(3),
+    });
+    await setEgressRules(env.tenant_id, [{ connector_id: null, mode: "allow" }]);
+    const result = await readFile(deps, { file: `fid_${row.id}` });
+    expect(result.status).toBe("error");
+    if (result.status !== "error") throw new Error("expected an error");
+    expect(result.error_code).toBe("file_no_text_layer");
+    expect(result.message).toContain("scanned images");
   }, 60_000);
 
   test("read_file pages long text with next_offset until it is null", async () => {
