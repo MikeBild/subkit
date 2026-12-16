@@ -132,6 +132,18 @@ class SecondReleaseTest(unittest.TestCase):
         first = journeys.JOURNEYS[0]
         self.assertGreater(result["lines"][first.id][0][1], 17)
 
+    def test_duplicate_text_uses_cited_line_and_tracks_a_moved_quote(self):
+        journey = journeys.by_id()["desktop-connect-real-server-shows-connected-version"]
+        path, line, quote = next(item for item in journey.basis if item[2] == "Version {version}")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / path
+            source.parent.mkdir(parents=True)
+            source.write_text(quote + "\n" * (line - 1) + quote)
+            self.assertIn([path, line], expectations.check(root)["lines"][journey.id])
+            source.write_text("\n" + quote)
+            self.assertIn([path, 2], expectations.check(root)["lines"][journey.id])
+
     def test_dropped_quote_skips_only_the_journeys_that_cite_it(self):
         quote = "This invitation was already used"
         result = expectations.check(self.make_release(drop=quote))
