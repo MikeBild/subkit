@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const placeholder = '00000000-0000-0000-0000-000000000000';
 const prefix = '${connector.hubspot.base_url}';
 
-export function installRecipe(recipe, connector, configure = false) {
+export function installRecipe(recipe, connector, {bindLegacyContact = false} = {}) {
   assert.match(connector, /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i);
   assert.notEqual(connector, placeholder);
   const required = recipe.required_connectors ?? [];
@@ -24,7 +24,8 @@ export function installRecipe(recipe, connector, configure = false) {
       assert.equal(step.connector_id, undefined);
       assert.equal(step.path, undefined);
       assert.ok(typeof step.url === 'string' && step.url.startsWith(prefix + '/crm/v3/'));
-      if (!configure) continue;
+      if (!bindLegacyContact) continue;
+      assert.ok(['create-contact', 'search-contacts-by-email'].includes(recipe.slug));
       step.path = step.url.slice(prefix.length);
       delete step.url;
     }
