@@ -227,7 +227,7 @@ jobs:
           set -euo pipefail
           retry() { local n=1; until "$@"; do (( n >= 3 )) && return 1; sleep $(( n * 10 )); n=$(( n + 1 )); done; }
           retry npm ci --no-audit --no-fund --prefix qa
-          retry qa/node_modules/.bin/playwright install --with-deps chromium
+          retry bash scripts/journey-chromium.sh qa/node_modules/.bin/playwright
           retry sudo apt-get install -y -qq python3-pexpect jq >/dev/null
           echo "QA_CHROMIUM_EXECUTABLE=$(node -e "console.log(require('./qa/node_modules/playwright').chromium.executablePath())")" >> "$GITHUB_ENV"
           echo "QA_PLAYWRIGHT_MODULE=$PWD/qa/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
@@ -244,7 +244,7 @@ jobs:
           set -euo pipefail
           retry() { local n=1; until "$@"; do (( n >= 3 )) && return 1; sleep $(( n * 10 )); n=$(( n + 1 )); done; }
           retry bun install --frozen-lockfile
-          retry node_modules/.bin/playwright install --with-deps chromium
+          retry bash scripts/journey-chromium.sh node_modules/.bin/playwright
       - name: Install Web Clipper desktop tools
         if: ${{ contains(matrix.suites, 'clipper-nightly') }}
         timeout-minutes: 10
@@ -253,7 +253,7 @@ jobs:
           retry() { local n=1; until "$@"; do (( n >= 3 )) && return 1; sleep $(( n * 10 )); n=$(( n + 1 )); done; }
           retry sudo apt-get install -y -qq xdotool imagemagick python3-pyatspi at-spi2-core libglib2.0-bin openbox >/dev/null
           retry npm ci --no-audit --no-fund --prefix qa/exploratory/clipper-hosted
-          retry qa/exploratory/clipper-hosted/node_modules/.bin/playwright install --with-deps chromium
+          retry bash scripts/journey-chromium.sh qa/exploratory/clipper-hosted/node_modules/.bin/playwright
       - name: Verify the isolated Linux restart
         if: ${{ contains(matrix.suites, 'launcher-cockpit-source-query-isolated') }}
         run: bun test qa/runner/source-restart.test.mjs
