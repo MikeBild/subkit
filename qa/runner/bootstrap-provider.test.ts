@@ -21,7 +21,11 @@ function fixture(name: string, suite = "") {
   return result.trim().split("\n");
 }
 
-for (const name of ["airtable", "business-data", "finance", "intercom", "notion", "twilio"]) {
+for (const name of [
+  "airtable", "business-data", "finance", "intercom", "notion", "twilio",
+  "exploratory/operator-caller-turn-conflict",
+  "exploratory/operator-replay-after-crash",
+]) {
   test(`${name} opts the isolated production engine into synthetic bootstrap`, () => {
     const env = fixture(name);
     expect(env).toContain("NODE_ENV=production");
