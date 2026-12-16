@@ -10,7 +10,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {createOpenAI} from '@ai-sdk/openai';
 import {createOpenAICompatible} from '@ai-sdk/openai-compatible';
 import {generateText, streamText, jsonSchema, Output} from 'ai';
-import {modelStep, localGateway} from './model-step.mjs';
+import {modelStep, localGateway, checkedUsage} from './model-step.mjs';
 
 test('local budget fixture meters model steps independently of the setup probe', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'monthly-provider-'));
@@ -66,4 +66,25 @@ test('timeout summary keeps only known observations', async () => {
     [{key:'ask',status:'failed',code:'model_provider_error'}, {key:'private name',status:'private value'}],
     ['probe','different_model','private message']);
   assert.equal(message, 'execution=failed error=other\nstep=ask status=failed error=model_provider_error\nstep=other status=other error=none\nprovider=probe,different_model,other');
+});
+
+test('only the single unbilled pre-call refusal separates the two paid workflow steps', () => {
+  const model = 'gpt-4.1-mini';
+  const probe = {model, flow: 'capability_test', result: 'success', connection_id: 'local',
+    source: 'catalog_estimate', currency: 'USD', amount: 0, completion_tokens: 0};
+  const first = {...probe, flow: 'workflow_step', amount: 21, execution_id: 'first', completion_tokens: 1000000};
+  const refusal = {model, flow: 'workflow_step', result: 'quota_exhausted', spend_refusal: true,
+    connection_id: null, execution_id: null, unpriced: true, latency_ms: 0, prompt_tokens: 0, completion_tokens: 0, total_tokens: 0};
+  const second = {...first, execution_id: 'second'};
+  const check = (rows, phase) => checkedUsage(rows, phase, 'local', model);
+  assert.deepEqual(check([probe], 'setup'), []);
+  assert.deepEqual(check([probe, first], 'threshold'), [first]);
+  assert.deepEqual(check([probe, first, refusal], 'parked'), [first]);
+  assert.deepEqual(check([probe, first, refusal, second], 'resumed'), [first, second]);
+  for (const change of [{latency_ms: 1}, {unpriced: false}, {total_tokens: 1}, {spend_refusal: false},
+    {result: 'error'}, {connection_id: 'local'}, {flow: 'other'}])
+    assert.throws(() => check([probe, first, {...refusal, ...change}], 'parked'));
+  assert.throws(() => check([probe, first], 'parked'));
+  assert.throws(() => check([probe, first, refusal, refusal, second], 'resumed'));
+  assert.throws(() => check([probe, first, refusal, {...second, connection_id: null}], 'resumed'));
 });

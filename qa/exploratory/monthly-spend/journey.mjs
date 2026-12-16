@@ -1,5 +1,5 @@
 import {timeoutSummary} from './observation.mjs';
-import {modelStep, localGateway} from './model-step.mjs';
+import {modelStep, localGateway, checkedUsage} from './model-step.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {appendFileSync, readFileSync} from 'node:fs';
@@ -79,24 +79,15 @@ function stepCounts(id) {
   return sql(`SELECT coalesce(jsonb_object_agg(step_key,n),'{}') FROM
     (SELECT step_key,count(*) AS n FROM execution_steps WHERE execution_id='${id}' AND status='succeeded' GROUP BY step_key) t;`);
 }
-function usage() {
+function usage(phase) {
   const rows = sql(`SELECT coalesce(jsonb_agg(t ORDER BY t.created_at),'[]') FROM
     (SELECT execution_id, flow, model, prompt_tokens, completion_tokens, total_tokens, result,
-      created_at, connection_id, connection_cost->>'price_source' AS source,
+      created_at, connection_id, latency_ms, error='llm_spend_limit_reached' AS spend_refusal,
+      connection_cost IS NULL AS unpriced, connection_cost->>'price_source' AS source,
       connection_cost->>'currency' AS currency, connection_cost->'amount' AS amount
      FROM llm_usage) t;`);
-  const [probe, ...work] = rows;
-  assert.equal(probe?.flow, 'capability_test');
-  for (const row of rows) {
-    assert.equal(row.connection_id, gatewayId);
-    assert.equal(row.model, model);
-    assert.equal(row.result, 'success');
-    assert.equal(row.currency, 'USD');
-    assert.equal(row.source, 'catalog_estimate');
-    assert.equal(row.amount, row === probe ? 0 : 21);
-    assert.equal(row.completion_tokens, row === probe ? 0 : 1000000);
-  }
-  assert.ok(work.every(row => row.flow === 'workflow_step'));
+  const work = checkedUsage(rows, phase, gatewayId, model);
+  record('usage-ledger', {phase, rows});
   return work;
 }
 async function login(key) {
@@ -213,7 +204,7 @@ try {
   const route = sql("SELECT jsonb_agg(jsonb_build_array(c.id,c.kind,c.base_url,c.preset_id,r.model)) " +
     "FROM llm_role_routes r JOIN llm_connections c ON c.id=r.connection_id WHERE r.role='background';");
   assert.deepEqual(route, [[gatewayId, gateway.kind, gateway.base_url, gateway.preset_id, model]]);
-  assert.deepEqual(usage(), []);
+  assert.deepEqual(usage('setup'), []);
   assert.equal(counts.model, 0);
   record('model-route', {role: 'background', local: true, preset: gateway.preset_id, model});
   const ordinaryConnector = await api('POST', '/v1/connectors', {want: 201, body: {
@@ -246,9 +237,9 @@ try {
   const first = await run(workflow, authority);
   await waitFor(() => detail(first), value => value.status === 'succeeded', 'first execution success');
   const reached = await waitFor(readBudget, value => value.state === 'reached', 'priced spend posted');
-  record('threshold', {budget: reached, counts: {...counts}, usage: usage()});
+  const initialUsage = usage('threshold');
+  record('threshold', {budget: reached, counts: {...counts}, usage: initialUsage});
   assert.equal(reached.spent_usd, 21);
-  const initialUsage = usage();
   assert.equal(counts.model, 1);
   assert.equal(initialUsage.length, 1);
   assert.equal(initialUsage[0].execution_id, first);
@@ -260,7 +251,7 @@ try {
   await sleep(1500);
   const stillWaiting = await detail(pending);
   const unchangedWhileParked = counts.model === before.model && counts.finished === before.finished;
-  const parkedUsage = usage();
+  const parkedUsage = usage('parked');
   goal('workspace-monthly-spend-park', 'After $21 synthetic spend against $20, the next run parks before invoking the provider',
     {budget: reached, waiting: state(waiting), reread: state(stillWaiting), counts: before, waitingSteps, initialUsage, parkedUsage},
     parkedUsage.length === 1 && parkedUsage[0].execution_id === first &&
@@ -290,7 +281,7 @@ try {
     return {http: response.status, status: data.status, waiting_reason: data.waiting_reason};
   }, pending);
   const audits = sql("SELECT coalesce(jsonb_agg(action ORDER BY ts),'[]') FROM audit_log WHERE action LIKE '%spend_limit%' OR action='execution.budget_parked';");
-  const rows = usage();
+  const rows = usage('resumed');
   goal('workspace-monthly-spend-raise-and-resume', 'A finance owner raises the budget in Cockpit. The same run completes once without replaying its earlier step and the new limit survives a fresh session',
     {resumed: state(done), reopenedRun: state(reread), freshBrowserRun: browserRead, budget: after, visibleLimit: visible,
       counterDeltas: {model: counts.model - before.model, prepare: counts.prepare - before.prepare,

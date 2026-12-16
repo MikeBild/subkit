@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+
 export function localGateway(port) {
   if (!/^[1-9][0-9]{0,4}$/.test(port) || Number(port) > 65535) throw new Error('Invalid fixture port');
   return {
@@ -19,3 +21,37 @@ export const modelStep = {
     properties: {summary: {type: 'string'}},
   },
 };
+
+export function checkedUsage(rows, phase, gatewayId, model) {
+  const [probe, ...work] = rows.filter(row => row.result === 'success');
+  const expected = ['success'];
+  if (phase !== 'setup') expected.push('success');
+  if (phase === 'parked' || phase === 'resumed') expected.push('quota_exhausted');
+  if (phase === 'resumed') expected.push('success');
+  assert.deepEqual(rows.map(row => row.result), expected, phase + ' ledger sequence');
+  if (expected.includes('quota_exhausted')) {
+    const refusal = rows[2];
+    assert.equal(refusal.flow, 'workflow_step');
+    assert.equal(refusal.model, model);
+    assert.equal(refusal.spend_refusal, true);
+    assert.equal(refusal.connection_id, null);
+    assert.equal(refusal.execution_id, null);
+    assert.equal(refusal.unpriced, true);
+    assert.equal(refusal.latency_ms, 0);
+    assert.equal(refusal.prompt_tokens, 0);
+    assert.equal(refusal.completion_tokens, 0);
+    assert.equal(refusal.total_tokens, 0);
+  }
+  assert.equal(probe?.flow, 'capability_test');
+  for (const row of [probe, ...work]) {
+    assert.equal(row.connection_id, gatewayId);
+    assert.equal(row.model, model);
+    assert.equal(row.result, 'success');
+    assert.equal(row.currency, 'USD');
+    assert.equal(row.source, 'catalog_estimate');
+    assert.equal(row.amount, row === probe ? 0 : 21);
+    assert.equal(row.completion_tokens, row === probe ? 0 : 1000000);
+  }
+  assert.ok(work.every(row => row.flow === 'workflow_step'));
+  return work;
+}
