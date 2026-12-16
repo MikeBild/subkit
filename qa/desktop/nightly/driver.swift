@@ -948,14 +948,18 @@ for (index, step) in script.enumerated() {
   if index > 0 { dismissUpdateAlertIfShown(force: true) }  // step 0 attaches to the process
   let begin = Date()
   let (ok, detail) = execute(step)
+  // Once the scoped disclosure is open, a missing exact name is a failed
+  // assertion. Targeting or opening failures remain harness failures.
+  let isAssertion = (step["assert"] as? Bool ?? false) ||
+    ((step["op"] as? String == "stdio_tool_details") && (detail["disclosure_open"] as? Bool == true))
   var row: [String: Any] = ["index": index, "op": step["op"] as? String ?? "", "ok": ok, "detail": detail,
-                            "assert": step["assert"] as? Bool ?? false,
+                            "assert": isAssertion,
                             "seconds": (Date().timeIntervalSince(begin) * 100).rounded() / 100]
   if let label = step["label"] as? String { row["label"] = label }
   steps.append(row)
   writeTranscript("running", failed: nil)
   if !ok && !(step["optional"] as? Bool ?? false) {
-    outcome = (step["assert"] as? Bool ?? false) ? "assertion_failed" : "step_failed"
+    outcome = isAssertion ? "assertion_failed" : "step_failed"
     failedStep = row
     // Accessibility dump of what the driver saw at the failing step (harness-vs-product diagnosis).
     if !stdioPrivateEvidence { failedStep?["ax_texts"] = Array(allTexts().prefix(200)) }
