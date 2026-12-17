@@ -8,6 +8,7 @@ import {
   type Subject,
   validateSubject,
 } from "../core/subject.ts";
+import { buildSubjectImage } from "./subject-build.ts";
 import { capture, readJson, sha256File } from "./system.ts";
 
 const MAIN_ASSETS = [
@@ -41,18 +42,21 @@ export async function dockerAvailable(cwd: string): Promise<boolean> {
 async function buildImageAssets(root: string, outDir: string, commit: string, version: string) {
   const image = `subkit-qa-subject:main-${commit.slice(0, 12)}`;
   if (!(await imageExists(root, image)))
-    await docker(
-      root,
-      "build",
-      "-q",
-      "-t",
-      image,
-      "--build-arg",
-      `ENGINE_VERSION=${version}`,
-      "--label",
-      `org.opencontainers.image.revision=${commit}`,
-      ".",
-    );
+    await buildSubjectImage(root, async (fileArgs) => {
+      await docker(
+        root,
+        "build",
+        ...fileArgs,
+        "-q",
+        "-t",
+        image,
+        "--build-arg",
+        `ENGINE_VERSION=${version}`,
+        "--label",
+        `org.opencontainers.image.revision=${commit}`,
+        ".",
+      );
+    });
   const runtime = (await docker(root, "create", image)).trim();
   try {
     await docker(
