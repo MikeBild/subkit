@@ -4,10 +4,10 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 
 **Goal:** Keep an active budgeted turn when a second idempotency key conflicts  
 **Who:** Public API caller with a configured caller budget  
-**Given:** Managed Cloud, signed v12.1.6 Engine, synthetic OIDC caller, disposable PostgreSQL and S3-compatible store, independently gated synthetic HTTP provider.  
+**Given:** Managed Cloud, signed Engine from the runner-selected subject, synthetic OIDC caller, disposable PostgreSQL and S3-compatible store, independently gated synthetic HTTP provider.  
 **When:** Hold the first provider request for one caller-budget unit, submit a second idempotency key for that unit, replay the original request, release the provider, and reopen the original result and history.  
 **Read back through:** Public HTTP and independent synthetic HTTP provider  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `http-operator-caller-turn-conflict`
 
 **Then (acceptance criteria):**
 
