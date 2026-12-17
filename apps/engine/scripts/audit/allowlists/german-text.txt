@@ -989,7 +989,6 @@ qa/journeys/cockpit/workflow-review-ignores-personal-production-default.md      
 qa/journeys/cockpit/workflow-review-retain-approval-after-effect-narrowing.md                                          1
 qa/journeys/cockpit/workflow-schedule-history-coalesces-same-held-reason.md                                            2
 qa/journeys/cockpit/workspace-monthly-spend-member-task-continues-this-month.md                                        6
-qa/journeys/cockpit/workspace-monthly-spend-park-and-resume-model-work.md                                              6
 qa/journeys/cockpit/workspace-zone-preserves-existing-personal-override.md                                             5
 qa/journeys/desktop/desktop-language-switch-localizes-menu-bar.md                                                      1
 qa/journeys/desktop/README.md                                                                                          1

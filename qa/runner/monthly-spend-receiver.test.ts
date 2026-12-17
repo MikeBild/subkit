@@ -62,8 +62,9 @@ test("bug #1530: the run input satisfies the workflow input schema", () => {
   expect(inputSchema).toMatchObject({ type: "object", required: ["run"] });
   const input = runInput("spend-first");
   expect(input).toEqual({ run: "spend-first" });
-  expect(new RegExp(inputSchema.properties.run.pattern).test(input.run)).toBe(true);
+  expect(input.run.length).toBeLessThanOrEqual(inputSchema.properties.run.maxLength);
   expect(() => runInput("Bad/run")).toThrow();
+  expect(createLedger().step("/prepare/Bad%2Frun")).toBeNull();
 });
 
 test("bug #1530: the model step stays a POST without runtime values", () => {

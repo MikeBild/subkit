@@ -2,11 +2,23 @@
 // receiver ledger that counts the requests each run causes.
 export const STEP_NAMES = ['prepare', 'finished', 'control'];
 
-export const stepPath = name => '/' + name;
+// Each run carries its own tag, and every non-model step reaches the receiver
+// on /<step>/<tag>. The scheduled endpoint-contract scan only probes GET steps
+// without placeholders, so it never reaches a counted route.
+const RUN_PATTERN = '^[a-z0-9][a-z0-9-]{0,62}$';
 
-export const runInput = () => ({});
+export const stepPath = name => '/' + name + '/${input.run}';
 
-export const inputSchema = undefined;
+export const inputSchema = {
+  type: 'object', required: ['run'], additionalProperties: false,
+  properties: {run: {type: 'string', minLength: 1, maxLength: 63}},
+};
+
+export function runInput(run) {
+  if (typeof run !== 'string' || !new RegExp(RUN_PATTERN).test(run))
+    throw new Error('run tag must match ' + RUN_PATTERN);
+  return {run};
+}
 
 const request = (id, connector_id, path, extra = {}) =>
   ({id, kind: 'request', method: 'GET', connector_id, path, ...extra});
@@ -25,8 +37,9 @@ export function controlWorkflowSteps({stepConnector}) {
 }
 
 export function parseStep(url) {
-  const name = String(url ?? '').slice(1);
-  return STEP_NAMES.includes(name) ? {name, run: null} : null;
+  const match = /^\/([a-z]+)\/([^/?#]+)$/.exec(String(url ?? ''));
+  if (!match || !STEP_NAMES.includes(match[1])) return null;
+  return new RegExp(RUN_PATTERN).test(match[2]) ? {name: match[1], run: match[2]} : null;
 }
 
 export function createLedger() {
