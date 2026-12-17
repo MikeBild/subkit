@@ -10,6 +10,11 @@ export function __setSdkAuthForTests(fn: typeof auth | null): void {
 export const sdkAuth: typeof auth = async (provider, options) => {
   if (override) return override(provider, options);
   if (provider instanceof McpDbOAuthClientProvider)
-    await preloadMcpOAuthDiscovery(provider, options.serverUrl, options.fetchFn ?? provider.fetch);
+    await preloadMcpOAuthDiscovery(
+      provider,
+      options.serverUrl,
+      options.fetchFn ?? provider.fetch,
+      options.resourceMetadataUrl,
+    );
   return auth(provider, options);
 };
