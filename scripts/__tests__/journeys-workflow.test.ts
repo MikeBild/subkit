@@ -187,3 +187,19 @@ describe("journeys workflow wiring", () => {
     expect(result.stdout).toContain("::error title=journeys-no-report::");
   });
 });
+
+test("the Linux workbook journey uses the Python that imports openpyxl before the shard runs", () => {
+  const steps = jobs.linux?.steps ?? [];
+  const install = steps.findIndex((step) => step.run?.includes("python3-openpyxl"));
+  const run = steps.findIndex((step) => step.run?.includes("bun qa/runner/cli.ts run "));
+  expect(install).toBeGreaterThanOrEqual(0);
+  expect(run).toBeGreaterThan(install);
+  expect(steps[install]).toMatchObject({
+    if: `\${{ contains(matrix.suites, 'cli-workbook-extract') }}`,
+  });
+  const commands = steps[install]?.run ?? "";
+  expect(commands).toContain("/usr/bin/python3 -c 'from openpyxl import Workbook, load_workbook'");
+  expect(commands).toContain('echo "QA_WORKBOOK_PYTHON=/usr/bin/python3" >> "$GITHUB_ENV"');
+  const launcher = readFileSync(join(ROOT, "qa/cli/workbook-extract-managed.sh"), "utf8");
+  expect(launcher).toContain(`"\${QA_WORKBOOK_PYTHON:-python3}" qa/cli/workbook-extract.py`);
+});
