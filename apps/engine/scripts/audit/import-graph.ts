@@ -307,12 +307,7 @@ export function parseAffectedArgs(
   env: Readonly<Record<string, string | undefined>>,
 ): AffectedArgs | { error: string } {
   const workersRaw = env.SUBKIT_TEST_WORKERS ?? "4";
-  const out: AffectedArgs = {
-    list: false,
-    depth: null,
-    workers: Number(workersRaw),
-    range: null,
-  };
+  const out: AffectedArgs = { list: false, depth: null, workers: Number(workersRaw), range: null };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] as string;
     if (arg === "--list") out.list = true;
@@ -340,10 +335,7 @@ export function diffArgs(range: string | null): string[] {
   return range === null ? ["diff", "--name-only", "HEAD"] : ["diff", "--name-only", range];
 }
 
-export function summarize(outcomes: readonly RunOutcome[]): {
-  text: string;
-  failed: number;
-} {
+export function summarize(outcomes: readonly RunOutcome[]): { text: string; failed: number } {
   const failed = outcomes.filter((o) => o.exitCode !== 0);
   const lines = [`${outcomes.length - failed.length} passed, ${failed.length} failed`];
   for (const f of failed) lines.push(`  FAIL ${f.file} (exit ${f.exitCode})`);
