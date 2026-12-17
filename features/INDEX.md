@@ -47,3 +47,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-13 | Automate 3 cli journeys | Spec ready | features/QA-13-automate-3-cli-journeys |
 | QA-14 | Automate 3 mcp journeys | Spec ready | features/QA-14-automate-3-mcp-journeys |
 | QA-15 | Automate 2 http journeys | Spec ready | features/QA-15-automate-2-http-journeys |
+| QA-14470 | Verify Skills status groups through the rendered inventory table | Spec ready | features/QA-14470-verify-skills-status-groups-through-the-rendered |
