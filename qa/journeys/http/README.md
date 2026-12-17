@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 207 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 209 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -9,9 +9,9 @@
 | [api-caller-can-distinguish-budget-refund-before-dispatch-from-charge-after-dispatch](api-caller-can-distinguish-budget-refund-before-dispatch-from-charge-after-dispatch.md) | Keep a charge for a dispatched failure and refund a failure before dispatch | automated |
 | [api-caller-gets-byte-limit-refusal-before-budget-or-dispatch](api-caller-gets-byte-limit-refusal-before-budget-or-dispatch.md) | Refuse oversized UTF-8 input before allocating caller budget | automated |
 | [api-caller-gets-retry-after-for-daily-budget-refusal](api-caller-gets-retry-after-for-daily-budget-refusal.md) | Read the Retry-After header for an exhausted daily caller budget | automated |
-| [api-caller-keeps-active-turn-after-second-key-conflict](api-caller-keeps-active-turn-after-second-key-conflict.md) | Keep an active budgeted turn when a second idempotency key conflicts | spec only |
+| [api-caller-keeps-active-turn-after-second-key-conflict](api-caller-keeps-active-turn-after-second-key-conflict.md) | Keep an active budgeted turn when a second idempotency key conflicts | automated |
 | [api-caller-keeps-unicode-idempotency-key-at-openapi-length-limit](api-caller-keeps-unicode-idempotency-key-at-openapi-length-limit.md) | Submit and replay a Unicode idempotency key at the OpenAPI length limit | automated |
-| [api-caller-replays-accepted-execution-after-lost-response-and-engine-crash](api-caller-replays-accepted-execution-after-lost-response-and-engine-crash.md) | Recover an accepted execution after a lost response and an Engine crash | spec only |
+| [api-caller-replays-accepted-execution-after-lost-response-and-engine-crash](api-caller-replays-accepted-execution-after-lost-response-and-engine-crash.md) | Recover an accepted execution after a lost response and an Engine crash | automated |
 | [api-caller-reuses-budgeted-unit-after-cancellation-request](api-caller-reuses-budgeted-unit-after-cancellation-request.md) | Reuse a budgeted unit immediately after cancellation | spec only |
 | [app-retries-live-after-held-preparation-is-refused](app-retries-live-after-held-preparation-is-refused.md) | The app recovers when it asked for a held preview: the preview is refused and the same request without hold_writes runs live. | automated |
 | [app-token-failing-a-verification-rule-is-refused](app-token-failing-a-verification-rule-is-refused.md) | Make sure SubKit refuses an app token that fails any documented verification rule, so a forged, stale or foreign sign-in never runs the product workflow. | automated |

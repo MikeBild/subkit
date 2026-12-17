@@ -6327,6 +6327,52 @@
       "cases": [
         "cli-deliver-export-with-declared-media-type"
       ]
+    },
+    "http-operator-caller-turn-conflict": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-recovery/local.sh",
+        "operator-caller-turn-conflict"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "spec-results.json",
+        "release.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "api-caller-keeps-active-turn-after-second-key-conflict"
+      ]
+    },
+    "http-operator-replay-after-crash": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-recovery/local.sh",
+        "operator-replay-after-crash"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "spec-results.json",
+        "release.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "api-caller-replays-accepted-execution-after-lost-response-and-engine-crash"
+      ]
     }
   },
   "journeys": [
@@ -23727,7 +23773,7 @@
       "surface": "http",
       "persona": "Public API caller with a configured caller budget",
       "goal": "Keep an active budgeted turn when a second idempotency key conflicts",
-      "given": "Managed Cloud, signed v12.1.6 Engine, synthetic OIDC caller, disposable PostgreSQL and S3-compatible store, independently gated synthetic HTTP provider.",
+      "given": "Managed Cloud, signed Engine from the runner-selected subject, synthetic OIDC caller, disposable PostgreSQL and S3-compatible store, independently gated synthetic HTTP provider.",
       "action": "Hold the first provider request for one caller-budget unit, submit a second idempotency key for that unit, replay the original request, release the provider, and reopen the original result and history.",
       "expected": "The caller-budget API refuses a different key for a running unit with HTTP 409 turn_busy and stores no second execution. It replays the original key, and the original run finishes.",
       "readback": "The second key returned HTTP 409 turn_busy. The original key replayed with HTTP 202 and the same ID. The provider received one request total, and the caller reopened one completed execution with the expected result.",
@@ -23736,10 +23782,11 @@
         "path": "qa/exploratory/operator-caller-turn-conflict/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The caller-budget API refuses a different key for a running unit with HTTP 409 turn_busy and stores no second execution. It replays the original key, and the original run finishes."
-      ]
+      ],
+      "suite": "http-operator-caller-turn-conflict"
     },
     {
       "id": "api-caller-keeps-unicode-idempotency-key-at-openapi-length-limit",
@@ -23775,10 +23822,11 @@
         "path": "qa/exploratory/operator-replay-after-crash/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "After an accepted execution loses its response and the Engine crashes, sending the same Idempotency-Key to the recovered Engine returns the original ID and does not start a second execution or dispatch."
-      ]
+      ],
+      "suite": "http-operator-replay-after-crash"
     },
     {
       "id": "api-caller-reuses-budgeted-unit-after-cancellation-request",

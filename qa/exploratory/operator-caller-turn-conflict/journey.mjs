@@ -38,7 +38,7 @@ const fixture = createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === '/status') return send({ok: true});
   send({code: 'fixture_route_not_found'}, 404);
 });
-await new Promise(resolve => fixture.listen(0, '127.0.0.1', resolve));
+await new Promise(resolve => fixture.listen(Number(process.env.QA_FIXTURE_PORT ?? 0), '127.0.0.1', resolve));
 const provider = 'http://127.0.0.1:' + fixture.address().port;
 issuer = provider + '/issuer';
 const encode = body => Buffer.from(JSON.stringify(body)).toString('base64url');

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/qa/lib/compose-object-store-secret.sh"
 umask 077
+export QA_RECOVERY_DRIVER=operator-replay-after-crash
+export QA_RECOVERY_ID=api-caller-replays-accepted-execution-after-lost-response-and-engine-crash
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 test "$(uname -s)" = Linux
 test "${GITHUB_ACTIONS:-}" != true
@@ -13,12 +16,12 @@ git -C "$root" rev-parse HEAD >"$output/qa-commit.txt"
 hostname | sha256sum | cut -d' ' -f1 >"$output/host-sha256.txt"
 runtime=$(mktemp -d)
 project="subkit-operator-replay-after-crash-${runtime##*.}"
-project=${project,,}
+project=${QA_PROJECT:-${project,,}}
 mkdir -p "$runtime"/{home,config,state,evidence,docker}
 # Keep the managed host proxy for release downloads and out of the Compose fixtures.
 printf '{}\n' >"$runtime/docker/config.json"
 export DOCKER_CONFIG="$runtime/docker"
-compose=(docker compose -p "$project" -f "$runtime/evidence/docker-compose.yml")
+compose=(docker compose -p "$project" -f "$runtime/evidence/docker-compose.yml" -f "$runtime/ports.yml")
 pid=
 driver=
 cleanup() {
@@ -44,15 +47,17 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
-read -r port SUBKIT_DB_PORT < <(python3 - <<'PY'
+read -r allocated_port allocated_db_port s3_port < <(python3 - <<'PY'
 import socket
-with socket.socket() as a, socket.socket() as b:
-    for item in (a, b):
+with socket.socket() as a, socket.socket() as b, socket.socket() as c:
+    for item in (a, b, c):
         item.bind(("127.0.0.1", 0))
-    print(*(item.getsockname()[1] for item in (a, b)))
+    print(*(item.getsockname()[1] for item in (a, b, c)))
 PY
 )
-export SUBKIT_DB_PORT SUBKIT_DB_PASSWORD="$(openssl rand -hex 20)"
+port=${SUBKIT_HOST_PORT:-$allocated_port}
+export SUBKIT_DB_PORT=${SUBKIT_DB_PORT:-$allocated_db_port}
+export SUBKIT_DB_PASSWORD="$(openssl rand -hex 20)"
 bootstrap=$(openssl rand -hex 32)
 master=$(openssl rand -hex 32)
 printf '%s' "$bootstrap" >"$runtime/bootstrap-token"
@@ -78,12 +83,18 @@ chmod 700 "$cli"
 bash "$root/qa/lib/cli-subject-version.sh" "$(cat "$output/cli-version.txt")"
 export QA_OPERATOR_CLI="$cli"
 chmod 700 "$binary"
-"${compose[@]}" up -d --wait --wait-timeout 90 postgres
+cat >"$runtime/ports.yml" <<YAML
+services:
+  object-store:
+    ports:
+      - "127.0.0.1:$s3_port:9000"
+    healthcheck:
+      interval: 2s
+YAML
+"${compose[@]}" up -d --wait --wait-timeout 180 postgres object-store
+"${compose[@]}" run --rm --no-deps object-store-init
+s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
 cd "$runtime"
-mkdir "$runtime/objects"
-mkfifo "$runtime/launcher-input"
-exec 9<>"$runtime/launcher-input"
-openssl rand -hex 32 >"$runtime/launch-secret"
 export QA_BASE="http://127.0.0.1:$port" QA_OPERATOR_PROJECT="$project"
 export QA_OPERATOR_RUNTIME="$runtime" QA_OPERATOR_OUTPUT="$output"
 
@@ -91,14 +102,13 @@ start_engine() {
   env -i TZ=Etc/UTC PATH="$PATH" HOME="$runtime/home" CONFIGURATION_DIRECTORY="$runtime/config" STATE_DIRECTORY="$runtime/state" \
     NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" \
     DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$SUBKIT_DB_PORT/subkit" \
-    MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$bootstrap" LLM_PROVIDER=mock \
-    SUBKIT_LOCAL_PORT="$port" SUBKIT_DEPLOYMENT_MODE=local_workspace OBJECT_STORAGE_BACKEND=filesystem OBJECT_STORAGE_ROOT="${1:-$runtime/objects}" \
-    "$binary" <"$runtime/launcher-input" 9>&- >>engine.private.log 2>&1 &
+    MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$bootstrap" LLM_PROVIDER=mock SUBKIT_ALLOW_MOCK=1 \
+    SUBKIT_DEPLOYMENT_MODE=server \
+    OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3_port" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit \
+    OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
+    "$binary" >>engine.private.log 2>&1 &
   pid=$!
   export QA_OPERATOR_PID="$pid"
-  if [[ -z "${1:-}" ]]; then
-    printf '{"launch_secret":"%s"}\n' "$(cat "$runtime/launch-secret")" >&9
-  fi
   for _ in $(seq 1 45); do
     if curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null 2>&1; then return; fi
     kill -0 "$pid"
@@ -110,7 +120,7 @@ start_engine() {
 cp evidence/release.json "$output/release.json"
 sha256sum "$binary" | cut -d' ' -f1 >"$output/engine-sha256.txt"
 start_engine
-node "$root/qa/exploratory/operator-replay-after-crash/journey.mjs" &
+node "$root/qa/http-recovery/driver.mjs" &
 driver=$!
 for _ in $(seq 1 180); do
   kill -0 "$pid" 2>/dev/null || break
@@ -128,9 +138,6 @@ stop_exit=0
 wait "$pid" || stop_exit=$?
 pid=
 jq -n --argjson exit "$stop_exit" '{observedOldExit:$exit,starts:2}' >"$output/launcher.json"
-rm -f "$runtime/launcher-input"
-mkfifo "$runtime/launcher-input"
-exec 9<>"$runtime/launcher-input"
 start_engine
 wait "$driver"
 driver=
