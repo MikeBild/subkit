@@ -3,6 +3,7 @@ import {createServer} from 'node:http';
 import {appendFileSync, readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {setTimeout as sleep} from 'node:timers/promises';
+import {controlWorkflowSteps, createLedger, inputSchema, modelWorkflowSteps, runInput} from './receiver.mjs';
 
 const base = process.env.QA_BASE;
 const output = process.env.QA_SPEND_OUTPUT;
@@ -10,7 +11,8 @@ assert.equal(new URL(base).hostname, '127.0.0.1');
 assert.match(process.env.QA_SPEND_POSTGRES, /^subkit-monthly-spend-[a-z0-9]+-postgres-1$/);
 const record = (event, value) => appendFileSync(output + '/runtime.jsonl',
   JSON.stringify({event, at: new Date().toISOString(), ...value}) + '\n');
-const counts = {model: 0, prepare: 0, finished: 0, control: 0};
+const ledger = createLedger();
+const counts = ledger.totals;
 const model = 'gpt-4.1-mini';
 const fixture = createServer(async (req, res) => {
   const send = (status, value) => {
@@ -25,7 +27,7 @@ const fixture = createServer(async (req, res) => {
     }
     const input = JSON.parse(raw);
     if (input.model !== model) return send(400, {code: 'unexpected_model'});
-    counts.model++;
+    ledger.model();
     record('fixture-model', {ordinal: counts.model, model, input: input.input,
       prompt_tokens: 0, completion_tokens: 1000000});
     if (counts.model > 3) return send(429, {code: 'synthetic_invocation_bound'});
@@ -34,12 +36,13 @@ const fixture = createServer(async (req, res) => {
       usage: {prompt_tokens: 0, completion_tokens: 1000000, total_tokens: 1000000},
     });
   }
-  const name = req.url?.slice(1);
-  if (req.method !== 'GET' || !['prepare', 'finished', 'control'].includes(name))
+  const step = req.method === 'GET' ? ledger.step(req.url) : null;
+  if (!step) {
+    record('fixture-ignored', {method: req.method, route: hide(req.url)});
     return send(404, {code: 'unsupported_fixture_route'});
-  counts[name]++;
-  record('fixture-step', {name, ordinal: counts[name]});
-  send(200, {ok: true, step: name});
+  }
+  record('fixture-step', step);
+  send(200, {ok: true, step: step.name});
 });
 await new Promise(resolve => fixture.listen(0, '127.0.0.1', resolve));
 const receiver = 'http://127.0.0.1:' + fixture.address().port;
@@ -203,20 +206,15 @@ try {
   await uiLimit(setup.page, 20);
   const baseline = await readBudget();
   assert.deepEqual([baseline.limit_usd, baseline.currency, baseline.spent_usd], [20, 'USD', 0]);
-  const request = (id, path, extra = {}) => ({id, kind: 'request', method: 'GET',
-    connector_id: ordinaryConnector.id, path, ...extra});
   const workflow = await api('POST', '/v1/workflows', {want: 201, body: {
     name: 'Synthetic monthly model work', slug: 'monthly-model-work',
-    steps: [
-      request('prepare', '/prepare'),
-      request('ask', '/v1/responses', {connector_id: connector.id, method: 'POST', depends_on: ['prepare'],
-        body: {model, input: 'Return a synthetic spend meter result'}}),
-      request('finished', '/finished', {depends_on: ['ask']}),
-    ],
+    ...(inputSchema && {input_schema: inputSchema}),
+    steps: modelWorkflowSteps({modelConnector: connector.id, stepConnector: ordinaryConnector.id, model}),
   }});
   const control = await api('POST', '/v1/workflows', {want: 201, body: {
     name: 'Non-model budget control', slug: 'non-model-budget-control',
-    steps: [request('control', '/control')],
+    ...(inputSchema && {input_schema: inputSchema}),
+    steps: controlWorkflowSteps({stepConnector: ordinaryConnector.id}),
   }});
   const authority = await approve(setup, workflow);
   const controlAuthority = await approve(setup, control);
