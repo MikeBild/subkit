@@ -56,7 +56,9 @@ async function withoutDocker(script: string) {
 }
 
 test("edge case: unavailable Docker writes three blocked verdicts and exits 77", async () => {
-  expect(await withoutDocker(join(catalog.suites[suite].command[1]))).toEqual({
+  const script = "qa/cli/workflow-operations/documents.sh";
+  expect(catalog.suites[suite].command).toEqual(["bash", script]);
+  expect(await withoutDocker(script)).toEqual({
     exit: 77,
     cases: ids.map((id) => [id, "blocked"]),
     teardown: { database_started: false },
@@ -65,7 +67,9 @@ test("edge case: unavailable Docker writes three blocked verdicts and exits 77",
 
 test("the abort suite keeps its own cases through the shared receipt wrapper", async () => {
   const abort = catalog.suites["cli-workflow-abort"];
-  expect(await withoutDocker(abort.command[1])).toEqual({
+  const script = "qa/cli/workflow-operations/abort.sh";
+  expect(abort.command).toEqual(["bash", script]);
+  expect(await withoutDocker(script)).toEqual({
     exit: 77,
     cases: abort.cases.map((id: string) => [id, "blocked"]),
     teardown: { database_started: false },
