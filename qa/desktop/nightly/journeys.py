@@ -1923,11 +1923,8 @@ QUICK_NOTE = "Quick note …"
 SIGNED_IN = [attach(), WELCOME, *TO_CONNECT, *connect("{signin_origin}"), text("Connected", timeout=25, assert_=True),
              press("Next"), text("Sign in with browser", timeout=12), press("Open browser"),
              text("Waiting for confirmation in the browser", timeout=15, assert_=True), shot("signin-waiting.png")]
-REGISTERED = [text("Allow notifications", timeout=30, assert_=True),
-              press("Not now", roles=["AXRadioButton", "AXButton"]), press("Next"),
-              text("Diagnostics", timeout=15, assert_=True),
-              press("Not now", roles=["AXRadioButton", "AXButton"]), press("Next"),
-              text("Device registered", timeout=30, assert_=True), shot("device-registered.png")]
+# A single workspace registers the device directly after sign-in (guide lines 80 and 87, as in #1495).
+REGISTERED = [text("Device registered", timeout=30, assert_=True), shot("device-registered.png")]
 
 
 def signed_in(ctx):

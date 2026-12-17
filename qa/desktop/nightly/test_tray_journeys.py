@@ -139,6 +139,19 @@ class JourneyShapeTest(unittest.TestCase):
         self.assertTrue(catalog[CAPTURE].engine_outage, "the capture is made while the Engine is stopped")
         self.assertFalse(catalog[REPORT].engine_outage)
 
+    def test_registration_follows_the_current_single_workspace_flow(self):
+        catalog = journeys.by_id()
+        for journey_id in (CAPTURE, REPORT):
+            with self.subTest(journey_id):
+                continuation = catalog[journey_id].continuation
+                first = continuation[0]
+                self.assertEqual(first["op"], "wait_text")
+                self.assertEqual(first["any"], ["Device registered"])
+                self.assertTrue(first["assert"])
+                texts = [text for step in continuation for text in step.get("any", [])]
+                self.assertNotIn("Allow notifications", texts)
+                self.assertNotIn("Diagnostics", texts)
+
     def test_catalog_lists_both_in_the_desktop_suite(self):
         data = json.loads((HERE.parents[1] / "journeys/catalog.json").read_text())
         cases = data["suites"]["desktop-nightly"]["cases"]
