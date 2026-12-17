@@ -22683,16 +22683,16 @@
       "goal": "Allowing the whole home folder is refused with a hint to pick a subfolder",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
       "action": "Under Folders, Choose folder… and pick the home folder.",
-      "expected": "The app explains “SubKit can’t allow this folder. Choose a subfolder …” and stores nothing.",
+      "expected": "The app asks for a subfolder, explains that the home folder is not allowed and stores no folder.",
       "readback": "the home folder was not stored: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1100
+        "line": 1124
       },
       "status": "automated",
       "criteria": [
-        "SubKit can’t allow this folder. Choose a subfolder …"
+        "The app asks for a subfolder, explains that the home folder is not allowed and stores no folder."
       ],
       "suite": "desktop-nightly"
     },
@@ -23683,17 +23683,17 @@
       "persona": "Desktop user",
       "goal": "A website entry with a path is refused with an explanation",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
-      "action": "Under Websites, enter https://qa-shop.example/checkout and select Add.",
-      "expected": "The app explains “Enter only an origin, e.g. https://host:port … – without a path, credentials, query or fragment.” and stores nothing.",
+      "action": "Under Websites, enter https://shop.example.test/checkout and select Add.",
+      "expected": "The app asks for the website address without a path and stores no website.",
       "readback": "nothing with a path was stored: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1002
+        "line": 1027
       },
       "status": "automated",
       "criteria": [
-        "Enter only an origin, e.g. https://host:port … – without a path, credentials, query or fragment."
+        "The app asks for the website address without a path and stores no website."
       ],
       "suite": "desktop-nightly"
     },
