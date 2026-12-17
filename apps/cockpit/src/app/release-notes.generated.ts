@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "1890efd65ecf5a00dc9a91c9ffb59243ef99322d",
+  "source": "7482e499622196deacd9d59c2b9c4021f2996d6b",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2863,6 +2863,14 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "A connector read that the service answers with \"too many requests\" or \"temporarily unavailable\" is retried once, never a write.",
         "In SubKit Desktop, signing in to an MCP connector opens in the sign-in sheet."
       ]
+    },
+    {
+      "version": "v14.12.2",
+      "notes": [],
+      "highlights": [
+        "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
+        "When a connector on `host.docker.internal` refuses the connection, the error names that address and port."
+      ]
     }
   ],
   "unpublished": {
@@ -3256,6 +3264,11 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     "14.12.2": [
       "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
       "When a connector on `host.docker.internal` refuses the connection, the error names that address and port."
+    ],
+    "14.12.3": [
+      "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
+      "When a connector on `host.docker.internal` refuses the connection, the error names that address and port.",
+      "The container image no longer ships an unused service binary from its base image, which carried five known Go vulnerabilities."
     ]
   }
 };
