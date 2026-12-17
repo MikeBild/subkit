@@ -158,3 +158,52 @@ test("Docker test files never run while browser tests share the runner network",
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("PR browser setup retries installation only and fails after three attempts", () => {
+  const { jobs } = Bun.YAML.parse(workflow) as {
+    jobs: Record<string, { steps: { name?: string; run?: string }[] }>;
+  };
+  const root = join(import.meta.dir, "../..");
+  const dir = mkdtempSync(join(tmpdir(), "chromium-install-"));
+  try {
+    writeFileSync(
+      join(dir, "bunx"),
+      `#!/bin/bash
+[[ "$*" == "--no-install playwright install --with-deps chromium" ]] || exit 99
+echo install >> "$TRACE"
+[[ $(grep -c install "$TRACE") -ge $SUCCEED_ON ]] || exit 42
+`,
+      { mode: 0o700 },
+    );
+    writeFileSync(join(dir, "sleep"), '#!/bin/bash\necho sleep >> "$TRACE"\n', { mode: 0o700 });
+    const trace = join(dir, "trace");
+    for (const job of ["ui", "affected"]) {
+      const command = jobs[job]?.steps.find((s) => s.name?.startsWith("Install Chromium"))?.run;
+      expect(command).toBeDefined();
+      for (const [success, expected, code] of [
+        [1, "install", 0],
+        [2, "install sleep install", 0],
+        [3, "install sleep install sleep install", 0],
+        [4, "install sleep install sleep install", 42],
+        [0, "", 0],
+      ] as const) {
+        if (success === 0 && job !== "affected") continue;
+        writeFileSync(trace, "");
+        writeFileSync(join(dir, "shard.txt"), success === 0 ? "" : "tests/e2e/example.test.ts\n");
+        const result = spawnSync("bash", ["-ec", command!], {
+          cwd: dir,
+          env: {
+            PATH: `${dir}:${process.env.PATH}`,
+            TRACE: trace,
+            SUCCEED_ON: String(success),
+            GITHUB_WORKSPACE: root,
+          },
+        });
+        expect(result.status).toBe(code);
+        expect(readFileSync(trace, "utf8").trim().split("\n").join(" ")).toBe(expected);
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
