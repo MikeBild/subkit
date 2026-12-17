@@ -472,7 +472,10 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       source === "mcp_oauth" ||
       source === "token_exchange");
   const externalFull = fullConnector && externalSource;
-  const externalFile = input.tool === "read_file" && externalSource && !!input.principal;
+  const externalFile =
+    (input.tool === "read_file" || input.tool === "download_file") &&
+    externalSource &&
+    !!input.principal;
   const internalFull =
     fullConnector &&
     !externalFull &&
