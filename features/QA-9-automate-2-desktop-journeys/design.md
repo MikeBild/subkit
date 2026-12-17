@@ -1,0 +1,74 @@
+# QA-9 design: automate 2 desktop journeys
+
+## Binding decisions
+
+- Owner answer (2026-12-17, option 1): both journeys run against the signed macOS arm64 release that the
+  nightly Desktop shard resolves (`desktop-nightly`, `subjects: ["release"]`). v12.1.6 is historical context.
+  Receipts record the tested tag and commit; local replay is
+  `bun qa/runner/cli.ts run --target <signed-tag> --platform macos-arm64 --only <id>`.
+- `desktop-language-persists` reuses the shared #1017 case. It is merged on `main`: catalog entry with English
+  criteria, `status: automated`, `suite: desktop-nightly`, harness `qa/desktop/nightly/journeys.py`
+  (`check_language_persistence`). No new code for it; this issue only verifies the registration.
+- Audit rows: only remaining reductions of `qa/journeys/catalog.json` and
+  `qa/journeys/desktop/desktop-language-persists.md` in `apps/engine/scripts/audit/allowlists/german-text.txt`
+  may change outside `qa/`. Measured on the merged catalog, see "Audit" below.
+
+## Where the capture journey lives
+
+`chat-first-11-tray-capture-to-inbox-to-chat` becomes one more case in the existing `desktop-nightly` suite
+(`qa/desktop/nightly/local.py` → `run.py`). That suite already:
+
+- verifies and mounts the signed DMG, checks the bundle version and signature, isolates the profile;
+- exits 77 (runner verdict `blocked`) when the host is not Apple Silicon macOS with Accessibility;
+- starts the bundled Engine fixture with the QA OIDC provider (`signin_fixture=True`, `QA_SIGNIN_*`) and
+  signs the Desktop in through the browser (as in `desktop-signin-keeps-session-not-password`);
+- has an operator API key for that fixture (`bundled-server-oidc/config/vault-setup.json`) and mints
+  person-owned, short-lived reader keys (`vault_native.run_chat`), which gives the independent HTTP channel.
+
+### Steps (native, Swift driver ops that exist today)
+
+1. Phase 0: sign in through the browser (continuation as in the sign-in case until "Device registered").
+2. Phase 1 (relaunched, signed in): `tray_open` → capture the menu titles (`menu_signed_in`).
+3. `tray_press` the documented capture entry **Quick note …**, wait for “What do you want to capture?”,
+   `type` a unique synthetic note `QA-9 capture <run id>`, `key` ⌘↩, wait for “Note in the inbox”.
+4. `tray_press` **Inbox (n)**, wait for the note title in the window (within seconds; timestamped).
+5. Open the item, press the chat action from the item, wait for the conversation with the `@` reference.
+
+### Readback (independent channel)
+
+A person-owned reader key, never the Desktop session:
+
+- `GET /v1/intake/items?q=<unique text>` → exactly one item, origin note, created after the capture step,
+  latency between the capture keystroke and the first readback that finds it.
+- `GET` the conversation the Desktop opened (newest conversation of the person after the chat step) and
+  check that its first message references the item id (`@` reference).
+
+### Verdict (pure function `check_tray_capture(ctx)`)
+
+| Criterion | Assertion |
+| --- | --- |
+| tray entries | menu titles contain a connection-state line (not “Not signed in”), `Inbox`/`Inbox (n)`, `Open SubKit`, `Quick note …`, `Pause for 1 hour`, `Settings…`, `Quit SubKit` |
+| capture in Inbox within seconds | HTTP readback finds the unique note ≤ 10 s after ⌘↩, and the window shows it |
+| chat from the item | the chat action opens a conversation; HTTP readback shows the item as reference |
+
+Unit tests in `qa/desktop/nightly/test_nightly.py` drive `check_tray_capture` with synthetic captures and
+readbacks (pass, missing entry, late capture, missing reference, unreached step → `not_run`).
+
+## Open decision
+
+The third criterion names the action “Im Chat besprechen”. The documented Inbox action is **Review in chat** /
+**Im Chat prüfen** (`collect-ideas-and-turn-them-into-knowledge-or-skills.en.md:85`, `.de.md:85`); “Im Chat
+besprechen” is the failed-run action on the agent page. Asked on the issue; the press target and the
+criterion text follow the answer.
+
+## Audit
+
+`german-text.txt:604` lists `qa/journeys/catalog.json` with 2383 (the #1017 merge already lowered it from
+2384). The generated language case has no row any more. Re-measure with the audit after the catalog change and
+lower only the catalog row if the count drops.
+
+## Part plan
+
+1. Part 1: catalog registration of the capture case in `desktop-nightly`, `journeys.py` case + pure verdict,
+   HTTP readback helper, unit tests, regenerated specs, `bun test qa/runner` green.
+2. Part 2 (only if part 1 does not fit): native evidence on the macOS shard; receipt with tag and commit.
