@@ -165,7 +165,7 @@ export interface CreateAppOptions {
   chatRegistry?: ChatAdapterRegistry;
   chatEnqueue?: (job: ChatEventJob) => Promise<void>;
   agentSessionEnqueue?: (job: AgentSessionAnalyzeJob) => Promise<void>;
-  rateLimit?: { max?: number; windowMs?: number };
+  rateLimit?: { max?: number; windowMs?: number; assets?: { max?: number; windowMs?: number } };
   seedWorkspace?: (tenant_id: string, db: Db) => Promise<void>;
   localWorkspace?: LocalWorkspace;
   cloudBrokerProviders?: CloudBrokerProviders;

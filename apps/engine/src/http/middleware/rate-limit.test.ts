@@ -107,13 +107,18 @@ describe("bug #1454: cold Cockpit loads exhaust the anonymous budget with bundle
   test("only reads of bundle asset paths use the asset budget", async () => {
     const app = limitedApp();
     const general = [
-      () => app.request("http://localhost/cockpit/assets/index.js", { method: "POST", headers: ip }),
+      () =>
+        app.request("http://localhost/cockpit/assets/index.js", { method: "POST", headers: ip }),
       () => app.request("http://localhost/cockpit/settings", { headers: ip }),
     ];
     for (const send of general) expect((await send()).status).toBe(200);
     expect(
-      (await app.request("http://localhost/cockpit/assets/index.js", { method: "POST", headers: ip }))
-        .status,
+      (
+        await app.request("http://localhost/cockpit/assets/index.js", {
+          method: "POST",
+          headers: ip,
+        })
+      ).status,
     ).toBe(429);
     expect((await app.request("http://localhost/v1/me", { headers: ip })).status).toBe(429);
     expect(
