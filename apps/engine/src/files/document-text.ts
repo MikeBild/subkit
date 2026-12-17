@@ -27,7 +27,7 @@ export type DocumentTextResult =
   | { ok: true; value: DocumentText }
   | {
       ok: false;
-      code: "file_too_large_for_text" | "file_not_text" | "file_text_failed";
+      code: "file_too_large_for_text" | "file_not_text" | "file_no_text_layer" | "file_text_failed";
       message: string;
     };
 
@@ -83,6 +83,10 @@ function pageStarts(text: string): number[] {
   return starts;
 }
 
+export function hasPdfText(text: string): boolean {
+  return text.split(PDF_PAGE_SEPARATOR).some((page) => page.trim().length > 0);
+}
+
 function megabytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
@@ -121,6 +125,13 @@ export async function extractDocumentText(
     try {
       const parsed = await parseBinaryFile(bytes, format);
       const text = renderBinaryParseResult(parsed);
+      if (format === "pdf" && !hasPdfText(text)) {
+        return {
+          ok: false,
+          code: "file_no_text_layer",
+          message: `This PDF has no text layer: its pages are scanned images, so there is no text to read. Download the original from /v1/files/${fileId}/content and read it as a document or with text recognition.`,
+        };
+      }
       value = { format, text, page_starts: format === "pdf" ? pageStarts(text) : null };
     } catch (err) {
       return {

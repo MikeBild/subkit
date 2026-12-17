@@ -270,6 +270,10 @@ export const accessEn = {
     "Sign-in can't start: the client secret for this service is missing. Add it in the connector settings.",
   "signIn.failed.service": "Sign-in service not found, or it refused.",
   "signIn.failed.mcp": "The MCP server refused the sign-in.",
+  "signIn.failed.mcpRegistration":
+    "The server does not let SubKit register itself. Edit the connector and enter the public client ID of an app you registered with its sign-in service.",
+  "signIn.failed.mcpRedirect":
+    "Sign-in can’t start: the return address must use HTTPS. Set SubKit’s public address to its HTTPS address.",
   "signIn.failed.reason": "Sign-in not started: {reason}",
 } as const;
 
@@ -548,5 +552,9 @@ export const accessDe: Record<keyof typeof accessEn, string> = {
     "Anmeldung nicht möglich: Das Client-Secret für diesen Dienst fehlt. Trag es in den Einstellungen des Konnektors ein.",
   "signIn.failed.service": "Anmeldedienst nicht gefunden oder hat abgelehnt.",
   "signIn.failed.mcp": "Der MCP-Server hat die Anmeldung abgelehnt.",
+  "signIn.failed.mcpRegistration":
+    "Der Server lässt SubKit sich nicht selbst registrieren. Bearbeite den Konnektor und trag die öffentliche Client-ID einer App ein, die du beim Anmeldedienst angelegt hast.",
+  "signIn.failed.mcpRedirect":
+    "Anmeldung nicht möglich: Die Rücksprungadresse muss HTTPS verwenden. Trag als öffentliche Adresse von SubKit deren HTTPS-Adresse ein.",
   "signIn.failed.reason": "Anmeldung nicht gestartet: {reason}",
 };

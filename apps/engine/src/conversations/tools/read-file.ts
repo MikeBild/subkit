@@ -98,7 +98,7 @@ export const readFileTool: ConversationTool = {
   important_notes: [
     "Large documents are read in parts. Keep calling with next_offset until it is null; do not ask the user to upload the file again.",
     "For a PDF, `page` jumps to a page and `page`/`total_pages` tell you where you are.",
-    "Images and other files without text return file_not_text with a download path.",
+    "Images and other files without text return file_not_text with a download path; a PDF made only of scanned pages returns file_no_text_layer.",
     "From an MCP client or with an API key, read_file follows Egress. When it returns needs_confirm, show the user the approval link and wait; do not try other tools to get the content.",
   ],
   inputSchema: ReadFileInput,

@@ -19,6 +19,8 @@ const FAILURES: Readonly<Record<string, TranslationKey>> = {
   oauth_start_failed: "signIn.failed.service",
   oauth_client_secret_missing: "signIn.failed.clientSecret",
   mcp_authorization_failed: "signIn.failed.mcp",
+  mcp_registration_failed: "signIn.failed.mcpRegistration",
+  mcp_redirect_uri_not_allowed: "signIn.failed.mcpRedirect",
 };
 
 export function signInFailure(failure: unknown, t: Translate): string {
