@@ -20506,39 +20506,40 @@
     {
       "id": "stripe-incremental-charge-watermark-no-reexport",
       "surface": "cockpit",
-      "persona": "Abrechnungsoperator",
-      "goal": "Neue Stripe-Buchungen einmalig inkrementell exportieren",
+      "persona": "Billing operator",
+      "goal": "Export new Stripe charges once, incrementally",
       "channel": "Cockpit",
       "suite": "stripe-recipes",
       "status": "automated",
       "criteria": [
-        "Neue Stripe-Buchungen einmalig inkrementell exportieren"
+        "The released incremental charges recipe, installed against the Stripe connector, exports the initial charges, nothing on a retry, and then only the newly added charge."
       ],
       "issue": 541
     },
     {
       "id": "stripe-reconcile-available-and-pending-balance",
       "surface": "cockpit",
-      "persona": "Abrechnungsoperator",
-      "goal": "Verfügbare und ausstehende Stripe-Salden vollständig abgleichen",
+      "persona": "Billing operator",
+      "goal": "Reconcile available and pending Stripe balances completely",
       "channel": "Cockpit",
       "suite": "stripe-recipes",
       "status": "automated",
       "criteria": [
-        "Verfügbare und ausstehende Stripe-Salden vollständig abgleichen"
+        "The released balance transactions recipe, installed against the Stripe connector, returns every transaction across both pages and reconciles net amounts by status without changing provider records."
       ],
       "issue": 540
     },
     {
       "id": "stripe-retry-customer-creation-once",
       "surface": "cockpit",
-      "persona": "Abrechnungsoperator",
-      "goal": "Veröffentlichtes Stripe-Rezept legt beim Retry genau einen Kunden an",
+      "persona": "Billing operator",
+      "goal": "Create exactly one Stripe customer when the released recipe is retried",
       "channel": "Cockpit",
       "suite": "stripe-recipes",
       "status": "automated",
       "criteria": [
-        "Veröffentlichtes Stripe-Rezept legt beim Retry genau einen Kunden an"
+        "The released customer recipe, installed against the Stripe connector, reopens the first result for the same caller idempotency value and reuses one Stripe customer for a separate invocation with the same operation key (idempotency_key).",
+        "A distinct operation key for the same email creates its own customer, and the recipe with an unbound connector placeholder is refused before any provider call."
       ],
       "issue": 542
     },

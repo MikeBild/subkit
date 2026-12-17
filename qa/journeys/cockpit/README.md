@@ -541,9 +541,9 @@
 | [square-reconcile-location-stock](square-reconcile-location-stock.md) | Artikelvariante und Bestände je Standort abgleichen | spec only |
 | [square-refund-intended-payment](square-refund-intended-payment.md) | Genau die ausgewählte Zahlung teilweise erstatten | spec only |
 | [square-resolve-customer-identity](square-resolve-customer-identity.md) | Kunden unter doppelten Nachnamen eindeutig wählen | spec only |
-| [stripe-incremental-charge-watermark-no-reexport](stripe-incremental-charge-watermark-no-reexport.md) | Neue Stripe-Buchungen einmalig inkrementell exportieren | automated |
-| [stripe-reconcile-available-and-pending-balance](stripe-reconcile-available-and-pending-balance.md) | Verfügbare und ausstehende Stripe-Salden vollständig abgleichen | automated |
-| [stripe-retry-customer-creation-once](stripe-retry-customer-creation-once.md) | Veröffentlichtes Stripe-Rezept legt beim Retry genau einen Kunden an | automated |
+| [stripe-incremental-charge-watermark-no-reexport](stripe-incremental-charge-watermark-no-reexport.md) | Export new Stripe charges once, incrementally | automated |
+| [stripe-reconcile-available-and-pending-balance](stripe-reconcile-available-and-pending-balance.md) | Reconcile available and pending Stripe balances completely | automated |
+| [stripe-retry-customer-creation-once](stripe-retry-customer-creation-once.md) | Create exactly one Stripe customer when the released recipe is retried | automated |
 | [subscription-deliver-finished-connector-signin-outcome](subscription-deliver-finished-connector-signin-outcome.md) | Receive completed connector sign-in outcomes at a subscribed integration | automated |
 | [supplier-tracking-link-retains-repeated-unicode-filters](supplier-tracking-link-retains-repeated-unicode-filters.md) | Tracking-Link mit beiden Unicode-Filtern teilen | spec only |
 | [system-account-is-refused-personal-setup-and-approval-rules](system-account-is-refused-personal-setup-and-approval-rules.md) | An integration running as a system account can neither read nor change anyone's setup choices or approval rules, while the person keeps theirs. | automated |
