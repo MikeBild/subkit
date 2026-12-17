@@ -264,7 +264,11 @@ describe("provider requests", () => {
   });
 
   test("Anthropic uses Messages with the server web search tool", () => {
-    const request = anthropicWebSearchRequest({ ...input, schema: listingSchema, allowedDomains: [] });
+    const request = anthropicWebSearchRequest({
+      ...input,
+      schema: listingSchema,
+      allowedDomains: [],
+    });
     expect(request.path).toBe("/messages");
     expect(request.body.tools).toEqual([
       { type: "web_search_20250305", name: "web_search", max_uses: 5 },
