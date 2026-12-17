@@ -35,6 +35,9 @@ const moduleUrl = new URL("../cli/concurrent-files/case.mjs", import.meta.url);
 for (const fault of [undefined, "lost", "duplicate", "current", "exit", "id"])
   test(`AC-1: concurrent versions ${fault ?? "retained"}`, async () => {
     const { concurrentCase } = await import(moduleUrl.href);
+    const { readContent } = await import(
+      new URL("../cli/concurrent-files/content.mjs", import.meta.url).href
+    );
     let started = 0;
     const ports = {
       cli: async (args: string[]) => {
@@ -52,19 +55,20 @@ for (const fault of [undefined, "lost", "duplicate", "current", "exit", "id"])
           version,
           current: version === 3,
         })),
-      read: async (_id: string, version?: number) => ({
-        status: 200,
-        text:
-          version === 1
-            ? "original"
-            : version === 2
-              ? "alpha"
-              : fault === "duplicate"
+      read: async (_id: string, version?: number) =>
+        readContent(
+          new Response(
+            version === 1
+              ? "original"
+              : version === 2
                 ? "alpha"
-                : version === undefined && fault === "current"
-                  ? "original"
-                  : "bravo",
-      }),
+                : fault === "duplicate"
+                  ? "alpha"
+                  : version === undefined && fault === "current"
+                    ? "original"
+                    : "bravo",
+          ),
+        ),
     };
     const action = concurrentCase(ports, {}, ["original", "alpha", "bravo"]);
     if (fault) await expect(action).rejects.toThrow();
@@ -95,3 +99,38 @@ test("AC-4: unavailable Compose produces a blocked receipt and exit 77", async (
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+for (const reversed of [false, true]) {
+  for (const bomAt of [undefined, 1, 2, 3, 0]) {
+    test(`AC-1: HTTP bytes order=${reversed} BOM=${bomAt ?? "none"}`, async () => {
+      const { concurrentCase } = await import(moduleUrl.href);
+      const { readContent } = await import(
+        new URL("../cli/concurrent-files/content.mjs", import.meta.url).href
+      );
+      const sources = [
+        "Original warehouse file\n",
+        "Change from warehouse Álpha\n",
+        "Change from warehouse 東京\n",
+      ];
+      const ordered = reversed ? [sources[0], sources[2], sources[1]] : sources;
+      const ports = {
+        cli: async () => ({ exit: 0, stdout: '{"id":"file"}' }),
+        versions: async () => [3, 2, 1].map((version) => ({ version, current: version === 3 })),
+        read: async (_id: string, version?: number) => {
+          const source = ordered[(version ?? 3) - 1]!;
+          const body = Buffer.concat([
+            (version ?? 0) === bomAt ? Buffer.from([0xef, 0xbb, 0xbf]) : Buffer.alloc(0),
+            Buffer.from(source),
+          ]);
+          // Establish that text equality cannot detect this corruption.
+          expect(await new Response(body).text()).toBe(source);
+          return readContent(new Response(body));
+        },
+      };
+      const observed = {};
+      const action = concurrentCase(ports, observed, sources);
+      if (bomAt === undefined) await action;
+      else await expect(action).rejects.toThrow();
+    });
+  }
+}

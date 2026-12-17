@@ -3,6 +3,7 @@ import { allowWorkspaceEgressWithKey } from '../../lib/workspace-egress.mjs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { concurrentCase } from './case.mjs';
+import { readContent } from './content.mjs';
 import { writeFileSync } from 'node:fs';
 
 
@@ -22,7 +23,7 @@ async function http(path, { key = actor, method = 'GET', body, privateResponse =
     'content-type': 'application/json', ...(key ? { authorization: 'Bearer ' + key } : {}),
   }, body: body === undefined ? undefined : JSON.stringify(body) });
   row.http.push({ method, path, status: res.status });
-  if (path.endsWith('/content')) return { status: res.status, text: await res.text() };
+  if (path.endsWith('/content')) return readContent(res);
   const data = await res.json();
   if (!privateResponse && data.code) row.http.at(-1).code = data.code;
   return { status: res.status, data };

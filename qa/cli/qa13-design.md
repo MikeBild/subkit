@@ -46,3 +46,17 @@ retransmission journey. The export verdict requires matching filename, size,
 digest and JSON type, exact disk bytes, and successful finalization after upload.
 Controlled clients cover unrelated registrations, incorrect metadata, missing
 finalization, and a valid export alongside an unrelated registration.
+
+## AC-1 byte comparison repair
+
+The content branch in concurrent-files/journey.mjs feeds concurrentCase.read.
+Extract that response conversion into content.mjs and test the same adapter with
+real HTTP Response bodies. Read arrayBuffer and retain byte length and SHA-256,
+computed by the same fingerprint function for the exact UTF-8 source buffers.
+Compare version 1 with original, versions 2/3 with the unordered replacement
+fingerprints, and current with version 3 including status. Record expected and
+observed fingerprints before assertions so failed receipts remain diagnostic.
+Keep Promise.all writers, identity setup, version metadata and other suites intact.
+Regression matrix: BOM on each of 1/2/3/current, both replacement orders, plus
+passing multilingual UTF-8 controls. Text decoding is unsuitable because it strips
+a leading BOM.
