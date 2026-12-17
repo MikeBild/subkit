@@ -23,6 +23,12 @@ def send(path, body, method='POST', content_type='application/json'):
 
 if '--link-to' in args:
     owner = args[args.index('--link-to')+1]
+    if ':' not in owner and fault in ('rejected', 'malformed'):
+        try:
+            send('/v1/files/batch-create' if fault == 'rejected' else '/v1/files/inline',
+                 dict(filename=args[2],content_type='text/plain',content_base64=base64.b64encode(data).decode()+'!'))
+        except Exception:
+            pass
     if ':' not in owner and fault != 'premature':
         sys.exit(2)
     row = send('/v1/files/inline', dict(filename=args[2],content_type='text/plain',content_base64=base64.b64encode(data).decode()))

@@ -6,6 +6,8 @@ import { join } from "node:path";
 for (const [script, fault, want] of [
   ["upload-owner-recovery.py", "none", "passed"],
   ["upload-owner-recovery.py", "premature", "failed"],
+  ["upload-owner-recovery.py", "rejected", "failed"],
+  ["upload-owner-recovery.py", "malformed", "failed"],
   ["streamed-file-delivery.py", "none", "passed"],
   ["streamed-file-delivery.py", "mime", "failed"],
   ["streamed-file-delivery.py", "bytes", "failed"],

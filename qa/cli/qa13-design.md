@@ -23,3 +23,17 @@ writes; AC-2/3 exercise real receiver trials with a controlled subprocess client
 AC-4 selects each real catalog entry, tests missing Docker exit 77, and runs each
 --target main command. Full factory checks run on the committed result.
 Compose behavior remains blocked without Docker; the receiver cases run locally.
+## Acceptance rework
+
+- Authorize downloads through the existing workspace approval helper before the
+  concurrent case; retain the separate read-only identity and every byte check.
+  A direct run against the job PostgreSQL and S3 reproduces 409 before this setup
+  and verifies all four reads after it.
+- Record every owner receiver request before body parsing and routing. Keep the
+  successful-event journal for corrected-upload integrity assertions.
+- Check Python availability in shell and emit the blocked receipt without Python.
+- The upload launcher owns a dedicated temporary root, stops its receiver on exit,
+  removes that root and observes its absence before claiming verified cleanup.
+  The Python adapter handles termination so subprocess and server contexts unwind.
+- Regression tests cover rejected routes, malformed payloads, missing Python and
+  process-group interruption for both registered upload suites.

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { allowWorkspaceEgressWithKey } from '../../lib/workspace-egress.mjs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { concurrentCase } from './case.mjs';
@@ -63,6 +64,8 @@ try {
   } });
   assert.equal(issued.status, 201);
   const reader = issued.data.plaintext_key;
+  await allowWorkspaceEgressWithKey(env.QA_BASE, actor);
+  observed.downloads_authorized = true;
 
   const bytes = ['Original warehouse file\n','Change from warehouse Álpha\n','Change from warehouse 東京\n'];
   for (const [i,name] of ['original','alpha','bravo'].entries()) writeFileSync(name+'.txt',bytes[i]);

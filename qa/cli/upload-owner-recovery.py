@@ -20,9 +20,14 @@ def trial(binary):
     contents = ("Synthetic receipt " + owner).encode()
     digest = hashlib.sha256(contents).hexdigest()
     events = []
-    row = {"started":now(),"owner":owner,"input_sha256":digest,"journal":events,"calls":[]}
+    attempts = []
+    row = {"started":now(),"owner":owner,"input_sha256":digest,"journal":events,"attempts":attempts,"calls":[]}
     known = set()
     class Receiver(BaseHTTPRequestHandler):
+        def parse_request(self):
+            valid = super().parse_request()
+            attempts.append(dict(at=now(),method=self.command,path=self.path))
+            return valid
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             if self.path == "/v1/files/inline":
@@ -64,20 +69,21 @@ def trial(binary):
             def run(target):
                 args=["files","upload","receipt.txt","--link-to",target,"--json"]
                 offset=len(events)
+                attempt_offset=len(attempts)
                 proc=subprocess.run([binary,*args],cwd=home,env={"HOME":temp,"PATH":os.defpath,"NO_COLOR":"1","NO_UPDATE_CHECK":"1"},
                                     capture_output=True,text=True,timeout=20)
                 row["calls"].append({"at":now(),"argv":args,"exit":proc.returncode,"stdout":proc.stdout,"stderr":proc.stderr,
                                      "event_indexes":list(range(offset,len(events)))})
-                return proc,events[offset:]
-            rejected,first=run(owner)
-            accepted,second=run("conversation:"+owner)
+                return proc,events[offset:],attempts[attempt_offset:]
+            rejected,first,first_attempts=run(owner)
+            accepted,second,_=run("conversation:"+owner)
             control=(accepted.returncode==0 and [e["kind"] for e in second]==["content","link"] and
                      second[0]["sha256"]==digest and second[1]["file_id"]==second[0]["id"] and
                      second[1]["resource_type"]=="conversation" and second[1]["resource_id"]==owner)
-            row["receipt_before_correction"]=len(first)
+            row["receipt_before_correction"]=len(first_attempts)
             row["control_passed"]=control
             row["status"]=("inconclusive" if not control else
-                           "passed" if rejected.returncode!=0 and not first else "failed")
+                           "passed" if rejected.returncode!=0 and not first_attempts else "failed")
         except (OSError,subprocess.TimeoutExpired) as exc:
             row.update(status="inconclusive",blocker=type(exc).__name__)
         finally:

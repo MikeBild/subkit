@@ -2,6 +2,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import signal
 import subprocess
 import sys
 
@@ -37,4 +38,7 @@ def main(binary, output, case):
 
 
 if __name__ == '__main__':
+    def interrupted(*_):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, interrupted)
     sys.exit(main(*sys.argv[1:]))
