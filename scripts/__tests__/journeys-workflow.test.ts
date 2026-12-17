@@ -48,11 +48,13 @@ const STATUS_CHECK = /\b(always|cancelled|success|failure)\(\)/;
 
 describe("journeys workflow wiring", () => {
   test("Linux retains the CLI setup teardown receipt even on failure", () => {
-    const upload = jobs.linux?.steps?.find(
-      (step) =>
-        step.uses?.startsWith("actions/upload-artifact@") &&
-        step.with?.name === `journeys-linux-\${{ matrix.shard }}`,
+    const uploads = jobs.linux?.steps?.filter((step) =>
+      step.uses?.startsWith("actions/upload-artifact@"),
     );
+    expect(uploads).toHaveLength(1);
+    const upload = uploads?.[0];
+    const shard = `journeys-linux-\${{ matrix.shard }}`;
+    expect([shard, `${shard}-attempt-\${{ github.run_attempt }}`]).toContain(upload?.with?.name);
     expect(upload?.if).toBe("always()");
     const files = upload?.with?.path?.trim().split("\n") ?? [];
     expect(files.filter((file) => file.endsWith("/teardown.json"))).toEqual([
