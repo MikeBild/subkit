@@ -94,8 +94,13 @@ s3_secret=$(qa_compose_object_store_secret "${compose[@]}")
 cd "$runtime"
 model_provider=mock
 model_url=
-if [[ ${2:-} == task-continue ]]; then
-  node "$root/qa/task-personas/provider.mjs" "$runtime/model-port" >model.private.log 2>&1 &
+if [[ ${2:-existing} == existing || ${2:-} == task-continue ]]; then
+  provider="$root/qa/exploratory/monthly-spend/provider.mjs"
+  if [[ ${2:-} == task-continue ]]; then
+    provider="$root/qa/task-personas/provider.mjs"
+    export QA_SPEND_TASK_CONTINUE=true
+  fi
+  node "$provider" "$runtime/model-port" >model.private.log 2>&1 &
   model_pid=$!
   for _ in $(seq 1 25); do
     [[ -s model-port ]] && break
@@ -105,12 +110,17 @@ if [[ ${2:-} == task-continue ]]; then
   model_provider=openai
   model_url="http://127.0.0.1:$(cat model-port)/v1"
   printf '{"llm":{"providers":{"openai":{"base_url":"%s"}}}}\n' "$model_url" >config/subkit.config.json
-  export QA_SPEND_TASK_CONTINUE=true
 fi
-env -i TZ="${QA_SPEND_ENGINE_TZ:-Europe/Berlin}" PATH="$PATH" HOME="$runtime/home" CONFIGURATION_DIRECTORY="$runtime/config" STATE_DIRECTORY="$runtime/state" \
+provider_env=()
+if [[ "$model_provider" == mock ]]; then
+  provider_env+=(SUBKIT_ALLOW_MOCK=1)
+else
+  provider_env+=("OPENAI_BASE_URL=$model_url")
+fi
+env -i "${provider_env[@]}" TZ="${QA_SPEND_ENGINE_TZ:-Europe/Berlin}" PATH="$PATH" HOME="$runtime/home" CONFIGURATION_DIRECTORY="$runtime/config" STATE_DIRECTORY="$runtime/state" \
   NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" \
   DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$SUBKIT_DB_PORT/subkit" \
-  MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$bootstrap" LLM_PROVIDER="$model_provider" OPENAI_BASE_URL="$model_url" OPENAI_API_KEY=synthetic-offline \
+  MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$bootstrap" LLM_PROVIDER="$model_provider" OPENAI_API_KEY=synthetic-offline \
   OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3_port" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit \
   OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
   "$binary" >engine.private.log 2>&1 &

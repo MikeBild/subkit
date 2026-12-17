@@ -227,16 +227,27 @@ jobs:
           set -euo pipefail
           retry() { local n=1; until "$@"; do (( n >= 3 )) && return 1; sleep $(( n * 10 )); n=$(( n + 1 )); done; }
           retry npm ci --no-audit --no-fund --prefix qa
-          retry qa/node_modules/.bin/playwright install --with-deps chromium
+          retry bash scripts/journey-chromium.sh qa/node_modules/.bin/playwright
           retry sudo apt-get install -y -qq python3-pexpect jq >/dev/null
           echo "QA_CHROMIUM_EXECUTABLE=$(node -e "console.log(require('./qa/node_modules/playwright').chromium.executablePath())")" >> "$GITHUB_ENV"
           echo "QA_PLAYWRIGHT_MODULE=$PWD/qa/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Install workbook fixture tools
+        if: ${{ contains(matrix.suites, 'cli-workbook-extract') }}
+        run: |
+          sudo apt-get -o Acquire::Retries=3 install -y -qq python3-openpyxl
+          /usr/bin/python3 -c 'from openpyxl import Workbook, load_workbook'
+          echo "QA_WORKBOOK_PYTHON=/usr/bin/python3" >> "$GITHUB_ENV"
       - name: Install branding image fixture tools
         if: ${{ contains(matrix.suites, 'launcher-cockpit-branding-') }}
         run: |
           sudo apt-get -o Acquire::Retries=3 install -y -qq python3-pil
           /usr/bin/python3 -c 'from PIL import features; assert features.check("webp_anim")'
           echo "QA_IMAGE_PYTHON=/usr/bin/python3" >> "$GITHUB_ENV"
+      - name: Install CLI support doctor prerequisite
+        if: ${{ contains(format(',{0},', matrix.suites), ',cli-support,') }}
+        run: |
+          sudo apt-get -o Acquire::Retries=3 install -y -qq sox
+          sox --version
       - name: Install Playwright Test for the chat-first journeys
         if: ${{ contains(matrix.suites, 'chat-first') }}
         timeout-minutes: 10
@@ -244,7 +255,7 @@ jobs:
           set -euo pipefail
           retry() { local n=1; until "$@"; do (( n >= 3 )) && return 1; sleep $(( n * 10 )); n=$(( n + 1 )); done; }
           retry bun install --frozen-lockfile
-          retry node_modules/.bin/playwright install --with-deps chromium
+          retry bash scripts/journey-chromium.sh node_modules/.bin/playwright
       - name: Install Web Clipper desktop tools
         if: ${{ contains(matrix.suites, 'clipper-nightly') }}
         timeout-minutes: 10
@@ -253,7 +264,7 @@ jobs:
           retry() { local n=1; until "$@"; do (( n >= 3 )) && return 1; sleep $(( n * 10 )); n=$(( n + 1 )); done; }
           retry sudo apt-get install -y -qq xdotool imagemagick python3-pyatspi at-spi2-core libglib2.0-bin openbox >/dev/null
           retry npm ci --no-audit --no-fund --prefix qa/exploratory/clipper-hosted
-          retry qa/exploratory/clipper-hosted/node_modules/.bin/playwright install --with-deps chromium
+          retry bash scripts/journey-chromium.sh qa/exploratory/clipper-hosted/node_modules/.bin/playwright
       - name: Verify the isolated Linux restart
         if: ${{ contains(matrix.suites, 'launcher-cockpit-source-query-isolated') }}
         run: bun test qa/runner/source-restart.test.mjs
@@ -280,6 +291,7 @@ jobs:
           name: journeys-linux-${{ matrix.shard }}
           path: |
             ${{ env.REPORT_DIR }}/run/reports.json
+            ${{ env.REPORT_DIR }}/run/cli-setup-category/evidence/teardown.json
             ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-view-b/evidence/fresh-query-first-view.jpg
             ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-view-b/evidence/fresh-query-after-reload.jpg
             ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-query-isolated/evidence/isolated-first-view.jpg

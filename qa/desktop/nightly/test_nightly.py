@@ -28,6 +28,25 @@ import run  # noqa: E402
 
 
 class CatalogTest(unittest.TestCase):
+    def test_preconnect_report_requires_the_local_dialog_copy(self):
+        case = "desktop-report-problem-before-connecting-copies-diagnostics"
+        labels = ["Report a problem…", "What happened?", "Copy diagnostics",
+                  "Briefly describe what happened. The report goes to {host}.",
+                  "Credentials, paths and URL parameters are removed."]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            copy = root / journeys.COPY
+            copy.parent.mkdir(parents=True)
+            guide = root / journeys.GUIDE
+            guide.parent.mkdir(parents=True)
+            guide.write_text("| **Report a problem…** | Opens a support request in the chat. |")
+            copy.write_text("\n".join(labels))
+            self.assertNotIn(case, expectations.check(root)["skip"])
+            for missing in labels:
+                with self.subTest(missing=missing):
+                    copy.write_text("\n".join(label for label in labels if label != missing))
+                    self.assertIn(case, expectations.check(root)["skip"])
+
     def test_ids_unique_and_baseline_size(self):
         catalog = journeys.by_id()
         self.assertGreaterEqual(len(catalog), 40)
@@ -133,6 +152,18 @@ class SecondReleaseTest(unittest.TestCase):
         self.assertEqual(result["min_server"], "13.0.0")
         first = journeys.JOURNEYS[0]
         self.assertGreater(result["lines"][first.id][0][1], 17)
+
+    def test_duplicate_text_uses_cited_line_and_tracks_a_moved_quote(self):
+        journey = journeys.by_id()["desktop-connect-real-server-shows-connected-version"]
+        path, line, quote = next(item for item in journey.basis if item[2] == "Version {version}")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / path
+            source.parent.mkdir(parents=True)
+            source.write_text(quote + "\n" * (line - 1) + quote)
+            self.assertIn([path, line], expectations.check(root)["lines"][journey.id])
+            source.write_text("\n" + quote)
+            self.assertIn([path, 2], expectations.check(root)["lines"][journey.id])
 
     def test_dropped_quote_skips_only_the_journeys_that_cite_it(self):
         quote = "This invitation was already used"
