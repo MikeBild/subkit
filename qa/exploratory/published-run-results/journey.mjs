@@ -1,3 +1,4 @@
+import { openSignIn, truncationNotice } from './reader.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
@@ -35,16 +36,19 @@ async function keyFor(id, name) {
     owner_kind: 'user', owner_id: id, name, expires_at: new Date(Date.now() + 1800000).toISOString(),
   }})).plaintext_key;
 }
-async function signIn(key) {
+async function signIn(key, observation) {
   const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 960 } });
-  await page.goto(base);
-  await page.getByTestId('auth-provider-api-key').click();
+  await openSignIn(page, base, observation);
+  observation.phase = 'fill';
   const field = page.locator('input[name=api_key]').filter({ visible: true }).first();
   await field.fill(key);
+  observation.phase = 'submit';
   await field.locator('xpath=ancestor::form').locator('button[type=submit]').click();
   await page.waitForURL(/\/cockpit(?:[/?#]|$)/);
+  observation.phase = 'setup';
   const skip = page.getByTestId('setup-skip');
   if (await skip.waitFor({ timeout: 2500 }).then(() => true, () => false)) await skip.click();
+  observation.phase = 'signed-in';
   return page;
 }
 
@@ -123,7 +127,8 @@ try {
   const readerKey = await keyFor(user.id, 'Synthetic shift reader');
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN ?? '/usr/bin/chromium' });
   report.chromium = browser.version();
-  const author = await signIn(authorKey);
+  report.authorSignIn = {};
+  const author = await signIn(authorKey, report.authorSignIn);
   const selectedGoals = sourceLinkMode ? [sourceGoal] : failedRetryMode ? [failedRetryGoal] : workflowGoals;
   for (const goal of selectedGoals) {
     const item = { id: goal.id, status: 'inconclusive' };
@@ -195,11 +200,12 @@ try {
         item.publishedMarkdown = text;
       }
       item.stage = 'second identity reopens Cockpit run';
-      reader = await signIn(readerKey);
+      item.readerSignIn = {};
+      reader = await signIn(readerKey, item.readerSignIn);
       await reader.goto(base + '/cockpit/runs/' + id);
       item.readerHeadingVisible = await reader.getByRole('heading', { name: goal.heading, exact: true })
         .first().waitFor({ timeout: 10000 }).then(() => true, () => false);
-      item.readerTruncationNotice = await reader.getByText(/Shortened: the result is longer than 64 KB/).isVisible();
+      item.readerTruncationNotice = await truncationNotice(reader);
       await reader.screenshot({ path: evidence + '/' + goal.id + '.png' });
       item.stage = 'compare documented output';
       if (sourceLinkMode) {
