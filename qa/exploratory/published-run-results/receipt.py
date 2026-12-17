@@ -7,7 +7,7 @@ cases=[]
 for row in report.get("goals",[]):
  raw=row.get("id"); case_id=ids.get(raw)
  if not case_id: raise SystemExit("unexpected result goal")
- observed={k:row.get(k) for k in ("approval","executionId","executionStatus","expectedBytes","publishedBytes","publishedCharacters","truncated","isExactPrefix","publishedSha256","readerHeadingVisible","readerTruncationNotice","alternatePublished","error") if k in row}
+ observed={k:row.get(k) for k in ("approval","executionId","executionStatus","expectedBytes","publishedBytes","publishedCharacters","truncated","isExactPrefix","publishedSha256","readerHeadingVisible","readerTruncationNotice","readerSignIn","alternatePublished","error") if k in row}
  status=row.get("status")
  if status not in ("passed","failed"): status="blocked"
  cases.append({"id":case_id,"status":status,"steps":[{"id":"author-publish-reader-readback","action":"Activate the exact saved workflow in Cockpit, execute it, then reopen the run as a second member.","expected":"Published Markdown matches the declared selected output; localized output remains within the documented UTF-8 byte cap.","actual":observed,"status":status,"evidence":"published-results.json"}]})
