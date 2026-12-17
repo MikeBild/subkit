@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "5e0b6d427dbbf69a9486440bf062e501726350c1",
+  "source": "d3c0b34449ae508944b62a02f6724a2e92585d95",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2871,15 +2871,24 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
         "When a connector on `host.docker.internal` refuses the connection, the error names that address and port."
       ]
+    },
+    {
+      "version": "v14.12.3",
+      "notes": [],
+      "highlights": [
+        "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
+        "When a connector on `host.docker.internal` refuses the connection, the error names that address and port.",
+        "The container image no longer ships an unused service binary from its base image, which carried five known Go vulnerabilities."
+      ]
     }
   ],
   "unpublished": {
-    "version": "14.12.3",
+    "version": "14.12.4",
     "notes": [],
     "highlights": [
       "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
       "When a connector on `host.docker.internal` refuses the connection, the error names that address and port.",
-      "The container image no longer ships an unused service binary from its base image, which carried five known Go vulnerabilities."
+      "The container image no longer ships two parts of its base image that SubKit never uses: a service binary with five known Go vulnerabilities and the account tools from shadow-utils with one known vulnerability."
     ]
   },
   "highlights": {
