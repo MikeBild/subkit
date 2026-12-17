@@ -140,14 +140,43 @@ interface Selection {
 }
 
 export function sourceReferenceKey(path: string): string {
-  const parts = path.split("/");
-  const base = parts.at(-1) ?? path;
-  return base === "index.ts" || base === "index.tsx" ? parts.slice(-2).join("/") : base;
+  return path.split("/").slice(-2).join("/");
 }
 
-export function referencesSource(testText: string, path: string): boolean {
-  const key = sourceReferenceKey(path).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`["'\`/]${key}["'\`]`).test(testText);
+const QUOTE = "[\"'`]";
+const SEGMENT = "[^\"'`\\s]*";
+const QUOTED_SEGMENT = new RegExp(`${QUOTE}(${SEGMENT})${QUOTE}`, "g");
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// A test reads a module as text when it names the module by a path: a literal
+// that ends in its folder and file name ("conversations/types.ts", an alias or
+// the repo path), a relative literal that resolves to it from the test, or the
+// same path split into join() segments. The file name alone ("types.ts") is
+// shared by hundreds of modules and never counts.
+export function referencesSource(testText: string, path: string, testPath?: string): boolean {
+  const key = sourceReferenceKey(path);
+  const tail = (literal: string) =>
+    literal === path || literal === key || literal.endsWith(`/${key}`);
+  const base = escapeRegExp(basename(path));
+  const pattern = new RegExp(
+    `((?:${QUOTE}${SEGMENT}${QUOTE}\\s*,\\s*)*)${QUOTE}(${SEGMENT})${base}${QUOTE}`,
+    "g",
+  );
+  for (const match of testText.matchAll(pattern)) {
+    const prefix = match[2] ?? "";
+    if (prefix !== "" && !prefix.endsWith("/")) continue;
+    const segments = [...(match[1] ?? "").matchAll(QUOTED_SEGMENT)].map((m) => m[1] ?? "");
+    const parts = [...segments, `${prefix}${basename(path)}`].filter((part) => part !== "");
+    const literal = join(...parts);
+    if (tail(literal)) return true;
+    if (testPath && parts[0]?.startsWith(".")) {
+      if (normalize(join(dirname(testPath), literal)) === path) return true;
+    }
+  }
+  return false;
 }
 
 export function selectAffected(input: {
@@ -166,14 +195,6 @@ export function selectAffected(input: {
     if (isTestFile(path)) add(path, "changed");
     else for (const t of colocatedTests(path, input.testFiles)) add(t, `colocated with ${path}`);
   }
-  if (input.testText) {
-    const sources = input.changed.filter((path) => !isTestFile(path));
-    for (const test of input.testFiles) {
-      const text = input.testText(test);
-      for (const path of sources)
-        if (referencesSource(text, path)) add(test, `reads ${path} as text`);
-    }
-  }
   let frontier = new Map<string, string>();
   for (const path of input.changed) for (const v of pathVariants(path)) frontier.set(v, path);
   const seen = new Set(frontier.keys());
@@ -191,7 +212,38 @@ export function selectAffected(input: {
     }
     frontier = next;
   }
+  if (input.testText) {
+    const sources = input.changed.filter((path) => !isTestFile(path));
+    for (const test of input.testFiles) {
+      if (reasons.has(test)) continue;
+      const text = input.testText(test);
+      for (const path of sources)
+        if (referencesSource(text, path, test)) add(test, `reads ${path} as text`);
+    }
+  }
   return { tests: [...reasons.keys()].sort(), reasons };
+}
+
+const DOCKER_ONLY = /\.docker\.test\.(?:ts|tsx|js|jsx)$/;
+
+export interface SkippedTest {
+  file: string;
+  reason: string;
+}
+
+export function partitionRunnable(
+  tests: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+): { run: string[]; skipped: SkippedTest[] } {
+  if (env.SKIP_DOCKER !== "1") return { run: [...tests], skipped: [] };
+  const run: string[] = [];
+  const skipped: SkippedTest[] = [];
+  for (const file of tests) {
+    if (DOCKER_ONLY.test(file)) {
+      skipped.push({ file, reason: "needs Docker and SKIP_DOCKER=1 is set" });
+    } else run.push(file);
+  }
+  return { run, skipped };
 }
 
 export interface RunOutcome {
