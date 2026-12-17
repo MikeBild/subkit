@@ -6346,6 +6346,24 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa17-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa17/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "integration-connector-search-by-url-path",
+        "integration-connector-search-rejects-overlong-query-and-recovers",
+        "integration-description-source-human-filters-authored-connector"
+      ],
+      "cleanupReceipt": true
+    },
     "http-operator-caller-turn-conflict": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -33751,13 +33769,14 @@
       "readback": "{\"base_url\": \"https://supplier.example.test/polar-observatory\", \"peer\": [\"520c2869-bc3a-4845-a5a9-d9f44c8d202e\"], \"target\": [\"dab39a21-1ec3-4afe-9142-096aea874680\"]}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-address-and-order/journey.mjs",
-        "line": 80
+        "path": "qa/mcp/qa17/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A keyword present only in a connector URL selects that connector, whose URL can be independently read in MCP."
-      ]
+      ],
+      "suite": "launcher-qa17-mcp"
     },
     {
       "id": "integration-connector-search-rejects-overlong-query-and-recovers",
@@ -33770,13 +33789,14 @@
       "readback": "{\"code\": \"bad_request\", \"matched\": [\"9b6dfda0-8ae6-4745-a813-43ee69dc5d7b\"], \"mcp\": [\"f8fbb36c-447e-45d5-8827-15f0e4e149c7\", \"9b6dfda0-8ae6-4745-a813-43ee69dc5d7b\"], \"status\": 400}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-description-and-query/journey.mjs",
-        "line": 93
+        "path": "qa/mcp/qa17/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Connector search refuses a query beyond 200 characters and a corrected query returns the expected integration."
-      ]
+      ],
+      "suite": "launcher-qa17-mcp"
     },
     {
       "id": "integration-description-source-human-filters-authored-connector",
@@ -33789,13 +33809,14 @@
       "readback": "{\"detail\": {\"description\": \"Synthetic integration description entered by a user\", \"id\": \"e102c2ee-983a-482b-9e4d-068fd0e52433\"}, \"generated\": [], \"human\": [[\"e102c2ee-983a-482b-9e4d-068fd0e52433\", \"human\"]]}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-description-and-query/journey.mjs",
-        "line": 80
+        "path": "qa/mcp/qa17/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An authored description is discoverable under human provenance and can be read in MCP detail."
-      ]
+      ],
+      "suite": "launcher-qa17-mcp"
     },
     {
       "id": "integration-disabled-connectors-excluded-from-unhealthy-inventory",
