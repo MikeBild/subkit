@@ -7,6 +7,7 @@ import {
   isTestFile,
   parseAffectedArgs,
   parseTsconfigPaths,
+  partitionRunnable,
   pathVariants,
   referencesSource,
   runPool,
@@ -312,6 +313,98 @@ describe("source-text references", () => {
 
   test("a bare word without a path delimiter does not match", () => {
     expect(referencesSource("dispatch.ts handles retries", "apps/x/dispatch.ts")).toBe(false);
-    expect(referencesSource("'dispatch.ts'", "apps/x/dispatch.ts")).toBe(true);
+    expect(referencesSource('join(dir, "x", "dispatch.ts")', "apps/x/dispatch.ts")).toBe(true);
+  });
+});
+
+describe("bug #1550: basename-only text matches do not select tests", () => {
+  const CHANGED = "apps/engine/src/conversations/types.ts";
+
+  test("a test that names another module with the same basename is not selected", () => {
+    const selection = selectAffected({
+      changed: [CHANGED],
+      testFiles: [
+        "apps/engine/src/execution/tests/run.test.ts",
+        "apps/engine/src/conversations/tests/loop.test.ts",
+        "apps/engine/src/conversations/tests/schema.test.ts",
+        "apps/engine/src/conversations/tests/alias.test.ts",
+        "apps/engine/src/other/tests/segments.test.ts",
+        "apps/engine/src/other/tests/unrelated.test.ts",
+      ],
+      reverse: new Map([
+        [
+          "apps/engine/src/conversations/types.ts",
+          new Set(["apps/engine/src/conversations/tests/loop.test.ts"]),
+        ],
+      ]),
+      depth: 1,
+      testText: (test) =>
+        ({
+          "apps/engine/src/execution/tests/run.test.ts":
+            'import type { Run } from "../types.ts";\nconst t = "types.ts";',
+          "apps/engine/src/conversations/tests/loop.test.ts": 'import { x } from "../types.ts";',
+          "apps/engine/src/conversations/tests/schema.test.ts":
+            'const SRC = readFileSync(join(import.meta.dir, "../types.ts"), "utf8");',
+          "apps/engine/src/conversations/tests/alias.test.ts":
+            'const SRC = Bun.file("apps/engine/src/conversations/types.ts");',
+          "apps/engine/src/other/tests/segments.test.ts":
+            'join(import.meta.dir, "..", "..", "conversations", "types.ts")',
+          "apps/engine/src/other/tests/unrelated.test.ts":
+            'import { y } from "@engine/execution/types.ts";',
+        })[test] ?? "",
+    });
+    expect(selection.tests).toEqual([
+      "apps/engine/src/conversations/tests/alias.test.ts",
+      "apps/engine/src/conversations/tests/loop.test.ts",
+      "apps/engine/src/conversations/tests/schema.test.ts",
+      "apps/engine/src/other/tests/segments.test.ts",
+    ]);
+    expect(selection.reasons.get("apps/engine/src/conversations/tests/loop.test.ts")).toBe(
+      `imports ${CHANGED} (depth 1)`,
+    );
+  });
+
+  test("a relative path literal counts only when it resolves to the changed module", () => {
+    const testPath = "apps/engine/src/conversations/tests/x.test.ts";
+    expect(referencesSource('"../types.ts"', CHANGED, testPath)).toBe(true);
+    expect(referencesSource('"./types.ts"', CHANGED, testPath)).toBe(false);
+    expect(referencesSource('"../../execution/types.ts"', CHANGED, testPath)).toBe(false);
+    expect(referencesSource('"../../conversations/types.ts"', CHANGED, testPath)).toBe(true);
+    expect(referencesSource('"types.ts"', CHANGED, testPath)).toBe(false);
+    expect(referencesSource('"/types.ts"', CHANGED, testPath)).toBe(false);
+  });
+
+  test("a path literal ending in the module's folder and name still matches", () => {
+    expect(referencesSource('"@engine/conversations/types.ts"', CHANGED)).toBe(true);
+    expect(referencesSource("`apps/engine/src/conversations/types.ts`", CHANGED)).toBe(true);
+    expect(referencesSource('"@engine/execution/types.ts"', CHANGED)).toBe(false);
+    expect(referencesSource('"conversations", "types.ts"', CHANGED)).toBe(true);
+    expect(referencesSource('"src/conversations", "types.ts"', CHANGED)).toBe(true);
+    expect(referencesSource('"execution", "types.ts"', CHANGED)).toBe(false);
+  });
+});
+
+describe("bug #1550: Docker-only tests under SKIP_DOCKER", () => {
+  const TESTS = [
+    "apps/engine/src/a.test.ts",
+    "tests/docker/_harness.test.ts",
+    "tests/docker/ollama-capabilities.docker.test.ts",
+  ];
+
+  test("SKIP_DOCKER=1 skips Docker-only tests with a reason", () => {
+    expect(partitionRunnable(TESTS, { SKIP_DOCKER: "1" })).toEqual({
+      run: ["apps/engine/src/a.test.ts", "tests/docker/_harness.test.ts"],
+      skipped: [
+        {
+          file: "tests/docker/ollama-capabilities.docker.test.ts",
+          reason: "needs Docker and SKIP_DOCKER=1 is set",
+        },
+      ],
+    });
+  });
+
+  test("without SKIP_DOCKER every selected test runs", () => {
+    expect(partitionRunnable(TESTS, {})).toEqual({ run: TESTS, skipped: [] });
+    expect(partitionRunnable(TESTS, { SKIP_DOCKER: "0" })).toEqual({ run: TESTS, skipped: [] });
   });
 });
