@@ -59,6 +59,15 @@ createServer(async(req,res)=>{
   const limit=Number(q.get('limit')??10);
   if(!Number.isInteger(limit)||limit<1||limit>100)return invalid('Invalid limit');
   const rows=source.filter(item=>!q.has('created[gt]')||item.created>Number(q.get('created[gt]')));
+  if(q.has('starting_after')&&q.has('ending_before'))return invalid('Use starting_after or ending_before, not both');
+  // Stripe lists are newest first: starting_after pages towards older objects,
+  // ending_before returns the newer objects immediately preceding the cursor.
+  if(q.has('ending_before')){
+    const index=rows.findIndex(item=>item.id===q.get('ending_before'));
+    if(index<0)return invalid('Invalid ending_before cursor');
+    const begin=Math.max(0,index-limit);
+    return reply(200,{object:'list',url:path,has_more:begin>0,data:rows.slice(begin,index)});
+  }
   let start=0;
   if(q.has('starting_after')){
     const key=q.get('starting_after');
@@ -68,4 +77,4 @@ createServer(async(req,res)=>{
   }
   const data=rows.slice(start,start+limit);
   return reply(200,{object:'list',url:path,has_more:start+data.length<rows.length,data});
-}).listen(8081,'0.0.0.0');
+}).listen(Number(process.env.FIXTURE_LISTEN_PORT??8081),'0.0.0.0');
