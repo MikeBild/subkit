@@ -36,12 +36,10 @@ def trial(binary, goal):
         incoming = root / "received"
         incoming.mkdir()
         received = []
-        fid = "fid_" + str(uuid.uuid4())
         export = (json.dumps({"batch": uuid.uuid4().hex, "data": "x" * (6 * 1024**2)}) + "\n").encode()
         (root / "export.bin").write_bytes(export)
         expected_hash = digest(export)
-        registration = {}
-        lookup = "/v1/files/" + fid
+        uploads = {}
 
         class Receiver(BaseHTTPRequestHandler):
             def log_message(self, *_args):
@@ -59,40 +57,60 @@ def trial(binary, goal):
             def read_body(self):
                 return self.rfile.read(int(self.headers.get("Content-Length", "0")))
 
-            def metadata(self):
-                data = received[-1].read_bytes()
-                return dict(id=fid, status="ready", filename="export.bin", content_type=registration["content_type"],
+            def metadata(self, fid):
+                upload = uploads[fid]
+                item = upload["registration"]
+                data = upload["disk"].read_bytes()
+                return dict(id=fid, status="ready" if upload["finalized"] else "pending",
+                            filename=item["filename"], content_type=item["content_type"],
                             size_bytes=len(data), sha256=digest(data), scan_result=None, created_at=started,
                             updated_at=now(), deleted_at=None)
+
+            def file_id(self):
+                return self.path.split("/")[3] if self.path.startswith("/v1/files/") else None
 
             def do_POST(self):
                 body = json.loads(self.read_body())
                 if self.path == "/v1/files/batch-create":
-                    item = body["files"][0]
-                    registration.update(item)
-                    hit = bool(received and item.get("sha256") == digest(received[-1].read_bytes()))
-                    entry = dict(id=fid, upload_url=lookup + "/upload", headers={}, expires_in=3600, dedup=hit)
-                    self.reply(200, {"files": [entry]}, dedup=hit, registration=item)
-                elif self.path == lookup + "/finalize" and received:
-                    meta = self.metadata()
-                    ok = meta["sha256"] == body.get("sha256")
-                    self.reply(200 if ok else 400, meta if ok else {}, matched=ok)
+                    entries = []
+                    for item in body["files"]:
+                        fid = next((key for key, value in uploads.items()
+                                    if value["finalized"] and digest(value["disk"].read_bytes()) == item.get("sha256")), None)
+                        hit = fid is not None
+                        if not hit:
+                            fid = "fid_" + str(uuid.uuid4())
+                            uploads[fid] = dict(registration=dict(item), disk=None, finalized=False)
+                        entries.append(dict(id=fid, upload_url="/v1/files/" + fid + "/upload",
+                                            headers={}, expires_in=3600, dedup=hit))
+                    self.reply(200, {"files": entries}, registrations=body["files"], files=entries)
                 else:
-                    self.reply(404, {})
+                    fid = self.file_id()
+                    upload = uploads.get(fid)
+                    if upload and self.path == "/v1/files/" + fid + "/finalize" and upload["disk"]:
+                        ok = digest(upload["disk"].read_bytes()) == body.get("sha256")
+                        upload["finalized"] = ok
+                        self.reply(200 if ok else 400, self.metadata(fid) if ok else {}, matched=ok, file_id=fid)
+                    else:
+                        self.reply(404, {})
 
             def do_PUT(self):
-                if self.path != lookup + "/upload":
+                fid = self.file_id()
+                upload = uploads.get(fid)
+                if not upload or self.path != "/v1/files/" + fid + "/upload":
                     self.reply(404, {})
                     return
                 data = self.read_body()
                 dest = incoming / str(len(received) + 1)
                 dest.write_bytes(data)
                 received.append(dest)
-                self.reply(200, {}, byte_count=len(data), sha256=digest(data), content_type=self.headers.get("Content-Type"))
+                upload.update(disk=dest, finalized=False, transfer_type=self.headers.get("Content-Type"))
+                self.reply(200, {}, file_id=fid, byte_count=len(data), sha256=digest(data), content_type=self.headers.get("Content-Type"))
 
             def do_GET(self):
-                if self.path == lookup and received:
-                    self.reply(200, self.metadata())
+                fid = self.file_id()
+                upload = uploads.get(fid)
+                if upload and upload["finalized"] and self.path == "/v1/files/" + fid:
+                    self.reply(200, self.metadata(fid))
                 else:
                     self.reply(404, {})
 
@@ -117,9 +135,14 @@ def trial(binary, goal):
 
                 if goal == MIME:
                     first = run("--content-type", "application/json")
-                    transfer = [e for e in events if e["method"] == "PUT"]
-                    agreed = bool(transfer and registration.get("content_type") == transfer[-1]["content_type"] == "application/json")
-                    status = "passed" if first.returncode == 0 and agreed and len(received) == 1 and received[0].read_bytes() == export else "failed"
+                    published = any(
+                        upload["registration"].get("filename") == "export.bin"
+                        and upload["registration"].get("size_bytes") == len(export)
+                        and upload["registration"].get("sha256") == expected_hash
+                        and upload["registration"].get("content_type") == upload.get("transfer_type") == "application/json"
+                        and upload["finalized"] and upload["disk"].read_bytes() == export
+                        for upload in uploads.values())
+                    status = "passed" if first.returncode == 0 and published and len(received) == 1 else "failed"
                 else:
                     first = run()
                     control = first.returncode == 0 and len(received) == 1 and received[0].read_bytes() == export

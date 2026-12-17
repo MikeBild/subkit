@@ -11,6 +11,14 @@ for (const [script, fault, want] of [
   ["streamed-file-delivery.py", "none", "passed"],
   ["streamed-file-delivery.py", "mime", "failed"],
   ["streamed-file-delivery.py", "bytes", "failed"],
+  ["streamed-file-delivery.py", "registration", "failed"],
+  ["streamed-file-delivery.py", "masked-registration", "failed"],
+  ["streamed-file-delivery.py", "unrelated-only", "failed"],
+  ["streamed-file-delivery.py", "no-finalize", "failed"],
+  ["streamed-file-delivery.py", "size", "failed"],
+  ["streamed-file-delivery.py", "digest", "failed"],
+  ["streamed-file-delivery.py", "extra-registration", "passed"],
+  ["streamed-file-delivery.py", "force", "passed"],
 ] as const)
   test(`AC-2/3: actual receiver catches ${script} ${fault}`, async () => {
     const dir = await mkdtemp(join(tmpdir(), "qa13-receiver-"));
@@ -26,10 +34,11 @@ for (const [script, fault, want] of [
           `import importlib.util,json,sys
 spec=importlib.util.spec_from_file_location('receiver','qa/cli/'+sys.argv[1])
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
-r=m.trial(sys.argv[2]) if sys.argv[1].startswith('upload') else m.trial(sys.argv[2],m.MIME)
+r=m.trial(sys.argv[2]) if sys.argv[1].startswith('upload') else m.trial(sys.argv[2],m.FORCE if sys.argv[3]=='force' else m.MIME)
 print(json.dumps(r))`,
           script,
           binary,
+          fault,
         ],
         { stdout: "pipe", stderr: "pipe" },
       );

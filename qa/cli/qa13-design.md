@@ -37,3 +37,12 @@ Compose behavior remains blocked without Docker; the receiver cases run locally.
   The Python adapter handles termination so subprocess and server contexts unwind.
 - Regression tests cover rejected routes, malformed payloads, missing Python and
   process-group interruption for both registered upload suites.
+
+## Acceptance round 2
+
+Give each registration its own file identity and immutable metadata. Route upload,
+finalize and readback to that identity; retain digest-based dedup for the separate
+retransmission journey. The export verdict requires matching filename, size,
+digest and JSON type, exact disk bytes, and successful finalization after upload.
+Controlled clients cover unrelated registrations, incorrect metadata, missing
+finalization, and a valid export alongside an unrelated registration.
