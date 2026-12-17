@@ -1,6 +1,6 @@
 # Issue 1352: release mutation completion
 
-Contract: issue #1352 and its binding version-provenance comment. No approved spec file exists for this bug.
+Contract: issue #1352, its binding version-provenance comment, and the owner decision of 2026-12-17 narrowing acceptance to parts 1 and 2. No approved spec file exists for this bug.
 
 ## Cause
 
@@ -12,7 +12,7 @@ Contract: issue #1352 and its binding version-provenance comment. No approved sp
 2. Measure execution overhead on the current commit, especially conversations/spoken-rule. Implement and test a measured optimization that preserves every applicable test and mutation semantics. Do not equate results on main with the original tag. Record before/after timings and runtime binding.
 3. Run the entire configured workload from a clean checkout on a release-capable runner. Account for all 25 groups and every target, including the 21 previously unstarted groups. Verify the release checker rejects incomplete/mixed evidence. Report runtime, completeness and score separately, with commit and runtime binding. Tag evidence requires demonstrably identical tag product blobs, tests and runtime; current-branch evidence uses its own SHA.
 
-Part 1 is independently shippable but does not establish that the full release workload fits its resource limits. Parts 2–3 remain required before reporting built. A multi-hour campaign cannot fit in a one-hour factory job; continue after a coherent green part rather than claiming completion from synthetic tests.
+The owner decision of 2026-12-17 makes parts 1 and 2 independently acceptable. Part 3 is split into follow-up [#1548](https://github.com/MikeBild/subkit/issues/1548); do not launch the full campaign in this task. Completing this scoped repair does not establish that the full release workload fits its resource limits. The follow-up requires a durable runner and separately reports runtime, completeness and score.
 
 ## Part 2: target witness ordering
 
@@ -22,4 +22,4 @@ A bounded experiment on product/test source from `8eee74418` used Stryker 10.1.1
 
 The static current-branch inventory still contains 248 targets in 25 groups. Conversations contains 26 targets and 366 statically selected tests at the configured radius; 258 declare spoken-rule membership. Runtime witness additions and external-runtime classification are not included in this diagnostic. The full frozen release manifest remains authoritative.
 
-The remaining performance risk is substantial: surviving mutants still require the entire selected group suite. Do not treat this ordering change as proof that the original six-hour timeout is resolved. Part 3 still needs the real workload in a clean checkout, all 25 groups and all targets accounted for, exact runtime/commit binding, and a separate runtime/completeness/score report. Additional optimization may be required based on that measurement. No test exclusion, worker-budget increase, timeout increase or mutation-semantic change is authorized by this implementation.
+The remaining performance risk is substantial: surviving mutants still require the entire selected group suite. Do not treat this ordering change as proof that the original six-hour timeout is resolved. Follow-up #1548 still needs the real workload in a clean checkout, all 25 groups and all targets accounted for, exact runtime/commit binding, and a separate runtime/completeness/score report. Additional optimization may be required based on that measurement. No test exclusion, worker-budget increase, timeout increase or mutation-semantic change is authorized by this implementation.

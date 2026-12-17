@@ -9,7 +9,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-function campaignFixture(mode: "timeout" | "infrastructure" | "interrupt") {
+function campaignFixture(mode: "timeout" | "infrastructure" | "interrupt" | "multiple") {
   const f = frozenWaveFixture();
   roots.push(f.root);
   const original = f.wave.shards[0]!;
@@ -31,6 +31,7 @@ function campaignFixture(mode: "timeout" | "infrastructure" | "interrupt") {
     const path = require('node:path');
     const directory = path.dirname(process.argv[3]);
     fs.appendFileSync('executed.jsonl', JSON.stringify(path.basename(directory)) + '\\n');
+    if (path.basename(directory) === 'group-07' && ${JSON.stringify(mode)} === 'multiple') process.exit(1);
     if (path.basename(directory) === 'group-03' && ${JSON.stringify(mode)} === 'infrastructure') {
       fs.writeFileSync(path.join(path.dirname(process.env.SUBKIT_MUTATION_PARENT_TICKET_PATH),
         'core-test-runner-infrastructure-failure.json'), JSON.stringify({status:'failed', reason:'fixture shared infrastructure failure'}));
@@ -73,6 +74,26 @@ test("bug #1352: a watchdog timeout retains earlier receipts and collects all la
   expect(outcomes.filter((result) => result.timedOut)).toEqual([
     expect.objectContaining({ status: "failed", timedOut: true, parentInterrupted: false }),
   ]);
+}, 30_000);
+
+test("bug #1352: separate failed batches retain every failure and never publish a union", async () => {
+  const f = campaignFixture("multiple");
+  await expect(
+    executeMutationWave({ repo: f.root, manifestPath: f.manifestPath, timeoutMs: 500 }),
+  ).rejects.toThrow("Mutation wave failed");
+  const waveRoot = join(f.root, ".reports/mutation/runs", f.wave.wave_id);
+  const runRoot = join(waveRoot, readdirSync(waveRoot)[0]!);
+  const failures = JSON.parse(readFileSync(join(runRoot, "failed.json"), "utf8")).failures;
+  expect(failures).toHaveLength(2);
+  expect(failures[0]).toStartWith("group-03:");
+  expect(failures[1]).toStartWith("group-07:");
+  for (let index = 0; index < 25; index++) {
+    const group = `group-${String(index).padStart(2, "0")}`;
+    const artifact = index === 3 || index === 7 ? "failure.json" : "receipt.json";
+    expect(existsSync(join(runRoot, group, artifact))).toBe(true);
+  }
+  expect(readFileSync(join(f.root, "executed.jsonl"), "utf8").trim().split("\n")).toHaveLength(25);
+  expect(existsSync(join(runRoot, "union.json"))).toBe(false);
 }, 30_000);
 
 test("shared infrastructure failure still stops subsequent mutation batches", async () => {
