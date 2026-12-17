@@ -151,11 +151,6 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// A test reads a module as text when it names the module by a path: a literal
-// that ends in its folder and file name ("conversations/types.ts", an alias or
-// the repo path), a relative literal that resolves to it from the test, or the
-// same path split into join() segments. The file name alone ("types.ts") is
-// shared by hundreds of modules and never counts.
 export function referencesSource(testText: string, path: string, testPath?: string): boolean {
   const key = sourceReferenceKey(path);
   const tail = (literal: string) =>
