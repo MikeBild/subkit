@@ -1,3 +1,4 @@
+import {openRunAudit} from './run-audit.mjs';
 import assert from 'node:assert/strict';
 import {writeFileSync,readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
@@ -201,11 +202,7 @@ try{
   assert.equal(audit.length,1);
   assert.equal(audit[0].actor_id,origin.id);
   assert.ok([audit[0].execution_id,audit[0].resource_id].includes(runId));
-  const inAudit=page.getByTestId('run-detail-audit').filter({visible:true}).first();
-  await inAudit.click({timeout:8000});
-  await page.waitForURL(url=>url.pathname.endsWith('/audit'));
-  const runAuditUrl=new URL(page.url());
-  assert.equal(runAuditUrl.searchParams.get('resource_id'),runId);
+  const runAuditUrl=await openRunAudit(page,base,runId);
   note({runAuditLink:runAuditUrl.pathname+runAuditUrl.search});
   query.set('entry',audit[0].id);
   await page.goto(base+'/cockpit/audit?'+query);
