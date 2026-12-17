@@ -494,7 +494,7 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
-| MCP connectors that sign in with OAuth stay signed in when two checks renew the sign-in at the same time | 14.12.3 |
+| MCP connectors that sign in with OAuth stay signed in when two checks renew the sign-in at the same time | 14.12.4 |
 | Long chats keep their most recent replies after they are compacted, and a single-choice question sends with one click | 14.12.1 |
 | One piece of work stays in one chat: MCP clients, the API and the Cockpit continue the open conversation instead of starting another one | 14.12.0 |
 | A task that binds a confidential workflow is refused when you save it, with the workflow named and the fix explained | 14.11.9 |
