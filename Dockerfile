@@ -57,7 +57,9 @@ RUN set -eux; \
     rm -f /usr/bin/pebble; \
     groupadd --gid 1001 subkit; \
     useradd --uid 1001 --gid 1001 --no-create-home --home-dir /tmp/subkit-home \
-      --shell /usr/sbin/nologin subkit
+      --shell /usr/sbin/nologin subkit; \
+    DEBIAN_FRONTEND=noninteractive dpkg --purge passwd login login.defs; \
+    getent passwd subkit
 
 COPY --from=builder /out/engine /usr/local/bin/engine.bin
 COPY --from=builder /out/subkit /usr/local/bin/subkit.bin
