@@ -280,6 +280,7 @@ jobs:
           name: journeys-linux-${{ matrix.shard }}
           path: |
             ${{ env.REPORT_DIR }}/run/reports.json
+            ${{ env.REPORT_DIR }}/run/cli-setup-category/evidence/teardown.json
             ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-view-b/evidence/fresh-query-first-view.jpg
             ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-view-b/evidence/fresh-query-after-reload.jpg
             ${{ env.REPORT_DIR }}/run/launcher-cockpit-source-query-isolated/evidence/isolated-first-view.jpg
