@@ -1087,20 +1087,29 @@ journey(
     check=check_site, timeout=110)
 
 
+def check_refusal(ctx, key, name):
+    profile = ctx.read_json("local-allowances.json")
+    entries = profile.get(key) if isinstance(profile, dict) else None
+    if not isinstance(entries, list):
+        return [{"name": name, "passed": None, "status": "harness_gap", "observed": "missing allowance list"}]
+    if not entries and profile.get("personal_enabled") is not True:
+        return [{"name": name, "passed": None, "status": "harness_gap", "observed": "local use not confirmed"}]
+    return [ok(name, not entries, {"count": len(entries)})]
+
+
 def check_site_path(ctx):
-    data = allowances(ctx)
-    return [ok("nothing with a path was stored", not data.get("sites"), data.get("sites"))]
+    return check_refusal(ctx, "sites", "nothing with a path was stored")
 
 
 journey(
     id="desktop-website-with-path-refused",
     title="A website entry with a path is refused with an explanation",
-    persona="Desktop user", action="Under Websites, enter https://qa-shop.example/checkout and select Add.",
-    expected="The app explains “Enter only an origin, e.g. https://host:port … – without a path, credentials, query or fragment.” and stores nothing.",
-    basis=[(GUIDE, 164, "enter an origin, for example `https://shop.example.com:8443` or an address in your local network, without a path"),
-           (COPY, 733, "Enter only an origin, e.g. https://host:port or http://192.168.1.20 – without a path, credentials, query or fragment.")],
-    phases=[[attach(), WELCOME, *WEBSITES, field_(["Website", "https://host:port"], "https://qa-shop.example/checkout"),
-             press("Add"), text("Enter only an origin", timeout=6, assert_=True), shot("website-path-refused.png")]],
+    persona="Desktop user", action="Under Websites, enter https://shop.example.test/checkout and select Add.",
+    expected="The app asks for the website address without a path and stores no website.",
+    basis=[(GUIDE, 157, "enter an origin"), (GUIDE, 157, "or an address in your local network, without a path"),
+           (COPY, 833, "Enter only the website address"), (COPY, 833, "without a path.")],
+    phases=[[attach(), WELCOME, *WEBSITES, field_(["Website"], "https://shop.example.test/checkout"),
+             press("Add"), all_text("Enter only the website address", "without a path.", timeout=6), shot("website-path-refused.png")]],
     check=check_site_path)
 
 
@@ -1186,19 +1195,18 @@ journey(
 
 
 def check_home(ctx):
-    data = allowances(ctx)
-    return [ok("the home folder was not stored", not folders_of(data), folders_of(data))]
+    return check_refusal(ctx, "folders", "the home folder was not stored")
 
 
 journey(
     id="desktop-home-folder-refused",
     title="Allowing the whole home folder is refused with a hint to pick a subfolder",
     persona="Desktop user", action="Under Folders, Choose folder… and pick the home folder.",
-    expected="The app explains “SubKit can’t allow this folder. Choose a subfolder …” and stores nothing.",
-    basis=[(GUIDE, 168, "SubKit also refuses a whole disk, a system or hidden folder and your entire home folder. Choose a subfolder instead."),
-           (COPY, 738, "SubKit can’t allow this folder. Choose a subfolder – not a whole disk, a system or hidden folder, or your entire home folder.")],
+    expected="The app asks for a subfolder, explains that the home folder is not allowed and stores no folder.",
+    basis=[(GUIDE, 161, "SubKit also refuses a whole disk, a system or hidden folder and your entire home folder. Choose a subfolder instead."),
+           (COPY, 838, "Choose a subfolder. SubKit can’t allow disks, system folders or your home folder.")],
     phases=[[attach(), WELCOME, *FOLDERS, press("Choose folder…"), choose("{home}"),
-             text("SubKit can’t allow this folder", timeout=8, assert_=True), shot("home-refused.png")]],
+             all_text("Choose a subfolder.", "your home folder.", timeout=8), shot("home-refused.png")]],
     check=check_home, timeout=100)
 
 
