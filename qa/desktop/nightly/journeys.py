@@ -815,10 +815,10 @@ journey(
     title="Launch at login in Settings registers the app with macOS",
     persona="Desktop user", action="Open Settings from the menu bar, switch on launch at login, relaunch, read it, switch it off again.",
     expected="Launch at login reads as on in a fresh process (macOS login item state) and can be switched off.",
-    basis=[(GUIDE, 105, "| **Launch at login** | Starts SubKit Desktop with your Mac, without opening a window. |")],
+    basis=[(GUIDE, 103, "**Launch when you log in to your computer** and **Updates** are in **Settings**."), (COPY, 764, "Launch when you log in to your computer")],
     phases=[[attach(), WELCOME, TRAY_SETTINGS, {"op": "toggle", "any": [LAUNCH_AT_LOGIN], "state": True},
              {"op": "sleep", "seconds": 2}],
-            [attach(), TRAY_SETTINGS, {"op": "read_toggle", "any": [LAUNCH_AT_LOGIN], "as": "login_relaunch"},
+            [attach(), WELCOME, TRAY_SETTINGS, {"op": "read_toggle", "any": [LAUNCH_AT_LOGIN], "as": "login_relaunch"},
              shot("login-item-on.png"), {"op": "toggle", "any": [LAUNCH_AT_LOGIN], "state": False},
              {"op": "sleep", "seconds": 2}, {"op": "read_toggle", "any": [LAUNCH_AT_LOGIN], "as": "login_restored"}]],
     check=check_login_item, timeout=110)
@@ -838,8 +838,8 @@ journey(
     title="Check for updates confirms the newest release is installed",
     persona="Desktop user", action="Open Settings from the menu bar and select Check for updates on the newest signed release.",
     expected="Settings shows “You’re on the latest version, <version>.”",
-    basis=[(GUIDE, 106, "| **Check for updates** | Looks for a new version of the app. |"),
-           (COPY, 142, "You’re on the latest version, {version}.")],
+    basis=[(GUIDE, 294, "**Check for updates** looks for a new version right away."),
+           (COPY, 157, "You’re on the latest version, {version}.")],
     phases=[[attach(), WELCOME, TRAY_SETTINGS, press("Check for updates", roles=["AXButton"]),
              text("You’re on the latest version, {version}.", timeout=40, assert_=True), shot("updates-current.png")]],
     check=check_updates, timeout=90)
