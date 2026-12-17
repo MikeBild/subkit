@@ -21,7 +21,7 @@ const schema=buildSchema(`
   input WorkflowStateFilter { type:StringComparator }
   input StringComparator { eq:String, in:[String!], nin:[String!] }
   type IssueConnection { nodes:[Issue!]! }
-  type Issue { id:ID!, identifier:String!, title:String!, description:String, state:WorkflowState!, assignee:User }
+  type Issue { id:ID!, url:String!, identifier:String!, title:String!, description:String, state:WorkflowState!, assignee:User }
   type WorkflowState { id:ID!, name:String!, type:String! }
   type User { id:ID!, name:String! }
 `);
@@ -51,7 +51,7 @@ const cycles={
   'team-data':[{id:'cycle-data-8',name:'Data 8',startsAt:'2026-11-24T08:00:00.000Z',endsAt:'2026-12-08T08:00:00.000Z'}],
 };
 const journal=[];
-const view=row=>row?{...row,state:stateById[row.stateId]}:null;
+const view=row=>row?{...row,url:'https://tracker.example.test/issue/'+row.identifier,state:stateById[row.stateId]}:null;
 function team(row){
   if(!row)throw Error('Team not found');
   return {...row,cycles:({first=20})=>({nodes:cycles[row.id].slice(0,first)}),
