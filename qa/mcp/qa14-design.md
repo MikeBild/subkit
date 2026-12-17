@@ -44,3 +44,16 @@ exits 77, with no resources started. Compose selection is unchanged. Keep this
 check within QA-14; do not catch journey assertions or product failures. Tests
 execute the real S3 probe against a refused loopback connection for every selected
 ID and the whole suite, while existing tests retain missing-setting coverage.
+
+## Review change: configured PostgreSQL outage
+
+Before any launcher resource starts, run database-ready.mjs for an explicit
+QA_EXTERNAL_DATABASE_URL. Use Bun.SQL with the same URL, max:1 and prepare:false
+as qa/lib/reset-database.mjs, issuing only SELECT 1. Bound the entire probe to
+10 seconds. Only connection/query readiness failure returns 77; other helper
+failures retain their exit status. Never print connection data or caught errors.
+local.sh writes a fresh dependency-specific blocked attempt for each selected ID.
+Do not wrap reset, startup or product execution. Shared reset remains unchanged.
+Tests cover each selection and suite, refused connections, stale passed receipts,
+a stalled connection deadline, missing settings and storage refusal. Real runner
+checks use fresh output directories and retain old passed runs as stale controls.

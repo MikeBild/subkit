@@ -7,13 +7,27 @@ reservation=${2:-${1:?Supply a reserved evidence directory}/reservation.json}
 qa_launcher_begin "$root/qa/mcp/qa14" "$1" "$reservation"
 export QA_ONLY
 QA_ONLY=$(jq -r '.selectedCases // (.goals | keys) | join(" ")' "$reservation")
-sha256sum "$QA_JOURNEY_DIR/cases.mjs" "$QA_JOURNEY_DIR/storage-ready.mjs" "$root/qa/mcp/qa5/verify.py" >> "$QA_RESULTS/harness.sha256"
+sha256sum "$QA_JOURNEY_DIR/cases.mjs" "$QA_JOURNEY_DIR/storage-ready.mjs" "$QA_JOURNEY_DIR/database-ready.mjs" "$root/qa/mcp/qa5/verify.py" >> "$QA_RESULTS/harness.sha256"
 # A missing database is an environment block, before any subject is copied or started.
 if [[ -z "${QA_EXTERNAL_DATABASE_URL:-}" ]] && ! (docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1); then
   jq -n --arg ids "$QA_ONLY" \
     --arg reason 'PostgreSQL is unavailable: configure QA_EXTERNAL_DATABASE_URL or provide a working Docker Compose environment.' \
     '{status:"blocked",attempts:[($ids | split(" ")[]) | {id:.,status:"blocked",reason:$reason}]}' > "$QA_RESULTS/result.json"
   exit 77
+fi
+# Only a readiness failure blocks; unrelated helper/startup errors remain failures.
+if [[ -n "${QA_EXTERNAL_DATABASE_URL:-}" ]]; then
+  database_status=0
+  bun "$QA_JOURNEY_DIR/database-ready.mjs" >/dev/null 2>&1 || database_status=$?
+  if [[ $database_status == 77 ]]; then
+    jq -n --arg ids "$QA_ONLY" \
+      --arg reason 'PostgreSQL is unavailable: the configured external database did not complete a readiness query. Restore connectivity and database access, then retry.' \
+      '{status:"blocked",attempts:[($ids | split(" ")[]) | {id:.,status:"blocked",reason:$reason}]}' > "$QA_RESULTS/result.json"
+    exit 77
+  elif [[ $database_status != 0 ]]; then
+    echo 'PostgreSQL readiness check could not execute.' >&2
+    exit "$database_status"
+  fi
 fi
 # Match the launcher's storage selection: an explicit endpoint uses external S3;
 # without one, storage requires Compose. Region is optional.

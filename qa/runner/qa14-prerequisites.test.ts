@@ -14,16 +14,32 @@ const storage = {
   QA_EXTERNAL_OBJECT_STORAGE_ACCESS_KEY_ID: "synthetic",
   QA_EXTERNAL_OBJECT_STORAGE_SECRET_ACCESS_KEY: "synthetic",
 };
-async function probe(selected: string[], missing: string[], compose = false, offline = false) {
+async function probe(
+  selected: string[],
+  missing: string[],
+  compose = false,
+  offline = false,
+  databaseOffline = false,
+  probeFailure = false,
+) {
   const dir = await mkdtemp(join(tmpdir(), "qa14-prerequisites-"));
   try {
     await writeFile(join(dir, "reservation.json"), JSON.stringify({ selectedCases: selected }));
+    if (databaseOffline)
+      await writeFile(
+        join(dir, "result.json"),
+        JSON.stringify({ status: "passed", attempts: ids.map((id) => ({ id, status: "passed" })) }),
+      );
     const env: Record<string, string | undefined> = {
       ...process.env,
       ...storage,
       ...(offline ? { QA_EXTERNAL_OBJECT_STORAGE_ENDPOINT: "http://127.0.0.1:1" } : {}),
       REAL_STORAGE_PROBE: offline ? "1" : "0",
-      QA_EXTERNAL_DATABASE_URL: "postgres://synthetic",
+      QA_EXTERNAL_DATABASE_URL: databaseOffline
+        ? "postgres://synthetic:private-password@127.0.0.1:1/journeys"
+        : "postgres://synthetic",
+      PROBE_FAILURE: probeFailure ? "1" : "0",
+      REAL_DATABASE_PROBE: databaseOffline ? "1" : "0",
       QA_RESULTS: dir,
       QA_PIN_TAG: "synthetic",
       COMPOSE_AVAILABLE: compose ? "0" : "1",
@@ -37,7 +53,7 @@ async function probe(selected: string[], missing: string[], compose = false, off
         `qa_launcher_begin() { export QA_JOURNEY_DIR="$1"; }
 source() { :; }
 docker() { return "$COMPOSE_AVAILABLE"; }
-bun() { if [[ $REAL_STORAGE_PROBE == 1 ]]; then command bun "$@"; fi; }
+bun() { if [[ $PROBE_FAILURE == 1 && $1 == */database-ready.mjs ]]; then return 42; fi; if [[ $1 == */storage-ready.mjs && $REAL_STORAGE_PROBE == 1 || $1 == */database-ready.mjs && $REAL_DATABASE_PROBE == 1 ]]; then command bun "$@"; fi; }
 python3() { exit 91; }
 . qa/mcp/qa14/local.sh "$QA_RESULTS" "$QA_RESULTS/reservation.json"`,
       ],
@@ -106,3 +122,56 @@ for (const selected of [...ids.map((id) => [id]), ids]) {
     }
   });
 }
+
+for (const selected of [...ids.map((id) => [id]), ids]) {
+  test(`AC-4: refused PostgreSQL replaces stale pass for ${selected.join(", ")}`, async () => {
+    const result = await probe(selected, [], false, false, true);
+    expect(result.status, result.stderr).toBe(77);
+    expect(result.receipt?.status).toBe("blocked");
+    expect(result.receipt?.attempts.map((attempt: { id: string }) => attempt.id)).toEqual(selected);
+    for (const attempt of result.receipt.attempts) {
+      expect(attempt.status).toBe("blocked");
+      expect(attempt.reason).toMatch(/PostgreSQL/);
+    }
+    expect(JSON.stringify(result)).not.toMatch(/private-password|postgres:\/\/|127\.0\.0\.1/);
+  });
+}
+
+test("unrelated probe failures remain failures rather than blocked receipts", async () => {
+  const result = await probe(ids, [], false, false, false, true);
+  expect(result.status).toBe(42);
+  expect(result.receipt).toBeNull();
+});
+
+test("PostgreSQL readiness bounds a server that accepts but never replies", async () => {
+  const sockets = new Set<import("bun").Socket>();
+  const server = Bun.listen({
+    hostname: "127.0.0.1",
+    port: 0,
+    socket: {
+      open(socket) {
+        sockets.add(socket);
+      },
+      data() {},
+      close(socket) {
+        sockets.delete(socket);
+      },
+    },
+  });
+  try {
+    const child = Bun.spawn(["bun", "qa/mcp/qa14/database-ready.mjs"], {
+      env: {
+        ...process.env,
+        QA_EXTERNAL_DATABASE_URL: `postgres://synthetic@127.0.0.1:${server.port}/journeys`,
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect(await child.exited).toBe(77);
+    expect(await new Response(child.stderr).text()).toBe("");
+    expect(await new Response(child.stdout).text()).toBe("");
+  } finally {
+    for (const socket of sockets) socket.end();
+    server.stop(true);
+  }
+}, 15000);
