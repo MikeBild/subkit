@@ -94,7 +94,7 @@ test("an incomplete explicit external store blocks even when Compose is availabl
   for (const attempt of result.receipt.attempts) expect(attempt.status).toBe("blocked");
 });
 
-for (const selected of [...ids.map(id => [id]), ids]) {
+for (const selected of [...ids.map((id) => [id]), ids]) {
   test(`AC-4: refused object storage blocks ${selected.join(", ")} with a receipt`, async () => {
     const result = await probe(selected, [], false, true);
     expect(result.status, result.stderr).toBe(77);
