@@ -57,3 +57,8 @@ Do not wrap reset, startup or product execution. Shared reset remains unchanged.
 Tests cover each selection and suite, refused connections, stale passed receipts,
 a stalled connection deadline, missing settings and storage refusal. Real runner
 checks use fresh output directories and retain old passed runs as stale controls.
+
+For the requested stale-pass control, QA-14 archives an existing result.json in
+the same evidence directory with a unique result.previous.*.json name before
+launcher begin. The shared launcher's no-existing-receipt guard remains intact;
+the current invocation must write its own receipt. Prior evidence is retained.

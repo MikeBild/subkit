@@ -4,6 +4,11 @@ root=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
 source "$root/qa/release-pin.sh"
 source "$root/qa/lib/launcher.sh"
 reservation=${2:-${1:?Supply a reserved evidence directory}/reservation.json}
+# Preserve prior evidence while ensuring this invocation cannot reuse a stale pass.
+if [[ -f "$reservation" && -f "$1/result.json" ]]; then
+  previous_receipt=$(mktemp "$1/result.previous.XXXXXX.json")
+  mv -- "$1/result.json" "$previous_receipt"
+fi
 qa_launcher_begin "$root/qa/mcp/qa14" "$1" "$reservation"
 export QA_ONLY
 QA_ONLY=$(jq -r '.selectedCases // (.goals | keys) | join(" ")' "$reservation")

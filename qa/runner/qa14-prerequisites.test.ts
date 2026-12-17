@@ -50,7 +50,7 @@ async function probe(
       [
         "bash",
         "-c",
-        `qa_launcher_begin() { export QA_JOURNEY_DIR="$1"; }
+        `qa_launcher_begin() { [[ ! -e "$QA_RESULTS/result.json" ]] || exit 92; export QA_JOURNEY_DIR="$1"; }
 source() { :; }
 docker() { return "$COMPOSE_AVAILABLE"; }
 bun() { if [[ $PROBE_FAILURE == 1 && $1 == */database-ready.mjs ]]; then return 42; fi; if [[ $1 == */storage-ready.mjs && $REAL_STORAGE_PROBE == 1 || $1 == */database-ready.mjs && $REAL_DATABASE_PROBE == 1 ]]; then command bun "$@"; fi; }
