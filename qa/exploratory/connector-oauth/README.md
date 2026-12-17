@@ -18,8 +18,10 @@ authorization code and a checked PKCE exchange. The provider creates its
 normal redirect only in response to a browser consent decision.
 
 The [released Sign-in finished reference](https://github.com/MikeBild/subkit/blob/f42b9ea4e25ea0922a51940aac8b40a023ce3231/apps/engine/src/http/reference/reference-files-results-signals.en.md#sign-in-finished)
-defines both event projections. The browser checks an already open Connector
-list, the API checks credential presence without reading values, and the
-receiver records the event independently. A third connector is the unrelated
-control. This harness checks direct OAuth connectors. Shared account fanout and
-Desktop OIDC are separate journeys.
+defines both event projections. The browser checks that an already open
+Connector list shows one fresh page-level sign-in toast per decision (with
+`provider_error` for Deny) without navigating, as `cases.mjs` pins. The API
+checks credential presence without reading values, and the receiver records the
+event independently. A third connector is the unrelated control. This harness
+checks direct OAuth connectors. Shared account fanout and Desktop OIDC are
+separate journeys.
