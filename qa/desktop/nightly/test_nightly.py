@@ -12,6 +12,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -186,42 +187,51 @@ class SecondReleaseTest(unittest.TestCase):
         self.assertFalse(rows["counts_toward_target"])
 
     def test_reserve_is_retest_only_on_a_second_release(self):
-        folder = Path(tempfile.mkdtemp()) / "run"
-        decision = ledger.reserve(folder, {"tag": "v99.0.0", "product_commit": "c" * 40, "release_id": 1})
-        self.assertEqual(decision["mode"], "release_retest")
-        self.assertFalse((folder / "reservation.json").exists())
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "run"
+            reviews = Path(tmp) / "reviews.json"
+            reviews.write_text(json.dumps({"product": {"tag": "v14.0.0"}}))
+            with patch.object(ledger, "REVIEWS", reviews), patch.object(ledger, "budget") as budget:
+                decision = ledger.reserve(folder, {"tag": "v99.0.0", "product_commit": "c" * 40, "release_id": 1})
+                budget.assert_not_called()
+            self.assertEqual(decision["mode"], "release_retest")
+            self.assertFalse((folder / "reservation.json").exists())
 
     def test_reserve_includes_carried_forward_cases_without_free_budget(self):
-        ids = [j.id for j in ledger.catalog.JOURNEYS]
-        fresh, carried, new = ids[0], ids[1], ids[2:]
-        reviews = Path(tempfile.mkdtemp()) / "reviews.json"
-        reviews.write_text(json.dumps({"product": {"tag": "v14.0.0"}, "qa_owned_reviewed_cases": [
-            {"id": fresh, "release_tag": "v14.0.0"},
-            {"id": carried, "release_tag": "v13.0.1", "carried_forward": {"from": "v13.0.1"}}]}))
-        saved = ledger.REVIEWS, ledger.budget
-        ledger.REVIEWS = reviews
-        # No free budget: new journeys are still reserved (the target is a floor); an open reservation elsewhere wins.
-        ledger.budget = lambda: {"computed_at": "now", "free_budget": 0, "open_reservations": {new[0]: ["other"]}}
-        try:
-            folder = Path(tempfile.mkdtemp()) / "run"
-            decision = ledger.reserve(folder, {"tag": "v14.0.0", "product_commit": "c" * 40, "release_id": 1})
-            goals = json.loads((folder / "reservation.json").read_text())["goals"]
-            self.assertIn(carried, goals)
-            self.assertNotIn(new[0], goals)
-            self.assertNotIn(fresh, goals)
-            # A vault case the pin cannot run (AC-8 model behaviour without a real model) takes no reservation.
-            blocked = "desktop-vault-pay-injection-model-behaviour"
-            self.assertEqual(sorted(goals), sorted([i for i in new[1:] if i != blocked] + [carried]))
-            self.assertEqual(decision["carried_forward_retests"], 1)
-            self.assertEqual(decision["new_journeys"], len(new) - 1)
-            ledger.budget = lambda: {"computed_at": "now", "free_budget": 1, "open_reservations": {}}
-            folder = Path(tempfile.mkdtemp()) / "run"
-            ledger.reserve(folder, {"tag": "v14.0.0", "product_commit": "c" * 40, "release_id": 1})
-            goals = json.loads((folder / "reservation.json").read_text())["goals"]
-            self.assertEqual(sorted(goals), sorted([i for i in new if i != blocked] + [carried]))  # nothing elsewhere
-            self.assertNotIn(fresh, goals)
-        finally:
-            ledger.REVIEWS, ledger.budget = saved
+        fresh, carried, elsewhere, *remaining = [j.id for j in ledger.catalog.JOURNEYS]
+        blocked = {*GrantDialogReworkTest.DEVICE, "desktop-vault-pay-injection-model-behaviour"}
+        self.assertTrue(blocked.issubset(remaining))
+        eligible = [case for case in remaining if case not in blocked]
+        release = {"tag": "v14.0.0", "product_commit": "c" * 40, "release_id": 1}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            coverage = root / "qa/coverage"
+            coverage.mkdir(parents=True)
+            (coverage / "release-pin.json").write_text(json.dumps({"tag": release["tag"], "desktop": True}))
+            reviews = root / "reviews.json"
+            reviews.write_text(json.dumps({"product": {"tag": release["tag"]}, "qa_owned_reviewed_cases": [
+                {"id": fresh, "release_tag": release["tag"]},
+                {"id": carried, "release_tag": "v13.0.1", "carried_forward": {"from": "v13.0.1"}}]}))
+            # The external policy supplies an allowance independently of the reported free budget.
+            for name, free, allowance, open_ids, expected in [
+                ("floor", 0, len(remaining) + 1, {elsewhere: ["other"]}, eligible + [carried]),
+                ("open", 1, len(remaining) + 1, {}, [elsewhere, *eligible, carried]),
+                ("one", 1, 1, {}, [elsewhere, carried]),
+                ("zero", 0, 0, {}, [carried]),
+            ]:
+                state = {"computed_at": "now", "free_budget": free, "open_reservations": open_ids}
+                folder = root / name
+                with (self.subTest(name=name), patch.object(ledger, "ROOT", root),
+                      patch.object(ledger, "REVIEWS", reviews), patch.object(ledger, "budget", return_value=state),
+                      patch.object(ledger, "budget_allowance", return_value=allowance) as policy):
+                    decision = ledger.reserve(folder, release)
+                    policy.assert_called_once_with(state)
+                    goals = json.loads((folder / "reservation.json").read_text())["goals"]
+                    self.assertCountEqual(goals, expected)
+                    self.assertNotIn(fresh, goals)
+                    self.assertEqual(decision["carried_forward_retests"], 1)
+                    self.assertEqual(decision["new_journeys"], len(eligible) + 1)
+                    self.assertEqual(decision["reserved"], len(expected))
 
 
 class UpdateAlertTest(unittest.TestCase):

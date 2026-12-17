@@ -197,7 +197,12 @@ class ReservationTest(unittest.TestCase):
                 {"id": case, "carried_forward": {"from": "v13.0.0"}} for case in (carried, other)
             ]}))
             state = {"computed_at": "now", "free_budget": 10, "open_reservations": {}}
-            with patch.object(ledger, "REVIEWS", reviews), patch.object(ledger, "budget", return_value=state):
+            coverage = root / "qa/coverage"
+            coverage.mkdir(parents=True)
+            (coverage / "release-pin.json").write_text(json.dumps({"tag": release["tag"], "desktop": True}))
+            with (patch.object(ledger, "ROOT", root), patch.object(ledger, "REVIEWS", reviews),
+                  patch.object(ledger, "budget", return_value=state),
+                  patch.object(ledger, "budget_allowance", return_value=10)):
                 run_dir = root / "targeted"
                 ledger.reserve(run_dir, release, only=[fresh, carried])
                 goals = json.loads((run_dir / "reservation.json").read_text())["goals"]
