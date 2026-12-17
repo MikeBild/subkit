@@ -9164,6 +9164,7 @@
               "method": "POST",
               "connector_id": "00000000-0000-0000-0000-000000000000",
               "path": "/crm/v3/objects/deals/search",
+              "boundary": { "variables": {}, "max_body_bytes": 4096, "max_calls": 1 },
               "headers": {
                 "Content-Type": "application/json"
               },
@@ -9180,8 +9181,8 @@
                       {
                         "propertyName": "closedate",
                         "operator": "BETWEEN",
-                        "value": "${scope.sweep_window.from_ms}",
-                        "highValue": "${scope.sweep_window.until_ms}"
+                        "value": "${scope.sweep_window.data.from_ms}",
+                        "highValue": "${scope.sweep_window.data.until_ms}"
                       }
                     ]
                   }
@@ -9212,7 +9213,7 @@
               "kind": "transform",
               "id": "shape_digest",
               "language": "javascript",
-              "expression": "const days = Number(input.input?.days ?? 7); const fromMs = Number(input.scope.sweep_window?.from_ms ?? sk.now()); const untilMs = fromMs + days * 86400000; const prior = input.scope.$state?.last_postmortem_sweep; const priorIds = new Set((Array.isArray(prior) ? prior : []).map((d) => d.id)); const rows = Array.isArray(input.scope.deals_due) ? input.scope.deals_due : (input.scope.deals_due?.results ?? []); const due = rows.filter((d) => { const p = d.properties ?? {}; const closeMs = Date.parse(p.closedate); return p.dealstage === 'closedlost' && closeMs >= fromMs && closeMs <= untilMs; }); return { swept_at: new Date(fromMs).toISOString(), window_days: days, prior_sweep_size: Array.isArray(prior) ? prior.length : null, deals_in_window: due.length, new_since_last_sweep: due.filter((d) => !priorIds.has(d.id)).length, deals: due.map((d) => ({ id: d.id, dealname: d.properties.dealname, closedate: d.properties.closedate, seen_before: priorIds.has(d.id) })) };"
+              "expression": "const days = Number(input.input?.days ?? 7); const fromMs = Number(input.scope.sweep_window?.data?.from_ms ?? sk.now()); const untilMs = fromMs + days * 86400000; const prior = input.scope.$state?.last_postmortem_sweep; const priorIds = new Set((Array.isArray(prior) ? prior : []).map((d) => d.id)); const payload = input.scope.deals_due?.data ?? input.scope.deals_due; const rows = Array.isArray(payload) ? payload : payload?.results; if (!Array.isArray(rows)) throw new Error('Expected a list of deals'); const due = rows.filter((d) => { const p = d.properties ?? {}; const closeMs = Date.parse(p.closedate); return p.dealstage === 'closedlost' && closeMs >= fromMs && closeMs <= untilMs; }); return { swept_at: new Date(fromMs).toISOString(), window_days: days, prior_sweep_size: Array.isArray(prior) ? prior.length : null, deals_in_window: due.length, new_since_last_sweep: due.filter((d) => !priorIds.has(d.id)).length, deals: due.map((d) => ({ id: d.id, dealname: d.properties.dealname, closedate: d.properties.closedate, seen_before: priorIds.has(d.id) })) };"
             }
           ]
         }

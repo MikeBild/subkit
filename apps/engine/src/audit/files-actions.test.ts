@@ -38,7 +38,7 @@ describe("FILE_* audit actions", () => {
     expect(AuditAction.FILE_UPLOAD_RECEIVED).toBe("file.upload_received");
   });
 
-  test("all eleven FILE_* actions are present in AuditAction", () => {
+  test("all twelve FILE_* actions are present in AuditAction", () => {
     const fileActions = Object.entries(AuditAction)
       .filter(([, v]) => String(v).startsWith("file."))
       .map(([, v]) => v);
@@ -49,6 +49,7 @@ describe("FILE_* audit actions", () => {
         "file.batch_created",
         "file.finalized",
         "file.downloaded",
+        "file.download_link_created",
         "file.deleted",
         "file.link_added",
         "file.link_removed",

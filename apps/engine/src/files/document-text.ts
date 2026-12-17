@@ -91,19 +91,16 @@ function megabytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function documentTextTooLargeMessage(fileId: string, sizeBytes: number): string {
-  return `The file is ${megabytes(sizeBytes)}; text extraction reads files up to ${megabytes(DOCUMENT_TEXT_MAX_BYTES)}. Download the original from /v1/files/${fileId}/content, or split the document and store the parts.`;
+export function documentTextTooLargeMessage(sizeBytes: number): string {
+  return `The file is ${megabytes(sizeBytes)}; text extraction reads files up to ${megabytes(DOCUMENT_TEXT_MAX_BYTES)}. Call download_file with this file for a download link to the original, or split the document and store the parts.`;
 }
 
-export async function extractDocumentText(
-  row: FileRow,
-  fileId: string,
-): Promise<DocumentTextResult> {
+export async function extractDocumentText(row: FileRow): Promise<DocumentTextResult> {
   if (row.size_bytes > DOCUMENT_TEXT_MAX_BYTES) {
     return {
       ok: false,
       code: "file_too_large_for_text",
-      message: documentTextTooLargeMessage(fileId, row.size_bytes),
+      message: documentTextTooLargeMessage(row.size_bytes),
     };
   }
   const key = cacheKey(row);
@@ -116,7 +113,7 @@ export async function extractDocumentText(
     return {
       ok: false,
       code: "file_text_failed",
-      message: `The stored file could not be read: ${err instanceof Error ? err.message : String(err)}. Try again; if it keeps failing, download it from /v1/files/${fileId}/content.`,
+      message: `The stored file could not be read: ${err instanceof Error ? err.message : String(err)}. Try again; if it keeps failing, call download_file with this file for a download link to the original.`,
     };
   }
   const format = await detectBinaryFormat(bytes);
@@ -129,7 +126,7 @@ export async function extractDocumentText(
         return {
           ok: false,
           code: "file_no_text_layer",
-          message: `This PDF has no text layer: its pages are scanned images, so there is no text to read. Download the original from /v1/files/${fileId}/content and read it as a document or with text recognition.`,
+          message: `This PDF has no text layer: its pages are scanned images, so there is no text to read. Call download_file with this file for a download link to the original and read it as a document or with text recognition.`,
         };
       }
       value = { format, text, page_starts: format === "pdf" ? pageStarts(text) : null };
@@ -137,7 +134,7 @@ export async function extractDocumentText(
       return {
         ok: false,
         code: "file_text_failed",
-        message: `SubKit could not extract text from this ${format.toUpperCase()} file: ${err instanceof Error ? err.message : String(err)}. Download the original from /v1/files/${fileId}/content.`,
+        message: `SubKit could not extract text from this ${format.toUpperCase()} file: ${err instanceof Error ? err.message : String(err)}. Call download_file with this file for a download link to the original.`,
       };
     }
   } else if (isTextLike(row.content_type) || !bytes.subarray(0, 8192).includes(0)) {
@@ -146,7 +143,7 @@ export async function extractDocumentText(
     return {
       ok: false,
       code: "file_not_text",
-      message: `This ${row.content_type ?? "binary"} file has no readable text. Download the original from /v1/files/${fileId}/content.`,
+      message: `This ${row.content_type ?? "binary"} file has no readable text. Call download_file with this file for a download link to the original.`,
     };
   }
   remember(key, value);

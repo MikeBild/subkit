@@ -23,6 +23,7 @@ describe("stateful recipes — paths match the request step output (#534)", () =
   };
   const runTransform = (code: string, scope: Record<string, unknown>, workflowInput: unknown) =>
     evaluateJsBody({ code, scope: pruneScopeForJs(code, scope).scope, input: workflowInput });
+  const envelope = (data: unknown) => wrapEnvelope({ data, duration_ms: 1, error: null });
   const isoInDays = (days: number) => new Date(getTestNow() + days * 86_400_000).toISOString();
   const deal = (id: string, dealstage: string, closedate: string) => ({
     id,
@@ -74,7 +75,7 @@ describe("stateful recipes — paths match the request step output (#534)", () =
         if (step.kind === "transform") {
           const outcome = await runTransform(step.expression!, scope, { days: 7 });
           expect(outcome.ok).toBe(true);
-          scope[step.id] = (outcome as { value: unknown }).value;
+          scope[step.id] = envelope((outcome as { value: unknown }).value);
         } else if (step.kind === "request") {
           const resolved = await resolvePlaceholdersTypePreserving(step.body ?? {}, {
             tenant_id: "test",
@@ -94,6 +95,10 @@ describe("stateful recipes — paths match the request step output (#534)", () =
               }>;
             }>;
           };
+          expect(body.filterGroups![0]!.filters[1]).toMatchObject({
+            value: String(getTestNow()),
+            highValue: String(getTestNow() + 7 * 86_400_000),
+          });
           const results = candidates.filter(
             (d) =>
               !step.path?.endsWith("/search") ||
@@ -107,13 +112,13 @@ describe("stateful recipes — paths match the request step output (#534)", () =
                 }),
               ),
           );
-          scope[step.id] = results;
-          const write = planStateWrite(scope[step.id], step.state_write!.value_path);
+          scope[step.id] = envelope(results);
+          const write = planStateWrite(results, step.state_write!.value_path);
           expect(write.write).toBe(true);
           if (write.write) prior = write.value;
         }
       }
-      return scope.shape_digest;
+      return (scope.shape_digest as ReturnType<typeof wrapEnvelope>).data;
     };
     expect(await sweep()).toMatchObject({ deals_in_window: 1, new_since_last_sweep: 1 });
     setTestNow(() => FROZEN_NOW + 86_400_000);
@@ -127,6 +132,18 @@ describe("stateful recipes — paths match the request step output (#534)", () =
     });
   });
 
+  test("the digest uses the stored window start and rejects malformed search results", async () => {
+    const code = transformCode("hubspot", "postmortem-due-in-n-days-via-state");
+    const sweep_window = envelope({ from_ms: String(getTestNow() - 86400000) });
+    const run = (data: unknown) =>
+      runTransform(code, { sweep_window, deals_due: envelope(data), $state: {} }, {});
+    expect(await run([])).toMatchObject({
+      ok: true,
+      value: { swept_at: isoInDays(-1), deals_in_window: 0 },
+    });
+    expect((await run({})).ok).toBe(false);
+  });
+
   test("hubspot sweep compiles its body pagination boundary (#842)", () => {
     const recipe = getBuiltinTemplate("hubspot")!.recipes.find(
       (r) => r.slug === "postmortem-due-in-n-days-via-state",
@@ -134,14 +151,13 @@ describe("stateful recipes — paths match the request step output (#534)", () =
     const dealsDue = RequestStepSchema.parse(
       recipe.workflow.steps.find((step) => step.id === "deals_due"),
     );
-    const compiled = compileRequestBoundary(
-      {
-        ...dealsDue,
-        boundary: { variables: {}, max_body_bytes: 4096, max_calls: 1 },
-      },
-      "https://api.hubapi.com",
-    );
+    const origin = "https://example.test";
+    const compiled = compileRequestBoundary(dealsDue, origin);
     expect(compiled.refusal).toBeUndefined();
+    expect(dealsDue.boundary).toEqual({ variables: {}, max_body_bytes: 4096, max_calls: 1 });
+    expect(compileRequestBoundary({ ...dealsDue, boundary: undefined }, origin).refusal).toBe(
+      "no_boundary",
+    );
     expect(compiled.boundary?.pagination).toEqual({
       params: ["after", "limit"],
       max_requests: 100,

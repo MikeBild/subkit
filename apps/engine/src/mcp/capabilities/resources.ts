@@ -15,7 +15,9 @@ import { executionFixtures, executions, files } from "../../db/index.ts";
 import { executionVisibleToPrincipal } from "../../execution/execution-owner.ts";
 import { isSensitivePayload } from "../../execution/sensitive-payload.ts";
 import { isTextLike } from "../../files/content-type.ts";
-import { FileNotFoundError, requireLiveFileForTenant, storageKey } from "../../files/resolver.ts";
+import { storedFileForRead } from "../../files/public/stored-files.ts";
+import { storageKey } from "../../files/resolver.ts";
+import { resolveFileEgress } from "../../identity/index.ts";
 import * as knowledgeSvc from "../../knowledge/service.ts";
 import { logger } from "../../logging/index.ts";
 import { buildOperatorHealthDigest } from "../../operator/health-digest.ts";
@@ -72,6 +74,13 @@ function fileUri(id: string): string {
 }
 
 const OPERATOR_HEALTH_DIGEST_URI = "subkit://operator/health-digest";
+const FILE_RESOURCE_MAX_BYTES = 8 * 1024 * 1024;
+
+function resourceRefused(message: string): Error {
+  const err = new Error(message) as Error & { code?: number };
+  err.code = -32001;
+  return err;
+}
 
 const subscriptionResources = [
   { prefix: "connector://", permission: "connector:read", type: "connector" },
@@ -508,15 +517,12 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
 
     if (uri.startsWith("file://")) {
       const fid = uri.slice("file://".length);
-      let row: Awaited<ReturnType<typeof requireLiveFileForTenant>>;
-      try {
-        row = await requireLiveFileForTenant(db, principal.tenant_id, fid);
-      } catch (err) {
-        if (err instanceof FileNotFoundError) {
-          throw resourceNotFound(uri, `file not found: ${fid}`);
-        }
-        throw err;
+      const access = await storedFileForRead(db, principal.tenant_id, fid);
+      if (!access.ok) {
+        if (access.code === "file_not_found") throw resourceNotFound(uri, `file not found: ${fid}`);
+        throw resourceRefused(access.message);
       }
+      const row = access.row;
       const decision = await can(db, {
         tenant_id: principal.tenant_id,
         principal,
@@ -530,6 +536,15 @@ export function registerResourcesCapability(p: RegisterResourcesParams): void {
         err.code = -32001;
         throw err;
       }
+      const egress = await resolveFileEgress(db, principal.tenant_id, row.id);
+      if (egress.mode !== "allow")
+        throw resourceRefused(
+          "This file needs a person's approval under the Egress rule before it leaves SubKit. Call the download_file or read_file tool with this file; it asks for the approval.",
+        );
+      if (row.size_bytes > FILE_RESOURCE_MAX_BYTES)
+        throw resourceRefused(
+          `The file is larger than ${FILE_RESOURCE_MAX_BYTES / (1024 * 1024)} MB, too large to send as a resource. Call the download_file tool with this file for a download link.`,
+        );
       await auditAwait(
         {
           tenant_id: principal.tenant_id,
