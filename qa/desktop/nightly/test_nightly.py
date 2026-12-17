@@ -31,11 +31,13 @@ class CatalogTest(unittest.TestCase):
     def test_ids_unique_and_baseline_size(self):
         catalog = journeys.by_id()
         self.assertGreaterEqual(len(catalog), 40)
-        self.assertLessEqual(len(catalog), 54 + 13)
+        self.assertLessEqual(len(catalog), 54 + 13 + 2)
         self.assertEqual({j.vault_plan for j in catalog.values() if j.vault_plan},
                          {"sign-in", "ask-first", "ticket", "redaction", "pay", "lookalike", "no-login",
                           "binding", "pay-expiry", "pay-drop", "pay-injection", "pay-injection-model", "pay-frame"})
-        self.assertTrue(all(i.startswith("desktop-") for i in catalog))
+        # QA-11 keeps the catalog ids of the two chat-first tray journeys.
+        tray = {"chat-first-11-tray-capture-offline-queued", "chat-first-13-desktop-tray-report-problem"}
+        self.assertTrue(all(i.startswith("desktop-") or i in tray for i in catalog))
 
     def test_every_journey_is_falsifiable_and_grounded(self):
         for journey in journeys.JOURNEYS:
