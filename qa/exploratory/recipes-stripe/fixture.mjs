@@ -1,3 +1,4 @@
+import {pathToFileURL} from 'node:url';
 import {createServer} from 'node:http';
 
 const customers=[];
@@ -15,7 +16,7 @@ const invoices=transactions.map((_,i)=>({
   id:'in_'+(i+1),object:'invoice',status:i===100?'open':'paid',
   amount_due:410,amount_remaining:i===100?410:0,customer:'cus_fixture',
 }));
-createServer(async(req,res)=>{
+export async function handle(req,res){
   const url=new URL(req.url,'http://fixture');
   const path=url.pathname;
   const send=(status,data)=>res.writeHead(status,{'content-type':'application/json'}).end(JSON.stringify(data));
@@ -59,6 +60,13 @@ createServer(async(req,res)=>{
   const limit=Number(q.get('limit')??10);
   if(!Number.isInteger(limit)||limit<1||limit>100)return invalid('Invalid limit');
   const rows=source.filter(item=>!q.has('created[gt]')||item.created>Number(q.get('created[gt]')));
+  if(q.has('ending_before')){
+    if(q.has('starting_after'))return invalid('Conflicting cursors');
+    const end=rows.findIndex(item=>item.id===q.get('ending_before'));
+    if(end<0)return invalid('Invalid ending_before cursor');
+    const first=Math.max(0,end-limit);
+    return reply(200,{object:'list',url:path,has_more:first>0,data:rows.slice(first,end)});
+  }
   let start=0;
   if(q.has('starting_after')){
     const key=q.get('starting_after');
@@ -68,4 +76,5 @@ createServer(async(req,res)=>{
   }
   const data=rows.slice(start,start+limit);
   return reply(200,{object:'list',url:path,has_more:start+data.length<rows.length,data});
-}).listen(8081,'0.0.0.0');
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)createServer(handle).listen(8081,'0.0.0.0');
