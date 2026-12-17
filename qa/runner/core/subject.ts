@@ -1,6 +1,16 @@
 import type { SubjectKind } from "./catalog.ts";
 
+// Verified by release.py before the subject crosses the prepare/shard boundary.
+export interface ReleaseEvidence {
+  readonly asset_sizes?: Readonly<Record<string, number>> | undefined;
+  readonly engine_linux_amd64_digest?: string | undefined;
+  readonly engine_config_digest?: string | undefined;
+  readonly engine_revision_label?: string | null | undefined;
+  readonly artifact_scope?: "native-macos" | undefined;
+}
+
 export interface Subject {
+  readonly releaseEvidence?: ReleaseEvidence;
   readonly kind: SubjectKind;
   readonly tag: string;
   readonly version: string;
@@ -52,6 +62,7 @@ export function pinFile(subject: Subject): Record<string, unknown> {
 
 export function releaseMetadata(subject: Subject): Record<string, unknown> {
   return {
+    ...(subject.kind === "release" ? subject.releaseEvidence : {}),
     release_id: subject.releaseId ?? 0,
     tag: subject.tag,
     version: subject.version,
