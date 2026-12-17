@@ -18,17 +18,11 @@ interface BudgetOptions {
 }
 
 interface RateLimitOptions extends BudgetOptions {
-  /** Separate budget for anonymous reads of public Cockpit bundle assets. */
   assets?: BudgetOptions;
 }
 
 type Admission = { kind: "admitted" } | { kind: "rejected"; retryAfterSeconds: number };
 
-/**
- * Cold Cockpit loads request every hashed bundle file at once (page modules plus the
- * installation worker's shell precache). Those reads get their own bounded budget so
- * they cannot starve, or be starved by, the anonymous page and API budget.
- */
 const COCKPIT_BUNDLE_ASSET = /^\/cockpit\/assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
 export function cockpitBundleAssetRead(method: string, path: string): boolean {
