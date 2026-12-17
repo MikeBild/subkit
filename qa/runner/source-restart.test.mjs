@@ -7,7 +7,7 @@ import { join } from 'node:path';
 test.skipIf(process.platform !== 'linux')('isolated Sources restart preserves process inputs and both log segments', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'source-restart-'));
   try {
-    await writeFile(join(dir, 'engine.cjs'), `const fs=require('fs'); fs.appendFileSync('starts',JSON.stringify({cwd:process.cwd(),secret:process.env.FIXTURE_SECRET,args:process.argv.slice(2)})+'\\n'); console.log('boot'); process.stdin.on('data',()=>{});`);
+    await writeFile(join(dir, 'engine.cjs'), `const fs=require('fs'); fs.writeSync(1, 'boot '+process.pid+'\\n'); fs.appendFileSync('starts',JSON.stringify({cwd:process.cwd(),secret:process.env.FIXTURE_SECRET,args:process.argv.slice(2)})+'\\n'); process.stdin.on('data',()=>{});`);
     const child = Bun.spawn(['bash', '-ec', `
       source qa/exploratory/cockpit-source-view-b/restart.sh
       export QA_RUNTIME="$1" QA_RESULTS="$1" QA_LOCAL_LAUNCH="$1/secret" QA_BASE=http://127.0.0.1:1
@@ -25,8 +25,9 @@ test.skipIf(process.platform !== 'linux')('isolated Sources restart preserves pr
     expect(await child.exited, error).toBe(0);
     const starts = (await readFile(join(dir, 'starts'), 'utf8')).trim().split('\n').map(JSON.parse);
     expect(starts).toEqual([{ cwd: dir, secret: 'preserved', args: ['original-argument'] }, { cwd: dir, secret: 'preserved', args: ['original-argument'] }]);
-    expect((await readFile(join(dir, 'engine.raw'), 'utf8')).match(/boot/g)?.length).toBe(2);
     const receipt = JSON.parse(await readFile(join(dir, 'restart.json'), 'utf8'));
+    const log = await readFile(join(dir, 'engine.raw'), 'utf8');
+    expect(log.trim().split('\n')).toEqual([`boot ${receipt.previousPid}`, `boot ${receipt.measurementPid}`]);
     expect(receipt.previousPid).not.toBe(receipt.measurementPid);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
