@@ -26,6 +26,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+import update_source
+
 GUIDE = "apps/engine/src/http/reference/subkit-desktop.en.md"
 LOCAL_SERVERS = "apps/engine/src/http/reference/local-servers.en.md"
 COPY = "apps/desktop/src/shared/i18n.ts"
@@ -1294,17 +1296,18 @@ def check_update(ctx):
     after = ctx.update.get("version_after")
     quiet = (ctx.read_json("profiles.json") or {}).get("settings", {}).get("quietHours", {})
     local = (ctx.read_json("local-allowances.json") or {}).get("personal_enabled")
-    return [ok("the installed bundle started as the previous signed release", before == ctx.update.get("from_version"),
-               {"before": before, "expected": ctx.update.get("from_version")}),
+    return [ok("the installed bundle started as the previous signed release", bool(before) and before != ctx.version and before == ctx.update.get("from_version"),
+               {"before": before, "expected": ctx.update.get("from_version"), "source": ctx.update.get("source")}),
             ok("app log records update.available and the downloaded update in the run window",
-               events(ctx, "update.available"), events(ctx, "update.available")),
+               events(ctx, "update.available") and events(ctx, "update.prompt"),
+               {name: len(events(ctx, name)) for name in ("update.available", "update.prompt")}),
             ok("the same bundle path holds the newest release after the restart (Info.plist)", after == ctx.version,
                {"after": after, "expected": ctx.version}),
             ok("the updated bundle keeps a valid signature", ctx.update.get("codesign_ok") is True, ctx.update.get("codesign")),
             ok("quiet hours set before the update are still on after it", quiet.get("enabled") is True, quiet),
             ok("local use of this Mac switched on before the update is still on", local is True, local),
             ok("the updated app shows the new version in a fresh process", captured(ctx, "new_version_shown") is True,
-               captured(ctx, "new_version_shown"))]
+               {"welcome": captured(ctx, "welcome_after_update"), "footer": captured(ctx, "new_version_shown")})]
 
 
 journey(
@@ -1313,11 +1316,11 @@ journey(
     persona="Desktop user on an older release",
     action="Install the previous signed release, switch on quiet hours and local use of this Mac, let the app download "
            "the newest release, restart to install it, relaunch the same profile.",
-    expected="The app offers and downloads the newest version (“SubKit Desktop <new> is downloaded. Restart to install the update, or it is installed the next time you quit.”), "
+    expected="The app offers and downloads the newest version (“Version {version} installs when you restart or quit SubKit.”), "
              "installs it in place on restart, and quiet hours and local use of this Mac are unchanged afterwards.",
     basis=[(GUIDE, 50, "The app updates itself, so you download it only once."),
-           (COPY, 129, "SubKit Desktop {version} is downloaded. Restart to install the update, or it is installed the next time you quit."),
-           (COPY, 131, "Restart now")],
+           (COPY, 6, "SubKit Desktop {version}"),
+           (GUIDE, 300, "Select **Restart now**.")],
     update_from_previous=True,
     # The app checks for updates at launch and may finish the download within seconds, so the
     # native "Update ready" dialog is awaited first (read through AX; the web settings view's AX
@@ -1325,8 +1328,8 @@ journey(
     # changed with switches and the update is installed from Settings with Restart now.
     # The dialog can be the only window when the update is already downloaded (nightly run 45502041411).
     phases=[[attach(),
-             text("SubKit Desktop {version} is downloaded. Restart to install the update, or it is installed the "
-                  "next time you quit.", timeout=180, assert_=True),
+             text(update_source.DIALOG,
+                  timeout=180, assert_=True),
              shot("update-ready-dialog.png"), press("Later", roles=["AXButton"], timeout=10),
              # The main window may only appear after the dialog: attach again to enable its AX tree.
              attach(timeout=20), WELCOME,
@@ -1335,7 +1338,9 @@ journey(
              press("Back", timeout=5), shot("settings-before-restart.png"),
              press("Restart now", roles=["AXButton"], timeout=20),
              {"op": "wait_exit", "timeout": 60, "optional": True}],
-            [attach(), {"op": "probe_text", "any": ["SubKit Desktop {version}"], "as": "new_version_shown", "timeout": 15},
+            [attach(), {**WELCOME, "op": "probe_text", "as": "welcome_after_update"},
+             {"op": "probe_text", "any": ["SubKit Desktop {version}"], "contains": False,
+              "as": "new_version_shown", "timeout": 15},
              shot("after-update.png")]],
     check=check_update, timeout=330)
 
