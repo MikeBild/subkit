@@ -179,3 +179,40 @@ test("bug #1512: the journey uses the bound plan and no email-derived idempotenc
   expect(journey).not.toContain("'create-customer:'+email");
   expect(journey).not.toContain("definition.steps[0]");
 });
+
+test("bug #1514: the Stripe fixture honours ending_before so the stock watermark recipe can be judged", async () => {
+  const { spawn } = await import("node:child_process");
+  const { createServer } = await import("node:net");
+  const port = await new Promise<number>((resolve) => {
+    const probe = createServer().listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      probe.close(() => resolve(typeof address === "object" && address ? address.port : 0));
+    });
+  });
+  const fixture = spawn("node", ["qa/exploratory/recipes-stripe/fixture.mjs"], {
+    env: { ...process.env, FIXTURE_LISTEN_PORT: String(port) },
+    stdio: "ignore",
+  });
+  const base = `http://127.0.0.1:${port}`;
+  const ids = async (query: string) => {
+    const response = await fetch(`${base}/v1/charges?${query}`);
+    const body = (await response.json()) as { data?: { id: string }[]; has_more?: boolean };
+    return { status: response.status, ids: body.data?.map((row) => row.id), has_more: body.has_more };
+  };
+  try {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      if (await fetch(`${base}/_state`).then(() => true, () => false)) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    expect(await ids("limit=100")).toEqual({ status: 200, ids: ["ch_second", "ch_first"], has_more: false });
+    expect(await ids("limit=100&ending_before=ch_second")).toEqual({ status: 200, ids: [], has_more: false });
+    await fetch(`${base}/_new-charge`, { method: "POST" });
+    expect(await ids("limit=100&ending_before=ch_second")).toEqual({ status: 200, ids: ["ch_new"], has_more: false });
+    expect(await ids("limit=1&ending_before=ch_first")).toEqual({ status: 200, ids: ["ch_second"], has_more: true });
+    expect(await ids("limit=100&starting_after=ch_new")).toEqual({ status: 200, ids: ["ch_second", "ch_first"], has_more: false });
+    expect((await ids("limit=100&ending_before=")).status).toBe(400);
+    expect((await ids("limit=100&ending_before=ch_new&starting_after=ch_first")).status).toBe(400);
+  } finally {
+    fixture.kill();
+  }
+});
