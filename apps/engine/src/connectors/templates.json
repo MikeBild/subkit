@@ -16482,7 +16482,7 @@
               "kind": "transform",
               "id": "summary",
               "language": "javascript",
-              "expression": "const rows = input.scope.list_new?.data ?? []; return { new_count: rows.length, newest_id: rows[0]?.id, window_amount: rows.reduce((s, r) => s + (r.amount || 0), 0) };"
+              "expression": "const page = input.scope.list_new?.data; const rows = Array.isArray(page) ? page : page?.data; if (!Array.isArray(rows)) throw new Error('Expected a charge list'); return { new_count: rows.length, newest_id: rows[0]?.id, window_amount: rows.reduce((s, r) => s + (r.amount || 0), 0) };"
             }
           ]
         }
