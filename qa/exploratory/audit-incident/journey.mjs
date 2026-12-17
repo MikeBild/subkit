@@ -213,13 +213,15 @@ try{
   });
   await openedEvent.waitFor({state:"visible",timeout:10000});
   assert.equal(await openedEvent.count(),1);
-  mark('expand-technical');
   const technicalToggle=openedEvent.getByTestId('audit-detail-technical-toggle');
   assert.equal(await technicalToggle.getAttribute('aria-expanded'),'false');
   assert.equal(await openedEvent.getByText(runId,{exact:true}).count(),0);
   assert.ok(!(await openedEvent.ariaSnapshot()).split('\n').filter(line=>!line.trim().startsWith('- /url:')).join('\n').includes(runId));
   await technicalToggle.click();
+  await openedEvent.getByText(runId,{exact:true}).first().waitFor({timeout:10000});
   assert.equal(await technicalToggle.getAttribute('aria-expanded'),'true');
+  await page.getByText('Synthetic dispatch operator',{exact:true}).first().waitFor({timeout:10000});
+  mark('verify-selected-event');
   await verifyAuditEvent(openedEvent,{eventId:audit[0].id,runId,actorId:origin.id,
     actor:'Synthetic dispatch operator',workflow:name},mark);
   mark('check-event-count');
