@@ -63,7 +63,11 @@ const select = (changed: string[], depth = 2) =>
 
 describe("parseTsconfigPaths", () => {
   test("reads string targets and skips malformed entries", () => {
-    expect(ROOT.rules.map((r) => r.pattern)).toEqual(["@engine/*", "@shared/*", "@exact"]);
+    expect(ROOT.rules.map((r) => r.pattern)).toEqual([
+      "@engine/*",
+      "@shared/*",
+      "@exact",
+    ]);
     expect(parseTsconfigPaths("", "{}").rules).toEqual([]);
     expect(parseTsconfigPaths("", "not json").rules).toEqual([]);
   });
@@ -71,11 +75,15 @@ describe("parseTsconfigPaths", () => {
 
 describe("buildReverseGraph", () => {
   test("resolves relative, alias, directory-index and nearest-scope imports", () => {
-    expect([...(reverse.get("apps/engine/src/a/core.ts") ?? [])].sort()).toEqual([
+    expect(
+      [...(reverse.get("apps/engine/src/a/core.ts") ?? [])].sort(),
+    ).toEqual([
       "apps/engine/src/a/core.test.ts",
       "apps/engine/src/a/service.ts",
     ]);
-    expect([...(reverse.get("apps/engine/src/a/service.ts") ?? [])].sort()).toEqual([
+    expect(
+      [...(reverse.get("apps/engine/src/a/service.ts") ?? [])].sort(),
+    ).toEqual([
       "apps/engine/src/a/tests/other.test.ts",
       "apps/engine/src/a/tests/service.int.test.ts",
       "apps/engine/src/b/index.ts",
@@ -83,9 +91,9 @@ describe("buildReverseGraph", () => {
     expect([...(reverse.get("apps/engine/src/b/index.ts") ?? [])]).toEqual([
       "apps/engine/src/b/deep.test.ts",
     ]);
-    expect([...(reverse.get("apps/engine/src/http/llms/catalog.ts") ?? [])]).toEqual([
-      "apps/cockpit/src/page.tsx",
-    ]);
+    expect([
+      ...(reverse.get("apps/engine/src/http/llms/catalog.ts") ?? []),
+    ]).toEqual(["apps/cockpit/src/page.tsx"]);
     expect(reverse.has("apps/cockpit/src/lib/util.ts")).toBe(true);
     expect(reverse.has("packages/shared/src/gone")).toBe(true);
     expect(reverse.has("zod")).toBe(true);
@@ -112,14 +120,23 @@ describe("buildReverseGraph", () => {
   });
 
   test("leaves non-relative imports untouched without a scope", () => {
-    const graph = buildReverseGraph(["a.ts"], () => `import "@engine/x";`, [COCKPIT], exists);
+    const graph = buildReverseGraph(
+      ["a.ts"],
+      () => `import "@engine/x";`,
+      [COCKPIT],
+      exists,
+    );
     expect(graph.has("@engine/x")).toBe(true);
   });
 });
 
 describe("pathVariants", () => {
   test("adds the extensionless path and the directory of an index module", () => {
-    expect(pathVariants("a/b/index.ts")).toEqual(["a/b/index.ts", "a/b/index", "a/b"]);
+    expect(pathVariants("a/b/index.ts")).toEqual([
+      "a/b/index.ts",
+      "a/b/index",
+      "a/b",
+    ]);
     expect(pathVariants("a/c.tsx")).toEqual(["a/c.tsx", "a/c"]);
     expect(pathVariants("a/d.json")).toEqual(["a/d.json"]);
   });
@@ -165,15 +182,15 @@ describe("selectAffected", () => {
   });
 
   test("an unbounded walk reaches every transitive importer", () => {
-    expect(select(["apps/engine/src/a/core.ts"], Number.POSITIVE_INFINITY).tests).toContain(
-      "apps/engine/src/b/deep.test.ts",
-    );
+    expect(
+      select(["apps/engine/src/a/core.ts"], Number.POSITIVE_INFINITY).tests,
+    ).toContain("apps/engine/src/b/deep.test.ts");
   });
 
   test("keeps changed test files, drops deleted ones and finds importers of deleted modules", () => {
-    expect(select(["packages/shared/src/s.spec.ts", "gone.test.ts"]).tests).toEqual([
-      "packages/shared/src/s.spec.ts",
-    ]);
+    expect(
+      select(["packages/shared/src/s.spec.ts", "gone.test.ts"]).tests,
+    ).toEqual(["packages/shared/src/s.spec.ts"]);
     expect(select(["packages/shared/src/gone.ts"]).tests).toEqual([
       "packages/shared/src/s.spec.ts",
     ]);
@@ -192,16 +209,24 @@ describe("selectAffected", () => {
   });
 
   test("every selected test is a known test file and a deeper walk never selects less", () => {
-    const paths = fc.constantFrom(...files, "packages/shared/src/gone.ts", "x/unknown.ts");
+    const paths = fc.constantFrom(
+      ...files,
+      "packages/shared/src/gone.ts",
+      "x/unknown.ts",
+    );
     fc.assert(
-      fc.property(fc.array(paths, { maxLength: 6 }), fc.nat(4), (changed, depth) => {
-        const shallow = select(changed, depth).tests;
-        const deep = new Set(select(changed, depth + 1).tests);
-        return (
-          shallow.every((t) => testFiles.includes(t) && deep.has(t)) &&
-          shallow.join() === [...new Set(shallow)].sort().join()
-        );
-      }),
+      fc.property(
+        fc.array(paths, { maxLength: 6 }),
+        fc.nat(4),
+        (changed, depth) => {
+          const shallow = select(changed, depth).tests;
+          const deep = new Set(select(changed, depth + 1).tests);
+          return (
+            shallow.every((t) => testFiles.includes(t) && deep.has(t)) &&
+            shallow.join() === [...new Set(shallow)].sort().join()
+          );
+        },
+      ),
       { seed: 20261106, numRuns: 200 },
     );
   });
@@ -236,7 +261,9 @@ describe("parseAffectedArgs", () => {
 
   test("reads options, the range and SUBKIT_TEST_WORKERS", () => {
     expect(
-      parseAffectedArgs(["--list", "--depth", "0", "main..HEAD"], { SUBKIT_TEST_WORKERS: "2" }),
+      parseAffectedArgs(["--list", "--depth", "0", "main..HEAD"], {
+        SUBKIT_TEST_WORKERS: "2",
+      }),
     ).toEqual({ list: true, depth: 0, workers: 2, range: "main..HEAD" });
     expect(parseAffectedArgs(["--workers", "8"], {})).toEqual({
       list: false,
@@ -256,8 +283,12 @@ describe("parseAffectedArgs", () => {
     expect(parseAffectedArgs(["--depth"], {})).toEqual({
       error: "--depth needs a non-negative integer",
     });
-    expect(parseAffectedArgs(["--nope"], {})).toEqual({ error: "unknown option: --nope" });
-    expect(parseAffectedArgs(["a", "b"], {})).toEqual({ error: "unexpected argument: b" });
+    expect(parseAffectedArgs(["--nope"], {})).toEqual({
+      error: "unknown option: --nope",
+    });
+    expect(parseAffectedArgs(["a", "b"], {})).toEqual({
+      error: "unexpected argument: b",
+    });
     expect(parseAffectedArgs([], { SUBKIT_TEST_WORKERS: "x" })).toEqual({
       error: "SUBKIT_TEST_WORKERS must be a positive integer",
     });
@@ -267,7 +298,11 @@ describe("parseAffectedArgs", () => {
 describe("diffArgs and summarize", () => {
   test("diffs against HEAD or the given range", () => {
     expect(diffArgs(null)).toEqual(["diff", "--name-only", "HEAD"]);
-    expect(diffArgs("main..HEAD")).toEqual(["diff", "--name-only", "main..HEAD"]);
+    expect(diffArgs("main..HEAD")).toEqual([
+      "diff",
+      "--name-only",
+      "main..HEAD",
+    ]);
   });
 
   test("counts failures and lists them", () => {
@@ -276,7 +311,10 @@ describe("diffArgs and summarize", () => {
         { file: "a.test.ts", exitCode: 0, output: "" },
         { file: "b.test.ts", exitCode: 1, output: "boom" },
       ]),
-    ).toEqual({ text: "1 passed, 1 failed\n  FAIL b.test.ts (exit 1)", failed: 1 });
+    ).toEqual({
+      text: "1 passed, 1 failed\n  FAIL b.test.ts (exit 1)",
+      failed: 1,
+    });
   });
 });
 
@@ -295,13 +333,20 @@ describe("source-text references", () => {
           ? 'const SRC = join(import.meta.dir, "..", "steps", "request", "dispatch.ts");'
           : 'import { x } from "./other.ts";',
     });
-    expect(selection.tests).toEqual(["apps/engine/src/execution/tests/telemetry.test.ts"]);
+    expect(selection.tests).toEqual([
+      "apps/engine/src/execution/tests/telemetry.test.ts",
+    ]);
   });
 
   test("an index module is matched by its folder, not by every index.ts", () => {
-    expect(sourceReferenceKey("apps/engine/src/conversations/loop/index.ts")).toBe("loop/index.ts");
     expect(
-      referencesSource('read("../loop/index.ts")', "apps/engine/src/conversations/loop/index.ts"),
+      sourceReferenceKey("apps/engine/src/conversations/loop/index.ts"),
+    ).toBe("loop/index.ts");
+    expect(
+      referencesSource(
+        'read("../loop/index.ts")',
+        "apps/engine/src/conversations/loop/index.ts",
+      ),
     ).toBe(true);
     expect(
       referencesSource(
@@ -312,8 +357,12 @@ describe("source-text references", () => {
   });
 
   test("a bare word without a path delimiter does not match", () => {
-    expect(referencesSource("dispatch.ts handles retries", "apps/x/dispatch.ts")).toBe(false);
-    expect(referencesSource('join(dir, "x", "dispatch.ts")', "apps/x/dispatch.ts")).toBe(true);
+    expect(
+      referencesSource("dispatch.ts handles retries", "apps/x/dispatch.ts"),
+    ).toBe(false);
+    expect(
+      referencesSource('join(dir, "x", "dispatch.ts")', "apps/x/dispatch.ts"),
+    ).toBe(true);
   });
 });
 
@@ -342,7 +391,8 @@ describe("bug #1550: basename-only text matches do not select tests", () => {
         ({
           "apps/engine/src/execution/tests/run.test.ts":
             'import type { Run } from "../types.ts";\nconst t = "types.ts";',
-          "apps/engine/src/conversations/tests/loop.test.ts": 'import { x } from "../types.ts";',
+          "apps/engine/src/conversations/tests/loop.test.ts":
+            'import { x } from "../types.ts";',
           "apps/engine/src/conversations/tests/schema.test.ts":
             'const SRC = readFileSync(join(import.meta.dir, "../types.ts"), "utf8");',
           "apps/engine/src/conversations/tests/alias.test.ts":
@@ -359,28 +409,87 @@ describe("bug #1550: basename-only text matches do not select tests", () => {
       "apps/engine/src/conversations/tests/schema.test.ts",
       "apps/engine/src/other/tests/segments.test.ts",
     ]);
-    expect(selection.reasons.get("apps/engine/src/conversations/tests/loop.test.ts")).toBe(
-      `imports ${CHANGED} (depth 1)`,
-    );
+    expect(
+      selection.reasons.get("apps/engine/src/conversations/tests/loop.test.ts"),
+    ).toBe(`imports ${CHANGED} (depth 1)`);
   });
 
   test("a relative path literal counts only when it resolves to the changed module", () => {
     const testPath = "apps/engine/src/conversations/tests/x.test.ts";
     expect(referencesSource('"../types.ts"', CHANGED, testPath)).toBe(true);
     expect(referencesSource('"./types.ts"', CHANGED, testPath)).toBe(false);
-    expect(referencesSource('"../../execution/types.ts"', CHANGED, testPath)).toBe(false);
-    expect(referencesSource('"../../conversations/types.ts"', CHANGED, testPath)).toBe(true);
+    expect(
+      referencesSource('"../../execution/types.ts"', CHANGED, testPath),
+    ).toBe(false);
+    expect(
+      referencesSource('"../../conversations/types.ts"', CHANGED, testPath),
+    ).toBe(true);
     expect(referencesSource('"types.ts"', CHANGED, testPath)).toBe(false);
     expect(referencesSource('"/types.ts"', CHANGED, testPath)).toBe(false);
   });
 
   test("a path literal ending in the module's folder and name still matches", () => {
-    expect(referencesSource('"@engine/conversations/types.ts"', CHANGED)).toBe(true);
-    expect(referencesSource("`apps/engine/src/conversations/types.ts`", CHANGED)).toBe(true);
-    expect(referencesSource('"@engine/execution/types.ts"', CHANGED)).toBe(false);
+    expect(referencesSource('"@engine/conversations/types.ts"', CHANGED)).toBe(
+      true,
+    );
+    expect(
+      referencesSource("`apps/engine/src/conversations/types.ts`", CHANGED),
+    ).toBe(true);
+    expect(referencesSource('"@engine/execution/types.ts"', CHANGED)).toBe(
+      false,
+    );
     expect(referencesSource('"conversations", "types.ts"', CHANGED)).toBe(true);
-    expect(referencesSource('"src/conversations", "types.ts"', CHANGED)).toBe(true);
+    expect(referencesSource('"src/conversations", "types.ts"', CHANGED)).toBe(
+      true,
+    );
     expect(referencesSource('"execution", "types.ts"', CHANGED)).toBe(false);
+  });
+
+  test("a full path literal in a list is matched even when a later literal ends in the same name", () => {
+    const prompts = "apps/engine/src/conversations/agent/prompts.ts";
+    const evalTest = "apps/engine/eval/tests/gate-store.test.ts";
+    expect(
+      referencesSource(
+        `[\n  "${prompts}",\n  "apps/engine/src/llm/base-prompts.ts",\n]`,
+        prompts,
+        evalTest,
+      ),
+    ).toBe(true);
+    const i18n = "apps/desktop/src/shared/i18n.ts";
+    expect(
+      referencesSource(
+        `["${i18n}", "apps/web/src/x.ts", "apps/clipper/src/i18n.ts"]`,
+        i18n,
+      ),
+    ).toBe(true);
+    const attention = "apps/engine/src/operator/attention.ts";
+    expect(
+      referencesSource(
+        `new Set([\n  "${attention}",\n  "apps/engine/src/operator/pair-approval-attention.ts",\n])`,
+        attention,
+      ),
+    ).toBe(true);
+    expect(
+      referencesSource(
+        `["apps/clipper/src/i18n.ts", "apps/engine/src/llm/base-i18n.ts"]`,
+        i18n,
+      ),
+    ).toBe(false);
+    expect(
+      referencesSource(
+        '"src", "conversations", "types.ts", "execution/types.ts"',
+        CHANGED,
+      ),
+    ).toBe(true);
+  });
+
+  test("a list-ending literal in another folder does not borrow an earlier list item as a segment", () => {
+    expect(
+      referencesSource(
+        '["apps/engine/src/llm/conversations", "execution/types.ts"]',
+        CHANGED,
+      ),
+    ).toBe(false);
   });
 });
 
@@ -405,6 +514,9 @@ describe("bug #1550: Docker-only tests under SKIP_DOCKER", () => {
 
   test("without SKIP_DOCKER every selected test runs", () => {
     expect(partitionRunnable(TESTS, {})).toEqual({ run: TESTS, skipped: [] });
-    expect(partitionRunnable(TESTS, { SKIP_DOCKER: "0" })).toEqual({ run: TESTS, skipped: [] });
+    expect(partitionRunnable(TESTS, { SKIP_DOCKER: "0" })).toEqual({
+      run: TESTS,
+      skipped: [],
+    });
   });
 });
