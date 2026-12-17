@@ -3,6 +3,8 @@
 // step to a saved connector, as the CLI (`--bind`) and the assistant tool `start_workflow_from_recipe`
 // do. Customer retries are keyed by the caller's explicit `input.idempotency_key` (#542), never by email.
 
+import { installedWorkflow } from './install.mjs';
+
 export const PLACEHOLDER_CONNECTOR = '00000000-0000-0000-0000-000000000000';
 export const OPERATION_KEY = 'customer-1001';
 export const DISTINCT_OPERATION_KEY = 'customer-1002';
@@ -27,21 +29,9 @@ export function requestPath(step, allowedConnectors) {
   return step.path;
 }
 
-export function installRecipe(recipe, connectorId) {
-  const declared = (recipe.required_connectors ?? []).map(item => item.placeholder);
-  const placeholders = declared.length ? declared : [PLACEHOLDER_CONNECTOR];
-  const definition = structuredClone(recipe.workflow);
-  for (const step of definition.steps) {
-    if (step.kind !== 'request') continue;
-    const path = requestPath(step, placeholders);
-    if (step.url !== undefined) {
-      delete step.url;
-      step.path = path;
-    }
-    step.connector_id = connectorId;
-  }
-  return definition;
-}
+// Installation is shared with the default branch helper (#1518): it binds only the declared
+// connector placeholder and refuses undeclared, conflicting or unresolved bindings.
+export const installRecipe = (recipe, connectorId) => installedWorkflow(recipe, connectorId);
 
 export function customerRetryInvocations(email) {
   const operation = { email, idempotency_key: OPERATION_KEY };

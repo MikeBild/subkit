@@ -6,6 +6,7 @@ import {
   PLACEHOLDER_CONNECTOR, OPERATION_KEY, assessCustomerRetry, assessUnboundRefusal, customerRetryInvocations,
   installRecipe, requestPath, stepOfKind,
 } from './plan.mjs';
+import { customerInput } from './install.mjs';
 const { chromium } = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
 
 const base = process.env.QA_BASE;
@@ -99,6 +100,8 @@ async function runRecipe(goal, slug, {writes=false, bind=true, edit, invocations
   entry.release={version:recipe.version,name:recipe.workflow.name,definition_sha256:hash(recipe.workflow)};
   const definition=bind?installRecipe(recipe,connector):structuredClone(recipe.workflow);
   if(!bind) for (const step of definition.steps.filter(item=>item.kind==='request')) requestPath(step,[PLACEHOLDER_CONNECTOR]);
+  if(bind&&slug==='create-customer-idempotent') for (const {input} of invocations) if(input.idempotency_key===OPERATION_KEY) assert.deepEqual(customerInput(definition,input.email),input);
+  if(bind) entry.installed_sha256=hash(definition);
   if (edit) {
     edit(definition);
     entry.changes={before:recipe.workflow.steps,after:definition.steps};
