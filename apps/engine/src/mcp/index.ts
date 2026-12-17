@@ -8,6 +8,11 @@ export { mcpLocalScope } from "./client/egress-context.ts";
 export { runExternalMcpEvents } from "./client/events-scheduler.ts";
 export type { RemoteToolAnnotations } from "./client/manifest.ts";
 export {
+  mcpRedirectUriProblem,
+  type RedirectUriProblem,
+  readResourceChallenge,
+} from "./client/oauth-challenge.ts";
+export {
   McpDbOAuthClientProvider,
   type McpDbOAuthClientProviderInput,
   makeMcpOAuthProvider,
