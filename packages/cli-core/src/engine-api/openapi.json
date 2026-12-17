@@ -91006,6 +91006,65 @@
         }
       }
     },
+    "/v1/file-download": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "Download a stored file through a signed link",
+        "description": "Redeems a short-lived link from the download_file tool. The signed token in the query authorizes the download; no bearer token is needed. The link stops working when it expires, the file changes or is removed, or the account that created it loses access.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "The signed token from a download_file link."
+            },
+            "required": true,
+            "description": "The signed token from a download_file link.",
+            "name": "token",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The original file bytes."
+          },
+          "403": {
+            "description": "The link is not valid, has expired, or no longer matches the stored file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link is not valid, has expired, or no longer matches the stored file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The link is not valid, has expired, or no longer matches the stored file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/files/{id}/upload": {
       "put": {
         "tags": [

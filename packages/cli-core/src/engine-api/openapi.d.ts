@@ -26374,6 +26374,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/file-download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a stored file through a signed link
+         * @description Redeems a short-lived link from the download_file tool. The signed token in the query authorizes the download; no bearer token is needed. The link stops working when it expires, the file changes or is removed, or the account that created it loses access.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The signed token from a download_file link. */
+                    token: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The original file bytes. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The link is not valid, has expired, or no longer matches the stored file. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The link is not valid, has expired, or no longer matches the stored file. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The link is not valid, has expired, or no longer matches the stored file. */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/files/{id}/upload": {
         parameters: {
             query?: never;
