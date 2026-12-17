@@ -1,5 +1,6 @@
 """Exercise the signed CLI with a synthetic, disposable loopback engine."""
 import datetime as dt
+from http.client import HTTPException
 import json
 import os
 import re
@@ -12,6 +13,9 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cloud"))
+from doctor_observation import baseline_observation
 
 runtime = Path(os.environ["QA_RUNTIME"])
 base = os.environ["QA_BASE"]
@@ -44,6 +48,26 @@ def cli(args, expected_exit=None, *, parse=None, key=None):
     stdout, stderr = scrub(result.stdout), scrub(result.stderr)
     record["commands"].append({"argv": [scrub(arg, track=False) for arg in args], "exit": result.returncode,
                                "stdout_length": len(stdout), "stderr_length": len(stderr)})
+    if args == ["doctor", "--json"] and "baseline" not in record:
+        # Preserve the first observation even if the exit or JSON assertion below fails.
+        baseline = {"exit": result.returncode}
+        try:
+            parsed = json.loads(stdout)
+        except ValueError:
+            parsed = None
+        if isinstance(parsed, dict) and isinstance(parsed.get("checks"), list):
+            baseline["checks"] = {row["name"]: row.get("status") for row in parsed["checks"]
+                                  if isinstance(row, dict) and isinstance(row.get("name"), str)}
+        record.update(baseline_observation(baseline))
+        if result.returncode != expected_exit or (isinstance(parsed, dict) and parsed.get("overall") != "ok"):
+            try:
+                status, setup, _ = http("/v1/diagnostics/setup", key=secret)
+                if status == 200 and isinstance(setup, dict) and isinstance(setup.get("sections"), dict):
+                    baseline["sections"] = {name: row.get("status") for name, row in setup["sections"].items()
+                                            if isinstance(row, dict)}
+                    record.update(baseline_observation(baseline))
+            except (HTTPException, OSError, ValueError):
+                pass  # The independent read must not replace the original assertion.
     if expected_exit is not None:
         assert result.returncode == expected_exit, args
     if parse == "json":

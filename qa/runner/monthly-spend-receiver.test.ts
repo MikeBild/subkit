@@ -8,17 +8,21 @@ import {
   runInput,
 } from "../exploratory/monthly-spend/receiver.mjs";
 
-type Step = { id: string; method?: string; path: string };
+type Step = { id: string; kind: string; method?: string; path?: string; headers?: Record<string, string> };
+
+const modelStep = { id: "ask", kind: "model", depends_on: ["prepare"], prompt: "Return a synthetic summary" };
 
 const steps = (): Step[] => [
-  ...modelWorkflowSteps({ modelConnector: "model", stepConnector: "steps", model: "gpt-4.1-mini" }),
+  ...modelWorkflowSteps({ stepConnector: "steps", modelStep }),
   ...controlWorkflowSteps({ stepConnector: "steps" }),
 ];
 
 // What the scheduled endpoint-contract scan probes: committed GET request steps
 // whose path has no runtime placeholder.
 const scannerProbes = () =>
-  steps().filter((step) => (step.method ?? "GET") === "GET" && !hasPlaceholders(step.path));
+  steps().filter(
+    (step) => step.kind === "request" && (step.method ?? "GET") === "GET" && !hasPlaceholders(step.path ?? ""),
+  );
 
 // How a run resolves its step paths from its own input.
 const resolve = (path: string, input: Record<string, unknown>) =>
@@ -31,7 +35,7 @@ test("bug #1530: the scheduled scan has no static GET step of the journey to pro
 test("bug #1530: a scan probe of a static step path counts for no run", () => {
   const ledger = createLedger();
   for (const path of ["/prepare", "/finished", "/control"]) expect(ledger.step(path)).toBeNull();
-  expect(ledger.totals).toEqual({ model: 0, prepare: 0, finished: 0, control: 0 });
+  expect(ledger.totals).toEqual({ prepare: 0, finished: 0, control: 0 });
 });
 
 test("bug #1530: each run counts its own prepare, finished and control exactly", () => {
@@ -39,7 +43,7 @@ test("bug #1530: each run counts its own prepare, finished and control exactly",
   const first = runInput("spend-first");
   const second = runInput("spend-second");
   const control = runInput("spend-control");
-  const byId = new Map(steps().map((step) => [step.id, step.path]));
+  const byId = new Map(steps().map((step) => [step.id, step.path ?? ""]));
   for (const [input, id] of [
     [first, "prepare"],
     [first, "finished"],
@@ -55,7 +59,7 @@ test("bug #1530: each run counts its own prepare, finished and control exactly",
   expect(ledger.run("spend-first")).toEqual({ prepare: 1, finished: 1, control: 0 });
   expect(ledger.run("spend-second")).toEqual({ prepare: 1, finished: 1, control: 0 });
   expect(ledger.run("spend-control")).toEqual({ prepare: 0, finished: 0, control: 1 });
-  expect(ledger.totals).toMatchObject({ prepare: 2, finished: 2, control: 1 });
+  expect(ledger.totals).toEqual({ prepare: 2, finished: 2, control: 1 });
 });
 
 test("bug #1530: the run input satisfies the workflow input schema", () => {
@@ -67,8 +71,14 @@ test("bug #1530: the run input satisfies the workflow input schema", () => {
   expect(createLedger().step("/prepare/Bad%2Frun")).toBeNull();
 });
 
-test("bug #1530: the model step stays a POST without runtime values", () => {
-  const ask = steps().find((step) => step.id === "ask")!;
-  expect(ask.method).toBe("POST");
+test("bug #1530: the model step stays between prepare and finished without runtime values", () => {
+  const [prepare, ask, finished] = steps();
+  expect([prepare.id, ask, finished.id]).toEqual(["prepare", modelStep, "finished"]);
+  expect(finished).toMatchObject({ depends_on: ["ask"] });
   expect(hasPlaceholders(JSON.stringify(ask))).toBe(false);
+});
+
+test("bug #1530: every counted step names itself in the step header", () => {
+  for (const step of steps().filter((item) => item.kind === "request"))
+    expect(step.headers).toEqual({ "x-qa-monthly-step": step.id });
 });

@@ -55,7 +55,12 @@ chmod +x "$QA_RUNTIME/subkit-linux-x64"
 export SUBKIT_CLI="$QA_RUNTIME/subkit-linux-x64"
 [[ $("$SUBKIT_CLI" --version) == "$version" ]]
 stage=compose
-"${compose[@]}" up -d --wait --wait-timeout 180
+if [[ $QA_RELEASE_TAG == v14.12.1 ]]; then
+  sources="$QA_RUNTIME/fixture-images.json"
+  "${compose[@]}" config --format json | jq -e -f "$root/compose-sources.jq" > "$sources"
+  compose+=(-f "$sources")
+fi
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up -d --wait --wait-timeout 180
 engine=$("${compose[@]}" ps -q engine)
 actual=$(docker inspect --format '{{.Image}}' "$engine")
 expected=$(jq -r .engine_config_digest <<< "$QA_RELEASE")

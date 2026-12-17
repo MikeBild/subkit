@@ -6,9 +6,10 @@ export type RequestStep = {
   method: string;
   connector_id: string;
   path: string;
+  headers: Record<string, string>;
   depends_on?: string[];
-  body?: unknown;
 };
+export type ModelStep = { id: string; kind: "model"; depends_on?: string[]; prompt: string };
 
 export const STEP_NAMES: readonly StepName[];
 export function stepPath(name: StepName): string;
@@ -20,15 +21,13 @@ export const inputSchema: {
 };
 export function runInput(run: string): { run: string };
 export function modelWorkflowSteps(options: {
-  modelConnector: string;
   stepConnector: string;
-  model: string;
-}): RequestStep[];
+  modelStep: ModelStep;
+}): (RequestStep | ModelStep)[];
 export function controlWorkflowSteps(options: { stepConnector: string }): RequestStep[];
 export function parseStep(url: string | undefined): { name: StepName; run: string } | null;
 export function createLedger(): {
-  totals: StepCounts & { model: number };
-  model(): number;
+  totals: StepCounts;
   step(url: string | undefined): { name: StepName; run: string; ordinal: number } | null;
   run(run: string): StepCounts;
 };

@@ -28,8 +28,11 @@ import journeys as catalog  # noqa: E402
 CONTRACT = "apps/desktop/src/shared/server-contract.ts"
 
 
-def locate(text: str, quote: str) -> int | None:
+def locate(text: str, quote: str, cited_line: int | None = None) -> int | None:
     lines = text.splitlines()
+    # Several components share a label. Prefer the cited occurrence before searching older releases.
+    if cited_line and 1 <= cited_line <= len(lines) and quote in lines[cited_line - 1]:
+        return cited_line
     for index, line in enumerate(lines):
         if quote in line:
             return index + 1
@@ -66,9 +69,9 @@ def check(root: Path, release_commit: str | None = None) -> dict:
     result = {"min_server": match[1] if match else None, "skip": {}, "lines": {}}
     for journey in catalog.JOURNEYS:
         found, missing = [], []
-        for path, _, quote in journey.basis:
+        for path, cited_line, quote in journey.basis:
             text = source(path)
-            line = locate(text, quote) if text is not None else None
+            line = locate(text, quote, cited_line) if text is not None else None
             (found if line else missing).append([path, line] if line else quote)
         result["lines"][journey.id] = found
         if missing:
