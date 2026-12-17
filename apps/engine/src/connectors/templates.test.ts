@@ -289,7 +289,7 @@ describe("connector-template catalog — recipes (migration 0006)", () => {
     const { validateWorkflowDef } = await import("../workflows/core/validator.ts");
     const failures = templates.flatMap((t) =>
       t.recipes.flatMap((r) =>
-        validateWorkflowDef(r.workflow)
+        validateWorkflowDef(r.workflow, { lintJavascript: true })
           .errors.filter((error) => error.path.endsWith(".expression"))
           .map((error) => `${t.slug}.${r.slug} ${error.path}: ${error.message}`),
       ),

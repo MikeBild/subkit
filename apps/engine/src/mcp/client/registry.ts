@@ -442,6 +442,7 @@ export function parseAuthConfig(raw: Record<string, unknown> | null): McpAuthCon
   const out: McpAuthConfig = { kind: parsed.kind };
   if (parsed.issuer !== undefined) out.issuer = parsed.issuer;
   if (parsed.client_id !== undefined) out.client_id = parsed.client_id;
+  if (parsed.client_id_source !== undefined) out.client_id_source = parsed.client_id_source;
   if (parsed.scope !== undefined) out.scope = parsed.scope;
   if (parsed.algorithm !== undefined) out.algorithm = parsed.algorithm;
   if (parsed.redirect_uri !== undefined) out.redirect_uri = parsed.redirect_uri;

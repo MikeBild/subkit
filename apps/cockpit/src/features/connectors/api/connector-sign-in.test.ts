@@ -31,6 +31,12 @@ describe("a connector's own sign-in", () => {
     );
     expect(signInFailure(refused("oauth_start_failed"), de)).toBe(de("signIn.failed.service"));
     expect(signInFailure(refused("mcp_authorization_failed"), de)).toBe(de("signIn.failed.mcp"));
+    expect(signInFailure(refused("mcp_registration_failed"), de)).toBe(
+      de("signIn.failed.mcpRegistration"),
+    );
+    expect(signInFailure(refused("mcp_redirect_uri_not_allowed"), de)).toBe(
+      de("signIn.failed.mcpRedirect"),
+    );
     expect(signInFailure(refused("bad_request", "no client_id"), de)).toBe(
       "Anmeldung nicht gestartet: no client_id",
     );

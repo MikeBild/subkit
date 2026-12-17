@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { evaluateJsBody } from "../conversations/js-transform-eval.ts";
 import type { Db } from "../db/client.ts";
+import { wrapEnvelope } from "../execution/engine/envelope.ts";
 import { planStateWrite } from "../execution/state-write-plan.ts";
+import { runTransformStep } from "../execution/steps/transform.ts";
+import { RunLlmBudget } from "../llm/accounting/index.ts";
 import { resolvePlaceholdersTypePreserving } from "../llm/substitution/resolver.ts";
 import { pruneScopeForJs } from "../sandboxes/quickjs/scope-references.ts";
 import { FROZEN_NOW, getTestNow, setTestNow } from "../test-helpers/determinism/clock.ts";
@@ -206,6 +209,75 @@ describe("stateful recipes — paths match the request step output (#534)", () =
       newest_id: "ch_new",
       window_amount: 500,
     });
+  });
+
+  test("incremental charge summary reads the request envelope across a retry and a new charge", async () => {
+    const expression = transformCode("stripe", "incremental-charges-via-state");
+    const pages = [
+      [
+        { id: "ch_second", amount: 250 },
+        { id: "ch_first", amount: 150 },
+      ],
+      [],
+      [{ id: "ch_new", amount: 400 }],
+    ];
+    for (const data of pages) {
+      const scope = {
+        list_new: wrapEnvelope({
+          data: { object: "list", data, has_more: false, url: "/v1/charges" },
+          error: null,
+          duration_ms: 1,
+          request_meta: { status: 200 },
+        }),
+      };
+      const step = {
+        id: "summary",
+        kind: "transform",
+        language: "javascript",
+        expression,
+      } as const;
+      const result = await runTransformStep({
+        ctx: {
+          started_at: new Date(getTestNow()),
+          execution_id: "summary-replay",
+          db: {} as Db,
+          tenant_id: "test",
+          workflow_id: "incremental",
+          workflow_version_id: "version",
+          workflow_slug: "incremental-charges-via-state",
+          request_source: "chat",
+          execution_mode: "dev",
+          trace_id: null,
+          depth: 0,
+          parent_execution_id: null,
+          persist_workflow_refs: false,
+          llm_budget: new RunLlmBudget(null),
+          step,
+          step_index: 1,
+          step_row_id: "summary",
+          signal: new AbortController().signal,
+          scope,
+        },
+        step,
+        scope,
+        input: {},
+      });
+      expect(result.status, result.error?.message).toBe("succeeded");
+      expect(result.output).toMatchObject({
+        new_count: data.length,
+        window_amount: data.reduce((total, row) => total + row.amount, 0),
+      });
+      expect((result.output as { newest_id?: string }).newest_id).toBe(data[0]?.id);
+    }
+  });
+
+  test("a malformed charge page cannot look like an empty retry", async () => {
+    const outcome = await runTransform(
+      transformCode("stripe", "incremental-charges-via-state"),
+      { list_new: { data: { object: "list", data: {} } } },
+      null,
+    );
+    expect(outcome.ok).toBe(false);
   });
 
   test("no recipe reads a response envelope or writes an unresolvable state path", () => {

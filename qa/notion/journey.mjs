@@ -1,3 +1,4 @@
+import {observeApproval} from '../lib/recipe-approval.mjs';
 import {fixtureWorkflow, fixturePath} from '../lib/recipe-fixture.mjs';
 import {recipeJson} from '../lib/recipe-cli.mjs';
 import assert from 'node:assert/strict';
@@ -153,13 +154,13 @@ async function workflow(slug, variant, edit) {
   const sheet=reviewer.getByTestId('authority-grant-dialog');
   await sheet.waitFor();
   const button = reviewer.getByTestId(edit?'authority-grant-confirm':'authority-activate-only');
-  await button.filter({visible:true}).first().waitFor();
+  await observeApproval(reviewer,preview,Boolean(edit),'button',()=>button.filter({visible:true}).first().waitFor());
   const endpoint=edit?'/execution-authorities':'/activate-draft';
   const visibleText=await sheet.innerText();
   if (['search','create-page'].includes(slug)) await screenshot(slug+'-'+variant+'-approval');
   const [approval]=await Promise.all([
-    reviewer.waitForResponse((r)=>r.request().method()==='POST'&&new URL(r.url()).pathname===path+endpoint),
-    button.filter({visible:true}).first().click(),
+    observeApproval(reviewer,preview,Boolean(edit),'response',()=>reviewer.waitForResponse((r)=>r.request().method()==='POST'&&new URL(r.url()).pathname===path+endpoint)),
+    observeApproval(reviewer,preview,Boolean(edit),'click',()=>button.filter({visible:true}).first().click()),
   ]);
   const payload=await approval.json();
   report.http.push({surface:'cockpit',slug,variant,path:path+endpoint,method:'POST',status:approval.status(),code:payload.code??null});
