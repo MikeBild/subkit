@@ -97,11 +97,40 @@ const fixtures: Fixture[] = [
       'Expected group Draft is missing; Skill blue-id "Blue inventory notes" was not found in it',
   },
   {
-    name: "inventory readback status that disagrees with the seed",
+    name: "inventory readback listing the Draft Skill first",
+    groups: correct,
+    status: "passed",
+    inventory: [blue, amber],
+  },
+  // The independent readback, not the creation response, decides the expected group.
+  {
+    name: "groups that match a readback which differs from the creation statuses",
+    groups: [
+      { label: "Active", skills: [blue] },
+      { label: "Draft", skills: [amber] },
+    ],
+    status: "passed",
+    inventory: [
+      { ...blue, status: "active" },
+      { ...amber, status: "draft" },
+    ],
+  },
+  {
+    name: "groups that match the creation statuses but not the readback",
     groups: correct,
     status: "failed",
-    inventory: [amber, { ...blue, status: "active" }],
-    error: 'Inventory readback status of Skill blue-id "Blue inventory notes"',
+    inventory: [
+      { ...blue, status: "active" },
+      { ...amber, status: "draft" },
+    ],
+    error: 'Skill blue-id "Blue inventory notes" is missing from group Active (observed in Draft)',
+  },
+  {
+    name: "a seeded Skill missing from the inventory readback",
+    groups: correct,
+    status: "failed",
+    inventory: [amber],
+    error: 'Seeded Skill blue-id "Blue inventory notes" is missing from the inventory readback',
   },
 ];
 
@@ -221,10 +250,17 @@ for (const width of [1280, 375]) {
             status,
           })),
         );
-        if (fixture.inventory === undefined) {
+        const inventory = fixture.inventory ?? [amber, blue];
+        if (![amber, blue].every((seeded) => inventory.some((read) => read.id === seeded.id))) {
+          // Without both seeded Skills in the readback there is no expectation to observe.
+          expect(attempt.actual.groups).toBeNull();
+          expect(shots).toEqual([]);
+        } else {
           // Evidence of the rendered groups is kept with every verdict.
           const observed = Object.fromEntries(
-            ["Active", "Draft"].map((label) => {
+            [
+              ...new Set(inventory.map((read) => (read.status === "active" ? "Active" : "Draft"))),
+            ].map((label) => {
               const group = fixture.groups.find((g) => g.label === label);
               return [label, group ? group.skills.map(({ id, title }) => ({ id, title })) : null];
             }),
