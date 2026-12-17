@@ -6,12 +6,10 @@ import {
   FileDownloadedMetadataSchema,
 } from "../../audit/index.ts";
 import {
-  executionDataFileIds,
   extractDocumentText,
   type FileRow,
-  requireLiveFileForTenant,
+  storedFileForRead,
 } from "../../files/public/stored-files.ts";
-import { PACKAGE_CONTENT_TYPE } from "../../identity/index.ts";
 import { auditActorFromToolContext } from "./audit-actor.ts";
 import type { ConversationTool, ToolResult } from "./index.ts";
 
@@ -98,7 +96,7 @@ export const readFileTool: ConversationTool = {
   important_notes: [
     "Large documents are read in parts. Keep calling with next_offset until it is null; do not ask the user to upload the file again.",
     "For a PDF, `page` jumps to a page and `page`/`total_pages` tell you where you are.",
-    "Images and other files without text return file_not_text with a download path; a PDF made only of scanned pages returns file_no_text_layer.",
+    "Images and other files without text return file_not_text; a PDF made only of scanned pages returns file_no_text_layer. For those, call download_file to get a download link to the original.",
     "From an MCP client or with an API key, read_file follows Egress. When it returns needs_confirm, show the user the approval link and wait; do not try other tools to get the content.",
   ],
   inputSchema: ReadFileInput,
@@ -115,36 +113,16 @@ export const readFileTool: ConversationTool = {
       );
     const args = parsed.data;
     const fileId = args.file.startsWith("fid_") ? args.file : fileHandleId(args.file);
-    let row: FileRow;
-    try {
-      row = await requireLiveFileForTenant(ctx.db, ctx.tenant_id, fileId);
-    } catch {
+    const access = await storedFileForRead(ctx.db, ctx.tenant_id, fileId);
+    if (!access.ok)
       return refused(
-        "file_not_found",
-        "No stored file has this reference in this workspace. Use the `$file` value from the tool result that returned the file.",
+        access.code,
+        access.message,
+        access.code === "file_not_ready" ? ["read_file"] : [],
       );
-    }
-    if (
-      row.content_type === PACKAGE_CONTENT_TYPE ||
-      (await executionDataFileIds(ctx.db, ctx.tenant_id, [row.id])).has(row.id)
-    )
-      return refused(
-        "file_not_found",
-        "No stored file has this reference in this workspace. Use the `$file` value from the tool result that returned the file.",
-      );
-    if (row.status === "failed")
-      return refused(
-        "file_blocked",
-        "The malware scan flagged this file, so SubKit does not read it. Ask an admin to review it in Files.",
-      );
-    if (row.status !== "ready")
-      return refused(
-        "file_not_ready",
-        `The file is still being checked (status ${row.status}). Call read_file again in a few seconds.`,
-        ["read_file"],
-      );
+    const row = access.row;
 
-    const extracted = await extractDocumentText(row, fileId);
+    const extracted = await extractDocumentText(row);
     if (!extracted.ok) return refused(extracted.code, extracted.message);
     const { text, format, page_starts } = extracted.value;
 
