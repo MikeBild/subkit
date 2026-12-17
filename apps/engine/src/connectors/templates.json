@@ -9156,7 +9156,7 @@
               "kind": "transform",
               "id": "sweep_window",
               "language": "javascript",
-              "expression": "const fromMs = Date.now(); const days = Number(input.input?.days ?? 7); return { from_ms: String(fromMs), until_ms: String(fromMs + days * 86400000) };"
+              "expression": "const fromMs = sk.now(); const days = Number(input.input?.days ?? 7); return { from_ms: String(fromMs), until_ms: String(fromMs + days * 86400000) };"
             },
             {
               "kind": "request",
@@ -9212,7 +9212,7 @@
               "kind": "transform",
               "id": "shape_digest",
               "language": "javascript",
-              "expression": "const days = Number(input.input?.days ?? 7); const fromMs = Number(input.scope.sweep_window?.from_ms ?? Date.now()); const untilMs = fromMs + days * 86400000; const prior = input.scope.$state?.last_postmortem_sweep; const priorIds = new Set((Array.isArray(prior) ? prior : []).map((d) => d.id)); const rows = Array.isArray(input.scope.deals_due) ? input.scope.deals_due : (input.scope.deals_due?.results ?? []); const due = rows.filter((d) => { const p = d.properties ?? {}; const closeMs = Date.parse(p.closedate); return p.dealstage === 'closedlost' && closeMs >= fromMs && closeMs <= untilMs; }); return { swept_at: new Date(fromMs).toISOString(), window_days: days, prior_sweep_size: Array.isArray(prior) ? prior.length : null, deals_in_window: due.length, new_since_last_sweep: due.filter((d) => !priorIds.has(d.id)).length, deals: due.map((d) => ({ id: d.id, dealname: d.properties.dealname, closedate: d.properties.closedate, seen_before: priorIds.has(d.id) })) };"
+              "expression": "const days = Number(input.input?.days ?? 7); const fromMs = Number(input.scope.sweep_window?.from_ms ?? sk.now()); const untilMs = fromMs + days * 86400000; const prior = input.scope.$state?.last_postmortem_sweep; const priorIds = new Set((Array.isArray(prior) ? prior : []).map((d) => d.id)); const rows = Array.isArray(input.scope.deals_due) ? input.scope.deals_due : (input.scope.deals_due?.results ?? []); const due = rows.filter((d) => { const p = d.properties ?? {}; const closeMs = Date.parse(p.closedate); return p.dealstage === 'closedlost' && closeMs >= fromMs && closeMs <= untilMs; }); return { swept_at: new Date(fromMs).toISOString(), window_days: days, prior_sweep_size: Array.isArray(prior) ? prior.length : null, deals_in_window: due.length, new_since_last_sweep: due.filter((d) => !priorIds.has(d.id)).length, deals: due.map((d) => ({ id: d.id, dealname: d.properties.dealname, closedate: d.properties.closedate, seen_before: priorIds.has(d.id) })) };"
             }
           ]
         }
@@ -10783,7 +10783,7 @@
               "method": "POST",
               "connector_id": "00000000-0000-0000-0000-000000000000",
               "graphql": {
-                "query": "query($t:String!) { team(id:$t) { issues(first:50, filter:{state:{type:{eq:\"started\"}}}) { nodes { id identifier title state { name } } } } }",
+                "query": "query($t:String!) { team(id:$t) { issues(first:50, filter:{state:{type:{in:[\"unstarted\",\"started\",\"backlog\"]}}}) { nodes { id identifier title state { name } } } } }",
                 "variables": {
                   "t": "${input.team_id}"
                 }
@@ -16482,7 +16482,7 @@
               "kind": "transform",
               "id": "summary",
               "language": "javascript",
-              "expression": "const rows = input.scope.list_new?.data ?? []; return { new_count: rows.length, newest_id: rows[0]?.id, window_amount: rows.reduce((s, r) => s + (r.amount || 0), 0) };"
+              "expression": "const page = input.scope.list_new?.data; const rows = Array.isArray(page) ? page : page?.data; if (!Array.isArray(rows)) throw new Error('Expected a charge list'); return { new_count: rows.length, newest_id: rows[0]?.id, window_amount: rows.reduce((s, r) => s + (r.amount || 0), 0) };"
             }
           ]
         }
