@@ -8,9 +8,20 @@ import {
   runInput,
 } from "../exploratory/monthly-spend/receiver.mjs";
 
-type Step = { id: string; kind: string; method?: string; path?: string; headers?: Record<string, string> };
+type Step = {
+  id: string;
+  kind: string;
+  method?: string;
+  path?: string;
+  headers?: Record<string, string>;
+};
 
-const modelStep = { id: "ask", kind: "model", depends_on: ["prepare"], prompt: "Return a synthetic summary" };
+const modelStep = {
+  id: "ask",
+  kind: "model" as const,
+  depends_on: ["prepare"],
+  prompt: "Return a synthetic summary",
+};
 
 const steps = (): Step[] => [
   ...modelWorkflowSteps({ stepConnector: "steps", modelStep }),
@@ -21,7 +32,10 @@ const steps = (): Step[] => [
 // whose path has no runtime placeholder.
 const scannerProbes = () =>
   steps().filter(
-    (step) => step.kind === "request" && (step.method ?? "GET") === "GET" && !hasPlaceholders(step.path ?? ""),
+    (step) =>
+      step.kind === "request" &&
+      (step.method ?? "GET") === "GET" &&
+      !hasPlaceholders(step.path ?? ""),
   );
 
 // How a run resolves its step paths from its own input.
@@ -73,7 +87,7 @@ test("bug #1530: the run input satisfies the workflow input schema", () => {
 
 test("bug #1530: the model step stays between prepare and finished without runtime values", () => {
   const [prepare, ask, finished] = steps();
-  expect([prepare.id, ask, finished.id]).toEqual(["prepare", modelStep, "finished"]);
+  expect([prepare?.id, ask, finished?.id]).toEqual(["prepare", modelStep, "finished"]);
   expect(finished).toMatchObject({ depends_on: ["ask"] });
   expect(hasPlaceholders(JSON.stringify(ask))).toBe(false);
 });
