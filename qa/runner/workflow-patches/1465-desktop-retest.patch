@@ -1,0 +1,134 @@
+diff --git a/.github/workflows/journeys.yml b/.github/workflows/journeys.yml
+index d977999dc..7a71fdd83 100644
+--- a/.github/workflows/journeys.yml
++++ b/.github/workflows/journeys.yml
+@@ -80,6 +80,9 @@ jobs:
+       linux: ${{ steps.plan.outputs.linux }}
+       desktop: ${{ steps.plan.outputs.desktop }}
+       desktop_target: ${{ steps.plan.outputs.desktop_target }}
++      desktop_commit: ${{ steps.plan.outputs.desktop_commit }}
++      desktop_missing: ${{ steps.plan.outputs.desktop_missing }}
++      driver: ${{ steps.plan.outputs.driver }}
+       target: ${{ steps.scope.outputs.target }}
+       trigger: ${{ steps.scope.outputs.trigger }}
+       only: ${{ steps.scope.outputs.only }}
+@@ -160,11 +163,14 @@ jobs:
+         env:
+           GH_TOKEN: ${{ github.token }}
+           EVENT: ${{ github.event_name }}
++          ISSUE: ${{ github.event.issue.number }}
+           TARGET: ${{ steps.scope.outputs.target }}
+           ONLY: ${{ steps.scope.outputs.only }}
+           TRIGGER: ${{ steps.scope.outputs.trigger }}
+         run: |
+           set -euo pipefail
++          driver=$(git rev-parse HEAD)
++          echo "driver=$driver" >> "$GITHUB_OUTPUT"
+           linux='{"include":[]}'
+           if [[ "$EVENT" != workflow_run ]]; then
+             linux=$(bun qa/runner/cli.ts plan --subject "$REPORT_DIR/subject" --platform linux-x64 --shards 8 --only "$ONLY")
+@@ -172,8 +178,23 @@ jobs:
+           echo "linux=$linux" >> "$GITHUB_OUTPUT"
+           desktop_subject="$REPORT_DIR/subject"
+           desktop_target=$TARGET
++          desktop_commit=""
++          desktop_missing=""
+           if [[ "$TARGET" == main && "$TRIGGER" == nightly ]]; then
+             desktop_target=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)
++          elif [[ "$EVENT" == issues && "$TARGET" == main ]]; then
++            retest=$(bun qa/runner/cli.ts desktop-retest --issue "$ISSUE" --journey "$ONLY" --driver "$driver")
++            case "$(jq -r '.kind // empty' <<<"$retest")" in
++              selected)
++                desktop_target=$(jq -r .tag <<<"$retest")
++                desktop_commit=$(jq -r .commit <<<"$retest")
++                echo "::notice title=desktop-retest-subject::$ONLY retests driver $driver on signed $desktop_target at $desktop_commit ($(jq -r .basis <<<"$retest"))"
++                ;;
++              missing)
++                desktop_missing="$(jq -r .prerequisite <<<"$retest"): $(jq -r .message <<<"$retest")"
++                echo "::error title=desktop-signed-subject-missing::$ONLY on #$ISSUE: $desktop_missing"
++                ;;
++            esac
+           fi
+           desktop='{"include":[]}'
+           signed=$(gh release view -R "$GITHUB_REPOSITORY" "$desktop_target" --json assets \
+@@ -185,10 +206,18 @@ jobs:
+               desktop_subject="$REPORT_DIR/desktop-subject"
+               bun qa/runner/cli.ts subject --target "$desktop_target" --platform macos-arm64 --out "$desktop_subject"
+             fi
++            resolved=$(jq -r .commit "$desktop_subject/subject-meta.json")
++            if [[ -n "$desktop_commit" && "$resolved" != "$desktop_commit" ]]; then
++              echo "::error title=desktop-subject-mismatch::$desktop_target resolved to $resolved, expected $desktop_commit"
++              exit 1
++            fi
++            desktop_commit=$resolved
+             desktop=$(bun qa/runner/cli.ts plan --subject "$desktop_subject" --platform macos-arm64 --shards 1 --only "$ONLY")
+           fi
+           echo "desktop=$desktop" >> "$GITHUB_OUTPUT"
+           echo "desktop_target=$desktop_target" >> "$GITHUB_OUTPUT"
++          echo "desktop_commit=$desktop_commit" >> "$GITHUB_OUTPUT"
++          echo "desktop_missing=$desktop_missing" >> "$GITHUB_OUTPUT"
+ 
+   linux:
+     needs: prepare
+@@ -315,9 +344,14 @@ jobs:
+         env:
+           GH_TOKEN: ${{ github.token }}
+           TARGET: ${{ needs.prepare.outputs.desktop_target }}
++          PRODUCT_COMMIT: ${{ needs.prepare.outputs.desktop_commit }}
++          DRIVER: ${{ needs.prepare.outputs.driver }}
+         run: |
+           set -euo pipefail
++          [[ "$(git rev-parse HEAD)" == "$DRIVER" ]] || { echo "::error title=desktop-driver-mismatch::driver $(git rev-parse HEAD) is not the planned $DRIVER"; exit 1; }
+           bun qa/runner/cli.ts subject --platform macos-arm64 --target "$TARGET" --out "$REPORT_DIR/desktop-subject"
++          resolved=$(jq -r .commit "$REPORT_DIR/desktop-subject/subject-meta.json")
++          [[ -z "$PRODUCT_COMMIT" || "$resolved" == "$PRODUCT_COMMIT" ]] || { echo "::error title=desktop-subject-mismatch::$TARGET resolved to $resolved, expected $PRODUCT_COMMIT"; exit 1; }
+           bun qa/runner/cli.ts env --subject "$REPORT_DIR/desktop-subject" >> "$GITHUB_ENV"
+       - name: Install the signed Desktop build
+         env:
+@@ -338,10 +372,12 @@ jobs:
+           TRIGGER: ${{ needs.prepare.outputs.trigger }}
+           OCCURRENCE: ${{ needs.prepare.outputs.occurrence }}
+           ONLY: ${{ needs.prepare.outputs.only }}
++          RETEST: ${{ needs.prepare.outputs.retest }}
+         run: |
+           set -euo pipefail
+           bun qa/runner/cli.ts run --platform macos-arm64 --subject "$REPORT_DIR/desktop-subject" --suites "$SUITES" \
+-            --only "$ONLY" --trigger "$TRIGGER" --occurrence "$OCCURRENCE-desktop" --out "$REPORT_DIR/run" >> "$GITHUB_STEP_SUMMARY"
++            --only "$ONLY" --trigger "$TRIGGER" --occurrence "$OCCURRENCE-desktop" ${RETEST:+--retest "$RETEST"} \
++            --out "$REPORT_DIR/run" >> "$GITHUB_STEP_SUMMARY"
+       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+         if: always()
+         with:
+@@ -377,6 +413,9 @@ jobs:
+           TRIGGER: ${{ needs.prepare.outputs.trigger }}
+           RETEST: ${{ needs.prepare.outputs.retest }}
+           DESKTOP_TARGET: ${{ needs.prepare.outputs.desktop_target }}
++          DESKTOP_COMMIT: ${{ needs.prepare.outputs.desktop_commit }}
++          DESKTOP_MISSING: ${{ needs.prepare.outputs.desktop_missing }}
++          DRIVER: ${{ needs.prepare.outputs.driver }}
+           LINUX_PLANNED: ${{ fromJSON(needs.prepare.outputs.linux).include[0] != null }}
+           LINUX_RESULT: ${{ needs.linux.result }}
+           DESKTOP_PLANNED: ${{ fromJSON(needs.prepare.outputs.desktop).include[0] != null }}
+@@ -398,6 +437,10 @@ jobs:
+           if [[ -d "$REPORT_DIR/reports" ]]; then
+             while IFS= read -r report; do reports+=("$report"); done < <(find "$REPORT_DIR/reports" -name reports.json)
+           fi
++          if [[ -n "$DESKTOP_MISSING" ]]; then
++            echo "::error title=desktop-signed-subject-missing::$DESKTOP_MISSING"
++            echo "Desktop retest prerequisite missing: $DESKTOP_MISSING" >> "$GITHUB_STEP_SUMMARY"
++          fi
+           if [[ -n "$RETEST" ]]; then
+             journey=${RETEST#*:}
+             if (( ${#reports[@]} == 0 )) || ! jq -es --arg id "$journey" 'any(.[][] | .cases[]?; .id == $id)' "${reports[@]}" >/dev/null; then
+@@ -418,8 +461,9 @@ jobs:
+             exit 1
+           fi
+           bun qa/runner/cli.ts summary --digest "$REPORT_DIR/digest.json" "${reports[@]}" >> "$GITHUB_STEP_SUMMARY"
+-          digest=$(jq -c --arg target "$TARGET" --arg trigger "$TRIGGER" --arg desktop "$DESKTOP_TARGET" --arg sha "$GITHUB_SHA" \
+-            '. + {target: $target, trigger: $trigger, desktopTarget: $desktop, commit: $sha}' "$REPORT_DIR/digest.json")
++          digest=$(jq -c --arg target "$TARGET" --arg trigger "$TRIGGER" --arg desktop "$DESKTOP_TARGET" \
++            --arg desktopCommit "$DESKTOP_COMMIT" --arg sha "${DRIVER:-$GITHUB_SHA}" \
++            '. + {target: $target, trigger: $trigger, desktopTarget: $desktop, desktopCommit: $desktopCommit, commit: $sha}' "$REPORT_DIR/digest.json")
+           echo "::notice title=journeys-digest::$digest"
+           if [[ -n "$missing" ]]; then exit 1; fi
+ 

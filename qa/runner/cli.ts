@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { closingFacts, desktopReleases } from "./adapters/desktop-releases.ts";
 import { withoutDockerEnv } from "./adapters/environment.ts";
 import { loadFeatureTree } from "./adapters/features.ts";
 import { githubClient } from "./adapters/github.ts";
@@ -11,6 +12,12 @@ import { capture } from "./adapters/system.ts";
 import { GROWTH_LABEL, grow } from "./app/grow.ts";
 import { readReports, runSuites, type SuiteReport } from "./app/run.ts";
 import { type Catalog, PLATFORMS, type Platform, parseCatalog, SURFACES } from "./core/catalog.ts";
+import {
+  DRIVER_ONLY_LABEL,
+  desktopRetestSubject,
+  isDesktopCase,
+  retestPurpose,
+} from "./core/desktop-retest.ts";
 import { checkFeatures } from "./core/feature-check.ts";
 import {
   journeysForTier,
@@ -30,6 +37,11 @@ const CATALOG = join(ROOT, "qa/journeys/catalog.json");
 const LABELS = [
   { name: "found-by-qa", color: "B60205", description: "Found by an automated end-user journey" },
   { name: GROWTH_LABEL, color: "0E8A16", description: "Automates specified end-user journeys" },
+  {
+    name: DRIVER_ONLY_LABEL,
+    color: "C5DEF5",
+    description: "Closing retests only the corrected journey driver on the latest signed release",
+  },
   ...["critical", "major", "minor"].map((severity) => ({
     name: `severity:${severity}`,
     color: "D93F0B",
@@ -359,6 +371,30 @@ async function commandRetestTarget(args: string[]) {
   );
 }
 
+/**
+ * Chooses the signed macOS subject for an issue-close retest of a Desktop case. Prints
+ * `{"desktop":false}` for other cases, otherwise the selected tag and commit or the missing prerequisite.
+ */
+async function commandDesktopRetest(args: string[]) {
+  const { values } = parseArgs({
+    args,
+    options: { issue: { type: "string" }, journey: { type: "string" }, driver: { type: "string" } },
+  });
+  const number = Number(values.issue);
+  const driverCommit = values.driver ?? "";
+  if (!Number.isInteger(number) || number < 1) throw new Error("--issue needs an issue number");
+  if (!/^[a-f0-9]{40}$/.test(driverCommit)) throw new Error("--driver needs the full commit SHA");
+  const { catalog } = await loadCatalog();
+  if (!values.journey || !isDesktopCase(catalog, values.journey)) {
+    process.stdout.write(`${JSON.stringify({ desktop: false })}\n`);
+    return;
+  }
+  const purpose = retestPurpose(await closingFacts(REPO, number, ROOT));
+  const releases = purpose.kind === "unknown-fix" ? [] : await desktopReleases(REPO, purpose, ROOT);
+  const decision = desktopRetestSubject({ driverCommit, purpose, releases });
+  process.stdout.write(`${JSON.stringify({ desktop: true, ...decision })}\n`);
+}
+
 function digestOf(reports: readonly SuiteReport[]) {
   const count = (outcome: string) => reports.filter((report) => report.outcome === outcome).length;
   const cases = reports.flatMap((report) => report.cases);
@@ -487,6 +523,7 @@ const COMMANDS: Record<string, (args: string[]) => Promise<void>> = {
   plan: commandPlan,
   run: commandRun,
   "retest-target": commandRetestTarget,
+  "desktop-retest": commandDesktopRetest,
   summary: commandSummary,
   specs: commandSpecs,
   features: commandFeatures,

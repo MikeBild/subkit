@@ -50,6 +50,33 @@ A suite of `kind: "playwright"` runs `@playwright/test` specs. It gets the evide
 
 Issues are deduplicated by journey and failure signature. A repeated failure comments on the open issue; a failure after a fix reopens it. Closing a `found-by-qa` issue as completed retests its journey.
 
+### Desktop retests on issue closure
+
+A closed issue retests on main with the integration commit (the workflow's checkout) as the
+journey driver. Linux cases run against the main build as before. A Desktop (macOS-only) case
+cannot run on main, so Plan shards calls `bun qa/runner/cli.ts desktop-retest --issue N --journey
+ID --driver SHA` to choose the signed product:
+
+- By default the issue's closer (the merged pull request's merge commit or the closing commit) is
+  the fix. The newest published release with the signed macOS build whose commit contains that fix
+  is selected. An older signed release never stands in for an unreleased product fix.
+- Only an issue labelled `retest:driver-only` (the closure corrected the journey driver alone)
+  retests on the latest signed release.
+- Otherwise the run names the missing prerequisite in a `desktop-signed-subject-missing` error:
+  `fix-identity`, `signed-release` or `signed-release-with-fix`. Summarize repeats it and still
+  fails with `journeys-retest-missing`, because no receipt exists for the requested case.
+
+The selected tag and product commit appear in the `desktop-retest-subject` notice and, with the
+driver commit, in the journeys digest (`desktopTarget`, `desktopCommit`, `commit`). The Desktop job
+refuses to run when its checkout or the resolved release differs from the plan, and passes the
+retest to the run so a passing case confirms the issue with its receipt.
+
+The factory App cannot push workflow files, so the workflow side of #1465 ships as
+`qa/runner/workflow-patches/1465-desktop-retest.patch`; the owner applies it with
+`git apply qa/runner/workflow-patches/1465-desktop-retest.patch`. `desktop-retest-workflow.test.ts`
+runs the Plan shards and Summarize scripts with that patch applied until journeys.yml contains it,
+then runs the workflow file itself, so it guards the change before and after the owner applies it.
+
 ## Native input and preference journeys
 
 On Apple Silicon macOS with Accessibility access, use the exact signed release tag
