@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "d3c0b34449ae508944b62a02f6724a2e92585d95",
+  "source": "db69f6b688e3ad37c7022f5ff1d6725d3ddd8170",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2880,16 +2880,21 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "When a connector on `host.docker.internal` refuses the connection, the error names that address and port.",
         "The container image no longer ships an unused service binary from its base image, which carried five known Go vulnerabilities."
       ]
+    },
+    {
+      "version": "v14.12.4",
+      "notes": [],
+      "highlights": [
+        "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
+        "When a connector on `host.docker.internal` refuses the connection, the error names that address and port.",
+        "The container image no longer ships two parts of its base image that SubKit never uses: a service binary with five known Go vulnerabilities and the account tools from shadow-utils with one known vulnerability."
+      ]
     }
   ],
   "unpublished": {
-    "version": "14.12.4",
+    "version": null,
     "notes": [],
-    "highlights": [
-      "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
-      "When a connector on `host.docker.internal` refuses the connection, the error names that address and port.",
-      "The container image no longer ships two parts of its base image that SubKit never uses: a service binary with five known Go vulnerabilities and the account tools from shadow-utils with one known vulnerability."
-    ]
+    "highlights": null
   },
   "highlights": {
     "12.1.0": [
@@ -3287,6 +3292,13 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
       "When a connector on `host.docker.internal` refuses the connection, the error names that address and port.",
       "The container image no longer ships two parts of its base image that SubKit never uses: a service binary with five known Go vulnerabilities and the account tools from shadow-utils with one known vulnerability."
+    ],
+    "14.13.0": [
+      "The new `download_file` tool gives MCP clients and the chat a signed download link to a stored file, valid for 10 minutes.",
+      "Behavior change: `file://` MCP resources now follow the workspace's file egress rule. The default is “ask”, so external clients are refused until a rule allows them. Files over 8 MB are refused with a pointer to `download_file`.",
+      "Connecting an MCP server works even when the server refuses automatic client registration: SubKit asks for a client ID you registered yourself instead of failing the sign-in.",
+      "Scanned PDFs no longer exhaust memory when SubKit reads them. A PDF without a text layer now says so clearly instead of failing.",
+      "The shipped recipes for incremental charges, the open team queue and the CRM follow-up sweep read their data and dates correctly."
     ]
   }
 };
