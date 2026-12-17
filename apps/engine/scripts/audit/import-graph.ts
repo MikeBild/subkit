@@ -26,14 +26,11 @@ export function isStoryFile(path: string): boolean {
 
 export function parseTsconfigPaths(dir: string, text: string): AliasScope {
   const parsed = ts.parseConfigFileTextToJson("tsconfig.json", text);
-  const paths = (
-    parsed.config as { compilerOptions?: { paths?: unknown } } | undefined
-  )?.compilerOptions?.paths;
+  const paths = (parsed.config as { compilerOptions?: { paths?: unknown } } | undefined)
+    ?.compilerOptions?.paths;
   const rules: AliasRule[] = [];
   if (paths && typeof paths === "object") {
-    for (const [pattern, targets] of Object.entries(
-      paths as Record<string, unknown>,
-    )) {
+    for (const [pattern, targets] of Object.entries(paths as Record<string, unknown>)) {
       if (!Array.isArray(targets)) continue;
       rules.push({
         pattern,
@@ -44,10 +41,7 @@ export function parseTsconfigPaths(dir: string, text: string): AliasScope {
   return { dir, rules };
 }
 
-function scopeFor(
-  from: string,
-  scopes: readonly AliasScope[],
-): AliasScope | undefined {
+function scopeFor(from: string, scopes: readonly AliasScope[]): AliasScope | undefined {
   let best: AliasScope | undefined;
   for (const scope of scopes) {
     const inside = scope.dir === "" || from.startsWith(`${scope.dir}/`);
@@ -79,15 +73,11 @@ export function resolveSpecifier(
   for (const rule of scope.rules) {
     const rest = matchRule(specifier, rule);
     if (rest === null) continue;
-    if (!best || rule.pattern.length > best.rule.pattern.length)
-      best = { rule, rest };
+    if (!best || rule.pattern.length > best.rule.pattern.length) best = { rule, rest };
   }
   if (!best) return specifier;
   const candidates = best.rule.targets.map((target) =>
-    resolveRepoPath(
-      normalize(join(scope.dir, target.replace("*", best.rest))),
-      exists,
-    ),
+    resolveRepoPath(normalize(join(scope.dir, target.replace("*", best.rest))), exists),
   );
   return candidates.find((c) => exists(c)) ?? candidates[0] ?? specifier;
 }
@@ -135,18 +125,12 @@ function stemOf(path: string): string {
   return basename(path).replace(/\.[^.]+$/, "");
 }
 
-export function colocatedTests(
-  module: string,
-  testFiles: readonly string[],
-): string[] {
+export function colocatedTests(module: string, testFiles: readonly string[]): string[] {
   const dir = dirname(module);
   const stem = stemOf(module);
   const dirs = new Set([dir, `${dir}/tests`, `${dir}/__tests__`]);
   return testFiles.filter(
-    (t) =>
-      t !== module &&
-      dirs.has(dirname(t)) &&
-      basename(t).startsWith(`${stem}.`),
+    (t) => t !== module && dirs.has(dirname(t)) && basename(t).startsWith(`${stem}.`),
   );
 }
 
@@ -178,11 +162,7 @@ function skipSpaceBack(text: string, end: number): number {
   return at;
 }
 
-function precedingListLiterals(
-  text: string,
-  start: number,
-  limit: number,
-): string[] {
+function precedingListLiterals(text: string, start: number, limit: number): string[] {
   const out: string[] = [];
   let at = start;
   while (out.length < limit) {
@@ -192,12 +172,7 @@ function precedingListLiterals(
     const quote = text[cursor - 1];
     if (quote === undefined || !QUOTES.includes(quote)) break;
     let open = cursor - 2;
-    while (
-      open >= 0 &&
-      !QUOTES.includes(text[open] ?? "") &&
-      !isSpace(text[open])
-    )
-      open -= 1;
+    while (open >= 0 && !QUOTES.includes(text[open] ?? "") && !isSpace(text[open])) open -= 1;
     if (open < 0 || text[open] !== quote) break;
     out.unshift(text.slice(open + 1, cursor - 1));
     at = open;
@@ -205,11 +180,7 @@ function precedingListLiterals(
   return out;
 }
 
-export function referencesSource(
-  testText: string,
-  path: string,
-  testPath?: string,
-): boolean {
+export function referencesSource(testText: string, path: string, testPath?: string): boolean {
   const key = sourceReferenceKey(path);
   const name = basename(path);
   const names = (literal: string) =>
@@ -218,23 +189,14 @@ export function referencesSource(
     testPath !== undefined &&
     (parts[0]?.startsWith(".") ?? false) &&
     normalize(join(dirname(testPath), literal)) === path;
-  const pattern = new RegExp(
-    `${QUOTE}(${SEGMENT})${escapeRegExp(name)}${QUOTE}`,
-    "g",
-  );
+  const pattern = new RegExp(`${QUOTE}(${SEGMENT})${escapeRegExp(name)}${QUOTE}`, "g");
   for (const match of testText.matchAll(pattern)) {
     const prefix = match[1] ?? "";
     if (prefix !== "" && !prefix.endsWith("/")) continue;
     const own = `${prefix}${name}`;
-    const earlier = precedingListLiterals(
-      testText,
-      match.index,
-      MAX_JOIN_SEGMENTS,
-    );
+    const earlier = precedingListLiterals(testText, match.index, MAX_JOIN_SEGMENTS);
     for (let take = 0; take <= earlier.length; take += 1) {
-      const parts = [...earlier.slice(earlier.length - take), own].filter(
-        (part) => part !== "",
-      );
+      const parts = [...earlier.slice(earlier.length - take), own].filter((part) => part !== "");
       const literal = join(...parts);
       if (names(literal) || resolves(parts, literal)) return true;
     }
@@ -256,13 +218,10 @@ export function selectAffected(input: {
   };
   for (const path of input.changed) {
     if (isTestFile(path)) add(path, "changed");
-    else
-      for (const t of colocatedTests(path, input.testFiles))
-        add(t, `colocated with ${path}`);
+    else for (const t of colocatedTests(path, input.testFiles)) add(t, `colocated with ${path}`);
   }
   let frontier = new Map<string, string>();
-  for (const path of input.changed)
-    for (const v of pathVariants(path)) frontier.set(v, path);
+  for (const path of input.changed) for (const v of pathVariants(path)) frontier.set(v, path);
   const seen = new Set(frontier.keys());
   for (let level = 1; level <= input.depth && frontier.size > 0; level += 1) {
     const next = new Map<string, string>();
@@ -284,8 +243,7 @@ export function selectAffected(input: {
       if (reasons.has(test)) continue;
       const text = input.testText(test);
       for (const path of sources)
-        if (referencesSource(text, path, test))
-          add(test, `reads ${path} as text`);
+        if (referencesSource(text, path, test)) add(test, `reads ${path} as text`);
     }
   }
   return { tests: [...reasons.keys()].sort(), reasons };
@@ -333,9 +291,7 @@ export async function runPool<T, R>(
       results[index] = await run(items[index] as T);
     }
   };
-  await Promise.all(
-    Array.from({ length: Math.max(1, Math.min(workers, items.length)) }, lane),
-  );
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(workers, items.length)) }, lane));
   return results;
 }
 
@@ -381,9 +337,7 @@ export function parseAffectedArgs(
 }
 
 export function diffArgs(range: string | null): string[] {
-  return range === null
-    ? ["diff", "--name-only", "HEAD"]
-    : ["diff", "--name-only", range];
+  return range === null ? ["diff", "--name-only", "HEAD"] : ["diff", "--name-only", range];
 }
 
 export function summarize(outcomes: readonly RunOutcome[]): {
@@ -391,9 +345,7 @@ export function summarize(outcomes: readonly RunOutcome[]): {
   failed: number;
 } {
   const failed = outcomes.filter((o) => o.exitCode !== 0);
-  const lines = [
-    `${outcomes.length - failed.length} passed, ${failed.length} failed`,
-  ];
+  const lines = [`${outcomes.length - failed.length} passed, ${failed.length} failed`];
   for (const f of failed) lines.push(`  FAIL ${f.file} (exit ${f.exitCode})`);
   return { text: lines.join("\n"), failed: failed.length };
 }
