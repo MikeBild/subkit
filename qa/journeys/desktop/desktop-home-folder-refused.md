@@ -11,6 +11,6 @@ Desktop journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 
 **Then (acceptance criteria):**
 
-1. SubKit can’t allow this folder. Choose a subfolder …
+1. The app asks for a subfolder, explains that the home folder is not allowed and stores no folder.
 
 Harness: [`qa/desktop/nightly/journeys.py`](../../../qa/desktop/nightly/journeys.py)

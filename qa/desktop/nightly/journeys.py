@@ -26,6 +26,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+import update_source
+
 GUIDE = "apps/engine/src/http/reference/subkit-desktop.en.md"
 LOCAL_SERVERS = "apps/engine/src/http/reference/local-servers.en.md"
 COPY = "apps/desktop/src/shared/i18n.ts"
@@ -350,7 +352,7 @@ journey(
     title="Checking an empty server address asks for one without contacting any server",
     persona="New Desktop user", action="Clear the server address and select Check connection.",
     expected="The form says “Enter a server address.” and no request leaves the app.",
-    basis=[(COPY, 467, "Enter a server address."), (GUIDE, 67, "Enter the address of your server under **Server address** and select **Check connection**.")],
+    basis=[(COPY, 548, "Enter a server address."), (GUIDE, 67, "Enter the address of your server under **Server address** and select **Check connection**.")],
     receiver={"mode": "silent"},
     phases=[[attach(), WELCOME, *TO_CONNECT, {"op": "clear_field", "any": ["Server address"], "only_field": True},
              press("Check connection"), text("Enter a server address.", assert_=True), shot("empty-address.png")]],
@@ -375,7 +377,7 @@ journey(
     title="A server address with embedded credentials is refused",
     persona="Self-hosting administrator", action="Enter http://qa:secret@localhost:<port> and check the connection.",
     expected="The app says “The address must not contain credentials.” and sends nothing; the same address without credentials reaches the receiver.",
-    basis=[(COPY, 476, "The address must not contain credentials.")],
+    basis=[(COPY, 559, "The address must not contain credentials.")],
     receiver={"mode": "fixture", "fixture": {"descriptor": descriptor()}},
     phases=[[attach(), WELCOME, *TO_CONNECT, *connect("http://qa:secret@{host}"),
              text("must not contain credentials", assert_=True), shot("credentials-refused.png"),
@@ -387,7 +389,7 @@ journey(
     title="An address with a non-web scheme is called invalid",
     persona="New Desktop user", action="Enter ftp://localhost:<port> and check the connection.",
     expected="The app says “Not a valid address, for example …” and sends nothing; the http://localhost control reaches the receiver.",
-    basis=[(COPY, 468, "Not a valid address, for example {example}")],
+    basis=[(COPY, 551, "Not a valid address, for example {example}")],
     receiver={"mode": "fixture", "fixture": {"descriptor": descriptor()}},
     phases=[[attach(), WELCOME, *TO_CONNECT, *connect("ftp://{host}"),
              text("Not a valid address", assert_=True), shot("invalid-address.png"),
@@ -407,7 +409,7 @@ journey(
     persona="Self-hosting administrator", action="Check a loopback address whose server answers every path with an HTML 404.",
     expected="The app shows “Not a SubKit server” and “Something else answers at this address.”",
     basis=[(GUIDE, 70, "The app checks whether a SubKit server answers at the address"),
-           (COPY, 487, "Not a SubKit server")],
+           (COPY, 568, "Not a SubKit server")],
     receiver={"mode": "not-subkit"},
     phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{host}"),
              text("Not a SubKit server", timeout=20, assert_=True), text("Something else answers at this address", assert_=True),
@@ -425,7 +427,7 @@ journey(
     persona="Self-hosting administrator", action="Check a loopback server whose service descriptor reports version 12.0.0.",
     expected="The app shows “Version 12.0.0 isn’t supported” and “This app needs <minimum server version> or later. Nothing was changed.”",
     basis=[(GUIDE, 70, "When the server is too old, **Ask an administrator** copies a message for the person who runs it."),
-           (COPY, 492, "Version {version} isn’t supported"), (COPY, 496, "This app needs {needs} or later. Nothing was changed.")],
+           (COPY, 575, "Version {version} isn’t supported"), (COPY, 579, "This app needs {needs} or later. Nothing was changed.")],
     receiver={"mode": "fixture", "fixture": {"descriptor": descriptor(version="12.0.0")}},
     phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{host}"),
              text("Version 12.0.0 isn’t supported", timeout=20, assert_=True),
@@ -447,8 +449,8 @@ journey(
     persona="Team member without server access", action="Check a too-old server, select Ask an administrator, read the pasteboard.",
     expected="The pasteboard holds “Please update the SubKit server <host> from version 12.0.0 to <minimum server version> or later so SubKit Desktop can connect.” and the app confirms the copy.",
     basis=[(GUIDE, 70, "When the server is too old, **Ask an administrator** copies a message for the person who runs it."),
-           (COPY, 505, "Please update the SubKit server {host} from version {version} to {needs} or later so SubKit Desktop can connect."),
-           (COPY, 501, "Message for your administrator copied")],
+           (COPY, 592, "Please update the SubKit server {host} from version {version} to {needs} or later so SubKit Desktop can connect."),
+           (COPY, 584, "Message for your administrator copied")],
     receiver={"mode": "fixture", "fixture": {"descriptor": descriptor(version="12.0.0")}},
     phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{host}"), text("isn’t supported", timeout=20),
              {"op": "clipboard_clear"}, press("Ask an administrator", click=True),
@@ -462,7 +464,7 @@ journey(
     title="A server that needs a newer app tells the user to update Desktop",
     persona="Desktop user", action="Check a loopback server whose descriptor requires Desktop 99.0.0.",
     expected="The app shows “App too old” and “Update SubKit Desktop.”",
-    basis=[(COPY, 509, "App too old"), (GUIDE, 70, "whether the versions fit together")],
+    basis=[(COPY, 594, "App too old"), (GUIDE, 70, "whether the versions fit together")],
     receiver={"mode": "fixture", "fixture": {"descriptor": descriptor(min_version="99.0.0")}},
     phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{host}"),
              text("App too old", timeout=20, assert_=True), text("Update SubKit Desktop", assert_=True), shot("app-too-old.png")]],
@@ -473,7 +475,7 @@ journey(
     title="A server that does not accept the Desktop sign-in callback is reported",
     persona="Self-hosting administrator", action="Check a loopback server whose descriptor lists only a foreign login callback.",
     expected="The app shows “Sign-in not supported” and “Update the server or SubKit Desktop.”",
-    basis=[(COPY, 514, "Sign-in not supported")],
+    basis=[(COPY, 601, "Sign-in not supported")],
     receiver={"mode": "fixture", "fixture": {"descriptor": descriptor(callbacks=("other://callback",))}},
     phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{host}"),
              text("Sign-in not supported", timeout=20, assert_=True), text("Update the server or SubKit Desktop", assert_=True),
@@ -499,7 +501,7 @@ journey(
     persona="Self-hosting administrator", action="Check a loopback address that relays to a real SubKit server.",
     expected="The app shows “Connected” with “Version <server version>” and Next leads on.",
     basis=[(GUIDE, 68, "Read the result. With “Connected” everything fits, and **Next** leads to the sign-in."),
-           (COPY, 481, "Connected"), (COPY, 522, "Version {version}")],
+           (COPY, 562, "Connected"), (COPY, 607, "Version {version}")],
     receiver={"mode": "proxy"}, real_server=True,
     phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{host}"), text("Connected", timeout=25, assert_=True),
              {"op": "texts", "as": "texts"}, shot("connected.png")]],
@@ -522,7 +524,7 @@ journey(
     persona="New Desktop user", action="Select Get started, read the prefilled address, check the connection.",
     expected="The address is https://subkit-cloud.mikebild.dev and the check shows “Connected” with SubKit Cloud's version.",
     basis=[(GUIDE, 47, "Select **Get started** and connect to SubKit Cloud at `https://subkit-cloud.mikebild.dev` or to your own server"),
-           (COPY, 481, "Connected")], real_server=True,
+           (COPY, 562, "Connected")], real_server=True,
     phases=[[attach(), WELCOME, *TO_CONNECT,
              {"op": "read_field", "any": ["Server address"], "as": "address"}, press("Check connection"),
              text("Connected", timeout=25, assert_=True), {"op": "texts", "as": "texts"}, shot("subkit-cloud.png")]],
@@ -568,7 +570,7 @@ journey(
     persona="Founder creating a workspace", action="Select Create a new workspace, connect, select Next and Open browser.",
     expected="The sign-in step says “Sign in in your browser. There you give your new workspace a name.” and the browser opens the sign-in start route.",
     basis=[(GUIDE, 59, "**Create a new workspace** also leads to “Connect server”. When you sign in in the browser, SubKit then asks for your name"),
-           (COPY, 551, "Sign in in your browser. There you give your new workspace a name.")],
+           (COPY, 636, "Sign in in your browser. There you give your new workspace a name.")],
     receiver={"mode": "fixture", "fixture": {"descriptor": descriptor()}}, needs_browser=True, await_path=LOGIN_START,
     phases=[[attach(), WELCOME, press("Create a new workspace"), text("Server address", label="connect form"),
              *connect("{host}"), text("Connected", timeout=20), press("Next"),
@@ -613,7 +615,7 @@ journey(
     persona="Invited teammate", action="Paste a complete invitation link and select Open invitation.",
     expected="The app reads “QA Anna invited you to the workspace “QA Brennwerk”.” with the address hint and validity, and offers Join and sign in.",
     basis=[(GUIDE, 60, "You read, for example, “Anna invited you to the workspace ‘Brennwerk’.” with the address and the validity."),
-           (COPY, 411, "{inviter} invited you to the workspace “{workspace}”.")],
+           (COPY, 494, "{inviter} invited you to the workspace “{workspace}”.")],
     receiver=VALID_INVITE,
     phases=[[attach(), WELCOME, *open_invite(invite_link()),
              text("QA Anna invited you to the workspace “QA Brennwerk”.", timeout=20, assert_=True),
@@ -640,7 +642,7 @@ journey(
     persona="Invited teammate", action="Open an invitation link the server reports as expired.",
     expected="The app shows “This invitation has expired” and “Ask the person who invited you for a new invitation.”",
     basis=[(GUIDE, 62, "An invitation that has expired or was withdrawn says so. Ask the person who invited you for a new one."),
-           (COPY, 424, "This invitation has expired")],
+           (COPY, 505, "This invitation has expired")],
     receiver=invite_fixture(410, {"code": "invite_expired"}),
     phases=[refusal_phase("This invitation has expired", "invitation-expired.png")],
     check=check_refusal("invite_expired", 410))
@@ -651,7 +653,7 @@ journey(
     persona="Invited teammate", action="Open an invitation link the server reports as revoked.",
     expected="The app shows “This invitation was withdrawn” and asks for a new invitation.",
     basis=[(GUIDE, 62, "An invitation that has expired or was withdrawn says so. Ask the person who invited you for a new one."),
-           (COPY, 425, "This invitation was withdrawn")],
+           (COPY, 508, "This invitation was withdrawn")],
     receiver=invite_fixture(410, {"code": "invite_revoked"}),
     phases=[refusal_phase("This invitation was withdrawn", "invitation-withdrawn.png")],
     check=check_refusal("invite_revoked", 410))
@@ -662,8 +664,8 @@ journey(
     persona="Invited teammate", action="Open an invitation link the server reports as already redeemed.",
     expected="The app shows “This invitation was already used” and “Go back, connect the server and sign in.”",
     basis=[(GUIDE, 62, "An invitation that was already used says so too. Your account already exists, so go back, connect the server and sign in."),
-           (COPY, 473, "This invitation was already used"),
-           (COPY, 483, "Go back, connect the server and sign in.")],
+           (COPY, 512, "This invitation was already used"),
+           (COPY, 522, "Go back, connect the server and sign in.")],
     receiver=invite_fixture(409, {"code": "invite_already_redeemed"}),
     phases=[refusal_phase("This invitation was already used", "invitation-used.png",
                           follow_up="Go back, connect the server and sign in.")],
@@ -682,7 +684,7 @@ journey(
     title="An invitation token the real server does not know is reported as not valid",
     persona="Invited teammate", action="Open a well-formed invitation link with an unknown token on a real SubKit server.",
     expected="The app shows “This invitation isn’t valid” and asks for a new invitation.",
-    basis=[(COPY, 433, "This invitation isn’t valid"), (COPY, 435, "Ask the person who invited you for a new invitation.")],
+    basis=[(COPY, 514, "This invitation isn’t valid"), (COPY, 518, "Ask the person who invited you for a new invitation.")],
     receiver={"mode": "proxy"}, real_server=True,
     phases=[refusal_phase("This invitation isn’t valid", "invitation-invalid-real.png")],
     check=check_real_invite)
@@ -692,7 +694,7 @@ journey(
     title="A rate-limited invitation check asks to try again later",
     persona="Invited teammate", action="Open an invitation link while the server answers the preview with 429.",
     expected="The app shows “Too many attempts right now” and “Try again in a few minutes.”",
-    basis=[(COPY, 434, "Too many attempts right now"), (COPY, 443, "Try again in a few minutes.")],
+    basis=[(COPY, 515, "Too many attempts right now"), (COPY, 526, "Try again in a few minutes.")],
     receiver=invite_fixture(429, {"code": "rate_limited"}),
     phases=[[attach(), WELCOME, *open_invite(invite_link()), text("Too many attempts right now", timeout=20, assert_=True),
              text("Try again in a few minutes.", assert_=True), shot("invitation-busy.png")]],
@@ -815,10 +817,10 @@ journey(
     title="Launch at login in Settings registers the app with macOS",
     persona="Desktop user", action="Open Settings from the menu bar, switch on launch at login, relaunch, read it, switch it off again.",
     expected="Launch at login reads as on in a fresh process (macOS login item state) and can be switched off.",
-    basis=[(GUIDE, 105, "| **Launch at login** | Starts SubKit Desktop with your Mac, without opening a window. |")],
+    basis=[(GUIDE, 103, "**Launch when you log in to your computer** and **Updates** are in **Settings**."), (COPY, 764, "Launch when you log in to your computer")],
     phases=[[attach(), WELCOME, TRAY_SETTINGS, {"op": "toggle", "any": [LAUNCH_AT_LOGIN], "state": True},
              {"op": "sleep", "seconds": 2}],
-            [attach(), TRAY_SETTINGS, {"op": "read_toggle", "any": [LAUNCH_AT_LOGIN], "as": "login_relaunch"},
+            [attach(), WELCOME, TRAY_SETTINGS, {"op": "read_toggle", "any": [LAUNCH_AT_LOGIN], "as": "login_relaunch"},
              shot("login-item-on.png"), {"op": "toggle", "any": [LAUNCH_AT_LOGIN], "state": False},
              {"op": "sleep", "seconds": 2}, {"op": "read_toggle", "any": [LAUNCH_AT_LOGIN], "as": "login_restored"}]],
     check=check_login_item, timeout=110)
@@ -838,8 +840,8 @@ journey(
     title="Check for updates confirms the newest release is installed",
     persona="Desktop user", action="Open Settings from the menu bar and select Check for updates on the newest signed release.",
     expected="Settings shows “You’re on the latest version, <version>.”",
-    basis=[(GUIDE, 106, "| **Check for updates** | Looks for a new version of the app. |"),
-           (COPY, 142, "You’re on the latest version, {version}.")],
+    basis=[(GUIDE, 294, "**Check for updates** looks for a new version right away."),
+           (COPY, 157, "You’re on the latest version, {version}.")],
     phases=[[attach(), WELCOME, TRAY_SETTINGS, press("Check for updates", roles=["AXButton"]),
              text("You’re on the latest version, {version}.", timeout=40, assert_=True), shot("updates-current.png")]],
     check=check_updates, timeout=90)
@@ -859,8 +861,8 @@ journey(
     persona="Desktop user stuck before connecting", action="Select Report a problem… in the menu bar, then Copy diagnostics.",
     expected="The dialog says “The report goes to subkit-cloud.mikebild.dev.” and copies diagnostics with the app version and without paths.",
     basis=[(GUIDE, 109, "| **Report a problem…** | Opens the dialog from “Report a bug”. |"),
-           (COPY, 37, "Briefly describe what happened. The report goes to {host}."),
-           (COPY, 55, "Credentials, paths and URL parameters are removed.")],
+           (COPY, 41, "Briefly describe what happened. The report goes to {host}."),
+           (COPY, 59, "Credentials, paths and URL parameters are removed.")],
     phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Report a problem…"], "contains": False},
              text("What happened?", timeout=12, label="report dialog"),
              {"op": "probe_text", "any": ["The report goes to subkit-cloud.mikebild.dev."], "as": "report_host"},
@@ -879,7 +881,7 @@ journey(
     title="Quit SubKit from the menu bar ends the app",
     persona="Desktop user", action="Select Quit SubKit in the menu bar.",
     expected="The app process ends and logs its quit.",
-    basis=[(GUIDE, 110, "| **Quit SubKit** | Quits the app. No notifications arrive after that. |")],
+    basis=[(GUIDE, 101, "| **Quit SubKit** | Quits the app. No notifications arrive after that. |")],
     phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Quit SubKit"], "contains": False},
              {"op": "wait_exit", "timeout": 15, "assert": True}, shot("after-quit.png", screen=True)]],
     check=check_quit)
@@ -897,8 +899,8 @@ journey(
     title="Closing the window keeps SubKit running in the menu bar and Open SubKit brings it back",
     persona="Desktop user", action="Close the window, check the process, select Open SubKit in the menu bar.",
     expected="SubKit Desktop keeps running after the window closes and Open SubKit brings the window to the front.",
-    basis=[(GUIDE, 97, "When you close the window, SubKit Desktop keeps running."),
-           (GUIDE, 101, "| **Open SubKit** | Brings the window to the front. |")],
+    basis=[(GUIDE, 91, "When you close the window, SubKit Desktop keeps running."),
+           (GUIDE, 95, "| **Open SubKit** | Brings the window to the front. |")],
     phases=[[attach(), WELCOME, {"op": "close_window"}, {"op": "wait_windows", "equals": 0, "timeout": 6},
              {"op": "window_count", "as": "closed_windows"}, {"op": "probe_alive"},
              {"op": "tray_press", "any": ["Open SubKit"], "contains": False},
@@ -922,7 +924,7 @@ journey(
     title="Switching on quiet hours uses the documented presets and survives a relaunch",
     persona="Desktop user", action="Open Settings with Command-comma, switch on Quiet hours, relaunch and read the switch.",
     expected="Quiet hours are on from 22:00 to 07:00 and stay on in a fresh process.",
-    basis=[(GUIDE, 121, "Switch on **Quiet hours** and enter **From** and **To**. The presets are 22:00 and 07:00.")],
+    basis=[(GUIDE, 114, "Switch on **Quiet hours** and enter **From** and **To**. The presets are 22:00 and 07:00.")],
     phases=[[attach(), WELCOME, *SETTINGS, {"op": "toggle", "any": ["Quiet hours"], "state": True},
              {"op": "sleep", "seconds": 1}, shot("quiet-hours-on.png")],
             [attach(), *SETTINGS, {"op": "read_toggle", "any": ["Quiet hours"], "as": "quiet_relaunch"}, shot("quiet-hours-relaunch.png")]],
@@ -942,7 +944,7 @@ journey(
     title="Choosing German in Settings also switches the menu bar menu",
     persona="German-speaking Desktop user", action="Choose DE under Language and open the menu bar menu.",
     expected="The menu bar menu reads “SubKit öffnen” … “SubKit beenden” right away and the choice is stored.",
-    basis=[(GUIDE, 122, "choose German, English or **Same as system** under **Language**."), (COPY, 8, "SubKit öffnen")],
+    basis=[(GUIDE, 115, "choose German, English or **Same as system** under **Language**."), (COPY, 8, "SubKit öffnen")],
     phases=[[attach(), WELCOME, *SETTINGS, press("DE", roles=["AXRadioButton", "AXButton", "AXCheckBox"]),
              text("Einstellungen", "Sprache", timeout=8), {"op": "sleep", "seconds": 1}, {"op": "tray_open", "as": "menu_de"},
              shot("menu-german.png", screen=True), {"op": "tray_close"}]],
@@ -1039,7 +1041,7 @@ journey(
     title="Local capabilities are off until the user turns them on",
     persona="Privacy-minded Desktop user", action="Open Settings › Local capabilities › Manage on a fresh profile.",
     expected="Let chat and tasks use this Mac is off and nothing is allowed.",
-    basis=[(GUIDE, 150, "All three are off until you turn them on, and each uses only what you allow."),
+    basis=[(GUIDE, 143, "All three are off until you turn them on, and each uses only what you allow."),
            (GUIDE, 20, "Nothing of this is on until you turn it on.")],
     phases=[[attach(), WELCOME, *LOCAL, {"op": "read_toggle", "any": ["Let chat and tasks use this Mac"], "as": "local_on"},
              shot("local-off.png")]],
@@ -1058,7 +1060,7 @@ journey(
     title="Turning on local use of this Mac is stored and survives a relaunch",
     persona="Desktop user", action="Switch on Let chat and tasks use this Mac, relaunch and read the switch.",
     expected="The switch stays on in a fresh process.",
-    basis=[(GUIDE, 161, "Switch on **Let chat and tasks use this Mac**.")],
+    basis=[(GUIDE, 154, "Switch on **Let chat and tasks use this Mac**.")],
     phases=[[attach(), WELCOME, *LOCAL, *ENABLE_LOCAL, {"op": "sleep", "seconds": 1}, shot("local-on.png")],
             [attach(), *LOCAL, {"op": "read_toggle", "any": ["Let chat and tasks use this Mac"], "as": "local_relaunch"}]],
     check=check_local_on, timeout=100)
@@ -1080,27 +1082,36 @@ journey(
     title="Allowing a website origin stores it for local browser steps",
     persona="Desktop user automating a shop", action="Under Websites, enter https://qa-shop.example:8443 and select Add; relaunch.",
     expected="The origin is listed and still listed in a fresh process.",
-    basis=[(GUIDE, 164, "**Websites**: enter an origin, for example `https://shop.example.com:8443` or an address in your local network, without a path, and select **Add**.")],
+    basis=[(GUIDE, 157, "**Websites**: enter an origin, for example `https://shop.example.com:8443` or an address in your local network, without a path, and select **Add**.")],
     phases=[[attach(), WELCOME, *WEBSITES, field_(["Website", "https://host:port"], SITE), press("Add"),
              text(SITE, timeout=8, assert_=True), shot("website-added.png")],
             [attach(), *LOCAL, tab("Websites"), {"op": "probe_text", "any": [SITE], "as": "site_relaunch"}]],
     check=check_site, timeout=110)
 
 
+def check_refusal(ctx, key, name):
+    profile = ctx.read_json("local-allowances.json")
+    entries = profile.get(key) if isinstance(profile, dict) else None
+    if not isinstance(entries, list):
+        return [{"name": name, "passed": None, "status": "harness_gap", "observed": "missing allowance list"}]
+    if not entries and profile.get("personal_enabled") is not True:
+        return [{"name": name, "passed": None, "status": "harness_gap", "observed": "local use not confirmed"}]
+    return [ok(name, not entries, {"count": len(entries)})]
+
+
 def check_site_path(ctx):
-    data = allowances(ctx)
-    return [ok("nothing with a path was stored", not data.get("sites"), data.get("sites"))]
+    return check_refusal(ctx, "sites", "nothing with a path was stored")
 
 
 journey(
     id="desktop-website-with-path-refused",
     title="A website entry with a path is refused with an explanation",
-    persona="Desktop user", action="Under Websites, enter https://qa-shop.example/checkout and select Add.",
-    expected="The app explains “Enter only an origin, e.g. https://host:port … – without a path, credentials, query or fragment.” and stores nothing.",
-    basis=[(GUIDE, 164, "enter an origin, for example `https://shop.example.com:8443` or an address in your local network, without a path"),
-           (COPY, 733, "Enter only an origin, e.g. https://host:port or http://192.168.1.20 – without a path, credentials, query or fragment.")],
-    phases=[[attach(), WELCOME, *WEBSITES, field_(["Website", "https://host:port"], "https://qa-shop.example/checkout"),
-             press("Add"), text("Enter only an origin", timeout=6, assert_=True), shot("website-path-refused.png")]],
+    persona="Desktop user", action="Under Websites, enter https://shop.example.test/checkout and select Add.",
+    expected="The app asks for the website address without a path and stores no website.",
+    basis=[(GUIDE, 157, "enter an origin"), (GUIDE, 157, "or an address in your local network, without a path"),
+           (COPY, 833, "Enter only the website address"), (COPY, 833, "without a path.")],
+    phases=[[attach(), WELCOME, *WEBSITES, field_(["Website"], "https://shop.example.test/checkout"),
+             press("Add"), all_text("Enter only the website address", "without a path.", timeout=6), shot("website-path-refused.png")]],
     check=check_site_path)
 
 
@@ -1115,8 +1126,8 @@ journey(
     title="Removing an allowed website asks first and then takes the allowance back",
     persona="Desktop user", action="Add a website, select its Remove button and confirm.",
     expected="A dialog asks “Remove “<origin>”?” and explains workflows can no longer use it; afterwards the origin is gone.",
-    basis=[(GUIDE, 174, "**Remove** on an entry takes the allowance back. Workflows, tasks and chat can no longer use it afterwards."),
-           (COPY, 751, "Remove “{name}”?")],
+    basis=[(GUIDE, 167, "**Remove** on an entry takes the allowance back. Workflows, tasks and chat can no longer use it afterwards."),
+           (COPY, 730, "Remove “{name}”?")],
     phases=[[attach(), WELCOME, *WEBSITES, field_(["Website", "https://host:port"], SITE), press("Add"), text(SITE, timeout=8),
              press(f"Remove “{SITE}”", contains=True), text(f"Remove “{SITE}”?", timeout=6, assert_=True),
              text("can no longer use this entry afterwards", assert_=True), shot("remove-website-dialog.png"),
@@ -1154,8 +1165,8 @@ journey(
     title="Allowing a folder with Read access stores it and shows it as available",
     persona="Desktop user sharing reports", action="Under Folders, Choose folder…, pick a disposable folder and keep Read; relaunch.",
     expected="The folder is listed with Read access and shown as Available after a relaunch.",
-    basis=[(GUIDE, 163, "**Folders**: **Choose folder…**, then choose **Read** or **Read and write** under **Access**."),
-           (GUIDE, 154, "| **Files** | Reads files, saves, creates folders, moves files and puts them in the Trash. | Folders, each with **Read** or **Read and write** |")],
+    basis=[(GUIDE, 156, "**Folders**: **Choose folder…**, then choose **Read** or **Read and write** under **Access**."),
+           (GUIDE, 147, "| **Files** | Reads files, saves, creates folders, moves files and puts them in the Trash. | Folders, each with **Read** or **Read and write** |")],
     folder=True,
     phases=[[attach(), WELCOME, *FOLDERS,
              press("Choose folder…"), choose("{folder}"), text("{folder_name}", timeout=8, assert_=True), shot("folder-added.png")],
@@ -1175,7 +1186,7 @@ journey(
     title="Allowing a folder with Read and write access stores write access",
     persona="Desktop user letting SubKit save files", action="Under Folders, Choose folder…, pick a disposable folder, then set its Access to Read and write.",
     expected="The folder is stored with Read and write access.",
-    basis=[(GUIDE, 163, "**Folders**: **Choose folder…**, then choose **Read** or **Read and write** under **Access**.")],
+    basis=[(GUIDE, 156, "**Folders**: **Choose folder…**, then choose **Read** or **Read and write** under **Access**.")],
     folder=True,
     phases=[[attach(), WELCOME, *FOLDERS, press("Choose folder…"), choose("{folder}"), text("{folder_name}", timeout=8),
              # The access select opens on pointer down, so it needs a real pointer click.
@@ -1186,19 +1197,18 @@ journey(
 
 
 def check_home(ctx):
-    data = allowances(ctx)
-    return [ok("the home folder was not stored", not folders_of(data), folders_of(data))]
+    return check_refusal(ctx, "folders", "the home folder was not stored")
 
 
 journey(
     id="desktop-home-folder-refused",
     title="Allowing the whole home folder is refused with a hint to pick a subfolder",
     persona="Desktop user", action="Under Folders, Choose folder… and pick the home folder.",
-    expected="The app explains “SubKit can’t allow this folder. Choose a subfolder …” and stores nothing.",
-    basis=[(GUIDE, 168, "SubKit also refuses a whole disk, a system or hidden folder and your entire home folder. Choose a subfolder instead."),
-           (COPY, 738, "SubKit can’t allow this folder. Choose a subfolder – not a whole disk, a system or hidden folder, or your entire home folder.")],
+    expected="The app asks for a subfolder, explains that the home folder is not allowed and stores no folder.",
+    basis=[(GUIDE, 161, "SubKit also refuses a whole disk, a system or hidden folder and your entire home folder. Choose a subfolder instead."),
+           (COPY, 838, "Choose a subfolder. SubKit can’t allow disks, system folders or your home folder.")],
     phases=[[attach(), WELCOME, *FOLDERS, press("Choose folder…"), choose("{home}"),
-             text("SubKit can’t allow this folder", timeout=8, assert_=True), shot("home-refused.png")]],
+             all_text("Choose a subfolder.", "your home folder.", timeout=8), shot("home-refused.png")]],
     check=check_home, timeout=100)
 
 
@@ -1212,8 +1222,8 @@ journey(
     title="Removing an allowed folder asks first and then takes access back",
     persona="Desktop user", action="Allow a folder, select its Remove button and confirm.",
     expected="The dialog says workflows, tasks and chat can no longer access the folder; afterwards it is gone.",
-    basis=[(GUIDE, 174, "**Remove** on an entry takes the allowance back."),
-           (COPY, 760, "Workflows, tasks and chat can no longer access this folder afterwards.")],
+    basis=[(GUIDE, 167, "**Remove** on an entry takes the allowance back."),
+           (COPY, 857, "Workflows, tasks and chat can no longer access this folder afterwards.")],
     folder=True,
     phases=[[attach(), WELCOME, *FOLDERS, press("Choose folder…"), choose("{folder}"), text("{folder_name}", timeout=8),
              press("Remove “{folder_display}”"), text("can no longer access this folder afterwards", timeout=6, assert_=True),
@@ -1234,7 +1244,7 @@ journey(
     title="Marking a folder off limits stores it as never usable",
     persona="Desktop user protecting private files", action="Under Off limits for SubKit, Choose folder… and pick a disposable folder.",
     expected="The folder is listed with “Off limits” and stored as keep-out, not as an allowance.",
-    basis=[(GUIDE, 166, "Under **Off limits for SubKit**, add what SubKit must never use."), (COPY, 725, "Off limits")],
+    basis=[(GUIDE, 159, "Under **Off limits for SubKit**, add what SubKit must never use."), (COPY, 823, "Off limits")],
     folder=True,
     phases=[[attach(), WELCOME, *LOCAL, *ENABLE_LOCAL, tab("Off limits for SubKit"), press("Choose folder…"), choose("{folder}"),
              text("{folder_name}", timeout=8, assert_=True), shot("off-limits.png")]],
@@ -1254,7 +1264,7 @@ journey(
     title="Allowing an app stores it for local computer-use steps",
     persona="Desktop user automating an app", action="Under Apps, Choose app… and pick Calculator.",
     expected="Calculator is listed as an allowed app.",
-    basis=[(GUIDE, 165, "**Apps**: **Choose app…**."), (GUIDE, 156, "| **Apps** | Reads and uses buttons and fields in an app window, types and takes redacted screenshots. | Apps, chosen one by one |")],
+    basis=[(GUIDE, 158, "**Apps**: **Choose app…**."), (GUIDE, 149, "| **Apps** | Reads and uses buttons and fields in an app window, types and takes redacted screenshots. | Apps, chosen one by one |")],
     phases=[[attach(), WELCOME, *APPS, press("Choose app…"), choose("/System/Applications/Calculator.app", mode="file"),
              text("Calculator", timeout=8, assert_=True), shot("app-added.png")]],
     check=check_app, timeout=100)
@@ -1274,8 +1284,8 @@ journey(
     title="Terminal cannot be allowed because terminals are always blocked",
     persona="Desktop user", action="Under Apps, Choose app… and pick Terminal.",
     expected="Terminal is refused and not stored; the Apps tab shows what is always blocked.",
-    basis=[(GUIDE, 168, "Some things are always blocked and cannot be allowed: SubKit itself, security prompts and sign-in windows, password managers, crypto wallets, banking and payments, terminals and shells"),
-           (COPY, 726, "Always blocked")],
+    basis=[(GUIDE, 161, "Some things are always blocked and cannot be allowed: SubKit itself, security prompts and sign-in windows, password managers, crypto wallets, banking and payments, terminals and shells"),
+           (COPY, 824, "Always blocked")],
     phases=[[attach(), WELCOME, *APPS, press("Choose app…"), choose("/System/Applications/Utilities/Terminal.app", mode="file"),
              {"op": "sleep", "seconds": 2}, {"op": "texts", "as": "terminal_texts"}, shot("terminal-refused.png")]],
     check=check_terminal, timeout=100)
@@ -1286,17 +1296,18 @@ def check_update(ctx):
     after = ctx.update.get("version_after")
     quiet = (ctx.read_json("profiles.json") or {}).get("settings", {}).get("quietHours", {})
     local = (ctx.read_json("local-allowances.json") or {}).get("personal_enabled")
-    return [ok("the installed bundle started as the previous signed release", before == ctx.update.get("from_version"),
-               {"before": before, "expected": ctx.update.get("from_version")}),
+    return [ok("the installed bundle started as the previous signed release", bool(before) and before != ctx.version and before == ctx.update.get("from_version"),
+               {"before": before, "expected": ctx.update.get("from_version"), "source": ctx.update.get("source")}),
             ok("app log records update.available and the downloaded update in the run window",
-               events(ctx, "update.available"), events(ctx, "update.available")),
+               events(ctx, "update.available") and events(ctx, "update.prompt"),
+               {name: len(events(ctx, name)) for name in ("update.available", "update.prompt")}),
             ok("the same bundle path holds the newest release after the restart (Info.plist)", after == ctx.version,
                {"after": after, "expected": ctx.version}),
             ok("the updated bundle keeps a valid signature", ctx.update.get("codesign_ok") is True, ctx.update.get("codesign")),
             ok("quiet hours set before the update are still on after it", quiet.get("enabled") is True, quiet),
             ok("local use of this Mac switched on before the update is still on", local is True, local),
             ok("the updated app shows the new version in a fresh process", captured(ctx, "new_version_shown") is True,
-               captured(ctx, "new_version_shown"))]
+               {"welcome": captured(ctx, "welcome_after_update"), "footer": captured(ctx, "new_version_shown")})]
 
 
 journey(
@@ -1305,11 +1316,11 @@ journey(
     persona="Desktop user on an older release",
     action="Install the previous signed release, switch on quiet hours and local use of this Mac, let the app download "
            "the newest release, restart to install it, relaunch the same profile.",
-    expected="The app offers and downloads the newest version (“SubKit Desktop <new> is downloaded. Restart to install the update, or it is installed the next time you quit.”), "
+    expected="The app offers and downloads the newest version (“Version {version} installs when you restart or quit SubKit.”), "
              "installs it in place on restart, and quiet hours and local use of this Mac are unchanged afterwards.",
     basis=[(GUIDE, 50, "The app updates itself, so you download it only once."),
-           (COPY, 129, "SubKit Desktop {version} is downloaded. Restart to install the update, or it is installed the next time you quit."),
-           (COPY, 131, "Restart now")],
+           (COPY, 6, "SubKit Desktop {version}"),
+           (GUIDE, 300, "Select **Restart now**.")],
     update_from_previous=True,
     # The app checks for updates at launch and may finish the download within seconds, so the
     # native "Update ready" dialog is awaited first (read through AX; the web settings view's AX
@@ -1317,8 +1328,8 @@ journey(
     # changed with switches and the update is installed from Settings with Restart now.
     # The dialog can be the only window when the update is already downloaded (nightly run 45502041411).
     phases=[[attach(),
-             text("SubKit Desktop {version} is downloaded. Restart to install the update, or it is installed the "
-                  "next time you quit.", timeout=180, assert_=True),
+             text(update_source.DIALOG,
+                  timeout=180, assert_=True),
              shot("update-ready-dialog.png"), press("Later", roles=["AXButton"], timeout=10),
              # The main window may only appear after the dialog: attach again to enable its AX tree.
              attach(timeout=20), WELCOME,
@@ -1327,7 +1338,9 @@ journey(
              press("Back", timeout=5), shot("settings-before-restart.png"),
              press("Restart now", roles=["AXButton"], timeout=20),
              {"op": "wait_exit", "timeout": 60, "optional": True}],
-            [attach(), {"op": "probe_text", "any": ["SubKit Desktop {version}"], "as": "new_version_shown", "timeout": 15},
+            [attach(), {**WELCOME, "op": "probe_text", "as": "welcome_after_update"},
+             {"op": "probe_text", "any": ["SubKit Desktop {version}"], "contains": False,
+              "as": "new_version_shown", "timeout": 15},
              shot("after-update.png")]],
     check=check_update, timeout=330)
 
@@ -1616,7 +1629,7 @@ journey(
              "or saved-login store holds a password, and after the relaunch the app is still signed in with its session.",
     basis=[(GUIDE, 26, "Store your password. The sign-in is a session as in the browser."),
            (GUIDE, 90, "**Allow notifications.**"),
-           (COPY, 28, "Not signed in")],
+           (COPY, 19, "Not signed in")],
     doc={"chapter": "subkit-desktop", "section": "what-subkit-desktop-is", "line": 26},
     signin_fixture=True, timeout=300,
     phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{signin_origin}"), text("Connected", timeout=25, assert_=True),
@@ -1725,7 +1738,7 @@ journey(
     expected="SubKit Desktop does not touch a folder you have not allowed: the run is refused with “The device does not "
              "allow this folder, website or app.”, the file stays unchanged and its text never reaches the workspace.",
     basis=[(GUIDE, 25, "Touch a folder, website or app you have not allowed."),
-           (GUIDE, 174, "**Remove** on an entry takes the allowance back. Workflows, tasks and chat can no longer use it afterwards."),
+           (GUIDE, 167, "**Remove** on an entry takes the allowance back. Workflows, tasks and chat can no longer use it afterwards."),
            (LOCAL_STEPS, 36, "| `files.read_text` | `{folder_id, path}` | `text`, `size`, `sha256` (at most 256 KiB). |"),
            (LOCAL_STEPS, 96, "| `outside_allowance`, `origin_not_allowed`, `private_address` | The device does not allow this folder, website or app. |")],
     doc={"chapter": "subkit-desktop", "section": "what-subkit-desktop-is", "line": 25},
@@ -1781,10 +1794,10 @@ journey(
     expected="SubKit Desktop does not keep working after you stop it: later steps don’t run, the second page is never "
              "opened, and the live view says “Stopped. Later steps won’t run.” with the steps that were done.",
     basis=[(GUIDE, 28, "Keep working after you stop it. Later steps don’t run."),
-           (GUIDE, 228, "**Stop** or ⌘⇧⎋ stops SubKit at once, from any app. The step that is running ends, and later steps don’t run. The run shows which steps were done."),
-           (GUIDE, 209, "While SubKit works on your Mac, a small bar at the top of the screen shows “SubKit is using"),
+           (GUIDE, 221, "**Stop** or ⌘⇧⎋ stops SubKit at once, from any app. The step that is running ends, and later steps don’t run. The run shows which steps were done."),
+           (GUIDE, 202, "While SubKit works on your Mac, a small bar at the top of the screen shows “SubKit is using"),
            (LOCAL_STEPS, 52, "| `browser.wait` | `{for: \"load\", state?}`, `{for: \"text\", text}` or `{for: \"ms\", ms}` (at most 30 s) |"),
-           (COPY, 1242, STOPPED_STATUS)],
+           (COPY, 1280, STOPPED_STATUS)],
     doc={"chapter": "subkit-desktop", "section": "what-subkit-desktop-is", "line": 28},
     receiver={"mode": "fixture", "fixture": {}}, timeout=240, blocked=GRANT_DIALOG_REWORK,
     phases=[[attach(), *local_workspace_setup("Device Stop QA"), *LOCAL, *ENABLE_LOCAL, tab("Websites"),

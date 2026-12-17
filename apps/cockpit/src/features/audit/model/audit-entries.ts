@@ -435,6 +435,7 @@ export const ACTION_KEYS: Record<string, TranslationKey> = {
   "credential.oauth2_refreshed": "audit.action.credentialRefreshed",
   "credential.rotated": "audit.action.credentialRotated",
   "file.downloaded": "audit.action.fileDownloaded",
+  "file.download_link_created": "audit.action.fileDownloadLinkCreated",
   "mcp_oauth.code_issued": "audit.action.oauthCodeIssued",
   "mcp_oauth.consent_denied": "audit.action.oauthConsentDenied",
   "mcp_oauth.consent_granted": "audit.action.oauthConsentGranted",

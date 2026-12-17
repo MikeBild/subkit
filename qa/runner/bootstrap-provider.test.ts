@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 // engine. No Docker services or network are needed for this boundary.
 function fixture(name: string, suite = "") {
   const script = readFileSync(new URL(`../${name}/run.sh`, import.meta.url), "utf8");
-  const engine = script.match(/env -i TZ=[\s\S]*?\n +"\$binary"(?= >)/)?.[0];
+  const engine = script.match(/env -i TZ=[\s\S]*?\s+"\$binary"(?= >)/)?.[0];
   if (!engine) throw new Error("Missing isolated engine command");
   const select = suite
     ? [
@@ -24,6 +24,8 @@ function fixture(name: string, suite = "") {
 for (const name of [
   "airtable",
   "business-data",
+  "exploratory/intake-attachments",
+  "exploratory/published-run-results",
   "finance",
   "intercom",
   "notion",
@@ -33,6 +35,7 @@ for (const name of [
 ]) {
   test(`${name} opts the isolated production engine into synthetic bootstrap`, () => {
     const env = fixture(name);
+    if (name.startsWith("exploratory/")) expect(env).toContain("ENGINE_LISTEN_HOST=127.0.0.1");
     expect(env).toContain("NODE_ENV=production");
     expect(env).toContain("LLM_PROVIDER=mock");
     expect(env).toContain("SUBKIT_ALLOW_MOCK=1");

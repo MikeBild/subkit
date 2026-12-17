@@ -283,6 +283,7 @@ export const AuditAction = {
   FILE_FINALIZED: "file.finalized",
   FILE_UPLOAD_RECEIVED: "file.upload_received",
   FILE_DOWNLOADED: "file.downloaded",
+  FILE_DOWNLOAD_LINK_CREATED: "file.download_link_created",
   FILE_LINK_ADDED: "file.link_added",
   FILE_LINK_REMOVED: "file.link_removed",
   FILE_REPLACED: "file.replaced",
@@ -517,6 +518,7 @@ export const FILE_AUDIT_ACTIONS: ReadonlySet<AuditActionValue> = new Set([
   AuditAction.FILE_FINALIZED,
   AuditAction.FILE_UPLOAD_RECEIVED,
   AuditAction.FILE_DOWNLOADED,
+  AuditAction.FILE_DOWNLOAD_LINK_CREATED,
   AuditAction.FILE_DELETED,
   AuditAction.FILE_LINK_ADDED,
   AuditAction.FILE_LINK_REMOVED,
@@ -660,6 +662,7 @@ export const FileDownloadedMetadataSchema = z.object({
   content_type: z.string().nullable().optional(),
   version: z.number().int().positive().optional(),
   request_source: RequestSourceSchema.optional(),
+  link_id: z.string().uuid().optional(),
 });
 
 export const FileDeletedMetadataSchema = z.object({

@@ -80,6 +80,7 @@ import { registerDocsImageRoutes } from "./routes/docs-images.ts";
 import { registerEventRoutes } from "./routes/events.ts";
 import { registerExecutionRoutes } from "./routes/executions/index.ts";
 import { registerFeedbackRoutes } from "./routes/feedback.ts";
+import { registerFileDownloadRoutes } from "./routes/file-download.ts";
 import { registerFileRoutes } from "./routes/files.ts";
 import { registerFileManageRoutes } from "./routes/files-manage.ts";
 import { registerHealthRoute } from "./routes/health.ts";
@@ -389,6 +390,7 @@ export function createApp(opts: CreateAppOptions): OpenAPIHono<AppEnv> {
   registerDiscoveryRoutes(app);
   registerConversationRoutes(app);
   registerConversationAttachmentRoutes(app);
+  registerFileDownloadRoutes(app);
   registerFileRoutes(app);
   registerFileManageRoutes(app);
   registerPackageRoutes(app);
