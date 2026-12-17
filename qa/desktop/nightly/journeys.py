@@ -860,7 +860,10 @@ journey(
     title="Report a problem before connecting names its destination and copies cleaned diagnostics",
     persona="Desktop user stuck before connecting", action="Select Report a problem… in the menu bar, then Copy diagnostics.",
     expected="The dialog says “The report goes to subkit-cloud.mikebild.dev.” and copies diagnostics with the app version and without paths.",
-    basis=[(GUIDE, 109, "| **Report a problem…** | Opens the dialog from “Report a bug”. |"),
+    # Before a profile exists the menu opens the local dialog, not the signed-in chat.
+    basis=[(COPY, 36, "Report a problem…"),
+           (COPY, 47, "What happened?"),
+           (COPY, 85, "Copy diagnostics"),
            (COPY, 41, "Briefly describe what happened. The report goes to {host}."),
            (COPY, 59, "Credentials, paths and URL parameters are removed.")],
     phases=[[attach(), WELCOME, {"op": "tray_press", "any": ["Report a problem…"], "contains": False},

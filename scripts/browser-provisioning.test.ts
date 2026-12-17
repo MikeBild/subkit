@@ -11,6 +11,15 @@ const block = workflow
   .split("- name: Install Chromium for affected browser tests")[1]!
   .split("- name:")[0]!
   .split("run: |\n")[1]!;
+function provision(dir: string, bunx: string) {
+  writeFileSync(join(dir, "bunx"), `#!/bin/bash\n${bunx}\n`, { mode: 0o700 });
+  writeFileSync(join(dir, "sleep"), "#!/bin/bash\nexit 0\n", { mode: 0o700 });
+  return Bun.spawnSync(["bash", "-e", "-c", block], {
+    cwd: dir,
+    env: { PATH: `${dir}:${process.env.PATH}`, GITHUB_WORKSPACE: join(import.meta.dir, "..") },
+  });
+}
+
 for (const path of [
   "tests/e2e/example.test.ts",
   "apps/engine/src/auth/local-passkey.int.test.ts",
@@ -25,10 +34,7 @@ for (const path of [
     const dir = mkdtempSync(join(tmpdir(), "browser-shard-"));
     try {
       writeFileSync(join(dir, "shard.txt"), path + "\n");
-      const result = Bun.spawnSync(
-        ["bash", "-e", "-c", 'bunx() { printf "%s\\n" "$*"; }\n' + block],
-        { cwd: dir },
-      );
+      const result = provision(dir, 'printf "%s\\n" "$*"');
       expect(result.exitCode).toBe(0);
       expect(result.stdout.toString().trim()).toBe(
         !path.startsWith("tests/e2e/") && !path.includes("local-passkey")
@@ -47,9 +53,7 @@ test("a Chromium installation failure fails provisioning", () => {
   const dir = mkdtempSync(join(tmpdir(), "browser-shard-"));
   try {
     writeFileSync(join(dir, "shard.txt"), "tests/e2e/calm-state.e2e.test.tsx\n");
-    const result = Bun.spawnSync(["bash", "-e", "-c", "bunx() { return 23; }\n" + block], {
-      cwd: dir,
-    });
+    const result = provision(dir, "exit 23");
     expect(result.exitCode).toBe(23);
   } finally {
     rmSync(dir, { recursive: true, force: true });
