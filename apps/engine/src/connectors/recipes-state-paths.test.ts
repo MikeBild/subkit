@@ -134,14 +134,13 @@ describe("stateful recipes — paths match the request step output (#534)", () =
     const dealsDue = RequestStepSchema.parse(
       recipe.workflow.steps.find((step) => step.id === "deals_due"),
     );
-    const compiled = compileRequestBoundary(
-      {
-        ...dealsDue,
-        boundary: { variables: {}, max_body_bytes: 4096, max_calls: 1 },
-      },
-      "https://api.hubapi.com",
-    );
+    const origin = "https://example.test";
+    const compiled = compileRequestBoundary(dealsDue, origin);
     expect(compiled.refusal).toBeUndefined();
+    expect(dealsDue.boundary).toEqual({ variables: {}, max_body_bytes: 4096, max_calls: 1 });
+    expect(compileRequestBoundary({ ...dealsDue, boundary: undefined }, origin).refusal).toBe(
+      "no_boundary",
+    );
     expect(compiled.boundary?.pagination).toEqual({
       params: ["after", "limit"],
       max_requests: 100,
