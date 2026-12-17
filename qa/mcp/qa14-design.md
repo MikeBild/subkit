@@ -34,3 +34,13 @@ ID and exit 77 before database or bucket setup. Regression tests run local.sh
 with startup boundaries replaced; live runner checks verify receipts and cleanup
 with each binding absent independently. No shared launcher or product behavior
 changes.
+
+## Acceptance round 2: configured storage outage
+
+Probe the configured external bucket with a read-only S3 list before release,
+DB reset or storage reset. A refused connection, inaccessible bucket or bounded
+readiness timeout writes the existing dependency-specific blocked receipt and
+exits 77, with no resources started. Compose selection is unchanged. Keep this
+check within QA-14; do not catch journey assertions or product failures. Tests
+execute the real S3 probe against a refused loopback connection for every selected
+ID and the whole suite, while existing tests retain missing-setting coverage.

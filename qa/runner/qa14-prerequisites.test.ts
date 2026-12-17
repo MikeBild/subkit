@@ -14,13 +14,15 @@ const storage = {
   QA_EXTERNAL_OBJECT_STORAGE_ACCESS_KEY_ID: "synthetic",
   QA_EXTERNAL_OBJECT_STORAGE_SECRET_ACCESS_KEY: "synthetic",
 };
-async function probe(selected: string[], missing: string[], compose = false) {
+async function probe(selected: string[], missing: string[], compose = false, offline = false) {
   const dir = await mkdtemp(join(tmpdir(), "qa14-prerequisites-"));
   try {
     await writeFile(join(dir, "reservation.json"), JSON.stringify({ selectedCases: selected }));
     const env: Record<string, string | undefined> = {
       ...process.env,
       ...storage,
+      ...(offline ? { QA_EXTERNAL_OBJECT_STORAGE_ENDPOINT: "http://127.0.0.1:1" } : {}),
+      REAL_STORAGE_PROBE: offline ? "1" : "0",
       QA_EXTERNAL_DATABASE_URL: "postgres://synthetic",
       QA_RESULTS: dir,
       QA_PIN_TAG: "synthetic",
@@ -35,6 +37,7 @@ async function probe(selected: string[], missing: string[], compose = false) {
         `qa_launcher_begin() { export QA_JOURNEY_DIR="$1"; }
 source() { :; }
 docker() { return "$COMPOSE_AVAILABLE"; }
+bun() { if [[ $REAL_STORAGE_PROBE == 1 ]]; then command bun "$@"; fi; }
 python3() { exit 91; }
 . qa/mcp/qa14/local.sh "$QA_RESULTS" "$QA_RESULTS/reservation.json"`,
       ],
@@ -90,3 +93,16 @@ test("an incomplete explicit external store blocks even when Compose is availabl
   expect(result.receipt.attempts).toHaveLength(3);
   for (const attempt of result.receipt.attempts) expect(attempt.status).toBe("blocked");
 });
+
+for (const selected of [...ids.map(id => [id]), ids]) {
+  test(`AC-4: refused object storage blocks ${selected.join(", ")} with a receipt`, async () => {
+    const result = await probe(selected, [], false, true);
+    expect(result.status, result.stderr).toBe(77);
+    expect(result.receipt?.status).toBe("blocked");
+    expect(result.receipt?.attempts.map((attempt: { id: string }) => attempt.id)).toEqual(selected);
+    for (const attempt of result.receipt.attempts) {
+      expect(attempt.status).toBe("blocked");
+      expect(attempt.reason).toMatch(/object storage/i);
+    }
+  });
+}
