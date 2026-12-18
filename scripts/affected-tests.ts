@@ -10,6 +10,7 @@ import {
   isTestFile,
   parseAffectedArgs,
   parseTsconfigPaths,
+  partitionDockerOnly,
   type RunOutcome,
   runPool,
   selectAffected,
@@ -98,18 +99,21 @@ const selection = selectAffected({
   testText: (test) => readText(test) ?? "",
 });
 
+const docker = partitionDockerOnly(selection.tests, Bun.which("docker") !== null);
+if (docker.notice) console.error(docker.notice);
+
 if (args.list) {
-  for (const test of selection.tests) console.log(test);
+  for (const test of docker.run) console.log(test);
   process.exit(0);
 }
-if (selection.tests.length === 0) {
+if (docker.run.length === 0) {
   console.log(`no affected tests for ${changed.length} changed file(s)`);
   process.exit(0);
 }
 console.log(
-  `${selection.tests.length} affected test file(s) for ${changed.length} changed file(s), ${args.workers} worker(s), ${args.depth === null ? "full dependency graph" : `depth ${args.depth}`}`,
+  `${docker.run.length} affected test file(s) for ${changed.length} changed file(s), ${args.workers} worker(s), ${args.depth === null ? "full dependency graph" : `depth ${args.depth}`}`,
 );
-const outcomes = await runPool(selection.tests, args.workers, runTest);
+const outcomes = await runPool(docker.run, args.workers, runTest);
 const summary = summarize(outcomes);
 for (const outcome of outcomes.filter((o) => o.exitCode !== 0)) {
   console.log(`\n--- ${outcome.file} ---\n${outcome.output.split("\n").slice(-40).join("\n")}`);

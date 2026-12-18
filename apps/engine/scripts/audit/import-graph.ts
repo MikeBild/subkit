@@ -18,6 +18,29 @@ export function isTestFile(path: string): boolean {
   return TEST_FILE.test(path);
 }
 
+const DOCKER_ONLY_TEST = /\.docker\.(?:test|spec)\.(?:ts|tsx|js|jsx)$/;
+
+export interface DockerPartition {
+  run: string[];
+  skipped: string[];
+  notice: string | null;
+}
+
+export function partitionDockerOnly(
+  tests: readonly string[],
+  dockerAvailable: boolean,
+): DockerPartition {
+  if (dockerAvailable) return { run: [...tests], skipped: [], notice: null };
+  const skipped = tests.filter((test) => DOCKER_ONLY_TEST.test(test));
+  const run = tests.filter((test) => !DOCKER_ONLY_TEST.test(test));
+  if (skipped.length === 0) return { run, skipped, notice: null };
+  const lines = [
+    `skipped ${skipped.length} Docker-only test file(s), docker is not available:`,
+    ...skipped.map((test) => `  SKIP ${test}`),
+  ];
+  return { run, skipped, notice: lines.join("\n") };
+}
+
 const STORY_FILE = /\.stories\.(?:ts|tsx|js|jsx)$/;
 
 export function isStoryFile(path: string): boolean {
