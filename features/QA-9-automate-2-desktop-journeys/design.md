@@ -57,7 +57,7 @@ readbacks (pass, missing entry, late capture, missing reference, unreached step 
 ## Chat action (owner answer, 2026-12-18)
 
 The third criterion now reads “Review in chat” opens a conversation with the item as an @ reference”. The journey
-presses the documented Inbox action **Review in chat** (German label “Im Chat prüfen”;
+presses the documented Inbox action **Review in chat** (English UI;
 `collect-ideas-and-turn-them-into-knowledge-or-skills.en.md:85`), sends the seeded message and reads the new
 conversation back over HTTP: a message must carry an `intake_item` reference to the captured item. No other
 criterion changes.
