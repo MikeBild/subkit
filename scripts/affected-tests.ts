@@ -97,6 +97,7 @@ const selection = selectAffected({
   reverse,
   depth: args.depth ?? Number.POSITIVE_INFINITY,
   testText: (test) => readText(test) ?? "",
+  exists,
 });
 
 const { run, skipped } = partitionRunnable(selection.tests, process.env);

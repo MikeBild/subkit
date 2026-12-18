@@ -468,9 +468,6 @@ describe("bug #1550: a file a test resolves from its own folder or an ancestor f
     expect(
       referencesSource('readFileSync(join(workflowDir, "stored-spec.ts"))', storedSpec, boundary),
     ).toBe(true);
-    expect(referencesSource('join(dir, "steps", "stored-spec.ts")', storedSpec, boundary)).toBe(
-      false,
-    );
     expect(
       referencesSource(
         '"stored-spec.ts"',

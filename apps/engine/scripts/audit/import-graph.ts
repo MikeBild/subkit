@@ -180,15 +180,33 @@ function precedingListLiterals(text: string, start: number, limit: number): stri
   return out;
 }
 
-export function referencesSource(testText: string, path: string, testPath?: string): boolean {
+function resolvesFromTest(
+  literal: string,
+  path: string,
+  testPath: string,
+  exists?: (repoPath: string) => boolean,
+): boolean {
+  if (literal.startsWith("/")) return false;
+  if (literal.startsWith(".")) return normalize(join(dirname(testPath), literal)) === path;
+  for (let dir = dirname(testPath); ; dir = dirname(dir)) {
+    const candidate = normalize(join(dir, literal));
+    if (candidate === path) return true;
+    if (!exists || exists(candidate) || dir === "." || dir === "") return false;
+  }
+}
+
+export function referencesSource(
+  testText: string,
+  path: string,
+  testPath?: string,
+  exists?: (repoPath: string) => boolean,
+): boolean {
   const key = sourceReferenceKey(path);
   const name = basename(path);
   const names = (literal: string) =>
     literal === path || literal === key || literal.endsWith(`/${key}`);
-  const resolves = (parts: readonly string[], literal: string) =>
-    testPath !== undefined &&
-    (parts[0]?.startsWith(".") ?? false) &&
-    normalize(join(dirname(testPath), literal)) === path;
+  const resolves = (literal: string) =>
+    testPath !== undefined && resolvesFromTest(literal, path, testPath, exists);
   const pattern = new RegExp(`${QUOTE}(${SEGMENT})${escapeRegExp(name)}${QUOTE}`, "g");
   for (const match of testText.matchAll(pattern)) {
     const prefix = match[1] ?? "";
@@ -198,7 +216,7 @@ export function referencesSource(testText: string, path: string, testPath?: stri
     for (let take = 0; take <= earlier.length; take += 1) {
       const parts = [...earlier.slice(earlier.length - take), own].filter((part) => part !== "");
       const literal = join(...parts);
-      if (names(literal) || resolves(parts, literal)) return true;
+      if (names(literal) || resolves(literal)) return true;
     }
   }
   return false;
@@ -210,6 +228,7 @@ export function selectAffected(input: {
   reverse: ReverseGraph;
   depth: number;
   testText?: (test: string) => string;
+  exists?: (repoPath: string) => boolean;
 }): Selection {
   const tests = new Set(input.testFiles);
   const reasons = new Map<string, string>();
@@ -243,7 +262,7 @@ export function selectAffected(input: {
       if (reasons.has(test)) continue;
       const text = input.testText(test);
       for (const path of sources)
-        if (referencesSource(text, path, test)) add(test, `reads ${path} as text`);
+        if (referencesSource(text, path, test, input.exists)) add(test, `reads ${path} as text`);
     }
   }
   return { tests: [...reasons.keys()].sort(), reasons };
