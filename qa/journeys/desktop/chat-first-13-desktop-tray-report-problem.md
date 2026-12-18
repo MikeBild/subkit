@@ -7,9 +7,11 @@ Desktop journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Given:** Signed desktop build.  
 **When:** Choose “Report a problem” in the tray, describe the problem and send.  
 **Read back through:** Desktop and independent HTTP readback  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `desktop-nightly`
 
 **Then (acceptance criteria):**
 
 1. The tray entry opens the feedback dialog
 2. The report carries client_kind desktop and is filed once
+
+Harness: [`qa/desktop/nightly/journeys.py`](../../../qa/desktop/nightly/journeys.py)

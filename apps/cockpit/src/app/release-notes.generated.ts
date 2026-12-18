@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "db69f6b688e3ad37c7022f5ff1d6725d3ddd8170",
+  "source": "7d190561662a5d96714d373ca1b49afc0ba21df8",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2889,6 +2889,17 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "When a connector on `host.docker.internal` refuses the connection, the error names that address and port.",
         "The container image no longer ships two parts of its base image that SubKit never uses: a service binary with five known Go vulnerabilities and the account tools from shadow-utils with one known vulnerability."
       ]
+    },
+    {
+      "version": "v14.13.0",
+      "notes": [],
+      "highlights": [
+        "The new `download_file` tool gives MCP clients and the chat a signed download link to a stored file, valid for 10 minutes.",
+        "Behavior change: `file://` MCP resources now follow the workspace's file egress rule. The default is “ask”, so external clients are refused until a rule allows them. Files over 8 MB are refused with a pointer to `download_file`.",
+        "Connecting an MCP server works even when the server refuses automatic client registration: SubKit asks for a client ID you registered yourself instead of failing the sign-in.",
+        "Scanned PDFs no longer exhaust memory when SubKit reads them. A PDF without a text layer now says so clearly instead of failing.",
+        "The shipped recipes for incremental charges, the open team queue and the CRM follow-up sweep read their data and dates correctly."
+      ]
     }
   ],
   "unpublished": {
@@ -3299,6 +3310,10 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Connecting an MCP server works even when the server refuses automatic client registration: SubKit asks for a client ID you registered yourself instead of failing the sign-in.",
       "Scanned PDFs no longer exhaust memory when SubKit reads them. A PDF without a text layer now says so clearly instead of failing.",
       "The shipped recipes for incremental charges, the open team queue and the CRM follow-up sweep read their data and dates correctly."
+    ],
+    "14.13.1": [
+      "Signing in to MCP servers that send their issuer back with the sign-in, such as Linear’s, now completes instead of ending with “The sign-in was not completed.”",
+      "When a sign-in comes back from a different issuer than the one it started with, SubKit now says so instead of reporting a generic exchange failure."
     ]
   }
 };
