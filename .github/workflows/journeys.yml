@@ -324,6 +324,7 @@ jobs:
       - name: Use OpenSSL 3 for Ed25519
         run: echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
       - name: Resolve the signed Desktop release
+        id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
           TARGET: ${{ needs.prepare.outputs.desktop_target }}
@@ -332,6 +333,7 @@ jobs:
           bun qa/runner/cli.ts subject --platform macos-arm64 --target "$TARGET" --out "$REPORT_DIR/desktop-subject"
           bun qa/runner/cli.ts env --subject "$REPORT_DIR/desktop-subject" >> "$GITHUB_ENV"
       - name: Install the signed Desktop build
+        id: install
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -340,6 +342,7 @@ jobs:
           for _ in 1 2 3; do bash qa/release.sh subkit-desktop-mac-arm64.dmg && break; sleep 20; done
           bash qa/desktop.sh
       - name: Run Desktop journeys
+        if: ${{ !cancelled() && steps.resolve.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
           QA_PUBLISH: '1'
@@ -360,10 +363,15 @@ jobs:
           name: journeys-desktop-attempt-${{ github.run_attempt }}
           path: |
             ${{ env.REPORT_DIR }}/run/reports.json
+            ${{ env.REPORT_DIR }}/run/desktop-nightly/evidence/
             ${{ env.REPORT_DIR }}/run/*/evidence/result.json
             ${{ env.REPORT_DIR }}/run/*/evidence/spec-results.json
             ${{ env.REPORT_DIR }}/run/*/evidence/cases.json
             ${{ env.REPORT_DIR }}/run/*/evidence/receipts.json
+            !${{ env.REPORT_DIR }}/run/desktop-nightly/evidence/**/*.dmg
+            !${{ env.REPORT_DIR }}/run/desktop-nightly/evidence/**/bundle.env
+            !${{ env.REPORT_DIR }}/run/desktop-nightly/evidence/**/profile/**
+            !${{ env.REPORT_DIR }}/run/desktop-nightly/evidence/**/console.raw
           retention-days: 14
           if-no-files-found: error
 

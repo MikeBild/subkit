@@ -204,3 +204,20 @@ test("the Linux workbook journey uses the Python that imports openpyxl before th
   const launcher = readFileSync(join(ROOT, "qa/cli/workbook-extract-managed.sh"), "utf8");
   expect(launcher).toContain(`"\${QA_WORKBOOK_PYTHON:-python3}" qa/cli/workbook-extract.py`);
 });
+
+test("the Desktop job runs and uploads journey evidence even when the install step fails", () => {
+  const steps = jobs.desktop?.steps ?? [];
+  const run = steps.find((step) => step.name === "Run Desktop journeys");
+  expect(steps.some((step) => step.id === "resolve")).toBe(true);
+  expect(run?.if).toContain("!cancelled()");
+  expect(run?.if).toContain("steps.resolve.outcome == 'success'");
+
+  const upload = steps.find((step) => step.with?.name?.startsWith("journeys-desktop-attempt-"));
+  const paths = (upload?.with?.path ?? "").split("\n").map((line) => line.trim());
+  const evidence = "$" + "{{ env.REPORT_DIR }}/run/desktop-nightly/evidence/";
+  expect(upload?.if).toBe("always()");
+  expect(paths).toContain(evidence);
+  for (const excluded of ["**/*.dmg", "**/bundle.env", "**/profile/**", "**/console.raw"]) {
+    expect(paths).toContain(`!${evidence}${excluded}`);
+  }
+});

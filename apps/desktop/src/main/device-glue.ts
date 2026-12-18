@@ -1,10 +1,10 @@
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { app, powerMonitor, powerSaveBlocker } from "electron";
-import type { Locale } from "../shared/i18n.ts";
+import { app, dialog, powerMonitor, powerSaveBlocker } from "electron";
+import { type Locale, t } from "../shared/i18n.ts";
 import { helperBinaryPath } from "../shared/local/agent-desktop-bundle.ts";
-import { browserCliPath } from "../shared/local/browser-runtime.ts";
+import { browserCliPath, shouldInstallBrowser } from "../shared/local/browser-runtime.ts";
 import type { ComputerSnapshot } from "../shared/local/computer-allowances.ts";
 import { wireAllowances } from "../shared/local/files-allowances.ts";
 import {
@@ -25,6 +25,7 @@ import { appLog } from "./app-log.ts";
 import { createBrowserHost } from "./browser-host.ts";
 import { KeepAwake } from "./keep-awake.ts";
 import { type LivePort, LiveUi } from "./live-ui.ts";
+import { appForBundleId } from "./local-allowances.ts";
 import { LocalWiring } from "./local-wiring.ts";
 import { deviceMemorySource } from "./memory-profile.ts";
 import { electronPermissionSystem } from "./permissions-mac.ts";
@@ -84,6 +85,8 @@ export class DeviceGlue {
   private liveActive = false;
   runnerState: string | null = null;
   private personalWas = false;
+  private browserInstalling = false;
+  private readonly appAsks = new Set<string>();
 
   constructor(private readonly options: DeviceGlueOptions) {
     const onError = options.onError;
@@ -126,6 +129,7 @@ export class DeviceGlue {
           this.awake.apply({ type: "task_started", session_id: event.session_id });
         this.live.push(event, screenshot);
       },
+      onAskApp: (app) => void this.askToAllowApp(app),
       onBusy: (commandId, busy) =>
         this.awake.apply({ type: busy ? "step_started" : "step_ended", command_id: commandId }),
       onExit: (code) => {
@@ -149,6 +153,7 @@ export class DeviceGlue {
   load(): void {
     this.local.load();
     this.personalWas = this.local.allowances.personalEnabled();
+    this.installBrowserWhenNeeded();
   }
 
   liveShown(): boolean {
@@ -218,12 +223,50 @@ export class DeviceGlue {
     this.personalWas = personal;
     this.runner.allowancesChanged();
     this.runner.computerChanged();
-    if (this.local.allowances.sites().length > 0 && this.browserHost.state() === "missing")
-      void this.browserHost
-        .installChrome(AbortSignal.timeout(30 * 60_000))
-        .then(() => this.runner.refresh())
-        .catch((error) => this.options.onError("browser.install", error));
+    this.installBrowserWhenNeeded();
     this.runner.refresh();
+  }
+
+  private installBrowserWhenNeeded(): void {
+    const needed = shouldInstallBrowser({
+      personal_enabled: this.local.allowances.personalEnabled(),
+      sites: this.local.allowances.sites().length,
+      state: this.browserHost.state(),
+    });
+    if (!needed || this.browserInstalling) return;
+    this.browserInstalling = true;
+    void this.browserHost
+      .installChrome(AbortSignal.timeout(30 * 60_000))
+      .then(() => this.runner.refresh())
+      .catch((error) => this.options.onError("browser.install", error))
+      .finally(() => {
+        this.browserInstalling = false;
+      });
+  }
+
+  private async askToAllowApp(asked: { bundle_id: string; name: string | null }): Promise<void> {
+    if (this.appAsks.has(asked.bundle_id)) return;
+    this.appAsks.add(asked.bundle_id);
+    try {
+      const app = await appForBundleId(asked.bundle_id);
+      if (app === null) return;
+      const locale = this.options.locale();
+      const name = app.display;
+      const answer = await dialog.showMessageBox({
+        type: "question",
+        message: t(locale, "askApp.title", { app: name }),
+        detail: t(locale, "askApp.detail", { app: name }),
+        buttons: [t(locale, "askApp.allow"), t(locale, "askApp.deny")],
+        defaultId: 1,
+        cancelId: 1,
+      });
+      if (answer.response !== 0) return;
+      this.local.allowances.allowApp(app);
+    } catch (error) {
+      this.options.onError("computer.ask_app", error);
+    } finally {
+      this.appAsks.delete(asked.bundle_id);
+    }
   }
 
   private personalTurnedOn(): void {
