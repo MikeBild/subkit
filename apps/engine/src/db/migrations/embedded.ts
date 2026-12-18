@@ -78,6 +78,8 @@ import sql0057DustyRobinChapel from "./0057_dusty_robin_chapel.sql" with { type:
 import sql0058DropTenantLlmColumns from "./0058_drop_tenant_llm_columns.sql" with { type: "text" };
 import sql0059ConversationSubjects from "./0059_conversation_subjects.sql" with { type: "text" };
 import sql0060ConversationEventSeq from "./0060_conversation_event_seq.sql" with { type: "text" };
+import sql0061ApprovalClasses from "./0061_approval_classes.sql" with { type: "text" };
+import sql0062DropMcpChangesWithoutGrant from "./0062_drop_mcp_changes_without_grant.sql" with { type: "text" };
 import journalMeta from "./meta/_journal.json" with { type: "json" };
 
 interface JournalEntry {
@@ -163,6 +165,8 @@ const SQL_BY_TAG: Record<string, string> = {
   "0058_drop_tenant_llm_columns": sql0058DropTenantLlmColumns,
   "0059_conversation_subjects": sql0059ConversationSubjects,
   "0060_conversation_event_seq": sql0060ConversationEventSeq,
+  "0061_approval_classes": sql0061ApprovalClasses,
+  "0062_drop_mcp_changes_without_grant": sql0062DropMcpChangesWithoutGrant,
 };
 
 const journal = journalMeta as unknown as Journal;

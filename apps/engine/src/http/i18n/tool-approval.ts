@@ -31,10 +31,20 @@ const en = {
   inputsOmitted: "Not shown: {count} more inputs, such as paths, message text or credentials.",
   workspaceWide: "Whole workspace (not tied to dev or prod)",
   connectorTarget: "Connector",
-  reasonAlwaysAsks:
-    "Deleting, revoking, accepting or publishing proposals, and changes to credentials, access rights, settings or production always ask. You cannot switch this off, not with “Allow without asking” under request approvals and not for changes from AI clients.",
-  reasonWriteGate:
-    "This action changes data in SubKit itself. Your rules only cover requests to external systems and device actions, not changes to SubKit.",
+  reasonClassFixed: "“{kind}” always asks. No setting turns this off.",
+  reasonClassAsk:
+    "Your workspace asks before “{kind}”. An administrator can set this kind to “Allow” in the approval settings.",
+  reasonWriteGate: "This action changes data and asks before it runs.",
+  approvalClasses: {
+    subkit_changes: "Changes in SubKit",
+    sign_in: "Signing in to services",
+    connector_changes: "Changes to connectors",
+    settings_rights: "Settings, rights and proposals",
+    runs: "Rerunning and stopping runs",
+    delete_revoke: "Deleting and revoking",
+    credentials: "Entering credentials",
+    device_sensitive: "Payments, sending and new accounts on a device",
+  },
   reasonExternalDefault:
     "No “Allow without asking” rule covers this request. Rules only apply to connectors created after the rules were saved, or to existing connectors you applied them to.",
   reasonAskFirst:
@@ -54,9 +64,7 @@ const en = {
     "The prepared run held back its writes. They are only sent after your decision.",
   openWorkspaceApprovals: "Open request approvals",
   openAskFirst: "Open “Ask before writing”",
-  reasonChangeOptOut:
-    "This action changes SubKit itself and can be undone. Admins can allow such changes from AI clients without asking under “Allow changes to SubKit from AI clients without asking”.",
-  openChangeOptOut: "Open the setting for AI client changes",
+  openClassSetting: "Open approval settings",
   contextNote:
     "This tool call is waiting for a human decision. Preparation may already have run; allowing it is not evidence of execution or success.",
   summary: "Binding",
@@ -186,10 +194,20 @@ const de: typeof en = {
     "Nicht angezeigt: {count} weitere Eingaben, etwa Pfade, Nachrichtentext oder Zugangsdaten.",
   workspaceWide: "Ganzer Arbeitsbereich (nicht an dev oder prod gebunden)",
   connectorTarget: "Connector",
-  reasonAlwaysAsks:
-    "Löschen, Widerrufen, das Übernehmen oder Veröffentlichen von Vorschlägen und Änderungen an Zugangsdaten, Rechten, Einstellungen oder an der Produktion fragen immer. Das lässt sich nicht abschalten, weder mit „Ohne Rückfrage“ unter den Freigaben für Anfragen noch für Änderungen über KI-Clients.",
-  reasonWriteGate:
-    "Diese Aktion ändert Daten in SubKit selbst. Deine Regeln gelten nur für Anfragen an externe Systeme und für Geräteaktionen, nicht für Änderungen an SubKit.",
+  reasonClassFixed: "„{kind}“ fragt immer. Keine Einstellung schaltet das ab.",
+  reasonClassAsk:
+    "Dein Arbeitsbereich fragt bei „{kind}“ vorher nach. Admins können diese Art in den Freigabe-Einstellungen auf „Erlauben“ stellen.",
+  reasonWriteGate: "Diese Aktion ändert Daten und fragt vorher nach.",
+  approvalClasses: {
+    subkit_changes: "Änderungen in SubKit",
+    sign_in: "Anmelden bei Diensten",
+    connector_changes: "Änderungen an Konnektoren",
+    settings_rights: "Einstellungen, Rechte und Vorschläge",
+    runs: "Runs erneut starten und abbrechen",
+    delete_revoke: "Löschen und Widerrufen",
+    credentials: "Zugangsdaten eingeben",
+    device_sensitive: "Zahlungen, Senden und neue Konten auf einem Gerät",
+  },
   reasonExternalDefault:
     "Für diese Anfrage gilt keine Regel „Ohne Rückfrage“. Regeln gelten nur für Connectors, die nach dem Speichern der Regeln angelegt wurden, oder für bestehende Connectors, auf die du sie angewendet hast.",
   reasonAskFirst:
@@ -210,9 +228,7 @@ const de: typeof en = {
     "Der vorbereitete Run hat seine Schreibzugriffe zurückgehalten. Sie werden erst nach deiner Entscheidung gesendet.",
   openWorkspaceApprovals: "Freigaben für Anfragen öffnen",
   openAskFirst: "„Vor dem Schreiben fragen“ öffnen",
-  reasonChangeOptOut:
-    "Diese Aktion ändert SubKit selbst und lässt sich rückgängig machen. Admins können solche Änderungen über KI-Clients unter „Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben“ ohne Rückfrage zulassen.",
-  openChangeOptOut: "Einstellung für KI-Clients öffnen",
+  openClassSetting: "Freigabe-Einstellungen öffnen",
   contextNote:
     "Dieser Werkzeug-Aufruf wartet auf eine menschliche Entscheidung. Vorbereitende Schritte können bereits gelaufen sein; die Erlaubnis bestätigt weder den Run noch seinen Erfolg.",
   summary: "Bindung",

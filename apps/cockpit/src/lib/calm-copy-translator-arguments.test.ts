@@ -128,11 +128,11 @@ test("R8 unresolved values are not recorded as a proven empty substitution objec
 
 for (const spread of [false, true])
   test(`R8 real Settings translator arguments retain unsampled keys and supplied values: spread=${spread}`, () => {
-    const path = "../features/settings/mcp-change-approvals.tsx";
+    const path = "../features/settings/approval-classes.tsx";
     const original = readFileSync(new URL(path, import.meta.url), "utf8");
     for (const supplied of [false, true]) {
       const key = spread
-        ? 'tenant === "origin-missing" ? "workspace.approvals.httpTargetInvalid" : "workspace.mcpChanges.loadFailed"'
+        ? 'tenant === "origin-missing" ? "workspace.approvals.httpTargetInvalid" : "workspace.approvalClasses.loadFailed"'
         : '"workspace.approvals.httpTargetInvalid"';
       const args = `${key}${supplied ? ", substitutions" : ""}`;
       const source = original
@@ -141,7 +141,7 @@ for (const spread of [false, true])
           `const { t } = useI18n(); const substitutions = { origin: "https://fixture.invalid" };`,
         )
         .replace(
-          't("workspace.mcpChanges.loadFailed")',
+          't("workspace.approvalClasses.loadFailed")',
           spread ? `t(...([${args}] as const))` : `t(${args})`,
         );
       const runtime = settingsRuntimeRender(source, ["fixture", "other", "origin-missing"]);
@@ -150,7 +150,9 @@ for (const spread of [false, true])
         expect(render.html.includes("{origin}")).toBe(selected && !supplied);
         if (selected && supplied) expect(render.html).toContain("https://fixture.invalid");
         if (!selected)
-          expect(render.html).toContain(CATALOGS[render.locale]["workspace.mcpChanges.loadFailed"]);
+          expect(render.html).toContain(
+            CATALOGS[render.locale]["workspace.approvalClasses.loadFailed"],
+          );
       }
       const uses = productionSubstitutionUses((file) =>
         file === path ? source : readFileSync(new URL(file, import.meta.url), "utf8"),
@@ -171,7 +173,7 @@ for (const spread of [false, true])
 
 for (const inline of [false, true])
   test(`R8 returned Settings tuples preserve concrete paired alternatives: inline=${inline}`, () => {
-    const path = "../features/settings/mcp-change-approvals.tsx";
+    const path = "../features/settings/approval-classes.tsx";
     const original = readFileSync(new URL(path, import.meta.url), "utf8");
     for (const supplied of [false, true]) {
       const values = supplied ? '{ origin: "https://fixture.invalid" }' : "{}";
@@ -180,18 +182,18 @@ for (const inline of [false, true])
           "const { t } = useI18n();",
           `const { t } = useI18n();
           const args = (): [
-            "workspace.approvals.httpTargetInvalid" | "workspace.mcpChanges.loadFailed",
+            "workspace.approvals.httpTargetInvalid" | "workspace.approvalClasses.loadFailed",
             Record<string, string>,
           ] => tenant === "origin-missing"
             ? ["workspace.approvals.httpTargetInvalid", ${values}]
-            : ["workspace.mcpChanges.loadFailed", { origin: "https://fixture.invalid" }];`,
+            : ["workspace.approvalClasses.loadFailed", { origin: "https://fixture.invalid" }];`,
         )
         .replace(
-          't("workspace.mcpChanges.loadFailed")',
+          't("workspace.approvalClasses.loadFailed")',
           inline
             ? `tenant === "origin-missing"
               ? t("workspace.approvals.httpTargetInvalid", ${values})
-              : t("workspace.mcpChanges.loadFailed", { origin: "https://fixture.invalid" })`
+              : t("workspace.approvalClasses.loadFailed", { origin: "https://fixture.invalid" })`
             : "t(...args())",
         );
       const runtime = settingsRuntimeRender(source, ["fixture", "other", "origin-missing"]);
@@ -200,7 +202,9 @@ for (const inline of [false, true])
         expect(render.html.includes("{origin}")).toBe(selected && !supplied);
         if (selected && supplied) expect(render.html).toContain("https://fixture.invalid");
         if (!selected)
-          expect(render.html).toContain(CATALOGS[render.locale]["workspace.mcpChanges.loadFailed"]);
+          expect(render.html).toContain(
+            CATALOGS[render.locale]["workspace.approvalClasses.loadFailed"],
+          );
       }
       const uses = productionSubstitutionUses((file) =>
         file === path ? source : readFileSync(new URL(file, import.meta.url), "utf8"),

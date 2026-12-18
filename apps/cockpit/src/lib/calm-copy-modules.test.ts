@@ -9,7 +9,7 @@ import {
 } from "./calm-copy-substitutions.test-support";
 import { settingsRuntimeUses } from "./calm-settings-runtime.test-support";
 
-const caller = "../features/settings/mcp-change-approvals.tsx";
+const caller = "../features/settings/approval-classes.tsx";
 const original = readFileSync(new URL(caller, import.meta.url), "utf8");
 const baseline = productionSubstitutionUses();
 const callerUses = (source: string) => {
@@ -45,7 +45,7 @@ const canonical = (uses: Map<string, Record<string, string>[]>) =>
 test("caller-rooted analysis equals full production scans for missing and supplied values", () => {
   for (const supplied of [false, true]) {
     const source = original.replace(
-      't("workspace.mcpChanges.loadFailed")',
+      't("workspace.approvalClasses.loadFailed")',
       supplied
         ? 't("workspace.approvals.httpTargetInvalid", { origin: "fixture" })'
         : 't("workspace.approvals.httpTargetInvalid")',
@@ -72,7 +72,7 @@ for (const modulePath of ["@/lib/i18n-context", "../../lib/i18n-context"])
             .replaceAll("useI18n()", "useCopy()")
             .replace("const { t } = useCopy();", "const translate = useCopy().t;")
             .replace(
-              't("workspace.mcpChanges.loadFailed")',
+              't("workspace.approvalClasses.loadFailed")',
               supplied
                 ? 'translate("workspace.approvals.httpTargetInvalid", { origin: "https://fixture.invalid" })'
                 : 'translate("workspace.approvals.httpTargetInvalid")',
@@ -88,7 +88,7 @@ for (const modulePath of ["@/lib/i18n-context", "../../lib/i18n-context"])
             .replace(
               "const translate =",
               namespace === "conditional"
-                ? 'const messageKey = tenant ? "workspace.approvals.httpTargetInvalid" : "workspace.mcpChanges.loadFailed"; const translate ='
+                ? 'const messageKey = tenant ? "workspace.approvals.httpTargetInvalid" : "workspace.approvalClasses.loadFailed"; const translate ='
                 : namespace === "constant"
                   ? 'const messageKey = "workspace.approvals.httpTargetInvalid"; const translate ='
                   : "const translate =",

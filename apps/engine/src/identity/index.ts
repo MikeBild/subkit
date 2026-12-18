@@ -1,3 +1,4 @@
+export * from "@shared/approval-classes.ts";
 export { pairApprovalRequired } from "./approval-policy.ts";
 export { askBeforeWritingFor } from "./ask-before-writing.ts";
 export * from "./browser-memberships.ts";
@@ -17,11 +18,11 @@ export * from "./oauth-client-admin.ts";
 export * from "./oauth-connections.ts";
 export * from "./oidc-discovery.ts";
 export * from "./owned-tenant.ts";
+export * from "./persistence/approval-classes.ts";
 export * from "./persistence/download-link-actor.ts";
 export * from "./persistence/external-approval-policy.ts";
 export * from "./persistence/hosted-activation.ts";
 export * from "./persistence/hosted-trial.ts";
-export * from "./persistence/mcp-change-approvals.ts";
 export * from "./portability/index.ts";
 export * from "./principal-profile.ts";
 export * from "./provider-identities.ts";

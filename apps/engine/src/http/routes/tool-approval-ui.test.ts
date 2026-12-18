@@ -89,7 +89,7 @@ for (const locale of ["de", "en"] as const) {
     const copy = approvalCopy(locale);
     const gmailAction: ApprovalAction = {
       reason: "tool_default",
-      always_asks: false,
+      approval_class: null,
       environment_bound: true,
       target: {
         kind: "connector",

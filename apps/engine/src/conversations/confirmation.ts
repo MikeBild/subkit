@@ -6,12 +6,13 @@ import type { ResolvedPrincipal } from "../auth/types.ts";
 import type { Db } from "../db/client.ts";
 import { conversationMessages, conversationToolCalls } from "../db/schema/index.ts";
 import {
+  APPROVAL_CLASSES_POLICY,
+  approvalClassAllows,
   askBeforeWritingFor,
   chosenAskBeforeWriting,
   type ExternalCall,
   type ExternalReceipt,
-  MCP_CHANGES_POLICY,
-  mcpChangesWithoutGrant,
+  isSwitchableApprovalClass,
   resolveExternalPolicy,
   resolveFileEgress,
 } from "../identity/index.ts";
@@ -28,6 +29,7 @@ import {
   requestApproval,
 } from "../tools/approval.ts";
 import {
+  approvalClassReason,
   builtinConfirmationReason,
   type PolicyDecideInput,
   type PolicyDecision,
@@ -40,8 +42,8 @@ import type {
   ToolModeRule,
   ToolPolicyMode,
 } from "../tools/types.ts";
+import { approvalClassFor } from "./approval-class-gate.ts";
 import type { ConversationSurface } from "./lifecycle-view.ts";
-import { carriesCredential, changeAlwaysAsks, isReversibleSubkitChange } from "./subkit-changes.ts";
 import type { ToolEffect, ToolPrecheck, ToolResult } from "./tools/index.ts";
 
 export type ConfirmationState =
@@ -434,18 +436,12 @@ export async function recordConfirmationSkipped(
   }
 }
 
-function changeCandidate(input: ConfirmGateInput): boolean {
+function classCandidate(input: ConfirmGateInput): boolean {
   return (
-    input.via === "mcp" &&
-    input.surface === "mcp" &&
-    input.conversation_id === null &&
     input.external_call === undefined &&
-    input.task_run !== true &&
     input.principal !== null &&
-    input.principal.auth_source?.kind !== "task_run" &&
     input.overrides?.[input.tool] !== "confirm_before_execution" &&
-    input.tool === input.approval_tool &&
-    isReversibleSubkitChange(input.approval_tool)
+    input.tool === input.approval_tool
   );
 }
 
@@ -574,18 +570,19 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
       rule: "computed_from_input",
     };
   }
+  const approvalClass = approvalClassFor(input.approval_tool, input.args);
   let changeSkipped = false;
-  let changeSettingCovers = false;
   if (
     decision.kind === "needs_confirm" &&
-    changeCandidate(input) &&
+    approvalClass !== null &&
+    classCandidate(input) &&
     (await askedOnlyByDefault(input, decision.rule))
   ) {
-    if (carriesCredential(input.args)) {
+    if (approvalClass === "credentials") {
       decision = { ...decision, rule: "inline_credential" };
-    } else if (!(await mcpChangesWithoutGrant(input.db, input.tenant_id))) {
-      changeSettingCovers = true;
-    } else {
+    } else if (!isSwitchableApprovalClass(approvalClass)) {
+      decision = { ...decision, rule: "write_gate" };
+    } else if (await approvalClassAllows(input.db, input.tenant_id, approvalClass)) {
       decision = {
         kind: "proceed",
         mode: "no_confirm",
@@ -593,7 +590,20 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         skip_reason: "mode_not_confirm_before_execution",
       };
       changeSkipped = true;
+    } else {
+      decision = { ...decision, rule: "write_gate" };
     }
+  }
+  if (
+    decision.kind === "needs_confirm" &&
+    decision.rule === "ask_before_writing" &&
+    input.principal?.kind === "user" &&
+    (await chosenAskBeforeWriting(input.db, {
+      tenant_id: input.tenant_id,
+      user_id: input.principal.id,
+    })) === null
+  ) {
+    decision = { ...decision, rule: "write_gate" };
   }
   const recordInput: GateRecordInput = {
     approval_tool: input.approval_tool,
@@ -643,8 +653,8 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         tool: input.approval_tool,
         via: input.via,
         args: input.args,
-        policy: MCP_CHANGES_POLICY,
-        reason: "reversible_change",
+        policy: APPROVAL_CLASSES_POLICY,
+        reason: approvalClass ?? "approval_class",
       });
     }
     for (const skippedRule of [
@@ -690,7 +700,7 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
           result: "success",
           metadata: {
             class: changeSkipped ? "write" : "guard",
-            rule_id: changeSkipped ? MCP_CHANGES_POLICY : decision.rule,
+            rule_id: changeSkipped ? `${APPROVAL_CLASSES_POLICY}.${approvalClass}` : decision.rule,
             actor: input.principal.id,
             tool: input.tool,
             skip_reason: decision.skip_reason,
@@ -749,7 +759,9 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         scope: decidingRule?.scope ?? "workspace",
         change_url: `/cockpit/settings?area=rules&rule_id=${encodeURIComponent(ruleId)}`,
       }
-    : builtinConfirmationReason(decision.rule);
+    : decision.rule === "write_gate" && approvalClass && isSwitchableApprovalClass(approvalClass)
+      ? approvalClassReason(approvalClass)
+      : builtinConfirmationReason(decision.rule);
 
   if (!input.principal) {
     logger.warn({
@@ -795,8 +807,7 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         : {}),
       execution_mode: input.execution_mode,
       args: input.args,
-      always_asks: changeAlwaysAsks(input.approval_tool, input.via),
-      mcp_change_setting: changeSettingCovers,
+      approval_class: approvalClass,
     });
     return emitted({
       kind: "needs_confirm",

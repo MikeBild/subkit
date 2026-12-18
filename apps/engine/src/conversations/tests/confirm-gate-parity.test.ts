@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { AuditAction } from "../../audit/types.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
@@ -16,6 +16,7 @@ import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { EngineClient } from "../../engine-client/index.ts";
 import { buildDefaultRegistry, createApp } from "../../http/server.ts";
 import { browserSessionHeaders } from "../../http/tests/setup.ts";
+import { writeSetupPreferences } from "../../identity/setup-preferences.ts";
 import { resetMockProvider } from "../../llm/mock-provider.ts";
 import { _resetLoggerForTests, reconfigureLogger } from "../../logging/index.ts";
 import {
@@ -79,6 +80,16 @@ const originalDatabaseUrl = testEnv.DATABASE_URL;
 
 const KNOWLEDGE_ARGS = { mode: "inline", name: "Parity source", content: "# Parity" };
 const EXTERNAL_ARGS = { title: "Parity page" };
+
+async function chooseAskBeforeWriting(choice: boolean | null) {
+  await writeSetupPreferences(
+    db,
+    { tenant_id: tenantId, user_id: userId },
+    {
+      ask_before_writing: choice,
+    },
+  );
+}
 
 function toolCtx(
   conversation_id: string,
@@ -200,6 +211,10 @@ async function confirmationRequiredRows(conversationId: string) {
     );
 }
 
+afterEach(async () => {
+  await chooseAskBeforeWriting(null);
+});
+
 beforeAll(async () => {
   __setMcpPoolFactoriesForTests({
     lookupDns: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
@@ -254,6 +269,7 @@ afterAll(async () => {
 
 describe("confirm gate parity — one gate behind every entry point", () => {
   test("loop conversation tool (wrapOne) when the person asks before writing: one approval, one APPROVAL_REQUESTED, confirmation_required, one decision log", async () => {
+    await chooseAskBeforeWriting(true);
     const conversationId = await newConversation();
     const inner = getTool("create_knowledge_source");
     if (!inner) throw new Error("create_knowledge_source is not registered");
@@ -299,6 +315,7 @@ describe("confirm gate parity — one gate behind every entry point", () => {
   });
 
   test("bug #1366: CLI write pauses retain the structured reason in results and elicitation input", async () => {
+    await chooseAskBeforeWriting(true);
     const workflow = await seedWorkflow("cli-reason", "GET");
     for (const [name, args] of [
       ["update_workflow", { id: workflow.id, description: "Updated description" }],

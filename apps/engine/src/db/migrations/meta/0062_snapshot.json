@@ -1,6 +1,6 @@
 {
-  "id": "591fa430-1f58-41bf-b76b-0f469e63906b",
-  "prevId": "e0faa0e1-82bb-427e-ae27-cb3ab7235f6f",
+  "id": "9fa29c78-c04a-4e07-903f-796eec82e1df",
+  "prevId": "f68df9f6-49bf-494f-98c2-aa5dde72a7b7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13310,12 +13310,12 @@
           "primaryKey": false,
           "notNull": false
         },
-        "mcp_changes_without_grant": {
-          "name": "mcp_changes_without_grant",
-          "type": "boolean",
+        "approval_classes": {
+          "name": "approval_classes",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
-          "default": false
+          "default": "'{}'::jsonb"
         },
         "spend_limit_usd": {
           "name": "spend_limit_usd",
