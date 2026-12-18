@@ -625,6 +625,8 @@
         "release"
       ],
       "cases": [
+        "chat-first-11-tray-capture-offline-queued",
+        "chat-first-13-desktop-tray-report-problem",
         "desktop-allow-app",
         "desktop-allow-folder-read-and-write",
         "desktop-allow-folder-read-only",
@@ -37564,12 +37566,17 @@
       "expected": "The tray says the capture waits; after the engine is back it is delivered once.",
       "readback": "Exactly one intake item over the HTTP API after reconnecting.",
       "channel": "Desktop and independent HTTP readback",
-      "status": "spec-only",
+      "status": "automated",
       "tier": "full",
       "criteria": [
         "The tray shows the waiting capture",
         "After reconnecting the capture is delivered exactly once"
-      ]
+      ],
+      "suite": "desktop-nightly",
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": null
+      }
     },
     {
       "id": "chat-first-12-same-approval-card-in-slack-and-telegram",
@@ -37662,12 +37669,17 @@
       "expected": "The Cockpit feedback dialog opens with desktop diagnostics; the report is filed in the Inbox.",
       "readback": "Feedback and intake item over the HTTP API.",
       "channel": "Desktop and independent HTTP readback",
-      "status": "spec-only",
+      "status": "automated",
       "tier": "full",
       "criteria": [
         "The tray entry opens the feedback dialog",
         "The report carries client_kind desktop and is filed once"
-      ]
+      ],
+      "suite": "desktop-nightly",
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": null
+      }
     },
     {
       "id": "chat-first-14-final-run-card-saves-turns-on-and-runs-in-one-click",

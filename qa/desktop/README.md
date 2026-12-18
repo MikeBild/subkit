@@ -86,3 +86,17 @@ That gate validates the dispatch/reusable-workflow wiring and replays the
 collision, foreign-window and no-focused-window guards for the welcome mouse
 fallback. It is mechanical evidence only; it does not claim a native macOS
 outcome.
+
+## Signed-in tray journeys (QA-11)
+
+`chat-first-11-tray-capture-offline-queued` and `chat-first-13-desktop-tray-report-problem` run in
+`desktop-nightly` on the signed macOS arm64 release. Besides the sign-in fixture (`QA_SIGNIN_ORIGIN`,
+`QA_SIGNIN_IDP_ORIGIN`, `QA_SIGNIN_ENGINE_LOG`, `QA_SIGNIN_DRIVER`) they need:
+
+- `QA_SIGNIN_READBACK_KEY`: a workspace API key of the signed-in workspace for the independent HTTP
+  readback of `/v1/intake/items`.
+- `QA_SIGNIN_ENGINE_CONTROL` (capture journey only): an executable that takes `stop` or `start` and
+  returns once the fixture Engine is down or answers again on the same origin with the same data.
+
+Without them the journeys report `skipped` with the missing prerequisite; on a non-macOS host the suite
+exits 77 and the runner reports it `blocked`.
