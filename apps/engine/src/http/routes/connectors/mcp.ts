@@ -379,6 +379,7 @@ export function registerConnectorMcpRoutes(app: OpenAPIHono<AppEnv>): void {
       const result = await sdkAuth(provider, {
         serverUrl: server.url,
         authorizationCode: q.code,
+        ...(q.iss ? { iss: q.iss } : {}),
         fetchFn: provider.fetch,
       });
       if (result !== "AUTHORIZED") {
@@ -457,6 +458,10 @@ export function registerConnectorMcpRoutes(app: OpenAPIHono<AppEnv>): void {
         error_class: err instanceof Error ? err.name : "Error",
         error: redactUpstreamDetail(err instanceof Error ? err.message : String(err)),
       });
+      if (err instanceof Error && err.name === "IssuerMismatchError") {
+        await failAudit("issuer_mismatch");
+        return failed("issuer_mismatch");
+      }
       await failAudit("token_exchange_failed");
       return failed("exchange_failed");
     }

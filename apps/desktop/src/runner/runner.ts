@@ -176,6 +176,8 @@ export function runRunner(port: RunnerPort, options: RunnerOptions = {}): void {
           sleep,
           now: Date.now,
           progress: live,
+          askToAllowApp: (app) =>
+            port.postMessage({ type: "ask_app", bundle_id: app.bundle_id, name: app.name }),
         },
         config.runner_version,
       ),
@@ -435,6 +437,10 @@ export function runRunner(port: RunnerPort, options: RunnerOptions = {}): void {
     if (message.type === "allowances") {
       files = message.files;
       volumes.clear();
+      return;
+    }
+    if (message.type === "sites") {
+      session?.browser?.setSites(message.sites);
       return;
     }
     if (message.type === "computer") {

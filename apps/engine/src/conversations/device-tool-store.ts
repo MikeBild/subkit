@@ -56,13 +56,29 @@ export async function loadPersonDevices(
       ),
     );
   return rows.map((row) => {
-    const personal = (row.capabilities as { personal?: unknown }).personal;
+    const reported = row.capabilities as {
+      personal?: unknown;
+      os?: unknown;
+      permissions?: unknown;
+    };
+    const personal = reported.personal;
+    const permissions = reported.permissions as
+      | { accessibility?: unknown; screen?: unknown }
+      | undefined;
     return {
       device_id: row.device_id,
       owner_user_id: row.owner_user_id,
       label: row.label,
       online: row.online === true,
       personal: Array.isArray(personal) ? personal.filter(isCapability) : [],
+      os: typeof reported.os === "string" ? reported.os : null,
+      permissions:
+        permissions && typeof permissions === "object"
+          ? {
+              accessibility: permissions.accessibility === true,
+              screen: permissions.screen === true,
+            }
+          : null,
     };
   });
 }

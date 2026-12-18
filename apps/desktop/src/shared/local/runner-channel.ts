@@ -57,3 +57,17 @@ export function parseStreamEvent(event: string, data: string): StreamEvent | nul
   const parsed = StreamEventSchema.safeParse({ ...body, type: event });
   return parsed.success ? parsed.data : null;
 }
+
+export function runnerHostKey(p: {
+  readonly device: string;
+  readonly installation_id: string | null;
+  readonly local_workspace_origin: string | null;
+  readonly capabilities: readonly DeviceCapability[];
+}): string {
+  return [
+    p.device,
+    p.installation_id ?? "",
+    p.local_workspace_origin ?? "",
+    p.capabilities.join(","),
+  ].join("\u0000");
+}

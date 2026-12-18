@@ -75,6 +75,11 @@ class Journey:
     blocked: str | None = None
     # Independent HTTP readback through the bundled Engine fixture, run after the phases; fills ctx.readback.
     readback: Callable | None = None
+    # Read the effect back over the Engine's HTTP API with QA_SIGNIN_READBACK_KEY (tray_journeys.py).
+    http_readback: bool = False
+    # Stop the fixture Engine (QA_SIGNIN_ENGINE_CONTROL stop) before phase 1, start it again after
+    # phase 1 and run these steps on the same process while it reconnects.
+    engine_outage: list = field(default_factory=list)
 
 
 # ---------------------------------------------------------------- steps
@@ -1953,6 +1958,94 @@ for case_id, plan, title, line, promise in (
                           text("{members_origin}", timeout=10), shot("members-website-allowed.png"),
                           *[s for key in VAULT_WEBSITES.get(plan, []) for s in allow_website(key)]],
             check=check_vault_chat)
+
+
+# ----------------------------------------------------- signed-in tray (QA-11)
+# Both journeys sign in to the bundled Engine fixture, relaunch signed in and read their effect back over
+# the Engine's HTTP API (tray_journeys.py). The note and the report carry a per-run nonce ({nonce}).
+
+import tray_journeys  # noqa: E402
+
+QUICK_NOTE = "Quick note …"
+SIGNED_IN = [attach(), WELCOME, *TO_CONNECT, *connect("{signin_origin}"), text("Connected", timeout=25, assert_=True),
+             press("Next"), text("Sign in with browser", timeout=12), press("Open browser"),
+             text("Waiting for confirmation in the browser", timeout=15, assert_=True), shot("signin-waiting.png")]
+# A single workspace registers the device directly after sign-in (guide lines 80 and 87, as in #1495).
+REGISTERED = [text("Device registered", timeout=30, assert_=True), shot("device-registered.png")]
+
+
+def signed_in(ctx):
+    return ok("the browser sign-in completed and wrote the device profile",
+              ctx.signin.get("status") == "observed_pending_relaunch",
+              {k: ctx.signin.get(k) for k in ("status", "reason")})
+
+
+def check_tray_capture_offline(ctx):
+    online = tray_titles(captured(ctx, "menu_online", []))
+    offline = tray_titles(captured(ctx, "menu_offline", []))
+    waiting = tray_journeys.waiting_capture_entries(online, offline)
+    return [signed_in(ctx),
+            ok("the fixture Engine was stopped before and started after the offline capture",
+               ctx.outage.get("stopped") is True and ctx.outage.get("started") is True, ctx.outage),
+            ok(tray_journeys.WAITING_NAME, waiting, {"online": online, "offline": offline, "waiting": waiting}),
+            tray_journeys.delivered_once((ctx.readback or {}).get("items"), ctx.nonce)]
+
+
+journey(
+    id="chat-first-11-tray-capture-offline-queued",
+    title="A quick note captured from the menu bar while the Engine is stopped waits and is delivered once",
+    persona="Desktop user signed in to a workspace",
+    action="Sign in, stop the Engine, select Quick note … in the menu bar, type a note and select Into the inbox, "
+           "read the menu bar, start the Engine again and let the app reconnect.",
+    expected="The menu bar shows the waiting capture; after reconnecting the note is in the Inbox exactly once.",
+    basis=[(GUIDE, 97, "| **Quick note …** | Opens a note for your inbox (⌥ Space). |"),
+           (GUIDE, 121, "Press ⌥ Space anywhere, or select **Quick note …** in the menu bar."),
+           (GUIDE, 333, "SubKit tries to restore the connection automatically."),
+           (COPY, 1158, "Quick note …"), (COPY, 1195, "Into the inbox")],
+    signin_fixture=True, http_readback=True, timeout=360,
+    phases=[SIGNED_IN,
+            [attach(), {"op": "sleep", "seconds": 8}, {"op": "tray_open", "as": "menu_engine_stopped"},
+             {"op": "tray_close"},
+             {"op": "tray_press", "any": [QUICK_NOTE], "contains": False, "assert": True},
+             text("What do you want to capture?", timeout=12, assert_=True, label="quick note window"),
+             field_(["What do you want to capture?"], "QA offline tray note {nonce}"),
+             {**press("Into the inbox", roles=["AXButton"]), "assert": True}, {"op": "sleep", "seconds": 2},
+             {"op": "texts", "as": "capture_texts"}, shot("capture-offline.png"),
+             {"op": "tray_open", "as": "menu_offline"}, shot("menu-offline.png", screen=True), {"op": "tray_close"}]],
+    continuation=[*REGISTERED, {"op": "sleep", "seconds": 3}, {"op": "tray_open", "as": "menu_online"},
+                  {"op": "tray_close"}],
+    engine_outage=[attach(), {"op": "sleep", "seconds": 20}, {"op": "tray_open", "as": "menu_reconnected"},
+                   shot("menu-reconnected.png", screen=True), {"op": "tray_close"}],
+    check=check_tray_capture_offline)
+
+
+def check_tray_report(ctx):
+    return [signed_in(ctx),
+            ok("the menu bar entry opened the feedback dialog", captured(ctx, "report_dialog") is True,
+               captured(ctx, "report_dialog")),
+            *tray_journeys.feedback_filed_once((ctx.readback or {}).get("items"), ctx.nonce)]
+
+
+journey(
+    id="chat-first-13-desktop-tray-report-problem",
+    title="Report a problem from the menu bar files one desktop report",
+    persona="Desktop user signed in to a workspace",
+    action="Sign in, select Report a problem… in the menu bar, describe the problem and select Send.",
+    expected="The menu bar entry opens the feedback dialog; the report is filed once in the feedback Inbox and "
+             "carries client_kind desktop.",
+    basis=[(GUIDE, 98, "| **Report a problem…** |"), (COPY, 36, "Report a problem…"), (COPY, 47, "What happened?"),
+           (COPY, 80, "Send"), (COPY, 89, "Thanks, your report arrived.")],
+    signin_fixture=True, http_readback=True, timeout=300,
+    phases=[SIGNED_IN,
+            [attach(), {"op": "sleep", "seconds": 5},
+             {"op": "tray_press", "any": ["Report a problem…"], "contains": False, "assert": True},
+             text("What happened?", timeout=12, assert_=True, label="feedback dialog"),
+             {"op": "probe_text", "any": ["What happened?"], "as": "report_dialog"}, shot("report-dialog.png"),
+             field_(["What happened?"], "QA tray report {nonce}: the menu bar badge stays empty."),
+             press("Send", roles=["AXButton"]),
+             text("Thanks, your report arrived.", timeout=25, assert_=True), shot("report-sent.png")]],
+    continuation=REGISTERED,
+    check=check_tray_report)
 
 
 def by_id():

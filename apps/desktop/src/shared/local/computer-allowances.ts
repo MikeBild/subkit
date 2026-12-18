@@ -153,6 +153,14 @@ export function appAccess(snapshot: ComputerSnapshot, running: RunningApp): AppV
   return app ? { ok: true, app } : deny("outside_allowance");
 }
 
+export function appNotListedYet(snapshot: ComputerSnapshot, running: RunningApp): boolean {
+  if (!snapshot.enabled || running.bundle_id === null) return false;
+  if (classifyApp(running.bundle_id, running.name, MAC).access === "blocked") return false;
+  const bundleId = running.bundle_id;
+  if (snapshot.keep_out.some((entry) => sameBundle(entry.bundle_id, bundleId))) return false;
+  return !snapshot.apps.some((entry) => sameBundle(entry.bundle_id, bundleId));
+}
+
 export type ComputerMode = "workflow" | "personal";
 
 export function modeOf(command: Pick<DeviceCommand, "execution_id">): ComputerMode {
