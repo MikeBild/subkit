@@ -5824,10 +5824,6 @@
             "type": "boolean",
             "description": "True when the person set ask_before_writing themselves; false when it inherits the workspace default."
           },
-          "workspace_mcp_changes_without_grant": {
-            "type": "boolean",
-            "description": "Whether the workspace lets reversible changes to SubKit from AI clients run without an approval link. It overrides an inherited ask_before_writing, never a chosen one."
-          },
           "default_environment": {
             "type": "string",
             "enum": [
@@ -5957,7 +5953,6 @@
         "required": [
           "ask_before_writing",
           "ask_before_writing_chosen",
-          "workspace_mcp_changes_without_grant",
           "default_environment",
           "approver",
           "notifications",
@@ -6226,8 +6221,11 @@
         "type": "object",
         "properties": {
           "ask_before_writing": {
-            "type": "boolean",
-            "description": "The person's rule: always ask before a step writes, even when the job covers it."
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "The person's rule: true always asks before a step writes, even when the job or a workspace setting covers it; null follows the workspace again."
           },
           "default_environment": {
             "type": "string",
@@ -54251,36 +54249,326 @@
           "uses"
         ]
       },
-      "WorkspaceMcpChangeApprovals": {
+      "WorkspaceApprovalClasses": {
         "type": "object",
         "properties": {
-          "without_grant": {
-            "type": "boolean",
-            "description": "True when reversible changes to SubKit that an AI client makes over MCP run without an approval link."
+          "profile": {
+            "type": "string",
+            "enum": [
+              "careful",
+              "standard",
+              "quick",
+              "custom"
+            ],
+            "description": "The preset whose modes match the workspace, or custom."
+          },
+          "classes": {
+            "type": "object",
+            "properties": {
+              "subkit_changes": {
+                "type": "string",
+                "enum": [
+                  "ask",
+                  "allow"
+                ]
+              },
+              "sign_in": {
+                "type": "string",
+                "enum": [
+                  "ask",
+                  "allow"
+                ]
+              },
+              "connector_changes": {
+                "type": "string",
+                "enum": [
+                  "ask",
+                  "allow"
+                ]
+              },
+              "settings_rights": {
+                "type": "string",
+                "enum": [
+                  "ask",
+                  "allow"
+                ]
+              },
+              "runs": {
+                "type": "string",
+                "enum": [
+                  "ask",
+                  "allow"
+                ]
+              }
+            },
+            "required": [
+              "subkit_changes",
+              "sign_in",
+              "connector_changes",
+              "settings_rights",
+              "runs"
+            ],
+            "additionalProperties": false,
+            "description": "Per kind of confirmation: ask, or allow without asking. Applies the same way in chat, AI clients over MCP, Slack, Telegram, Google Chat and task runs."
+          },
+          "profiles": {
+            "type": "object",
+            "properties": {
+              "careful": {
+                "type": "object",
+                "properties": {
+                  "subkit_changes": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  },
+                  "sign_in": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  },
+                  "connector_changes": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  },
+                  "settings_rights": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  },
+                  "runs": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  }
+                },
+                "required": [
+                  "subkit_changes",
+                  "sign_in",
+                  "connector_changes",
+                  "settings_rights",
+                  "runs"
+                ],
+                "additionalProperties": false
+              },
+              "standard": {
+                "type": "object",
+                "properties": {
+                  "subkit_changes": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  },
+                  "sign_in": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  },
+                  "connector_changes": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  },
+                  "settings_rights": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  },
+                  "runs": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  }
+                },
+                "required": [
+                  "subkit_changes",
+                  "sign_in",
+                  "connector_changes",
+                  "settings_rights",
+                  "runs"
+                ],
+                "additionalProperties": false
+              },
+              "quick": {
+                "type": "object",
+                "properties": {
+                  "subkit_changes": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  },
+                  "sign_in": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  },
+                  "connector_changes": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  },
+                  "settings_rights": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  },
+                  "runs": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  }
+                },
+                "required": [
+                  "subkit_changes",
+                  "sign_in",
+                  "connector_changes",
+                  "settings_rights",
+                  "runs"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "careful",
+              "standard",
+              "quick"
+            ]
+          },
+          "fixed": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "delete_revoke",
+                "credentials",
+                "device_sensitive"
+              ]
+            },
+            "description": "Kinds that always ask. No setting changes them."
           },
           "policy": {
             "type": "string",
             "enum": [
-              "approvals.mcp_changes_without_grant"
+              "approvals.classes"
             ]
           }
         },
         "required": [
-          "without_grant",
+          "profile",
+          "classes",
+          "profiles",
+          "fixed",
           "policy"
         ]
       },
-      "UpdateWorkspaceMcpChangeApprovalsBody": {
-        "type": "object",
-        "properties": {
-          "without_grant": {
-            "type": "boolean"
+      "UpdateWorkspaceApprovalClassesBody": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "profile": {
+                "type": "string",
+                "enum": [
+                  "careful",
+                  "standard",
+                  "quick"
+                ]
+              }
+            },
+            "required": [
+              "profile"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "classes": {
+                "type": "object",
+                "properties": {
+                  "subkit_changes": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  },
+                  "sign_in": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  },
+                  "connector_changes": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  },
+                  "settings_rights": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  },
+                  "runs": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  }
+                },
+                "required": [
+                  "subkit_changes",
+                  "sign_in",
+                  "connector_changes",
+                  "settings_rights",
+                  "runs"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "classes"
+            ],
+            "additionalProperties": false
           }
-        },
-        "required": [
-          "without_grant"
-        ],
-        "additionalProperties": false
+        ]
       },
       "ToolApprovalRuleListResponse": {
         "type": "object",
@@ -91074,6 +91362,65 @@
         }
       }
     },
+    "/v1/file-download": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "Download a stored file through a signed link",
+        "description": "Redeems a short-lived link from the download_file tool. The signed token in the query authorizes the download; no bearer token is needed. The link stops working when it expires, the file changes or is removed, or the account that created it loses access.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "The signed token from a download_file link."
+            },
+            "required": true,
+            "description": "The signed token from a download_file link.",
+            "name": "token",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The original file bytes."
+          },
+          "403": {
+            "description": "The link is not valid, has expired, or no longer matches the stored file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link is not valid, has expired, or no longer matches the stored file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The link is not valid, has expired, or no longer matches the stored file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/files/{id}/upload": {
       "put": {
         "tags": [
@@ -95158,12 +95505,12 @@
         }
       }
     },
-    "/v1/workspace/mcp-change-approvals": {
+    "/v1/workspace/approval-classes": {
       "get": {
         "tags": [
           "settings"
         ],
-        "summary": "Read whether AI clients may change SubKit without an approval link",
+        "summary": "Read when SubKit asks before acting",
         "security": [
           {
             "bearerAuth": []
@@ -95175,7 +95522,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkspaceMcpChangeApprovals"
+                  "$ref": "#/components/schemas/WorkspaceApprovalClasses"
                 }
               }
             }
@@ -95196,8 +95543,8 @@
         "tags": [
           "settings"
         ],
-        "summary": "Allow or stop reversible SubKit changes from AI clients without an approval link",
-        "description": "Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Ask before writing” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.",
+        "summary": "Choose a preset or set ask or allow per kind of confirmation",
+        "description": "Deleting and revoking, credentials, and payments, sending and account creation on a device always ask; they are listed in `fixed`. A person who chose “Always ask” for themselves is still asked. Every skipped approval is audited as `tool_policy.confirmation_skipped` with the kind of confirmation.",
         "security": [
           {
             "bearerAuth": []
@@ -95207,7 +95554,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateWorkspaceMcpChangeApprovalsBody"
+                "$ref": "#/components/schemas/UpdateWorkspaceApprovalClassesBody"
               }
             }
           }
@@ -95218,7 +95565,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkspaceMcpChangeApprovals"
+                  "$ref": "#/components/schemas/WorkspaceApprovalClasses"
                 }
               }
             }

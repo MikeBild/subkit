@@ -50,6 +50,33 @@ A suite of `kind: "playwright"` runs `@playwright/test` specs. It gets the evide
 
 Issues are deduplicated by journey and failure signature. A repeated failure comments on the open issue; a failure after a fix reopens it. Closing a `found-by-qa` issue as completed retests its journey.
 
+## Native input and preference journeys
+
+On Apple Silicon macOS with Accessibility access, use the exact signed release tag
+resolved for the nightly run (the historical v12.1.6 setup is not a fixed target):
+
+```sh
+bun qa/runner/cli.ts run --target vX.Y.Z --platform macos-arm64 --only desktop-correct-malformed-invitation-input
+bun qa/runner/cli.ts run --target vX.Y.Z --platform macos-arm64 --only desktop-language-persists
+```
+
+The local suite verifies and installs that release's DMG, records its tag and SHA-256
+in `desktop-subject.json`, runs each case with a disposable profile, and removes the
+locally copied bundle (a verified bundle supplied by the hosted workflow is retained). Each case writes its own `nightly/<id>/result.json` with native
+observations. The language case uses a second process on the same profile and
+restores the original observed selection. Unsupported hosts return 77; a missing
+native capability is not a product failure.
+
+Desktop receipts retain driver assertions with separate expected values, observed
+values and observation channels. Steps that were not reached are marked `not_run`.
+The uploaded `receipts.json` includes the native case verdicts and the actual
+`desktop-subject.json` identity (release tag, DMG SHA-256 and product commit).
+Local runs refuse to launch while Desktop is already running. Cleanup signals only
+processes launched by the runner; an updater relaunch outside that ownership must
+be closed before another phase can start. Browsers opened through LaunchServices
+remain part of the user's session; browsers explicitly spawned by the harness are
+tracked and stopped on completion or failure.
+
 ## Historical Skills inventory coverage
 
 The column toggle (#1355) and name sorting (#1354) are historical contracts for

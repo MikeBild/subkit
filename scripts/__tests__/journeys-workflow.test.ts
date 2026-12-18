@@ -4,7 +4,15 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-type Step = { id?: string; name?: string; run?: string; env?: Record<string, string> };
+type Step = {
+  id?: string;
+  name?: string;
+  run?: string;
+  env?: Record<string, string>;
+  uses?: string;
+  if?: string;
+  with?: { name?: string; path?: string };
+};
 type Job = {
   needs?: string | string[];
   if?: string;
@@ -39,6 +47,21 @@ const ancestorsOf = (name: string): Set<string> => {
 const STATUS_CHECK = /\b(always|cancelled|success|failure)\(\)/;
 
 describe("journeys workflow wiring", () => {
+  test("Linux retains the CLI setup teardown receipt even on failure", () => {
+    const uploads = jobs.linux?.steps?.filter((step) =>
+      step.uses?.startsWith("actions/upload-artifact@"),
+    );
+    expect(uploads).toHaveLength(1);
+    const upload = uploads?.[0];
+    const shard = `journeys-linux-\${{ matrix.shard }}`;
+    expect([shard, `${shard}-attempt-\${{ github.run_attempt }}`]).toContain(upload?.with?.name);
+    expect(upload?.if).toBe("always()");
+    const files = upload?.with?.path?.trim().split("\n") ?? [];
+    expect(files.filter((file) => file.endsWith("/teardown.json"))).toEqual([
+      `\${{ env.REPORT_DIR }}/run/cli-setup-category/evidence/teardown.json`,
+    ]);
+  });
+
   test("every job behind a job that can be skipped checks status itself instead of inheriting the skip", () => {
     const offenders = Object.keys(jobs).filter((name) => {
       const conditionalAncestors = [...ancestorsOf(name)].filter((job) => jobs[job]?.if);
@@ -85,8 +108,9 @@ describe("journeys workflow wiring", () => {
     const summary = join(dir, "summary.md");
     writeFileSync(summary, "");
     if (reports) {
-      mkdirSync(join(dir, "reports"));
-      writeFileSync(join(dir, "reports", "reports.json"), JSON.stringify(reports));
+      const shard = join(dir, "reports", "journeys-linux-1-attempt-1");
+      mkdirSync(shard, { recursive: true });
+      writeFileSync(join(shard, "reports.json"), JSON.stringify(reports));
     }
     const result = spawnSync("bash", ["-c", script], {
       encoding: "utf8",
@@ -163,4 +187,37 @@ describe("journeys workflow wiring", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("::error title=journeys-no-report::");
   });
+});
+
+test("the Linux workbook journey uses the Python that imports openpyxl before the shard runs", () => {
+  const steps = jobs.linux?.steps ?? [];
+  const install = steps.findIndex((step) => step.run?.includes("python3-openpyxl"));
+  const run = steps.findIndex((step) => step.run?.includes("bun qa/runner/cli.ts run "));
+  expect(install).toBeGreaterThanOrEqual(0);
+  expect(run).toBeGreaterThan(install);
+  expect(steps[install]).toMatchObject({
+    if: `\${{ contains(matrix.suites, 'cli-workbook-extract') }}`,
+  });
+  const commands = steps[install]?.run ?? "";
+  expect(commands).toContain("/usr/bin/python3 -c 'from openpyxl import Workbook, load_workbook'");
+  expect(commands).toContain('echo "QA_WORKBOOK_PYTHON=/usr/bin/python3" >> "$GITHUB_ENV"');
+  const launcher = readFileSync(join(ROOT, "qa/cli/workbook-extract-managed.sh"), "utf8");
+  expect(launcher).toContain(`"\${QA_WORKBOOK_PYTHON:-python3}" qa/cli/workbook-extract.py`);
+});
+
+test("the Desktop job runs and uploads journey evidence even when the install step fails", () => {
+  const steps = jobs.desktop?.steps ?? [];
+  const run = steps.find((step) => step.name === "Run Desktop journeys");
+  expect(steps.some((step) => step.id === "resolve")).toBe(true);
+  expect(run?.if).toContain("!cancelled()");
+  expect(run?.if).toContain("steps.resolve.outcome == 'success'");
+
+  const upload = steps.find((step) => step.with?.name?.startsWith("journeys-desktop-attempt-"));
+  const paths = (upload?.with?.path ?? "").split("\n").map((line) => line.trim());
+  const evidence = "$" + "{{ env.REPORT_DIR }}/run/desktop-nightly/evidence/";
+  expect(upload?.if).toBe("always()");
+  expect(paths).toContain(evidence);
+  for (const excluded of ["**/*.dmg", "**/bundle.env", "**/profile/**", "**/console.raw"]) {
+    expect(paths).toContain(`!${evidence}${excluded}`);
+  }
 });

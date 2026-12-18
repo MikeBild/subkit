@@ -4,13 +4,13 @@ Desktop journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 
 **Goal:** Keep the selected native application language after quitting and reopening  
 **Who:** Desktop user  
-**Given:** Hosted Apple Silicon Mac with signed v12.1.6 application and isolated profile. Other native cases have separate outcomes.  
+**Given:** Apple Silicon macOS with the nightly resolved signed Desktop release and an isolated profile.  
 **When:** Change the visible language selection, quit, reopen the same disposable profile in another process and restore the original selection  
 **Read back through:** Signed macOS Desktop Settings via native Accessibility  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `desktop-nightly`
 
 **Then (acceptance criteria):**
 
-1. Nach einem vollständigen Neustart in einem anderen Prozess ist dieselbe im Profil gewählte Sprache markiert. Die ursprüngliche Sprachauswahl lässt sich anschließend wiederherstellen.
+1. After quitting and reopening in another process, the chosen language remains selected. The original selection can then be restored.
 
-Harness: [`qa/desktop/preferences-persistence.swift`](../../../qa/desktop/preferences-persistence.swift)
+Harness: [`qa/desktop/nightly/journeys.py`](../../../qa/desktop/nightly/journeys.py)

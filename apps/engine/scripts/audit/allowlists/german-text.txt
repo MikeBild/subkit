@@ -436,7 +436,6 @@ qa/chat-composer-concurrent/journey.mjs                                         
 qa/chat-package23/r2.mjs                                                                                               2
 qa/chat-package23/r3.mjs                                                                                               1
 qa/chat-package23/r4.mjs                                                                                               3
-qa/chat-package23/r5.mjs                                                                                               1
 qa/cli/cross-file-state/journey.mjs                                                                                    3
 qa/cli/notification-rule-text/journey.mjs                                                                              1
 qa/cli/package27/journey.mjs                                                                                           2
@@ -602,7 +601,7 @@ qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/fixtu
 qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/journey.mjs                                 1
 qa/files-results/package.mjs                                                                                           2
 qa/interop.mjs                                                                                                         1
-qa/journeys/catalog.json                                                                                               2383
+qa/journeys/catalog.json                                                                                               2376
 qa/journeys/cli/category-curator-merge-preserving-target.md                                                            5
 qa/journeys/cli/category-curator-reject-invalid-or-stale-edit.md                                                       5
 qa/journeys/cli/category-curator-rename-preserving-objects.md                                                          5
@@ -992,11 +991,8 @@ qa/journeys/cockpit/workflow-schedule-history-coalesces-same-held-reason.md     
 qa/journeys/cockpit/workspace-monthly-spend-member-task-continues-this-month.md                                        6
 qa/journeys/cockpit/workspace-monthly-spend-park-and-resume-model-work.md                                              6
 qa/journeys/cockpit/workspace-zone-preserves-existing-personal-override.md                                             5
-qa/journeys/desktop/desktop-correct-malformed-invitation-input.md                                                      4
-qa/journeys/desktop/desktop-language-persists.md                                                                       1
 qa/journeys/desktop/desktop-language-switch-localizes-menu-bar.md                                                      1
 qa/journeys/desktop/README.md                                                                                          1
-qa/journeys/http/appointment-rebook-dst-gap.md                                                                         4
 qa/journeys/http/appointment-select-later-dst-fold.md                                                                  5
 qa/journeys/http/auditor-distinguishes-failed-and-successful-execution-completions.md                                  1
 qa/journeys/http/auditor-finds-renamed-task-by-historical-unicode-name.md                                              2

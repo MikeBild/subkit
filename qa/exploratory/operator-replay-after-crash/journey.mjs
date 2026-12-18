@@ -8,7 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 const {QA_BASE: base, QA_OPERATOR_OUTPUT: output, QA_OPERATOR_RUNTIME: runtime,
   QA_OPERATOR_PROJECT: project, QA_OPERATOR_CLI: cli} = process.env;
 assert.equal(new URL(base).hostname, '127.0.0.1');
-assert.match(project, /^subkit-operator-replay-after-crash-[a-z0-9]+$/);
+assert.match(project, /^[a-z0-9][a-z0-9_-]+$/);
 const keyPath = join(runtime, 'operator-key');
 const record = data => appendFileSync(join(output, 'runtime.jsonl'),
   JSON.stringify({...data, at: new Date().toISOString()}) + '\n');
@@ -35,8 +35,8 @@ function goal(id, expected, actual, passed) {
 }
 
 async function screenshot(name, path, actor, verify) {
-  const {chromium} = await import('playwright');
-  const browser = await chromium.launch({executablePath: '/usr/bin/chromium', args: ['--no-sandbox']});
+  const {chromium} = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
+  const browser = await chromium.launch({executablePath: process.env.QA_CHROMIUM ?? '/usr/bin/chromium', args: ['--no-sandbox']});
   try {
     const page = await browser.newPage({viewport: {width: 1280, height: 720},
       extraHTTPHeaders: {authorization: 'Bearer ' + actor}});
@@ -54,36 +54,32 @@ function engineEvents() {
     try {return [JSON.parse(line)];} catch {return [];}
   });
 }
-const local = await fetch(base + '/v1/identity/local-session', {
-  method: 'POST',
-  headers: {'content-type': 'application/json',
-    'x-subkit-launch-secret': readFileSync('launch-secret', 'utf8').trim()},
-  body: JSON.stringify({device_id: 'c9e07787-1ad5-44f4-b6a3-8a46e4cc9a20',
-    device_label: 'QA operator launch', owner: {name: 'QA Workspace Owner'}}),
-});
-assert.equal(local.status, 200);
-const installation = (await local.json()).installation_id;
-const cookie = local.headers.getSetCookie()[0].split(';', 1)[0];
-const session = async (path, body, csrf) => {
-  const response = await fetch(base + '/cockpit/i/' + installation + '/api' + path, {
-    method: body ? 'POST' : 'GET',
-    headers: {cookie, origin: base, 'content-type': 'application/json', ...(csrf && {'x-subkit-csrf': csrf})},
-    body: body && JSON.stringify(body),
-  });
-  const data = await response.json();
-  if (!response.ok) record({event:'setup-refusal',route:path,status:response.status,
-    code:typeof data.code==='string' && /^[a-z_]+$/.test(data.code) ? data.code : null});
-  assert.ok(response.ok, 'Local operator session HTTP ' + response.status);
-  return data;
-};
-const {csrf_token: csrf} = await session('/v1/cockpit/bootstrap');
-const who = await session('/v1/identity/whoami');
-key = (await session('/v1/identity/api-keys',
-  {name: 'QA operator key', owner_kind: 'user', owner_id: who.id}, csrf)).plaintext_key;
+const boot = await http('/v1/bootstrap/complete', {body:{
+  token:readFileSync('bootstrap-token','utf8'), admin_email:'crash@subkit-qa.example',
+  tenant_name:'Synthetic Crash QA', llm_provider:'mock', llm_api_key:'mock',
+}});
+assert.ok([200,201].includes(boot.status), 'Synthetic server bootstrap');
+key = (await http('/v1/identity/api-keys', {auth:true,actor:boot.body.api_key,body:{
+  owner_kind:'user',owner_id:boot.body.user_id,name:'Crash QA operator',
+  expires_at:new Date(Date.now()+3600000).toISOString(),
+}})).body.plaintext_key;
 assert.ok(key);
-writeFileSync(keyPath, key, {mode: 0o600});
-
-
+writeFileSync(keyPath,key,{mode:0o600});
+const {chromium} = await import(process.env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
+const operatorBrowser = await chromium.launch({executablePath:process.env.QA_CHROMIUM ?? '/usr/bin/chromium'});
+const operatorPage = await operatorBrowser.newPage();
+const session = async (path, body, csrf) => {
+  const response = await operatorPage.evaluate(async ({path,body,csrf}) => {
+    const response = await fetch(path, {
+      method:body ? 'POST':'GET',
+      headers:{'content-type':'application/json',...(csrf && {'x-subkit-csrf':csrf})},
+      body:body && JSON.stringify(body),
+    });
+    return {status:response.status,body:await response.json()};
+  }, {path,body,csrf});
+  assert.ok(response.status>=200 && response.status<300, 'Operator session HTTP '+response.status);
+  return response.body;
+};
 
 const fixtureEvents = [];
 function receive(label, phase) {
@@ -113,7 +109,7 @@ const fixture = createServer((req, res) => {
   }
   res.writeHead(404).end();
 });
-await new Promise(resolve => fixture.listen(0, '127.0.0.1', resolve));
+await new Promise(resolve => fixture.listen(Number(process.env.QA_FIXTURE_PORT ?? 0), '127.0.0.1', resolve));
 const fixtureOrigin = 'http://127.0.0.1:' + fixture.address().port;
 
 async function execution(id,actor) {
@@ -127,6 +123,14 @@ async function execution(id,actor) {
 }
 
 try {
+  await operatorPage.goto(base,{waitUntil:'domcontentloaded'});
+  await operatorPage.getByTestId('auth-provider-api-key').click();
+  const field = operatorPage.locator('input[name="api_key"]');
+  await field.fill(key);
+  await field.locator('xpath=ancestor::form').locator('button[type="submit"]').click();
+  await operatorPage.waitForURL(/\/cockpit(?:[/?#]|$)/);
+  const {csrf_token:csrf} = await session('/v1/cockpit/bootstrap');
+  const who = await session('/v1/identity/whoami');
   assert.equal((await http('/v1/settings/egress.mode',{auth:true,method:'PUT',body:{value:'permissive'}})).status,200);
   const connector = await http('/v1/connectors',{auth:true,body:{
     name:'Synthetic restart receipt',slug:'qa-restart-receipt',driver:'http',auth_type:'none',
@@ -258,6 +262,7 @@ try {
   assert.ok(logs.some(row=>row.executionId===id));
   if (!passed) process.exitCode=1;
 } finally {
+  await operatorBrowser.close();
   fixture.closeAllConnections();
   await new Promise(resolve=>fixture.close(resolve));
 }

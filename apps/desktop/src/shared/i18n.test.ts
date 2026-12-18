@@ -15,6 +15,7 @@ const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
 
 const SAME_GERMAN_VALUE_ALLOWED: MessageKey[] = [
   "app.name",
+  "askApp.allow",
   "tray.open",
   "menu.servers",
   "report.title",

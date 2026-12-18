@@ -110,6 +110,24 @@ const authorizeMcpConnectorOperation = defineOperation<
           "engine_public_url_missing",
           "engine has no resolvable public origin — set server.public_base_url (it must be an HTTPS URL reachable by the external authorization server)",
         );
+      case "redirect_not_allowed":
+        return reject.status(
+          400,
+          "mcp_redirect_uri_not_allowed",
+          started.problem === "insecure"
+            ? "the sign-in return address must use HTTPS unless it stays inside this computer or the local network"
+            : "the sign-in return address is not a valid web address",
+          { redirect_uri: started.redirect_uri },
+          "set server.public_base_url to the HTTPS address the authorization server can send people back to",
+        );
+      case "registration_failed":
+        return reject.status(
+          502,
+          "mcp_registration_failed",
+          "the authorization server does not let SubKit register itself as a client",
+          { issuer: started.issuer },
+          "register an app with this authorization server and enter its public client ID on the connector",
+        );
       case "start_failed":
         return reject.status(
           502,
@@ -194,7 +212,7 @@ export function registerConnectorMcpRoutes(app: OpenAPIHono<AppEnv>): void {
     const failure =
       started.failure === "not_found"
         ? "connector_gone"
-        : started.failure === "no_public_address"
+        : started.failure === "no_public_address" || started.failure === "redirect_not_allowed"
           ? "no_public_address"
           : "not_startable";
     return resultResponse(c, signInFailedPage(requestLocale(c), "chat", failure));
@@ -361,6 +379,7 @@ export function registerConnectorMcpRoutes(app: OpenAPIHono<AppEnv>): void {
       const result = await sdkAuth(provider, {
         serverUrl: server.url,
         authorizationCode: q.code,
+        ...(q.iss ? { iss: q.iss } : {}),
         fetchFn: provider.fetch,
       });
       if (result !== "AUTHORIZED") {
@@ -439,6 +458,10 @@ export function registerConnectorMcpRoutes(app: OpenAPIHono<AppEnv>): void {
         error_class: err instanceof Error ? err.name : "Error",
         error: redactUpstreamDetail(err instanceof Error ? err.message : String(err)),
       });
+      if (err instanceof Error && err.name === "IssuerMismatchError") {
+        await failAudit("issuer_mismatch");
+        return failed("issuer_mismatch");
+      }
       await failAudit("token_exchange_failed");
       return failed("exchange_failed");
     }

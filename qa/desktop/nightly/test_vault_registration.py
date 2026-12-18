@@ -80,32 +80,53 @@ class DispatchTest(unittest.TestCase):
     def test_each_case_has_a_targeted_nightly_launcher(self):
         for case in vb.CASES:
             with self.subTest(case):
-                argv = vb.dispatch_args(case)
-                self.assertEqual(argv[:4], ["gh", "workflow", "run", "nightly-desktop-macos.yml"])
+                argv = vb.dispatch_args(case, "v14.12.1")
+                self.assertEqual(argv[:4], ["gh", "workflow", "run", "journeys.yml"])
                 self.assertIn("only=" + case, argv)
-                self.assertIn("reserve=true", argv)
-                # The runner selects exactly that case and nothing else.
-                self.assertEqual(run.select([j.id for j in journeys.JOURNEYS], None, [case]), [case])
-        self.assertIn("reserve=false", vb.dispatch_args(MODEL_CASE, reserve=False))
+                self.assertIn("target=v14.12.1", argv)
+                self.assertIn(case, journeys.by_id())
+        for target in ("main", "", "14.12.1", "v14.12.1 extra"):
+            with self.assertRaises(ValueError):
+                vb.dispatch_args(MODEL_CASE, target)
         with self.assertRaises(KeyError):
-            vb.dispatch_args("desktop-vault-unknown")
+            vb.dispatch_args("desktop-vault-unknown", "v14.12.1")
 
     def test_shell_entry_points_preview_their_own_dispatch_from_any_directory(self):
         for case in vb.CASES:
             with self.subTest(case):
                 launcher = ledger.ROOT / "qa/exploratory" / case / "local.sh"
                 self.assertTrue(os.access(launcher, os.X_OK), f"missing executable for {case}")
-                preview = subprocess.run([launcher, "--no-reserve"], cwd="/", capture_output=True,
+                preview = subprocess.run([launcher, "--target", "v14.12.1", "--no-reserve"], cwd="/", capture_output=True,
                                          text=True, check=True)
                 self.assertEqual(shlex.split(preview.stdout), [
-                    "gh", "workflow", "run", "nightly-desktop-macos.yml", "-f", "only=" + case,
-                    "-f", "reserve=false",
+                    "gh", "workflow", "run", "journeys.yml", "-f", "mode=run", "-f", "target=v14.12.1",
+                    "-f", "trigger=manual", "-f", "only=" + case,
                 ])
 
-    def test_workflow_patch_uses_the_tested_selection(self):
-        patch = (Path(run.__file__).resolve().parents[3] /
-                 "features/QA-16-1340-desktop-browser-sign-in-pay/workflows.patch").read_text()
-        self.assertIn("vault_browser.py selected", patch)
+    def test_live_workflow_and_catalog_select_the_registered_desktop_cases(self):
+        workflow = (ledger.ROOT / ".github/workflows" / vb.WORKFLOW).read_text()
+        self.assertIn('plan --subject "$desktop_subject" --platform macos-arm64 --shards 1 --only "$ONLY"', workflow)
+        self.assertIn('--only "$ONLY" --trigger "$TRIGGER"', workflow)
+        catalog = json.loads((ledger.ROOT / "qa/journeys/catalog.json").read_text())
+        suite = catalog["suites"]["desktop-nightly"]
+        self.assertEqual(suite["platform"], "macos-arm64")
+        self.assertEqual(suite["subjects"], ["release"])
+        self.assertTrue(set(vb.CASES).issubset(suite["cases"]))
+        registered = {row["id"] for row in catalog["journeys"]
+                      if row.get("suite") == "desktop-nightly" and row["status"] in ("automated", "known-failing")}
+        self.assertTrue(set(vb.CASES).issubset(registered))
+        for case in vb.CASES:
+            with self.subTest(case):
+                self.assertEqual(run.select(suite["cases"], None, [case]), [case])
+
+    def test_dispatch_requires_explicit_target_and_no_reservation(self):
+        case = next(iter(vb.CASES))
+        with patch.object(subprocess, "run") as dispatch:
+            for args in (["--target", "v14.12.1"], ["--no-reserve"], ["--target", "main", "--no-reserve"]):
+                with self.assertRaises(SystemExit) as failure:
+                    vb.main(["dispatch", case, "--run", *args])
+                self.assertEqual(failure.exception.code, 2)
+            dispatch.assert_not_called()
 
 
 class SourceProofTest(unittest.TestCase):
@@ -176,7 +197,12 @@ class ReservationTest(unittest.TestCase):
                 {"id": case, "carried_forward": {"from": "v13.0.0"}} for case in (carried, other)
             ]}))
             state = {"computed_at": "now", "free_budget": 10, "open_reservations": {}}
-            with patch.object(ledger, "REVIEWS", reviews), patch.object(ledger, "budget", return_value=state):
+            coverage = root / "qa/coverage"
+            coverage.mkdir(parents=True)
+            (coverage / "release-pin.json").write_text(json.dumps({"tag": release["tag"], "desktop": True}))
+            with (patch.object(ledger, "ROOT", root), patch.object(ledger, "REVIEWS", reviews),
+                  patch.object(ledger, "budget", return_value=state),
+                  patch.object(ledger, "budget_allowance", return_value=10)):
                 run_dir = root / "targeted"
                 ledger.reserve(run_dir, release, only=[fresh, carried])
                 goals = json.loads((run_dir / "reservation.json").read_text())["goals"]

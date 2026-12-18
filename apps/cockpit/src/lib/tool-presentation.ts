@@ -139,6 +139,10 @@ const BACKGROUND_TOOLS: Record<string, BackgroundWords> = {
     active: "tool.background.readFile.active",
     past: "tool.background.readFile.past",
   },
+  download_file: {
+    active: "tool.background.downloadFile.active",
+    past: "tool.background.downloadFile.past",
+  },
   fetch_connector_docs: {
     active: "tool.background.fetchConnectorDocs.active",
     past: "tool.background.fetchConnectorDocs.past",

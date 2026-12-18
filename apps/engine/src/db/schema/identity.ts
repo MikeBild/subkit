@@ -81,7 +81,10 @@ export const tenants = pgTable(
       withTimezone: true,
     }),
     workflow_approval_policy_changed_by: uuid("workflow_approval_policy_changed_by"),
-    mcp_changes_without_grant: boolean("mcp_changes_without_grant").default(false).notNull(),
+    approval_classes: jsonb("approval_classes")
+      .$type<Record<string, "ask" | "allow">>()
+      .default({})
+      .notNull(),
     spend_limit_usd: numeric("spend_limit_usd", { precision: 12, scale: 2, mode: "number" })
       .default(50)
       .notNull(),

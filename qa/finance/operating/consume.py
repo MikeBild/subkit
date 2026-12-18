@@ -1,17 +1,32 @@
 """Independently reconcile the downloaded UTF-8 usage CSV in decimal units."""
 import csv
-from collections import defaultdict
+import re
+from collections import Counter, defaultdict
 from decimal import Decimal
 import json
 import sys
 
+release = re.fullmatch(r"v(\d+)\.\d+\.\d+", sys.argv[2])
+assert release, "Missing release version"
+dimensions = ["AI connection ID", "Region"] if int(release[1]) >= 14 else []
 with open(sys.argv[1], encoding="utf-8-sig", newline="") as file:
     reader = csv.DictReader(file, strict=True)
     assert reader.fieldnames == [
         "Hour", "Origin", "Model", "AI calls", "Input tokens", "Output tokens",
         "Cache read", "Cache written", "Cost", "Currency",
-    ], reader.fieldnames
+    ] + dimensions, reader.fieldnames
     rows = list(reader)
+assert rows and all(None not in row and None not in row.values() for row in rows), "Invalid CSV width"
+if dimensions:
+    grouped = json.load(sys.stdin)
+    expected = Counter(
+        (bucket["ts"][:13], group["key"]["model"], bucket["calls"],
+         group["key"].get("connection") or "", group["key"].get("region") or "")
+        for group in grouped["groups"] for bucket in group["buckets"]
+    )
+    actual = Counter((row["Hour"], row["Model"], int(row["AI calls"]),
+                      row["AI connection ID"], row["Region"]) for row in rows)
+    assert actual == expected, "CSV dimensions differ from the selected API buckets"
 active = [row for row in rows if int(row["AI calls"])]
 models = defaultdict(lambda: {"calls": 0, "input": 0, "output": 0, "cache_read": 0,
                              "cache_written": 0, "cost": Decimal(0), "currency": set()})

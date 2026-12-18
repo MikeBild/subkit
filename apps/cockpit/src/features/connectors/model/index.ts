@@ -112,6 +112,7 @@ export {
   DEFAULT_SIGN_IN,
   EMPTY_OAUTH_CLIENT,
   EMPTY_SIGNED_JWT,
+  editOAuthFieldsOf,
   localCommandHash,
   localCommandUnconfirmed,
   localConnectorErrorKey,

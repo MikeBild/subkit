@@ -22,19 +22,16 @@ class LocalCompletionTest(unittest.TestCase):
     def test_stdio_observes_server_tool_name_after_opening_tools(self):
         phase = journeys.by_id()['desktop-user-confirms-stdio-connector-in-local-workspace'].phases[0]
         allow = next(i for i, step in enumerate(phase) if step.get('any') == ['Allow and start command'])
-        visible = {'Tools', 'Environment names'}  # incidental text is not the tool readback
-        observed = False
-        captured = False
-        for step in phase[allow + 1:]:
-            targets = set(step.get('any', [])) & visible
-            if step['op'] == 'press' and targets == {'Tools'}:
-                visible = {'Environment names'}
-            elif step['op'] == 'press' and targets == {'Environment names'}:
-                visible = {'Details'}
-            elif step['op'] == 'press' and targets == {'Details'}:
-                visible = {'env_dump'}
-            elif step['op'] == 'wait_text' and step.get('assert') and targets == {'env_dump'}:
-                observed = True
-            elif step['op'] == 'texts' and step.get('as') == 'tool_screen':
-                captured = observed
-        self.assertTrue(observed and captured, 'must retain the actual server tool name')
+        steps = phase[allow + 1:]
+        self.assertEqual(steps[0].get('any'), ['Tools'])
+        title = next(i for i, step in enumerate(steps)
+                     if step['op'] == 'wait_text' and step.get('assert')
+                     and step.get('any') == ['Environment names'])
+        self.assertEqual(steps[title + 1]['op'], 'press')
+        self.assertEqual(steps[title + 1].get('any'), ['Environment names'])
+        self.assertEqual(steps[title + 2]['op'], 'stdio_ax_observation')
+        self.assertEqual(steps[title + 3]['op'], 'stdio_tool_details')
+        self.assertFalse(any(step['op'] == 'press' and step.get('any') == ['Details']
+                             for step in steps))
+        # Exact-name capture and ambiguity rejection are exercised by the
+        # compiled stdio_details_test.py replay; this checks journey wiring.

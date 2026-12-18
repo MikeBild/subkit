@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+import { deflateSync } from "node:zlib";
 import { and, eq } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../../auth/types.ts";
 import { auditLog, externalApprovalPolicies, files } from "../../../db/schema/index.ts";
@@ -53,11 +54,12 @@ async function approvedFullCall(
   deps: DispatchDeps,
   connector_id: string,
   path: string,
+  extra: Record<string, unknown> = {},
 ): Promise<ToolEnvelope> {
   const pending = await dispatchTool(deps, {
     surface: "mcp",
     name: "call_connector",
-    args: { connector_id, method: "GET", path, response_mode: "full" },
+    args: { connector_id, method: "GET", path, response_mode: "full", ...extra },
   });
   expect(pending.status).toBe("needs_confirm");
   if (pending.status !== "needs_confirm") throw new Error("Egress did not ask");
@@ -112,6 +114,37 @@ function expectEgressAsk(envelope: ToolEnvelope): string {
   expect(JSON.stringify(envelope.confirm)).toContain("egress");
   expect(JSON.stringify(envelope)).not.toContain("AGB-START");
   return envelope.confirm.tool_call_id;
+}
+
+function scanOnlyPdf(pages: number): Buffer {
+  const pixels = deflateSync(Buffer.alloc(64 * 64 * 3, 200)).toString("binary");
+  const pageIds = Array.from({ length: pages }, (_, index) => 3 + index * 3);
+  const objects = [
+    "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+    `2 0 obj\n<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pages} >>\nendobj\n`,
+  ];
+  for (const id of pageIds) {
+    const content = "q 595 0 0 842 0 0 cm /Scan Do Q";
+    objects.push(
+      `${id} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${id + 1} 0 R /Resources << /XObject << /Scan ${id + 2} 0 R >> >> >>\nendobj\n`,
+      `${id + 1} 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n`,
+      `${id + 2} 0 obj\n<< /Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${pixels.length} >>\nstream\n${pixels}\nendstream\nendobj\n`,
+    );
+  }
+  const header = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  let body = "";
+  for (const object of objects) {
+    offsets.push(Buffer.byteLength(header + body, "binary"));
+    body += object;
+  }
+  let xref = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) xref += `${offset.toString().padStart(10, "0")} 00000 n \n`;
+  const start = Buffer.byteLength(header + body, "binary");
+  return Buffer.from(
+    `${header}${body}${xref}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`,
+    "binary",
+  );
 }
 
 describe("large documents over MCP call_connector", () => {
@@ -270,6 +303,103 @@ describe("large documents over MCP call_connector", () => {
     await setEgressRules(env.tenant_id, [{ connector_id: env.connector_id, mode: "allow" }]);
     const text = okData(await readFile(deps, { file: stored?.$file }));
     expect(String(text.text)).toContain("Rechnung");
+  }, 60_000);
+
+  test("a Gmail attachment keeps the name the caller passes from the message part", async () => {
+    const env = await seedProbeConnector({ slug: "gmail_named_attachment" });
+    const deps = depsFor(principalFor(env.tenant_id, "81111111-1111-4111-8111-111111111111"));
+    const pdf = buildPdfPagesFixture(["Rechnung 2602064"], 16 * 1024);
+    const attachment = {
+      status: 200,
+      headers: { "content-type": "application/json; charset=UTF-8" },
+      body: JSON.stringify({ size: pdf.byteLength, data: pdf.toString("base64url") }),
+    };
+    const path = "/gmail/v1/users/me/messages/m2/attachments/a2";
+
+    setNextResponse(attachment);
+    const unnamed = okData(await approvedFullCall(deps, env.connector_id, path));
+    expect((unnamed.files as Array<{ filename: string }>)[0]?.filename).toBe(
+      "gmail_named_attachment-file.pdf",
+    );
+
+    setNextResponse(attachment);
+    const shape = okData(
+      await dispatchTool(deps, {
+        surface: "mcp",
+        name: "call_connector",
+        args: { connector_id: env.connector_id, method: "GET", path, filename: "2602064.pdf" },
+      }),
+    );
+    expect(shape.binary_content).toEqual([expect.objectContaining({ filename: "2602064.pdf" })]);
+
+    setNextResponse(attachment);
+    const named = okData(
+      await approvedFullCall(deps, env.connector_id, path, { filename: "2602064.pdf" }),
+    );
+    const [stored] = named.files as Array<Record<string, unknown>>;
+    expect(stored).toMatchObject({ filename: "2602064.pdf", content_type: "application/pdf" });
+    const [row] = await ctx.db
+      .select({ filename: files.filename })
+      .from(files)
+      .where(eq(files.id, String(stored?.$file).slice(4)));
+    expect(row?.filename).toBe("2602064.pdf");
+    expect(String(stored?.$file)).toBe(
+      String((unnamed.files as Array<{ $file: string }>)[0]?.$file),
+    );
+
+    setNextResponse(attachment);
+    const later = okData(
+      await approvedFullCall(deps, env.connector_id, path, { filename: "Kopie.pdf" }),
+    );
+    expect((later.files as Array<{ filename: string }>)[0]?.filename).toBe("2602064.pdf");
+    const renames = await ctx.db
+      .select({ id: auditLog.id })
+      .from(auditLog)
+      .where(and(eq(auditLog.tenant_id, env.tenant_id), eq(auditLog.action, "file.renamed")));
+    expect(renames).toHaveLength(1);
+  }, 60_000);
+
+  test("a passed name fills in for a binary body but never overrides Content-Disposition", async () => {
+    const env = await seedProbeConnector({ slug: "pdf_named_download" });
+    const deps = depsFor(principalFor(env.tenant_id, "91111111-1111-4111-8111-111111111111"));
+    const pdf = buildPdfPagesFixture(["Beleg"], 1024);
+
+    setNextResponse({ status: 200, headers: { "content-type": "application/pdf" }, body: pdf });
+    const bare = okData(
+      await approvedFullCall(deps, env.connector_id, "/blob/123", { filename: "Beleg 7" }),
+    );
+    expect((bare.files as Array<{ filename: string }>)[0]?.filename).toBe("Beleg 7.pdf");
+
+    setNextResponse({
+      status: 200,
+      headers: {
+        "content-type": "application/pdf",
+        "content-disposition": 'attachment; filename="Server.pdf"',
+      },
+      body: buildPdfPagesFixture(["Beleg Server"], 1024),
+    });
+    const disposed = okData(
+      await approvedFullCall(deps, env.connector_id, "/blob/124", { filename: "Mine.pdf" }),
+    );
+    expect((disposed.files as Array<{ filename: string }>)[0]?.filename).toBe("Server.pdf");
+  }, 60_000);
+
+  test("a PDF made only of scanned pages says it has no text layer", async () => {
+    const env = await seedProbeConnector({ slug: "scan_only" });
+    const deps = depsFor(principalFor(env.tenant_id, "71111111-1111-4111-8111-111111111111"));
+    const { row } = await persistInlineUpload(ctx.db, {
+      tenant_id: env.tenant_id,
+      actor_id: null,
+      filename: "Vertrag.pdf",
+      content_type: "application/pdf",
+      bytes: scanOnlyPdf(3),
+    });
+    await setEgressRules(env.tenant_id, [{ connector_id: null, mode: "allow" }]);
+    const result = await readFile(deps, { file: `fid_${row.id}` });
+    expect(result.status).toBe("error");
+    if (result.status !== "error") throw new Error("expected an error");
+    expect(result.error_code).toBe("file_no_text_layer");
+    expect(result.message).toContain("scanned images");
   }, 60_000);
 
   test("read_file pages long text with next_offset until it is null", async () => {

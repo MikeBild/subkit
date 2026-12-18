@@ -283,8 +283,12 @@ try {
         await page.getByTestId('run-detail-step-' + index).click();
         const sheet = page.getByTestId('run-step-sheet');
         const technical = sheet.getByTestId('run-step-technical');
-        await technical.getByText('Technical details', { exact: true }).first().click();
-        await technical.getByText(text, { exact: false }).first().waitFor({ timeout: 7000 });
+        const toggle = technical.getByTestId('run-step-technical-toggle');
+        await toggle.click();
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+        const block = technical.getByTestId(index === 0 ? 'run-step-output' : 'run-step-error');
+        await block.locator('code').filter({ hasText: text }).waitFor({ state: 'visible', timeout: 7000 });
+        assert.ok((await block.locator('code').innerText()).includes(text));
         ui.push({ step: steps[index].step_key, evidence: text });
         await page.screenshot({ path: out + '/step-' + index + '.png', animations: 'disabled' });
         await sheet.getByTestId('run-step-close').click();

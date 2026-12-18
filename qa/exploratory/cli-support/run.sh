@@ -34,9 +34,10 @@ SUBKIT_DB_PASSWORD=$(openssl rand -hex 24)
 MASTER_KEY=$(openssl rand -hex 32)
 SUBKIT_BOOTSTRAP_KEY=$(openssl rand -hex 32)
 export SUBKIT_HOST_PORT=${SUBKIT_HOST_PORT:-39075} SUBKIT_DB_PORT=${SUBKIT_DB_PORT:-35475}
+export BIND_ADDRESS=127.0.0.1
 export QA_BASE="http://127.0.0.1:$SUBKIT_HOST_PORT"
 project=${QA_PROJECT:-subkit-support-${suffix,,}}
-compose=(docker compose -p "$project" -f "$QA_RUNTIME/docker-compose.yml" -f qa/exploratory/notifications/compose.yml)
+compose=(docker compose -p "$project" -f "$QA_RUNTIME/docker-compose.yml" -f qa/exploratory/notifications/compose.yml -f qa/exploratory/cli-support/compose.yml)
 mkdir -p "$QA_RUNTIME/evidence"
 cleanup() {
   rm -f "$QA_RUNTIME/key"
@@ -48,7 +49,7 @@ cleanup() {
   date -u +%FT%TZ > "$QA_RUNTIME/end"
 }
 trap cleanup EXIT
-"${compose[@]}" up -d --wait --wait-timeout 180
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up -d --wait --wait-timeout 180
 actual=$(docker inspect "$("${compose[@]}" ps -q engine)" --format '{{.Image}}')
 test "$actual" = "$(jq -r .engine_config_digest "$QA_RUNTIME/release.json")"
 printf '%s\n' "$actual" > "$QA_RUNTIME/evidence/observed-engine-config-digest"

@@ -57,7 +57,6 @@ describe("setup choices of the signed-in person", () => {
     expect(body).toEqual({
       ask_before_writing: true,
       ask_before_writing_chosen: false,
-      workspace_mcp_changes_without_grant: false,
       default_environment: "dev",
       approver: { kind: "self" },
       notifications: {
@@ -146,6 +145,25 @@ describe("setup choices of the signed-in person", () => {
     const saved = await putSetup(headers(owner), { monthly_spend_usd: 200 });
     expect(saved.status).toBe(200);
     expect(saved.body.spend).toEqual({ limit_usd: 200, can_change: true });
+  });
+
+  test("a person can choose “Ask before writing” and later follow the workspace again", async () => {
+    const owner = await login("setup-ask-first");
+    const chosen = await putSetup(headers(owner), { ask_before_writing: false });
+    expect(chosen.status).toBe(200);
+    expect(chosen.body).toMatchObject({
+      ask_before_writing: false,
+      ask_before_writing_chosen: true,
+    });
+    const follows = await putSetup(headers(owner), { ask_before_writing: null });
+    expect(follows.status).toBe(200);
+    expect(follows.body).toMatchObject({
+      ask_before_writing: true,
+      ask_before_writing_chosen: false,
+    });
+    expect((await getSetup(headers(owner))).body).toMatchObject({
+      ask_before_writing_chosen: false,
+    });
   });
 
   test("choices are stored field by field, read back and audited", async () => {

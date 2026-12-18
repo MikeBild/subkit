@@ -140,14 +140,86 @@ interface Selection {
 }
 
 export function sourceReferenceKey(path: string): string {
-  const parts = path.split("/");
-  const base = parts.at(-1) ?? path;
-  return base === "index.ts" || base === "index.tsx" ? parts.slice(-2).join("/") : base;
+  return path.split("/").slice(-2).join("/");
 }
 
-export function referencesSource(testText: string, path: string): boolean {
-  const key = sourceReferenceKey(path).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`["'\`/]${key}["'\`]`).test(testText);
+const QUOTE = "[\"'`]";
+const SEGMENT = "[^\"'`\\s]*";
+const QUOTES = "\"'`";
+const MAX_JOIN_SEGMENTS = 8;
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function isSpace(char: string | undefined): boolean {
+  return char !== undefined && /\s/.test(char);
+}
+
+function skipSpaceBack(text: string, end: number): number {
+  let at = end;
+  while (at > 0 && isSpace(text[at - 1])) at -= 1;
+  return at;
+}
+
+function precedingListLiterals(text: string, start: number, limit: number): string[] {
+  const out: string[] = [];
+  let at = start;
+  while (out.length < limit) {
+    let cursor = skipSpaceBack(text, at);
+    if (text[cursor - 1] !== ",") break;
+    cursor = skipSpaceBack(text, cursor - 1);
+    const quote = text[cursor - 1];
+    if (quote === undefined || !QUOTES.includes(quote)) break;
+    let open = cursor - 2;
+    while (open >= 0 && !QUOTES.includes(text[open] ?? "") && !isSpace(text[open])) open -= 1;
+    if (open < 0 || text[open] !== quote) break;
+    out.unshift(text.slice(open + 1, cursor - 1));
+    at = open;
+  }
+  return out;
+}
+
+function resolvesFromTest(
+  literal: string,
+  path: string,
+  testPath: string,
+  exists?: (repoPath: string) => boolean,
+): boolean {
+  if (literal.startsWith("/")) return false;
+  if (literal.startsWith(".")) return normalize(join(dirname(testPath), literal)) === path;
+  for (let dir = dirname(testPath); ; dir = dirname(dir)) {
+    const candidate = normalize(join(dir, literal));
+    if (candidate === path) return true;
+    if (!exists || exists(candidate) || dir === "." || dir === "") return false;
+  }
+}
+
+export function referencesSource(
+  testText: string,
+  path: string,
+  testPath?: string,
+  exists?: (repoPath: string) => boolean,
+): boolean {
+  const key = sourceReferenceKey(path);
+  const name = basename(path);
+  const names = (literal: string) =>
+    literal === path || literal === key || literal.endsWith(`/${key}`);
+  const resolves = (literal: string) =>
+    testPath !== undefined && resolvesFromTest(literal, path, testPath, exists);
+  const pattern = new RegExp(`${QUOTE}(${SEGMENT})${escapeRegExp(name)}${QUOTE}`, "g");
+  for (const match of testText.matchAll(pattern)) {
+    const prefix = match[1] ?? "";
+    if (prefix !== "" && !prefix.endsWith("/")) continue;
+    const own = `${prefix}${name}`;
+    const earlier = precedingListLiterals(testText, match.index, MAX_JOIN_SEGMENTS);
+    for (let take = 0; take <= earlier.length; take += 1) {
+      const parts = [...earlier.slice(earlier.length - take), own].filter((part) => part !== "");
+      const literal = join(...parts);
+      if (names(literal) || resolves(literal)) return true;
+    }
+  }
+  return false;
 }
 
 export function selectAffected(input: {
@@ -156,6 +228,7 @@ export function selectAffected(input: {
   reverse: ReverseGraph;
   depth: number;
   testText?: (test: string) => string;
+  exists?: (repoPath: string) => boolean;
 }): Selection {
   const tests = new Set(input.testFiles);
   const reasons = new Map<string, string>();
@@ -165,14 +238,6 @@ export function selectAffected(input: {
   for (const path of input.changed) {
     if (isTestFile(path)) add(path, "changed");
     else for (const t of colocatedTests(path, input.testFiles)) add(t, `colocated with ${path}`);
-  }
-  if (input.testText) {
-    const sources = input.changed.filter((path) => !isTestFile(path));
-    for (const test of input.testFiles) {
-      const text = input.testText(test);
-      for (const path of sources)
-        if (referencesSource(text, path)) add(test, `reads ${path} as text`);
-    }
   }
   let frontier = new Map<string, string>();
   for (const path of input.changed) for (const v of pathVariants(path)) frontier.set(v, path);
@@ -191,7 +256,38 @@ export function selectAffected(input: {
     }
     frontier = next;
   }
+  if (input.testText) {
+    const sources = input.changed.filter((path) => !isTestFile(path));
+    for (const test of input.testFiles) {
+      if (reasons.has(test)) continue;
+      const text = input.testText(test);
+      for (const path of sources)
+        if (referencesSource(text, path, test, input.exists)) add(test, `reads ${path} as text`);
+    }
+  }
   return { tests: [...reasons.keys()].sort(), reasons };
+}
+
+const DOCKER_ONLY = /\.docker\.test\.(?:ts|tsx|js|jsx)$/;
+
+export interface SkippedTest {
+  file: string;
+  reason: string;
+}
+
+export function partitionRunnable(
+  tests: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+): { run: string[]; skipped: SkippedTest[] } {
+  if (env.SKIP_DOCKER !== "1") return { run: [...tests], skipped: [] };
+  const run: string[] = [];
+  const skipped: SkippedTest[] = [];
+  for (const file of tests) {
+    if (DOCKER_ONLY.test(file)) {
+      skipped.push({ file, reason: "needs Docker and SKIP_DOCKER=1 is set" });
+    } else run.push(file);
+  }
+  return { run, skipped };
 }
 
 export interface RunOutcome {

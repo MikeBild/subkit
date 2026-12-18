@@ -7,10 +7,10 @@ MCP journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Synthetic connectors and two isolated workspace identities.  
 **When:** Read the synthetic workspace through MCP and verify confirmation metrics and connector lists independently through Engine HTTP.  
 **Read back through:** MCP and Engine HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14-mcp`
 
 **Then (acceptance criteria):**
 
 1. Alphabetic integration ordering is case-insensitive and can be reversed without changing membership.
 
-Harness: [`qa/exploratory/mcp-connector-address-and-order/journey.mjs`](../../../qa/exploratory/mcp-connector-address-and-order/journey.mjs)
+Harness: [`qa/mcp/qa14/journey.mjs`](../../../qa/mcp/qa14/journey.mjs)

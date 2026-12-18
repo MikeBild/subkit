@@ -27,7 +27,7 @@ mkdir -p "$output"
 test -z "$(ls -A "$output")"
 runtime=$(mktemp -d)
 project="subkit-business-data-${runtime##*.}"
-project=${project,,}
+project=${QA_PROJECT:-${project,,}}
 mkdir -p "$runtime"/{home,config,state,evidence,docker}
 # Keep the managed host proxy for release downloads and out of the Compose fixtures.
 printf '{}\n' >"$runtime/docker/config.json"
@@ -46,7 +46,7 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
-read -r port SUBKIT_DB_PORT s3_port < <(python3 - <<'PY'
+read -r allocated_port allocated_db_port s3_port < <(python3 - <<'PY'
 import socket
 with socket.socket() as a, socket.socket() as b, socket.socket() as c:
     for item in (a, b, c):
@@ -54,7 +54,10 @@ with socket.socket() as a, socket.socket() as b, socket.socket() as c:
     print(*(item.getsockname()[1] for item in (a, b, c)))
 PY
 )
-export SUBKIT_DB_PORT SUBKIT_DB_PASSWORD="$(openssl rand -hex 20)"
+# The journey runner reserves the ports of its isolated suite; standalone runs allocate them.
+port=${SUBKIT_HOST_PORT:-$allocated_port}
+export SUBKIT_DB_PORT=${SUBKIT_DB_PORT:-$allocated_db_port}
+export SUBKIT_DB_PASSWORD="$(openssl rand -hex 20)"
 bootstrap=$(openssl rand -hex 32)
 master=$(openssl rand -hex 32)
 printf '%s' "$bootstrap" >"$runtime/bootstrap-token"
@@ -120,7 +123,7 @@ cd "$runtime"
 env -i TZ="UTC" PATH="$PATH" HOME="$runtime/home" CONFIGURATION_DIRECTORY="$runtime/config" STATE_DIRECTORY="$runtime/state" \
   NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" \
   DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$SUBKIT_DB_PORT/subkit" \
-  MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$bootstrap" LLM_PROVIDER=mock \
+  MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$bootstrap" LLM_PROVIDER=mock SUBKIT_ALLOW_MOCK=1 \
   OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3_port" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit \
   OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
   "$binary" >engine.private.log 2>&1 &

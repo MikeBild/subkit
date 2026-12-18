@@ -1,6 +1,6 @@
 # Desktop journeys
 
-87 journeys, 80 automated. Generated from `qa/journeys/catalog.json`.
+101 journeys, 84 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -22,7 +22,7 @@
 | [desktop-connect-reports-app-too-old](desktop-connect-reports-app-too-old.md) | A server that needs a newer app tells the user to update Desktop | automated |
 | [desktop-connect-reports-not-a-subkit-server](desktop-connect-reports-not-a-subkit-server.md) | An address where something else answers is reported as not a SubKit server | automated |
 | [desktop-connect-reports-sign-in-unsupported](desktop-connect-reports-sign-in-unsupported.md) | A server that does not accept the Desktop sign-in callback is reported | automated |
-| [desktop-correct-malformed-invitation-input](desktop-correct-malformed-invitation-input.md) | Ungültige Einladungseingabe im Desktop korrigieren | spec only |
+| [desktop-correct-malformed-invitation-input](desktop-correct-malformed-invitation-input.md) | Correct malformed invitation input | automated |
 | [desktop-create-workspace-signs-in-through-browser](desktop-create-workspace-signs-in-through-browser.md) | Create a new workspace leads through Connect server to the browser where the workspace is named | automated |
 | [desktop-device-step-refused-after-folder-removed](desktop-device-step-refused-after-folder-removed.md) |  | blocked |
 | [desktop-first-start-shows-welcome-without-profile](desktop-first-start-shows-welcome-without-profile.md) | A new user sees the four promises of the Welcome screen on first start | automated |
@@ -50,7 +50,7 @@
 | [desktop-invitation-rate-limited-asks-to-retry-later](desktop-invitation-rate-limited-asks-to-retry-later.md) | A rate-limited invitation check asks to try again later | automated |
 | [desktop-invitation-unknown-token-on-real-server](desktop-invitation-unknown-token-on-real-server.md) | An invitation token the real server does not know is reported as not valid | automated |
 | [desktop-invitation-withdrawn-says-so](desktop-invitation-withdrawn-says-so.md) | A withdrawn invitation says so and asks for a new one | automated |
-| [desktop-language-persists](desktop-language-persists.md) | Keep the selected native application language after quitting and reopening | spec only |
+| [desktop-language-persists](desktop-language-persists.md) | Keep the selected native application language after quitting and reopening | automated |
 | [desktop-language-switch-localizes-menu-bar](desktop-language-switch-localizes-menu-bar.md) | Choosing German in Settings also switches the menu bar menu | automated |
 | [desktop-launch-at-login-from-menu-bar](desktop-launch-at-login-from-menu-bar.md) | Launch at login in Settings registers the app with macOS | automated |
 | [desktop-local-capabilities-off-by-default](desktop-local-capabilities-off-by-default.md) | Local capabilities are off until the user turns them on | automated |
@@ -89,5 +89,19 @@
 | [desktop-website-with-path-refused](desktop-website-with-path-refused.md) | A website entry with a path is refused with an explanation | automated |
 | [person-signs-in-to-desktop-app-by-confirming-in-browser](person-signs-in-to-desktop-app-by-confirming-in-browser.md) | The person signs SubKit Desktop in by confirming the request in the browser where they are signed in, and the app gets its own Cockpit session as a desktop device of that person. | automated |
 | [chat-first-11-tray-capture-to-inbox-to-chat](chat-first-11-tray-capture-to-inbox-to-chat.md) | Capture from the tray and continue in the chat | spec only |
-| [chat-first-11-tray-capture-offline-queued](chat-first-11-tray-capture-offline-queued.md) | Capture while the engine is unreachable | spec only |
-| [chat-first-13-desktop-tray-report-problem](chat-first-13-desktop-tray-report-problem.md) | Report a problem from the tray | spec only |
+| [chat-first-11-tray-capture-offline-queued](chat-first-11-tray-capture-offline-queued.md) | Capture while the engine is unreachable | automated |
+| [chat-first-13-desktop-tray-report-problem](chat-first-13-desktop-tray-report-problem.md) | Report a problem from the tray | automated |
+| [desktop-chat-offers-browser-with-no-allowed-website](desktop-chat-offers-browser-with-no-allowed-website.md) | The chat can use the browser on the person's Mac although no website was allowed | spec only |
+| [desktop-chat-names-missing-macos-permissions](desktop-chat-names-missing-macos-permissions.md) | The chat names the missing macOS permissions instead of saying app use is unavailable | spec only |
+| [desktop-chat-asks-to-allow-app-not-allowed-yet](desktop-chat-asks-to-allow-app-not-allowed-yet.md) | A chat step on an app that is not allowed yet makes SubKit Desktop ask the person | spec only |
+| [desktop-chat-names-personal-use-off](desktop-chat-names-personal-use-off.md) | The chat says to turn on personal use when it is off | spec only |
+| [desktop-chat-names-desktop-offline](desktop-chat-names-desktop-offline.md) | The chat says SubKit Desktop is offline | spec only |
+| [desktop-chat-payment-still-waits-for-owner](desktop-chat-payment-still-waits-for-owner.md) | A payment step in the chat still waits for the person's security code | spec only |
+| [desktop-personal-on-installs-browser](desktop-personal-on-installs-browser.md) | Turning on personal use installs the browser without allowing a website | spec only |
+| [desktop-chat-opens-public-website-with-no-allowed-sites](desktop-chat-opens-public-website-with-no-allowed-sites.md) | The chat opens a public website on the Mac without an allowance | spec only |
+| [desktop-private-address-refused-without-ask](desktop-private-address-refused-without-ask.md) | A private address stays refused in the chat | spec only |
+| [desktop-allow-app-from-ask-then-step-runs](desktop-allow-app-from-ask-then-step-runs.md) | Allowing an app in the ask lets the retried chat step run | spec only |
+| [desktop-decline-app-ask-nothing-done](desktop-decline-app-ask-nothing-done.md) | Declining the app ask leaves the app untouched | spec only |
+| [desktop-terminal-never-asked](desktop-terminal-never-asked.md) | Terminal is never offered in the ask | spec only |
+| [desktop-new-website-keeps-runner-running](desktop-new-website-keeps-runner-running.md) | Allowing a website keeps an open chat browser session running | spec only |
+| [desktop-allowed-app-survives-relaunch](desktop-allowed-app-survives-relaunch.md) | An app allowed from the ask is still allowed after a relaunch | spec only |

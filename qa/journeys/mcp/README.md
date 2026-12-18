@@ -1,11 +1,11 @@
 # MCP journeys
 
-184 journeys, 120 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 130 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
-| [branding-member-fetches-mcp-logo-without-inline-metadata-bytes](branding-member-fetches-mcp-logo-without-inline-metadata-bytes.md) | Retrieve the logo separately from MCP metadata | spec only |
-| [chat-mcp-review-keeps-selection-after-http-followup](chat-mcp-review-keeps-selection-after-http-followup.md) | Eine über MCP gestartete Notizprüfung bei einer HTTP-Folgenachricht auf derselben Auswahl halten | spec only |
+| [branding-member-fetches-mcp-logo-without-inline-metadata-bytes](branding-member-fetches-mcp-logo-without-inline-metadata-bytes.md) | Retrieve the logo separately from MCP metadata | automated |
+| [chat-mcp-review-keeps-selection-after-http-followup](chat-mcp-review-keeps-selection-after-http-followup.md) | Keep an MCP note review locked to its selection after an HTTP follow-up | automated |
 | [chat-user-connects-local-service-without-key](chat-user-connects-local-service-without-key.md) | Connect a local MCP server in chat and use it without supplying a key. | automated |
 | [cross-knowledge-curator-publishes-manual-description-to-tool-catalog](cross-knowledge-curator-publishes-manual-description-to-tool-catalog.md) | Publish a manual description to the knowledge tool catalog | automated |
 | [cross-knowledge-inactive-source-visible-to-catalog-maintainer](cross-knowledge-inactive-source-visible-to-catalog-maintainer.md) | Keep an inactive source visible to the catalog maintainer | automated |
@@ -13,16 +13,16 @@
 | [cross-knowledge-source-category-move-refreshes-old-and-new-blocks](cross-knowledge-source-category-move-refreshes-old-and-new-blocks.md) | Move a source across active catalog blocks | automated |
 | [cross-knowledge-source-scope-move-retains-source-identity](cross-knowledge-source-scope-move-retains-source-identity.md) | Move a global source to one workflow | automated |
 | [cross-knowledge-tag-overflow-rejects-companion-edit-and-recovers](cross-knowledge-tag-overflow-rejects-companion-edit-and-recovers.md) | Reject an oversized tag edit without modifying its companion field | automated |
-| [integration-catalog-category-counts-cover-full-inventory](integration-catalog-category-counts-cover-full-inventory.md) | A one-row integration page still returns complete category counts that agree with separate MCP lists. | spec only |
+| [integration-catalog-category-counts-cover-full-inventory](integration-catalog-category-counts-cover-full-inventory.md) | A one-row integration page still returns complete category counts that agree with separate MCP lists. | automated |
 | [integration-catalog-category-order-keeps-uncategorized-last](integration-catalog-category-order-keeps-uncategorized-last.md) | Grouping by category keeps uncategorized connectors at the end, even when an uncategorized connector sorts first by name. | automated |
-| [integration-connector-description-search-reconciles-mcp-detail](integration-connector-description-search-reconciles-mcp-detail.md) | A description-only keyword selects the intended integration and the same description is readable via MCP detail. | spec only |
+| [integration-connector-description-search-reconciles-mcp-detail](integration-connector-description-search-reconciles-mcp-detail.md) | A description-only keyword selects the intended integration and the same description is readable via MCP detail. | automated |
 | [integration-connector-disjoint-concurrent-edits-survive](integration-connector-disjoint-concurrent-edits-survive.md) | Concurrent partial edits to name and description both persist across HTTP and MCP. | automated |
-| [integration-connector-invalid-environment-filter-recovers](integration-connector-invalid-environment-filter-recovers.md) | A misspelled environment is refused, and the corrected filter reads the same integration. | spec only |
-| [integration-connector-name-order-ignores-case](integration-connector-name-order-ignores-case.md) | Alphabetic integration ordering is case-insensitive and can be reversed without changing membership. | spec only |
-| [integration-connector-offset-past-last-retains-filtered-total](integration-connector-offset-past-last-retains-filtered-total.md) | An empty page beyond the last filtered integration still reports the correct total. | spec only |
-| [integration-connector-search-by-url-path](integration-connector-search-by-url-path.md) | A keyword present only in a connector URL selects that connector, whose URL can be independently read in MCP. | spec only |
-| [integration-connector-search-rejects-overlong-query-and-recovers](integration-connector-search-rejects-overlong-query-and-recovers.md) | Connector search refuses a query beyond 200 characters and a corrected query returns the expected integration. | spec only |
-| [integration-description-source-human-filters-authored-connector](integration-description-source-human-filters-authored-connector.md) | An authored description is discoverable under human provenance and can be read in MCP detail. | spec only |
+| [integration-connector-invalid-environment-filter-recovers](integration-connector-invalid-environment-filter-recovers.md) | A misspelled environment is refused, and the corrected filter reads the same integration. | automated |
+| [integration-connector-name-order-ignores-case](integration-connector-name-order-ignores-case.md) | Alphabetic integration ordering is case-insensitive and can be reversed without changing membership. | automated |
+| [integration-connector-offset-past-last-retains-filtered-total](integration-connector-offset-past-last-retains-filtered-total.md) | An empty page beyond the last filtered integration still reports the correct total. | automated |
+| [integration-connector-search-by-url-path](integration-connector-search-by-url-path.md) | A keyword present only in a connector URL selects that connector, whose URL can be independently read in MCP. | automated |
+| [integration-connector-search-rejects-overlong-query-and-recovers](integration-connector-search-rejects-overlong-query-and-recovers.md) | Connector search refuses a query beyond 200 characters and a corrected query returns the expected integration. | automated |
+| [integration-description-source-human-filters-authored-connector](integration-description-source-human-filters-authored-connector.md) | An authored description is discoverable under human provenance and can be read in MCP detail. | automated |
 | [integration-disabled-connectors-excluded-from-unhealthy-inventory](integration-disabled-connectors-excluded-from-unhealthy-inventory.md) | The combined disabled and operational-health filters return an empty list while preserving the connector in inventory. | spec only |
 | [integration-environment-filter-selects-independent-mcp-detail](integration-environment-filter-selects-independent-mcp-detail.md) | The production filter selects only the production integration, and MCP detail reports the same environment. | spec only |
 | [integration-http-pages-filtered-connector-catalog](integration-http-pages-filtered-connector-catalog.md) | Page a connector category without mixing in other categories | automated |

@@ -8,6 +8,7 @@ import shutil
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
@@ -176,12 +177,33 @@ def engine_image(version):
     return f"{ENGINE}:{version}@{digest}", platform_digest, config_digest, config["config"].get("Labels") or {}
 
 
-def resolve(metadata, *, native_only=False):
-    record(metadata)
+def compose_pull_reference(compose, version, image):
+    """Use the published engine registry only when it serves the verified index."""
+    ghcr = "ghcr.io/" + ENGINE
+    if ghcr not in compose:
+        return image
+    try:
+        # Parse the signed document as data. Do not interpolate runner variables.
+        selected = subprocess.run(
+            ["bun", "-e", "const image=Bun.YAML.parse(await Bun.stdin.text())?.services?.engine?.image;"
+             "if(typeof image==='string')process.stdout.write(image)"],
+            input=compose.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            timeout=10, check=True).stdout.decode()
+        if selected not in (f"{ghcr}:{version}", "${SUBKIT_IMAGE:-" + ghcr + ":${SUBKIT_IMAGE_TAG:-" + version + "}}"):
+            return image
+        candidate = "ghcr.io/" + image
+        raw = subprocess.run(
+            ["docker", "buildx", "imagetools", "inspect", "--raw", candidate],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return image
+    if image != f"{ENGINE}:{version}@sha256:{hashlib.sha256(raw).hexdigest()}":
+        raise ValueError("Published engine manifest differs from the verified release digest")
+    return candidate
+
+
+def release_assets(metadata):
     tag = metadata["tag"]
-    version = tag.removeprefix("v")
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-.][0-9A-Za-z.-]+)?", version):
-        raise ValueError("Release tag does not map to a supported SubKit version")
     release = api(f"releases/{metadata['release_id']}")
     if (release["draft"] or release["tag_name"] != tag or
             release["published_at"] != metadata["published_at"]):
@@ -203,6 +225,39 @@ def resolve(metadata, *, native_only=False):
             asset_sizes[asset["name"]] = size
         if len(current) < 100:
             break
+    return assets, asset_sizes
+
+
+def check_entries(metadata, manifest, entries, verified, assets, asset_sizes):
+    # The desktop job uploads signed manifests alongside binaries, then updater
+    # metadata. Only missing desktop digests can be pending publication.
+    delays = iter((1, 2, 4, 8))
+    while True:
+        for name, digest in verified.items():
+            if assets.get(name) != digest:
+                raise ValueError(f"Signed checksum disagrees with GitHub for {name}")
+        missing = []
+        for name, digest in entries.items():
+            if assets.get(name) is None and manifest == "SHA256SUMS-desktop":
+                missing.append(name)
+            elif assets.get(name) != digest:
+                raise ValueError(f"Signed checksum disagrees with GitHub for {name}")
+        if not missing:
+            return assets, asset_sizes
+        delay = next(delays, None)
+        if delay is None:
+            raise ValueError(f"Desktop publication incomplete, missing GitHub digest for {missing[0]}")
+        time.sleep(delay)
+        assets, asset_sizes = release_assets(metadata)
+
+
+def resolve(metadata, *, native_only=False):
+    record(metadata)
+    tag = metadata["tag"]
+    version = tag.removeprefix("v")
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-.][0-9A-Za-z.-]+)?", version):
+        raise ValueError("Release tag does not map to a supported SubKit version")
+    assets, asset_sizes = release_assets(metadata)
     verified = {}
     # A release may ship without a Desktop build (v13.0.2). Its Desktop manifest is then
     # absent; only native (Desktop) resolution requires it.
@@ -228,10 +283,8 @@ def resolve(metadata, *, native_only=False):
         for name in required:
             if name not in entries:
                 raise ValueError(f"{name} missing from signed {manifest}")
-        for name, digest in entries.items():
-            if assets.get(name) != digest or (name in verified and verified[name] != digest):
-                raise ValueError(f"Signed checksum disagrees with GitHub for {name}")
-            verified[name] = digest
+        assets, asset_sizes = check_entries(metadata, manifest, entries, verified, assets, asset_sizes)
+        verified.update(entries)
 
     for name in ("docker-compose.yml", "latest-mac.yml") if has_desktop else ("docker-compose.yml",):
         download(tag, name, verified[name], EVIDENCE / name)
@@ -252,7 +305,7 @@ def resolve(metadata, *, native_only=False):
             raise ValueError("Registry engine revision differs from release commit")
         if labels.get("org.opencontainers.image.version", version).removeprefix("v") != version:
             raise ValueError("Registry engine version differs from release tag")
-        metadata.update(engine_image=image,
+        metadata.update(engine_image=compose_pull_reference(compose, version, image),
                         engine_linux_amd64_digest=platform_digest, engine_config_digest=config_digest,
                         engine_revision_label=labels.get("org.opencontainers.image.revision"))
     record(metadata)

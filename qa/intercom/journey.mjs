@@ -1,3 +1,6 @@
+import {observeApproval} from '../lib/recipe-approval.mjs';
+import {fixtureWorkflow, fixturePath} from '../lib/recipe-fixture.mjs';
+import {recipeJson} from '../lib/recipe-cli.mjs';
 import assert from 'node:assert/strict';
 import {createDecipheriv} from "node:crypto";
 import {setTimeout as delay} from 'node:timers/promises';
@@ -37,8 +40,7 @@ function cli(args) {
     encoding:'utf8',timeout:30000,env:{PATH:process.env.PATH,HOME:process.cwd()+'/home',
     SUBKIT_ENGINE_URL:base.origin,SUBKIT_API_KEY:key,NO_UPDATE_CHECK:'1',NO_COLOR:'1'},
   });
-  assert.ok(Number.isInteger(res.status), 'CLI did not exit normally');
-  return {exit:res.status, value:JSON.parse(res.stdout), stderr:redact(res.stderr).trim().slice(0,400)};
+  return {exit:res.status, value:recipeJson(args,res), stderr:redact(res.stderr).trim().slice(0,400)};
 }
 async function goal(id,expected,fn) {
   const caseRecord={id,expected,measurements:[]};
@@ -143,7 +145,7 @@ async function screenshot(name) {
 async function workflow(slug, variant, edit) {
   const recipe=await api('GET','/v1/connector-templates/intercom/recipes/'+slug);
   originals[slug]=recipe;
-  const definition=structuredClone(recipe.workflow);
+  const definition=fixtureWorkflow(recipe,savedConnector);
   if (edit) edit(definition.steps[0],definition);
   const identity='qa-intercom-'+slug+'-'+variant;
   const def={...definition,name:recipe.workflow.name+' '+variant,slug:identity};
@@ -160,13 +162,13 @@ async function workflow(slug, variant, edit) {
   await sheet.waitFor();
   const grant=preview.eligible_for_repeated_runs===true;
   const button = reviewer.getByTestId(grant?'authority-grant-confirm':'authority-activate-only');
-  await button.filter({visible:true}).first().waitFor();
+  await observeApproval(reviewer,preview,grant,'button',()=>button.filter({visible:true}).first().waitFor());
   const endpoint=grant?'/execution-authorities':'/activate-draft';
   const visibleText=await sheet.innerText();
   await screenshot(slug+'-'+variant+'-approval');
   const [approval]=await Promise.all([
-    reviewer.waitForResponse((r)=>r.request().method()==='POST'&&new URL(r.url()).pathname===path+endpoint),
-    button.filter({visible:true}).first().click(),
+    observeApproval(reviewer,preview,grant,'response',()=>reviewer.waitForResponse((r)=>r.request().method()==='POST'&&new URL(r.url()).pathname===path+endpoint)),
+    observeApproval(reviewer,preview,grant,'click',()=>button.filter({visible:true}).first().click()),
   ]);
   const payload=await approval.json();
   report.http.push({surface:'cockpit',path:path+endpoint,method:'POST',status:approval.status(),code:payload.code??null});
@@ -201,9 +203,8 @@ async function run(workflow,input,measurements) {
   return actual;
 }
 function bind(step, staticPath) {
-  const prefix='${connector.intercom.base_url}';
-  assert.ok(step.url.startsWith(prefix));
-  step.path=staticPath??step.url.slice(prefix.length);
+  const path=fixturePath(step,savedConnector);
+  step.path=staticPath??path;
   delete step.url;
   step.connector_id=connector.id;
   const variables=Object.fromEntries([...step.path.matchAll(/\$\{(input\.[a-z_]+)\}/g)]

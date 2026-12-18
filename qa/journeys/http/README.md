@@ -1,18 +1,18 @@
 # Engine HTTP API journeys
 
-521 journeys, 203 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 211 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
 | [desktop-http-repeat-content-retains-independent-inbox-items-with-shared-file](desktop-http-repeat-content-retains-independent-inbox-items-with-shared-file.md) | Recollect an identical document after discarding its earlier collection | automated |
-| [api-caller-and-operator-agree-on-fractional-timezone-budget-reset](api-caller-and-operator-agree-on-fractional-timezone-budget-reset.md) | Use local midnight for the caller budget calendar | spec only |
-| [api-caller-can-distinguish-budget-refund-before-dispatch-from-charge-after-dispatch](api-caller-can-distinguish-budget-refund-before-dispatch-from-charge-after-dispatch.md) | Keep a charge for a dispatched failure and refund a failure before dispatch | spec only |
-| [api-caller-gets-byte-limit-refusal-before-budget-or-dispatch](api-caller-gets-byte-limit-refusal-before-budget-or-dispatch.md) | Refuse oversized UTF-8 input before allocating caller budget | spec only |
-| [api-caller-gets-retry-after-for-daily-budget-refusal](api-caller-gets-retry-after-for-daily-budget-refusal.md) | Read the Retry-After header for an exhausted daily caller budget | spec only |
-| [api-caller-keeps-active-turn-after-second-key-conflict](api-caller-keeps-active-turn-after-second-key-conflict.md) | Keep an active budgeted turn when a second idempotency key conflicts | spec only |
+| [api-caller-and-operator-agree-on-fractional-timezone-budget-reset](api-caller-and-operator-agree-on-fractional-timezone-budget-reset.md) | Use local midnight for the caller budget calendar | automated |
+| [api-caller-can-distinguish-budget-refund-before-dispatch-from-charge-after-dispatch](api-caller-can-distinguish-budget-refund-before-dispatch-from-charge-after-dispatch.md) | Keep a charge for a dispatched failure and refund a failure before dispatch | automated |
+| [api-caller-gets-byte-limit-refusal-before-budget-or-dispatch](api-caller-gets-byte-limit-refusal-before-budget-or-dispatch.md) | Refuse oversized UTF-8 input before allocating caller budget | automated |
+| [api-caller-gets-retry-after-for-daily-budget-refusal](api-caller-gets-retry-after-for-daily-budget-refusal.md) | Read the Retry-After header for an exhausted daily caller budget | automated |
+| [api-caller-keeps-active-turn-after-second-key-conflict](api-caller-keeps-active-turn-after-second-key-conflict.md) | Keep an active budgeted turn when a second idempotency key conflicts | automated |
 | [api-caller-keeps-unicode-idempotency-key-at-openapi-length-limit](api-caller-keeps-unicode-idempotency-key-at-openapi-length-limit.md) | Submit and replay a Unicode idempotency key at the OpenAPI length limit | automated |
-| [api-caller-replays-accepted-execution-after-lost-response-and-engine-crash](api-caller-replays-accepted-execution-after-lost-response-and-engine-crash.md) | Recover an accepted execution after a lost response and an Engine crash | spec only |
-| [api-caller-reuses-budgeted-unit-after-cancellation-request](api-caller-reuses-budgeted-unit-after-cancellation-request.md) | Reuse a budgeted unit immediately after cancellation | spec only |
+| [api-caller-replays-accepted-execution-after-lost-response-and-engine-crash](api-caller-replays-accepted-execution-after-lost-response-and-engine-crash.md) | Recover an accepted execution after a lost response and an Engine crash | automated |
+| [api-caller-reuses-budgeted-unit-after-cancellation-request](api-caller-reuses-budgeted-unit-after-cancellation-request.md) | Reuse a budgeted unit immediately after cancellation | automated |
 | [app-retries-live-after-held-preparation-is-refused](app-retries-live-after-held-preparation-is-refused.md) | The app recovers when it asked for a held preview: the preview is refused and the same request without hold_writes runs live. | automated |
 | [app-token-failing-a-verification-rule-is-refused](app-token-failing-a-verification-rule-is-refused.md) | Make sure SubKit refuses an app token that fails any documented verification rule, so a forged, stale or foreign sign-in never runs the product workflow. | automated |
 | [app-user-account-stays-limited-to-its-product](app-user-account-stays-limited-to-its-product.md) | The account SubKit creates for an app user can only run the product's own saved workflow: no other product's workflow, no new workflow, no API key. | automated |
@@ -23,7 +23,7 @@
 | [app-user-runs-product-workflow-with-own-sign-in](app-user-runs-product-workflow-with-own-sign-in.md) | Start the app's assistant workflow with the app's own sign-in, without a SubKit key. | automated |
 | [app-user-signs-in-again-after-expired-token](app-user-signs-in-again-after-expired-token.md) | Keep using the app after its sign-in has gone stale: a refused expired token must not lock the user out or split their account. | automated |
 | [app-user-with-a-workspace-email-gets-a-separate-member-account](app-user-with-a-workspace-email-gets-a-separate-member-account.md) | Signing in to the app with the same email as a workspace admin gives the app user their own limited account, never the admin's. | automated |
-| [appointment-rebook-dst-gap](appointment-rebook-dst-gap.md) | Nicht existente lokale Terminzeit korrigieren | spec only |
+| [appointment-rebook-dst-gap](appointment-rebook-dst-gap.md) | Correct a nonexistent local appointment time | automated |
 | [appointment-select-later-dst-fold](appointment-select-later-dst-fold.md) | Doppelte lokale Terminzeit eindeutig auflösen | spec only |
 | [auditor-distinguishes-failed-and-successful-execution-completions](auditor-distinguishes-failed-and-successful-execution-completions.md) | Fehlgeschlagene und erfolgreiche Abschlüsse im Audit trennen | spec only |
 | [auditor-finds-renamed-task-by-historical-unicode-name](auditor-finds-renamed-task-by-historical-unicode-name.md) | Audit-Einträge einer umbenannten Aufgabe über den früheren Namen wiederfinden | spec only |
@@ -191,7 +191,7 @@
 | [discovery-keeps-optional-openapi-scheme-optional](discovery-keeps-optional-openapi-scheme-optional.md) | Declared by launcher-discovery-keeps-optional-openapi-scheme-optional | automated |
 | [dns-operator-distinguish-active-and-revoked-cloudflare-token](dns-operator-distinguish-active-and-revoked-cloudflare-token.md) | Verify an accepted Cloudflare token, then prove a token rejected by the controlled destination cannot produce an active-token result. | automated |
 | [dns-operator-read-only-selected-zone-records](dns-operator-read-only-selected-zone-records.md) | Reopen the exact DNS records for the selected Cloudflare zone, preserving Unicode text and excluding records from the neighboring synthetic zone. | automated |
-| [docker-engine-reaches-host-through-host-docker-internal](docker-engine-reaches-host-through-host-docker-internal.md) | Declared by launcher-docker-engine-reaches-host-through-host-docker-internal | automated |
+| [docker-engine-reaches-host-through-host-docker-internal](docker-engine-reaches-host-through-host-docker-internal.md) | Verify Docker host probe and call outcomes after explicit fixture-scoped Egress consent; retain destination diagnostics and zero loopback receiver traffic. | automated |
 | [engine-agent-skill-installer-includes-same-engine-reference-set](engine-agent-skill-installer-includes-same-engine-reference-set.md) | Install the referenced decision and setup pages and compare them with the serving Engine. | spec only |
 | [engine-agent-skill-installer-writes-verbatim-skill-in-selected-directory](engine-agent-skill-installer-writes-verbatim-skill-in-selected-directory.md) | Install the documented skill into an isolated override directory and compare its Markdown with the read-only route. | spec only |
 | [engine-cli-bundle-serves-verifiable-release-manifest](engine-cli-bundle-serves-verifiable-release-manifest.md) | Reopen the release checksum manifest and detached signature through the Engine and verify them independently. | spec only |

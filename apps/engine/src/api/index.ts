@@ -101,6 +101,7 @@ export {
   getAiSetupOperation,
   putAiSelectionOperation,
 } from "./operations/ai-setup.ts";
+export { getApprovalClasses, putApprovalClasses } from "./operations/approval-classes.ts";
 export {
   acceptApprovalRuleOperation,
   dismissApprovalRuleOperation,
@@ -338,7 +339,6 @@ export {
   listMcpResourcesOperation,
   listMcpToolsOperation,
 } from "./operations/mcp-catalog.ts";
-export { getMcpChangeApprovals, putMcpChangeApprovals } from "./operations/mcp-change-approvals.ts";
 export {
   createNotificationChannelOperation,
   deleteNotificationChannelOperation,

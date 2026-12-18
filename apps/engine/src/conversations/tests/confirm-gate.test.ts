@@ -155,10 +155,10 @@ describe("runConfirmGate — one decision, one side-effect sequence", () => {
     expect(result.record.surface).toBe("mcp");
   });
 
-  test("an MCP-direct delete records that it always asks, an ordinary write does not", async () => {
-    for (const [tool, always] of [
-      ["delete_connector", true],
-      ["imaginary_tenant_write_tool", false],
+  test("an MCP-direct delete records its fixed kind, an unclassified write records none", async () => {
+    for (const [tool, kind] of [
+      ["delete_connector", "delete_revoke"],
+      ["imaginary_tenant_write_tool", null],
     ] as const) {
       const { db, capture } = makeStubDb();
       await runConfirmGate(
@@ -173,7 +173,7 @@ describe("runConfirmGate — one decision, one side-effect sequence", () => {
       );
       expect(
         capture.inserts.find((row) => row.action === AuditAction.APPROVAL_REQUESTED)?.metadata,
-      ).toMatchObject({ tool, always_asks: always });
+      ).toMatchObject({ tool, approval_class: kind });
     }
   });
 

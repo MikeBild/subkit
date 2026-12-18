@@ -53,7 +53,17 @@ async function desktopReceipt(evidenceDir: string): Promise<unknown> {
     > | null;
     if (result) cases.push({ ...result, id: result.id ?? id });
   }
-  return { cases };
+  const receipt = {
+    teardown: await readJson(join(evidenceDir, "teardown.json")),
+    subject: await readJson(join(evidenceDir, "desktop-subject.json")),
+    isolation: await readJson(join(evidenceDir, "release-isolation.json")),
+    outer_preflight: await readJson(join(evidenceDir, "desktop-outer-preflight.json")),
+    preflight: await readJson(join(evidenceDir, "desktop-preflight.json")),
+    cases,
+  };
+  // The hosted artifact allowlist already exports receipts.json.
+  await writeFile(join(evidenceDir, "receipts.json"), `${JSON.stringify(receipt, null, 2)}\n`);
+  return receipt;
 }
 
 export async function executeSuite(
@@ -141,10 +151,30 @@ export async function executeSuite(
       suite.kind === "launcher" && blocked?.status === "blocked" && Array.isArray(blocked.attempts)
         ? { ...blocked, attempts: blocked.attempts.filter((row) => row.status === "blocked") }
         : suite.kind === "receipt" && Array.isArray(blocked?.cases)
-          ? { cases: blocked.cases.filter((row) => row.status === "blocked") }
+          ? { cases: blocked.cases.filter((row) => row?.status === "blocked") }
           : null;
   }
-  const cleanupVerified = await teardownVerified(evidenceDir, suite.cleanupReceipt === true);
+  let cleanupVerified = await teardownVerified(evidenceDir, suite.cleanupReceipt === true);
+  if (suite.kind === "desktop") {
+    const desktop = receipt as {
+      cases?: {
+        teardown?: {
+          profile_removed?: boolean;
+          folder_removed?: boolean;
+          remaining_pids?: unknown[];
+        };
+      }[];
+    } | null;
+    cleanupVerified =
+      cleanupVerified &&
+      result.exitCode === 0 &&
+      !desktop?.cases?.some(
+        (row) =>
+          row.teardown?.profile_removed === false ||
+          row.teardown?.folder_removed === false ||
+          Boolean(row.teardown?.remaining_pids?.length),
+      );
+  }
   const evidenceComplete = await requiredFilesPresent(evidenceDir, suite.requiredFiles);
   return {
     run: {

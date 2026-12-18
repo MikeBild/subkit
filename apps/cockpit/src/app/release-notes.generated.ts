@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "5c4ddf1de4540180de91180ddb91387892af872e",
+  "source": "8b5e9fb1a7b5c39543bade1eebf0e993ad49b116",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2853,11 +2853,80 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "The Cockpit continues your open chat about a workflow and puts the prepared text into its message box, without sending it. Starting a new chat stays one click away, and the chat list groups conversations by what they are about.",
         "When a decision in the chat fails because your session ended, the Cockpit asks you to sign in again instead of showing a generic error."
       ]
+    },
+    {
+      "version": "v14.12.1",
+      "notes": [],
+      "highlights": [
+        "Long chats that were compacted keep their most recent replies. After a compaction the assistant sees the kept messages again, in the order they were written.",
+        "A single-choice question in the chat sends with one click on the option.",
+        "A connector read that the service answers with \"too many requests\" or \"temporarily unavailable\" is retried once, never a write.",
+        "In SubKit Desktop, signing in to an MCP connector opens in the sign-in sheet."
+      ]
+    },
+    {
+      "version": "v14.12.2",
+      "notes": [],
+      "highlights": [
+        "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
+        "When a connector on `host.docker.internal` refuses the connection, the error names that address and port."
+      ]
+    },
+    {
+      "version": "v14.12.3",
+      "notes": [],
+      "highlights": [
+        "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
+        "When a connector on `host.docker.internal` refuses the connection, the error names that address and port.",
+        "The container image no longer ships an unused service binary from its base image, which carried five known Go vulnerabilities."
+      ]
+    },
+    {
+      "version": "v14.12.4",
+      "notes": [],
+      "highlights": [
+        "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
+        "When a connector on `host.docker.internal` refuses the connection, the error names that address and port.",
+        "The container image no longer ships two parts of its base image that SubKit never uses: a service binary with five known Go vulnerabilities and the account tools from shadow-utils with one known vulnerability."
+      ]
+    },
+    {
+      "version": "v14.13.0",
+      "notes": [],
+      "highlights": [
+        "The new `download_file` tool gives MCP clients and the chat a signed download link to a stored file, valid for 10 minutes.",
+        "Behavior change: `file://` MCP resources now follow the workspace's file egress rule. The default is “ask”, so external clients are refused until a rule allows them. Files over 8 MB are refused with a pointer to `download_file`.",
+        "Connecting an MCP server works even when the server refuses automatic client registration: SubKit asks for a client ID you registered yourself instead of failing the sign-in.",
+        "Scanned PDFs no longer exhaust memory when SubKit reads them. A PDF without a text layer now says so clearly instead of failing.",
+        "The shipped recipes for incremental charges, the open team queue and the CRM follow-up sweep read their data and dates correctly."
+      ]
+    },
+    {
+      "version": "v14.13.1",
+      "notes": [],
+      "highlights": [
+        "Signing in to MCP servers that send their issuer back with the sign-in, such as Linear’s, now completes instead of ending with “The sign-in was not completed.”",
+        "When a sign-in comes back from a different issuer than the one it started with, SubKit now says so instead of reporting a generic exchange failure."
+      ]
+    },
+    {
+      "version": "v14.14.0",
+      "notes": [],
+      "highlights": [
+        "SubKit Desktop sets up its browser as soon as you turn on personal use, so the first website you allow works right away.",
+        "Sites you allow in SubKit Desktop take effect immediately, without a restart.",
+        "In personal use, SubKit Desktop can ask you on your Mac before it uses an app you have not allowed yet, instead of saying it cannot.",
+        "When the chat cannot control your computer, it now says why: SubKit Desktop is offline, personal use is off, the browser is not ready yet, or macOS permissions are missing.",
+        "MCP clients can sign in to an MCP server connector again, such as Linear, with a one-time link instead of being sent to a step they cannot reach.",
+        "Gmail attachments you fetch keep their real file name, such as “2602064.pdf”, instead of a generic one."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
-    "notes": [],
+    "notes": [
+      "choose how often SubKit asks, per kind of action (#1579)"
+    ],
     "highlights": null
   },
   "highlights": {
@@ -3242,6 +3311,47 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "A single-choice question in the chat sends with one click on the option.",
       "A connector read that the service answers with \"too many requests\" or \"temporarily unavailable\" is retried once, never a write.",
       "In SubKit Desktop, signing in to an MCP connector opens in the sign-in sheet."
+    ],
+    "14.12.2": [
+      "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
+      "When a connector on `host.docker.internal` refuses the connection, the error names that address and port."
+    ],
+    "14.12.3": [
+      "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
+      "When a connector on `host.docker.internal` refuses the connection, the error names that address and port.",
+      "The container image no longer ships an unused service binary from its base image, which carried five known Go vulnerabilities."
+    ],
+    "14.12.4": [
+      "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
+      "When a connector on `host.docker.internal` refuses the connection, the error names that address and port.",
+      "The container image no longer ships two parts of its base image that SubKit never uses: a service binary with five known Go vulnerabilities and the account tools from shadow-utils with one known vulnerability."
+    ],
+    "14.13.0": [
+      "The new `download_file` tool gives MCP clients and the chat a signed download link to a stored file, valid for 10 minutes.",
+      "Behavior change: `file://` MCP resources now follow the workspace's file egress rule. The default is “ask”, so external clients are refused until a rule allows them. Files over 8 MB are refused with a pointer to `download_file`.",
+      "Connecting an MCP server works even when the server refuses automatic client registration: SubKit asks for a client ID you registered yourself instead of failing the sign-in.",
+      "Scanned PDFs no longer exhaust memory when SubKit reads them. A PDF without a text layer now says so clearly instead of failing.",
+      "The shipped recipes for incremental charges, the open team queue and the CRM follow-up sweep read their data and dates correctly."
+    ],
+    "14.13.1": [
+      "Signing in to MCP servers that send their issuer back with the sign-in, such as Linear’s, now completes instead of ending with “The sign-in was not completed.”",
+      "When a sign-in comes back from a different issuer than the one it started with, SubKit now says so instead of reporting a generic exchange failure."
+    ],
+    "14.14.0": [
+      "SubKit Desktop sets up its browser as soon as you turn on personal use, so the first website you allow works right away.",
+      "Sites you allow in SubKit Desktop take effect immediately, without a restart.",
+      "In personal use, SubKit Desktop can ask you on your Mac before it uses an app you have not allowed yet, instead of saying it cannot.",
+      "When the chat cannot control your computer, it now says why: SubKit Desktop is offline, personal use is off, the browser is not ready yet, or macOS permissions are missing.",
+      "MCP clients can sign in to an MCP server connector again, such as Linear, with a one-time link instead of being sent to a step they cannot reach.",
+      "Gmail attachments you fetch keep their real file name, such as “2602064.pdf”, instead of a generic one."
+    ],
+    "14.15.0": [
+      "Choose how often SubKit asks before it changes something: pick Careful, Standard or Quick under Settings › Rules, or set each kind to Ask or Allow.",
+      "The same setting now applies everywhere: in the Cockpit chat, AI clients over MCP, Slack, Google Chat, Telegram, the terminal and task runs.",
+      "Signing in to a service no longer asks for a separate approval in the Standard profile, because your own sign-in in the browser is the confirmation.",
+      "Deleting, revoking and entering credentials still always ask, and the settings table shows them so nothing is hidden.",
+      "“Ask before writing” shows the value that applies, tells you when it follows the workspace, and can follow the workspace again after you chose.",
+      "When SubKit asks, the approval page names the kind of action and links straight to the setting that decides it."
     ]
   }
 };

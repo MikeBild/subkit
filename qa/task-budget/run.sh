@@ -179,6 +179,12 @@ cd "$runtime"
 stage=local-provider
 llm_provider=openai
 if [[ "$journey" == qa/knowledge-intake/journey.mjs || "$journey" == qa/knowledge-search/journey.mjs ]]; then llm_provider=mock; fi
+# These journeys explicitly request mock at bootstrap. Preserve the
+# local provider selection and the default for every other journey.
+provider_env=("LLM_PROVIDER=$llm_provider")
+case "$journey" in
+  qa/catalog-discovery/journey.mjs|qa/workflow-authoring/journey.mjs|qa/exploratory/knowledge-pagination.py|qa/exploratory/workflow-history/cases.mjs) provider_env+=(SUBKIT_ALLOW_MOCK=1) ;;
+esac
 provider=qa/task-budget/provider.mjs
 if [[ "$journey" == qa/exploratory/first-time-settings/journey.mjs ]]; then provider=qa/task-personas/provider.mjs; fi
 if [[ "$journey" == qa/usage-investigation/journey.mjs ]]; then provider=qa/usage-investigation/provider.mjs; fi
@@ -195,7 +201,7 @@ start_engine() {
   env -i TZ="${QA_TASK_ENGINE_TZ:-Europe/Berlin}" PATH="$PATH" HOME="$runtime/home" CONFIGURATION_DIRECTORY="$runtime/config" STATE_DIRECTORY="$runtime/state" \
     NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" \
     DATABASE_URL="postgres://subkit:$SUBKIT_DB_PASSWORD@127.0.0.1:$SUBKIT_DB_PORT/subkit" \
-    MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$bootstrap" LLM_PROVIDER="$llm_provider" OPENAI_BASE_URL="$QA_OPENAI_URL" OPENAI_API_KEY=synthetic-offline \
+    MASTER_KEY="$master" SUBKIT_BOOTSTRAP_KEY="$bootstrap" "${provider_env[@]}" OPENAI_BASE_URL="$QA_OPENAI_URL" OPENAI_API_KEY=synthetic-offline \
     OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:$s3_port" OBJECT_STORAGE_REGION=us-east-1 OBJECT_STORAGE_BUCKET=subkit \
     OBJECT_STORAGE_ACCESS_KEY_ID=subkit OBJECT_STORAGE_SECRET_ACCESS_KEY="$s3_secret" OBJECT_STORAGE_PATH_STYLE=true \
     "$binary" >>engine.private.log 2>&1 &

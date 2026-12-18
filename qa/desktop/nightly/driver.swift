@@ -38,6 +38,45 @@ func isUpdateReadyAlert(_ texts: [String]) -> Bool {
     && texts.contains { matches($0, updateAlertLater, contains: false) }
 }
 
+// Diagnostic export accepts language UI vocabulary only, never arbitrary window text.
+let diagnosticLanguageLabels: Set<String> = ["de", "en", "system", "default", "system default",
+  "language", "sprache", "deutsch", "english", "german", "systemstandard", "same as system", "wie das system"]
+func languageDiagnosticValue(_ value: Any?) -> Any {
+  guard let value else { return NSNull() }
+  if let number = value as? NSNumber { return number }
+  if let text = value as? String,
+     diagnosticLanguageLabels.union(["true", "false", "0", "1"]).contains(text.lowercased()) { return text }
+  return "[redacted]"
+}
+
+// Release v14.11.2 Settings row labels; menu titles are not surface evidence.
+func settingsMarkers(_ texts: [String]) -> [String] {
+  let markers = [
+    ("launch-at-login", ["Launch when you log in to your computer", "Beim Anmelden am Computer starten"]),
+    ("notifications", ["Notifications", "Benachrichtigungen"]),
+    ("connect-form", ["Server address", "Serveradresse"]),
+    ("welcome", ["Welcome to SubKit Desktop", "Willkommen bei SubKit Desktop"])
+  ]
+  return markers.compactMap { id, labels in
+    texts.contains { matches($0, labels, contains: false) } ? id : nil
+  }
+}
+
+// Entry markers describe the first view; the native app menu is independent.
+func entrySurfaceReady(_ windows: [[String: Any]]) -> Bool {
+  windows.contains { window in
+    let markers = window["markers"] as? [String] ?? []
+    return markers.contains("welcome") || markers.contains("connect-form")
+      || (markers.contains("launch-at-login") && markers.contains("notifications"))
+  }
+}
+
+func settingsMenuStatus(count: Int, enabled: Bool) -> String {
+  if count == 0 { return "missing" }
+  if count != 1 { return "ambiguous" }
+  return enabled ? "ready" : "disabled"
+}
+
 if CommandLine.arguments.count == 2 && CommandLine.arguments[1] == "--self-test" {
   // Pure checks that run before any product launch.
   precondition(matches("Server not reachable", ["server not reachable"], contains: false))
@@ -49,7 +88,22 @@ if CommandLine.arguments.count == 2 && CommandLine.arguments[1] == "--self-test"
   precondition(isUpdateReadyAlert(["Update bereit", "Jetzt neu starten", "Später"]))
   precondition(!isUpdateReadyAlert(["Check for updates", "Later"]))
   precondition(!isUpdateReadyAlert(["Update ready", "Restart now"]))
-  print("{\"status\":\"passed\",\"checks\":9}")
+  precondition(languageDiagnosticValue("DE") as? String == "DE")
+  precondition(languageDiagnosticValue("private@example.test") as? String == "[redacted]")
+  precondition(languageDiagnosticValue(nil) is NSNull)
+  precondition((languageDiagnosticValue(false) as? NSNumber)?.boolValue == false)
+  precondition(settingsMarkers(["Settings", "DE", "EN"]).isEmpty)
+  precondition(settingsMarkers(["Launch when you log in to your computer", "Notifications"]).count == 2)
+  precondition(settingsMarkers(["Beim Anmelden am Computer starten", "Benachrichtigungen"]).count == 2)
+  precondition(settingsMarkers(["Notifications"]).count == 1)
+  precondition(settingsMarkers(["Server address"]) == ["connect-form"])
+  precondition(settingsMarkers(["Welcome to SubKit Desktop"]) == ["welcome"])
+  precondition(!entrySurfaceReady([["markers": [], "roles": ["AXWindow": 1, "AXGroup": 9, "AXButton": 3]]]))
+  precondition(entrySurfaceReady([["markers": ["welcome"]]]))
+  precondition(entrySurfaceReady([["markers": ["connect-form"]]]))
+  precondition(!entrySurfaceReady([["markers": ["notifications"]]]))
+  precondition(entrySurfaceReady([["markers": ["launch-at-login", "notifications"]]]))
+  print("{\"status\":\"passed\",\"checks\":24}")
   exit(0)
 }
 
@@ -61,6 +115,8 @@ let pid = pid_t(rawPID)
 let scriptURL = URL(fileURLWithPath: CommandLine.arguments[2])
 let transcriptURL = URL(fileURLWithPath: CommandLine.arguments[3])
 let evidence = URL(fileURLWithPath: CommandLine.arguments[4])
+let stdioPrivateEvidence = ProcessInfo.processInfo.environment["QA_STDIO_PRIVATE_EVIDENCE"] == "1"
+var stdioExpectedCommand = ""
 let app = AXUIElementCreateApplication(pid)
 let started = Date()
 // Set by run.py for every journey except the update journeys: an older build than the newest
@@ -79,6 +135,8 @@ func attr(_ element: AXUIElement, _ name: String) -> AnyObject? {
 }
 
 func role(_ element: AXUIElement) -> String { attr(element, kAXRoleAttribute as String) as? String ?? "" }
+
+func subrole(_ element: AXUIElement) -> String { attr(element, kAXSubroleAttribute as String) as? String ?? "" }
 
 func children(_ element: AXUIElement) -> [AXUIElement] {
   attr(element, kAXChildrenAttribute as String) as? [AXUIElement] ?? []
@@ -177,6 +235,7 @@ func pidWindows() -> [WindowInfo] {
 }
 
 func capture(_ name: String, screen: Bool = false) -> URL? {
+  guard !stdioPrivateEvidence else { return nil }
   let output = evidence.appendingPathComponent(name)
   let process = Process()
   process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -193,16 +252,25 @@ func capture(_ name: String, screen: Bool = false) -> URL? {
 
 struct OCRHit { let text: String; let point: CGPoint }
 
+var lastOCRObservations: [[String: Any]] = []
+
 func ocr(screen: Bool = false) -> [OCRHit] {
+  lastOCRObservations = []
   if screen { return ocrRegion(nil) }
   // A process can own several windows (for example a dialog next to the main window).
   return pidWindows().flatMap { ocrRegion($0) }
 }
 
 func ocrRegion(_ window: WindowInfo?) -> [OCRHit] {
+  guard !stdioPrivateEvidence else { return [] }
+  var observation: [String: Any] = ["status": "capture-failed", "text_count": 0]
+  defer {
+    if lastOCRObservations.count < 8 { lastOCRObservations.append(observation) }
+  }
   let name = ".ocr-\(UUID().uuidString).png"
   let region = window?.frame ?? (NSScreen.screens.first.map { CGRect(origin: .zero, size: $0.frame.size) } ?? .zero)
   let output = evidence.appendingPathComponent(name)
+  defer { try? FileManager.default.removeItem(at: output) }
   let process = Process()
   process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
   process.arguments = window.map { ["-x", "-o", "-l", String($0.id), output.path] } ?? ["-x", output.path]
@@ -210,11 +278,13 @@ func ocrRegion(_ window: WindowInfo?) -> [OCRHit] {
   process.waitUntilExit()
   guard process.terminationStatus == 0 else { return [] }
   let url = output
-  defer { try? FileManager.default.removeItem(at: url) }
+  observation["status"] = "recognition-failed"
   let request = VNRecognizeTextRequest()
   request.recognitionLevel = .accurate
   request.recognitionLanguages = ["en-US", "de-DE"]
   do { try VNImageRequestHandler(url: url).perform([request]) } catch { return [] }
+  observation["status"] = "recognized"
+  observation["text_count"] = min(request.results?.count ?? 0, 1000)
   return (request.results ?? []).compactMap { hit in
     guard let candidate = hit.topCandidates(1).first else { return nil }
     let point = CGPoint(x: region.minX + region.width * hit.boundingBox.midX,
@@ -231,6 +301,31 @@ func activate() -> Bool {
     RunLoop.current.run(until: Date().addingTimeInterval(0.1))
   }
   return NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+}
+
+// Address the supported entry to the verified running copy, never the default
+// protocol handler (which may still point at the startup-smoke installation).
+func openTestedEntry(_ timeout: Double) -> [String: Any] {
+  var result: [String: Any] = ["requested": false, "completed": false,
+    "same_process": false, "same_bundle": false, "error": false]
+  guard let expected = ProcessInfo.processInfo.environment["QA_TESTED_APP_BUNDLE"],
+        let running = NSRunningApplication(processIdentifier: pid),
+        let bundle = running.bundleURL,
+        bundle.resolvingSymlinksInPath().path == URL(fileURLWithPath: expected).resolvingSymlinksInPath().path,
+        !running.isTerminated else { return result }
+  let configuration = NSWorkspace.OpenConfiguration()
+  configuration.activates = true
+  configuration.createsNewApplicationInstance = false
+  result["requested"] = true
+  NSWorkspace.shared.open([URL(string: "subkit://open")!], withApplicationAt: bundle,
+      configuration: configuration) { application, error in
+    result["completed"] = true
+    result["error"] = error != nil
+    result["same_process"] = application?.processIdentifier == pid
+    result["same_bundle"] = application?.bundleURL?.resolvingSymlinksInPath() == bundle.resolvingSymlinksInPath()
+  }
+  _ = waitFor(timeout) { result["completed"] as? Bool == true }
+  return result
 }
 
 func clickAt(_ point: CGPoint) -> Bool {
@@ -289,6 +384,22 @@ extension Array {
   }
 }
 
+// Language navigation owns a single deadline; other journeys retain their AX behavior.
+func navigationNow() -> Double { ProcessInfo.processInfo.systemUptime }
+func recoveryPause(_ seconds: Double) {
+  RunLoop.current.run(until: Date().addingTimeInterval(max(0, seconds)))
+}
+func testedIdentityMatches() -> Bool {
+  guard let expected = ProcessInfo.processInfo.environment["QA_TESTED_APP_BUNDLE"],
+        let running = NSRunningApplication(processIdentifier: pid), !running.isTerminated,
+        let bundle = running.bundleURL else { return false }
+  return bundle.resolvingSymlinksInPath().path == URL(fileURLWithPath: expected).resolvingSymlinksInPath().path
+}
+func setManualAccessibility(_ enabled: Bool) -> Int {
+  Int(AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString,
+    enabled ? kCFBooleanTrue : kCFBooleanFalse).rawValue)
+}
+
 func enableAccessibility() {
   _ = AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
   _ = AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
@@ -320,6 +431,26 @@ func press(_ element: AXUIElement) -> String? {
   if AXUIElementPerformAction(element, kAXPressAction as CFString) == .success { return "ax" }
   if let rect = frame(element), activate(), clickAt(CGPoint(x: rect.midX, y: rect.midY)) { return "click" }
   return nil
+}
+
+// Read only this process's native application menu, never a tray or web control.
+func openSettingsMenu() -> [String: Any] {
+  guard let raw = attr(app, kAXMenuBarAttribute as String),
+        CFGetTypeID(raw) == AXUIElementGetTypeID() else {
+    return ["status": "missing", "matches": 0, "enabled": false]
+  }
+  let bar = raw as! AXUIElement
+  let candidates = walk(bar).filter {
+    role($0) == "AXMenuItem" && matches(attr($0, kAXTitleAttribute as String) as? String ?? "",
+      ["Settings", "Settings…", "Settings...", "Einstellungen", "Einstellungen…", "Einstellungen..."], contains: false)
+  }
+  let enabled = candidates.count == 1 && (attr(candidates[0], kAXEnabledAttribute as String) as? NSNumber)?.boolValue == true
+  let status = settingsMenuStatus(count: candidates.count, enabled: enabled)
+  guard status == "ready" else {
+    return ["status": status, "matches": min(candidates.count, 100), "enabled": enabled]
+  }
+  let pressed = AXUIElementPerformAction(candidates[0], kAXPressAction as CFString) == .success
+  return ["status": pressed ? "pressed" : "press-failed", "matches": 1, "enabled": true]
 }
 
 // MARK: menu bar status item (tray)
@@ -358,6 +489,102 @@ func closeTray() {
   RunLoop.current.run(until: Date().addingTimeInterval(0.3))
 }
 
+// MARK: stdio AX observation
+
+// Observation only: do not infer a tool region or change the selector from this tree.
+// Breadth-first indices retain ancestry even when WebKit exposes no AXDialog.
+func stdioAXObservation() -> [String: Any] {
+  let limit = 512
+  let maxDepth = 40
+  let allowed = ["Environment names", "Details", "Name on the server", "env_dump", "Copy identifier"]
+  let windows = appWindows()
+  var queue: [(AXUIElement, Int?, Int)] = windows.prefix(limit).map { ($0, nil, 0) }
+  var nodes: [[String: Any]] = []
+  var truncated = windows.count > limit
+  func structural(_ value: String) -> String {
+    value.hasPrefix("AX") && value.count <= 64 && value.allSatisfy({ $0.isASCII && $0.isLetter }) ? value : ""
+  }
+  while nodes.count < queue.count && nodes.count < limit {
+    let index = nodes.count
+    let (element, parent, depth) = queue[index]
+    let expanded = attr(element, kAXExpandedAttribute as String) as? Bool
+    let texts = visibleStrings(element)
+    nodes.append(["index": index, "parent": parent ?? -1,
+                  "role": structural(role(element)), "subrole": structural(subrole(element)),
+                  "labels": Array(Set(texts.filter { allowed.contains($0) })).sorted(),
+                  "synthetic_title_prefix": texts.contains { $0.hasPrefix("Environment names ") || $0.hasPrefix("Environment names\n") },
+                  "expanded": expanded.map { $0 as Any } ?? "unknown"])
+    let descendants = children(element)
+    let remaining = limit - queue.count
+    if depth < maxDepth {
+      for child in descendants.prefix(remaining) { queue.append((child, index, depth + 1)) }
+      if descendants.count > remaining { truncated = true }
+    } else if !descendants.isEmpty { truncated = true }
+  }
+  return ["schema_version": 1, "nodes": nodes, "truncated": truncated]
+}
+
+// MARK: stdio tool readback
+
+func stdioLabels(_ texts: [String]) -> [String] {
+  let allowed = ["Environment names", "Details", "Name on the server", "env_dump", "Copy identifier"]
+  return Array(Set(texts.filter { allowed.contains($0) })).sorted()
+}
+
+// Deliberately separate from generic press: this journey must never fall back to
+// the background connector's Details control or an unscoped OCR click.
+func stdioToolDetails(_ timeout: Double) -> (Bool, [String: Any]) {
+  func sheets() -> [AXUIElement] {
+    allElements().filter { element in
+      (["AXDialog", "AXSheet"].contains(role(element)) ||
+       ["AXDialog", "AXApplicationDialog"].contains(subrole(element))) &&
+        walk(element).contains { visibleStrings($0).contains("Environment names") }
+    }
+  }
+  func snapshot(_ element: AXUIElement) -> [String: Any] {
+    let roles = ["AXDialog", "AXSheet", "AXGroup", "AXButton", "AXStaticText", "AXHeading", "AXDisclosureTriangle", "AXCheckBox"]
+    let subroles = ["AXDialog", "AXApplicationDialog"]
+    return ["role": roles.contains(role(element)) ? role(element) : "",
+     "subrole": subroles.contains(subrole(element)) ? subrole(element) : "", "labels": stdioLabels(labels(element)),
+     "enabled": isEnabled(element)]
+  }
+  var roots: [AXUIElement] = []
+  var targets: [AXUIElement] = []
+  let ready = waitFor(timeout) {
+    roots = sheets()
+    targets = roots.count == 1 ? walk(roots[0]).filter {
+      pressRoles.contains(role($0)) && labels($0).contains("Details") && isEnabled($0)
+    } : []
+    return roots.count == 1 && targets.count == 1
+  }
+  var detail: [String: Any] = ["dialogs": roots.map { snapshot($0) },
+                              "candidates": targets.map { snapshot($0) }]
+  guard ready else {
+    detail["reason"] = "tool-disclosure-not-unique"
+    return (false, detail)
+  }
+  detail["selected"] = snapshot(targets[0])
+  detail["before"] = walk(roots[0]).map { snapshot($0) }
+  guard let method = press(targets[0]) else {
+    detail["reason"] = "tool-disclosure-press-failed"
+    return (false, detail)
+  }
+  detail["method"] = method
+  var texts: [String] = []
+  let opened = waitFor(timeout) {
+    let current = sheets()
+    texts = current.count == 1 ? walk(current[0]).flatMap { visibleStrings($0) } : []
+    return texts.contains("Name on the server") && texts.contains("env_dump")
+  }
+  // Retain the scoped readback even on failure; it is not an absent later capture.
+  captures["tool_screen"] = stdioLabels(texts)
+  detail["after"] = stdioLabels(texts)
+  detail["disclosure_open"] = texts.contains("Name on the server")
+  detail["exact_name_visible"] = texts.contains("env_dump")
+  if !opened { detail["reason"] = "tool-disclosure-readback-missing" }
+  return (opened, detail)
+}
+
 // MARK: step execution
 
 var captures: [String: Any] = [:]
@@ -387,6 +614,12 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
     let windowed = step["window"] as? Bool ?? true
     let ready = !windowed || waitFor(timeout) { !appWindows().isEmpty && !pidWindows().isEmpty }
     return (ready, ["trusted": AXIsProcessTrusted(), "frontmost": activate(), "windows": appWindows().count])
+  case "stdio_ax_observation":
+    let observation = stdioAXObservation()
+    captures["stdio_ax_observation"] = observation
+    return (true, observation)
+  case "stdio_tool_details":
+    return stdioToolDetails(timeout)
   case "sleep":
     RunLoop.current.run(until: Date().addingTimeInterval(step["seconds"] as? Double ?? 1))
     return (true, [:])
@@ -505,6 +738,190 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
     let value = stringValue(input) ?? ""
     if let name = step["as"] as? String { captures[name] = value }
     return (true, ["value": value])
+  case "navigate_settings", "verify_settings", "read_language", "change_language":
+    // Find the three language toggles as siblings, independent of the localized system label.
+    func languageControls() -> [String: AXUIElement] {
+      guard let de = find(["DE"], roles: toggleRoles).first else { return [:] }
+      var parent = de
+      for _ in 0..<4 {
+        guard let next = attr(parent, kAXParentAttribute as String) else { break }
+        guard CFGetTypeID(next) == AXUIElementGetTypeID() else { break }
+        parent = next as! AXUIElement
+        let items = walk(parent).filter {
+          toggleRoles.contains(attr($0, kAXRoleAttribute as String) as? String ?? "")
+        }
+        let german = find(["DE"], roles: toggleRoles, within: items)
+        let english = find(["EN"], roles: toggleRoles, within: items)
+        if items.count == 3, german.count == 1, english.count == 1,
+           let system = items.first(where: { !CFEqual($0, german[0]) && !CFEqual($0, english[0]) }) {
+          return ["de": german[0], "en": english[0], "system": system]
+        }
+      }
+      return [:]
+    }
+    func settingsSurface() -> [String: Any] {
+      let windows: [[String: Any]] = appWindows().prefix(8).map { window in
+        let elements = walk(window)
+        let markers = settingsMarkers(elements.flatMap { visibleStrings($0) })
+        var roles: [String: Int] = [:]
+        for item in elements {
+          let name = role(item)
+          if name.hasPrefix("AX"), roles.count < 40 || roles[name] != nil {
+            roles[name, default: 0] += 1
+          }
+        }
+        return ["markers": markers, "roles": roles]
+      }
+      let observed = windows.contains {
+        let markers = $0["markers"] as? [String] ?? []
+        return markers.contains("launch-at-login") && markers.contains("notifications")
+      }
+      return ["observed": observed, "windows": windows,
+        "visible_windows": min(pidWindows().count, 8),
+        "web_area": windows.contains { ($0["roles"] as? [String: Int])?["AXWebArea"] != nil }]
+    }
+    func diagnosticDetail(_ firstMissing: String) -> [String: Any] {
+      var controls: [[String: Any]] = []
+      var seen: [AXUIElement] = []
+      func record(_ item: AXUIElement, _ relation: String) {
+        guard controls.count < 60, !seen.contains(where: { CFEqual($0, item) }) else { return }
+        seen.append(item)
+        var attributes: [String: Any] = [:]
+        for name in ["AXValue", "AXSelected", "AXEnabled", "AXFocused"] {
+          attributes[name] = languageDiagnosticValue(attr(item, name))
+        }
+        controls.append(["role": role(item), "relation": relation,
+          "labels": Array(visibleStrings(item).prefix(8)).map { languageDiagnosticValue($0) },
+          "attributes": attributes])
+      }
+      // Do not reuse the reader's role filter: the failed assumption may be that role.
+      let candidates = allElements().filter { item in
+        visibleStrings(item).contains { diagnosticLanguageLabels.contains($0.lowercased()) }
+      }
+      for item in candidates.prefix(20) {
+        record(item, "language-label")
+        for child in children(item).prefix(8) { record(child, "child") }
+        if let raw = attr(item, kAXParentAttribute as String), CFGetTypeID(raw) == AXUIElementGetTypeID() {
+          let parent = raw as! AXUIElement
+          record(parent, "parent")
+          for sibling in children(parent).prefix(8) { record(sibling, "child") }
+        }
+      }
+      return ["first_missing": firstMissing, "controls": controls, "settings_surface": settingsSurface()]
+    }
+    if op == "navigate_settings" {
+      let deadline = navigationNow() + timeout
+      func remaining() -> Double { max(0, deadline - navigationNow()) }
+      var recovery: [[String: Any]] = []
+      func counts(_ surface: [String: Any]) -> [String: Int] {
+        let windows = surface["windows"] as? [[String: Any]] ?? []
+        return ["web_areas": windows.reduce(0) { $0 + (($1["roles"] as? [String: Int])?["AXWebArea"] ?? 0) },
+          "markers": windows.reduce(0) { $0 + ($1["markers"] as? [String] ?? []).count }]
+      }
+      var navigation: [String: Any] = ["entry_ready": false, "frontmost": NSNull(),
+        "event_access": NSNull(), "shortcut_posted": false]
+      let beforeActivation = settingsSurface()
+      var activation: [String: Any] = [:]
+      var entry: [String: Any] = [:]
+      var menu: [String: Any] = [:]
+      var postMenu: [String: Any] = [:]
+      func result(_ missing: String) -> (Bool, [String: Any]) {
+        var detail = diagnosticDetail(missing)
+        detail["activation"] = activation
+        detail["before_activation"] = beforeActivation
+        detail["navigation"] = navigation
+        detail["entry_surface"] = entry
+        detail["settings_menu"] = menu
+        detail["ax_recovery"] = recovery
+        detail["post_menu_surface"] = postMenu
+        // A blank AX tree does not identify the visible surface. Export only
+        // known marker IDs from one OCR observation, never arbitrary screen text.
+        if missing == "entry-surface" || missing == "settings-surface" {
+          detail["visual_markers"] = settingsMarkers(ocr().map { $0.text })
+          detail["visual_capture"] = lastOCRObservations
+        }
+        return (missing == "none", ["source": "ax", "language_diagnostics": detail])
+      }
+      activation = openTestedEntry(remaining())
+      guard activation["completed"] as? Bool == true,
+            activation["error"] as? Bool == false else { return result("entry-open") }
+      guard activation["same_process"] as? Bool == true,
+            activation["same_bundle"] as? Bool == true else { return result("entry-process") }
+      let frontmost = activate()
+      navigation["frontmost"] = frontmost
+      guard frontmost else { return result("frontmost") }
+      let visible = waitFor(remaining()) {
+        enableAccessibility()
+        entry = settingsSurface()
+        return !pidWindows().isEmpty
+      }
+      let ready = entrySurfaceReady(entry["windows"] as? [[String: Any]] ?? [])
+      entry["observed"] = ready
+      navigation["entry_ready"] = ready
+      guard visible else { return result("entry-window") }
+      guard remaining() > 0 else { return result("settings-surface") }
+      menu = openSettingsMenu()
+      let menuStatus = menu["status"] as? String ?? "missing"
+      guard menuStatus == "pressed" else { return result("settings-menu-" + menuStatus) }
+      // Preserve the post-menu observation before attempting bounded Chromium AX recovery.
+      var surface = settingsSurface()
+      postMenu = surface
+      for _ in 0..<3 {
+        if surface["web_area"] as? Bool == true || surface["observed"] as? Bool == true { break }
+        guard remaining() > 1.3, !pidWindows().isEmpty else { break }
+        guard testedIdentityMatches() else { return result("recovery-identity") }
+        let before = counts(surface)
+        let off = setManualAccessibility(false)
+        recoveryPause(min(0.3, remaining()))
+        guard testedIdentityMatches() else {
+          recovery.append(["before": before, "after": counts(settingsSurface()), "off_status": off])
+          return result("recovery-identity")
+        }
+        // Always restore true, including when the off write failed.
+        let on = setManualAccessibility(true)
+        recoveryPause(min(1.0, remaining()))
+        surface = settingsSurface()
+        recovery.append(["before": before, "after": counts(surface), "off_status": off, "on_status": on])
+        guard off == 0, on == 0 else { return result("recovery-write") }
+      }
+      let observed = remaining() > 0 && waitFor(remaining()) {
+        return testedIdentityMatches() && !pidWindows().isEmpty && settingsSurface()["observed"] as? Bool == true
+      }
+      return result(observed ? "none" : "settings-surface")
+    }
+    if op == "verify_settings" {
+      let observed = waitFor(timeout) {
+        enableAccessibility()
+        return !pidWindows().isEmpty && settingsSurface()["observed"] as? Bool == true
+      }
+      return (observed, ["source": "ax", "language_diagnostics":
+        diagnosticDetail(observed ? "none" : "settings-surface")])
+    }
+    func selection() -> String? {
+      let selected = languageControls().filter { _, item in
+        [kAXValueAttribute, kAXSelectedAttribute].contains {
+          (attr(item, $0 as String) as? NSNumber)?.boolValue == true
+        }
+      }
+      return selected.count == 1 ? selected.keys.first : nil
+    }
+    guard waitFor(timeout, { selection() != nil }), let original = selection() else {
+      let missing = find(["DE"], roles: toggleRoles).isEmpty ? "de-toggle"
+        : (languageControls().isEmpty ? "three-sibling-controls" : "unique-selection")
+      return (false, ["reason": "language-selection-unavailable", "language_diagnostics": diagnosticDetail(missing)])
+    }
+    var observed = original
+    if op == "change_language" {
+      let target = step["language"] as? String ?? (original == "de" ? "en" : "de")
+      guard let control = languageControls()[target], press(control) != nil,
+            waitFor(5, { selection() == target }) else {
+        return (false, ["reason": "language-change-not-observed", "original": original, "target": target,
+                       "language_diagnostics": diagnosticDetail("target-selection")])
+      }
+      observed = target
+    }
+    if let name = step["as"] as? String { captures[name] = observed }
+    return (true, ["selection": observed, "language_diagnostics": diagnosticDetail("none")])
   case "toggle", "read_toggle":
     let roles = Set(list(step, "roles")).isEmpty ? toggleRoles : Set(list(step, "roles"))
     var targets: [AXUIElement] = []
@@ -782,6 +1199,32 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
   }
 }
 
+// MARK: stdio transcript privacy
+
+// Keep machine outcomes and the exact synthetic proof; never persist general AX dumps.
+func stdioTranscript(_ payload: [String: Any], command: String) -> [String: Any] {
+  var safe = payload
+  func row(_ value: [String: Any]) -> [String: Any] {
+    var result = value.filter { ["index", "op", "ok", "assert", "seconds"].contains($0.key) }
+    let op = value["op"] as? String ?? ""
+    if ["stdio_ax_observation", "stdio_tool_details"].contains(op) {
+      result["detail"] = value["detail"]
+    }
+    return result
+  }
+  safe["steps"] = (payload["steps"] as? [[String: Any]] ?? []).map(row)
+  if let failed = payload["failed_step"] as? [String: Any] { safe["failed_step"] = row(failed) }
+  safe.removeValue(forKey: "harness_actions")
+  let raw = payload["captures"] as? [String: Any] ?? [:]
+  var captured = raw.filter { ["before_pids", "allow_click", "save_at", "stdio_ax_observation"].contains($0.key) }
+  captured["tool_screen"] = stdioLabels(raw["tool_screen"] as? [String] ?? [])
+  captured["dialog"] = (raw["dialog"] as? [String] ?? []).filter { !command.isEmpty && $0 == command }
+  captured["save_screen"] = (raw["save_screen"] as? [String] ?? []).contains { $0.contains("Not saved") } ? ["Not saved"] : []
+  safe["captures"] = captured
+  return safe
+}
+
+// MARK: transcript output
 func writeTranscript(_ status: String, failed: [String: Any]?) {
   var payload: [String: Any] = [
     "schema_version": 1, "pid": Int(pid), "status": status, "steps": steps, "captures": captures,
@@ -790,7 +1233,8 @@ func writeTranscript(_ status: String, failed: [String: Any]?) {
   ]
   if let failed { payload["failed_step"] = failed }
   if !harnessActions.isEmpty { payload["harness_actions"] = harnessActions }
-  let data = try! JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys])
+  let output = stdioPrivateEvidence ? stdioTranscript(payload, command: stdioExpectedCommand) : payload
+  let data = try! JSONSerialization.data(withJSONObject: output, options: [.prettyPrinted, .sortedKeys])
   try! data.write(to: transcriptURL)
 }
 
@@ -803,23 +1247,31 @@ guard let data = try? Data(contentsOf: scriptURL),
   writeTranscript("harness_error", failed: ["reason": "invalid-script"])
   exit(3)
 }
+if stdioPrivateEvidence {
+  stdioExpectedCommand = script.first { ($0["assert"] as? Bool == true) && ($0["contains"] as? Bool == false) }
+    .flatMap { ($0["any"] as? [String])?.first } ?? ""
+}
 var outcome = "completed"
 var failedStep: [String: Any]? = nil
 for (index, step) in script.enumerated() {
   if index > 0 { dismissUpdateAlertIfShown(force: true) }  // step 0 attaches to the process
   let begin = Date()
   let (ok, detail) = execute(step)
+  // Once the scoped disclosure is open, a missing exact name is a failed
+  // assertion. Targeting or opening failures remain harness failures.
+  let isAssertion = (step["assert"] as? Bool ?? false) ||
+    ((step["op"] as? String == "stdio_tool_details") && (detail["disclosure_open"] as? Bool == true))
   var row: [String: Any] = ["index": index, "op": step["op"] as? String ?? "", "ok": ok, "detail": detail,
-                            "assert": step["assert"] as? Bool ?? false,
+                            "assert": isAssertion,
                             "seconds": (Date().timeIntervalSince(begin) * 100).rounded() / 100]
   if let label = step["label"] as? String { row["label"] = label }
   steps.append(row)
   writeTranscript("running", failed: nil)
   if !ok && !(step["optional"] as? Bool ?? false) {
-    outcome = (step["assert"] as? Bool ?? false) ? "assertion_failed" : "step_failed"
+    outcome = isAssertion ? "assertion_failed" : "step_failed"
     failedStep = row
     // Accessibility dump of what the driver saw at the failing step (harness-vs-product diagnosis).
-    failedStep?["ax_texts"] = Array(allTexts().prefix(200))
+    if !stdioPrivateEvidence { failedStep?["ax_texts"] = Array(allTexts().prefix(200)) }
     _ = capture("failure-\(index).png")
     break
   }

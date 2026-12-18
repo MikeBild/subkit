@@ -26374,6 +26374,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/file-download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a stored file through a signed link
+         * @description Redeems a short-lived link from the download_file tool. The signed token in the query authorizes the download; no bearer token is needed. The link stops working when it expires, the file changes or is removed, or the account that created it loses access.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The signed token from a download_file link. */
+                    token: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The original file bytes. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The link is not valid, has expired, or no longer matches the stored file. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The link is not valid, has expired, or no longer matches the stored file. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The link is not valid, has expired, or no longer matches the stored file. */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/files/{id}/upload": {
         parameters: {
             query?: never;
@@ -30096,14 +30163,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/workspace/mcp-change-approvals": {
+    "/v1/workspace/approval-classes": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Read whether AI clients may change SubKit without an approval link */
+        /** Read when SubKit asks before acting */
         get: {
             parameters: {
                 query?: never;
@@ -30119,7 +30186,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceMcpChangeApprovals"];
+                        "application/json": components["schemas"]["WorkspaceApprovalClasses"];
                     };
                 };
                 /** @description Administrator required */
@@ -30134,8 +30201,8 @@ export interface paths {
             };
         };
         /**
-         * Allow or stop reversible SubKit changes from AI clients without an approval link
-         * @description Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Ask before writing” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.
+         * Choose a preset or set ask or allow per kind of confirmation
+         * @description Deleting and revoking, credentials, and payments, sending and account creation on a device always ask; they are listed in `fixed`. A person who chose “Always ask” for themselves is still asked. Every skipped approval is audited as `tool_policy.confirmation_skipped` with the kind of confirmation.
          */
         put: {
             parameters: {
@@ -30146,7 +30213,7 @@ export interface paths {
             };
             requestBody?: {
                 content: {
-                    "application/json": components["schemas"]["UpdateWorkspaceMcpChangeApprovalsBody"];
+                    "application/json": components["schemas"]["UpdateWorkspaceApprovalClassesBody"];
                 };
             };
             responses: {
@@ -30156,7 +30223,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceMcpChangeApprovals"];
+                        "application/json": components["schemas"]["WorkspaceApprovalClasses"];
                     };
                 };
                 /** @description Administrator required */
@@ -34318,8 +34385,6 @@ export interface components {
             ask_before_writing: boolean;
             /** @description True when the person set ask_before_writing themselves; false when it inherits the workspace default. */
             ask_before_writing_chosen: boolean;
-            /** @description Whether the workspace lets reversible changes to SubKit from AI clients run without an approval link. It overrides an inherited ask_before_writing, never a chosen one. */
-            workspace_mcp_changes_without_grant: boolean;
             /**
              * @description The environment new workflows, tasks and approval dialogs start with.
              * @enum {string}
@@ -34434,8 +34499,8 @@ export interface components {
             can_change: boolean;
         };
         UpdateSetupBody: {
-            /** @description The person's rule: always ask before a step writes, even when the job covers it. */
-            ask_before_writing?: boolean;
+            /** @description The person's rule: true always asks before a step writes, even when the job or a workspace setting covers it; null follows the workspace again. */
+            ask_before_writing?: boolean | null;
             /** @enum {string} */
             default_environment?: "dev" | "prod";
             approver?: components["schemas"]["SetupApproverInput"];
@@ -46414,14 +46479,84 @@ export interface components {
                 [key: string]: number;
             };
         };
-        WorkspaceMcpChangeApprovals: {
-            /** @description True when reversible changes to SubKit that an AI client makes over MCP run without an approval link. */
-            without_grant: boolean;
+        WorkspaceApprovalClasses: {
+            /**
+             * @description The preset whose modes match the workspace, or custom.
+             * @enum {string}
+             */
+            profile: "careful" | "standard" | "quick" | "custom";
+            /** @description Per kind of confirmation: ask, or allow without asking. Applies the same way in chat, AI clients over MCP, Slack, Telegram, Google Chat and task runs. */
+            classes: {
+                /** @enum {string} */
+                subkit_changes: "ask" | "allow";
+                /** @enum {string} */
+                sign_in: "ask" | "allow";
+                /** @enum {string} */
+                connector_changes: "ask" | "allow";
+                /** @enum {string} */
+                settings_rights: "ask" | "allow";
+                /** @enum {string} */
+                runs: "ask" | "allow";
+            };
+            profiles: {
+                careful: {
+                    /** @enum {string} */
+                    subkit_changes: "ask" | "allow";
+                    /** @enum {string} */
+                    sign_in: "ask" | "allow";
+                    /** @enum {string} */
+                    connector_changes: "ask" | "allow";
+                    /** @enum {string} */
+                    settings_rights: "ask" | "allow";
+                    /** @enum {string} */
+                    runs: "ask" | "allow";
+                };
+                standard: {
+                    /** @enum {string} */
+                    subkit_changes: "ask" | "allow";
+                    /** @enum {string} */
+                    sign_in: "ask" | "allow";
+                    /** @enum {string} */
+                    connector_changes: "ask" | "allow";
+                    /** @enum {string} */
+                    settings_rights: "ask" | "allow";
+                    /** @enum {string} */
+                    runs: "ask" | "allow";
+                };
+                quick: {
+                    /** @enum {string} */
+                    subkit_changes: "ask" | "allow";
+                    /** @enum {string} */
+                    sign_in: "ask" | "allow";
+                    /** @enum {string} */
+                    connector_changes: "ask" | "allow";
+                    /** @enum {string} */
+                    settings_rights: "ask" | "allow";
+                    /** @enum {string} */
+                    runs: "ask" | "allow";
+                };
+            };
+            /** @description Kinds that always ask. No setting changes them. */
+            fixed: ("delete_revoke" | "credentials" | "device_sensitive")[];
             /** @enum {string} */
-            policy: "approvals.mcp_changes_without_grant";
+            policy: "approvals.classes";
         };
-        UpdateWorkspaceMcpChangeApprovalsBody: {
-            without_grant: boolean;
+        UpdateWorkspaceApprovalClassesBody: {
+            /** @enum {string} */
+            profile: "careful" | "standard" | "quick";
+        } | {
+            classes: {
+                /** @enum {string} */
+                subkit_changes: "ask" | "allow";
+                /** @enum {string} */
+                sign_in: "ask" | "allow";
+                /** @enum {string} */
+                connector_changes: "ask" | "allow";
+                /** @enum {string} */
+                settings_rights: "ask" | "allow";
+                /** @enum {string} */
+                runs: "ask" | "allow";
+            };
         };
         ToolApprovalRuleListResponse: {
             items: components["schemas"]["ToolApprovalRule"][];

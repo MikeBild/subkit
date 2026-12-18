@@ -1,3 +1,6 @@
+import {observeApproval} from '../lib/recipe-approval.mjs';
+import {fixtureWorkflow, fixturePath} from '../lib/recipe-fixture.mjs';
+import {recipeJson} from '../lib/recipe-cli.mjs';
 import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
 import {spawnSync} from 'node:child_process';
@@ -37,8 +40,7 @@ function cli(args) {
     encoding:'utf8',timeout:30000,env:{PATH:process.env.PATH,HOME:process.cwd()+'/home',
     SUBKIT_ENGINE_URL:base.origin,SUBKIT_API_KEY:key,NO_UPDATE_CHECK:'1',NO_COLOR:'1'},
   });
-  assert.ok(Number.isInteger(res.status), 'CLI did not exit normally');
-  return {exit:res.status, value:JSON.parse(res.stdout), stderr:redact(res.stderr).trim().slice(0,400)};
+  return {exit:res.status, value:recipeJson(args,res), stderr:redact(res.stderr).trim().slice(0,400)};
 }
 async function goal(id,expected,fn) {
   const caseRecord={id,expected,measurements:[]};
@@ -138,7 +140,7 @@ async function screenshot(name) {
 async function workflow(slug, variant, edit, activateOnly = false) {
   const recipe=await api('GET','/v1/connector-templates/airtable/recipes/'+slug);
   originals[slug]=recipe;
-  const definition=structuredClone(recipe.workflow);
+  const definition=fixtureWorkflow(recipe,savedConnector);
   if (edit) {
     bind(definition.steps[0]);
     edit(definition.steps[0],definition);
@@ -160,13 +162,13 @@ async function workflow(slug, variant, edit, activateOnly = false) {
   const button = reviewer.getByTestId(grant?'authority-grant-confirm':'authority-activate-only');
   const more=reviewer.getByTestId('authority-more-actions');
   if (!grant && !(await button.first().isVisible()) && await more.isVisible()) await more.click();
-  await button.filter({visible:true}).first().waitFor();
+  await observeApproval(reviewer,preview,grant,'button',()=>button.filter({visible:true}).first().waitFor());
   const endpoint=grant?'/execution-authorities':'/activate-draft';
   const visibleText=await sheet.innerText();
   if (['create-record','list-records-formula','delete-record'].includes(slug) || variant.endsWith('-twin-write')) await screenshot(slug+'-'+variant+'-approval');
   const [approval]=await Promise.all([
-    reviewer.waitForResponse((r)=>r.request().method()==='POST'&&new URL(r.url()).pathname===path+endpoint),
-    button.filter({visible:true}).first().click(),
+    observeApproval(reviewer,preview,grant,'response',()=>reviewer.waitForResponse((r)=>r.request().method()==='POST'&&new URL(r.url()).pathname===path+endpoint)),
+    observeApproval(reviewer,preview,grant,'click',()=>button.filter({visible:true}).first().click()),
   ]);
   const payload=await approval.json();
   report.http.push({surface:'cockpit',path:path+endpoint,method:'POST',status:approval.status(),code:payload.code??null});
@@ -202,8 +204,8 @@ async function run(workflow,input,measurements) {
   return actual;
 }
 function bind(step) {
-  assert.ok(step.url.startsWith('${connector.airtable.base_url}'));
-  step.path=step.url.slice('${connector.airtable.base_url}'.length);
+  const path=fixturePath(step,savedConnector);
+  step.path=path;
   delete step.url;
   step.connector_id=connector.id;
   const variables=Object.fromEntries([...step.path.matchAll(/\$\{(input\.[a-z_]+)\}/g)]

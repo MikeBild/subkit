@@ -39,12 +39,15 @@ sys.path.insert(0, str(HERE))
 
 import diagnosis as diagnosis_module  # noqa: E402
 import expectations as expectations_module  # noqa: E402
+import update_source
 import journeys as catalog  # noqa: E402
 import local_connectors  # noqa: E402
 from provenance import HARNESS_FILES
 import vault_native
+import tray_journeys
 import vault_browser
 import receiver as receiver_module  # noqa: E402
+import signin_fixture  # noqa: E402
 
 LOG_DIR = Path.home() / "Library/Logs/SubKit"
 PROFILE_FILES = ("profiles.json", "local-allowances.json")
@@ -86,6 +89,8 @@ def substitute(value, mapping: dict[str, str]):
 
 def phase_mapping(ctx, mapping: dict[str, str]) -> dict[str, str]:
     """The placeholders of the next phase: the fixed ones plus what earlier phases stored in the profile."""
+    if ctx.captures.get("original_language") in ("system", "de", "en"):
+        mapping = {**mapping, "original_language": ctx.captures["original_language"]}
     if not ctx.journey.folder:
         return mapping
     return {**mapping, **catalog.allowance_fields(ctx.read_json("local-allowances.json"), ctx.folder_real)}
@@ -117,6 +122,126 @@ def classify(transcripts: list[dict], assertions: list[dict], blocked_reason: st
     if not assertions or any(item.get("passed") is not True for item in assertions):
         return "inconclusive", "no independent readback assertion"
     return "passed", "all steps and readbacks passed"
+
+
+def language_diagnostics(transcripts):
+    """Export only bounded language-control metadata, never arbitrary AX text."""
+    labels = {"de", "en", "system", "default", "system default", "language", "sprache",
+              "deutsch", "english", "german", "systemstandard", "same as system", "wie das system"}
+    attributes = {"AXValue", "AXSelected", "AXEnabled", "AXFocused"}
+    def scalar(value):
+        if value is None or isinstance(value, bool) or type(value) in (int, float):
+            return value
+        if isinstance(value, str) and value.lower() in labels | {"true", "false", "0", "1"}:
+            return value
+        return "[redacted]"
+    observations = []
+    first_failed = None
+    for phase, transcript in enumerate(transcripts):
+        failed = transcript.get("failed_step") or {}
+        if failed and first_failed is None:
+            first_failed = {"phase": phase, "index": failed.get("index"),
+                            "op": failed.get("op") if failed.get("op") in
+                            {"navigate_settings", "verify_settings", "read_language", "change_language", "click", "wait_text", "sleep"} else "other"}
+        for row in transcript.get("steps", [])[:100]:
+            if row.get("op") not in {"navigate_settings", "verify_settings", "read_language", "change_language"}:
+                continue
+            raw = row.get("detail", {}).get("language_diagnostics", {})
+            controls = []
+            for control in raw.get("controls", [])[:60]:
+                controls.append({
+                    "role": control.get("role") if str(control.get("role", "")).startswith("AX")
+                            and str(control.get("role", "")).isalnum() else "unknown",
+                    "labels": [scalar(label) for label in control.get("labels", [])[:8]],
+                    "attributes": {k: scalar(v) for k, v in control.get("attributes", {}).items() if k in attributes},
+                    "relation": control.get("relation") if control.get("relation") in
+                            {"language-label", "parent", "child"} else "unknown"})
+            missing = raw.get("first_missing")
+            observations.append({"phase": phase, "index": row.get("index"), "op": row["op"],
+                "first_missing": missing if missing in {"de-toggle", "three-sibling-controls", "unique-selection",
+                    "target-selection", "recovery-identity", "recovery-write", "entry-window", "settings-menu-missing", "settings-menu-ambiguous", "settings-menu-disabled", "settings-menu-press-failed", "settings-surface", "entry-surface", "entry-open", "entry-process", "frontmost", "event-access", "shortcut-post", "none"} else "diagnostics-unavailable",
+                "controls": controls})
+            if "ax_recovery" in raw:
+                def counts(sample):
+                    sample = sample if isinstance(sample, dict) else {}
+                    return {key: max(0, min(sample.get(key), 20000))
+                        if type(sample.get(key)) is int else 0 for key in ("web_areas", "markers")}
+                observations[-1]["ax_recovery"] = [{
+                    "before": counts(item.get("before")), "after": counts(item.get("after")),
+                    **{key: item[key] for key in ("off_status", "on_status")
+                       if type(item.get(key)) is int and -100000 <= item[key] <= 100000}
+                } for item in raw.get("ax_recovery", [])[:3] if isinstance(item, dict)]
+            if "visual_capture" in raw:
+                observations[-1]["visual_capture"] = [{
+                    "status": item.get("status") if item.get("status") in
+                        {"capture-failed", "recognition-failed", "recognized"} else "unknown",
+                    "text_count": max(0, min(item.get("text_count", 0), 1000))
+                        if type(item.get("text_count")) is int else 0
+                } for item in raw.get("visual_capture", [])[:8] if isinstance(item, dict)]
+            if "visual_markers" in raw:
+                observations[-1]["visual_markers"] = [marker for marker in raw.get("visual_markers", [])[:8]
+                    if marker in {"welcome", "connect-form", "launch-at-login", "notifications"}]
+                observations[-1]["visual_source"] = "ocr"
+            activation = raw.get("activation")
+            if isinstance(activation, dict):
+                observations[-1]["activation"] = {key: activation.get(key) if type(activation.get(key)) is bool else None
+                    for key in ("requested", "completed", "same_process", "same_bundle", "error")}
+            menu = raw.get("settings_menu")
+            if isinstance(menu, dict):
+                count = menu.get("matches")
+                observations[-1]["settings_menu"] = {
+                    "status": menu.get("status") if menu.get("status") in
+                        {"missing", "ambiguous", "disabled", "press-failed", "pressed"} else "unknown",
+                    "matches": min(count, 100) if type(count) is int and count >= 0 else None,
+                    "enabled": menu.get("enabled") if type(menu.get("enabled")) is bool else None}
+            navigation = raw.get("navigation")
+            if isinstance(navigation, dict):
+                observations[-1]["navigation"] = {key: navigation.get(key) if type(navigation.get(key)) is bool else None
+                    for key in ("entry_ready", "frontmost", "event_access", "shortcut_posted")}
+            for surface_key in ("before_activation", "entry_surface", "post_menu_surface", "settings_surface"):
+                surface = raw.get(surface_key)
+                if isinstance(surface, dict):
+                    windows = []
+                    for window in surface.get("windows", [])[:8]:
+                        windows.append({
+                            "markers": [m for m in window.get("markers", [])[:8]
+                                        if m in {"launch-at-login", "notifications", "connect-form", "welcome"}],
+                            "roles": {k: min(v, 2500) for k, v in list(window.get("roles", {}).items())[:40]
+                                      if k.startswith("AX") and k.isalnum() and len(k) <= 64
+                                      and type(v) is int and v >= 0}})
+                    observations[-1][surface_key] = {
+                        "observed": surface.get("observed") is True, "windows": windows}
+                    if "visible_windows" in surface:
+                        count = surface.get("visible_windows")
+                        observations[-1][surface_key]["visible_windows"] = min(count, 8) if type(count) is int and count >= 0 else None
+                    if "web_area" in surface:
+                        observations[-1][surface_key]["web_area"] = surface.get("web_area") is True
+    return {"source": "ax", "observations": observations, "first_failed_step": first_failed}
+
+
+def driver_assertions(transcripts: list[dict], phases: list[list[dict]]) -> list[dict]:
+    """Keep the driver's observations separate from the requested assertion text."""
+    assertions = []
+    for phase_index, phase in enumerate(phases):
+        transcript = transcripts[phase_index] if phase_index < len(transcripts) else {}
+        rows = {row.get("index"): row for row in transcript.get("steps", [])}
+        failed = transcript.get("failed_step")
+        if failed:
+            rows[failed.get("index")] = failed
+        for index, step in enumerate(phase):
+            if not step.get("assert"):
+                continue
+            row = rows.get(index)
+            detail = row.get("detail", {}) if row else {}
+            assertions.append({
+                "name": f"driver phase {phase_index} step {index} ({step['op']})",
+                "passed": row.get("ok") if row else None,
+                "status": ("passed" if row.get("ok") else "failed") if row else "not_run",
+                "expected": step,
+                "channel": detail.get("source", "native-driver"),
+                "observed": detail if row else None,
+            })
+    return assertions
 
 
 def parse_log_lines(text: str, start_iso: str, end_iso: str) -> list[dict]:
@@ -176,6 +301,10 @@ class Context:
         self.signin_origin = os.environ.get("QA_SIGNIN_ORIGIN") or ""
         self.engine_log_offset = 0
         self.update: dict = {}
+        # QA-11: per-run note text, fixture Engine outage observations and the HTTP readback.
+        self.nonce = "qa-tray-" + os.urandom(4).hex()
+        self.outage: dict = {}
+        self.readback: dict | None = None
 
     def engine_requests(self):
         return engine_requests_since(self.engine_log_offset)
@@ -236,7 +365,7 @@ def bundle_version(app: Path) -> str | None:
         return None
 
 
-def install_previous_release(target: Path, deadline: float = float("inf")) -> tuple[Path, str]:
+def install_previous_release(target: Path, deadline: float = float("inf"), previous=None) -> tuple[Path, str]:
     """Download, verify and copy the previous signed Desktop release (QA_UPDATE_FROM_RELEASE).
 
     Every call is bounded by the journey deadline; running out of time raises, which the
@@ -247,7 +376,7 @@ def install_previous_release(target: Path, deadline: float = float("inf")) -> tu
             raise TimeoutError("journey deadline reached while installing the previous release")
         return min(seconds, left)
 
-    previous = json.loads(os.environ["QA_UPDATE_FROM_RELEASE"])
+    previous = previous or json.loads(os.environ["QA_UPDATE_FROM_RELEASE"])
     runtime = target / "release"
     runtime.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "QA_RELEASE": json.dumps(previous), "QA_RUNTIME": str(runtime)}
@@ -288,10 +417,8 @@ def wait_for_update(app: Path, version: str, executable: str, seconds: float = 1
     deadline = time.time() + seconds
     while time.time() < deadline and bundle_version(app) != version:
         time.sleep(2)
-    # The updater may relaunch the app without our disposable profile: stop that process.
+    # An updater relaunch is not a Popen owned by this runner. Never signal it by name.
     time.sleep(3)
-    for pid in running(executable):
-        os.kill(pid, signal.SIGKILL)
     try:
         check = subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], capture_output=True,
                                text=True, timeout=180)
@@ -359,6 +486,9 @@ def driver_env(journey) -> dict:
     dismisses a modal "Update ready" alert (pressing "Later", logged as a harness action): an app
     older than the newest release must never block the suite. The update journeys need that alert."""
     env = dict(os.environ)
+    env.pop("QA_STDIO_PRIVATE_EVIDENCE", None)
+    if journey.local_stdio:
+        env["QA_STDIO_PRIVATE_EVIDENCE"] = "1"
     env.pop("QA_DISMISS_UPDATE_ALERT", None)
     if not journey.update_from_previous:
         env["QA_DISMISS_UPDATE_ALERT"] = "1"
@@ -410,8 +540,30 @@ def collect_stdio_evidence(ctx, start, end):
                         for s in starts]
 
 
+def bundle_identity(app, executable, version):
+    """Verify the exact executable about to run, without exporting parent paths."""
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    signature = subprocess.run(
+        ["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)],
+        capture_output=True, timeout=120)
+    actual = info.get("CFBundleShortVersionString")
+    identity = {
+        "bundle_basename": app.name[:256],
+        "identifier": str(info.get("CFBundleIdentifier", ""))[:256],
+        "executable": str(info.get("CFBundleExecutable", ""))[:256],
+        "executable_sha256": sha256(app / "Contents/MacOS" / executable),
+        "version_repr": repr(actual)[:256], "version_type": type(actual).__name__,
+        "expected_version": version[:256],
+        "signature_exit": signature.returncode,
+    }
+    valid = (signature.returncode == 0 and actual == version
+             and info.get("CFBundleExecutable") == executable
+             and bool(info.get("CFBundleIdentifier")))
+    return identity, valid
+
+
 def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, version: str, lan: str,
-                hard_deadline: float | None = None) -> dict:
+                hard_deadline: float | None = None, previous=None) -> dict:
     work = out / journey.id
     if work.exists():
         shutil.rmtree(work)
@@ -423,10 +575,12 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
     result = {"id": journey.id, "title": journey.title, "started": utc(started, timespec=precision), "phases": []}
     leftovers = running(executable)
     if leftovers:
-        for pid in leftovers:
-            os.kill(pid, signal.SIGKILL)
-        result["killed_leftover_pids"] = leftovers
-        time.sleep(1)
+        result.update(status="blocked", reason="Desktop is already running; close it before retrying",
+                      assertions=[], expected=journey.expected, action=journey.action, persona=journey.persona,
+                      existing_pids=leftovers)
+        shutil.rmtree(work / "profile")
+        (work / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+        return result
 
     fixtures = ExitStack()
     connector_mapping = {}
@@ -436,11 +590,17 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
     blocked = harness_error = None
     folder_root = None
     update_root = None
+    owned_processes = []
+    console = None
+    bound_identity = None
+    bound_path = app.resolve()
     try:
         if journey.update_from_previous:
             update_root = Path(os.environ["QA_RUNTIME"]) / "update-journey"
             shutil.rmtree(update_root, ignore_errors=True)
-            app, from_version = install_previous_release(update_root, deadline)
+            app, from_version = install_previous_release(update_root, deadline, previous)
+            if previous:
+                ctx.update["source"] = update_source.proof(previous)
             ctx.update.update(from_version=from_version, version_before=bundle_version(app))
         if journey.receiver == {"mode": "local-connectors"}:
             try:
@@ -471,7 +631,8 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                        f"server version {ctx.min_server}")
         mapping = {"origin": f"http://{host}", "host": host, "lan_origin": f"http://{lan}:{host.split(':')[1]}",
                    "version": version, "home": ctx.home, "upstream": catalog.UPSTREAM, "min_server": ctx.min_server,
-                   "signin_origin": ctx.signin_origin, "profile": str(ctx.profile.resolve()), **connector_mapping}
+                   "signin_origin": ctx.signin_origin, "profile": str(ctx.profile.resolve()), "nonce": ctx.nonce,
+                   **connector_mapping}
         if journey.vault_plan:
             ctx.vault = fixtures.enter_context(vault_native.paired_session(work, Path(os.environ["QA_RUNTIME"]), journey.vault_plan))
             ctx.vault_rows = []
@@ -493,7 +654,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         if journey.signin_fixture and not blocked:
             # Desktop hands the sign-in to the default browser; make that a browser that keeps the
             # fixture's Secure session cookie on http://localhost before the app starts (issue #13).
-            signin_browser = prepare_signin_browser(work, ctx.signin_origin)
+            signin_browser = prepare_signin_browser(work, ctx.signin_origin, owned_processes)
             result["signin_browser"] = signin_browser
             if signin_browser.get("status") != "ready":
                 harness_error = f"browser sign-in: {signin_browser.get('reason', 'default browser not set')}"
@@ -504,19 +665,38 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             if remaining < 10:
                 harness_error = f"journey timeout before phase {index}"
                 break
+            if running(executable):
+                blocked = "Desktop process outside this phase is running; close it before retrying"
+                break
+            if journey.id in {"desktop-language-persists", "desktop-correct-malformed-invitation-input"}:
+                identity, valid = bundle_identity(app, executable, version)
+                bound_identity = bound_identity or identity
+                valid = valid and identity == bound_identity and app.resolve() == bound_path
+                result.setdefault("bundle_checks", []).append({
+                    "phase": index, "boundary": "before-launch", **identity, "matches": valid})
+                if not valid:
+                    harness_error = "bundle identity or signature changed before launch"
+                    break
+            if journey.engine_outage and index == 1:
+                # Given: the Engine is stopped. The app starts signed in without reaching it.
+                ctx.outage["stopped"] = engine_control("stop", ctx.outage)
+                if not ctx.outage["stopped"]:
+                    harness_error = "the fixture Engine could not be stopped"
+                    break
             phase_dir = work / f"phase-{index}"
             phase_dir.mkdir()
             script = phase_dir / "script.json"
             script.write_text(json.dumps(substitute(phase, phase_mapping(ctx, mapping)), indent=1))
-            console = (work / "console.raw").open("ab")
+            console = open(os.devnull, "ab") if journey.local_stdio else (work / "console.raw").open("ab")
             ctx.phase_starts.append(time.time())
             process = subprocess.Popen([str(app / "Contents/MacOS" / executable), f"--user-data-dir={ctx.profile}"],
                                        cwd=work if journey.local_stdio else None,
                                        stdout=console, stderr=subprocess.STDOUT, start_new_session=True)
+            owned_processes.append(process)
             transcript_path = phase_dir / "transcript.json"
             try:
                 subprocess.run([str(driver), str(process.pid), str(script), str(transcript_path), str(phase_dir)],
-                               timeout=max(5, remaining - 8), capture_output=True, env=driver_env(journey))
+                               timeout=max(5, remaining - 8), capture_output=True, env={**driver_env(journey), "QA_TESTED_APP_BUNDLE": str(app.resolve())})
             except subprocess.TimeoutExpired:
                 harness_error = f"driver timed out in phase {index}"
             transcript = {}
@@ -608,6 +788,15 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                                 f"vault chat setup or readback: {type(error).__name__}")
                 elif ctx.signin.get("status") != "observed_pending_relaunch":
                     harness_error = harness_error or diagnosis_module.signin_reason(ctx.signin, engine_requests_since(0))
+            if journey.engine_outage and index == 1 and ctx.outage.get("stopped"):
+                ctx.outage["started"] = engine_control("start", ctx.outage)
+                if not ctx.outage["started"]:
+                    harness_error = harness_error or "the fixture Engine could not be started again"
+                elif transcript.get("status") == "completed":
+                    resumed = run_steps(driver, process.pid, work / "phase-1-reconnected", journey.engine_outage,
+                                        deadline, driver_env(journey))
+                    ctx.transcripts.append(resumed)
+                    ctx.captures.update(resumed.get("captures", {}))
             exited = process.poll() is not None
             ctx.snapshots.append({name: ctx.read_json(name) for name in PROFILE_FILES})
             if journey.id == "desktop-launch-at-login-from-menu-bar" and index == 0:
@@ -620,6 +809,13 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                 ctx.update.update(wait_for_update(app, version, executable))
             result["phases"].append({"index": index, "status": transcript.get("status", "missing"),
                                      "exited_by_itself": ctx.exited_by_itself})
+            if journey.id in {"desktop-language-persists", "desktop-correct-malformed-invitation-input"}:
+                identity, valid = bundle_identity(app, executable, version)
+                valid = valid and identity == bound_identity and app.resolve() == bound_path
+                result.setdefault("bundle_checks", []).append({
+                    "phase": index, "boundary": "after-stop", **identity, "matches": valid})
+                if not valid:
+                    harness_error = "bundle identity or signature changed during phase"
             if transcript.get("status") != "completed" or harness_error:
                 break
         window_end = utc()
@@ -635,6 +831,9 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             (work / "local-engine-requests.jsonl").write_text("".join(json.dumps(r) + "\n" for r in ctx.local_engine))
         if server or connector_mapping:
             ctx.journal = receiver_module.read_journal(work / "receiver-journal.jsonl")
+        if journey.http_readback and ctx.signin.get("status") == "observed_pending_relaunch":
+            ctx.readback = http_readback(ctx, "feedback" if not journey.engine_outage else None, deadline)
+            (work / "http-readback.json").write_text(json.dumps(ctx.readback, indent=1, ensure_ascii=False) + "\n")
         if not blocked and not harness_error and all(t.get("status") == "completed" for t in ctx.transcripts):
             try:
                 assertions = journey.check(ctx) if journey.check else []
@@ -652,23 +851,25 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         if journey.local_stdio and not assertions and any(t.get("status") == "assertion_failed" for t in ctx.transcripts):
             harness_error = harness_error or "Desktop command assertion has no matching Engine or fixture readback"
         status, reason = classify(ctx.transcripts, assertions, blocked, harness_error)
+        assertions = driver_assertions(ctx.transcripts, journey.phases) + assertions
+    except Exception as error:  # noqa: BLE001
+        # A launcher/setup failure is harness evidence, not a product verdict. Keep it
+        # inside the case boundary so cleanup, redaction and the on-disk receipt run.
+        status, reason = "inconclusive", f"journey execution raised {type(error).__name__}: {error}"
+        assertions = driver_assertions(ctx.transcripts, journey.phases)
     finally:
         fixtures.close()
+        if ctx.outage.get("stopped") and not ctx.outage.get("started"):
+            # Never leave the shared fixture Engine down for the next journey.
+            ctx.outage["started"] = engine_control("start", ctx.outage)
         if journey.local_stdio and hasattr(ctx, "stdio_args"):
             (work / "qa-node").unlink(missing_ok=True)
             (work / ctx.stdio_args[0]).unlink(missing_ok=True)
-        for pid in running(executable):
-            os.kill(pid, signal.SIGKILL)
-        if journey.needs_browser:
-            try:
-                subprocess.run(["pkill", "-x", "Safari"], capture_output=True, timeout=10)
-            except subprocess.TimeoutExpired:
-                pass
-        if journey.signin_fixture and (result.get("signin_browser") or {}).get("process"):
-            try:
-                subprocess.run(["pkill", "-x", result["signin_browser"]["process"]], capture_output=True, timeout=10)
-            except subprocess.TimeoutExpired:
-                pass
+        for process in owned_processes:
+            stop(process)
+        if console:
+            console.close()
+        # Browsers opened through LaunchServices belong to the login session, not this run.
         if server:
             server.shutdown()
             server.server_close()
@@ -697,6 +898,8 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         if dumps:
             (work / "accessibility-dump.json").write_text(json.dumps(dumps, indent=1, ensure_ascii=False) + "\n")
     downscale(work, keep_png=status != "passed" or bool(journey.vault_plan))
+    if status == "passed" and ((work / "profile").exists() or (folder_root and folder_root.exists())):
+        status, reason = "inconclusive", "harness: owned files remain after teardown"
     result.update(
         status=status, reason=reason, finished=utc(timespec=precision), seconds=round(time.time() - started, 1),
         assertions=assertions, app_log=ctx.app_log, receiver_journal=ctx.journal,
@@ -708,6 +911,10 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                   "folder_removed": not folder_root or not folder_root.exists()},
         expected=journey.expected, action=journey.action, persona=journey.persona,
         basis=[{"file": f, "line": line, "quote": quote} for f, line, quote in journey.basis])
+    if journey.id == "desktop-language-persists":
+        result["language_diagnostics"] = language_diagnostics(ctx.transcripts)
+    if journey.local_stdio and "stdio_ax_observation" in ctx.captures:
+        result["stdio_ax_observation"] = ctx.captures["stdio_ax_observation"]
     result["diagnosis"] = diagnosis_module.diagnose(result, ctx.transcripts, work)
     (work / "result.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
     return result
@@ -746,6 +953,63 @@ def spec_result(result: dict):
                     "--actual", json.dumps({"reason": result["reason"], "assertions": result["assertions"]},
                                            ensure_ascii=False)[:4000],
                     "--status", status, "--evidence", f"nightly/{result['id']}/result.json"], check=False, timeout=60)
+
+    # Keep structural evidence outside the human summary's 4000-character limit.
+    # The driver emits only bounded structure and exact synthetic allowlist labels.
+    if result["id"] == "desktop-user-confirms-stdio-connector-in-local-workspace" and "stdio_ax_observation" in result:
+        receipt = Path(os.environ["QA_RUNTIME"]) / "evidence" / "spec-results.json"
+        payload = json.loads(receipt.read_text())
+        case = next(item for item in payload["cases"] if item["id"] == result["id"])
+        case["stdio_ax_observation"] = result["stdio_ax_observation"]
+        receipt.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+
+
+def engine_control(action: str, record: dict, timeout: float = 90) -> bool:
+    """Run `$QA_SIGNIN_ENGINE_CONTROL stop|start`; it returns once the fixture Engine is down or answers again."""
+    command = os.environ.get("QA_SIGNIN_ENGINE_CONTROL")
+    started = time.time()
+    try:
+        code = subprocess.run([command, action], capture_output=True, timeout=timeout).returncode if command else None
+    except (OSError, subprocess.SubprocessError) as error:
+        code = type(error).__name__
+    record.setdefault("actions", []).append({"action": action, "exit": code, "at": utc(started),
+                                             "seconds": round(time.time() - started, 1)})
+    return code == 0
+
+
+def run_steps(driver: Path, pid: int, directory: Path, steps: list, deadline: float, env: dict) -> dict:
+    """Run driver steps on an already running process (no relaunch) and return the transcript."""
+    directory.mkdir(parents=True, exist_ok=True)
+    script = directory / "script.json"
+    script.write_text(json.dumps(steps, indent=1))
+    transcript = directory / "transcript.json"
+    try:
+        subprocess.run([str(driver), str(pid), str(script), str(transcript), str(directory)],
+                       timeout=max(5, deadline - time.time() - 8), capture_output=True, env=env)
+    except subprocess.TimeoutExpired:
+        return {"status": "step_failed", "failed_step": {"op": "timeout"}}
+    try:
+        return json.loads(transcript.read_text())
+    except (OSError, ValueError):
+        return {"status": "step_failed", "failed_step": {"op": "transcript"}}
+
+
+def http_readback(ctx, category: str | None, deadline: float, settle: float = 30) -> dict:
+    """Read the Inbox over HTTP until the nonce appears, then once more so a late duplicate is counted."""
+    key = os.environ.get("QA_SIGNIN_READBACK_KEY") or ""
+    until = min(time.time() + settle, deadline - 5)
+    items = None
+    while True:
+        items = tray_journeys.intake_items(ctx.signin_origin, key, category)
+        found = items is not None and any(ctx.nonce in json.dumps(row, ensure_ascii=False) for row in items)
+        if found or time.time() >= until:
+            break
+        time.sleep(2)
+    if items is not None and found:
+        time.sleep(min(5, max(0, deadline - time.time() - 5)))
+        items = tray_journeys.intake_items(ctx.signin_origin, key, category) or items
+    return {"channel": "Engine HTTP API " + tray_journeys.ITEMS, "category": category, "nonce": ctx.nonce,
+            "items": items}
 
 
 def engine_log_size() -> int:
@@ -795,7 +1059,7 @@ def installed_browsers() -> set[str]:
             if bundle == SAFARI[0] or any((folder / f"{name}.app").is_dir() for folder in folders)}
 
 
-def browser_readiness_probe(work: Path, origin: str, bundle: str) -> dict:
+def browser_readiness_probe(work: Path, origin: str, bundle: str, owned_processes: list) -> dict:
     """Verify LaunchServices reaches a harmless, unique fixture URL before Desktop starts.
 
     The probe intentionally uses no login route, credentials, or callback. Its only
@@ -815,10 +1079,11 @@ def browser_readiness_probe(work: Path, origin: str, bundle: str) -> dict:
             if chrome is None:
                 raise OSError("Google Chrome executable is unavailable")
             profile = Path(tempfile.mkdtemp(prefix="desktop-chrome-", dir=os.environ["RUNNER_TEMP"]))
-            subprocess.Popen([str(chrome), f"--user-data-dir={profile}", "--remote-debugging-port=9222",
+            browser = subprocess.Popen([str(chrome), f"--user-data-dir={profile}", "--remote-debugging-port=9222",
                               "--no-first-run", "--no-default-browser-check", "about:blank"],
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              start_new_session=True)
+            owned_processes.append(browser)
             record["browserPrelaunched"] = True
             record["cdpEndpoint"] = "http://127.0.0.1:9222"
             time.sleep(2)
@@ -864,7 +1129,7 @@ def browser_readiness_probe(work: Path, origin: str, bundle: str) -> dict:
     return record
 
 
-def prepare_signin_browser(work: Path, origin: str) -> dict:
+def prepare_signin_browser(work: Path, origin: str, owned_processes: list) -> dict:
     """Make the chosen browser the default http(s) handler and record the choice in
     signin-browser.json. Chrome is required when installed; Safari only as the recorded fallback."""
     choice = choose_signin_browser(installed_browsers())
@@ -887,7 +1152,7 @@ def prepare_signin_browser(work: Path, origin: str) -> dict:
         record["reason"] = f"could not make {choice['bundle']} the default browser"
     record = {**choice, **record}
     if record.get("status") == "ready":
-        probe = browser_readiness_probe(work, origin, str(choice["bundle"]))
+        probe = browser_readiness_probe(work, origin, str(choice["bundle"]), owned_processes)
         record["preflight"] = probe
         if probe.get("status") != "ready":
             record["status"] = "inconclusive"
@@ -949,16 +1214,34 @@ def release_expectations() -> dict:
     return expected
 
 
-def skip_reason(journey, skips: dict) -> str | None:
+def skip_reason(journey, skips: dict, previous=None) -> str | None:
     """A journey is skipped, never failed, when its precondition does not exist on this release."""
     if journey.id in skips:
         return skips[journey.id]
     if journey.signin_fixture and not all(os.environ.get(k) for k in (
             "QA_SIGNIN_ORIGIN", "QA_SIGNIN_IDP_ORIGIN", "QA_SIGNIN_ENGINE_LOG", "QA_SIGNIN_DRIVER")):
         return "skipped: the bundled Engine sign-in fixture did not start in this run"
-    if journey.update_from_previous and not os.environ.get("QA_UPDATE_FROM_RELEASE"):
+    if journey.http_readback and not os.environ.get("QA_SIGNIN_READBACK_KEY"):
+        return "skipped: the sign-in fixture provided no readback key for the independent HTTP readback"
+    if journey.engine_outage and not os.environ.get("QA_SIGNIN_ENGINE_CONTROL"):
+        return "skipped: the sign-in fixture cannot stop and restart its Engine (QA_SIGNIN_ENGINE_CONTROL)"
+    if journey.update_from_previous and not os.environ.get("QA_UPDATE_FROM_RELEASE") and previous is None:
         return "skipped: no newer release than the catalog release to update to"
     return None
+
+
+def signin_gate(journey, fixture: dict) -> dict | None:
+    """bug #1566: a sign-in journey whose fixture could not start is blocked with the start error, never skipped."""
+    if journey.signin_fixture and fixture.get("status") == "failed":
+        return {"status": "blocked", "reason": fixture["reason"], "source": "signin_fixture"}
+    return None
+
+
+def record_result(result):
+    try:
+        spec_result(result)
+    except subprocess.TimeoutExpired:
+        print(f"Recording the spec result of {result['id']} exceeded 60 s", flush=True)
 
 
 def blocked_receipt(journey, gate: dict) -> dict:
@@ -989,8 +1272,17 @@ def main():
     apps = sorted(runtime.glob("*.app"))
     if len(apps) != 1:
         raise SystemExit("exactly one verified signed app bundle is required")
-    app = apps[0]
+    app = apps[0].resolve()
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    preflight = {
+        "source": "native-suite-preflight", "bundle_basename": app.name[:256],
+        "expected_version": version[:256],
+        "plist_version_repr": repr(info["CFBundleShortVersionString"])[:256],
+        "plist_version_type": type(info["CFBundleShortVersionString"]).__name__,
+        "matches": info["CFBundleShortVersionString"] == version,
+    }
+    (runtime / "evidence" / "desktop-preflight.json").write_text(json.dumps(preflight, indent=2) + "\n")
+    print(json.dumps({"preflight": preflight}), flush=True)
     if info["CFBundleShortVersionString"] != version:
         raise SystemExit("installed bundle version differs from the resolved release")
     executable = info["CFBundleExecutable"]
@@ -1013,52 +1305,82 @@ def main():
         if expected.get("min_server"):
             os.environ["QA_MIN_SERVER_VERSION"] = expected["min_server"]
         skips = expected.get("skip") or {}
-    for journey_id in ids:
-        journey = journeys[journey_id]
-        gate = {"status": "blocked", "reason": journey.blocked, "source": "journey_blocked"} if journey.blocked else None
-        if journey.vault_plan and not gate:
-            pin = json.loads((ROOT / "qa/coverage/release-pin.json").read_text())
-            gate = vault_browser.precheck(journey_id, pin, version)
-        if gate:
-            blocked = blocked_receipt(journey, gate)
-            (out / journey_id).mkdir(exist_ok=True)
-            (out / journey_id / "result.json").write_text(json.dumps(blocked, indent=1) + "\n")
-            results.append(blocked)
-            continue
-        reason = skip_reason(journey, skips)
-        if reason:
-            skipped = {"id": journey_id, "title": journey.title, "status": "skipped", "reason": reason}
-            skipped["diagnosis"] = diagnosis_module.diagnose(skipped, [])
-            results.append(skipped)
-            print(json.dumps({"id": journey_id, "status": "skipped", "reason": reason}), flush=True)
-            continue
-        remaining = args.budget_seconds - (time.time() - started)
-        if remaining < MIN_JOURNEY_SECONDS:
-            results.append({"id": journey_id, "title": journey.title, "status": "not_run",
-                            "reason": "global deadline: not enough time left for a full journey"})
-            continue
-        print(f"::group::{journey_id} (journey timeout {journey.timeout} s, {int(remaining)} s left in the run budget)",
-              flush=True)
-        try:
-            execute = run_private_vault if journey.vault_plan else run_journey
-            result = execute(journey, app, executable, driver, out, version, lan,
-                                 hard_deadline=started + args.budget_seconds)
-        except Exception as error:  # noqa: BLE001 - isolate one journey's harness crash from the rest
-            reason = (f"vault setup or readback failed ({type(error).__name__})" if journey.vault_plan
-                      else f"harness crash: {type(error).__name__}: {error}")
-            result = {"id": journey_id, "title": journey.title, "status": "inconclusive",
-                      "reason": reason, "action": journey.action,
-                      "expected": journey.expected, "assertions": []}
-            for pid in running(executable):
-                os.kill(pid, signal.SIGKILL)
-        print(json.dumps({k: result.get(k) for k in ("id", "status", "reason", "seconds")}), flush=True)
+    fixture = signin_fixture.not_started()
+    if signin_fixture.needed([journeys[i] for i in ids if i not in skips], os.environ):
+        print("::group::Start the bundled Engine sign-in fixture", flush=True)
+        fixture = signin_fixture.start(runtime, app, version,
+                                       timeout=min(480, max(60, args.budget_seconds - MIN_JOURNEY_SECONDS)))
+        if fixture["status"] == "ready":
+            os.environ.update(fixture["env"])
+        print(json.dumps({"signin_fixture": fixture["status"], "reason": fixture.get("reason")}), flush=True)
         print("::endgroup::", flush=True)
-        results.append(result)
-        if result["status"] not in ("not_run", "skipped"):
+    try:
+        for journey_id in ids:
+            journey = journeys[journey_id]
+            gate = {"status": "blocked", "reason": journey.blocked, "source": "journey_blocked"} if journey.blocked else None
+            gate = gate or (signin_gate(journey, fixture) if journey_id not in skips else None)
+            if journey.vault_plan and not gate:
+                pin = json.loads((ROOT / "qa/coverage/release-pin.json").read_text())
+                gate = vault_browser.precheck(journey_id, pin, version)
+            if gate:
+                blocked = blocked_receipt(journey, gate)
+                (out / journey_id).mkdir(exist_ok=True)
+                (out / journey_id / "result.json").write_text(json.dumps(blocked, indent=1) + "\n")
+                results.append(blocked)
+                continue
+            previous = None
+            deadline = started + args.budget_seconds
+            if (journey_id == update_source.CASE and journey_id not in skips and not os.environ.get("QA_UPDATE_FROM_RELEASE")
+                    and update_source.hosted_update()):
+                deadline = min(deadline, time.time() + journey.timeout)
+                try:
+                    previous = update_source.prepare(deadline)
+                except (OSError, ValueError, subprocess.SubprocessError) as error:
+                    results.append({"id": journey_id, "title": journey.title, "status": "inconclusive",
+                                    "reason": f"predecessor verification failed ({type(error).__name__})",
+                                    "action": journey.action, "expected": journey.expected, "assertions": []})
+                    folder = out / journey_id
+                    if folder.exists():
+                        shutil.rmtree(folder)
+                    folder.mkdir()
+                    (folder / "result.json").write_text(json.dumps(results[-1], indent=1) + "\n")
+                    record_result(results[-1])
+                    continue
+                if previous is None:
+                    skips[journey_id] = "skipped: no matching signed predecessor or update prompt for this target"
+            reason = skip_reason(journey, skips, previous)
+            if reason:
+                skipped = {"id": journey_id, "title": journey.title, "status": "skipped", "reason": reason}
+                skipped["diagnosis"] = diagnosis_module.diagnose(skipped, [])
+                results.append(skipped)
+                print(json.dumps({"id": journey_id, "status": "skipped", "reason": reason}), flush=True)
+                continue
+            remaining = args.budget_seconds - (time.time() - started)
+            if remaining < MIN_JOURNEY_SECONDS:
+                results.append({"id": journey_id, "title": journey.title, "status": "not_run",
+                                "reason": "global deadline: not enough time left for a full journey"})
+                continue
+            print(f"::group::{journey_id} (journey timeout {journey.timeout} s, {int(remaining)} s left in the run budget)",
+                  flush=True)
             try:
-                spec_result(result)
-            except subprocess.TimeoutExpired:
-                print(f"Recording the spec result of {journey_id} exceeded 60 s", flush=True)
+                execute = run_private_vault if journey.vault_plan else run_journey
+                result = execute(journey, app, executable, driver, out, version, lan,
+                                 hard_deadline=deadline, **({"previous": previous} if previous else {}))
+            except Exception as error:  # noqa: BLE001 - isolate one journey's harness crash from the rest
+                reason = (f"vault setup or readback failed ({type(error).__name__})" if journey.vault_plan
+                          else f"harness crash: {type(error).__name__}: {error}")
+                result = {"id": journey_id, "title": journey.title, "status": "inconclusive",
+                          "reason": reason, "action": journey.action,
+                          "expected": journey.expected, "assertions": []}
+            print(json.dumps({k: result.get(k) for k in ("id", "status", "reason", "seconds")}), flush=True)
+            print("::endgroup::", flush=True)
+            results.append(result)
+            if result["status"] not in ("not_run", "skipped"):
+                record_result(result)
+    finally:
+        teardown = signin_fixture.stop(fixture)
+        (runtime / "evidence" / "signin-fixture.json").write_text(json.dumps(
+            {"status": fixture["status"], "reason": fixture.get("reason"), "teardown": teardown}, indent=1) + "\n")
     summary = {"schema_version": 1, "shard": args.shard, "started": utc(started), "finished": utc(),
                "seconds": round(time.time() - started, 1), "qa_commit": commit,
                "counts": {s: sum(r["status"] == s for r in results)
@@ -1071,7 +1393,9 @@ def main():
         lines += [f"| {r['id']} | {r['status']} | {r.get('seconds', '')} | {str(r.get('reason', ''))[:120]} |" for r in results]
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as stream:
             stream.write("\n".join(lines) + "\n\n")
-    return 0
+    return 1 if any(r.get("teardown", {}).get("profile_removed") is False
+                    or r.get("teardown", {}).get("folder_removed") is False
+                    or r.get("teardown", {}).get("remaining_pids") for r in results) else 0
 
 
 if __name__ == "__main__":

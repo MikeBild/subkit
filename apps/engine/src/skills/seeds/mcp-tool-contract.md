@@ -9,7 +9,7 @@ idempotency: none
 maturity: stable
 tags: [mcp, contract]
 audience: [runtime]
-version: 9
+version: 10
 ---
 
 # subkit MCP callable contract
@@ -50,6 +50,8 @@ Every subkit callable entry ships a `_meta.subkit` envelope:
 2. If the result needs confirmation, present the returned `approval_url` unchanged. A person signs in and grants or declines the bound request. The agent must not submit that decision.
 3. Only after the human grants it, call `confirm_tool_call({tool, confirm_id})`, using `tool_call_id` as `confirm_id`. This claims the saved approval and replays the encrypted original arguments; do not add replacement arguments.
 4. An ungranted, declined, expired, foreign or consumed approval cannot execute. Repeating the claim does not repeat the operation. If the reply is ambiguous, inspect the recorded outcome before proposing a new operation.
+
+Not every write asks: the workspace sets per kind whether it asks (`approvals.classes`), and a write it allows returns its result at once. Deleting, revoking and credentials always ask. When a call asks, `reason.change_url` names the setting an administrator can change.
 
 Use separate system-account credentials for agents. User login keys and browser cookies belong to the human login boundary and must not be shared with automation. A Bearer token alone cannot decide in the portal.
 
