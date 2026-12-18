@@ -39,6 +39,7 @@ sys.path.insert(0, str(HERE))
 
 import diagnosis as diagnosis_module  # noqa: E402
 import expectations as expectations_module  # noqa: E402
+import update_source
 import journeys as catalog  # noqa: E402
 import local_connectors  # noqa: E402
 from provenance import HARNESS_FILES
@@ -362,7 +363,7 @@ def bundle_version(app: Path) -> str | None:
         return None
 
 
-def install_previous_release(target: Path, deadline: float = float("inf")) -> tuple[Path, str]:
+def install_previous_release(target: Path, deadline: float = float("inf"), previous=None) -> tuple[Path, str]:
     """Download, verify and copy the previous signed Desktop release (QA_UPDATE_FROM_RELEASE).
 
     Every call is bounded by the journey deadline; running out of time raises, which the
@@ -373,7 +374,7 @@ def install_previous_release(target: Path, deadline: float = float("inf")) -> tu
             raise TimeoutError("journey deadline reached while installing the previous release")
         return min(seconds, left)
 
-    previous = json.loads(os.environ["QA_UPDATE_FROM_RELEASE"])
+    previous = previous or json.loads(os.environ["QA_UPDATE_FROM_RELEASE"])
     runtime = target / "release"
     runtime.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "QA_RELEASE": json.dumps(previous), "QA_RUNTIME": str(runtime)}
@@ -560,7 +561,7 @@ def bundle_identity(app, executable, version):
 
 
 def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, version: str, lan: str,
-                hard_deadline: float | None = None) -> dict:
+                hard_deadline: float | None = None, previous=None) -> dict:
     work = out / journey.id
     if work.exists():
         shutil.rmtree(work)
@@ -595,7 +596,9 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         if journey.update_from_previous:
             update_root = Path(os.environ["QA_RUNTIME"]) / "update-journey"
             shutil.rmtree(update_root, ignore_errors=True)
-            app, from_version = install_previous_release(update_root, deadline)
+            app, from_version = install_previous_release(update_root, deadline, previous)
+            if previous:
+                ctx.update["source"] = update_source.proof(previous)
             ctx.update.update(from_version=from_version, version_before=bundle_version(app))
         if journey.receiver == {"mode": "local-connectors"}:
             try:
@@ -1147,16 +1150,23 @@ def release_expectations() -> dict:
     return expected
 
 
-def skip_reason(journey, skips: dict) -> str | None:
+def skip_reason(journey, skips: dict, previous=None) -> str | None:
     """A journey is skipped, never failed, when its precondition does not exist on this release."""
     if journey.id in skips:
         return skips[journey.id]
     if journey.signin_fixture and not all(os.environ.get(k) for k in (
             "QA_SIGNIN_ORIGIN", "QA_SIGNIN_IDP_ORIGIN", "QA_SIGNIN_ENGINE_LOG", "QA_SIGNIN_DRIVER")):
         return "skipped: the bundled Engine sign-in fixture did not start in this run"
-    if journey.update_from_previous and not os.environ.get("QA_UPDATE_FROM_RELEASE"):
+    if journey.update_from_previous and not os.environ.get("QA_UPDATE_FROM_RELEASE") and previous is None:
         return "skipped: no newer release than the catalog release to update to"
     return None
+
+
+def record_result(result):
+    try:
+        spec_result(result)
+    except subprocess.TimeoutExpired:
+        print(f"Recording the spec result of {result['id']} exceeded 60 s", flush=True)
 
 
 def blocked_receipt(journey, gate: dict) -> dict:
@@ -1232,7 +1242,27 @@ def main():
             (out / journey_id / "result.json").write_text(json.dumps(blocked, indent=1) + "\n")
             results.append(blocked)
             continue
-        reason = skip_reason(journey, skips)
+        previous = None
+        deadline = started + args.budget_seconds
+        if (journey_id == update_source.CASE and journey_id not in skips and not os.environ.get("QA_UPDATE_FROM_RELEASE")
+                and update_source.hosted_update()):
+            deadline = min(deadline, time.time() + journey.timeout)
+            try:
+                previous = update_source.prepare(deadline)
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                results.append({"id": journey_id, "title": journey.title, "status": "inconclusive",
+                                "reason": f"predecessor verification failed ({type(error).__name__})",
+                                "action": journey.action, "expected": journey.expected, "assertions": []})
+                folder = out / journey_id
+                if folder.exists():
+                    shutil.rmtree(folder)
+                folder.mkdir()
+                (folder / "result.json").write_text(json.dumps(results[-1], indent=1) + "\n")
+                record_result(results[-1])
+                continue
+            if previous is None:
+                skips[journey_id] = "skipped: no matching signed predecessor or update prompt for this target"
+        reason = skip_reason(journey, skips, previous)
         if reason:
             skipped = {"id": journey_id, "title": journey.title, "status": "skipped", "reason": reason}
             skipped["diagnosis"] = diagnosis_module.diagnose(skipped, [])
@@ -1249,7 +1279,7 @@ def main():
         try:
             execute = run_private_vault if journey.vault_plan else run_journey
             result = execute(journey, app, executable, driver, out, version, lan,
-                                 hard_deadline=started + args.budget_seconds)
+                             hard_deadline=deadline, **({"previous": previous} if previous else {}))
         except Exception as error:  # noqa: BLE001 - isolate one journey's harness crash from the rest
             reason = (f"vault setup or readback failed ({type(error).__name__})" if journey.vault_plan
                       else f"harness crash: {type(error).__name__}: {error}")
@@ -1260,10 +1290,7 @@ def main():
         print("::endgroup::", flush=True)
         results.append(result)
         if result["status"] not in ("not_run", "skipped"):
-            try:
-                spec_result(result)
-            except subprocess.TimeoutExpired:
-                print(f"Recording the spec result of {journey_id} exceeded 60 s", flush=True)
+            record_result(result)
     summary = {"schema_version": 1, "shard": args.shard, "started": utc(started), "finished": utc(),
                "seconds": round(time.time() - started, 1), "qa_commit": commit,
                "counts": {s: sum(r["status"] == s for r in results)

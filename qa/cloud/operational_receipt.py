@@ -51,8 +51,10 @@ def receipt(suite, report, tag):
         ]
     elif suite == "cli-support":
         outcomes = {entry["goal"]: entry for entry in report["goals"]}
+        from doctor_observation import baseline_observation
+        fallback = baseline_observation(report.get("baseline")) if not outcomes else None
         rows = [
-            case(case_id, goal, outcomes.get(goal),
+            case(case_id, goal, outcomes.get(goal, fallback),
                  outcomes.get(goal, {}).get("status") in {"passed", "failed"},
                  outcomes.get(goal, {}).get("status") == "passed")
             for goal, case_id in CLI_SUPPORT_IDS.items()
@@ -64,6 +66,21 @@ def receipt(suite, report, tag):
                  outcomes.get(goal, {}).get("status") == "passed", True)
             for goal, case_id in QUIET_HOURS_IDS.items()
         ]
+        # The same approval must also be present after switching to daily delivery.
+        first = "needs-you-visible-outside-saved-working-hours"
+        second = "needs-you-retains-identical-item-under-daily-mode"
+        row = next(entry for entry in rows if entry["id"] == QUIET_HOURS_IDS[first])
+        before = (outcomes.get(first, {}).get("actual") or {}).get("visible_item") or {}
+        followup = outcomes.get(second, {})
+        after = followup.get("actual") or {}
+        observed = bool(before.get("id") and after.get("id"))
+        same = (before.get("id") == after.get("id")
+                and before.get("reason") == after.get("reason") == "version_awaiting_approval")
+        check = case(row["id"], second, followup,
+                     observed and followup.get("status") == "passed", same)
+        row["steps"].extend(check["steps"])
+        if row["status"] == "passed":
+            row["status"] = check["status"]
     elif suite == "recipes-communications":
         events = {(entry.get("id"), entry["step"]): entry for entry in report["events"]}
         rows = []
@@ -114,7 +131,8 @@ def receipt(suite, report, tag):
         if suite == "recipes-communications":
             step.update(evidence="cases.jsonl", assertion_source="qa/exploratory/recipes-communications/run.mjs")
         if suite == "quiet-hours":
-            step.update(evidence="observations.json", assertion_source="qa/quiet-hours/journey.mjs")
+            for observation in row["steps"]:
+                observation.update(evidence="observations.json", assertion_source="qa/quiet-hours/journey.mjs")
         if suite == "cli-support":
             step.update(evidence="support-cases.json", assertion_source="qa/exploratory/cli-support/journey.py")
         if suite == "knowledge-package":

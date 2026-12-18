@@ -179,11 +179,11 @@ cd "$runtime"
 stage=local-provider
 llm_provider=openai
 if [[ "$journey" == qa/knowledge-intake/journey.mjs || "$journey" == qa/knowledge-search/journey.mjs ]]; then llm_provider=mock; fi
-# These two journeys explicitly request mock at bootstrap. Preserve the
+# These journeys explicitly request mock at bootstrap. Preserve the
 # local provider selection and the default for every other journey.
 provider_env=("LLM_PROVIDER=$llm_provider")
 case "$journey" in
-  qa/catalog-discovery/journey.mjs|qa/workflow-authoring/journey.mjs) provider_env+=(SUBKIT_ALLOW_MOCK=1) ;;
+  qa/catalog-discovery/journey.mjs|qa/workflow-authoring/journey.mjs|qa/exploratory/knowledge-pagination.py|qa/exploratory/workflow-history/cases.mjs) provider_env+=(SUBKIT_ALLOW_MOCK=1) ;;
 esac
 provider=qa/task-budget/provider.mjs
 if [[ "$journey" == qa/exploratory/first-time-settings/journey.mjs ]]; then provider=qa/task-personas/provider.mjs; fi

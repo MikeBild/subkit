@@ -1,3 +1,4 @@
+import {installedWorkflow,customerInput} from './install.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
@@ -70,21 +71,6 @@ async function signIn(browser) {
 const state = () => fixture('/_state');
 const hash = object => createHash('sha256').update(JSON.stringify(object)).digest('hex');
 const catalogPath = '/v1/connector-templates/stripe/recipes';
-const requirePath = '${connector.stripe.base_url}';
-const placeholderConnector = '00000000-0000-0000-0000-000000000000';
-// Releases before MikeBild/subkit#855 serve `url: ${connector.stripe.base_url}/...`;
-// later ones serve `connector_id` (install placeholder or bound id) plus `path`.
-function requestPath(step){
-  if (step.url!==undefined) {
-    assert.ok(step.url.startsWith(requirePath+'/'));
-    return step.url.slice(requirePath.length);
-  }
-  assert.equal(typeof step.connector_id,'string');
-  assert.ok(step.connector_id===placeholderConnector||step.connector_id===connector,'unexpected connector_id '+step.connector_id);
-  assert.ok(step.path?.startsWith('/'));
-  return step.path;
-}
-
 function records(node, predicate) {
   const found = new Map();
   function visit(value) {
@@ -105,8 +91,12 @@ async function runRecipe(goal, slug, input, {writes=false, edit, invocationKeys=
   assert.ok(recipe.workflow.steps.length);
   writeFileSync(evidence+'/recipe-'+slug+'.json',JSON.stringify(recipe,null,2)+'\n');
   entry.release={version:recipe.version,name:recipe.workflow.name,definition_sha256:hash(recipe.workflow)};
-  const definition=structuredClone(recipe.workflow);
-  for (const step of definition.steps.filter(item=>item.kind==='request')) requestPath(step);
+  const definition=installedWorkflow(recipe,connector);
+  if(slug==='create-customer-idempotent'){
+    input=customerInput(definition,input.email);
+    entry.input=input;
+  }
+  entry.installed_sha256=hash(definition);
   if (edit) {
     edit(definition);
     entry.changes={before:recipe.workflow.steps,after:definition.steps};
@@ -162,14 +152,6 @@ async function runRecipe(goal, slug, input, {writes=false, edit, invocationKeys=
   return entry;
 }
 
-function bindRequests(definition){
-  for(const step of definition.steps){
-    if(step.kind!=='request')continue;
-    step.path=requestPath(step);
-    step.connector_id=connector;
-    delete step.url;
-  }
-}
 function output(entry){return entry.attempts[0]?.output;}
 function good(entry){assert.equal(entry.result,'executed',entry.slug+' did not execute');}
 async function goal(id,expected,work){
@@ -199,22 +181,11 @@ try{
   session=await signIn(browser);
 
   await goal('retry-customer-creation-once',
-    'Same caller idempotency value reopens the first result. A distinct workflow invocation with the same email also reuses one Stripe customer.',
+    'A repeated caller key reopens the first execution. A separate invocation with the same operation key reuses the same customer.',
     async row=>{
       const email='operator@example.invalid';
       const options={writes:true,invocationKeys:['same-caller-key','same-caller-key','separate-invocation']};
-      const stock=await runRecipe(row,'create-customer-idempotent',{email},options);
-      let accepted=stock;
-      if(stock.diagnostic?.code==='authority_effect_unbound'&&!stock.provider_calls.length){
-        accepted=await runRecipe(row,stock.slug,{email},{...options,slot:'explicit-encoded-body-connector-and-header',edit(definition){
-          bindRequests(definition);
-          const step=definition.steps[0];
-          delete step.form;
-          step.body=new URLSearchParams({email}).toString();
-          step.idempotency_key='create-customer:'+email;
-          step.headers['Idempotency-Key']='create-customer:'+email;
-        }});
-      }
+      const accepted=await runRecipe(row,'create-customer-idempotent',{email},options);
       good(accepted);
       const immediateIds=accepted.attempts.map(run=>records(run.output,o=>o.object==='customer').map(o=>o.id));
       const ids=accepted.attempts.map(run=>records(run.steps,o=>o.object==='customer').map(o=>o.id));
@@ -226,13 +197,13 @@ try{
       assert.equal(accepted.attempts[0].id,accepted.attempts[1].id);
       assert.notEqual(accepted.attempts[0].id,accepted.attempts[2].id);
       assert.equal(accepted.provider_calls.length,2);
-      assert.ok(accepted.provider_calls.every(call=>call.status===200&&call.form.email===email&&call.idempotency_key==='create-customer:'+email));
+      assert.ok(accepted.provider_calls.every(call=>call.status===200&&call.form.email===email&&call.idempotency_key===accepted.input.idempotency_key));
       const reopened=await fixture('/v1/customers/'+id);
       assert.deepEqual(reopened,provider.customers[0]);
       assert.deepEqual(immediateIds[0],[id]);
       assert.deepEqual(immediateIds[2],[id]);
       row.actual={customer_count:provider.customers.length,customer:reopened,immediate_output_ids:immediateIds,persisted_step_customer_ids:ids};
-      row.status=accepted===stock?'passed':'original-blocked-edited-variant-passed';
+      row.status='passed';
     });
 
   await goal('reconcile-available-and-pending-balance',

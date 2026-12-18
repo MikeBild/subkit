@@ -98,12 +98,17 @@ describe("connector by hand: what it connects, then how SubKit signs in", () => 
       }).config,
     ).toEqual({ oauth: { issuer_url: "https://accounts.example.com", client_id: "app-1" } });
     for (const [target, signIn] of [
-      ["mcp", "account"],
       ["web", "key"],
       ["web", "none"],
       ["mcp", "key"],
     ] as const)
       expect(connectorCreateBody({ ...base, target, signIn }).config).toBeUndefined();
+    expect(connectorCreateBody({ ...base, target: "mcp", signIn: "account" }).config).toEqual({
+      mcp: {
+        transport: "http",
+        auth: { kind: "oauth2", client_id: "app-1", client_id_source: "operator" },
+      },
+    });
   });
 
   test("the form stops at the first problem, and never makes a connector no one can sign in", () => {

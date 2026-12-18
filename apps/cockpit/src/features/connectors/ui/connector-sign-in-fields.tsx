@@ -6,6 +6,7 @@ import {
   type KeyMode,
   needsOAuthClient,
   type OAuthClientFields,
+  offersMcpClientId,
 } from "../model/create-connector-model";
 
 type SignInChoice = ConnectorSignIn | "current";
@@ -158,6 +159,16 @@ export function ConnectorSignInFields({
             mono
           />
         </>
+      ) : null}
+      {signIn !== null && offersMcpClientId(target, signIn) ? (
+        <TextField
+          id={`${idPrefix}-mcp-client-id`}
+          label={t("create.connector.mcpClientId")}
+          help={t("create.connector.mcpClientIdHelp")}
+          value={oauth.clientId}
+          onChange={field("clientId")}
+          mono
+        />
       ) : null}
     </>
   );

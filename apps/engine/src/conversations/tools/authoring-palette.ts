@@ -39,6 +39,7 @@ const ALWAYS_VISIBLE: ReadonlySet<string> = new Set([
   "open_workflow_draft",
   "preview_attachment",
   "read_file",
+  "download_file",
   "request_connector_reauth",
   "search_knowledge",
   "suggest_connector_templates",
@@ -241,6 +242,7 @@ export const CHAT_READONLY_TOOLS: ReadonlySet<string> = new Set([
   "list_attachments",
   "preview_attachment",
   "read_file",
+  "download_file",
   "get_raw_result",
   "search_knowledge",
   "search_docs",
@@ -306,6 +308,7 @@ export const TASK_RUN_TOOLS: ReadonlySet<string> = new Set([
   "list_attachments",
   "preview_attachment",
   "read_file",
+  "download_file",
 ]);
 
 export const TASK_RUN_ONLY_TOOLS: ReadonlySet<string> = new Set(["schedule_task_check"]);

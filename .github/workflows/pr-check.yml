@@ -58,7 +58,7 @@ jobs:
       - name: Install dependencies (retry transient download failures)
         run: for attempt in 1 2 3; do bun install --frozen-lockfile && exit 0; echo "install attempt $attempt failed, retrying"; sleep 20; done; exit 1
       - name: Install Chromium for the story tests
-        run: bunx --no-install playwright install --with-deps chromium
+        run: bash "$GITHUB_WORKSPACE/scripts/install-ci-chromium.sh"
       - name: Build Storybook and run every story test
         run: bun run verify ui
 
@@ -115,7 +115,7 @@ jobs:
       - name: Install Chromium for affected browser tests
         run: |
           if grep -Eq '^tests/e2e/|^apps/engine/src/auth/local-(passkey|password-browser)\.int\.test\.ts$|^apps/engine/src/http/startup-recovery\.test\.ts$|^apps/engine/src/mcp/tests/connector-egress-links\.int\.test\.ts$' shard.txt; then
-            bunx --no-install playwright install --with-deps chromium
+            bash "$GITHUB_WORKSPACE/scripts/install-ci-chromium.sh"
           fi
       - name: Coverage floor of the changed source files
         if: matrix.shard == 1

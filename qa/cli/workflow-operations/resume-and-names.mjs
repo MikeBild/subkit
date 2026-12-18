@@ -1,3 +1,4 @@
+import { runPairedDocuments } from './documents.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
@@ -90,51 +91,5 @@ export async function runContinuity({ admin, base, calls, check, cli, digest, ex
       assert.deepEqual(observed.added, [{ filename: name, sha256: digest(bytes) }]);
     });
 
-  await check('cli-deliver-two-distinct-named-documents-in-one-run',
-    'The repeatable option keeps the purchase order and its matching receipt in distinct input slots for one saved workflow.',
-    async (row, observed) => {
-      const order = Buffer.from([0x00, 0x14, 0x49, 0x1a, 0xff]);
-      const receipt = Buffer.from([0x09, 0x15, 0x4a, 0x1b, 0x00]);
-      writeFileSync('order-document.bin', order);
-      writeFileSync('receipt-document.bin', receipt);
-      const inputSchema = { type: 'object', properties: { order: { type: 'object' }, receipt: { type: 'object' } },
-        required: ['order', 'receipt'] };
-      const id = await workflow(row, 'match-order-and-receipt', [
-        outbound('deliver', '/paired-intake', 'POST', { multipart: [
-          { name: 'order', file: '${input.order}' }, { name: 'receipt', file: '${input.receipt}' },
-        ] }),
-      ], inputSchema);
-      const run = await cli(row, ['workflows', 'run', id, '--input-file', 'order=order-document.bin',
-        '--input-file', 'receipt=receipt-document.bin']);
-      observed.exit = run.exit;
-      observed.expected = { order: digest(order), receipt: digest(receipt) };
-      observed.receiver = calls.filter(call => call.path === '/paired-intake');
-      const history = (await http(row, root + '?limit=100')).items.filter(item => item.workflow_id === id);
-      observed.saved = history.map(item => ({ id: item.id, status: item.status }));
-      if (run.exit !== 0) {
-        observed.failure = run.stderr.trim();
-        const reverse = await cli(row, ['workflows', 'run', id, '--input-file', 'receipt=receipt-document.bin',
-          '--input-file', 'order=order-document.bin']);
-        observed.reverse = { exit: reverse.exit, error: reverse.stderr.trim() };
-        observed.beforeHttpControl = (await http(row, root + '?limit=100')).items.filter(item => item.workflow_id === id).length;
-        const upload = async name => {
-          const result = await cli(row, ['files', 'upload', name, '--json']);
-          assert.equal(result.exit, 0);
-          return { $file: JSON.parse(result.stdout).id };
-        };
-        const control = await http(row, root, 200, { source: 'saved', workflow_id: id,
-          input: { order: await upload('order-document.bin'), receipt: await upload('receipt-document.bin') } });
-        const readback = await http(row, root + '/' + control.execution_id);
-        observed.httpControl = { status: readback.status, receiver: calls.filter(call => call.path === '/paired-intake') };
-        assert.equal(control.status, 'succeeded');
-        assert.deepEqual(observed.httpControl.receiver, [{ path: '/paired-intake', parts: observed.expected }]);
-      }
-      assert.equal(run.exit, 0, 'A repeatable CLI input rejected a valid two-document run');
-      const detail = await http(row, root + '/' + executionId(run));
-      observed.distinct = detail.input?.order?.$file !== detail.input?.receipt?.$file;
-      assert.equal(detail.status, 'succeeded');
-      assert.ok(observed.distinct);
-      assert.deepEqual(observed.saved, [{ id: detail.id, status: 'succeeded' }]);
-      assert.deepEqual(observed.receiver, [{ path: '/paired-intake', parts: observed.expected }]);
-    });
+  await runPairedDocuments({ calls, check, cli, digest, executionId, http, outbound, root, workflow });
 }

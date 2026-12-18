@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 // engine. No Docker services or network are needed for this boundary.
 function fixture(name: string, suite = "") {
   const script = readFileSync(new URL(`../${name}/run.sh`, import.meta.url), "utf8");
-  const engine = script.match(/env -i TZ=[\s\S]*?\n +"\$binary"(?= >)/)?.[0];
+  const engine = script.match(/env -i TZ=[\s\S]*?\s+"\$binary"(?= >)/)?.[0];
   if (!engine) throw new Error("Missing isolated engine command");
   const select = suite
     ? [
@@ -24,6 +24,8 @@ function fixture(name: string, suite = "") {
 for (const name of [
   "airtable",
   "business-data",
+  "exploratory/intake-attachments",
+  "exploratory/published-run-results",
   "finance",
   "intercom",
   "notion",
@@ -33,15 +35,26 @@ for (const name of [
 ]) {
   test(`${name} opts the isolated production engine into synthetic bootstrap`, () => {
     const env = fixture(name);
+    if (name.startsWith("exploratory/")) expect(env).toContain("ENGINE_LISTEN_HOST=127.0.0.1");
     expect(env).toContain("NODE_ENV=production");
     expect(env).toContain("LLM_PROVIDER=mock");
     expect(env).toContain("SUBKIT_ALLOW_MOCK=1");
   });
 }
 
+test("quiet hours explicitly enables its isolated mock bootstrap", () => {
+  const env = fixture("quiet-hours");
+  expect(env).toContain("ENGINE_LISTEN_HOST=127.0.0.1");
+  expect(env).toContain("NODE_ENV=production");
+  expect(env).toContain("LLM_PROVIDER=mock");
+  expect(env).toContain("SUBKIT_ALLOW_MOCK=1");
+});
+
 for (const suite of [
   "catalog-discovery",
   "workflow-authoring",
+  "source-pagination",
+  "workflow-history",
   "round-budget",
   "knowledge-search",
 ]) {
@@ -51,7 +64,13 @@ for (const suite of [
     expect(env).toContain(
       suite === "knowledge-search" ? "LLM_PROVIDER=mock" : "LLM_PROVIDER=openai",
     );
-    const enabled = suite === "catalog-discovery" || suite === "workflow-authoring";
+    expect(env).toContain("ENGINE_LISTEN_HOST=127.0.0.1");
+    const enabled = [
+      "catalog-discovery",
+      "workflow-authoring",
+      "source-pagination",
+      "workflow-history",
+    ].includes(suite);
     expect(env.filter((line) => line.startsWith("SUBKIT_ALLOW_MOCK="))).toEqual(
       enabled ? ["SUBKIT_ALLOW_MOCK=1"] : [],
     );

@@ -1,6 +1,6 @@
 # MCP journeys
 
-184 journeys, 127 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 130 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -20,9 +20,9 @@
 | [integration-connector-invalid-environment-filter-recovers](integration-connector-invalid-environment-filter-recovers.md) | A misspelled environment is refused, and the corrected filter reads the same integration. | automated |
 | [integration-connector-name-order-ignores-case](integration-connector-name-order-ignores-case.md) | Alphabetic integration ordering is case-insensitive and can be reversed without changing membership. | automated |
 | [integration-connector-offset-past-last-retains-filtered-total](integration-connector-offset-past-last-retains-filtered-total.md) | An empty page beyond the last filtered integration still reports the correct total. | automated |
-| [integration-connector-search-by-url-path](integration-connector-search-by-url-path.md) | A keyword present only in a connector URL selects that connector, whose URL can be independently read in MCP. | spec only |
-| [integration-connector-search-rejects-overlong-query-and-recovers](integration-connector-search-rejects-overlong-query-and-recovers.md) | Connector search refuses a query beyond 200 characters and a corrected query returns the expected integration. | spec only |
-| [integration-description-source-human-filters-authored-connector](integration-description-source-human-filters-authored-connector.md) | An authored description is discoverable under human provenance and can be read in MCP detail. | spec only |
+| [integration-connector-search-by-url-path](integration-connector-search-by-url-path.md) | A keyword present only in a connector URL selects that connector, whose URL can be independently read in MCP. | automated |
+| [integration-connector-search-rejects-overlong-query-and-recovers](integration-connector-search-rejects-overlong-query-and-recovers.md) | Connector search refuses a query beyond 200 characters and a corrected query returns the expected integration. | automated |
+| [integration-description-source-human-filters-authored-connector](integration-description-source-human-filters-authored-connector.md) | An authored description is discoverable under human provenance and can be read in MCP detail. | automated |
 | [integration-disabled-connectors-excluded-from-unhealthy-inventory](integration-disabled-connectors-excluded-from-unhealthy-inventory.md) | The combined disabled and operational-health filters return an empty list while preserving the connector in inventory. | spec only |
 | [integration-environment-filter-selects-independent-mcp-detail](integration-environment-filter-selects-independent-mcp-detail.md) | The production filter selects only the production integration, and MCP detail reports the same environment. | spec only |
 | [integration-http-pages-filtered-connector-catalog](integration-http-pages-filtered-connector-catalog.md) | Page a connector category without mixing in other categories | automated |

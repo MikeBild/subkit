@@ -279,7 +279,8 @@ def main():
     fixture_dir = tempfile.TemporaryDirectory(prefix="file-fixtures-", dir=RUNTIME)
     fixtures = Path(fixture_dir.name)
     try:
-        run([*COMPOSE, "up", "--detach", "--wait", "--wait-timeout", "360"])
+        run([*COMPOSE, "up", "--detach", "--wait", "--wait-timeout", "360"],
+            env={**os.environ, "SUBKIT_ALLOW_MOCK": "1"})
         wait_ready()
         key = bootstrap()
         allow_workspace_egress(BASE, key)

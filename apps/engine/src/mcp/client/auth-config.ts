@@ -12,6 +12,7 @@ export interface McpAuthConfig {
     | "enterprise_managed";
   issuer?: string;
   client_id?: string;
+  client_id_source?: "operator";
   scope?: string;
   algorithm?: string;
   redirect_uri?: string;
@@ -32,6 +33,7 @@ export const McpAuthConfigSchema = z
     ]),
     issuer: z.string().url().optional(),
     client_id: z.string().optional(),
+    client_id_source: z.literal("operator").optional(),
     scope: z.string().optional(),
     algorithm: z.string().optional(),
     redirect_uri: z.string().url().optional(),

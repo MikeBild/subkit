@@ -71,7 +71,7 @@ def desktop_gate(pin: dict) -> dict:
 # case is blocked before any setup and never reported as a pass (vault_binding.injection_model_behaviour).
 MODEL_CASE = "desktop-vault-pay-injection-model-behaviour"
 MODEL_REASON = "no real model on this runner (spec AC-8, open question)"
-WORKFLOW = "nightly-desktop-macos.yml"
+WORKFLOW = "journeys.yml"
 
 
 def precheck(case: str, pin: dict, desktop_version: str | None) -> dict | None:
@@ -95,10 +95,13 @@ def vault_selected(journeys, only, pin: dict) -> bool:
     return any(j.vault_plan and (not only or j.id in only) and precheck(j.id, pin, tag) is None for j in journeys)
 
 
-def dispatch_args(case: str, reserve: bool = True) -> list[str]:
-    """The per-case launcher: a targeted macOS nightly dispatch that runs exactly this case."""
+def dispatch_args(case: str, target: str) -> list[str]:
+    """Run one registered case on an explicit signed Desktop release."""
     CASES[case]
-    return ["gh", "workflow", "run", WORKFLOW, "-f", "only=" + case, "-f", f"reserve={str(reserve).lower()}"]
+    if not target.startswith("v") or version(target) is None:
+        raise ValueError("Choose a release tag such as v14.12.1")
+    return ["gh", "workflow", "run", WORKFLOW, "-f", "mode=run", "-f", "target=" + target,
+            "-f", "trigger=manual", "-f", "only=" + case]
 
 
 def blocked_attempts(gate: dict) -> list[dict]:
@@ -415,7 +418,7 @@ def vault_results(body: dict) -> list[dict]:
 
 def main(argv=None) -> int:
     """`selected [ids…]` prints 1 when the nightly needs the vault setup (workflow step), else 0;
-    `dispatch <case> [--no-reserve]` prints the targeted nightly launcher of one case, `--run` starts it."""
+    `dispatch <case> --target vX.Y.Z --no-reserve` prints the targeted nightly launcher of one case, `--run` starts it."""
     import argparse
     import shlex
     parser = argparse.ArgumentParser(description=main.__doc__)
@@ -424,7 +427,9 @@ def main(argv=None) -> int:
     pick.add_argument("only", nargs="*")
     launch = sub.add_parser("dispatch")
     launch.add_argument("case", choices=sorted(CASES))
-    launch.add_argument("--no-reserve", action="store_true")
+    launch.add_argument("--target", required=True, help="Signed Desktop release tag, e.g. v14.12.1")
+    launch.add_argument("--no-reserve", action="store_true", required=True,
+                        help="Confirm a manual retest. The current workflow has no reservation input.")
     launch.add_argument("--run", action="store_true")
     args = parser.parse_args(argv)
     root = Path(__file__).resolve().parents[3]
@@ -433,7 +438,10 @@ def main(argv=None) -> int:
         pin = json.loads((root / "qa/coverage/release-pin.json").read_text())
         print(int(vault_selected(journeys.JOURNEYS, args.only, pin)))
         return 0
-    command = dispatch_args(args.case, reserve=not args.no_reserve)
+    try:
+        command = dispatch_args(args.case, args.target)
+    except ValueError as error:
+        parser.error(str(error))
     if args.run:
         return subprocess.run(command, cwd=root, check=False).returncode
     print(shlex.join(command))

@@ -47,6 +47,7 @@ interface PdfTextItem {
 interface PdfPage {
   getTextContent(): Promise<{ items: unknown[] }>;
   getOperatorList(): Promise<{ fnArray: number[]; argsArray: unknown[] }>;
+  cleanup(): boolean;
 }
 
 interface PdfDocument {
@@ -65,6 +66,10 @@ interface PdfjsModule {
     data: Uint8Array;
     disableWorker: boolean;
     useSystemFonts: boolean;
+    maxImageSize: number;
+    ignoreErrors: boolean;
+    isEvalSupported: boolean;
+    verbosity: number;
   }): PdfLoadingTask;
   OPS: { constructPath: number; stroke: number };
 }
@@ -226,12 +231,15 @@ async function parsePage(
   ops: PdfjsModule["OPS"],
 ): Promise<{ text: string; tables: string[][][] }> {
   const pdfPage = await document.getPage(page);
-  const [content, operators] = await Promise.all([
-    pdfPage.getTextContent(),
-    pdfPage.getOperatorList(),
-  ]);
-  const items = positionedText(content.items);
-  return { text: textForPage(items), tables: tablesForPage(items, tableBounds(operators, ops)) };
+  try {
+    const content = await pdfPage.getTextContent();
+    const items = positionedText(content.items);
+    if (!items.some((item) => item.text.trim())) return { text: "", tables: [] };
+    const operators = await pdfPage.getOperatorList();
+    return { text: textForPage(items), tables: tablesForPage(items, tableBounds(operators, ops)) };
+  } finally {
+    pdfPage.cleanup();
+  }
 }
 
 async function loadPdfjs(): Promise<PdfjsModule> {
@@ -264,13 +272,16 @@ export const pdfStrategy: FileParsingStrategy<PdfParseOutput> = {
           data: new Uint8Array(buffer),
           disableWorker: true,
           useSystemFonts: true,
+          maxImageSize: 0,
+          ignoreErrors: true,
+          isEvalSupported: false,
+          verbosity: 0,
         });
         document = await task.promise;
-        const pages = await Promise.all(
-          Array.from({ length: document.numPages }, (_, index) =>
-            parsePage(document!, index + 1, pdfjs.OPS),
-          ),
-        );
+        const pages: Array<{ text: string; tables: string[][][] }> = [];
+        for (let page = 1; page <= document.numPages; page++) {
+          pages.push(await parsePage(document, page, pdfjs.OPS));
+        }
         const tablePages = pages.flatMap((page, index) =>
           page.tables.length > 0 ? [{ page: index + 1, tables: page.tables }] : [],
         );
