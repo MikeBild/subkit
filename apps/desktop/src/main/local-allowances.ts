@@ -61,6 +61,19 @@ async function appIdentity(bundle: string): Promise<ComputerApp | null> {
   return { bundle_id, team_id: team, display: basename(bundle).replace(/\.app$/, "") };
 }
 
+const BUNDLE_ID = /^[A-Za-z0-9][A-Za-z0-9.-]{0,254}$/;
+
+export async function appForBundleId(bundleId: string): Promise<ComputerApp | null> {
+  if (!BUNDLE_ID.test(bundleId)) return null;
+  const found = await run("/usr/bin/mdfind", [`kMDItemCFBundleIdentifier == "${bundleId}"`]);
+  const paths = (found?.stdout ?? "").split("\n").filter((line) => line.endsWith(".app"));
+  for (const path of paths) {
+    const app = await appIdentity(path);
+    if (app?.bundle_id === bundleId) return app;
+  }
+  return null;
+}
+
 async function observe(folder: LocalFolder): Promise<ObservedRoot | null> {
   try {
     const real = await realpath(folder.path);
@@ -154,6 +167,13 @@ export class LocalAllowances {
     if (!added.ok) return { status: "refused", code: added.code };
     this.save(added.state);
     return { status: "added", id: added.id, view: await this.view() };
+  }
+
+  allowApp(app: ComputerApp): boolean {
+    const added = addApp(this.state, app, this.options.now());
+    if (!added.ok) return false;
+    this.save(added.state);
+    return true;
   }
 
   setPersonalEnabled(enabled: boolean): Promise<AllowancesView> {

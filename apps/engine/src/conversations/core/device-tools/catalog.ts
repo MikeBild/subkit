@@ -210,7 +210,7 @@ export const DEVICE_TOOL_SPECS: readonly DeviceToolSpec[] = [
     "computer",
     "computer.apps",
     null,
-    "List the windows of allowed apps on the person's Mac.",
+    "List the windows of apps on the person's Mac. A window with needs_allowance is an app the person has not allowed yet: using it makes SubKit Desktop ask them; retry once they have.",
     {},
   ),
   spec(

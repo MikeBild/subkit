@@ -23,6 +23,7 @@ import {
   resolveExecutionToolGate,
   resolveNamedWorkflowSlug,
 } from "../tools/authoring-palette.ts";
+import { deviceGapNoteFor } from "../tools/device-tools/index.ts";
 import { getTool } from "../tools/index.ts";
 import {
   intakeReviewInProgress,
@@ -265,6 +266,8 @@ export async function resolveTurnPalette(
   appendVolatileSystemContext(prompt, UNTRUSTED_CONTENT_NOTE);
   const vaultNote = vaultChatNote(Object.keys(tools));
   if (vaultNote) appendVolatileSystemContext(prompt, vaultNote);
+  const deviceNote = await deviceGapNoteFor(p.db, ctx, p.principal ?? null, Object.keys(tools));
+  if (deviceNote) appendVolatileSystemContext(prompt, deviceNote);
 
   state.paletteSkills = loadedSkills;
   state.paletteIntakeItems = intakeReviewInProgress(state.draft);
