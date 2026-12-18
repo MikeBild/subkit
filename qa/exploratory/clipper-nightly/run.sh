@@ -10,7 +10,7 @@ umask 077
 prerequisite() { echo "clipper-nightly cannot run here: $*" >&2; exit 77; }
 [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted && "${RUNNER_OS:-}" == Linux ]] ||
   prerequisite "needs a disposable GitHub-hosted Linux runner"
-for tool in xdotool import gdbus; do
+for tool in xdotool import gdbus certutil ss sudo ip6tables; do
   command -v "$tool" >/dev/null || prerequisite "$tool is not installed"
 done
 [[ -f /usr/share/dbus-1/services/org.a11y.Bus.service ]] || prerequisite "at-spi2-core is not installed"
@@ -89,7 +89,7 @@ export SUBKIT_BOOTSTRAP_KEY="$(openssl rand -hex 32)"
 export SUBKIT_DB_PASSWORD="$(openssl rand -hex 20)"
 export MASTER_KEY="$(openssl rand -hex 32)"
 docker image inspect "$SUBKIT_IMAGE" >/dev/null 2>&1 || retry 2 docker pull -q "$SUBKIT_IMAGE" >/dev/null || exit 2
-"${compose[@]}" up -d --wait --wait-timeout 180 >"$runtime/compose.log" 2>&1 || { tail -20 "$runtime/compose.log"; exit 2; }
+SUBKIT_ALLOW_MOCK=1 "${compose[@]}" up -d --wait --wait-timeout 180 >"$runtime/compose.log" 2>&1 || { tail -20 "$runtime/compose.log"; exit 2; }
 engine=$("${compose[@]}" ps -q engine)
 docker inspect --format '{{.Config.Image}} {{.Image}}' "$engine" >"$QA_EVIDENCE/running-engine.txt"
 docker exec "$engine" sha256sum /usr/local/bin/engine.bin >>"$QA_EVIDENCE/running-engine.txt"
@@ -101,7 +101,8 @@ ln -sfn ../clipper-hosted/node_modules qa/exploratory/clipper-nightly/node_modul
 suite_exit=0
 # Hard stop a little after the suite's own time budget so the Engine-log check,
 # teardown and report always run.
-timeout --kill-after=10 $(( ${QA_SUITE_BUDGET_SECONDS:-540} + 90 )) node qa/exploratory/clipper-nightly/suite.mjs || suite_exit=$?
+# Use the fixture’s strict per-runner isolation only in this disposable hosted process.
+QA_CLIPPER_IPV6_ISOLATION=ip6tables timeout --kill-after=10 $(( ${QA_SUITE_BUDGET_SECONDS:-540} + 90 )) node qa/exploratory/clipper-nightly/suite.mjs || suite_exit=$?
 # Evidence quality rule 1: timestamped Engine log with route and status, matched per journey.
 "${compose[@]}" logs --no-color --no-log-prefix engine 2>/dev/null |
   python3 qa/cloud/audit-engine-evidence.py >"$QA_EVIDENCE/engine.jsonl"

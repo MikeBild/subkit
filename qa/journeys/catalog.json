@@ -6167,6 +6167,30 @@
         "cli-abort-terminal-run-preserves-final-output"
       ]
     },
+    "cli-workflow-documents": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/workflow-operations/documents.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "result.json",
+        "release.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cli-deliver-two-distinct-named-documents-in-one-run",
+        "cli-download-binary-to-slow-pipeline-without-corruption",
+        "cli-download-invalid-destination-reports-recoverable-error"
+      ]
+    },
     "http-budget-local-midnight": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -6797,12 +6821,22 @@
       "surface": "cli",
       "persona": "Receiving clerk",
       "goal": "Pass the purchase order and matching receipt as two document inputs in one saved run",
-      "channel": "CLI",
-      "status": "spec-only",
+      "channel": "Signed Linux CLI and independent HTTP",
+      "status": "automated",
       "criteria": [
-        "Pass the purchase order and matching receipt as two document inputs in one saved run"
+        "Pass the purchase order and matching receipt as two document inputs in one saved run",
+        "One CLI run with two named --input-file options succeeds and delivers each document unchanged in its own input slot."
       ],
-      "issue": 608
+      "issue": 608,
+      "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
+      "action": "Save a workflow whose step posts an order part and a receipt part to a loopback receiver, then run it once with the signed CLI and two repeated --input-file options.",
+      "expected": "One saved run receives the purchase order and the matching receipt as two distinct named document inputs.",
+      "readback": "The CLI exited zero. Independent HTTP showed exactly one succeeded execution whose order and receipt inputs reference different files. The loopback receiver saw one request with the order and receipt parts matching their source SHA-256.",
+      "source": {
+        "path": "qa/cli/workflow-operations/documents.mjs",
+        "line": null
+      },
+      "suite": "cli-workflow-documents"
     },
     {
       "id": "cli-download-binary-to-slow-pipeline-without-corruption",
@@ -6815,25 +6849,36 @@
       "readback": "The consumer received exactly 4,194,321 bytes and the independent SHA-256. The signed CLI returned exit zero.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/reject-and-recover.mjs",
+        "path": "qa/cli/workflow-operations/documents.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "On stdout, a slower downstream consumer receives the whole binary document without CLI progress text."
-      ]
+      ],
+      "suite": "cli-workflow-documents"
     },
     {
       "id": "cli-download-invalid-destination-reports-recoverable-error",
       "surface": "cli",
       "persona": "Warehouse operator",
       "goal": "Recover from an invalid local file-download destination",
-      "channel": "CLI",
-      "status": "spec-only",
+      "channel": "Signed Linux CLI and independent HTTP",
+      "status": "automated",
       "criteria": [
-        "Recover from an invalid local file-download destination"
+        "Recover from an invalid local file-download destination",
+        "An invalid local destination fails as a normal file error without a crash trace or a partial file, and a valid retry saves the exact bytes without changing the server object."
       ],
-      "issue": 603
+      "issue": 603,
+      "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
+      "action": "Upload a receipt, download it with the signed CLI to a path below a missing directory, then retry with a valid destination.",
+      "expected": "An invalid local destination fails as a normal file error and a valid retry saves the exact bytes without changing the server object.",
+      "readback": "The first download exited non-zero with a missing-path message and no crash trace and created no file. The retry exited zero and wrote the uploaded SHA-256. Independent HTTP metadata of the file was unchanged.",
+      "source": {
+        "path": "qa/cli/workflow-operations/documents.mjs",
+        "line": null
+      },
+      "suite": "cli-workflow-documents"
     },
     {
       "id": "cli-download-uses-original-unicode-filename-by-default",

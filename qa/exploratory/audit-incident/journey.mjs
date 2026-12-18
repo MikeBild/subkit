@@ -1,3 +1,4 @@
+import {openRunAudit,verifyAuditEvent} from './run-audit.mjs';
 import assert from 'node:assert/strict';
 import {writeFileSync,readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
@@ -201,12 +202,10 @@ try{
   assert.equal(audit.length,1);
   assert.equal(audit[0].actor_id,origin.id);
   assert.ok([audit[0].execution_id,audit[0].resource_id].includes(runId));
-  const inAudit=page.getByTestId('run-detail-audit').filter({visible:true}).first();
-  await inAudit.click({timeout:8000});
-  await page.waitForURL(url=>url.pathname.endsWith('/audit'));
-  const runAuditUrl=new URL(page.url());
-  assert.equal(runAuditUrl.searchParams.get('resource_id'),runId);
+  const runAuditUrl=await openRunAudit(page,base,runId);
   note({runAuditLink:runAuditUrl.pathname+runAuditUrl.search});
+  const mark=phase=>{stage=phase;note({phase});};
+  mark('open-selected-event');
   query.set('entry',audit[0].id);
   await page.goto(base+'/cockpit/audit?'+query);
   const openedEvent=page.getByTestId('audit-timeline-event').filter({
@@ -222,18 +221,24 @@ try{
   await openedEvent.getByText(runId,{exact:true}).first().waitFor({timeout:10000});
   assert.equal(await technicalToggle.getAttribute('aria-expanded'),'true');
   await page.getByText('Synthetic dispatch operator',{exact:true}).first().waitFor({timeout:10000});
+  mark('verify-selected-event');
+  await verifyAuditEvent(openedEvent,{eventId:audit[0].id,runId,actorId:origin.id,
+    actor:'Synthetic dispatch operator',workflow:name},mark);
+  mark('check-event-count');
   const eventRows=await page.getByTestId('audit-timeline-entry-open').count();
   assert.equal(eventRows,1);
   await screenshot(page,'actor-window-audit.png');
+  mark('export-actor-window');
   const exported=evidence+'/audit-export.ndjson';
   cli('audit','export','--actor='+origin.id,'--action=execution.started','--since='+since,'--to='+until,'--output='+exported);
   const entries=readFileSync(exported,'utf8').split('\n').filter(Boolean).map(JSON.parse);
   assert.deepEqual(entries.map(compact),audit);
+  mark('reopen-exported-event');
   const reopened=JSON.parse(cli('audit','show',audit[0].id));
   assert.deepEqual(compact(reopened),audit[0]);
   note({exportRows:entries.length,reopened:compact(reopened),visibleAuditRows:eventRows});
 
-  stage='mcp-independent-run-readback';
+  mark('mcp-independent-run-readback');
   const client=new Client('incident-reviewer',key);
   const initialized=await client.initialize();
   await client.refresh();
