@@ -52,6 +52,10 @@ const run = (artifacts: Record<string, string | null>, retest = "", linux = "suc
         TARGET: "v14.12.1",
         TRIGGER: "manual",
         DESKTOP_TARGET: "v14.12.1",
+        // The step's env block always sets these; GitHub passes "" for an absent prepare output.
+        DESKTOP_COMMIT: "",
+        DESKTOP_MISSING: "",
+        DRIVER: "",
         RETEST: retest,
         LINUX_PLANNED: "true",
         LINUX_RESULT: linux,
