@@ -1,4 +1,5 @@
 import { abortCase, runRunningAbort, runTerminalAbort } from './abort.mjs';
+import { allowWorkspaceEgressWithKey } from '../../lib/workspace-egress.mjs';
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -184,6 +185,8 @@ try {
     base_url: fixtureUrl, auth_type: 'none',
   })).id;
   await signin(admin);
+  // Since #1436 API-key file downloads follow the workspace Egress rule (default Ask = 409).
+  await allowWorkspaceEgressWithKey(base, admin);
 
   if (env.QA_CLI_OPERATIONS_SCENARIO === 'abort') {
     const ports = { check, cli, executionId, http, root, transform, workflow, calls, outbound, until, releaseHold };
