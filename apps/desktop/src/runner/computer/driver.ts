@@ -16,6 +16,7 @@ import { classifyApp } from "@shared/local-policy/blocked-apps.ts";
 import { screenshotSize, secureFocus } from "@shared/local-policy/redaction-rects.ts";
 import {
   appAccess,
+  appNotListedYet,
   type ComputerApp,
   type ComputerSnapshot,
   computerClosed,
@@ -62,7 +63,7 @@ import { type IdlePolicy, idleStep, OWNER_IDLE } from "../../shared/local/owner-
 import type { DeviceAdapter } from "../adapter.ts";
 import { createHelperRunner, type HelperRunner } from "./helper.ts";
 import { blackOut, decodePng, downscale, encodePng } from "./png.ts";
-import { failed, refused, refusedWith } from "./results.ts";
+import { APP_ASKED_DETAIL, failed, refused, refusedWith } from "./results.ts";
 import {
   type CallContext,
   call,
@@ -96,6 +97,7 @@ export interface ComputerDeps {
   sleep(ms: number, signal: AbortSignal): Promise<void>;
   now(): number;
   progress(command: DeviceCommand, progress: LiveProgress): void;
+  askToAllowApp?(app: { readonly bundle_id: string; readonly name: string | null }): void;
   helperFor?(spec: { path: string; state_root: string }): HelperRunner;
   idlePolicy?: IdlePolicy;
 }
@@ -162,7 +164,20 @@ async function checked(
     boundary,
     target: window.app,
   });
-  if (!verdict.ok) return fail(refused(verdict.code));
+  if (!verdict.ok) {
+    const app = window.app;
+    if (
+      verdict.code === "outside_allowance" &&
+      modeOf(context.command) === "personal" &&
+      app.bundle_id !== null &&
+      context.deps.askToAllowApp !== undefined &&
+      appNotListedYet(context.computer, app)
+    ) {
+      context.deps.askToAllowApp({ bundle_id: app.bundle_id, name: app.name });
+      return fail(refusedWith("outside_allowance", APP_ASKED_DETAIL));
+    }
+    return fail(refused(verdict.code));
+  }
   return { ok: true, value: { window, app: verdict.app, windows } };
 }
 
@@ -208,9 +223,21 @@ async function listApps(context: Context): Promise<DeviceResult> {
   if (!context.computer.permissions.accessibility) return refused("permission_missing");
   const listed = await inventory(context);
   if (!listed.ok) return listed.result;
-  const windows = listed.value.flatMap((window) => {
+  const personal = modeOf(context.command) === "personal";
+  const windows = listed.value.flatMap((window): Record<string, unknown>[] => {
     const verdict = appAccess(context.computer, window.app);
-    if (!verdict.ok) return [];
+    if (!verdict.ok) {
+      if (!personal || !appNotListedYet(context.computer, window.app)) return [];
+      return [
+        {
+          window_id: window.id,
+          bundle_id: window.app.bundle_id,
+          app: window.app.name ?? window.app.bundle_id,
+          focused: window.focused,
+          needs_allowance: true,
+        },
+      ];
+    }
     return [
       {
         window_id: window.id,

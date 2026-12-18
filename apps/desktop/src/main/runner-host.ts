@@ -13,6 +13,7 @@ import {
   parseStopState,
   RUNNER_ENV_ALLOWLIST,
   RUNNER_SERVICE_NAME,
+  type RunnerBrowserConfig,
   type RunnerConfig,
   type RunnerState,
   RunnerToMainSchema,
@@ -31,6 +32,7 @@ export interface RunnerHostOptions {
   computer: () => Omit<ComputerSnapshot, "permissions">;
   permissions: () => Permissions;
   onLive: (event: LiveEvent, screenshot?: Uint8Array) => void;
+  onAskApp?: (app: { bundle_id: string; name: string | null }) => void;
   onBusy: (commandId: string, busy: boolean) => void;
   onExit: (code: number | null) => void;
   idleSeconds: () => number | null;
@@ -53,6 +55,7 @@ export interface RunnerHost {
   handBack(commandId: string): void;
   shutdown(): Promise<void>;
   allowancesChanged(): void;
+  sitesChanged(sites: RunnerBrowserConfig["sites"]): void;
 }
 
 function runnerEnv(): Record<string, string> {
@@ -99,6 +102,8 @@ export function createRunnerHost(options: RunnerHostOptions): RunnerHost {
           computer: computer(),
         },
       });
+    else if (message.type === "ask_app")
+      options.onAskApp?.({ bundle_id: message.bundle_id, name: message.name });
     else if (message.type === "live") {
       const live = liveEventOf(message.event);
       if (live) options.onLive(live.event, live.screenshot);
@@ -179,6 +184,9 @@ export function createRunnerHost(options: RunnerHostOptions): RunnerHost {
   return {
     allowancesChanged() {
       send({ type: "allowances", files: options.files() });
+    },
+    sitesChanged(sites) {
+      send({ type: "sites", sites });
     },
     start() {
       if (wanted) return;
