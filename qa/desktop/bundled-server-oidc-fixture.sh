@@ -90,6 +90,7 @@ cleanup() {
   fi
   [[ -n "${engine_pid:-}" ]] && kill "${engine_pid}" >/dev/null 2>&1 || true
   [[ -n "${s3_pid:-}" ]] && kill "${s3_pid}" >/dev/null 2>&1 || true
+  [[ -n "${seaweedfs_socket_dir:-}" ]] && rm -rf "${seaweedfs_socket_dir}" || true
   [[ -n "${idp_pid:-}" ]] && kill "${idp_pid}" >/dev/null 2>&1 || true
   [[ -f "${root}/pgdata/postmaster.pid" ]] && "${postgres_dir}/bin/pg_ctl" -D "${root}/pgdata" stop -m fast -w -t 20 >/dev/null 2>&1 || true
   rm -f "$root/idp-origin" "$root/db-password" "$root/fixture-readback-context.json"
@@ -145,6 +146,7 @@ cleanup_primary() {
     wait "${s3_pid}" >/dev/null 2>&1 || true
     s3_pid=
   fi
+  remove_bundled_seaweedfs_sockets
 }
 start_primary() {
   source qa/desktop/bundled-seaweedfs.sh
