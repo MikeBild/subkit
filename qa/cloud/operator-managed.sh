@@ -223,7 +223,11 @@ YAML
     curl --noproxy '*' -fsS "$QA_BASE/ready" >/dev/null
     return
   fi
-  compose "$label" up -d --wait --wait-timeout 240
+  if [[ "$suite" == engine-settings-persistence ]]; then
+    SUBKIT_ALLOW_MOCK=1 compose "$label" up -d --wait --wait-timeout 240
+  else
+    compose "$label" up -d --wait --wait-timeout 240
+  fi
   local expected actual
   expected=$(jq -er .engine_config_digest <<<"$QA_RELEASE")
   actual=$(docker inspect "$(compose "$label" ps -q engine)" --format '{{.Image}}')

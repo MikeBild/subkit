@@ -51,8 +51,10 @@ def receipt(suite, report, tag):
         ]
     elif suite == "cli-support":
         outcomes = {entry["goal"]: entry for entry in report["goals"]}
+        from doctor_observation import baseline_observation
+        fallback = baseline_observation(report.get("baseline")) if not outcomes else None
         rows = [
-            case(case_id, goal, outcomes.get(goal),
+            case(case_id, goal, outcomes.get(goal, fallback),
                  outcomes.get(goal, {}).get("status") in {"passed", "failed"},
                  outcomes.get(goal, {}).get("status") == "passed")
             for goal, case_id in CLI_SUPPORT_IDS.items()

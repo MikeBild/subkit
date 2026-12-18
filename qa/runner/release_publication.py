@@ -1,4 +1,6 @@
 """Offline publication snapshots at the normal release resolver boundary."""
+import hashlib
+import subprocess
 import os
 import sys
 import tempfile
@@ -80,6 +82,61 @@ class Publication(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "disagrees.*SHA256SUMS"):
             self.resolve()
         self.assertEqual(self.reads, 2)
+
+
+    def test_linux_records_digest_bound_source(self):
+        image = "mikebild/subkit:1.2.3@sha256:" + "b" * 64
+        with patch.object(release, "engine_image", return_value=(image, "platform", "config", {})), \
+                patch.object(release, "compose_pull_reference", return_value="ghcr.io/" + image) as choose:
+            release.resolve(self.metadata)
+        choose.assert_called_once_with(self.files["docker-compose.yml"], "1.2.3", image)
+        self.assertEqual(self.metadata["engine_image"], "ghcr.io/" + image)
+        self.assertEqual(self.metadata["engine_linux_amd64_digest"], "platform")
+        self.assertEqual(self.metadata["engine_config_digest"], "config")
+
+
+class ComposeSource(unittest.TestCase):
+    raw = b'{"schemaVersion":2}\n'
+    image = "mikebild/subkit:1.2.3@sha256:" + hashlib.sha256(raw).hexdigest()
+    published = "ghcr.io/mikebild/subkit:1.2.3"
+    default = "${SUBKIT_IMAGE:-ghcr.io/mikebild/subkit:${SUBKIT_IMAGE_TAG:-1.2.3}}"
+
+    def choose(self, document, failure=None):
+        run = subprocess.run
+        self.lookups = []
+
+        def intercept(args, **kwargs):
+            if args[0] == "bun":
+                return run(args, **kwargs)
+            self.lookups.append(args)
+            self.assertEqual(args, ["docker", "buildx", "imagetools", "inspect", "--raw", "ghcr.io/" + self.image])
+            if failure:
+                raise failure
+            return subprocess.CompletedProcess(args, 0, self.raw)
+
+        with patch.object(subprocess, "run", side_effect=intercept):
+            return release.compose_pull_reference(document, "1.2.3", self.image)
+
+    def test_explicit_and_default(self):
+        for ref in (self.published, self.default):
+            self.assertEqual(self.choose("services:\n  engine:\n    image: " + ref), "ghcr.io/" + self.image)
+            self.assertEqual(len(self.lookups), 1)
+
+    def test_other_sources(self):
+        for doc in ("# " + self.default, "services:\n  sidecar:\n    image: " + self.published,
+                    "services:\n  engine:\n    image: " + self.published + "0",
+                    "services:\n  engine:\n    image: mikebild/subkit:1.2.3"):
+            self.assertEqual(self.choose(doc), self.image)
+            self.assertEqual(self.lookups, [])
+
+    def test_unavailable(self):
+        for failure in (FileNotFoundError(), subprocess.TimeoutExpired("docker", 30), subprocess.CalledProcessError(1, "docker")):
+            self.assertEqual(self.choose("services:\n  engine:\n    image: " + self.default, failure), self.image)
+
+    def test_wrong_digest(self):
+        self.raw = self.raw.rstrip()
+        with self.assertRaisesRegex(ValueError, "manifest differs"):
+            self.choose("services:\n  engine:\n    image: " + self.default)
 
 
 if __name__ == "__main__":
