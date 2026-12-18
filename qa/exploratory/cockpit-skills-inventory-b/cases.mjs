@@ -41,3 +41,58 @@ export function assertCategoryInventory(actual, inventory, category) {
   assert.deepEqual([...actual.selected].sort(), selected, 'Category inventory membership');
   assert.deepEqual([...actual.restored].sort(), all, 'Restored inventory membership');
 }
+
+// Status groups use the Cockpit labels of the Skill status. The expected group of a
+// Skill comes from the independent inventory readback, never from the rendered page.
+export const STATUS_GROUP_LABELS = { active: 'Active', draft: 'Draft', off: 'Off' };
+
+export function expectedStatusGroups(inventory) {
+  const groups = {};
+  for (const skill of inventory) {
+    const label = STATUS_GROUP_LABELS[skill.status];
+    assert.ok(label, 'Unknown Skill status in inventory readback: ' + skill.status);
+    (groups[label] ??= []).push({ id: skill.id, title: skill.title });
+  }
+  return groups;
+}
+
+const describeSkill = skill => 'Skill ' + skill.id + ' "' + skill.title + '"';
+const describeRow = row => row.id === null ? 'row without one Skill name link' : describeSkill(row);
+
+// Returns the first mismatch between the rendered groups and the expected groups, or null.
+// observed: { [label]: null (region missing) | [{ id, title }] (one entry per rendered row) }.
+export function statusGroupMismatch(observed, expected) {
+  const labels = Object.keys(expected);
+  const where = id => labels.filter(label => observed[label]?.some(row => row.id === id));
+  for (const label of labels) {
+    const rows = observed[label];
+    if (!Array.isArray(rows)) {
+      const first = expected[label][0];
+      return 'Expected group ' + label + ' is missing; ' + describeSkill(first) + ' was not found in it';
+    }
+    for (const skill of expected[label]) {
+      const matches = rows.filter(row => row.id === skill.id);
+      if (matches.length === 0) {
+        const elsewhere = where(skill.id);
+        return describeSkill(skill) + ' is missing from group ' + label +
+          (elsewhere.length ? ' (observed in ' + elsewhere.join(', ') + ')' : '');
+      }
+      if (matches.length > 1) return describeSkill(skill) + ' appears ' + matches.length + ' times in group ' + label;
+      if (matches[0].title !== skill.title) {
+        return describeSkill(skill) + ' is shown in group ' + label + ' as "' + matches[0].title + '"';
+      }
+    }
+    for (const row of rows) {
+      if (expected[label].some(skill => skill.id === row.id)) continue;
+      const home = labels.find(other => expected[other].some(skill => skill.id === row.id));
+      return 'Unexpected ' + describeRow(row) + ' in group ' + label +
+        (home ? ' (expected in group ' + home + ')' : '');
+    }
+  }
+  return null;
+}
+
+export function assertStatusGroups(observed, expected) {
+  const mismatch = statusGroupMismatch(observed, expected);
+  assert.ok(mismatch === null, mismatch ?? undefined);
+}

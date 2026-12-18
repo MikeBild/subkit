@@ -14,6 +14,7 @@ export { redeemFileDownloadLink } from "../download-link-redeem.ts";
 export { linkStoredFile } from "../links.ts";
 export { executionDataFileIds } from "../model-context.ts";
 export { persistInlineUpload } from "../persist-inline-upload.ts";
+export { replaceStoredFileName } from "../persistence/rename-stored-file.ts";
 export type { FileRow } from "../resolver.ts";
 export { requireLiveFileForTenant } from "../resolver.ts";
 export type { StoredFileAccess } from "../stored-file-access.ts";

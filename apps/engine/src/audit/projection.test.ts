@@ -183,7 +183,7 @@ test("approval requests and decisions show which tool asked and why, never the a
       policy_mode: "confirm_before_execution",
       portal_link_issued: true,
       preview_write_count: 0,
-      always_asks: true,
+      approval_class: "delete_revoke",
       args_hash: "a".repeat(64),
     }),
   );
@@ -192,7 +192,7 @@ test("approval requests and decisions show which tool asked and why, never the a
     resolver_reason: "write_gate",
     portal_link_issued: true,
     preview_write_count: 0,
-    always_asks: true,
+    approval_class: "delete_revoke",
   });
   const granted = projectAuditEntry(
     approvalEntry("approval.granted", {
@@ -228,4 +228,22 @@ test("confirmation audit exposes safe kinds and held-write reasons only on confi
   expect(
     projectAuditEntry({ ...entry, metadata: { confirmation_kind: "authorization" } }).details,
   ).toEqual({});
+});
+
+test("approval-setting changes read the same before and after the approval kinds", () => {
+  for (const action of [
+    "workspace.approval_classes_changed",
+    "workspace.mcp_change_approvals_changed",
+  ]) {
+    const projected = projectAuditEntry({
+      ...entry,
+      action: action as AuditEntry["action"],
+      resource_type: "tenant",
+      before: null,
+      after: null,
+      reason: null,
+      metadata: { policy: "approvals.classes", ignored: "x" },
+    });
+    expect(projected.details).toEqual({ policy: "approvals.classes" });
+  }
 });

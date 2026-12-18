@@ -10,7 +10,7 @@ import {
   isTestFile,
   parseAffectedArgs,
   parseTsconfigPaths,
-  partitionDockerOnly,
+  partitionRunnable,
   type RunOutcome,
   runPool,
   selectAffected,
@@ -97,26 +97,31 @@ const selection = selectAffected({
   reverse,
   depth: args.depth ?? Number.POSITIVE_INFINITY,
   testText: (test) => readText(test) ?? "",
+  exists,
 });
 
-const docker = partitionDockerOnly(selection.tests, Bun.which("docker") !== null);
-if (docker.notice) console.error(docker.notice);
+const { run, skipped } = partitionRunnable(
+  selection.tests,
+  process.env,
+  Bun.which("docker") !== null,
+);
+for (const skip of skipped) console.error(`SKIP ${skip.file} (${skip.reason})`);
 
 if (args.list) {
-  for (const test of docker.run) console.log(test);
+  for (const test of run) console.log(test);
   process.exit(0);
 }
-if (docker.run.length === 0) {
-  console.log(`no affected tests for ${changed.length} changed file(s)`);
+if (run.length === 0) {
+  console.log(`no affected tests to run for ${changed.length} changed file(s)`);
   process.exit(0);
 }
 console.log(
-  `${docker.run.length} affected test file(s) for ${changed.length} changed file(s), ${args.workers} worker(s), ${args.depth === null ? "full dependency graph" : `depth ${args.depth}`}`,
+  `${run.length} affected test file(s) for ${changed.length} changed file(s), ${args.workers} worker(s), ${args.depth === null ? "full dependency graph" : `depth ${args.depth}`}`,
 );
-const outcomes = await runPool(docker.run, args.workers, runTest);
+const outcomes = await runPool(run, args.workers, runTest);
 const summary = summarize(outcomes);
 for (const outcome of outcomes.filter((o) => o.exitCode !== 0)) {
   console.log(`\n--- ${outcome.file} ---\n${outcome.output.split("\n").slice(-40).join("\n")}`);
 }
-console.log(`\n${summary.text}`);
+console.log(`\n${summary.text}${skipped.length > 0 ? `, ${skipped.length} skipped` : ""}`);
 process.exit(summary.failed === 0 ? 0 : 1);

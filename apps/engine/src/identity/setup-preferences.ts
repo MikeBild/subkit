@@ -67,7 +67,7 @@ export interface SetupPreferences {
 }
 
 export interface SetupPatch {
-  ask_before_writing?: boolean;
+  ask_before_writing?: boolean | null;
   default_environment?: SetupEnvironment;
   approver?: SetupApprover;
   notifications?: NotificationSchedulePreference;

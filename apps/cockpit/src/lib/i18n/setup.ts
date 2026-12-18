@@ -178,8 +178,10 @@ export const setupEn = {
     "SubKit asks before a write that isn’t confirmed yet. A confirmed version runs without asking until you revoke it. Reading follows Read rules; data for external clients follows Egress rules.",
   "rules.askFirst.failed": "Your choice could not be saved",
   "rules.askFirst.followsWorkspace":
-    "Follows the workspace – changes from AI clients without asking. Other writes still ask. Switch it on if changes from AI clients should ask you first too.",
+    "Follows the workspace. Changes in SubKit follow “How often SubKit asks”; requests to external systems follow the workspace rules.",
   "rules.askFirst.openWorkspace": "Open workspace setting",
+  "rules.askFirst.chosen": "Your own choice. It wins over the workspace.",
+  "rules.askFirst.followWorkspace": "Follow the workspace",
   "rules.active": "Active",
   "rules.expired": "Expired",
   "rules.renew": "Renew",
@@ -481,8 +483,10 @@ export const setupDe: Record<keyof typeof setupEn, string> = {
     "SubKit fragt vor einem Schreibzugriff, der noch nicht bestätigt ist. Eine bestätigte Workflow-Fassung läuft ohne Rückfrage, bis du sie widerrufst. Lesen folgt den Leseregeln, Daten für externe Clients den Egress-Regeln.",
   "rules.askFirst.failed": "Deine Auswahl konnte nicht gespeichert werden",
   "rules.askFirst.followsWorkspace":
-    "Folgt dem Arbeitsbereich – Änderungen über KI-Clients ohne Rückfrage. Andere Schreibzugriffe fragen weiter. Schalte es ein, wenn auch Änderungen über KI-Clients vorher fragen sollen.",
+    "Folgt dem Arbeitsbereich. Änderungen in SubKit richten sich nach „Wie oft SubKit fragt“, Anfragen an externe Systeme nach den Regeln des Arbeitsbereichs.",
   "rules.askFirst.openWorkspace": "Einstellung im Arbeitsbereich öffnen",
+  "rules.askFirst.chosen": "Deine eigene Wahl. Sie gilt vor dem Arbeitsbereich.",
+  "rules.askFirst.followWorkspace": "Wie im Arbeitsbereich",
   "rules.active": "Aktiv",
   "rules.expired": "Abgelaufen",
   "rules.renew": "Verlängern",

@@ -8,7 +8,7 @@ const ERROR_VERB =
   /(^|_)(failed|lost|refused|denied|credential_rejected|rate_limited|brute_force_detected|drift|uncertain|stale|refusal|boundary_refused|risk_signal_raised|failed_verification|crash_recovered|token_rejected)$/;
 const APPROVAL_SUBJECT = /^(approval|elicitation|local_confirmation|pair_approval|consent)\b/;
 const APPROVAL_VERB =
-  /(^|_)(granted|approved|rejected|declined|confirmed|answered|authority_inherited|external_approval_used|external_approvals_changed|skipped_by_policy|confirmation_skipped|confirmation_required|approval_policy_changed|mcp_change_approvals_changed|confirm_collapsed_mcp|local_command_confirmed|redeemed|withdrawn)$/;
+  /(^|_)(granted|approved|rejected|declined|confirmed|answered|authority_inherited|external_approval_used|external_approvals_changed|skipped_by_policy|confirmation_skipped|confirmation_required|approval_policy_changed|approval_classes_changed|mcp_change_approvals_changed|confirm_collapsed_mcp|local_command_confirmed|redeemed|withdrawn)$/;
 const RUN_SUBJECT =
   /^(execution|task_run|hosted_work|run|agent_session|conversation_turn|tool_call|mcp_tool_call|conversation_tool_call|execution_offload)\b/;
 const RUN_VERB =

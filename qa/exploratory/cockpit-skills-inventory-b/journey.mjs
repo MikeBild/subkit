@@ -1,4 +1,5 @@
-import { assertCategoryInventory, assertNameReversal, casesForRun, verdictFor } from './cases.mjs';
+import { assertCategoryInventory, assertNameReversal, assertStatusGroups, casesForRun, expectedStatusGroups,
+  statusGroupMismatch, verdictFor } from './cases.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import {createRequire} from 'node:module';
@@ -88,7 +89,6 @@ try {
   const url=base+prefix+'/skills';
   const list=async()=>{await page.goto(url);await page.getByText(a.title,{exact:true}).waitFor();await page.getByText(b.title,{exact:true}).waitFor();};
   const collection=page.locator('[data-slot="collection"]');
-  const names=(region=collection)=>region.getByRole('listitem').locator('button span[title]').allInnerTexts();
   const shot=n=>page.screenshot({path:out+'/'+n+'.png'});
   const ui='apps/cockpit/src/features/knowledge/skills.tsx';
   await goal('cockpit-skills-unicode-inventory-search-b',ui,'A non-ASCII phrase from a skill body finds only the matching skill',async row=>{
@@ -169,17 +169,50 @@ try {
     } finally { await page.setViewportSize(viewport); }
   });
   await goal('cockpit-skills-status-inventory-group-b',ui,'Grouping by Status separates active and draft records under their corresponding headings',async row=>{
+    // The Skills usage table renders each Skill as a table row with a name link and a
+    // separate Open link to the same detail. Count each rendered row once by its name link,
+    // within the region of its own group. The expected group comes from the independent
+    // inventory readback; a Skill name found anywhere else never satisfies membership.
+    const readback=inventory.map(({id,title,status})=>({id,title,status}));
+    const expected=expectedStatusGroups(inventory);
+    row.actual={readback,expected,groups:null,regions:null};
+    // Only presence is checked against the seed; the creation response never decides a group.
+    for (const skill of [a,b]) assert.ok(readback.some(x=>x.id===skill.id),
+      'Seeded Skill '+skill.id+' "'+skill.title+'" is missing from the inventory readback');
+    const labels=Object.keys(expected);
+    const observe=async()=>{
+      const groups={},regions={};
+      for (const label of labels) {
+        const region=collection.getByRole('region',{name:label,exact:true});
+        regions[label]=await region.count();
+        if (regions[label]!==1) { groups[label]=null; continue; }
+        const tables=region.getByRole('table');
+        if (await tables.count()!==1) { groups[label]=null; continue; }
+        groups[label]=await tables.locator('tbody').getByRole('row').filter({visible:true}).evaluateAll(rows=>rows.map(tr=>{
+          const links=[...tr.querySelectorAll('a[data-testid="kn-skills-name"]')]
+            .filter(link=>link.checkVisibility());
+          if (links.length!==1) return {id:null,title:null};
+          const path=new URL(links[0].href).pathname.split('/');
+          return {id:decodeURIComponent(path[path.length-1]),title:links[0].innerText.trim()};
+        }));
+      }
+      return {groups,regions};
+    };
     await list();
     await collection.locator('[data-segment="status"]').click();
-    const groups={};
-    for (const [label,title] of [['Active',a.title],['Draft',b.title]]) {
-      const group=collection.getByRole('region',{name:label,exact:true});
-      await group.getByRole('button',{name:title,exact:true}).waitFor();
-      groups[label]=await names(group);
+    // Grouping is local state without a completion signal. Observe for the existing 10s
+    // allowance; stop early only when every group equals the readback expectation.
+    // The final observation is kept as evidence, including discrepancies.
+    const deadline=Date.now()+10000;
+    let observed=await observe();
+    while(statusGroupMismatch(observed.groups,expected)!==null&&Date.now()<deadline){
+      await new Promise(resolve=>setTimeout(resolve,100));
+      observed=await observe();
     }
-    row.actual={groups,http:[a.status,b.status]};
+    Object.assign(row.actual,observed);
     await shot('status-group');
-    assert.deepEqual(groups,{Active:[a.title],Draft:[b.title]});
+    assertStatusGroups(row.actual.groups,expected);
+    assert.equal([...labels].sort().join(),'Active,Draft','Expected the seeded Skills in the Active and Draft groups');
   });
   // Both historical contracts act on column headers of the populated inventory.
   // Scope the check to the Skills screen so unrelated shell controls cannot satisfy it.
