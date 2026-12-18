@@ -41,6 +41,18 @@ def ready(origin: str) -> bool:
         return False
 
 
+def alive(pid: int) -> bool:
+    """A process that still runs (a reparented zombie in a container without an init reaper is gone)."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    try:
+        return "\tZ" not in Path(f"/proc/{pid}/status").read_text().split("State:", 1)[1].splitlines()[0]
+    except (OSError, IndexError):
+        return True
+
+
 class SetupEngine(BaseHTTPRequestHandler):
     def do_POST(self):  # noqa: N802
         self.rfile.read(int(self.headers.get("content-length") or 0))
@@ -211,8 +223,7 @@ class EngineControlTest(unittest.TestCase):
         self.fixture.wait(timeout=20)
         restarted = int(self.starts()[-1])
         time.sleep(0.5)
-        with self.assertRaises(ProcessLookupError):
-            os.kill(restarted, 0)  # the fixture's cleanup stops the restarted Engine, not only the first one
+        self.assertFalse(alive(restarted), "the fixture's cleanup stops the restarted Engine, not only the first one")
 
     def test_an_unknown_action_is_refused(self):
         refused = self.act("restart")

@@ -102,6 +102,20 @@ fixture and records `evidence/signin-fixture.json`. Values set by the caller sti
 If the fixture cannot start, every sign-in journey reports `blocked` with the start error
 (`the bundled Engine sign-in fixture could not start: <step>: <error>`), not `skipped`.
 
+The fixture also provides what the signed-in tray journeys need (#1581):
+
+- `QA_SIGNIN_READBACK_KEY`: `configure-runtime-oidc.sh` writes the bootstrap workspace API key of
+  `desktop-fixture@example.test` (the user the synthetic OIDC identity is linked to) to the 0600 file
+  `bundled-server-oidc/config/readback-key` when `QA_READBACK_KEY_FILE` names it. The fixture's cleanup
+  removes it; the key never appears in the fixture log, the run log or uploaded evidence (`run.py` prints
+  only the names of the handed-over values).
+- `QA_SIGNIN_ENGINE_CONTROL`: `bundled-server-oidc/engine-control stop|start`. The fixture runs its Engine
+  under `fixture-engine-supervisor.sh` instead of a bare `wait`; the control script hands a request to the
+  supervisor and returns once the Engine is down, or answers `/ready` again on the same origin with the same
+  PostgreSQL, object store and secrets. An Engine that exits without a stop request still ends the fixture.
+
+A readback key or Engine control set by the caller wins over the fixture's.
+
 ## Signed-in tray journeys (QA-11)
 
 `chat-first-11-tray-capture-offline-queued` and `chat-first-13-desktop-tray-report-problem` run in

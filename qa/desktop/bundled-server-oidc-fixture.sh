@@ -93,7 +93,7 @@ cleanup() {
   [[ -n "${seaweedfs_socket_dir:-}" ]] && rm -rf "${seaweedfs_socket_dir}" || true
   [[ -n "${idp_pid:-}" ]] && kill "${idp_pid}" >/dev/null 2>&1 || true
   [[ -f "${root}/pgdata/postmaster.pid" ]] && "${postgres_dir}/bin/pg_ctl" -D "${root}/pgdata" stop -m fast -w -t 20 >/dev/null 2>&1 || true
-  rm -f "$root/idp-origin" "$root/db-password" "$root/fixture-readback-context.json"
+  rm -f "$root/idp-origin" "$root/db-password" "$root/fixture-readback-context.json" "$root/engine-control"*
   rm -rf "${root}/pgdata" "${root}/s3" "${root}/rustfs" "${root}/config" "${root}/logs" "${root}/cli-home"
   exit "${status}"
 }
@@ -201,6 +201,11 @@ phase=engine
 # where run 45311391094 lost the session after the OIDC callback.
 fixture_node_env="${QA_FIXTURE_ENGINE_NODE_ENV:-production}"
 export QA_FIXTURE_ENGINE_NODE_ENV="$fixture_node_env"
+# bug #1581: the Engine runs under fixture-engine-supervisor.sh, so `engine-control` can stop it
+# and start it again with the same origin, data and secrets. The log is appended to, so offsets
+# taken before an outage stay valid.
+source qa/desktop/fixture-engine-supervisor.sh
+launch_engine() {
 NODE_ENV="$fixture_node_env" \
 SUBKIT_ALLOW_MOCK=1 \
 ENGINE_LISTEN_HOST=127.0.0.1 \
@@ -216,14 +221,11 @@ OBJECT_STORAGE_SECRET_ACCESS_KEY="${s3_secret}" \
 OBJECT_STORAGE_PATH_STYLE=true \
 SUBKIT_DEPLOYMENT_MODE=server \
 SUBKIT_BOOTSTRAP_KEY="${bootstrap_token}" \
-"${engine}" >"${root}/logs/engine.log" 2>&1 &
+"${engine}" >>"${root}/logs/engine.log" 2>&1 &
 engine_pid=$!
-for _ in $(seq 1 120); do
-  kill -0 "$engine_pid" 2>/dev/null || exit 1
-  curl --fail --silent --show-error "${engine_origin}/ready" >/dev/null 2>&1 && break
-  sleep 1
-done
-curl --fail --silent --show-error "${engine_origin}/ready" >/dev/null
+}
+launch_engine
+wait_engine_ready 120 || exit 1
 printf "%s\n" "${engine_origin}" > "${root}/engine-origin"
 chmod 600 "${root}/engine-origin"
 printf '%s\n' "$idp_origin" > "$root/idp-origin"
@@ -237,7 +239,10 @@ QA_ENGINE_ORIGIN="${engine_origin}" \
 QA_OIDC_ISSUER="${idp_origin}" \
 QA_BOOTSTRAP_TOKEN="${bootstrap_token}" \
 QA_FIXTURE_ROOT="${root}" \
+QA_READBACK_KEY_FILE="${root}/config/readback-key" \
   bash qa/desktop/configure-runtime-oidc.sh
+# bug #1581: QA_SIGNIN_ENGINE_CONTROL for the offline capture journey; written before the ready marker.
+write_engine_control "${root}/engine-control"
 printf '%s\n' "$db_password" > "$root/db-password"
 chmod 600 "$root/db-password"
 jq -n --arg libpq "$postgres_dir/lib/libpq.5.dylib" --arg password_file "$root/db-password" --argjson port "$pg_port" '
@@ -273,5 +278,6 @@ mv "${root}/evidence/bundled-server-fixture.json" "${runtime}/evidence/bundled-s
 printf '%s\n' "Prepared isolated server fixture for visible Desktop confirmation."
 phase=running
 # Deliberate hand-off: the caller can now drive Desktop UI and then invoke
-# normal-server-signin-fixture.sh before this process exits.
-wait "${engine_pid}"
+# normal-server-signin-fixture.sh before this process exits. Until then the supervisor serves
+# engine-control requests; an Engine that ends on its own still ends the fixture.
+supervise_engine
