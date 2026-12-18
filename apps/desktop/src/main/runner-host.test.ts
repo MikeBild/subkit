@@ -43,8 +43,12 @@ mock.module("electron", () => ({
 const { createRunnerHost } = await import("./runner-host.ts");
 const { KeepAwake } = await import("./keep-awake.ts");
 
-function host(awake: InstanceType<typeof KeepAwake>) {
+function host(
+  awake: InstanceType<typeof KeepAwake>,
+  onAskApp?: (app: { bundle_id: string; name: string | null }) => void,
+) {
   return createRunnerHost({
+    ...(onAskApp ? { onAskApp } : {}),
     script: "runner.js",
     config: {} as never,
     computer: () => ({}) as never,
@@ -104,5 +108,35 @@ describe("runner host releases the awake hold whenever the runner goes away", ()
     child?.kill();
     expect(power.active.size).toBe(0);
     void runner.shutdown();
+  });
+});
+
+describe("runner host and the allowance asks", () => {
+  test("a new site reaches the running runner without a restart", async () => {
+    const runner = host(new KeepAwake(fakePower()));
+    runner.start();
+    const child = children.at(-1);
+    const before = children.length;
+    const site = {
+      kind: "site" as const,
+      origin: "https://shop.example",
+      entered_by: "person" as const,
+    };
+    runner.sitesChanged([site] as never);
+    expect(child?.sent).toContainEqual({ type: "sites", sites: [site] });
+    expect(children.length).toBe(before);
+    await runner.shutdown();
+  });
+
+  test("the runner's ask for an app reaches the app", async () => {
+    const asked: { bundle_id: string; name: string | null }[] = [];
+    const runner = host(new KeepAwake(fakePower()), (app) => asked.push(app));
+    runner.start();
+    children
+      .at(-1)
+      ?.emit("message", { type: "ask_app", bundle_id: "com.example.Shop", name: "Shop" });
+    await Promise.resolve();
+    expect(asked).toEqual([{ bundle_id: "com.example.Shop", name: "Shop" }]);
+    await runner.shutdown();
   });
 });

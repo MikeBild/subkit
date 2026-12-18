@@ -289,3 +289,13 @@ export function browserProcesses(
 
 export const STOP_CLOSE_MS = 400;
 export const STOP_BUDGET_MS = 1000;
+
+export type BrowserInstallState = "unsupported" | "missing" | "ready";
+
+export function shouldInstallBrowser(p: {
+  readonly personal_enabled: boolean;
+  readonly sites: number;
+  readonly state: BrowserInstallState;
+}): boolean {
+  return p.state === "missing" && (p.personal_enabled || p.sites > 0);
+}
