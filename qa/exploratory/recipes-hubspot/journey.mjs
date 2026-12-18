@@ -1,3 +1,6 @@
+import {forecastDeals, checkForecast, readForecast} from './forecast.mjs';
+import {checkSweep} from './sweep.mjs';
+import {installRecipe, contactRequest} from './install.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
@@ -73,7 +76,6 @@ const email = 'new-sales@example.invalid';
 const inputContact = {email, firstname:'Ada', lastname:'Fixture'};
 const hash = object => createHash('sha256').update(JSON.stringify(object)).digest('hex');
 const catalogPath = '/v1/connector-templates/hubspot/recipes';
-const requirePath = '${connector.hubspot.base_url}';
 
 function records(node, predicate) {
   const found = new Map();
@@ -86,7 +88,7 @@ function records(node, predicate) {
   return [...found.values()];
 }
 
-async function runRecipe(goal, slug, input, {writes=false, edit, repeat=false, slot='released'}={}) {
+async function runRecipe(goal, slug, input, {writes=false, edit, bindLegacyContact=false, repeat=false, slot='released'}={}) {
   const entry={slug,slot,input,attempts:[]};
   goal.recipes.push(entry);
   let stage='catalog';
@@ -95,15 +97,16 @@ async function runRecipe(goal, slug, input, {writes=false, edit, repeat=false, s
   assert.ok(recipe.workflow.steps.length);
   writeFileSync(evidence+'/recipe-'+slug+'.json',JSON.stringify(recipe,null,2)+'\n');
   entry.release={version:recipe.version,name:recipe.workflow.name,definition_sha256:hash(recipe.workflow)};
-  const definition=structuredClone(recipe.workflow);
-  for (const step of definition.steps.filter(item=>item.kind==='request')) {
-    assert.ok(step.url.startsWith(requirePath+'/crm/v3/'));
-  }
+  const definition=installRecipe(recipe,connector,{bindLegacyContact});
+  entry.installed_sha256=hash(definition);
   if (edit) {
     edit(definition);
     entry.changes={before:recipe.workflow.steps,after:definition.steps};
   }
   definition.slug='qa-hubspot-'+slug+(edit?'-configured':'');
+  const search = repeat && definition.steps.some(step=>step.kind==='request' &&
+    step.method==='POST' && step.path==='/crm/v3/objects/deals/search');
+  if (repeat) entry.sweepMode=search?'search':'legacy';
   entry.submitted_sha256=hash(definition);
   const before=await state();
   try {
@@ -118,10 +121,10 @@ async function runRecipe(goal, slug, input, {writes=false, edit, repeat=false, s
     const body={workflow_version_id:draft.version_id,expected_manifest_digest:preview.digest,execution_environment:'dev'};
     stage='approve';
     let authority;
-    if(writes){
+    if(writes || search){
       authority=await http(path+'/execution-authorities',{...session,method:'POST',status:201,body:{
         ...body,valid_from:preview.suggested_bounds.valid_from,valid_until:preview.suggested_bounds.valid_until,
-        max_runs:1,activation:{expected_current_version_id:null},
+        max_runs:search?2:1,activation:{expected_current_version_id:null},
       }});
       entry.authority_id=authority.id;
     } else {
@@ -135,6 +138,7 @@ async function runRecipe(goal, slug, input, {writes=false, edit, repeat=false, s
         ...(authority&&{execution_authority_id:authority.id}),
       }});
       const item={id:run.execution_id,status:run.status,output:run.output};
+      if (search) item.callsThroughAttempt=(await state()).journal.length-before.journal.length;
       entry.attempts.push(item);
       const executionPath='/v1/executions/'+run.execution_id;
       const steps=await http(executionPath+'/steps');
@@ -152,15 +156,6 @@ async function runRecipe(goal, slug, input, {writes=false, edit, repeat=false, s
   return entry;
 }
 
-function bindRequests(definition){
-  for(const step of definition.steps){
-    if(step.kind!=='request')continue;
-    assert.ok(step.url.startsWith(requirePath+'/'));
-    step.path=step.url.slice(requirePath.length);
-    step.connector_id=connector;
-    delete step.url;
-  }
-}
 function output(entry){return entry.attempts[0]?.output;}
 function good(entry){assert.equal(entry.result,'executed',entry.slug+' did not execute');}
 async function goal(id,expected,work){
@@ -195,7 +190,7 @@ try {
       const before=await state();
       let create=await runRecipe(row,'create-contact',inputContact,{writes:true});
       if(create.result==='blocked'&&create.provider_calls.length===0&&create.diagnostic.stage==='approve'){
-        create=await runRecipe(row,'create-contact',inputContact,{writes:true,edit(definition){bindRequests(definition);definition.steps[0].body={properties:inputContact};},slot:'fixed-contact-payload-and-connector'});
+        create=await runRecipe(row,'create-contact',inputContact,{writes:true,bindLegacyContact:true,edit(definition){contactRequest(definition,'').body={properties:inputContact};},slot:'fixed-contact-payload-and-connector'});
       }
       const after=await state();
       assert.equal(after.contacts.length,before.contacts.length+1);
@@ -205,7 +200,7 @@ try {
       assert.deepEqual(create.provider_calls.map(r=>[r.method,r.status]),[['POST',201]]);
       let search=await runRecipe(row,'search-contacts-by-email',{email},{writes:true});
       if(search.result==='blocked'&&search.provider_calls.length===0&&search.diagnostic.stage==='approve'){
-        search=await runRecipe(row,'search-contacts-by-email',{email},{writes:true,edit(definition){bindRequests(definition);definition.steps[0].body.filterGroups[0].filters[0].value=email;},slot:'fixed-search-criteria-and-connector'});
+        search=await runRecipe(row,'search-contacts-by-email',{email},{writes:true,bindLegacyContact:true,edit(definition){contactRequest(definition,'/search').body.filterGroups[0].filters[0].value=email;},slot:'fixed-search-criteria-and-connector'});
       }
       good(search);
       const matches=records(output(search),o=>o.properties?.email===email);
@@ -246,40 +241,29 @@ try {
       const before=await state();
       const pipeline=await runRecipe(row,'list-pipelines',{});
       const owners=await runRecipe(row,'list-owners',{});
-      const released=await runRecipe(row,'list-deals',{});
-      let deals=released;
-      if(released.diagnostic?.stage==='save-draft'){
-        deals=await runRecipe(row,'list-deals',{}, {slot:'edited-transform-and-owner-projection',edit(definition){
-          const [list,transform]=definition.steps;
-          list.query.properties+=',pipeline,hubspot_owner_id';
-          transform.language='javascript';
-          transform.expression='const rows = input.scope.list.data; return rows.map(({id,properties}) => ({ id, name: properties.dealname, amount: properties.amount, stage: properties.dealstage, pipeline: properties.pipeline, owner: properties.hubspot_owner_id }));';
-        }});
-      }
+      const deals=await forecastDeals(row,runRecipe);
       [pipeline,owners,deals].forEach(good);
       const stages=records(output(pipeline),o=>o.metadata?.probability!==undefined);
       const agents=records(output(owners),o=>o.firstName&&o.lastName);
       const result=records(output(deals),o=>o.amount&&o.stage);
-      const mapped=result.map(d=>[d.id,d.amount,stages.find(s=>s.id===d.stage)?.label,agents.find(o=>o.id===d.owner)?.firstName]);
-      row.actual={mapped};
-      assert.deepEqual(mapped,before.deals.map(d=>[d.id,d.properties.amount,
-        before.pipelines[0].stages.find(s=>s.id===d.properties.dealstage).label,
-        before.owners.find(o=>o.id===d.properties.hubspot_owner_id).firstName]));
+      row.actual={mapped:checkForecast(result,stages,agents,before)};
+      row.actual.cockpit=await readForecast(session.page,base,deals.attempts[0]);
       assert.deepEqual((await state()).deals,before.deals);
-      row.status=released.result==='executed'?'passed':'original-blocked-edited-variant-passed';
+      row.status='passed-with-explicit-configuration';
     });
 
   await goal('postmortem-due-list-and-persisted-watermark',
     'Two invocations of one saved workflow show only the due closed-lost deal, and invocation two reads a persisted first-run watermark without notifying twice.',
     async row=>{
+      const before=await state();
       const sweep=await runRecipe(row,'postmortem-due-in-n-days-via-state',{}, {repeat:true});
       row.actual={selector:sweep.provider_calls.map(r=>r.query),
         returned:sweep.attempts.map(a=>({status:a.status,output:a.output})),
         invocation:'explicit saved-workflow invocation; scheduler and notifications were not exercised'};
       good(sweep);
       assert.equal(sweep.attempts.length,2);
-      assert.match(JSON.stringify(sweep.attempts[0].output),/"deals_in_window":1(?=[,}])/);
-      assert.doesNotMatch(JSON.stringify(sweep.attempts[1].output),/"prior_sweep":null/);
+      checkSweep(sweep, before.deals);
+      assert.deepEqual((await state()).deals,before.deals);
     });
 
   assert.ok(report.cases.length,'No matching business goal');

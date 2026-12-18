@@ -6167,6 +6167,30 @@
         "cli-abort-terminal-run-preserves-final-output"
       ]
     },
+    "cli-workflow-documents": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/workflow-operations/documents.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "result.json",
+        "release.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cli-deliver-two-distinct-named-documents-in-one-run",
+        "cli-download-binary-to-slow-pipeline-without-corruption",
+        "cli-download-invalid-destination-reports-recoverable-error"
+      ]
+    },
     "http-budget-local-midnight": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -6343,6 +6367,24 @@
         "integration-connector-invalid-environment-filter-recovers",
         "integration-connector-name-order-ignores-case",
         "integration-connector-offset-past-last-retains-filtered-total"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa17-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa17/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "integration-connector-search-by-url-path",
+        "integration-connector-search-rejects-overlong-query-and-recovers",
+        "integration-description-source-human-filters-authored-connector"
       ],
       "cleanupReceipt": true
     },
@@ -6779,12 +6821,22 @@
       "surface": "cli",
       "persona": "Receiving clerk",
       "goal": "Pass the purchase order and matching receipt as two document inputs in one saved run",
-      "channel": "CLI",
-      "status": "spec-only",
+      "channel": "Signed Linux CLI and independent HTTP",
+      "status": "automated",
       "criteria": [
-        "Pass the purchase order and matching receipt as two document inputs in one saved run"
+        "Pass the purchase order and matching receipt as two document inputs in one saved run",
+        "One CLI run with two named --input-file options succeeds and delivers each document unchanged in its own input slot."
       ],
-      "issue": 608
+      "issue": 608,
+      "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
+      "action": "Save a workflow whose step posts an order part and a receipt part to a loopback receiver, then run it once with the signed CLI and two repeated --input-file options.",
+      "expected": "One saved run receives the purchase order and the matching receipt as two distinct named document inputs.",
+      "readback": "The CLI exited zero. Independent HTTP showed exactly one succeeded execution whose order and receipt inputs reference different files. The loopback receiver saw one request with the order and receipt parts matching their source SHA-256.",
+      "source": {
+        "path": "qa/cli/workflow-operations/documents.mjs",
+        "line": null
+      },
+      "suite": "cli-workflow-documents"
     },
     {
       "id": "cli-download-binary-to-slow-pipeline-without-corruption",
@@ -6797,25 +6849,36 @@
       "readback": "The consumer received exactly 4,194,321 bytes and the independent SHA-256. The signed CLI returned exit zero.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/reject-and-recover.mjs",
+        "path": "qa/cli/workflow-operations/documents.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "On stdout, a slower downstream consumer receives the whole binary document without CLI progress text."
-      ]
+      ],
+      "suite": "cli-workflow-documents"
     },
     {
       "id": "cli-download-invalid-destination-reports-recoverable-error",
       "surface": "cli",
       "persona": "Warehouse operator",
       "goal": "Recover from an invalid local file-download destination",
-      "channel": "CLI",
-      "status": "spec-only",
+      "channel": "Signed Linux CLI and independent HTTP",
+      "status": "automated",
       "criteria": [
-        "Recover from an invalid local file-download destination"
+        "Recover from an invalid local file-download destination",
+        "An invalid local destination fails as a normal file error without a crash trace or a partial file, and a valid retry saves the exact bytes without changing the server object."
       ],
-      "issue": 603
+      "issue": 603,
+      "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
+      "action": "Upload a receipt, download it with the signed CLI to a path below a missing directory, then retry with a valid destination.",
+      "expected": "An invalid local destination fails as a normal file error and a valid retry saves the exact bytes without changing the server object.",
+      "readback": "The first download exited non-zero with a missing-path message and no crash trace and created no file. The retry exited zero and wrote the uploaded SHA-256. Independent HTTP metadata of the file was unchanged.",
+      "source": {
+        "path": "qa/cli/workflow-operations/documents.mjs",
+        "line": null
+      },
+      "suite": "cli-workflow-documents"
     },
     {
       "id": "cli-download-uses-original-unicode-filename-by-default",
@@ -33751,13 +33814,14 @@
       "readback": "{\"base_url\": \"https://supplier.example.test/polar-observatory\", \"peer\": [\"520c2869-bc3a-4845-a5a9-d9f44c8d202e\"], \"target\": [\"dab39a21-1ec3-4afe-9142-096aea874680\"]}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-address-and-order/journey.mjs",
-        "line": 80
+        "path": "qa/mcp/qa17/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A keyword present only in a connector URL selects that connector, whose URL can be independently read in MCP."
-      ]
+      ],
+      "suite": "launcher-qa17-mcp"
     },
     {
       "id": "integration-connector-search-rejects-overlong-query-and-recovers",
@@ -33770,13 +33834,14 @@
       "readback": "{\"code\": \"bad_request\", \"matched\": [\"9b6dfda0-8ae6-4745-a813-43ee69dc5d7b\"], \"mcp\": [\"f8fbb36c-447e-45d5-8827-15f0e4e149c7\", \"9b6dfda0-8ae6-4745-a813-43ee69dc5d7b\"], \"status\": 400}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-description-and-query/journey.mjs",
-        "line": 93
+        "path": "qa/mcp/qa17/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Connector search refuses a query beyond 200 characters and a corrected query returns the expected integration."
-      ]
+      ],
+      "suite": "launcher-qa17-mcp"
     },
     {
       "id": "integration-description-source-human-filters-authored-connector",
@@ -33789,13 +33854,14 @@
       "readback": "{\"detail\": {\"description\": \"Synthetic integration description entered by a user\", \"id\": \"e102c2ee-983a-482b-9e4d-068fd0e52433\"}, \"generated\": [], \"human\": [[\"e102c2ee-983a-482b-9e4d-068fd0e52433\", \"human\"]]}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-description-and-query/journey.mjs",
-        "line": 80
+        "path": "qa/mcp/qa17/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An authored description is discoverable under human provenance and can be read in MCP detail."
-      ]
+      ],
+      "suite": "launcher-qa17-mcp"
     },
     {
       "id": "integration-disabled-connectors-excluded-from-unhealthy-inventory",

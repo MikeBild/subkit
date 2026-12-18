@@ -227,16 +227,27 @@ jobs:
           set -euo pipefail
           retry() { local n=1; until "$@"; do (( n >= 3 )) && return 1; sleep $(( n * 10 )); n=$(( n + 1 )); done; }
           retry npm ci --no-audit --no-fund --prefix qa
-          retry qa/node_modules/.bin/playwright install --with-deps chromium
+          retry bash scripts/journey-chromium.sh qa/node_modules/.bin/playwright
           retry sudo apt-get install -y -qq python3-pexpect jq >/dev/null
           echo "QA_CHROMIUM_EXECUTABLE=$(node -e "console.log(require('./qa/node_modules/playwright').chromium.executablePath())")" >> "$GITHUB_ENV"
           echo "QA_PLAYWRIGHT_MODULE=$PWD/qa/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Install workbook fixture tools
+        if: ${{ contains(matrix.suites, 'cli-workbook-extract') }}
+        run: |
+          sudo apt-get -o Acquire::Retries=3 install -y -qq python3-openpyxl
+          /usr/bin/python3 -c 'from openpyxl import Workbook, load_workbook'
+          echo "QA_WORKBOOK_PYTHON=/usr/bin/python3" >> "$GITHUB_ENV"
       - name: Install branding image fixture tools
         if: ${{ contains(matrix.suites, 'launcher-cockpit-branding-') }}
         run: |
           sudo apt-get -o Acquire::Retries=3 install -y -qq python3-pil
           /usr/bin/python3 -c 'from PIL import features; assert features.check("webp_anim")'
           echo "QA_IMAGE_PYTHON=/usr/bin/python3" >> "$GITHUB_ENV"
+      - name: Install CLI support doctor prerequisite
+        if: ${{ contains(format(',{0},', matrix.suites), ',cli-support,') }}
+        run: |
+          sudo apt-get -o Acquire::Retries=3 install -y -qq sox
+          sox --version
       - name: Install Playwright Test for the chat-first journeys
         if: ${{ contains(matrix.suites, 'chat-first') }}
         timeout-minutes: 10
@@ -244,16 +255,16 @@ jobs:
           set -euo pipefail
           retry() { local n=1; until "$@"; do (( n >= 3 )) && return 1; sleep $(( n * 10 )); n=$(( n + 1 )); done; }
           retry bun install --frozen-lockfile
-          retry node_modules/.bin/playwright install --with-deps chromium
+          retry bash scripts/journey-chromium.sh node_modules/.bin/playwright
       - name: Install Web Clipper desktop tools
         if: ${{ contains(matrix.suites, 'clipper-nightly') }}
         timeout-minutes: 10
         run: |
           set -euo pipefail
           retry() { local n=1; until "$@"; do (( n >= 3 )) && return 1; sleep $(( n * 10 )); n=$(( n + 1 )); done; }
-          retry sudo apt-get install -y -qq xdotool imagemagick python3-pyatspi at-spi2-core libglib2.0-bin openbox >/dev/null
+          retry sudo apt-get install -y -qq xdotool imagemagick python3-pyatspi at-spi2-core libglib2.0-bin openbox libnss3-tools >/dev/null
           retry npm ci --no-audit --no-fund --prefix qa/exploratory/clipper-hosted
-          retry qa/exploratory/clipper-hosted/node_modules/.bin/playwright install --with-deps chromium
+          retry bash scripts/journey-chromium.sh qa/exploratory/clipper-hosted/node_modules/.bin/playwright
       - name: Verify the isolated Linux restart
         if: ${{ contains(matrix.suites, 'launcher-cockpit-source-query-isolated') }}
         run: bun test qa/runner/source-restart.test.mjs
@@ -277,7 +288,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: journeys-linux-${{ matrix.shard }}
+          name: journeys-linux-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: |
             ${{ env.REPORT_DIR }}/run/reports.json
             ${{ env.REPORT_DIR }}/run/cli-setup-category/evidence/teardown.json
@@ -290,7 +301,7 @@ jobs:
             ${{ env.REPORT_DIR }}/run/*/evidence/cases.json
             ${{ env.REPORT_DIR }}/run/*/evidence/receipts.json
           retention-days: 14
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   desktop:
     needs: prepare
@@ -346,7 +357,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: journeys-desktop
+          name: journeys-desktop-attempt-${{ github.run_attempt }}
           path: |
             ${{ env.REPORT_DIR }}/run/reports.json
             ${{ env.REPORT_DIR }}/run/*/evidence/result.json
@@ -354,7 +365,7 @@ jobs:
             ${{ env.REPORT_DIR }}/run/*/evidence/cases.json
             ${{ env.REPORT_DIR }}/run/*/evidence/receipts.json
           retention-days: 14
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   report:
     needs: [prepare, linux, desktop]
@@ -397,7 +408,13 @@ jobs:
           fi
           reports=()
           if [[ -d "$REPORT_DIR/reports" ]]; then
-            while IFS= read -r report; do reports+=("$report"); done < <(find "$REPORT_DIR/reports" -name reports.json)
+            # A failed retry may have stopped before it could upload any artifact.
+            if [[ "${GITHUB_RUN_ATTEMPT:-1}" -gt 1 && ( "$LINUX_RESULT" == failure || "$DESKTOP_RESULT" == failure ) ]]; then
+              echo "::error title=journeys-retry-failed::Cannot confirm current reports for a failed matrix"
+              exit 1
+            fi
+            bun scripts/journey-reports.ts "$REPORT_DIR/reports" > "$REPORT_DIR/selected-reports.txt"
+            while IFS= read -r report; do reports+=("$report"); done < "$REPORT_DIR/selected-reports.txt"
           fi
           if [[ -n "$RETEST" ]]; then
             journey=${RETEST#*:}
@@ -418,9 +435,17 @@ jobs:
             echo "No shard wrote a report: linux $LINUX_RESULT, desktop $DESKTOP_RESULT" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          bun qa/runner/cli.ts summary --digest "$REPORT_DIR/digest.json" "${reports[@]}" >> "$GITHUB_STEP_SUMMARY"
+          digest_file=$(mktemp "$REPORT_DIR/digest.XXXXXXXX")
+          summary_status=0
+          bun qa/runner/cli.ts summary --digest "$digest_file" "${reports[@]}" >> "$GITHUB_STEP_SUMMARY" || summary_status=$?
+          if (( summary_status != 0 )); then
+            if [[ -s "$digest_file" ]]; then
+              jq -r '"::error title=journeys-summary-failed::Blocked suites: \(.blocked). Raw cases passed: \(.journeysPassed)/\(.journeys)."' "$digest_file" || true
+            fi
+            exit "$summary_status"
+          fi
           digest=$(jq -c --arg target "$TARGET" --arg trigger "$TRIGGER" --arg desktop "$DESKTOP_TARGET" --arg sha "$GITHUB_SHA" \
-            '. + {target: $target, trigger: $trigger, desktopTarget: $desktop, commit: $sha}' "$REPORT_DIR/digest.json")
+            '. + {target: $target, trigger: $trigger, desktopTarget: $desktop, commit: $sha}' "$digest_file")
           echo "::notice title=journeys-digest::$digest"
           if [[ -n "$missing" ]]; then exit 1; fi
 
