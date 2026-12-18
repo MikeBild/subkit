@@ -6,6 +6,7 @@ output=$(realpath -m "${2:?evidence directory required}")
 case "$QA_RECOVERY_DRIVER" in
   operator-caller-turn-conflict) export QA_RECOVERY_ID=api-caller-keeps-active-turn-after-second-key-conflict ;;
   operator-replay-after-crash) export QA_RECOVERY_ID=api-caller-replays-accepted-execution-after-lost-response-and-engine-crash ;;
+  operator-caller-unit-after-cancel) export QA_RECOVERY_ID=api-caller-reuses-budgeted-unit-after-cancellation-request ;;
   *) exit 2 ;;
 esac
 mkdir -p "$output"
