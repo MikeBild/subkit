@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "7d190561662a5d96714d373ca1b49afc0ba21df8",
+  "source": "21208b488ca9206593c6a9b106824ebcff635468",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2900,6 +2900,14 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Scanned PDFs no longer exhaust memory when SubKit reads them. A PDF without a text layer now says so clearly instead of failing.",
         "The shipped recipes for incremental charges, the open team queue and the CRM follow-up sweep read their data and dates correctly."
       ]
+    },
+    {
+      "version": "v14.13.1",
+      "notes": [],
+      "highlights": [
+        "Signing in to MCP servers that send their issuer back with the sign-in, such as Linear’s, now completes instead of ending with “The sign-in was not completed.”",
+        "When a sign-in comes back from a different issuer than the one it started with, SubKit now says so instead of reporting a generic exchange failure."
+      ]
     }
   ],
   "unpublished": {
@@ -3314,6 +3322,14 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     "14.13.1": [
       "Signing in to MCP servers that send their issuer back with the sign-in, such as Linear’s, now completes instead of ending with “The sign-in was not completed.”",
       "When a sign-in comes back from a different issuer than the one it started with, SubKit now says so instead of reporting a generic exchange failure."
+    ],
+    "14.14.0": [
+      "SubKit Desktop sets up its browser as soon as you turn on personal use, so the first website you allow works right away.",
+      "Sites you allow in SubKit Desktop take effect immediately, without a restart.",
+      "In personal use, SubKit Desktop can ask you on your Mac before it uses an app you have not allowed yet, instead of saying it cannot.",
+      "When the chat cannot control your computer, it now says why: SubKit Desktop is offline, personal use is off, the browser is not ready yet, or macOS permissions are missing.",
+      "MCP clients can sign in to an MCP server connector again, such as Linear, with a one-time link instead of being sent to a step they cannot reach.",
+      "Gmail attachments you fetch keep their real file name, such as “2602064.pdf”, instead of a generic one."
     ]
   }
 };

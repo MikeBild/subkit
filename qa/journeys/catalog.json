@@ -38287,6 +38287,268 @@
         "Preserve the actual copied installation URL and restore the query and exact matching row on the first navigation, without reload.",
         "Preserve identity and inventory across an Engine restart; separate preparation traffic from measurement traffic and capture the first view and all 429 responses."
       ]
+    },
+    {
+      "id": "desktop-chat-offers-browser-with-no-allowed-website",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "The chat can use the browser on the person's Mac although no website was allowed",
+      "given": "Engine journey test with a disposable PostgreSQL; the real SubKit Desktop runner (runRunner) runs in-process against the Engine, signed in as a desktop device of the person; the agent-desktop helper is the fake helper fixture.",
+      "action": "The desktop signs in, enrolls its runner with personal use on and no allowed website; the person asks the chat to compare offers.",
+      "expected": "The heartbeat reports browser under personal, and the chat turn offers browser_open without a note that the browser is not ready.",
+      "readback": "Device row capabilities.personal contains browser; the wrapped chat palette contains browser_open.",
+      "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
+      "status": "spec-only",
+      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "criteria": [
+        "The device reports browser for personal use with zero allowed websites.",
+        "The chat turn offers browser_open."
+      ],
+      "source": {
+        "path": "apps/engine/src/tests/journeys/device-browser-and-apps-out-of-the-box.journey.test.ts",
+        "line": null
+      }
+    },
+    {
+      "id": "desktop-chat-names-missing-macos-permissions",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "The chat names the missing macOS permissions instead of saying app use is unavailable",
+      "given": "Engine journey test with a disposable PostgreSQL; the real SubKit Desktop runner (runRunner) runs in-process against the Engine, signed in as a desktop device of the person; the agent-desktop helper is the fake helper fixture.",
+      "action": "The runner reports Accessibility and Screen Recording as missing; the person asks the chat to read a window of Numbers.",
+      "expected": "The turn offers no computer tools and carries a device status note that names Accessibility and Screen Recording and the step that fixes it.",
+      "readback": "Device row capabilities.permissions; the device status note of the turn.",
+      "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
+      "status": "spec-only",
+      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "criteria": [
+        "No computer tool is offered while the permissions are missing.",
+        "The device status note names Accessibility and Screen Recording."
+      ],
+      "source": {
+        "path": "apps/engine/src/tests/journeys/device-browser-and-apps-out-of-the-box.journey.test.ts",
+        "line": null
+      }
+    },
+    {
+      "id": "desktop-chat-asks-to-allow-app-not-allowed-yet",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "A chat step on an app that is not allowed yet makes SubKit Desktop ask the person",
+      "given": "Engine journey test with a disposable PostgreSQL; the real SubKit Desktop runner (runRunner) runs in-process against the Engine, signed in as a desktop device of the person; the agent-desktop helper is the fake helper fixture.",
+      "action": "With both permissions granted, the chat reads the window of Numbers, which is not in the allowed apps.",
+      "expected": "The step is refused with outside_allowance and a hint to retry once the person allowed the app; the runner sends ask_app for Numbers to the desktop app; nothing is sent to the app.",
+      "readback": "Tool result of computer_snapshot; runner-to-main messages contain ask_app with the Numbers bundle id.",
+      "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
+      "status": "spec-only",
+      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "criteria": [
+        "The step result says the person was asked and the step can be retried.",
+        "The desktop app receives ask_app for the app."
+      ],
+      "source": {
+        "path": "apps/engine/src/tests/journeys/device-browser-and-apps-out-of-the-box.journey.test.ts",
+        "line": null
+      }
+    },
+    {
+      "id": "desktop-chat-names-personal-use-off",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "The chat says to turn on personal use when it is off",
+      "given": "Engine journey test with a disposable PostgreSQL; the real SubKit Desktop runner (runRunner) runs in-process against the Engine, signed in as a desktop device of the person; the agent-desktop helper is the fake helper fixture.",
+      "action": "Personal use is switched off in SubKit Desktop; the person asks the chat to open amazon.de.",
+      "expected": "The turn offers no browser tools and the device status note says to turn on personal use.",
+      "readback": "Device row capabilities.personal is empty; the device status note of the turn.",
+      "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
+      "status": "spec-only",
+      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "criteria": [
+        "No device tool is offered.",
+        "The note says personal use is off and how to turn it on."
+      ],
+      "source": {
+        "path": "apps/engine/src/tests/journeys/device-browser-and-apps-out-of-the-box.journey.test.ts",
+        "line": null
+      }
+    },
+    {
+      "id": "desktop-chat-names-desktop-offline",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "The chat says SubKit Desktop is offline",
+      "given": "Engine journey test with a disposable PostgreSQL; the real SubKit Desktop runner (runRunner) runs in-process against the Engine, signed in as a desktop device of the person; the agent-desktop helper is the fake helper fixture.",
+      "action": "The runner stops and its last heartbeat is a day old; the person asks the chat to open amazon.de.",
+      "expected": "The turn offers no browser tools and the device status note says SubKit Desktop is offline and to open it.",
+      "readback": "Device row last_heartbeat_at; the device status note of the turn.",
+      "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
+      "status": "spec-only",
+      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "criteria": [
+        "No device tool is offered.",
+        "The note names the offline device and the fix."
+      ],
+      "source": {
+        "path": "apps/engine/src/tests/journeys/device-browser-and-apps-out-of-the-box.journey.test.ts",
+        "line": null
+      }
+    },
+    {
+      "id": "desktop-chat-payment-still-waits-for-owner",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "A payment step in the chat still waits for the person's security code",
+      "given": "Engine journey test with a disposable PostgreSQL; the real SubKit Desktop runner (runRunner) runs in-process against the Engine, signed in as a desktop device of the person; the agent-desktop helper is the fake helper fixture.",
+      "action": "The chat reaches the payment step of a shop with browser_pay.",
+      "expected": "The step waits for the owner's security code; nothing is paid without it.",
+      "readback": "Integration test apps/engine/src/conversations/tools/device-tools/vault-tools.integration.test.ts (browser_pay waits for the owner's security code).",
+      "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
+      "status": "spec-only",
+      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "criteria": [
+        "browser_pay waits for the owner's security code."
+      ],
+      "source": {
+        "path": "apps/engine/src/conversations/tools/device-tools/vault-tools.integration.test.ts",
+        "line": null
+      }
+    },
+    {
+      "id": "desktop-personal-on-installs-browser",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "Turning on personal use installs the browser without allowing a website",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "action": "In a fresh profile, turn on Personal use in Settings and allow no website; wait for the install.",
+      "expected": "The browser runtime is installed under the app data folder and the device reports browser for personal use.",
+      "readback": "App data folder contains browser/; GET /v1/devices lists browser under personal for this device.",
+      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
+      "status": "spec-only",
+      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "criteria": [
+        "The browser installs with zero allowed websites.",
+        "The device reports browser for personal use."
+      ]
+    },
+    {
+      "id": "desktop-chat-opens-public-website-with-no-allowed-sites",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "The chat opens a public website on the Mac without an allowance",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "action": "With personal use on and no allowed website, ask the chat to open https://example.com.",
+      "expected": "The page opens in the SubKit browser without an ask, and no website is added to the allowances.",
+      "readback": "Tool result origin https://example.com; local-allowances.json sites stays empty.",
+      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
+      "status": "spec-only",
+      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "criteria": [
+        "A public https website opens without an allowance or ask.",
+        "The allowances stay unchanged."
+      ]
+    },
+    {
+      "id": "desktop-private-address-refused-without-ask",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "A private address stays refused in the chat",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "action": "Ask the chat to open http://192.168.1.10.",
+      "expected": "The step is refused with private_address and no ask appears.",
+      "readback": "Tool result code private_address; no dialog in the native tree; allowances unchanged.",
+      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
+      "status": "spec-only",
+      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "criteria": [
+        "A private address is refused.",
+        "No ask appears."
+      ]
+    },
+    {
+      "id": "desktop-allow-app-from-ask-then-step-runs",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "Allowing an app in the ask lets the retried chat step run",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "action": "Ask the chat to read a window of an app that is not allowed; select Allow in the ask; the chat retries.",
+      "expected": "The ask names the app; after Allow the app is listed under Apps and the retried step reads the window.",
+      "readback": "local-allowances.json apps contains the bundle id with its team id; second tool result is done.",
+      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
+      "status": "spec-only",
+      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "criteria": [
+        "The ask names the app.",
+        "After Allow the retried step runs.",
+        "The app keeps its signed identity in the allowances."
+      ]
+    },
+    {
+      "id": "desktop-decline-app-ask-nothing-done",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "Declining the app ask leaves the app untouched",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "action": "Ask the chat to use an app that is not allowed; select Don’t allow.",
+      "expected": "The app is not added and the chat reports that nothing was sent.",
+      "readback": "local-allowances.json apps unchanged; tool result refused.",
+      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
+      "status": "spec-only",
+      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "criteria": [
+        "The app is not added.",
+        "Nothing is sent to the app."
+      ]
+    },
+    {
+      "id": "desktop-terminal-never-asked",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "Terminal is never offered in the ask",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "action": "Ask the chat to type into Terminal.",
+      "expected": "The step is refused as a blocked app and no ask appears.",
+      "readback": "Tool result code blocked_app; no dialog; allowances unchanged.",
+      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
+      "status": "spec-only",
+      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "criteria": [
+        "Terminal is refused.",
+        "No ask appears."
+      ]
+    },
+    {
+      "id": "desktop-new-website-keeps-runner-running",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "Allowing a website keeps an open chat browser session running",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "action": "While a chat browser step has a page open, add a website under Websites.",
+      "expected": "The runner keeps running and the open page stays open; the new website applies to the next step.",
+      "readback": "App log shows no runner.exit or runner.start between the two steps; the second step uses the open page.",
+      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
+      "status": "spec-only",
+      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "criteria": [
+        "The runner does not restart.",
+        "The new website applies at once."
+      ]
+    },
+    {
+      "id": "desktop-allowed-app-survives-relaunch",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "An app allowed from the ask is still allowed after a relaunch",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "action": "Allow an app from the ask, quit and relaunch SubKit Desktop, ask the chat to use the app again.",
+      "expected": "The app is listed under Apps after the relaunch and the step runs without a new ask.",
+      "readback": "local-allowances.json in the fresh process lists the app; no dialog appears.",
+      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
+      "status": "spec-only",
+      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "criteria": [
+        "The app stays allowed after a relaunch.",
+        "No new ask appears."
+      ]
     }
   ]
 }

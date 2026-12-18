@@ -26,6 +26,9 @@ export function failed(code: string, detail: string): DeviceResult {
   return { status: "failed", code, detail };
 }
 
+export const APP_ASKED_DETAIL =
+  "This app is not allowed on this device yet. SubKit Desktop asked the person to allow it. Retry this step once they have. Nothing was sent.";
+
 export function refusedWith(code: DeviceRefusal, detail: string): DeviceResult {
   return { status: "refused", code, detail };
 }

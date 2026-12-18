@@ -24,6 +24,7 @@ import type { SecretTickets } from "./vault-actions.ts";
 
 export interface BrowserCapability {
   readonly adapter: DeviceAdapter;
+  setSites(sites: RunnerBrowserConfig["sites"]): void;
   stop(): Promise<void>;
   close(): Promise<void>;
 }
@@ -62,7 +63,7 @@ export function createBrowserCapability(
   if (target === null) return null;
   const pin = BrowserPinSchema.parse(pinJson);
   const layout: BrowserLayout = browserLayout(options.config.data_dir, pin, target, tmpdir());
-  const allowances: BrowserAllowances = {
+  let allowances: BrowserAllowances = {
     sites: options.config.sites,
   };
   let rules: ProxySiteRules = CLOSED_RULES;
@@ -155,6 +156,9 @@ export function createBrowserCapability(
 
   return {
     adapter,
+    setSites(sites) {
+      allowances = { sites };
+    },
     stop,
     async close() {
       await stop();

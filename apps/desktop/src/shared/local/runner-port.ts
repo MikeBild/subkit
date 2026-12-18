@@ -70,6 +70,7 @@ export const MainToRunnerSchema = z.discriminatedUnion("type", [
     })
     .strict(),
   z.object({ type: z.literal("allowances"), files: FilesSnapshotSchema }).strict(),
+  z.object({ type: z.literal("sites"), sites: z.array(SiteAllowanceSchema).max(1000) }).strict(),
   z
     .object({
       type: z.literal("volume_id"),
@@ -93,6 +94,13 @@ export const RUNNER_STATES = ["starting", "connected", "offline", "revoked", "st
 
 export const RunnerToMainSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ready") }).strict(),
+  z
+    .object({
+      type: z.literal("ask_app"),
+      bundle_id: z.string().min(1).max(255),
+      name: z.string().max(200).nullable(),
+    })
+    .strict(),
   z.object({ type: z.literal("state"), state: z.enum(RUNNER_STATES) }).strict(),
   z
     .object({

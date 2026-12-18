@@ -734,6 +734,16 @@ const MESSAGES = {
   },
   "profiles.remove.cancel": { de: "Abbrechen", en: "Cancel" },
 
+  "askApp.title": {
+    de: "„{app}“ für SubKit erlauben?",
+    en: "Allow SubKit to use “{app}”?",
+  },
+  "askApp.detail": {
+    de: "Im Chat möchte SubKit „{app}“ auf diesem Mac bedienen. Du kannst die App jederzeit in den Einstellungen unter Apps wieder entfernen.",
+    en: "In the chat, SubKit wants to use “{app}” on this Mac. You can remove the app anytime under Apps in Settings.",
+  },
+  "askApp.allow": { de: "Erlauben", en: "Allow" },
+  "askApp.deny": { de: "Nicht erlauben", en: "Don’t allow" },
   "permissions.title": { de: "Damit SubKit Apps bedienen kann", en: "So SubKit can use apps" },
   "permissions.name.accessibility": { de: "Bedienungshilfen", en: "Accessibility" },
   "permissions.name.screen": { de: "Bildschirmaufnahme", en: "Screen Recording" },
