@@ -12,6 +12,8 @@ export const expected=[
  'MCP get_app and HTTP GET /v1/apps/{id} report the same budget_today: the guard bucket, the assistant time zone, the local day in that zone and resets_at at the next local midnight; an app without a guard has no budget.',
 ];
 export const timezone='Asia/Kathmandu';
+// The independent HTTP person who reads each case back: the member reader, or the administrator the budget journey names.
+export const httpPrincipal=['reader','reader','reader','admin'];
 const keys=items=>items.map(row=>row.id);
 const sorted=list=>[...list].sort();
 const localDay=(at,tz)=>new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(at));
@@ -60,7 +62,8 @@ export async function exercise(index,{request,mcp,tools,now=()=>new Date().toISO
  const actual={ids:[]};
  const category='qa14473-'+index;
  const seed=async(slug,extra={})=>request('/v1/connectors',{method:'POST',as:'writer',body:{slug,name:slug,category,driver:'http',auth_type:'none',environment:'dev',base_url:'https://supplier.example.test/'+slug,...extra}});
- const list=extra=>request('/v1/connectors?'+new URLSearchParams({category,...extra}));
+ const as=httpPrincipal[index];
+ const list=extra=>request('/v1/connectors?'+new URLSearchParams({category,...extra}),{as});
  try {
   if(index===0) {
    const target=await seed('qa14473-disabled-health');actual.ids.push(target.id);
@@ -85,7 +88,7 @@ export async function exercise(index,{request,mcp,tools,now=()=>new Date().toISO
    actual.tools=(await tools()).map(({name,inputSchema})=>({name,inputSchema}));
    actual.selected=await mcp('list_knowledge_sources',{category:actual.category});
    actual.control=await mcp('list_knowledge_sources',{category:other});
-   actual.http=await request('/v1/knowledge-sources?'+new URLSearchParams({category:actual.category}));
+   actual.http=await request('/v1/knowledge-sources?'+new URLSearchParams({category:actual.category}),{as});
   } else {
    const east='qa14473-stock-east',west='qa14473-stock-west';
    actual.bucket='qa14473-east-bucket';
@@ -104,13 +107,13 @@ export async function exercise(index,{request,mcp,tools,now=()=>new Date().toISO
    actual.ids.push((await flow(assistant,'qa14473-east-assistant',east,true)).id,(await flow(neighbor,'qa14473-west-assistant',west,false)).id);
    // Settings activate asynchronously; wait only for the products setting to configure the app, not for the judged budget.
    for(let attempt=0;attempt<30;attempt++) {
-    const probe=await request('/v1/apps/'+east,{as:'admin',raw:true});
+    const probe=await request('/v1/apps/'+east,{as,raw:true});
     if(probe.status===200&&probe.result?.configured===true) break;
     await wait(1000);
    }
    actual.before=now();
    const detail=await mcp('get_app',{id:east});
-   const http=await request('/v1/apps/'+east);
+   const http=await request('/v1/apps/'+east,{as});
    actual.neighbor=(await mcp('get_app',{id:west})).budget_today??null;
    actual.after=now();
    actual.budget=detail.budget_today??null;actual.http=http.budget_today??null;

@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {Client} from '../../exploratory/mcp-member-task/client.mjs';
-import {ids,expected,exercise} from './cases.mjs';
+import {ids,expected,exercise,httpPrincipal} from './cases.mjs';
 const env=process.env;
 const started=new Date().toISOString(),http=[],secrets=[],attempts=[];
 const selected=env.QA_ONLY?env.QA_ONLY.split(/[ ,]+/):ids;
 const safe=value=>secrets.reduce((text,secret)=>text.replaceAll(secret,'[redacted]'),JSON.stringify(value));
 const save=(name,value)=>writeFileSync(env.QA_RESULTS+'/'+name,safe(value)+'\n');
-async function api(path,{key,method='GET',body,raw=false}={}) {
+async function api(path,{key,as,method='GET',body,raw=false}={}) {
  const res=await fetch(env.QA_BASE+path,{method,signal:AbortSignal.timeout(30000),headers:{...(key?{authorization:'Bearer '+key}:{}),...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
  const result=await res.json().catch(()=>null);
- http.push({method,path:path.split('?')[0],status:res.status});
+ http.push({method,path:path.split('?')[0],...(as?{as}:{}),status:res.status});
  if(raw) return {status:res.status,result};
  assert.ok(res.ok,method+' '+path+' HTTP '+res.status+' '+(result?.code??''));return result;
 }
@@ -51,12 +51,13 @@ try {
   try {
    const client=await connect(adminCase?'QA14473 MCP app administrator':'QA14473 MCP member',adminCase?keys.appAdmin:keys.member);
    row=await exercise(index,{
-    request:(path,options={})=>api(path,{...options,key:keys[options.as??'reader']}),
+    // Every request names its principal; there is no default person, so the receipt below cannot drift from the key used.
+    request:(path,options={})=>{assert.ok(keys[options.as],'unknown HTTP principal '+options.as);return api(path,{...options,key:keys[options.as]});},
     tools:async()=>client.refresh(),
     mcp:async(name,args)=>{const reply=await client.call(name,args,{includeProtocolStatus:true});assert.equal(reply.protocol_error,false,name+' protocol error');assert.notEqual(reply.ok,false,name+' failed');return reply.data??reply;},
    });
   } catch(error) {row={status:'failed',expected:expected[index],actual:error.message};}
-  row.principals=adminCase?{mcp:appAdmin.id,http:auditor.id,writer:boot.user_id}:{mcp:member.id,http:reader.id,writer:boot.user_id};
+  row.principals={mcp:adminCase?appAdmin.id:member.id,http:{reader:reader.id,admin:auditor.id}[httpPrincipal[index]],writer:boot.user_id};
   attempts.push({id,...row,evidence:id+'.json'});save(id+'.json',row);
  }
 } catch(error) {

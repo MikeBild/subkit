@@ -13,7 +13,10 @@ in `qa/journeys/catalog.json`, harness in `qa/mcp/qa14473/`.
   reader and an independent HTTP administrator. Keys are redacted from receipts.
 - `cases.mjs`: `exercise(index, ports)` does I/O only through injected ports
   (`request` as reader/writer/admin, `mcp`, `tools`, `now`, `wait`) and records
-  observations; `judge(index, actual)` is the pure verdict.
+  observations; `judge(index, actual)` is the pure verdict. Every request names its
+  principal (there is no default person); `httpPrincipal[index]` is the independent HTTP
+  person of each case (member reader for 1–3, administrator for 4), used for every
+  readback and recorded as `principals.http` in the receipt.
 
 Expectations come from the catalog criteria, the OpenAPI contract and the readbacks
 of the exploratory harnesses (`mcp-connector-and-report-contracts`,
