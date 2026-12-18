@@ -6,7 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const {chromium} = await import(process.env.QA_PLAYWRIGHT_MODULE || "playwright");
 import { Script } from "node:vm";
-import { decisionGoals } from "./decision-goals.mjs";
+import { decisionGoals, selectGoals } from "./decision-goals.mjs";
 import { batchGoals } from "./batch-goals.mjs";
 import { additionalGoals } from "./additional-goals.mjs";
 import { PIN } from '../release-pin.mjs';
@@ -69,7 +69,8 @@ const baselineGoals = [
 ];
 
 const baselineIds = new Set(baselineGoals.map(goal => goal.id));
-const goals = delivery ? deliveryGoals : onlyBatch ? batchGoals() : onlyDecisions ? decisionGoals() : [...baselineGoals, ...additionalGoals];
+const goals = selectGoals(delivery ? deliveryGoals : onlyBatch ? batchGoals() : onlyDecisions ? decisionGoals() : [...baselineGoals, ...additionalGoals],
+  process.env.QA_BUSINESS_ONLY);
 for (const goal of goals) {
   for (const expression of [goal.prepare,goal.expression].filter(Boolean)) new Script("function fixture(input) {" + expression + "\n}");
 }
