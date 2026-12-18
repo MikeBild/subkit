@@ -7,12 +7,12 @@ import {
 import { settingsRuntimeRender } from "./calm-settings-runtime.test-support";
 import { CATALOGS } from "./i18n";
 
-const path = "../features/settings/mcp-change-approvals.tsx";
+const path = "../features/settings/approval-classes.tsx";
 const original = readFileSync(new URL(path, import.meta.url), "utf8");
 test("R8 keeps static coverage for settings translation sites outside the executed branches", () => {
   const source = original.replace(
-    't("workspace.mcpChanges.loadFailed")',
-    '(tenant === "unexercised" ? t("workspace.approvals.httpTargetInvalid") : t("workspace.mcpChanges.loadFailed"))',
+    't("workspace.approvalClasses.loadFailed")',
+    '(tenant === "unexercised" ? t("workspace.approvals.httpTargetInvalid") : t("workspace.approvalClasses.loadFailed"))',
   );
   const uses = productionSubstitutionUses((file) =>
     file === path ? source : readFileSync(new URL(file, import.meta.url), "utf8"),
@@ -29,13 +29,13 @@ for (const helper of [false, true])
             .replace(
               "const { t } = useI18n();",
               `const { t } = useI18n();
-          const selected = tenant === "third" ? undefined : "workspace.mcpChanges.loadFailed" as const;
+          const selected = tenant === "third" ? undefined : "workspace.approvalClasses.loadFailed" as const;
           const message = (key = "workspace.approvals.httpTargetInvalid") => t(key${values});`,
             )
-            .replace('t("workspace.mcpChanges.loadFailed")', "message(selected)")
+            .replace('t("workspace.approvalClasses.loadFailed")', "message(selected)")
         : original.replace(
-            't("workspace.mcpChanges.loadFailed")',
-            `t(tenant === "origin-missing" ? "workspace.approvals.httpTargetInvalid" : "workspace.mcpChanges.loadFailed"${values})`,
+            't("workspace.approvalClasses.loadFailed")',
+            `t(tenant === "origin-missing" ? "workspace.approvals.httpTargetInvalid" : "workspace.approvalClasses.loadFailed"${values})`,
           );
       const sampled = settingsRuntimeRender(source);
       expect(sampled.uses.has("workspace.approvals.httpTargetInvalid")).toBe(false);

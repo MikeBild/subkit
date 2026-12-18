@@ -121,7 +121,7 @@ describe("an MCP client finds, runs and follows a workflow, and an unapproved wr
     const pending = await call("run_workflow", { workflow: "order-status" });
     expect(pending.body).toMatchObject({
       status: "needs_confirm",
-      reason: { class: "guard", rule_id: "ask_before_writing" },
+      reason: { class: "guard", rule_id: "write_gate" },
     });
     expect(hits).toHaveLength(0);
     await writeSetupPreferences(

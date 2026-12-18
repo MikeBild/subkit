@@ -334,7 +334,7 @@ describe("approval.ts — declineApproval is terminal", () => {
       },
       action: {
         reason: "held_writes",
-        always_asks: false,
+        approval_class: "subkit_changes",
         environment_bound: false,
         target: {
           kind: "workflow",

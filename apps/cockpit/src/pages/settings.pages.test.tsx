@@ -410,12 +410,13 @@ describe("the guided settings pages", () => {
       source.indexOf("workspaceAi &&"),
     );
     expect(rules).toContain("<ExternalApprovals");
-    expect(rules).toContain("<McpChangeApprovals");
+    expect(rules).toContain("<ApprovalClasses");
+    expect(rules.indexOf("<ApprovalClasses")).toBeLessThan(rules.indexOf("<ExternalApprovals"));
     expect(rules).toContain("<ConfirmedWorkflows");
     expect(rules).toContain("<HeldRuns");
     expect(rules).toContain("<ConfirmPlaces");
     expect(workspace).not.toContain("<ExternalApprovals");
-    expect(workspace).not.toContain("<McpChangeApprovals");
+    expect(workspace).not.toContain("<ApprovalClasses");
   });
 
   test("drafts from the full list are always for all workspaces", () => {

@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "21208b488ca9206593c6a9b106824ebcff635468",
+  "source": "0060f8ca7756492768247ab034020cc610cf11e1",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2907,6 +2907,18 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "highlights": [
         "Signing in to MCP servers that send their issuer back with the sign-in, such as Linear’s, now completes instead of ending with “The sign-in was not completed.”",
         "When a sign-in comes back from a different issuer than the one it started with, SubKit now says so instead of reporting a generic exchange failure."
+      ]
+    },
+    {
+      "version": "v14.14.0",
+      "notes": [],
+      "highlights": [
+        "SubKit Desktop sets up its browser as soon as you turn on personal use, so the first website you allow works right away.",
+        "Sites you allow in SubKit Desktop take effect immediately, without a restart.",
+        "In personal use, SubKit Desktop can ask you on your Mac before it uses an app you have not allowed yet, instead of saying it cannot.",
+        "When the chat cannot control your computer, it now says why: SubKit Desktop is offline, personal use is off, the browser is not ready yet, or macOS permissions are missing.",
+        "MCP clients can sign in to an MCP server connector again, such as Linear, with a one-time link instead of being sent to a step they cannot reach.",
+        "Gmail attachments you fetch keep their real file name, such as “2602064.pdf”, instead of a generic one."
       ]
     }
   ],
