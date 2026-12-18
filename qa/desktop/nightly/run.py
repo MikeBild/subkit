@@ -42,6 +42,7 @@ import expectations as expectations_module  # noqa: E402
 import journeys as catalog  # noqa: E402
 import local_connectors  # noqa: E402
 from provenance import HARNESS_FILES
+import tray_capture
 import vault_native
 import vault_browser
 import receiver as receiver_module  # noqa: E402
@@ -298,6 +299,9 @@ class Context:
         self.signin_origin = os.environ.get("QA_SIGNIN_ORIGIN") or ""
         self.engine_log_offset = 0
         self.update: dict = {}
+        # A unique synthetic text per run, typed by journeys that read their capture back over HTTP.
+        self.capture_text = tray_capture.capture_text(os.urandom(4).hex())
+        self.readback: dict = {}
 
     def engine_requests(self):
         return engine_requests_since(self.engine_log_offset)
@@ -622,7 +626,8 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                        f"server version {ctx.min_server}")
         mapping = {"origin": f"http://{host}", "host": host, "lan_origin": f"http://{lan}:{host.split(':')[1]}",
                    "version": version, "home": ctx.home, "upstream": catalog.UPSTREAM, "min_server": ctx.min_server,
-                   "signin_origin": ctx.signin_origin, "profile": str(ctx.profile.resolve()), **connector_mapping}
+                   "signin_origin": ctx.signin_origin, "profile": str(ctx.profile.resolve()),
+                   "capture_text": ctx.capture_text, **connector_mapping}
         if journey.vault_plan:
             ctx.vault = fixtures.enter_context(vault_native.paired_session(work, Path(os.environ["QA_RUNTIME"]), journey.vault_plan))
             ctx.vault_rows = []
@@ -641,6 +646,8 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             ctx.folder_real = os.path.realpath(folder)
             mapping.update(folder=ctx.folder_real, folder_name=folder.name,
                            folder_display="~/" + os.path.relpath(ctx.folder_real, os.path.realpath(Path.home())))
+        if journey.readback and not tray_capture.readback_available(os.environ.get("QA_RUNTIME")):
+            blocked = "the bundled Engine fixture has no operator key for the independent HTTP readback"
         if journey.signin_fixture and not blocked:
             # Desktop hands the sign-in to the default browser; make that a browser that keeps the
             # fixture's Secure session cookie on http://localhost before the app starts (issue #13).
@@ -794,6 +801,11 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             if transcript.get("status") != "completed" or harness_error:
                 break
         window_end = utc()
+        if journey.readback and not blocked and not harness_error and ctx.transcripts:
+            try:
+                ctx.readback = journey.readback(ctx)
+            except (OSError, ValueError, KeyError, RuntimeError) as error:
+                harness_error = f"HTTP readback: {type(error).__name__}: {error}"
         if journey.local_stdio:
             try:
                 collect_stdio_evidence(ctx, window_start, window_end)
@@ -873,7 +885,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         status=status, reason=reason, finished=utc(timespec=precision), seconds=round(time.time() - started, 1),
         assertions=assertions, app_log=ctx.app_log, receiver_journal=ctx.journal,
         upstream_version=ctx.upstream_version, login_items=ctx.login_items, update=ctx.update or None,
-        signin=ctx.signin or None,
+        signin=ctx.signin or None, readback=ctx.readback or None,
         harness_actions=[action for t in ctx.transcripts for action in t.get("harness_actions", [])] or None,
         min_server=ctx.min_server,
         teardown={"profile_removed": not (work / "profile").exists(), "remaining_pids": running(executable),

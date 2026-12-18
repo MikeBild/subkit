@@ -625,6 +625,7 @@
         "release"
       ],
       "cases": [
+        "chat-first-11-tray-capture-to-inbox-to-chat",
         "desktop-allow-app",
         "desktop-allow-folder-read-and-write",
         "desktop-allow-folder-read-only",
@@ -37480,13 +37481,18 @@
       "expected": "The capture appears in the Inbox and the chat opens with it as context.",
       "readback": "Intake item and conversation read back over the HTTP API.",
       "channel": "Desktop (Swift suite in qa/desktop) and independent HTTP readback",
-      "status": "spec-only",
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": null
+      },
+      "status": "automated",
       "tier": "regression",
       "criteria": [
         "The tray shows connection state, Inbox count, open, capture, pause, settings and quit",
         "The capture appears in the Inbox within seconds",
-        "“Im Chat besprechen” opens a conversation with the item as reference"
-      ]
+        "“Review in chat” opens a conversation with the item as an @ reference"
+      ],
+      "suite": "desktop-nightly"
     },
     {
       "id": "chat-first-11-tray-capture-offline-queued",

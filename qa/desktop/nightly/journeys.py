@@ -26,6 +26,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+import tray_capture
+
 GUIDE = "apps/engine/src/http/reference/subkit-desktop.en.md"
 LOCAL_SERVERS = "apps/engine/src/http/reference/local-servers.en.md"
 COPY = "apps/desktop/src/shared/i18n.ts"
@@ -70,6 +72,8 @@ class Journey:
     # Documented promise this journey covers: {"chapter", "section", "line"} of a reference chapter.
     doc: dict | None = None
     blocked: str | None = None
+    # Independent HTTP readback through the bundled Engine fixture, run after the phases; fills ctx.readback.
+    readback: Callable | None = None
 
 
 # ---------------------------------------------------------------- steps
@@ -1630,6 +1634,50 @@ journey(
                   press("Not now", roles=["AXRadioButton", "AXButton"]), press("Next"),
                   text("Device registered", timeout=30, assert_=True), shot("device-registered.png")],
     check=check_signin_is_session_without_password)
+
+
+# QA-9: capture from the tray, find it in the Inbox and review it in a chat (owner answer on #1396: the
+# documented Inbox action "Review in chat", read back over HTTP with a person-owned reader key).
+COLLECT = "apps/engine/src/http/reference/collect-ideas-and-turn-them-into-knowledge-or-skills.en.md"
+
+journey(
+    id=tray_capture.CASE_ID,
+    title="Capture from the tray and continue in the chat",
+    persona="Desktop user signed in to a workspace",
+    action="Sign in, relaunch, read the menu bar menu, capture a quick note from the tray, open it in the Inbox and "
+           "select Review in chat on the item.",
+    expected="The tray shows connection state, Inbox count, open, capture, pause, settings and quit; the capture "
+             "appears in the Inbox within seconds; Review in chat opens a conversation with the item as an @ reference.",
+    basis=[(GUIDE, 96, "| **Inbox (3)** | Opens your inbox."),
+           (GUIDE, 97, "| **Quick note …** | Opens a note for your inbox (⌥ Space). |"),
+           (GUIDE, 121, "A small window asks “What do you want to capture?”."),
+           (GUIDE, 126, "You read “Note in the inbox”."),
+           (COLLECT, 85, "Select **Review in chat**. The chat shows the item as an `@` reference.")],
+    signin_fixture=True, timeout=360, readback=tray_capture.collect,
+    phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{signin_origin}"), text("Connected", timeout=25, assert_=True),
+             press("Next"), text("Sign in with browser", timeout=12), press("Open browser"),
+             text("Waiting for confirmation in the browser", timeout=15, assert_=True), shot("signin-waiting.png")],
+            [attach(), {"op": "sleep", "seconds": 5}, {"op": "tray_open", "as": "menu_signed_in"},
+             shot("tray-signed-in.png", screen=True), {"op": "tray_close"},
+             {"op": "tray_press", "any": ["Quick note …"], "contains": False},
+             text("What do you want to capture?", timeout=10, assert_=True, label="quick note window"),
+             {"op": "type", "text": "{capture_text}"}, {"op": "mark", "as": "capture_at"},
+             {"op": "key", "key": "return", "modifiers": ["cmd"]},
+             text("Note in the inbox", timeout=10, assert_=True, label="note sent"), shot("note-sent.png", screen=True),
+             {"op": "tray_press", "any": ["Inbox"], "contains": True},
+             text("{capture_text}", timeout=tray_capture.WITHIN_SECONDS, assert_=True, label="capture in the Inbox"),
+             shot("inbox-capture.png"), press("{capture_text}", contains=True, click=True),
+             text(tray_capture.REVIEW_IN_CHAT, timeout=15, assert_=True, contains=False, label="item opened"),
+             {"op": "mark", "as": "chat_at"}, press(tray_capture.REVIEW_IN_CHAT, roles=["AXButton"]),
+             text("{capture_text}", timeout=15, assert_=True, label="chat shows the item reference"),
+             press("Send message", roles=["AXButton"], timeout=15), {"op": "sleep", "seconds": 3},
+             shot("chat-with-reference.png")]],
+    continuation=[text("Allow notifications", timeout=30, assert_=True),
+                  press("Not now", roles=["AXRadioButton", "AXButton"]), press("Next"),
+                  text("Diagnostics", timeout=15, assert_=True),
+                  press("Not now", roles=["AXRadioButton", "AXButton"]), press("Next"),
+                  text("Device registered", timeout=30, assert_=True), shot("device-registered.png")],
+    check=tray_capture.check_tray_capture)
 
 
 # The file run.py puts into the journey folder; its text is what a read step would bring into SubKit.

@@ -54,18 +54,27 @@ A person-owned reader key, never the Desktop session:
 Unit tests in `qa/desktop/nightly/test_nightly.py` drive `check_tray_capture` with synthetic captures and
 readbacks (pass, missing entry, late capture, missing reference, unreached step → `not_run`).
 
-## Open decision
+## Chat action (owner answer, 2026-12-18)
 
-The third criterion names the action “Im Chat besprechen”. The documented Inbox action is **Review in chat** /
-**Im Chat prüfen** (`collect-ideas-and-turn-them-into-knowledge-or-skills.en.md:85`, `.de.md:85`); “Im Chat
-besprechen” is the failed-run action on the agent page. Asked on the issue; the press target and the
-criterion text follow the answer.
+The third criterion now reads “Review in chat” opens a conversation with the item as an @ reference”. The journey
+presses the documented Inbox action **Review in chat** (German label “Im Chat prüfen”;
+`collect-ideas-and-turn-them-into-knowledge-or-skills.en.md:85`), sends the seeded message and reads the new
+conversation back over HTTP: a message must carry an `intake_item` reference to the captured item. No other
+criterion changes.
+
+## Wiring
+
+- `qa/desktop/nightly/tray_capture.py`: the pure verdict `check_tray_capture`, the readback `read_back` and the
+  imperative edge `collect` (person-owned reader key minted through the fixture operator key, removed afterwards).
+- `Journey.readback`: `run.py` calls it once after the phases (also after a failed native assertion) and keeps the
+  result in the receipt under `readback`. Without the fixture's operator key the case is `blocked`, never `failed`.
+- `{capture_text}`: a unique `QA-9 capture <hex>` per run, typed into the quick note.
 
 ## Audit
 
 `german-text.txt:604` lists `qa/journeys/catalog.json` with 2383 (the #1017 merge already lowered it from
-2384). The generated language case has no row any more. Re-measure with the audit after the catalog change and
-lower only the catalog row if the count drops.
+2384). The generated language case has no row any more. Measured with `germanTextLines`: the catalog counts 2324
+German lines before and after the criterion change, so this work lowers no row.
 
 ## Part plan
 
