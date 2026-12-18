@@ -1,4 +1,6 @@
-# CLI workflow abort journeys
+# CLI workflow receipt journeys
+
+## Abort
 
 The `cli-workflow-abort` receipt suite runs the two abort cases in `abort.mjs`
 through the signed CLI. `journey.mjs` supplies synthetic workflows, browser
@@ -13,7 +15,8 @@ bun qa/runner/cli.ts run --target main --only cli-abort-terminal-run-preserves-f
 ```
 
 Receipt suites execute all their cases; the runner reports the requested case.
-`abort.sh` delegates signature checks and isolated storage/engine teardown to
+`abort.sh` and `documents.sh` call `receipt.sh <scenario> <evidence> <case-id>...`, which
+delegates signature checks and isolated storage/engine teardown to
 `qa/exploratory/installed-cockpit-positive/run.sh`. It uses the runner's resolved
 subject, Compose project, ports and browser paths. Each runner invocation assigns
 a distinct Compose project. The signed binary version is compared with the
@@ -41,3 +44,32 @@ Tests under `qa/runner/cli-abort*` exercise both case functions with determinist
 HTTP/CLI responses, lost checkpoints, extra dispatch, changed output, false abort
 confirmation, selection and unavailable Docker. Live product verdicts still
 require the Docker-capable journey runner.
+
+## Documents
+
+The `cli-workflow-documents` receipt suite (`documents.sh`) runs the three case
+functions in `documents.mjs` through the signed CLI:
+
+```sh
+bun qa/runner/cli.ts run --target main --only cli-deliver-two-distinct-named-documents-in-one-run
+bun qa/runner/cli.ts run --target main --only cli-download-binary-to-slow-pipeline-without-corruption
+bun qa/runner/cli.ts run --target main --only cli-download-invalid-destination-reports-recoverable-error
+```
+
+- Two named documents: one `workflows run` with two repeated `--input-file`
+  options. HTTP must show exactly one succeeded execution with distinct order and
+  receipt files; the loopback receiver must see each part with its source SHA-256.
+  When the CLI refuses, the case records the reversed order and an HTTP control
+  run as evidence and fails.
+- Slow pipeline: a 4 MiB + 17 byte binary, uploaded and reread over HTTP, is
+  downloaded with `--output -` into a consumer that pauses 15 ms per chunk. The
+  stream must match the source size and SHA-256 exactly (no progress text) and
+  the CLI must exit zero.
+- Invalid destination: a download below a missing directory must exit non-zero
+  with a missing-path message, no crash trace and no file; a retry to a valid
+  path must exit zero with the exact bytes, and the file metadata over HTTP must
+  stay unchanged.
+
+The exploratory `resume-and-names` and `reject-and-recover` batches call the same
+functions. Tests under `qa/runner/cli-documents*` exercise each case with
+deterministic CLI, stream and HTTP fakes and check the blocked receipt without Docker.

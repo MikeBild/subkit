@@ -108,8 +108,9 @@ describe("journeys workflow wiring", () => {
     const summary = join(dir, "summary.md");
     writeFileSync(summary, "");
     if (reports) {
-      mkdirSync(join(dir, "reports"));
-      writeFileSync(join(dir, "reports", "reports.json"), JSON.stringify(reports));
+      const shard = join(dir, "reports", "journeys-linux-1-attempt-1");
+      mkdirSync(shard, { recursive: true });
+      writeFileSync(join(shard, "reports.json"), JSON.stringify(reports));
     }
     const result = spawnSync("bash", ["-c", script], {
       encoding: "utf8",
