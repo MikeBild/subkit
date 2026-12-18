@@ -7,6 +7,7 @@ import {
   isTestFile,
   parseAffectedArgs,
   parseTsconfigPaths,
+  partitionDockerOnly,
   pathVariants,
   referencesSource,
   runPool,
@@ -313,5 +314,34 @@ describe("source-text references", () => {
   test("a bare word without a path delimiter does not match", () => {
     expect(referencesSource("dispatch.ts handles retries", "apps/x/dispatch.ts")).toBe(false);
     expect(referencesSource("'dispatch.ts'", "apps/x/dispatch.ts")).toBe(true);
+  });
+});
+
+describe("bug #1573: Docker-only tests without Docker", () => {
+  const tests = [
+    "apps/engine/src/rbac/tests/roles.test.ts",
+    "tests/docker/repl-smoke.docker.test.ts",
+    "tests/docker/surface-crud.docker.test.ts",
+  ];
+
+  test("without Docker the Docker-only tests are skipped with a visible reason", () => {
+    expect(partitionDockerOnly(tests, false)).toEqual({
+      run: ["apps/engine/src/rbac/tests/roles.test.ts"],
+      skipped: [
+        "tests/docker/repl-smoke.docker.test.ts",
+        "tests/docker/surface-crud.docker.test.ts",
+      ],
+      notice:
+        "skipped 2 Docker-only test file(s), docker is not available:\n  SKIP tests/docker/repl-smoke.docker.test.ts\n  SKIP tests/docker/surface-crud.docker.test.ts",
+    });
+  });
+
+  test("with Docker every selected test runs and nothing is announced", () => {
+    expect(partitionDockerOnly(tests, true)).toEqual({ run: tests, skipped: [], notice: null });
+  });
+
+  test("a selection without Docker-only tests is untouched either way", () => {
+    const plain = ["scripts/lib/a.test.ts", "tests/e2e/docker-like-name.test.ts"];
+    expect(partitionDockerOnly(plain, false)).toEqual({ run: plain, skipped: [], notice: null });
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { roles as rolesTable } from "../../db/schema/index.ts";
 import { addMember, assignRoleToGroup, createGroup } from "../groups.ts";
 import {
@@ -105,6 +105,37 @@ describe("tenantRolePermissions", () => {
     await grantPermissionToRole(world.db, world.tenantA, role.id, "connector:read");
     const map = await tenantRolePermissions(world.db, world.tenantA);
     expect(map.get(role.id)).toEqual(["audit:read", "connector:read", "workflow:read"]);
+  });
+
+  test("bug #1573: a role's permissions keep one order under any database collation", async () => {
+    const role = await createRole(world.db, world.tenantA, "perm-collation");
+    for (const permission of [
+      "task_run:read",
+      "mcp_external_tool:invoke",
+      "task:write",
+      "mcp:read",
+    ])
+      await grantPermissionToRole(world.db, world.tenantA, role.id, permission);
+    const linguistic = await world.db.execute<{ collname: string }>(
+      sql`select collname from pg_collation where collname = 'und-x-icu'`,
+    );
+    const collations = ["C", ...linguistic.rows.map((row) => row.collname)];
+    try {
+      for (const collation of collations) {
+        await world.db.execute(
+          sql.raw(`alter table permissions alter column name type text collate "${collation}"`),
+        );
+        const map = await tenantRolePermissions(world.db, world.tenantA);
+        expect({ collation, permissions: map.get(role.id) }).toEqual({
+          collation,
+          permissions: ["mcp:read", "mcp_external_tool:invoke", "task:write", "task_run:read"],
+        });
+      }
+    } finally {
+      await world.db.execute(
+        sql`alter table permissions alter column name type text collate "default"`,
+      );
+    }
   });
 
   test("builtin roles appear with their full permission set", async () => {
