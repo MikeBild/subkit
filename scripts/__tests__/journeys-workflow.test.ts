@@ -126,7 +126,6 @@ describe("journeys workflow wiring", () => {
         TARGET: "v14.11.0",
         TRIGGER: "release",
         DESKTOP_TARGET: "v14.11.0",
-        // The step's env block always sets these; GitHub passes "" for an absent prepare output.
         DESKTOP_COMMIT: "",
         DESKTOP_MISSING: "",
         DRIVER: "",
