@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "0060f8ca7756492768247ab034020cc610cf11e1",
+  "source": "8b5e9fb1a7b5c39543bade1eebf0e993ad49b116",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2924,7 +2924,9 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
   ],
   "unpublished": {
     "version": null,
-    "notes": [],
+    "notes": [
+      "choose how often SubKit asks, per kind of action (#1579)"
+    ],
     "highlights": null
   },
   "highlights": {
@@ -3342,6 +3344,14 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "When the chat cannot control your computer, it now says why: SubKit Desktop is offline, personal use is off, the browser is not ready yet, or macOS permissions are missing.",
       "MCP clients can sign in to an MCP server connector again, such as Linear, with a one-time link instead of being sent to a step they cannot reach.",
       "Gmail attachments you fetch keep their real file name, such as “2602064.pdf”, instead of a generic one."
+    ],
+    "14.15.0": [
+      "Choose how often SubKit asks before it changes something: pick Careful, Standard or Quick under Settings › Rules, or set each kind to Ask or Allow.",
+      "The same setting now applies everywhere: in the Cockpit chat, AI clients over MCP, Slack, Google Chat, Telegram, the terminal and task runs.",
+      "Signing in to a service no longer asks for a separate approval in the Standard profile, because your own sign-in in the browser is the confirmation.",
+      "Deleting, revoking and entering credentials still always ask, and the settings table shows them so nothing is hidden.",
+      "“Ask before writing” shows the value that applies, tells you when it follows the workspace, and can follow the workspace again after you chose.",
+      "When SubKit asks, the approval page names the kind of action and links straight to the setting that decides it."
     ]
   }
 };
