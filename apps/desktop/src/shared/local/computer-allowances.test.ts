@@ -6,6 +6,7 @@ import {
   addKeepOut,
   appAccess,
   appDigest,
+  appNotListedYet,
   COMPUTER_APPS_MAX,
   COMPUTER_KEEP_OUT_MAX,
   COMPUTER_OFF,
@@ -502,5 +503,21 @@ describe("allowance edge cases", () => {
         }),
       ),
     ).toEqual({ ok: false, code: "outside_allowance" });
+  });
+});
+
+describe("appNotListedYet", () => {
+  const running = (bundle_id: string | null, name: string | null = "App") => ({ bundle_id, name });
+
+  test("is true only for a normal app that is neither allowed nor kept out", () => {
+    expect(appNotListedYet(ON, running("com.example.Shop"))).toBe(true);
+    expect(appNotListedYet(ON, running(NUMBERS.bundle_id))).toBe(false);
+    expect(appNotListedYet(ON, running("com.example.Diary"))).toBe(false);
+    expect(appNotListedYet(ON, running(null))).toBe(false);
+    expect(appNotListedYet({ ...ON, enabled: false }, running("com.example.Shop"))).toBe(false);
+  });
+
+  test("never asks about a blocked app such as Terminal", () => {
+    expect(appNotListedYet(ON, running("com.apple.Terminal", "Terminal"))).toBe(false);
   });
 });
