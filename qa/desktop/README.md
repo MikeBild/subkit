@@ -87,6 +87,21 @@ collision, foreign-window and no-focused-window guards for the welcome mouse
 fallback. It is mechanical evidence only; it does not claim a native macOS
 outcome.
 
+## Bundled Engine sign-in fixture in desktop-nightly (#1566)
+
+Journeys with `signin_fixture=True` need `QA_SIGNIN_ORIGIN`, `QA_SIGNIN_IDP_ORIGIN`,
+`QA_SIGNIN_ENGINE_LOG` and `QA_SIGNIN_DRIVER`. When a selected journey needs them and they are not set,
+`qa/desktop/nightly/run.py` starts the fixture itself through `qa/desktop/nightly/signin_fixture.py`:
+it compiles the native sign-in driver (`normal-desktop-signin.swift`), downloads the signed
+`subkit-darwin-arm64` CLI (unless `QA_CLI` is set), fetches the pinned SeaweedFS binary (unless
+`QA_S3_BINARY` is set), copies the signed app below `QA_RUNTIME` when it lives on the read-only release
+mount, and runs `bundled-server-oidc-fixture.sh` (signed local Engine in server mode plus the synthetic
+OIDC provider). Once the fixture is ready it exports the four values; after the last journey it stops the
+fixture and records `evidence/signin-fixture.json`. Values set by the caller still win.
+
+If the fixture cannot start, every sign-in journey reports `blocked` with the start error
+(`the bundled Engine sign-in fixture could not start: <step>: <error>`), not `skipped`.
+
 ## Signed-in tray journeys (QA-11)
 
 `chat-first-11-tray-capture-offline-queued` and `chat-first-13-desktop-tray-report-problem` run in

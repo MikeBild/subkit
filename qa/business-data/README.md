@@ -50,3 +50,22 @@ the visible Cockpit approval sheet. A public HTTP invocation uses that grant. Th
 reopens the execution in Cockpit, reads the stored result independently, and checks the
 exact loopback receiver payloads. A duplicate inventory key must fail before the dispatch
 step. The payroll policy selections are two inputs for one workflow-owner goal.
+
+## Nightly appointment DST-gap suite
+
+The suite `business-data-appointment-dst-gap` runs only `appointment-rebook-dst-gap`
+through `qa/business-data/decisions.sh <journey-id> <evidence-directory>`:
+
+```sh
+bun qa/runner/cli.ts run --target main --only appointment-rebook-dst-gap
+```
+
+The wrapper checks Docker with Compose, Chromium and Playwright before provisioning
+and writes a blocked receipt with exit 77 when one is missing. It selects the journey
+through `QA_BUSINESS_ONLY` (an unknown id is an error), runs `run.sh decisions` in a
+fresh child directory and copies `spec-results.json`, `result.json`,
+`release-verification.json` and `teardown.json` to the evidence directory.
+`run.sh` honours the runner's `QA_PROJECT`, `SUBKIT_HOST_PORT` and `SUBKIT_DB_PORT`.
+Next to the Python zoneinfo oracle, the independent consumer requires the literal
+criterion values: 03:30 Chicago (UTC−05:00), 04:30 New York (UTC−04:00) and one
+instant, 08:30 UTC.
