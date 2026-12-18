@@ -346,7 +346,8 @@
     ],
     "pitfalls": [
       "Email headers are ASCII-only (RFC 5322). A raw non-ASCII Subject (umlauts, dashes like –) gets Latin-1-mangled by the server (\"–\" becomes \"Ã¢Â€Â“\" in the inbox). sk.buildMimeMessage encodes headers as RFC 2047 encoded-words automatically; for custom header assembly use sk.mimeEncodeHeaderValue(value).",
-      "Sending email costs 100 quota units — hitting the limit blocks all sending, not just the current request"
+      "Sending email costs 100 quota units — hitting the limit blocks all sending, not just the current request",
+      "An attachment response (GET /gmail/v1/users/me/messages/{id}/attachments/{attachmentId}) carries only size and data, not the file name. The name is the message part's `filename` from messages.get; pass it as `filename` to call_connector so the stored file keeps it."
     ],
     "doc_refs": ["https://developers.google.com/workspace/gmail/api/reference/rest"]
   },
