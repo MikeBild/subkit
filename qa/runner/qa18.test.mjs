@@ -130,7 +130,7 @@ test("AC-2/AC-3: the decisions harness runs only the requested journey", () => {
 test("Rules: the DST-gap journey text is English", () => {
   const journey = journeys.find((row) => row.id === gap);
   const text = JSON.stringify(journey);
-  expect(text).not.toMatch(/[äöüß]|Ortszeit|Korrektur|Terminoperator|Rücklesung/);
+  expect(text).not.toMatch(/[\u00c0-\u017f]/);
   expect(journey.criteria).toEqual([
     "The nonexistent local time is rejected. The correction yields 03:30 Chicago and 04:30 New York for the same point in time.",
   ]);
