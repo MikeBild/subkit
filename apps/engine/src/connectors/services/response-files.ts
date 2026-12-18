@@ -4,12 +4,14 @@ import {
   auditAwait,
   bucketSize,
   FileCreatedMetadataSchema,
+  FileRenamedMetadataSchema,
 } from "../../audit/index.ts";
 import type { Db } from "../../db/index.ts";
 import {
   linkStoredFile,
   persistInlineUpload,
   recordFilesDedupSeen,
+  replaceStoredFileName,
 } from "../../files/public/stored-files.ts";
 import { getContext, logger } from "../../logging/index.ts";
 import {
@@ -65,11 +67,21 @@ interface Candidate {
   filename: string;
 }
 
+function isFallbackName(filename: string, slug: string): boolean {
+  if (!filename.startsWith(`${slug}-`)) return false;
+  return /^(file(-\d+)?|response)\.[a-z0-9]+$/.test(filename.slice(slug.length + 1));
+}
+
+function namedByDisposition(contentDisposition: string | undefined): boolean {
+  return /filename\*?\s*=/i.test(contentDisposition ?? "");
+}
+
 function rawCandidate(args: {
   connector: Pick<ConnectorView, "slug">;
   url: string;
   headers: Record<string, string>;
   body_raw: Buffer;
+  filename?: string | undefined;
 }): Candidate {
   const header = args.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() || null;
   const content_type =
@@ -80,12 +92,19 @@ function rawCandidate(args: {
     path: [],
     bytes: args.body_raw,
     content_type,
-    filename: filenameFromResponse({
-      content_disposition: args.headers["content-disposition"] ?? null,
-      url: args.url,
-      content_type,
-      step_id: args.connector.slug,
-    }),
+    filename:
+      args.filename && !namedByDisposition(args.headers["content-disposition"])
+        ? embeddedFilename({
+            hint: args.filename,
+            content_type,
+            fallback_stem: `${args.connector.slug}-response`,
+          })
+        : filenameFromResponse({
+            content_disposition: args.headers["content-disposition"] ?? null,
+            url: args.url,
+            content_type,
+            step_id: args.connector.slug,
+          }),
   };
 }
 
@@ -95,6 +114,7 @@ function candidatesOf(args: {
   headers: Record<string, string>;
   body: unknown;
   body_raw?: Buffer | undefined;
+  filename?: string | undefined;
 }): Candidate[] {
   if (args.body_raw !== undefined) {
     return [
@@ -103,6 +123,7 @@ function candidatesOf(args: {
         url: args.url,
         headers: args.headers,
         body_raw: args.body_raw,
+        filename: args.filename,
       }),
     ];
   }
@@ -111,7 +132,7 @@ function candidatesOf(args: {
     bytes: entry.bytes,
     content_type: entry.content_type,
     filename: embeddedFilename({
-      hint: entry.filename,
+      hint: entry.filename ?? (index === 0 ? (args.filename ?? null) : null),
       content_type: entry.content_type,
       fallback_stem:
         index === 0 ? `${args.connector.slug}-file` : `${args.connector.slug}-file-${index + 1}`,
@@ -125,6 +146,7 @@ export function describeBinaryContent(args: {
   headers: Record<string, string>;
   body: unknown;
   body_raw?: Buffer | undefined;
+  filename?: string | undefined;
 }): BinaryContentSummary[] {
   return candidatesOf(args).map((candidate) => ({
     path: candidate.path,
@@ -164,16 +186,46 @@ async function persistCandidate(
   },
   candidate: Candidate,
 ): Promise<StoredResponseFile> {
-  const { row, dedup } = await persistInlineUpload(db, {
+  const persisted = await persistInlineUpload(db, {
     tenant_id: args.tenant_id,
     actor_id: args.actor_id,
     filename: candidate.filename,
     content_type: candidate.content_type,
     bytes: candidate.bytes,
   });
+  const { dedup } = persisted;
+  let row = persisted.row;
   const request_source = getContext().request_source ?? "tool-chain";
   if (dedup) {
     await recordFilesDedupSeen(db, args.tenant_id);
+    if (
+      row.filename !== candidate.filename &&
+      isFallbackName(row.filename, args.connector.slug) &&
+      !isFallbackName(candidate.filename, args.connector.slug)
+    ) {
+      const renamed = await replaceStoredFileName(db, {
+        tenant_id: args.tenant_id,
+        file_id: row.id,
+        from: row.filename,
+        to: candidate.filename,
+      });
+      if (renamed) {
+        row = renamed;
+        await auditAwait(
+          {
+            tenant_id: args.tenant_id,
+            actor_type: args.actor_type,
+            actor_id: args.actor_id,
+            action: AuditAction.FILE_RENAMED,
+            resource_type: "file",
+            resource_id: row.id,
+            result: "success",
+            metadata: FileRenamedMetadataSchema.parse({ file_id: row.id }),
+          },
+          db,
+        );
+      }
+    }
   } else {
     await auditAwait(
       {
@@ -236,6 +288,7 @@ export async function storeConnectorResponseFiles(args: {
   headers: Record<string, string>;
   body: unknown;
   body_raw?: Buffer | undefined;
+  filename?: string | undefined;
 }): Promise<ResponseFileOutcome> {
   const candidates = candidatesOf(args);
   let body = args.body_raw !== undefined ? null : args.body;
