@@ -1,5 +1,5 @@
 import {test,expect} from 'bun:test';
-import {exercise,ids,timezone} from '../mcp/qa14473/cases.mjs';
+import {exercise,ids,timezone,httpPrincipal} from '../mcp/qa14473/cases.mjs';
 // In-memory Engine HTTP and MCP ports; each fault breaks one documented behaviour.
 const at='2026-11-27T10:00:00.000Z';
 const budget={bucket:'qa14473-east-bucket',day:'2026-11-27',tz:timezone,resets_at:'2026-11-27T18:15:00.000Z',consumed:0,reserved:0,refusals_today:0};
@@ -70,4 +70,12 @@ for(const [index,fault] of faults) test(`AC-${index+1}: ${fault} fails with expe
 for(const index of [0,1,2,3]) test(`AC-${index+1}: unreachable Engine blocks`,async()=>{
  const result=await exercise(index,{...ports(),request:async()=>{throw new Error('unreachable',{cause:{code:'ECONNREFUSED'}});}});
  expect(result.status).toBe('blocked');expect(result.reason).toBe('unreachable');
+});
+// The receipt names one independent HTTP principal per case; every read must go out as exactly that person.
+test('independent HTTP principals follow the journeys: member reader for AC-1..3, administrator for AC-4',()=>expect(httpPrincipal).toEqual(['reader','reader','reader','admin']));
+for(const index of [0,1,2,3]) test(`AC-${index+1}: every HTTP readback runs as the named independent principal`,async()=>{
+ const fixture=ports(),reads=[];
+ const result=await exercise(index,{...fixture,request:async(path,options={})=>{if(options.as!=='writer') reads.push({path,as:options.as});return fixture.request(path,options);}});
+ expect(result.status).toBe('passed');expect(reads.length).toBeGreaterThan(0);
+ expect(reads.filter(read=>read.as!==httpPrincipal[index])).toEqual([]);
 });
