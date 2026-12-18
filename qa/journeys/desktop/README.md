@@ -1,6 +1,6 @@
 # Desktop journeys
 
-87 journeys, 82 automated. Generated from `qa/journeys/catalog.json`.
+87 journeys, 84 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -89,5 +89,5 @@
 | [desktop-website-with-path-refused](desktop-website-with-path-refused.md) | A website entry with a path is refused with an explanation | automated |
 | [person-signs-in-to-desktop-app-by-confirming-in-browser](person-signs-in-to-desktop-app-by-confirming-in-browser.md) | The person signs SubKit Desktop in by confirming the request in the browser where they are signed in, and the app gets its own Cockpit session as a desktop device of that person. | automated |
 | [chat-first-11-tray-capture-to-inbox-to-chat](chat-first-11-tray-capture-to-inbox-to-chat.md) | Capture from the tray and continue in the chat | spec only |
-| [chat-first-11-tray-capture-offline-queued](chat-first-11-tray-capture-offline-queued.md) | Capture while the engine is unreachable | spec only |
-| [chat-first-13-desktop-tray-report-problem](chat-first-13-desktop-tray-report-problem.md) | Report a problem from the tray | spec only |
+| [chat-first-11-tray-capture-offline-queued](chat-first-11-tray-capture-offline-queued.md) | Capture while the engine is unreachable | automated |
+| [chat-first-13-desktop-tray-report-problem](chat-first-13-desktop-tray-report-problem.md) | Report a problem from the tray | automated |

@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 import { createServer } from 'node:http';
 
 const date = '2026-11-23T08:00:00.000Z';
@@ -7,10 +8,12 @@ const tickets = Array.from({length:101}, (_,i)=>object(1001+i,{
   subject:'Synthetic ticket '+(i+1), hs_pipeline:'support',
   hs_pipeline_stage:[0,100].includes(i)?'open':'closed',
 }));
+const now = Date.now();
+const inDays = days => new Date(now + days * 86400000).toISOString();
 const deals = [
-  object(701,{dealname:'Near lost deal',amount:'100',dealstage:'closedlost',closedate:'2026-11-24T08:00:00.000Z',hubspot_owner_id:'801',pipeline:'default'}),
-  object(702,{dealname:'Won deal',amount:'300',dealstage:'closedwon',closedate:'2026-11-24T08:00:00.000Z',hubspot_owner_id:'802',pipeline:'default'}),
-  object(703,{dealname:'Far lost deal',amount:'400',dealstage:'closedlost',closedate:'2027-04-23T08:00:00.000Z',hubspot_owner_id:'802',pipeline:'default'}),
+  object(701,{dealname:'Near lost deal',amount:'100',dealstage:'closedlost',closedate:inDays(2),hubspot_owner_id:'801',pipeline:'default'}),
+  object(702,{dealname:'Won deal',amount:'300',dealstage:'closedwon',closedate:inDays(2),hubspot_owner_id:'802',pipeline:'default'}),
+  object(703,{dealname:'Far lost deal',amount:'400',dealstage:'closedlost',closedate:inDays(30),hubspot_owner_id:'802',pipeline:'default'}),
 ];
 const pipelines=[{id:'default',label:'Sales Pipeline',displayOrder:0,archived:false,stages:[
   {id:'closedlost',label:'Closed Lost',displayOrder:0,metadata:{probability:'0',isClosed:'true'},archived:false},
@@ -22,7 +25,11 @@ function project(row, selection) {
   if (!selection) return row;
   return {...row,properties:Object.fromEntries(selection.split(',').filter(k=>k in row.properties).map(k=>[k,row.properties[k]]))};
 }
-createServer(async (req,res)=>{
+export function fixtureServer() {
+  return createServer(handleRequest);
+}
+
+async function handleRequest(req,res){
   const u=new URL(req.url,'http://fixture');
   const {pathname:path,searchParams:q}=u;
   const method=req.method;
@@ -37,7 +44,7 @@ createServer(async (req,res)=>{
   journal.push(event);
   const reply=(status,data)=>{
     event.status=status;
-    if (path==='/crm/v3/objects/deals') event.response=data;
+    if (path==='/crm/v3/objects/deals' || path==='/crm/v3/objects/deals/search') event.response=data;
     return send(status,data);
   };
   const fail=(status,message)=>reply(status,{status:'error',message,category:status===400?'VALIDATION_ERROR':'OBJECT_NOT_FOUND'});
@@ -71,8 +78,35 @@ createServer(async (req,res)=>{
     return row?reply(200,project(row,q.get('properties'))):fail(404,'Contact not found');
   }
   if(method==='GET'&&path===objects+'tickets') return page(tickets);
+  if(method==='POST'&&path===objects+'deals/search') {
+    const filters = body?.filterGroups?.[0]?.filters;
+    const stage = Array.isArray(filters) && filters.find(f=>f?.propertyName==='dealstage');
+    const range = Array.isArray(filters) && filters.find(f=>f?.propertyName==='closedate');
+    const from = Number(range?.value);
+    const until = Number(range?.highValue);
+    if (!Array.isArray(body?.filterGroups) || body.filterGroups.length!==1 || filters?.length!==2 ||
+        stage?.operator!=='EQ' || typeof stage.value!=='string' || range?.operator!=='BETWEEN' ||
+        !/^\d+$/.test(range.value) || !/^\d+$/.test(range.highValue) ||
+        !Number.isSafeInteger(from) || !Number.isSafeInteger(until) || from>until ||
+        !Array.isArray(body.properties) || !body.properties.every(k=>typeof k==='string'))
+      return fail(400,'Expected a stage and a bounded close date');
+    const rows = deals.filter(({properties})=>{
+      const ms = Date.parse(properties.closedate);
+      return properties.dealstage===stage.value && ms>=from && ms<=until;
+    });
+    const offset = Number(body.after??0);
+    const limit = Number(body.limit??10);
+    if (!Number.isInteger(offset) || offset<0 || offset>rows.length ||
+        !Number.isInteger(limit) || limit<1 || limit>100) return fail(400,'Invalid page');
+    const results = rows.slice(offset,offset+limit).map(row=>project(row,body.properties.join(',')));
+    const next = offset+results.length;
+    return reply(200,{total:rows.length,results,...(next<rows.length && {paging:{next:{after:String(next)}}})});
+  }
   if(method==='GET'&&path===objects+'deals') return page(deals);
   if(method==='GET'&&path==='/crm/v3/pipelines/deals') return reply(200,{results:pipelines});
   if(method==='GET'&&path==='/crm/v3/owners') return page(owners);
   fail(404,'Unknown fixture route');
-}).listen(8081,'0.0.0.0');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  fixtureServer().listen(8081,'0.0.0.0');

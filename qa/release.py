@@ -177,6 +177,31 @@ def engine_image(version):
     return f"{ENGINE}:{version}@{digest}", platform_digest, config_digest, config["config"].get("Labels") or {}
 
 
+def compose_pull_reference(compose, version, image):
+    """Use the published engine registry only when it serves the verified index."""
+    ghcr = "ghcr.io/" + ENGINE
+    if ghcr not in compose:
+        return image
+    try:
+        # Parse the signed document as data. Do not interpolate runner variables.
+        selected = subprocess.run(
+            ["bun", "-e", "const image=Bun.YAML.parse(await Bun.stdin.text())?.services?.engine?.image;"
+             "if(typeof image==='string')process.stdout.write(image)"],
+            input=compose.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            timeout=10, check=True).stdout.decode()
+        if selected not in (f"{ghcr}:{version}", "${SUBKIT_IMAGE:-" + ghcr + ":${SUBKIT_IMAGE_TAG:-" + version + "}}"):
+            return image
+        candidate = "ghcr.io/" + image
+        raw = subprocess.run(
+            ["docker", "buildx", "imagetools", "inspect", "--raw", candidate],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return image
+    if image != f"{ENGINE}:{version}@sha256:{hashlib.sha256(raw).hexdigest()}":
+        raise ValueError("Published engine manifest differs from the verified release digest")
+    return candidate
+
+
 def release_assets(metadata):
     tag = metadata["tag"]
     release = api(f"releases/{metadata['release_id']}")
@@ -280,7 +305,7 @@ def resolve(metadata, *, native_only=False):
             raise ValueError("Registry engine revision differs from release commit")
         if labels.get("org.opencontainers.image.version", version).removeprefix("v") != version:
             raise ValueError("Registry engine version differs from release tag")
-        metadata.update(engine_image=image,
+        metadata.update(engine_image=compose_pull_reference(compose, version, image),
                         engine_linux_amd64_digest=platform_digest, engine_config_digest=config_digest,
                         engine_revision_label=labels.get("org.opencontainers.image.revision"))
     record(metadata)

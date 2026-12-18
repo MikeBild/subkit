@@ -6,7 +6,7 @@ bash qa/release.sh subkit-linux-x64
 binary="$QA_RUNTIME/subkit-linux-x64"
 chmod 700 "$binary"
 printf '%s\n' "$QA_RELEASE" >"$output/release.json"
-python3 qa/cli/workbook-extract.py "$binary" "$output/workbook-trials.json"
+"${QA_WORKBOOK_PYTHON:-python3}" qa/cli/workbook-extract.py "$binary" "$output/workbook-trials.json"
 python3 - "$output" "$QA_RELEASE_TAG" <<'PY'
 import json
 from pathlib import Path

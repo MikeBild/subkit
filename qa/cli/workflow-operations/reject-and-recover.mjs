@@ -1,24 +1,10 @@
 import { runTerminalAbort } from './abort.mjs';
+import { runInvalidDestinationDownload, runSlowPipelineDownload } from './documents.mjs';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { setTimeout as delay } from 'node:timers/promises';
+import { randomUUID } from 'node:crypto';
 
-export async function runRejections({ admin, boot, base, check, cli, digest, executionId, http, root, transform, workflow }) {
-  async function file(row, bytes, name) {
-    writeFileSync(name, bytes);
-    const uploaded = await cli(row, ['files', 'upload', name, '--json']);
-    assert.equal(uploaded.exit, 0);
-    const { id } = JSON.parse(uploaded.stdout);
-    const reply = await fetch(base + '/v1/files/' + id + '/content', {
-      headers: { authorization: 'Bearer ' + admin }, signal: AbortSignal.timeout(15000),
-    });
-    assert.equal(reply.status, 200);
-    assert.equal(digest(Buffer.from(await reply.arrayBuffer())), digest(bytes));
-    return id;
-  }
-
+export async function runRejections(ports) {
+  const { boot, check, cli, executionId, http, root, transform, workflow } = ports;
   await check('cli-category-rename-needs-write-for-affected-intake',
     'A scoped curator can rename an ordinary category, but a mixed category with protected intake is denied and the workflow and intake record stay in place.',
     async (row, observed) => {
@@ -60,64 +46,8 @@ export async function runRejections({ admin, boot, base, check, cli, digest, exe
       assert.ok(observed.targetAbsent);
     });
 
-  await check('cli-download-binary-to-slow-pipeline-without-corruption',
-    'On stdout, a slower downstream consumer receives the whole binary document without CLI progress text.',
-    async (row, observed) => {
-      const bytes = Buffer.alloc(4 * 1024 * 1024 + 17);
-      for (let index = 0; index < bytes.length; index++) bytes[index] = (index * 13 + (index >>> 8)) & 255;
-      const id = await file(row, bytes, 'warehouse-packet.bin');
-      const args = ['files', 'download', id, '--output', '-'];
-      const process = spawn(globalThis.process.env.QA_FIRST_CLI, args, {
-        env: { PATH: globalThis.process.env.PATH, HOME: globalThis.process.env.QA_FIRST_CLI_HOME,
-          SUBKIT_ENGINE_URL: base, SUBKIT_API_KEY: admin, NO_UPDATE_CHECK: '1', NO_COLOR: '1' },
-        stdio: ['ignore', 'pipe', 'pipe'], timeout: 20000,
-      });
-      const hash = createHash('sha256');
-      let size = 0;
-      let stderr = '';
-      process.stderr.setEncoding('utf8').on('data', text => { stderr += text; });
-      const exit = new Promise((resolve, reject) => {
-        process.once('error', reject);
-        process.once('close', (code, signal) => resolve({ code, signal }));
-      });
-      for await (const chunk of process.stdout) {
-        hash.update(chunk);
-        size += chunk.length;
-        await delay(15);
-      }
-      observed.exit = await exit;
-      observed.received = { bytes: size, sha256: hash.digest('hex') };
-      observed.expected = { bytes: bytes.length, sha256: digest(bytes) };
-      row.cli.push({ args, exit: observed.exit, stderr: stderr.slice(0, 700) });
-      assert.deepEqual(observed.exit, { code: 0, signal: null });
-      assert.deepEqual(observed.received, observed.expected);
-    });
-
-  await check('cli-download-invalid-destination-reports-recoverable-error',
-    'An invalid local destination fails as a normal file error and a valid retry saves the exact bytes without changing the server object.',
-    async (row, observed) => {
-      const bytes = Buffer.from('Synthetic warehouse receipt Å 2026\n');
-      const id = await file(row, bytes, 'receipt-source.txt');
-      const path = '/v1/files/' + id;
-      const before = await http(row, path);
-      const invalid = 'nonexistent-parent/receipt.txt';
-      const refused = await cli(row, ['files', 'download', id, '--output', invalid]);
-      observed.refusal = { exit: refused.exit, stdout: refused.stdout.slice(0, 500), stderr: refused.stderr.replaceAll(process.cwd(), '[fixture]').slice(0, 1200),
-        destinationExists: existsSync(invalid) };
-      const recovered = 'retrieved-receipt.txt';
-      const retry = await cli(row, ['files', 'download', id, '--output', recovered]);
-      const after = await http(row, path);
-      observed.retryExit = retry.exit;
-      observed.retrySha256 = existsSync(recovered) ? digest(readFileSync(recovered)) : null;
-      observed.originUnchanged = JSON.stringify(before) === JSON.stringify(after);
-      assert.notEqual(refused.exit, 0);
-      assert.match(refused.stderr, /ENOENT|no such|not found/i);
-      assert.ok(!observed.refusal.destinationExists);
-      assert.equal(observed.retryExit, 0);
-      assert.equal(observed.retrySha256, digest(bytes));
-      assert.ok(observed.originUnchanged);
-      assert.doesNotMatch(refused.stderr, /at emitError|Bun v[0-9]/, 'Destination failure escaped the CLI error handler');
-    });
+  await runSlowPipelineDownload(ports);
+  await runInvalidDestinationDownload(ports);
 
   await runTerminalAbort({ check, cli, executionId, http, root, transform, workflow });
 

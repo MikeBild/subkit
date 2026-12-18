@@ -1,6 +1,6 @@
 import { abortCase, runRunningAbort, runTerminalAbort } from './abort.mjs';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -8,6 +8,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
 const env = process.env;
+// Receipt scenarios write passed, failed or blocked verdicts for their catalog suite.
+const receiptMode = ['abort', 'documents'].includes(env.QA_CLI_OPERATIONS_SCENARIO);
 const base = env.QA_BASE;
 const root = '/v1/executions';
 const report = { release: JSON.parse(env.QA_RELEASE).tag, cli_sha256: env.QA_FIRST_CLI_SHA,
@@ -78,7 +80,7 @@ async function cli(row, args, key = admin, engine = base) {
 }
 
 async function check(id, expected, run) {
-  if (env.QA_CLI_OPERATIONS_SCENARIO === 'abort') {
+  if (receiptMode) {
     const row = await abortCase(id, expected, run, safe);
     report.cases.push(row);
     writeFileSync(env.QA_FIRST_OUTPUT + '/' + id + '.json', JSON.stringify(row, null, 2) + '\n');
@@ -148,8 +150,15 @@ async function until(read, accept) {
     if (accept(value)) return value;
     await delay(150);
   }
-  if (env.QA_CLI_OPERATIONS_SCENARIO === 'abort') assert.fail('Independent readback did not settle');
+  if (receiptMode) assert.fail('Independent readback did not settle');
   throw new Error('Independent readback did not settle');
+}
+function launch(args) {
+  return spawn(env.QA_FIRST_CLI, args, {
+    env: { PATH: env.PATH, HOME: env.QA_FIRST_CLI_HOME, SUBKIT_ENGINE_URL: base, SUBKIT_API_KEY: admin,
+      NO_UPDATE_CHECK: '1', NO_COLOR: '1' },
+    stdio: ['ignore', 'pipe', 'pipe'], timeout: 20000,
+  });
 }
 function executionId(result) {
   const { execution_id: id } = JSON.parse(result.stdout);
@@ -180,6 +189,12 @@ try {
     const ports = { check, cli, executionId, http, root, transform, workflow, calls, outbound, until, releaseHold };
     await runRunningAbort(ports);
     await runTerminalAbort(ports);
+  } else if (env.QA_CLI_OPERATIONS_SCENARIO === 'documents') {
+    const { runInvalidDestinationDownload, runPairedDocuments, runSlowPipelineDownload } = await import('./documents.mjs');
+    const ports = { admin, base, calls, check, cli, digest, executionId, http, launch, outbound, root, workflow };
+    await runPairedDocuments(ports);
+    await runSlowPipelineDownload(ports);
+    await runInvalidDestinationDownload(ports);
   } else if (env.QA_CLI_OPERATIONS_SCENARIO === 'resume-and-names') {
     const { runContinuity } = await import('./resume-and-names.mjs');
     await runContinuity({ admin, base, calls, check, cli, digest, executionId, http, outbound,
@@ -193,7 +208,7 @@ try {
       root, transform, until, workflow });
   } else if (env.QA_CLI_OPERATIONS_SCENARIO === 'reject-and-recover') {
     const { runRejections } = await import('./reject-and-recover.mjs');
-    await runRejections({ admin, boot, base, check, cli, digest, executionId, http, root, transform, workflow });
+    await runRejections({ admin, boot, base, check, cli, digest, executionId, http, launch, root, transform, workflow });
   } else if (env.QA_CLI_OPERATIONS_SCENARIO === 'results-and-rules') {
     const { runResultsAndRules } = await import('./results-and-rules.mjs');
     await runResultsAndRules({ base, check, cli, connector, digest, executionId, http, root,
@@ -205,7 +220,7 @@ try {
   report.fixture_error = safe(error.message);
   process.exitCode = 1;
 } finally {
-  if (env.QA_CLI_OPERATIONS_SCENARIO === 'abort') {
+  if (receiptMode) {
     process.exitCode = report.cases.some(row => row.status === 'failed') ? 0
       : report.fixture_error || report.cases.some(row => row.status === 'blocked') ? 77 : 0;
   }

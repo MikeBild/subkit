@@ -39,10 +39,12 @@ sys.path.insert(0, str(HERE))
 
 import diagnosis as diagnosis_module  # noqa: E402
 import expectations as expectations_module  # noqa: E402
+import update_source
 import journeys as catalog  # noqa: E402
 import local_connectors  # noqa: E402
 from provenance import HARNESS_FILES
 import vault_native
+import tray_journeys
 import vault_browser
 import receiver as receiver_module  # noqa: E402
 
@@ -298,6 +300,10 @@ class Context:
         self.signin_origin = os.environ.get("QA_SIGNIN_ORIGIN") or ""
         self.engine_log_offset = 0
         self.update: dict = {}
+        # QA-11: per-run note text, fixture Engine outage observations and the HTTP readback.
+        self.nonce = "qa-tray-" + os.urandom(4).hex()
+        self.outage: dict = {}
+        self.readback: dict | None = None
 
     def engine_requests(self):
         return engine_requests_since(self.engine_log_offset)
@@ -358,7 +364,7 @@ def bundle_version(app: Path) -> str | None:
         return None
 
 
-def install_previous_release(target: Path, deadline: float = float("inf")) -> tuple[Path, str]:
+def install_previous_release(target: Path, deadline: float = float("inf"), previous=None) -> tuple[Path, str]:
     """Download, verify and copy the previous signed Desktop release (QA_UPDATE_FROM_RELEASE).
 
     Every call is bounded by the journey deadline; running out of time raises, which the
@@ -369,7 +375,7 @@ def install_previous_release(target: Path, deadline: float = float("inf")) -> tu
             raise TimeoutError("journey deadline reached while installing the previous release")
         return min(seconds, left)
 
-    previous = json.loads(os.environ["QA_UPDATE_FROM_RELEASE"])
+    previous = previous or json.loads(os.environ["QA_UPDATE_FROM_RELEASE"])
     runtime = target / "release"
     runtime.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "QA_RELEASE": json.dumps(previous), "QA_RUNTIME": str(runtime)}
@@ -556,7 +562,7 @@ def bundle_identity(app, executable, version):
 
 
 def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, version: str, lan: str,
-                hard_deadline: float | None = None) -> dict:
+                hard_deadline: float | None = None, previous=None) -> dict:
     work = out / journey.id
     if work.exists():
         shutil.rmtree(work)
@@ -591,7 +597,9 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         if journey.update_from_previous:
             update_root = Path(os.environ["QA_RUNTIME"]) / "update-journey"
             shutil.rmtree(update_root, ignore_errors=True)
-            app, from_version = install_previous_release(update_root, deadline)
+            app, from_version = install_previous_release(update_root, deadline, previous)
+            if previous:
+                ctx.update["source"] = update_source.proof(previous)
             ctx.update.update(from_version=from_version, version_before=bundle_version(app))
         if journey.receiver == {"mode": "local-connectors"}:
             try:
@@ -622,7 +630,8 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                        f"server version {ctx.min_server}")
         mapping = {"origin": f"http://{host}", "host": host, "lan_origin": f"http://{lan}:{host.split(':')[1]}",
                    "version": version, "home": ctx.home, "upstream": catalog.UPSTREAM, "min_server": ctx.min_server,
-                   "signin_origin": ctx.signin_origin, "profile": str(ctx.profile.resolve()), **connector_mapping}
+                   "signin_origin": ctx.signin_origin, "profile": str(ctx.profile.resolve()), "nonce": ctx.nonce,
+                   **connector_mapping}
         if journey.vault_plan:
             ctx.vault = fixtures.enter_context(vault_native.paired_session(work, Path(os.environ["QA_RUNTIME"]), journey.vault_plan))
             ctx.vault_rows = []
@@ -666,6 +675,12 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                     "phase": index, "boundary": "before-launch", **identity, "matches": valid})
                 if not valid:
                     harness_error = "bundle identity or signature changed before launch"
+                    break
+            if journey.engine_outage and index == 1:
+                # Given: the Engine is stopped. The app starts signed in without reaching it.
+                ctx.outage["stopped"] = engine_control("stop", ctx.outage)
+                if not ctx.outage["stopped"]:
+                    harness_error = "the fixture Engine could not be stopped"
                     break
             phase_dir = work / f"phase-{index}"
             phase_dir.mkdir()
@@ -772,6 +787,15 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                                 f"vault chat setup or readback: {type(error).__name__}")
                 elif ctx.signin.get("status") != "observed_pending_relaunch":
                     harness_error = harness_error or diagnosis_module.signin_reason(ctx.signin, engine_requests_since(0))
+            if journey.engine_outage and index == 1 and ctx.outage.get("stopped"):
+                ctx.outage["started"] = engine_control("start", ctx.outage)
+                if not ctx.outage["started"]:
+                    harness_error = harness_error or "the fixture Engine could not be started again"
+                elif transcript.get("status") == "completed":
+                    resumed = run_steps(driver, process.pid, work / "phase-1-reconnected", journey.engine_outage,
+                                        deadline, driver_env(journey))
+                    ctx.transcripts.append(resumed)
+                    ctx.captures.update(resumed.get("captures", {}))
             exited = process.poll() is not None
             ctx.snapshots.append({name: ctx.read_json(name) for name in PROFILE_FILES})
             if journey.id == "desktop-launch-at-login-from-menu-bar" and index == 0:
@@ -806,6 +830,9 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             (work / "local-engine-requests.jsonl").write_text("".join(json.dumps(r) + "\n" for r in ctx.local_engine))
         if server or connector_mapping:
             ctx.journal = receiver_module.read_journal(work / "receiver-journal.jsonl")
+        if journey.http_readback and ctx.signin.get("status") == "observed_pending_relaunch":
+            ctx.readback = http_readback(ctx, "feedback" if not journey.engine_outage else None, deadline)
+            (work / "http-readback.json").write_text(json.dumps(ctx.readback, indent=1, ensure_ascii=False) + "\n")
         if not blocked and not harness_error and all(t.get("status") == "completed" for t in ctx.transcripts):
             try:
                 assertions = journey.check(ctx) if journey.check else []
@@ -831,6 +858,9 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         assertions = driver_assertions(ctx.transcripts, journey.phases)
     finally:
         fixtures.close()
+        if ctx.outage.get("stopped") and not ctx.outage.get("started"):
+            # Never leave the shared fixture Engine down for the next journey.
+            ctx.outage["started"] = engine_control("start", ctx.outage)
         if journey.local_stdio and hasattr(ctx, "stdio_args"):
             (work / "qa-node").unlink(missing_ok=True)
             (work / ctx.stdio_args[0]).unlink(missing_ok=True)
@@ -931,6 +961,54 @@ def spec_result(result: dict):
         case = next(item for item in payload["cases"] if item["id"] == result["id"])
         case["stdio_ax_observation"] = result["stdio_ax_observation"]
         receipt.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+
+
+def engine_control(action: str, record: dict, timeout: float = 90) -> bool:
+    """Run `$QA_SIGNIN_ENGINE_CONTROL stop|start`; it returns once the fixture Engine is down or answers again."""
+    command = os.environ.get("QA_SIGNIN_ENGINE_CONTROL")
+    started = time.time()
+    try:
+        code = subprocess.run([command, action], capture_output=True, timeout=timeout).returncode if command else None
+    except (OSError, subprocess.SubprocessError) as error:
+        code = type(error).__name__
+    record.setdefault("actions", []).append({"action": action, "exit": code, "at": utc(started),
+                                             "seconds": round(time.time() - started, 1)})
+    return code == 0
+
+
+def run_steps(driver: Path, pid: int, directory: Path, steps: list, deadline: float, env: dict) -> dict:
+    """Run driver steps on an already running process (no relaunch) and return the transcript."""
+    directory.mkdir(parents=True, exist_ok=True)
+    script = directory / "script.json"
+    script.write_text(json.dumps(steps, indent=1))
+    transcript = directory / "transcript.json"
+    try:
+        subprocess.run([str(driver), str(pid), str(script), str(transcript), str(directory)],
+                       timeout=max(5, deadline - time.time() - 8), capture_output=True, env=env)
+    except subprocess.TimeoutExpired:
+        return {"status": "step_failed", "failed_step": {"op": "timeout"}}
+    try:
+        return json.loads(transcript.read_text())
+    except (OSError, ValueError):
+        return {"status": "step_failed", "failed_step": {"op": "transcript"}}
+
+
+def http_readback(ctx, category: str | None, deadline: float, settle: float = 30) -> dict:
+    """Read the Inbox over HTTP until the nonce appears, then once more so a late duplicate is counted."""
+    key = os.environ.get("QA_SIGNIN_READBACK_KEY") or ""
+    until = min(time.time() + settle, deadline - 5)
+    items = None
+    while True:
+        items = tray_journeys.intake_items(ctx.signin_origin, key, category)
+        found = items is not None and any(ctx.nonce in json.dumps(row, ensure_ascii=False) for row in items)
+        if found or time.time() >= until:
+            break
+        time.sleep(2)
+    if items is not None and found:
+        time.sleep(min(5, max(0, deadline - time.time() - 5)))
+        items = tray_journeys.intake_items(ctx.signin_origin, key, category) or items
+    return {"channel": "Engine HTTP API " + tray_journeys.ITEMS, "category": category, "nonce": ctx.nonce,
+            "items": items}
 
 
 def engine_log_size() -> int:
@@ -1135,16 +1213,27 @@ def release_expectations() -> dict:
     return expected
 
 
-def skip_reason(journey, skips: dict) -> str | None:
+def skip_reason(journey, skips: dict, previous=None) -> str | None:
     """A journey is skipped, never failed, when its precondition does not exist on this release."""
     if journey.id in skips:
         return skips[journey.id]
     if journey.signin_fixture and not all(os.environ.get(k) for k in (
             "QA_SIGNIN_ORIGIN", "QA_SIGNIN_IDP_ORIGIN", "QA_SIGNIN_ENGINE_LOG", "QA_SIGNIN_DRIVER")):
         return "skipped: the bundled Engine sign-in fixture did not start in this run"
-    if journey.update_from_previous and not os.environ.get("QA_UPDATE_FROM_RELEASE"):
+    if journey.http_readback and not os.environ.get("QA_SIGNIN_READBACK_KEY"):
+        return "skipped: the sign-in fixture provided no readback key for the independent HTTP readback"
+    if journey.engine_outage and not os.environ.get("QA_SIGNIN_ENGINE_CONTROL"):
+        return "skipped: the sign-in fixture cannot stop and restart its Engine (QA_SIGNIN_ENGINE_CONTROL)"
+    if journey.update_from_previous and not os.environ.get("QA_UPDATE_FROM_RELEASE") and previous is None:
         return "skipped: no newer release than the catalog release to update to"
     return None
+
+
+def record_result(result):
+    try:
+        spec_result(result)
+    except subprocess.TimeoutExpired:
+        print(f"Recording the spec result of {result['id']} exceeded 60 s", flush=True)
 
 
 def blocked_receipt(journey, gate: dict) -> dict:
@@ -1220,7 +1309,27 @@ def main():
             (out / journey_id / "result.json").write_text(json.dumps(blocked, indent=1) + "\n")
             results.append(blocked)
             continue
-        reason = skip_reason(journey, skips)
+        previous = None
+        deadline = started + args.budget_seconds
+        if (journey_id == update_source.CASE and journey_id not in skips and not os.environ.get("QA_UPDATE_FROM_RELEASE")
+                and update_source.hosted_update()):
+            deadline = min(deadline, time.time() + journey.timeout)
+            try:
+                previous = update_source.prepare(deadline)
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                results.append({"id": journey_id, "title": journey.title, "status": "inconclusive",
+                                "reason": f"predecessor verification failed ({type(error).__name__})",
+                                "action": journey.action, "expected": journey.expected, "assertions": []})
+                folder = out / journey_id
+                if folder.exists():
+                    shutil.rmtree(folder)
+                folder.mkdir()
+                (folder / "result.json").write_text(json.dumps(results[-1], indent=1) + "\n")
+                record_result(results[-1])
+                continue
+            if previous is None:
+                skips[journey_id] = "skipped: no matching signed predecessor or update prompt for this target"
+        reason = skip_reason(journey, skips, previous)
         if reason:
             skipped = {"id": journey_id, "title": journey.title, "status": "skipped", "reason": reason}
             skipped["diagnosis"] = diagnosis_module.diagnose(skipped, [])
@@ -1237,7 +1346,7 @@ def main():
         try:
             execute = run_private_vault if journey.vault_plan else run_journey
             result = execute(journey, app, executable, driver, out, version, lan,
-                                 hard_deadline=started + args.budget_seconds)
+                             hard_deadline=deadline, **({"previous": previous} if previous else {}))
         except Exception as error:  # noqa: BLE001 - isolate one journey's harness crash from the rest
             reason = (f"vault setup or readback failed ({type(error).__name__})" if journey.vault_plan
                       else f"harness crash: {type(error).__name__}: {error}")
@@ -1248,10 +1357,7 @@ def main():
         print("::endgroup::", flush=True)
         results.append(result)
         if result["status"] not in ("not_run", "skipped"):
-            try:
-                spec_result(result)
-            except subprocess.TimeoutExpired:
-                print(f"Recording the spec result of {journey_id} exceeded 60 s", flush=True)
+            record_result(result)
     summary = {"schema_version": 1, "shard": args.shard, "started": utc(started), "finished": utc(),
                "seconds": round(time.time() - started, 1), "qa_commit": commit,
                "counts": {s: sum(r["status"] == s for r in results)
