@@ -79,7 +79,7 @@ async function seedOAuthConnector(slug: string, grantType: string): Promise<stri
   return c!.id;
 }
 
-function buildToolCtx(connectorId: string): ToolContext {
+function buildToolCtx(connectorId: string, direct = false): ToolContext {
   const draftRef: { current: DraftDocument } = {
     current: {
       mode: "connector_authoring",
@@ -105,6 +105,7 @@ function buildToolCtx(connectorId: string): ToolContext {
       draftRef.current = next;
     },
     abortSignal: new AbortController().signal,
+    ...(direct ? { surface: "mcp" as const, direct_mcp_invocation: true } : {}),
   };
 }
 
@@ -236,5 +237,29 @@ describe("authenticate_oauth — grant-type gate: authorization_code passes thro
     expect(startSpy).toHaveBeenCalledTimes(1);
 
     startSpy.mockRestore();
+  });
+});
+
+describe("authenticate_oauth — called directly over MCP, where request_connector_reauth is not offered", () => {
+  test("cognito and client-credentials connectors are sent to conversation_start", async () => {
+    for (const [slug, grantType] of [
+      ["cog-direct-mcp", "cognito_user_password"],
+      ["ccj-direct-mcp", "client_credentials_json"],
+    ] as const) {
+      const connectorId = await seedOAuthConnector(slug, grantType);
+      const result = await authenticateOAuthTool.execute(buildToolCtx(connectorId, true), {
+        connector_id: connectorId,
+      });
+      expect(result.ok).toBe(false);
+      const data = result.data as {
+        error_code: string;
+        message: string;
+        next_best_actions: string[];
+      };
+      expect(data.error_code).toBe(WRONG_REAUTH_FLOW);
+      expect(data.next_best_actions).toEqual(["conversation_start"]);
+      expect(data.message).toContain("conversation_start");
+      expect(data.message).not.toContain("request_connector_reauth");
+    }
   });
 });
