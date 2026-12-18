@@ -455,3 +455,69 @@ describe("bug #1550: Docker-only tests under SKIP_DOCKER", () => {
     });
   });
 });
+
+describe("bug #1550: a file a test resolves from its own folder or an ancestor folder", () => {
+  test("a sibling name resolved from the test's folder selects the test", () => {
+    const watchdog = "scripts/lib/owned-process-watchdog.ts";
+    const logTest = "scripts/lib/bounded-output-log.test.ts";
+    expect(
+      referencesSource('resolve(import.meta.dir, "owned-process-watchdog.ts")', watchdog, logTest),
+    ).toBe(true);
+    const storedSpec = "apps/engine/src/workflows/stored-spec.ts";
+    const boundary = "apps/engine/src/workflows/read-projections.boundary.test.ts";
+    expect(
+      referencesSource('readFileSync(join(workflowDir, "stored-spec.ts"))', storedSpec, boundary),
+    ).toBe(true);
+    expect(referencesSource('join(dir, "steps", "stored-spec.ts")', storedSpec, boundary)).toBe(
+      false,
+    );
+    expect(
+      referencesSource(
+        '"stored-spec.ts"',
+        storedSpec,
+        "apps/engine/src/execution/read-projections.boundary.test.ts",
+      ),
+    ).toBe(false);
+  });
+
+  test("an ancestor folder counts only when it is the nearest one that holds the file", () => {
+    const stdlib = "apps/engine/src/sandboxes/quickjs/stdlib/stdlib.d.ts";
+    const globals = "apps/engine/src/sandboxes/quickjs/stdlib/tests/sandbox-globals.test.ts";
+    const env = "apps/engine/src/env.ts";
+    const parity = "apps/engine/src/config/__tests__/retired-env-parity.test.ts";
+    const files = new Set([stdlib, env, "apps/engine/src/execution/run/env.ts"]);
+    const exists = (path: string) => files.has(path);
+    expect(referencesSource('join(STDLIB_DIR, "stdlib.d.ts")', stdlib, globals, exists)).toBe(true);
+    expect(referencesSource('join(SRC_ROOT, "env.ts")', env, parity, exists)).toBe(true);
+    expect(
+      referencesSource(
+        '"env.ts"',
+        env,
+        "apps/engine/src/execution/run/tests/runner.test.ts",
+        exists,
+      ),
+    ).toBe(false);
+    expect(
+      referencesSource('"env.ts"', env, "apps/engine/scripts/__tests__/env-audit.test.ts", exists),
+    ).toBe(false);
+    expect(referencesSource('join(SRC_ROOT, "env.ts")', env, parity)).toBe(false);
+    expect(referencesSource('"/env.ts"', env, parity, exists)).toBe(false);
+  });
+
+  test("selectAffected passes the file check to the text scan", () => {
+    const env = "apps/engine/src/env.ts";
+    const parity = "apps/engine/src/config/__tests__/retired-env-parity.test.ts";
+    const other = "apps/engine/src/execution/run/tests/runner.test.ts";
+    const files = new Set([env, "apps/engine/src/execution/run/env.ts"]);
+    const selection = selectAffected({
+      changed: [env],
+      testFiles: [parity, other],
+      reverse: new Map(),
+      depth: 1,
+      testText: () => 'readFileSync(join(SRC_ROOT, "env.ts"), "utf8")',
+      exists: (path) => files.has(path),
+    });
+    expect(selection.tests).toEqual([parity]);
+    expect(selection.reasons.get(parity)).toBe(`reads ${env} as text`);
+  });
+});
