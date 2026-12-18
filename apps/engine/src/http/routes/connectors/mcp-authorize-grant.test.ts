@@ -10,6 +10,7 @@ import {
 } from "../../../connectors/oauth-start-grant.ts";
 import { buildReauthUrl } from "../../../connectors/reauth.ts";
 import { getConnector } from "../../../connectors/service.ts";
+import { authenticateOAuthTool } from "../../../conversations/tools/authenticate-oauth.ts";
 import {
   apiKeys,
   auditLog,
@@ -17,6 +18,7 @@ import {
   connectors,
   mcpOauthStates,
 } from "../../../db/schema/index.ts";
+import { buildMcpStubCtx } from "../../../mcp/adapter.ts";
 import { __setSdkAuthForTests } from "../../../mcp/client/sdk-auth.ts";
 import { seedMcpConnector } from "../../../mcp/client/test-fixtures.ts";
 import { handleAuthenticate } from "../../../mcp/tools/authenticate.ts";
@@ -322,19 +324,61 @@ describe("the MCP `authenticate` tool starts only the flow it runs", () => {
     roles: ["admin"],
   });
 
-  test("an MCP server is pointed at its own route; a Cognito grant has no browser sign-in", async () => {
+  test("an MCP server gets a one-time link that opens its own sign-in", async () => {
     const mcp = await handleAuthenticate(
       { db: server.db, principal: principal() },
       { connector_id: mcpId },
     );
-    expect(mcp).toMatchObject({ ok: false, data: { reason: "sign_in_route_mismatch" } });
-    expect(JSON.stringify(mcp.data)).toContain(`/v1/connectors/${mcpId}/mcp/authorize`);
+    if (!mcp.ok) throw new Error(`authenticate refused: ${JSON.stringify(mcp.data)}`);
+    const link = new URL(mcp.data.portal_url);
+    expect(link.pathname).toBe(`/v1/connectors/${mcpId}/mcp/authorize`);
+    expect(link.searchParams.get("grant")).toStartWith("skog_");
+    expect(mcp.data.single_use).toBe(true);
+    expect(begun).toEqual([]);
 
+    const res = await fetch(mcp.data.portal_url, { redirect: "manual" });
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(AS_AUTHORIZE);
+    expect(begun).toEqual(["authorize"]);
+  });
+
+  test("a Cognito grant has no browser sign-in and is sent to a conversation", async () => {
     const cognito = await handleAuthenticate(
       { db: server.db, principal: principal() },
       { connector_id: cognitoId },
     );
     expect(cognito).toMatchObject({ ok: false, data: { reason: "no_browser_sign_in" } });
+    expect(JSON.stringify(cognito.data)).toContain("conversation_start");
+    expect(JSON.stringify(cognito.data)).not.toContain("request_connector_reauth");
+  });
+});
+
+describe("authenticate_oauth called directly over MCP", () => {
+  const principal = () => ({
+    provider: "api_key",
+    kind: "user" as const,
+    id: server.userId,
+    tenant_id: server.tenantId,
+    roles: ["admin"],
+  });
+
+  test("an MCP server gets a one-time link that opens its own sign-in", async () => {
+    const ctx = buildMcpStubCtx({ db: server.db, principal: principal() });
+    const result = await authenticateOAuthTool.execute(ctx, { connector_id: mcpId });
+    expect(result.ok).toBe(true);
+    const data = result.data as { sign_in_url: string; single_use: boolean; method: string };
+    expect(data.method).toBe("mcp_oauth");
+    expect(data.single_use).toBe(true);
+    expect(new URL(data.sign_in_url).pathname).toBe(`/v1/connectors/${mcpId}/mcp/authorize`);
+    expect(begun).toEqual([]);
+
+    const res = await fetch(data.sign_in_url, { redirect: "manual" });
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(AS_AUTHORIZE);
+    expect(begun).toEqual(["authorize"]);
+
+    const again = await fetch(data.sign_in_url, { redirect: "manual" });
+    expect(again.status).not.toBe(302);
   });
 });
 
