@@ -71,12 +71,6 @@ driver commit, in the journeys digest (`desktopTarget`, `desktopCommit`, `commit
 refuses to run when its checkout or the resolved release differs from the plan, and passes the
 retest to the run so a passing case confirms the issue with its receipt.
 
-The factory App cannot push workflow files, so the workflow side of #1465 ships as
-`qa/runner/workflow-patches/1465-desktop-retest.patch`; the owner applies it with
-`git apply qa/runner/workflow-patches/1465-desktop-retest.patch`. `desktop-retest-workflow.test.ts`
-runs the Plan shards and Summarize scripts with that patch applied until journeys.yml contains it,
-then runs the workflow file itself, so it guards the change before and after the owner applies it.
-
 ## Native input and preference journeys
 
 On Apple Silicon macOS with Accessibility access, use the exact signed release tag

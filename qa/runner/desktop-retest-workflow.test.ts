@@ -6,7 +6,6 @@ import { join, resolve } from "node:path";
 // Issue #1465: closing a found-by-qa issue runs the workflow's Plan shards and Summarize steps with
 // the issue-close inputs (event issues, target main, trigger manual). These tests run both scripts
 // unchanged; only `gh` and the release download in `bun qa/runner/cli.ts subject` are replaced.
-// The workflow is read with qa/runner/workflow-patches/1465-desktop-retest.patch applied.
 
 const root = resolve(import.meta.dir, "../..");
 const desktopCase = "desktop-create-workspace-signs-in-through-browser";
@@ -34,23 +33,8 @@ interface Closure {
 }
 
 type Steps = { name?: string; run?: string }[];
-const PATCH = join(root, "qa/runner/workflow-patches/1465-desktop-retest.patch");
-
-/**
- * The factory cannot push workflow files, so the owner applies PATCH to journeys.yml. Until then the
- * tests run the workflow as it will be after that patch; once it is applied they run the file itself.
- */
 async function patchedWorkflow(): Promise<string> {
-  const current = await readFile(join(root, ".github/workflows/journeys.yml"), "utf8");
-  if (current.includes("cli.ts desktop-retest")) return current;
-  return withDir(async (dir) => {
-    await mkdir(join(dir, ".github/workflows"), { recursive: true });
-    await writeFile(join(dir, ".github/workflows/journeys.yml"), current);
-    const proc = Bun.spawn(["git", "apply", PATCH], { cwd: dir, stderr: "pipe" });
-    const [err, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);
-    expect({ code, err }).toEqual({ code: 0, err: "" });
-    return readFile(join(dir, ".github/workflows/journeys.yml"), "utf8");
-  });
+  return readFile(join(root, ".github/workflows/journeys.yml"), "utf8");
 }
 
 async function workflowStep(job: string, name: string): Promise<string> {
