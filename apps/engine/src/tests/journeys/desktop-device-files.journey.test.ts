@@ -76,7 +76,6 @@ function personalBase(): string {
       probe = mkdtempSync(join(real, "device-files-probe-"));
       return real;
     } catch {
-      continue;
     } finally {
       if (probe) rmSync(probe, { recursive: true, force: true });
     }

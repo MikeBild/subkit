@@ -10,7 +10,7 @@ import { CATALOGS } from "./i18n";
 export function settingsValuesTests(forms: readonly string[]) {
   for (const form of forms)
     test(`R8 Settings values retain unsampled missing substitutions: form=${form}`, () => {
-      const path = "../features/settings/mcp-change-approvals.tsx";
+      const path = "../features/settings/approval-classes.tsx";
       const original = readFileSync(new URL(path, import.meta.url), "utf8");
       for (const supplied of [false, true]) {
         const expression = supplied
@@ -25,7 +25,7 @@ export function settingsValuesTests(forms: readonly string[]) {
           ${form === "forwarded" ? 'const message = (values: Record<string, string>) => t("workspace.approvals.httpTargetInvalid", values);' : ""}`,
           )
           .replace(
-            't("workspace.mcpChanges.loadFailed")',
+            't("workspace.approvalClasses.loadFailed")',
             form === "forwarded"
               ? `message(${expression})`
               : `t("workspace.approvals.httpTargetInvalid", ${form === "inline" ? expression : form === "property" ? "selected.values" : form === "destructured" || form === "tuple" ? "values" : "values()"})`,

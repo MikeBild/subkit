@@ -176,7 +176,7 @@ async function awaitOAuthCredentialAndFinalize(
 export const authenticateOAuthTool: ConversationTool = {
   name: "authenticate_oauth",
   description:
-    "Start the OAuth2 authorization-code dance for a saved connector. On MCP clients the authorization prompt is surfaced directly via elicitation and the tool blocks until tokens land; on the portal it pauses for confirmation. Never re-prompt the user for an access token in chat — that path is forbidden. Pair this with `save_connector_draft({ credential: { mode: 'oauth2', ... } })` for connectors with custom client_id/secret.",
+    "Start the OAuth2 authorization-code dance for a saved connector. In a conversation the person gets the sign-in prompt and the tool waits until tokens land; called directly over MCP it returns the URL to open in a browser. Whether a separate approval comes first is the workspace's setting for signing in to services: the standard profile does not ask, because the person's own sign-in is the confirmation. Never re-prompt the user for an access token in chat — that path is forbidden. Pair this with `save_connector_draft({ credential: { mode: 'oauth2', ... } })` for connectors with custom client_id/secret.",
   use_case:
     "After `save_connector_draft` for a connector whose template advertises `auth_type: oauth2` (or whose credential mode is `oauth2`), call this tool to obtain the authorization URL and complete authentication.",
   important_notes: [

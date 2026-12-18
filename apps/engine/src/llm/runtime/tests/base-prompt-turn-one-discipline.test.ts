@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { changeAlwaysAsks } from "../../../conversations/subkit-changes.ts";
+import { approvalClassOf, PROFILE_MODES } from "@shared/approval-classes.ts";
 import { decideToolMode } from "../../../conversations/tool-policies.ts";
 import { basePromptFor } from "../context-assembler.ts";
 
@@ -66,11 +66,12 @@ describe("converse base prompt — TURN-ONE DISCIPLINE behaviour skill", () => {
     expect(preparation).toContain("save as draft or `needs_sign_in`");
     expect(preparation).not.toMatch(/production|promot/i);
     expect(prompt).toContain(
-      "Moving a connector to production (`promote_connector`) requires a separate human approval",
+      "Moving a connector to production (`promote_connector`) requires a separate human approval through the engine unless the workspace allows connector changes",
     );
     expect(prompt).toContain("not covered by the final-run confirmation");
     expect(prompt).not.toContain("exactly one human confirmation");
-    expect(changeAlwaysAsks("promote_connector", "mcp")).toBe(true);
+    expect(approvalClassOf("promote_connector")).toBe("connector_changes");
+    expect(PROFILE_MODES.standard.connector_changes).toBe("ask");
     const decision = decideToolMode({
       tool: "promote_connector",
       category: "tenant_write",

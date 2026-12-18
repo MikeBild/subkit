@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { scrubStringsDeep } from "../../../logging/scrub-secrets.ts";
 import { requestApproval } from "../../../tools/approval.ts";
+import { approvalClassFor } from "../../approval-class-gate.ts";
 import { getWorkflowDraft } from "../../authoring-state/index.ts";
 import { getTaskRunMarker } from "../../core/draft.ts";
 import { finalRunDraftDigest } from "../../final-run-draft.ts";
@@ -13,7 +14,6 @@ import {
   checkWorkflowSaveReadiness,
   commitWorkflowAtomic,
 } from "../../persistence/commit-workflow.ts";
-import { changeAlwaysAsks } from "../../subkit-changes.ts";
 import { autoPreparationProceeds, getToolPolicies } from "../../tool-policies.ts";
 import type { ConversationTool, ToolContext, ToolResult } from "../index.ts";
 import { resolveConversationPrincipal } from "../permission-gate.ts";
@@ -74,7 +74,7 @@ async function approvalBackedMcpIntent(
       reason: "write_gate",
       execution_mode: null,
       args: { commit_intent: intent },
-      always_asks: changeAlwaysAsks(tool),
+      approval_class: approvalClassFor(tool, { commit_intent: intent }),
     });
     return {
       ok: true,
