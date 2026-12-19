@@ -7,6 +7,7 @@ import {
 } from "../business-data/decision-goals.mjs";
 import { exercise, expected, ids as auditIds, judge } from "../http-audit/qa14474/cases.mjs";
 import catalog from "../journeys/catalog.json";
+import { germanTextLines } from "../../apps/engine/scripts/audit/german-text.ts";
 import { selectedCases } from "./core/plan.ts";
 
 const fold = "appointment-select-later-dst-fold";
@@ -25,8 +26,7 @@ for (const [index, id] of ids.entries()) {
   });
 
   test(`Rules: ${id} journey text is English and keeps its criterion`, () => {
-    const text = JSON.stringify(journey(id));
-    expect(text).not.toMatch(/[äöüÄÖÜß]|\b(und|der|die|das|nicht|ohne|wird)\b/);
+    expect(germanTextLines(JSON.stringify(journey(id), null, 1))).toEqual([]);
   });
 }
 
@@ -151,7 +151,7 @@ test("AC-3: an entry detail that names another resource fails", () => {
 });
 
 test("AC-3: a rename the product did not apply fails", () => {
-  expect(judge(1, { ...renamedOk, renamedTo: "Prüfung 東京 100%_Nord" }).status).toBe("failed");
+  expect(judge(1, { ...renamedOk, renamedTo: "Révision 東京 100%_Nord" }).status).toBe("failed");
 });
 
 // ---- Audit journeys: exercise against an in-memory Engine ----
@@ -222,5 +222,5 @@ test("AC-3: exercise renames as the writer and searches as the separate administ
   expect(judge(1, observation).status).toBe("passed");
   expect(calls.filter((call) => call.method !== "GET").every((call) => call.as === "writer")).toBe(true);
   expect(calls.filter((call) => call.method === "GET").every((call) => call.as === "auditor")).toBe(true);
-  expect(calls.some((call) => call.path.includes(encodeURIComponent("Prüfung 東京 100%_Nord").replaceAll("%20", "+")))).toBe(true);
+  expect(calls.some((call) => call.path.includes(encodeURIComponent("Révision 東京 100%_Nord").replaceAll("%20", "+")))).toBe(true);
 });

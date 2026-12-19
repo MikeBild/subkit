@@ -11,8 +11,8 @@ export const expected = [
   'A search for the recorded former name, containing Unicode, a percent sign and an underscore, still finds exactly the same task.',
 ];
 // The former name carries LIKE metacharacters; the control differs only where `%` and `_` would match anything.
-export const formerName = 'Prüfung 東京 100%_Nord';
-export const controlName = 'Prüfung 東京 100XXNord';
+export const formerName = 'Révision 東京 100%_Nord';
+export const controlName = 'Révision 東京 100XXNord';
 export const renamedTo = 'Synthetic renamed review';
 
 const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
