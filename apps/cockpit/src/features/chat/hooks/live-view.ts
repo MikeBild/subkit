@@ -89,12 +89,13 @@ function useTakeoverImage(
 
 export function useLiveView(input: {
   conversationId: string | null;
+  taskRunId: string | null;
   calls: readonly DeviceCall[];
   running: readonly RunningCall[];
   busy: boolean;
   stopTurn: () => void;
 }): LiveViewState {
-  const { conversationId, calls, running, busy, stopTurn } = input;
+  const { conversationId, taskRunId, calls, running, busy, stopTurn } = input;
   const [bridge] = useState(() =>
     desktopLiveBridgeOf((window as unknown as { subkitDesktop?: unknown }).subkitDesktop),
   );
@@ -114,10 +115,19 @@ export function useLiveView(input: {
       off();
     };
   }, [bridge]);
-  const own = desktop !== null && desktop.sessionId === conversationId ? desktop : null;
   const fromCalls = useMemo(
     () => (conversationId === null ? null : liveFromCalls(conversationId, calls, running, busy)),
     [conversationId, calls, running, busy],
+  );
+  const own =
+    desktop !== null &&
+    conversationId !== null &&
+    (desktop.sessionId === conversationId || desktop.sessionId === taskRunId)
+      ? desktop
+      : null;
+  const shown = useMemo(
+    () => (own && conversationId !== null ? { ...own, sessionId: conversationId } : fromCalls),
+    [own, conversationId, fromCalls],
   );
   const imageUrl = useImageUrl(bridge, own?.image?.version ?? null);
   const remote =
@@ -138,7 +148,7 @@ export function useLiveView(input: {
               void bridge.input(controlled.sessionId, value).catch(() => undefined),
           }
         : web,
-    live: own ?? fromCalls,
+    live: shown,
     imageUrl: own ? imageUrl : null,
     local: own !== null,
     stop: () => {

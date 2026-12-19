@@ -157,7 +157,9 @@ export function createHttpChannel(options: HttpChannelOptions): RunnerChannel {
     async takeoverFrame(commandId, viewerId, sealed) {
       const path = RUNNER_ROUTES.takeoverFrame(commandId, viewerId);
       const response = await send("POST", path, { bytes: sealed });
-      return response.status !== 404;
+      if (response.status === 404) return false;
+      if (response.ok || response.status === 413) return true;
+      throw new ChannelError(response.status, `The image was refused with ${response.status}.`);
     },
     async createUpload(body) {
       return jsonOf(await call(RUNNER_UPLOAD_ROUTES.create, body));

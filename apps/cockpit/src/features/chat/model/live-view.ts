@@ -231,8 +231,8 @@ function callPage(call: DeviceCall): LiveSession["page"] {
 function callsStatus(steps: readonly LiveStep[], busy: boolean): LiveStatus {
   const last = steps.at(-1);
   if (last?.status === "waiting") return "asking";
-  if (!busy) return "finished";
-  return last?.status === "running" && last.kind.endsWith(".handover") ? "handover" : "running";
+  if (last?.status === "running" && last.kind.endsWith(".handover")) return "handover";
+  return busy ? "running" : "finished";
 }
 
 export function liveFromCalls(

@@ -1,7 +1,7 @@
 import { createSseParser } from "@shared/sse.ts";
 import { ApiError, apiRequest, sessionHeaders } from "@/api/client";
 import { cockpitApiHref } from "@/app/installation-context";
-import type { TakeoverStreamFrame, WebTakeoverPort } from "../model/web-takeover";
+import type { JoinedTakeover, TakeoverStreamFrame, WebTakeoverPort } from "../model/web-takeover";
 
 const pathOf = (conversationId: string, rest = "") =>
   `/v1/conversations/${encodeURIComponent(conversationId)}/takeover${rest}`;
@@ -27,13 +27,14 @@ export function webTakeoverPort(conversationId: string): WebTakeoverPort {
   return {
     async join(publicKey) {
       try {
-        return await apiRequest<{ command_id: string; viewer_id: string }>(pathOf(conversationId), {
+        return await apiRequest<JoinedTakeover>(pathOf(conversationId), {
           method: "POST",
           headers: { "x-subkit-client": "cockpit" },
           body: JSON.stringify({ public_key: publicKey }),
         });
       } catch (error) {
-        if (error instanceof ApiError && [403, 404, 409].includes(error.status)) return null;
+        if (error instanceof ApiError && error.status === 404) return "not_yet";
+        if (error instanceof ApiError && [403, 409].includes(error.status)) return null;
         throw error;
       }
     },

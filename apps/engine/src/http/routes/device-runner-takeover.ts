@@ -5,6 +5,7 @@ import {
   TakeoverAcceptSchema,
   TakeoverViewerIdSchema,
 } from "@shared/device/takeover-wire.ts";
+import { bodyLimit } from "hono/body-limit";
 import { runnerTakeover, takeoverRelay } from "../../devices/index.ts";
 import type { AppEnv } from "../openapi.ts";
 import {
@@ -21,7 +22,7 @@ const takeoverAcceptRoute = createRoute({
   tags: ["device-runner"],
   summary: "Answer a person who opened the takeover in the web Cockpit",
   description:
-    "Carries the device's key for this takeover. Images and input are sealed between the device and the web Cockpit; the engine relays them in memory and cannot read them.",
+    "Carries the device's key for this takeover. Images and input are sealed between the device and the web Cockpit; the engine relays them in memory and neither opens nor stores them. The engine hands over the keys, so both sides trust it to pass them on unchanged.",
   request: {
     params: CommandParam,
     body: { required: true, content: { "application/json": { schema: TakeoverAcceptSchema } } },
@@ -77,17 +78,20 @@ export function registerRunnerTakeoverRoutes(app: OpenAPIHono<AppEnv>): void {
     return c.json({ ok: true as const }, 200);
   });
 
+  app.use(
+    takeoverFrameRoute.getRoutingPath(),
+    bodyLimit({
+      maxSize: TAKEOVER_SEALED_FRAME_MAX_BYTES,
+      onError: (c) => c.json({ code: "frame_too_large" }, 413),
+    }),
+  );
   app.openapi(takeoverFrameRoute, async (c) => {
     const runner = await runnerOf(c.get("db"), c.get("principal"));
     if (!runner) return c.json(NOT_A_RUNNER, 403);
-    const declared = Number(c.req.header("content-length") ?? "0");
-    if (declared > TAKEOVER_SEALED_FRAME_MAX_BYTES) return c.json({ code: "frame_too_large" }, 413);
     const { id, viewer_id } = c.req.valid("param");
     const target = await runnerTakeover(c.get("db"), runner, id);
     if (!target) return c.json({ code: "takeover_not_found" }, 404);
     const sealed = new Uint8Array(await c.req.raw.arrayBuffer());
-    if (sealed.length > TAKEOVER_SEALED_FRAME_MAX_BYTES)
-      return c.json({ code: "frame_too_large" }, 413);
     if (!takeoverRelay.frame(target, viewer_id, sealed))
       return c.json({ code: "takeover_not_found" }, 404);
     return c.json({ ok: true as const }, 200);

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { TAKEOVER_INPUTS_PER_SECOND, type TakeoverFrame } from "@shared/device/takeover.ts";
 import { createTakeover, type StreamSocket } from "./takeover.ts";
-import { streamEvent, streamMessages } from "./takeover-wire.ts";
+import { heldButton, streamEvent, streamMessages } from "./takeover-wire.ts";
 
 const size = { width: 1280, height: 600 };
 const frame = (seq: number, data = "AAAA") =>
@@ -136,6 +136,19 @@ describe("stream messages", () => {
       { type: "input_keyboard", eventType: "char", text: "€" },
       expect.objectContaining({ eventType: "keyDown", key: "Enter", text: "\r" }),
     ]);
+  });
+
+  test("a drag keeps the button pressed until it is released", () => {
+    const size = { width: 100, height: 100 };
+    const at = { x: 0.5, y: 0.5 } as const;
+    const down = { type: "pointer", action: "down", button: "left", clicks: 1, ...at } as const;
+    const move = { type: "pointer", action: "move", button: "left", clicks: 0, ...at } as const;
+    const held = heldButton(null, down);
+    expect(streamMessages(move, size, held)[0]).toMatchObject({ button: "left", buttons: 1 });
+    expect(heldButton(held, move)).toBe("left");
+    const released = heldButton(held, { ...down, action: "up" });
+    expect(released).toBeNull();
+    expect(streamMessages(move, size, released)[0]).not.toHaveProperty("button");
   });
 
   test("points stay inside the page", () => {

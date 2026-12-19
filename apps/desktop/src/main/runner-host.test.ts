@@ -143,7 +143,7 @@ describe("runner host and the allowance asks", () => {
       bundle_id: "com.example.Shop",
       name: "Shop",
     });
-    await new Promise((next) => setTimeout(next, 0));
+    await new Promise((next) => setImmediate(next));
     expect(child?.sent).toContainEqual({ type: "app_answer", request_id: "r1", ok: true });
     expect(asked).toEqual([{ bundle_id: "com.example.Shop", name: "Shop" }]);
     await runner.shutdown();

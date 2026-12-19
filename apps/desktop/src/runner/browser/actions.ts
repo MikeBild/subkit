@@ -16,6 +16,7 @@ import {
   type BrowserWaitArgs,
   BrowserWaitArgsSchema,
 } from "@shared/device/browser.ts";
+import { pageAddress } from "@shared/device/page-address.ts";
 import type {
   DeviceCommand,
   DeviceCommandKind,
@@ -60,6 +61,7 @@ import {
   tabIds,
 } from "./page-read.ts";
 import { PngError, redactPng } from "./png-redact.ts";
+import { FIELD_VALUES_SCRIPT, fieldValues, hideValues, snapshotValues } from "./private-values.ts";
 import {
   NO_TICKETS,
   type RecordedSnapshot,
@@ -188,6 +190,15 @@ function refused(code: DeviceRefusal, detail: string): never {
   throw new StepEnd({ status: "refused", code, detail });
 }
 
+const UNKNOWN_ADDRESS = "";
+
+function arrived(reached: string | null, target: string, left: string | null): boolean {
+  if (reached === null || pageState(reached, null).origin !== pageState(target, null).origin)
+    return false;
+  if (URL.canParse(reached) && new URL(reached).href === new URL(target).href) return true;
+  return left !== UNKNOWN_ADDRESS && reached !== left;
+}
+
 function selector(ref: string): string {
   return ref.startsWith("@") ? ref : `@${ref}`;
 }
@@ -239,6 +250,7 @@ function vaultRefusal(result: DeviceResult): string | null {
 
 export interface BrowserAdapter extends DeviceAdapter {
   capture(partition: string, signal: AbortSignal): Promise<LiveImage>;
+  handedBack(partition: string | undefined): Promise<void>;
 }
 
 type Call = (tool: string, input: Record<string, unknown>) => Promise<unknown>;
@@ -271,6 +283,9 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
   const claimed = new Set<string>();
   const recorded = new Map<string, RecordedSnapshot>();
   const seen = new Map<string, string>();
+  const entered = new Map<string, ReadonlySet<string>>();
+  const handedOver = new Set<string>();
+  const addresses = new Map<string, string | null>();
   const pause =
     options.pause ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const run = async (
@@ -322,6 +337,7 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
       const url = textOf(await call("agent_browser_get_url", {}), ["url", "value", "result"]);
       const title = textOf(await call("agent_browser_get_title", {}), ["title", "value", "result"]);
       page.state = pageState(url, title);
+      addresses.set(partition, url);
       return { url, title, state: page.state };
     };
 
@@ -338,6 +354,30 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
         await soft("agent_browser_eval", { script: DOCUMENT_PROBE_SCRIPT }),
       );
       if (document !== null) recorded.set(partition, { document, facts: refFacts(snapshot) });
+    };
+
+    const told = async (snapshot: unknown) => {
+      const text = snapshotText(snapshot);
+      if (handedOver.delete(partition)) {
+        const typed = fieldValues(
+          textOf(await soft("agent_browser_eval", { script: FIELD_VALUES_SCRIPT }), [
+            "result",
+            "value",
+          ]),
+        );
+        entered.set(
+          partition,
+          new Set([...(entered.get(partition) ?? []), ...typed, ...snapshotValues(text)]),
+        );
+      }
+      const shown = hideValues(text, entered.get(partition) ?? new Set());
+      if (typeof snapshot !== "object" || snapshot === null) return shown;
+      const { origin } = snapshot as { origin?: unknown };
+      return {
+        ...snapshot,
+        snapshot: shown,
+        ...(typeof origin === "string" ? { origin: pageAddress(origin) } : {}),
+      };
     };
 
     const probe = async () =>
@@ -366,9 +406,9 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
       return {
         output: {
           origin: state.origin,
-          url,
+          url: pageAddress(url),
           title,
-          snapshot: settled.snapshot,
+          snapshot: await told(settled.snapshot),
           ...(new_tab ? { new_tab } : {}),
           ...(blocked === null ? {} : { blocked }),
         },
@@ -401,11 +441,8 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
         const reached = UNANSWERED.has(explainFailure(opened).code)
           ? textOf(await soft("agent_browser_get_url", {}), ["url", "value", "result"])
           : null;
-        if (
-          reached === null ||
-          pageState(reached, null).origin !== pageState(target.url, null).origin
-        )
-          fail(opened);
+        const left = addresses.get(partition) ?? null;
+        if (!arrived(reached, target.url, left)) fail(opened);
       }
       scripts.reset(partition);
       return await afterStep(QUIET_UNCHANGED_TRIES);
@@ -418,7 +455,12 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
       const blocked = pageBlock(await probe());
       const { url, title, state } = await readState();
       return {
-        output: { snapshot, url, title, ...(blocked === null ? {} : { blocked }) },
+        output: {
+          snapshot: await told(snapshot),
+          url: pageAddress(url),
+          title,
+          ...(blocked === null ? {} : { blocked }),
+        },
         evidence: evidenceOf(state),
       };
     }
@@ -561,6 +603,12 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
     name: "agent-browser",
     version: options.version,
     kinds: BROWSER_KINDS,
+    async handedBack(partition = DEFAULT_PARTITION) {
+      handedOver.add(partition);
+      addresses.set(partition, UNKNOWN_ADDRESS);
+      recorded.delete(partition);
+      seen.delete(partition);
+    },
     async capture(partition, signal) {
       const client = options.clientFor(partition);
       const call: Call = async (tool, input) => {

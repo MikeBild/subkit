@@ -393,7 +393,7 @@ export function runRunner(port: RunnerPort, options: RunnerOptions = {}): void {
         ? handover.adapter
         : withTakeover({
             handover: handover.adapter,
-            browser: browser.adapter,
+            handedBack: browser.adapter.handedBack,
             pause: capture.pause,
             takeover: browser.takeover,
             opened: (command_id, takeover) => {

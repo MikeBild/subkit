@@ -338,11 +338,33 @@ describe("MCP sign-in with an entered client secret", () => {
         { kind: "oauth2" },
         { registration: "unsupported", resourceMetadata, secretRequired: SECRET },
       );
-      const saved = await attach(connector.id, {
+      const entered = {
         mode: "oauth2_client",
         client_id: "entered-client",
         client_secret: SECRET,
-      });
+      };
+      if (resourceMetadata === "well-known") {
+        const asked = await attach(connector.id, entered);
+        expect(asked.status).toBe(409);
+        expect(JSON.parse(asked.text)).toMatchObject({
+          code: "mcp_oauth_issuer_unconfirmed",
+          details: { issuer: fakes.issuer },
+        });
+        expect(asked.text).not.toContain(SECRET);
+        expect((await attach(connector.id, { ...entered, issuer: server.baseUrl })).status).toBe(
+          409,
+        );
+        expect(
+          await getOAuth2ClientCredential(server.tenantId, connector.id, "prod", server.db),
+        ).toBeNull();
+        expect(
+          (await getMcpConnector(server.db, server.tenantId, connector.id))?.auth.client_id,
+        ).toBeUndefined();
+      }
+      const saved = await attach(
+        connector.id,
+        resourceMetadata === "well-known" ? { ...entered, issuer: fakes.issuer } : entered,
+      );
       expect(saved.status).toBe(201);
       expect(saved.text).not.toContain(SECRET);
       expect(

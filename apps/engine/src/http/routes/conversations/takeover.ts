@@ -7,6 +7,8 @@ import {
   TakeoverViewerIdSchema,
 } from "@shared/device/takeover-wire.ts";
 import type { Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { isSessionLive } from "../../../auth/index.ts";
 import {
   interactivePersonRefusal,
   turnSurfaceFromClientHeader,
@@ -103,20 +105,35 @@ const handBackRoute = createRoute({
 const NOT_A_PERSON = { code: "person_required" } as const;
 const NOT_FOUND = { code: "takeover_not_found" } as const;
 
-function personOf(c: Context<AppEnv>): { tenant_id: string; user_id: string } | null {
+interface Person {
+  readonly tenant_id: string;
+  readonly user_id: string;
+  readonly session_id: string | null;
+}
+
+function personOf(c: Context<AppEnv>): Person | null {
   const principal = requireAuth(c);
   const surface = turnSurfaceFromClientHeader(c.req.header("x-subkit-client"));
   return interactivePersonRefusal({ principal, surface, task_run: false }) === null
-    ? { tenant_id: principal.tenant_id, user_id: principal.id }
+    ? {
+        tenant_id: principal.tenant_id,
+        user_id: principal.id,
+        session_id: principal.session_id ?? null,
+      }
     : null;
 }
 
 async function recheck(
   db: Db,
-  person: { tenant_id: string; user_id: string },
+  person: Person,
   conversation_id: string,
   command_id: string,
 ): Promise<boolean> {
+  if (
+    person.session_id !== null &&
+    !(await isSessionLive(db, person.session_id, person.tenant_id, new Date()))
+  )
+    return false;
   const target = await viewerTakeover(db, { ...person, conversation_id });
   return target?.command_id === command_id;
 }
@@ -140,17 +157,20 @@ export function registerTakeoverRoutes(app: OpenAPIHono<AppEnv>): void {
     return c.json({ command_id: target.command_id, viewer_id }, 200);
   });
 
+  app.use(
+    "/v1/conversations/:id/takeover/:viewer_id/input",
+    bodyLimit({
+      maxSize: TAKEOVER_SEALED_INPUT_MAX_BYTES,
+      onError: (c) => c.json({ code: "input_too_large" }, 413),
+    }),
+  );
   app.openapi(inputRoute, async (c) => {
     const person = personOf(c);
     if (!person) return c.json(NOT_A_PERSON, 403);
-    const declared = Number(c.req.header("content-length") ?? "0");
-    if (declared > TAKEOVER_SEALED_INPUT_MAX_BYTES) return c.json({ code: "input_too_large" }, 413);
     const { id, viewer_id } = c.req.valid("param");
     const target = await viewerTakeover(c.get("db"), { ...person, conversation_id: id });
     if (!target) return c.json(NOT_FOUND, 404);
     const sealed = new Uint8Array(await c.req.raw.arrayBuffer());
-    if (sealed.length > TAKEOVER_SEALED_INPUT_MAX_BYTES)
-      return c.json({ code: "input_too_large" }, 413);
     return takeoverRelay.input(target.command_id, viewer_id, person.user_id, sealed)
       ? c.json({ ok: true as const }, 200)
       : c.json(NOT_FOUND, 404);

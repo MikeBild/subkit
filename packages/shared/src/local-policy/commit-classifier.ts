@@ -217,6 +217,26 @@ export const CONSENT_CHOICES_LIST: readonly string[] = [
   "verstanden",
 ];
 const CONSENT_CHOICES = words(CONSENT_CHOICES_LIST);
+const CONSENT_CHOICE_WORDS = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${CONSENT_CHOICES_LIST.join("|")})\\p{L}*`,
+  "gu",
+);
+
+export const CONSENT_REFUSALS_LIST: readonly string[] = [
+  "reject",
+  "refuse",
+  "decline",
+  "deny",
+  "necessary only",
+  "only necessary",
+  "essential only",
+  "only essential",
+  "continue without",
+  "ablehn",
+  "nur notwendig",
+  "nur erforderlich",
+];
+const CONSENT_REFUSALS = words(CONSENT_REFUSALS_LIST);
 
 export const TERMS_TERMS_LIST: readonly string[] = [
   "terms",
@@ -230,6 +250,30 @@ export const TERMS_TERMS_LIST: readonly string[] = [
   "widerruf",
 ];
 const TERMS_TERMS = words(TERMS_TERMS_LIST);
+
+export const CONSENT_SPOILERS_LIST: readonly string[] = [
+  ...TERMS_TERMS_LIST,
+  "pay",
+  "payment",
+  "charged",
+  "your order",
+  "place order",
+  "subscribe",
+  "subscription",
+  "membership",
+  "trial",
+  "bezahl",
+  "zahlung",
+  "zahlungspflichtig",
+  "kostenpflichtig",
+  "bestell",
+  "abonn",
+  "abo",
+  "mitgliedschaft",
+  "probemonat",
+];
+const CONSENT_SPOILERS = words(CONSENT_SPOILERS_LIST);
+const PRICE = /(?:[€$£]|\b(?:eur|usd|gbp|chf)\b)\s*\d|\d\s*(?:[€$£]|(?:eur|usd|gbp|chf|euro)\b)/u;
 
 export const SEARCH_NAMES_LIST: readonly string[] = [
   "search",
@@ -404,8 +448,8 @@ function classifyCheck(
   name: string,
   role: string,
 ): BrowserActionClass {
-  if (CONSENT_TERMS.test(`${name} ${text(target.container)}`)) return "prepare";
   if (TERMS_TERMS.test(name)) return "commit";
+  if (CONSENT_TERMS.test(`${name} ${text(target.container)}`)) return "prepare";
   return role === "switch" ? "commit" : "prepare";
 }
 
@@ -414,15 +458,21 @@ function submitsForm(target: BrowserActionTarget, role: string): boolean {
   return target.in_form === true && role === "button" && text(target.input_type) !== "button";
 }
 
+function staysOnPage(href: string | null | undefined): boolean {
+  const value = (href ?? "").trim();
+  if (value === "") return true;
+  return /^(?:https?:|\/|#|\.|\?)/i.test(value) && value.includes("#") && !hasCommitPath(value);
+}
+
 function isConsentChoice(target: BrowserActionTarget, name: string): boolean {
-  if (DESTRUCTIVE_TERMS.test(name) || TERMS_TERMS.test(name)) return false;
-  const always = alwaysAskClassForName(name);
-  if (always === "payment" || always === "deletion") return false;
+  if (DESTRUCTIVE_TERMS.test(name) || TERMS_TERMS.test(name) || PRICE.test(name)) return false;
+  if (alwaysAskClassForName(name) !== null || !staysOnPage(target.href)) return false;
+  if (COMMIT_TERMS.test(name.replace(CONSENT_CHOICE_WORDS, " "))) return false;
   if (CONSENT_TERMS.test(name)) return true;
   const container = text(target.container);
-  return (
-    CONSENT_TERMS.test(container) && !TERMS_TERMS.test(container) && CONSENT_CHOICES.test(name)
-  );
+  if (!CONSENT_TERMS.test(container) || !CONSENT_CHOICES.test(name)) return false;
+  if (CONSENT_REFUSALS.test(name)) return true;
+  return !CONSENT_SPOILERS.test(container) && !PRICE.test(container);
 }
 
 function classifyClick(

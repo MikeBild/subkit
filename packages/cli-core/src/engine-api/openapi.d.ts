@@ -9991,7 +9991,7 @@ export interface paths {
         put?: never;
         /**
          * Answer a person who opened the takeover in the web Cockpit
-         * @description Carries the device's key for this takeover. Images and input are sealed between the device and the web Cockpit; the engine relays them in memory and cannot read them.
+         * @description Carries the device's key for this takeover. Images and input are sealed between the device and the web Cockpit; the engine relays them in memory and neither opens nor stores them. The engine hands over the keys, so both sides trust it to pass them on unchanged.
          */
         post: {
             parameters: {
@@ -17157,6 +17157,15 @@ export interface paths {
                 };
                 /** @description Not found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The client secret would go to a sign-in service you have not confirmed */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -41934,7 +41943,10 @@ export interface components {
             session_token?: string;
             /** @description PKCS#8 PEM private key for signed_jwt. Secret; never returned. */
             private_key?: string;
-            /** Format: uri */
+            /**
+             * Format: uri
+             * @description enterprise_idp: the identity provider. oauth2_client: the sign-in service you confirm as the recipient of the client secret.
+             */
             issuer?: string;
             id_token?: string;
             /** Format: date-time */

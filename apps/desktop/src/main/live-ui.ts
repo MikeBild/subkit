@@ -4,7 +4,12 @@ import {
   TakeoverInputSchema,
 } from "@shared/device/takeover.ts";
 import { globalShortcut, type IpcMainInvokeEvent, ipcMain, nativeTheme, session } from "electron";
-import { type CockpitImage, type CockpitLive, cockpitLive } from "../shared/cockpit-live.ts";
+import {
+  type CockpitImage,
+  type CockpitLive,
+  cockpitLive,
+  liveChatHref,
+} from "../shared/cockpit-live.ts";
 import { dictionary, type Locale } from "../shared/i18n.ts";
 import {
   isLiveUrl,
@@ -87,10 +92,7 @@ export class LiveUi {
   }
 
   chatHref(): string | undefined {
-    const { session_id, source } = this.state;
-    return session_id !== null && source === "chat"
-      ? `/cockpit/chat/${encodeURIComponent(session_id)}`
-      : undefined;
+    return liveChatHref(this.state);
   }
 
   stop(): void {

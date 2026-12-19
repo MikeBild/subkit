@@ -42,6 +42,11 @@ export function latestPageStep(steps: readonly DeviceStepRecord[]): DeviceStepRe
 const REPEATABLE: ReadonlySet<string> = new Set(["browser_open", "browser_press", "browser_fill"]);
 export const STALLED_LIMIT = 3;
 
+function pressed(input: Record<string, unknown>): unknown {
+  if (input.action === "key") return input.key ?? null;
+  return input.action === "scroll" ? (input.direction ?? null) : null;
+}
+
 export function attemptKey(
   spec: Pick<DeviceToolSpec, "name">,
   input: Record<string, unknown>,
@@ -52,7 +57,7 @@ export function attemptKey(
     spec.name,
     input.url ?? null,
     input.action ?? input.mode ?? null,
-    input.key ?? input.direction ?? input.text ?? input.values ?? null,
+    spec.name === "browser_press" ? pressed(input) : (input.text ?? input.values ?? null),
     element?.role ?? null,
     element?.name ?? null,
     element?.href ?? null,
@@ -61,7 +66,10 @@ export function attemptKey(
 
 export function isStuck(steps: readonly DeviceStepRecord[], attempt: string | null): boolean {
   if (attempt === null) return false;
-  const acting = steps.filter((step) => step.attempt !== undefined).slice(0, STALLED_LIMIT);
+  const handed = steps.findIndex((step) => step.tool === "browser_handover");
+  const acting = (handed === -1 ? steps : steps.slice(0, handed))
+    .filter((step) => step.attempt !== undefined)
+    .slice(0, STALLED_LIMIT);
   return (
     acting.length === STALLED_LIMIT &&
     acting.every((step) => step.stalled === true && step.attempt === attempt)
@@ -213,5 +221,11 @@ export function uncertainSignatures(steps: readonly DeviceStepRecord[]): Readonl
 }
 
 export function sameElement(a: ElementFacts | null, b: ElementFacts | undefined): boolean {
-  return a !== null && b !== undefined && a.role === b.role && a.name === b.name;
+  return (
+    a !== null &&
+    b !== undefined &&
+    a.role === b.role &&
+    a.name === b.name &&
+    (a.href ?? null) === (b.href ?? null)
+  );
 }

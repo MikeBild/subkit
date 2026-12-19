@@ -44,7 +44,13 @@ export const CredentialBody = z
       .max(16384)
       .optional()
       .describe("PKCS#8 PEM private key for signed_jwt. Secret; never returned."),
-    issuer: z.string().url().optional(),
+    issuer: z
+      .string()
+      .url()
+      .optional()
+      .describe(
+        "enterprise_idp: the identity provider. oauth2_client: the sign-in service you confirm as the recipient of the client secret.",
+      ),
     id_token: z.string().min(1).optional(),
     expires_at: z.iso.datetime({ offset: true }).optional(),
     client_id: z.string().min(1).optional(),
@@ -259,11 +265,20 @@ export const attachConnectorCredentialsOperation = defineOperation<
         environment: connector.environment,
         client_id: body.client_id,
         client_secret: body.client_secret,
+        confirmed_issuer: body.issuer,
         actor_id: principal.id,
         actor,
         request_source: scope.request_source ?? "api",
       });
       if (saved.ok) return { id: saved.credential_id };
+      if (saved.reason === "issuer_unconfirmed")
+        return reject.status(
+          409,
+          "mcp_oauth_issuer_unconfirmed",
+          `this MCP server signs in at ${saved.issuer}, which would receive the client secret; nothing was saved`,
+          { issuer: saved.issuer },
+          "check the address, then send the request again with issuer set to it",
+        );
       return saved.reason === "not_oauth2"
         ? reject.badRequest("oauth2_client credentials require an mcp connector that uses oauth2")
         : reject.status(
@@ -331,6 +346,7 @@ export const attachConnectorCredentialsOperation = defineOperation<
     errors: {
       400: "Bad request",
       404: "Not found",
+      409: "The client secret would go to a sign-in service you have not confirmed",
       502: "The sign-in service of the MCP server could not be found",
     },
     toInput: ({ param, json }) => ({

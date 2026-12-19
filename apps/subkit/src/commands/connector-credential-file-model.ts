@@ -23,13 +23,17 @@ export const CREDENTIAL_MODE_FIELDS: Readonly<
   connection: { connection_id: "string" },
 };
 
+const OPTIONAL_FIELDS: Partial<Record<CredentialMode, string>> = {
+  aws_sigv4: "[+session_token]",
+  oauth2_client: "[+issuer]",
+};
 const CREDENTIAL_MODES = Object.keys(CREDENTIAL_MODE_FIELDS) as CredentialMode[];
 const CREDENTIAL_EXAMPLE = '{"mode":"bearer","token":"…"}';
 
 const modeShape = (mode: CredentialMode): string => {
   const fields = Object.keys(CREDENTIAL_MODE_FIELDS[mode]);
   const required = fields.length > 0 ? fields.join("+") : "no fields";
-  return mode === "aws_sigv4" ? `${mode}→${required}[+session_token]` : `${mode}→${required}`;
+  return `${mode}→${required}${OPTIONAL_FIELDS[mode] ?? ""}`;
 };
 
 export const CREDENTIAL_SHAPE_HELP = `JSON object with a \`mode\` and the fields it needs: ${CREDENTIAL_MODES.filter(

@@ -33524,7 +33524,8 @@
           },
           "issuer": {
             "type": "string",
-            "format": "uri"
+            "format": "uri",
+            "description": "enterprise_idp: the identity provider. oauth2_client: the sign-in service you confirm as the recipient of the client secret."
           },
           "id_token": {
             "type": "string",
@@ -69827,7 +69828,7 @@
           "device-runner"
         ],
         "summary": "Answer a person who opened the takeover in the web Cockpit",
-        "description": "Carries the device's key for this takeover. Images and input are sealed between the device and the web Cockpit; the engine relays them in memory and cannot read them.",
+        "description": "Carries the device's key for this takeover. Images and input are sealed between the device and the web Cockpit; the engine relays them in memory and neither opens nor stores them. The engine hands over the keys, so both sides trust it to pass them on unchanged.",
         "parameters": [
           {
             "schema": {
@@ -79303,6 +79304,16 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The client secret would go to a sign-in service you have not confirmed",
             "content": {
               "application/json": {
                 "schema": {

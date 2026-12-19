@@ -4,7 +4,7 @@ import type { DeviceAdapter } from "../adapter.ts";
 import { command } from "./actions.fixture.ts";
 import { withTakeover } from "./takeover-handover.ts";
 
-function setup(answer: DeviceResult, page: DeviceResult, starts = true) {
+function setup(answer: DeviceResult, start: () => Promise<boolean> = async () => true) {
   const log: string[] = [];
   const adapter = (name: string, run: (command: DeviceCommand) => DeviceResult): DeviceAdapter => ({
     name,
@@ -17,10 +17,10 @@ function setup(answer: DeviceResult, page: DeviceResult, starts = true) {
   });
   const wrapped = withTakeover({
     handover: adapter("person", () => answer),
-    browser: adapter("subkit", () => page),
+    handedBack: async (partition) => void log.push(`handed back ${partition}`),
     pause: async () => void log.push("pause"),
     takeover: () => ({
-      start: async () => starts,
+      start,
       input: () => "sent",
       end: async () => void log.push("end"),
     }),
@@ -35,48 +35,37 @@ function setup(answer: DeviceResult, page: DeviceResult, starts = true) {
 }
 
 const back: DeviceResult = { status: "done", output: { handed_back: true }, evidence: {} };
-const page: DeviceResult = {
-  status: "done",
-  output: { url: "https://shop.example/account", title: "Account", snapshot: { snapshot: "x" } },
-  evidence: {},
-};
-
-test("after the hand-back SubKit reads the page again and continues from there", async () => {
-  const { log, run } = setup(back, page);
-  expect(await run("browser.handover", { reason: "sign_in", partition: "p1" })).toMatchObject({
-    status: "done",
-    output: { handed_back: true, title: "Account" },
-  });
-  expect(log.slice(0, 3)).toEqual([
+test("after the hand-back SubKit learns that, and nothing about the page", async () => {
+  const { log, run } = setup(back);
+  expect(await run("browser.handover", { reason: "sign_in", partition: "p1" })).toEqual(back);
+  expect(log).toEqual([
     "pause",
     "opened",
     expect.stringContaining("person browser.handover"),
+    "handed back p1",
+    "closed",
+    "end",
   ]);
-  expect(log.slice(3, 5)).toEqual(["closed", "end"]);
-  expect(log[5]).toContain("subkit browser.snapshot");
-  expect(log[5]).not.toContain("reason");
 });
 
-test("a stopped takeover closes the stream and reads nothing", async () => {
-  const { log, run } = setup({ status: "stopped" }, page);
+test("a stopped takeover closes the stream and hands nothing back", async () => {
+  const { log, run } = setup({ status: "stopped" });
   expect(await run("browser.handover", { reason: "sign_in" })).toEqual({ status: "stopped" });
   expect(log).toContain("end");
-  expect(log.some((line) => line.startsWith("subkit"))).toBe(false);
+  expect(log.some((line) => line.startsWith("handed back"))).toBe(false);
 });
 
-test("a page that cannot be read still counts as handed back", async () => {
-  const { run } = setup(back, { status: "failed", code: "x", detail: "y" });
-  expect(await run("browser.handover", { reason: "sign_in" })).toEqual(back);
-});
-
-test("without an image the person is told and can still hand back", async () => {
-  const { log, run } = setup(back, page, false);
+test.each([
+  ["reports no image", async () => false],
+  ["breaks", async () => Promise.reject(new Error("no proxy"))],
+])("when the live page %s the person is told and can still hand back", async (_name, start) => {
+  const { log, run } = setup(back, start);
   expect((await run("browser.handover", { reason: "sign_in" })).status).toBe("done");
   expect(log).toContain("unavailable");
 });
 
 test("an app handover keeps its own way", async () => {
-  const { log, run } = setup(back, page);
+  const { log, run } = setup(back);
   await run("computer.handover", { reason: "sign_in" });
   expect(log).toHaveLength(1);
 });

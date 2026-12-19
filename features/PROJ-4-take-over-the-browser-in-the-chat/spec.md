@@ -1,6 +1,6 @@
 # PROJ-4: Take over the browser from the chat
 
-When SubKit needs the person in the browser, for example to sign in, the live page opens in the side panel of the chat. The person clicks, types and scrolls there, in SubKit Desktop and in the web Cockpit, and hands the page back. SubKit then reads the page again and continues.
+When SubKit needs the person in the browser, for example to sign in, the live page opens in the side panel of the chat. The person clicks, types and scrolls there, in SubKit Desktop and in the web Cockpit, and hands the page back. SubKit then takes a new snapshot of the page and continues.
 
 ## User stories
 
@@ -13,14 +13,16 @@ When SubKit needs the person in the browser, for example to sign in, the live pa
 - AC-1: During a `browser.handover` command in SubKit Desktop the side panel shows the page, and a click, typed text and a scroll change the page in the browser.
 - AC-2: In the web Cockpit the side panel shows the page to the person who owns the device and the conversation, and a click, typed text and a scroll return a new image of the changed page.
 - AC-3: Input is refused with `not_ready` until the first image of this takeover was shown.
-- AC-4: Another person, an API key, a delegated token, a task run and a closed or finished takeover each receive 404 or 403, and no image.
+- AC-4: Another person, an API key, a delegated token, a signed-out session and a closed or finished takeover each receive 404 or 403, and no image.
 - AC-5: The engine only relays sealed messages: a test password typed in the web Cockpit appears in no request body, database row, log line, audit entry, event or model input in readable form.
 - AC-6: A message that was changed, repeated or reordered is dropped by the device and does not reach the page.
 - AC-7: When the connection of the web Cockpit drops, the command keeps waiting, the panel shows “Reconnect”, and no input is sent again after the reconnect.
-- AC-8: “Hand back to SubKit” ends the takeover, closes the local image stream, and the tool result contains the fresh page state.
+- AC-8: “Hand back to SubKit” ends the takeover, closes the local image stream, and the tool result says that the person handed back, without any page content. SubKit needs a new snapshot before its next step.
 - AC-9: A new chat message and “Stop” both end the takeover, and later input is refused.
 - AC-10: While the person is in control, a browser command of SubKit returns `person_in_control` without touching the page, and no image is taken for SubKit.
 - AC-11: With an older SubKit Desktop the panel shows the status, the steps and the hint to hand back on the device, and no controls.
+- AC-12: After the hand-back a snapshot of the page shows a placeholder where the person typed, and the returned page address contains no credentials, fragment or sensitive query value.
+- AC-13: When a task run hands over, the chat of that run shows the live page, and the live view link of SubKit Desktop opens that chat.
 
 ## Security
 
@@ -29,7 +31,8 @@ When SubKit needs the person in the browser, for example to sign in, the live pa
 | Typed text, page images | Read in the engine, a proxy, a log or a crash report | The web Cockpit and the device agree on a key per takeover (ECDH P-256, HKDF, AES-256-GCM). The engine relays sealed messages and holds them in memory only. |
 | Same | An engine that actively swaps the keys | Not covered. The engine also serves the Cockpit code, so it stays trusted for active attacks. The documentation says so. |
 | Input | Repeated, reordered or moved to another takeover | Direction, command id and a rising counter are bound to every sealed message. |
-| Takeover | Use by another person or a script | Browser session of the person who owns the device and the conversation, CSRF header, and a claimed `browser.handover` command. The check runs again for every request. |
+| Typed text after the takeover | Read back by SubKit from a form field or the page address | The device hides the values the person entered and removes credentials, fragments and sensitive query values from addresses. The handover itself returns no page content. |
+| Takeover | Use by another person or a script | Browser session of the person who owns the device and the conversation, CSRF header, and a claimed `browser.handover` command. The check runs again for every request and every few seconds on an open stream, so signing out ends it. |
 | Local image stream | Another program on the computer connects to the port, reads what SubKit types or sends input | The browser tool opens this stream by itself. SubKit closes it before the browser starts and checks again before every input; without a closed stream nothing is typed. It is open during a takeover only. Programs of the same macOS user are inside the trust boundary for that time, as for the browser profile. |
 | Page scripts and tool messages | Leave the device with the stream | The device forwards image, size and address only and drops every other message type. |
 | Navigation | Leave the allowed sites | Back and reload only. The network rules of the browser stay active. No free address field. |

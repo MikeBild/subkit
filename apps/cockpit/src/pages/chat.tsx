@@ -235,8 +235,10 @@ export function ChatPage() {
   const dialogs = useConversationDialogs({ activeId, startNew: () => startNew() });
   const current = detail.data?.conversation;
   const detailsOpen = Boolean(current) && panels.detailsOpen;
+  const run = detail.data ? runMarker(detail.data.draft) : null;
   const liveView = useLiveView({
     conversationId: activeId ?? null,
+    taskRunId: run?.taskRunId ?? null,
     calls: detail.data?.tool_calls ?? NO_CALLS,
     running: turn.liveCalls,
     busy: turn.sendPending || decidePending,
@@ -250,7 +252,6 @@ export function ChatPage() {
     reveal: panels.revealDetails,
   });
   const resume = detail.data?.resume_summary;
-  const run = detail.data ? runMarker(detail.data.draft) : null;
   const storedPlaybook = detail.data?.playbook ?? null;
   const questions = useChatQuestions(detail.data);
   const { pendingDecision, pendingChoice, pendingForm, pendingText, clock, open } = questions;

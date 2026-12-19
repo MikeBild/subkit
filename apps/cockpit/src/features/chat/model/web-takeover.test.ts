@@ -22,7 +22,11 @@ const image: TakeoverFrame = {
 };
 const reload: TakeoverInput = { type: "reload" };
 
-function setup(options: { joined?: boolean; fail?: boolean } = {}) {
+function setup(
+  options: { joined?: boolean; fail?: boolean; early?: number; silent?: number } = {},
+) {
+  let early = options.early ?? 0;
+  let silent = options.silent ?? 0;
   const phases: TakeoverPhase[] = [];
   const frames: TakeoverFrame[] = [];
   const sent: Uint8Array[] = [];
@@ -38,6 +42,14 @@ function setup(options: { joined?: boolean; fail?: boolean } = {}) {
     {
       join: async (publicKey) => {
         if (options.joined === false) return null;
+        if (early > 0) {
+          early -= 1;
+          return "not_yet";
+        }
+        if (silent > 0) {
+          silent -= 1;
+          return { command_id: "c1", viewer_id: "v1" };
+        }
         const keys = await createTakeoverKeys();
         device = await createTakeoverSeal({
           side: "device",
@@ -67,13 +79,14 @@ function setup(options: { joined?: boolean; fail?: boolean } = {}) {
       },
     },
     { phase: (phase) => void phases.push(phase), frame: (next) => void frames.push(next) },
+    { pause: async () => {}, answerMs: options.silent ? 5 : 10_000 },
   );
   const show = async () => {
     const sealed = await device?.seal(packTakeoverFrame(image));
     push("frame", { sealed: btoa(String.fromCharCode(...(sealed ?? []))) });
   };
   const until = async (done: () => boolean) => {
-    for (let i = 0; i < 300 && !done(); i += 1) await new Promise((next) => setTimeout(next, 1));
+    for (let i = 0; i < 20_000 && !done(); i += 1) await new Promise((next) => setImmediate(next));
     expect(done()).toBe(true);
   };
   const read = async (index: number) => {
@@ -150,4 +163,25 @@ test("only the newest of several pointer moves is sent", () => {
     reload,
     move(0.3),
   ]);
+});
+
+test.each([
+  ["the computer has not picked the handover up yet", { early: 3 }],
+  ["the computer missed the first request", { silent: 1 }],
+])("the page still appears when %s", async (_name, options) => {
+  const at = setup(options);
+  await at.until(() => at.ready() !== null);
+  await at.show();
+  await at.until(() => at.phases.at(-1) === "live");
+  expect(at.phases).toEqual(["connecting", "live"]);
+  at.takeover.close();
+});
+
+test("a handover that never starts ends with a way on", async () => {
+  const never = setup({ early: Number.POSITIVE_INFINITY });
+  await never.takeover.done;
+  expect(never.phases.at(-1)).toBe("elsewhere");
+  const mute = setup({ silent: 99 });
+  await mute.takeover.done;
+  expect(mute.phases.at(-1)).toBe("elsewhere");
 });

@@ -1,10 +1,11 @@
-import { and, desc, eq, gte, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, or } from "drizzle-orm";
 import {
   conversations,
   type Db,
   deviceCommands,
   deviceRunners,
   runtimeConfigReplicas,
+  taskRuns,
 } from "../../db/index.ts";
 import { REPLICA_LEASE_MS } from "../../runtime-config/index.ts";
 import type { TakeoverTarget } from "../core/takeover-relay.ts";
@@ -31,18 +32,28 @@ export async function viewerTakeover(
         isNull(deviceRunners.revoked_at),
       ),
     )
+    .leftJoin(
+      taskRuns,
+      and(
+        eq(taskRuns.tenant_id, deviceCommands.tenant_id),
+        eq(taskRuns.id, deviceCommands.task_run_id),
+      ),
+    )
     .innerJoin(
       conversations,
       and(
         eq(conversations.tenant_id, deviceCommands.tenant_id),
-        eq(conversations.id, deviceCommands.conversation_id),
+        or(
+          eq(conversations.id, deviceCommands.conversation_id),
+          eq(conversations.id, taskRuns.conversation_id),
+        ),
         eq(conversations.owner_id, input.user_id),
       ),
     )
     .where(
       and(
         eq(deviceCommands.tenant_id, input.tenant_id),
-        eq(deviceCommands.conversation_id, input.conversation_id),
+        eq(conversations.id, input.conversation_id),
         RUNNING_HANDOVER,
       ),
     )

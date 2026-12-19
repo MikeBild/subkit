@@ -30,8 +30,9 @@ function str(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
-const REF_LINE = /^(\s*)-\s*([A-Za-z]+)(?:\s+"((?:[^"\\]|\\.)*)")?[^\n]*[[ ,]ref=(e[0-9]+)[\],]/u;
-const URL_ATTRIBUTE = /[[,\s]url=(\S+)\]\s*:?\s*$/u;
+const REF_LINE =
+  /^(\s*)-\s*([A-Za-z]+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\[(?:(?!url=|ref=)[^\],\s][^\],]*,\s*)*ref=(e[0-9]+)(?=[\],])/u;
+const URL_ATTRIBUTE = /^(?:,\s*(?!url=)[^\],\s][^\],]*)*,\s*url=(\S+)\]\s*:?\s*$/u;
 const URL_LINE = /^(\s*)-\s*\/url:\s*(\S+)\s*$/u;
 
 export function browserRefKey(ref: string): string {
@@ -39,37 +40,19 @@ export function browserRefKey(ref: string): string {
 }
 
 const NODE_LINE = /^(\s*)-\s*([A-Za-z]+)(?:\s+"((?:[^"\\]|\\.)*)")?/u;
-const DIALOG_ROLES: ReadonlySet<string> = new Set(["dialog", "alertdialog"]);
-const SECTION_ROLES: ReadonlySet<string> = new Set([
-  ...DIALOG_ROLES,
-  "region",
-  "form",
-  "main",
-  "article",
-  "navigation",
-  "banner",
-  "contentinfo",
-  "complementary",
-]);
-const CONTAINER_MAX_CHARS = 400;
+const CONSENT_SECTIONS: ReadonlySet<string> = new Set(["dialog", "alertdialog", "region", "form"]);
+const SECTION_MAX_CHARS = 6_000;
+const FIELD_VALUE = /^\s*-\s*[A-Za-z]+(?:\s+"(?:[^"\\]|\\.)*")?\s*\[[^\]]*\]:\s*\S/mu;
+const LINE_LIKE_TEXT = /^\s*-\s*StaticText\s+"(?:(?:[^"\\]|\\.)*\\n)?\s*-(?:\s|"|\\n)/mu;
 
 interface Frame {
   readonly indent: number;
   readonly role: string;
-  readonly name: string;
-  heading: string;
-  text: string;
+  readonly section: { text: string } | null;
 }
 
-function containerOf(frames: readonly Frame[]): string | null {
-  const labels: string[] = [];
-  for (const frame of frames.toReversed()) {
-    const section = SECTION_ROLES.has(frame.role);
-    labels.push(section ? frame.name : "", frame.heading, frame.text);
-    if (section) break;
-  }
-  const label = labels.filter((part) => part.length > 0).join(" ");
-  return label.length === 0 ? null : label.slice(0, CONTAINER_MAX_CHARS);
+function mayHoldForgedLines(text: string): boolean {
+  return FIELD_VALUE.test(text) && LINE_LIKE_TEXT.test(text);
 }
 
 function enterNode(frames: Frame[], line: string): void {
@@ -79,38 +62,57 @@ function enterNode(frames: Frame[], line: string): void {
   const role = node[2] as string;
   const name = node[3] ?? "";
   while (frames.length > 1 && (frames.at(-1) as Frame).indent >= indent) frames.pop();
-  const parent = frames.at(-1) as Frame;
-  if (role === "heading") parent.heading = name;
-  if (role === "StaticText") {
-    const dialog = frames.findLast((frame) => SECTION_ROLES.has(frame.role));
-    if (dialog && DIALOG_ROLES.has(dialog.role) && dialog.text.length < CONTAINER_MAX_CHARS)
-      dialog.text = `${dialog.text} ${name}`.trim();
-  }
-  frames.push({ indent, role, name, heading: "", text: "" });
+  const section = CONSENT_SECTIONS.has(role) ? { text: "" } : null;
+  frames.push({ indent, role, section });
+  if (name.length > 0)
+    for (const frame of frames)
+      if (frame.section) frame.section.text = `${frame.section.text} ${name}`.trim();
+}
+
+function sectionText(sections: readonly { readonly text: string }[]): string | null {
+  const text = sections[0]?.text ?? "";
+  return text.length === 0 || text.length > SECTION_MAX_CHARS ? null : text;
 }
 
 function refsFromText(text: string): Record<string, ElementFacts> {
   const refs: Record<string, ElementFacts> = {};
-  const frames: Frame[] = [{ indent: -1, role: "", name: "", heading: "", text: "" }];
+  const sections = new Map<string, readonly { text: string }[]>();
+  const repeated = new Set<string>();
+  const frames: Frame[] = [{ indent: -1, role: "", section: null }];
   let last: { ref: string; indent: number } | null = null;
   for (const line of text.split("\n")) {
     enterNode(frames, line);
     const found = REF_LINE.exec(line);
     if (found) {
       const ref = found[4] as string;
-      const container = containerOf(frames.slice(0, -1));
+      last = { ref, indent: (found[1] as string).length };
+      if (ref in refs) {
+        repeated.add(ref);
+        continue;
+      }
       refs[ref] = {
         role: found[2] as string,
         name: str(found[3]),
-        href: URL_ATTRIBUTE.exec(line.slice(line.lastIndexOf(`ref=${ref}`)))?.[1] ?? null,
-        ...(container === null || found[2] === "heading" ? {} : { container }),
+        href: URL_ATTRIBUTE.exec(line.slice(found[0].length))?.[1] ?? null,
       };
-      last = { ref, indent: (found[1] as string).length };
+      sections.set(
+        ref,
+        frames.slice(0, -1).flatMap((frame) => (frame.section ? [frame.section] : [])),
+      );
       continue;
     }
     const url = URL_LINE.exec(line);
     if (url && last && (url[1] as string).length > last.indent)
       refs[last.ref] = { ...(refs[last.ref] as ElementFacts), href: url[2] as string };
+  }
+  const forged = mayHoldForgedLines(text);
+  for (const [ref, facts] of Object.entries(refs)) {
+    if (repeated.has(ref)) {
+      refs[ref] = { ...facts, href: null };
+      continue;
+    }
+    const container = forged ? null : sectionText(sections.get(ref) ?? []);
+    if (container !== null) refs[ref] = { ...facts, container };
   }
   return refs;
 }

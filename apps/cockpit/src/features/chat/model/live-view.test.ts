@@ -123,6 +123,7 @@ test("without the desktop app the steps come from the conversation", () => {
   expect(liveFromCalls("c", asking, [], false)?.status).toBe("asking");
   const handover = [{ callId: "6", toolName: "browser_handover", done: false }];
   expect(liveFromCalls("c", [], handover, true)?.status).toBe("handover");
+  expect(liveFromCalls("c", [], handover, false)?.status).toBe("handover");
   expect(
     liveFromCalls("c", calls, [{ callId: "4", toolName: "browser_press", done: false }], true)
       ?.steps,

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import type { TakeoverFrame } from "@shared/device/takeover.ts";
 import {
   createTakeoverKeys,
@@ -8,10 +8,12 @@ import {
   unpackTakeoverFrame,
 } from "@shared/device/takeover-seal.ts";
 import { createSseParser, type SseFrame } from "@shared/sse.ts";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { createConversation } from "../../conversations/service/index.ts";
-import { deviceCommands } from "../../db/schema/index.ts";
+import { deviceCommands, sessions, taskRuns, tasks, users } from "../../db/schema/index.ts";
+import { builtinRoleId } from "../../rbac/roles.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
+import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import {
   call,
   enroll,
@@ -21,6 +23,8 @@ import {
   tearDownDeviceRunner,
 } from "./device-runner-fixtures.ts";
 import { browserSessionHeaders } from "./setup.ts";
+
+const nextUuid = createDeterministicUuidFactory(0x7a6e);
 
 const originalMasterKey = testEnv.MASTER_KEY;
 const PASSWORD = "dummy-takeover-password";
@@ -55,21 +59,21 @@ async function waitingHandover(state: "claimed" | "done" = "claimed") {
     { tenant_id: harness.server.tenantId, actor_id: harness.server.userId },
     harness.server.db,
   );
-  const command_id = createHash("sha256").update(randomUUID()).digest("hex");
+  const command_id = createHash("sha256").update(nextUuid()).digest("hex");
   await harness.server.db.insert(deviceCommands).values({
     id: command_id,
     tenant_id: harness.server.tenantId,
     device_id: runner.device_id,
     conversation_id: conversation.id,
-    step_id: randomUUID(),
+    step_id: nextUuid(),
     kind: "browser.handover",
     effect: "read",
     args: { reason: "sign_in" },
     state,
     generation: 0,
-    deadline_at: new Date(Date.now() + 600_000),
-    claimed_at: new Date(),
-    ...(state === "done" ? { finished_at: new Date(), result: { status: "done" } } : {}),
+    deadline_at: new Date(Date.now() + 600_000), // allow-wall-clock: the engine compares it with the live clock
+    claimed_at: new Date(), // allow-wall-clock: the engine compares it with the live clock
+    ...(state === "done" ? { finished_at: new Date(), result: { status: "done" } } : {}), // allow-wall-clock: the engine compares it with the live clock
   });
   return { conversation_id: conversation.id, command_id };
 }
@@ -219,6 +223,121 @@ describe("takeover from the web Cockpit", () => {
     const finished = await waitingHandover("done");
     expect((await join(finished.conversation_id, session, public_key)).status).toBe(404);
   });
+
+  test("another person of the workspace gets no page, and cannot hand back", async () => {
+    const { conversation_id } = await waitingHandover();
+    const [other] = await harness.server.db
+      .insert(users)
+      .values({
+        tenant_id: harness.server.tenantId,
+        email: `${nextUuid()}@example.test`,
+        role_id: await builtinRoleId(harness.server.db, "member"),
+      })
+      .returning({ id: users.id });
+    const stranger = {
+      ...(await browserSessionHeaders(harness.server, String(other?.id))),
+      "x-subkit-client": "cockpit",
+    };
+    const { public_key } = await createTakeoverKeys();
+    const answers = [
+      await join(conversation_id, stranger, public_key),
+      await fetch(url(conversation_id, "/hand-back"), { method: "POST", headers: stranger }),
+      await fetch(url(conversation_id, `/${nextUuid()}/stream`), { headers: stranger }),
+    ];
+    expect(answers.map((answer) => answer.status)).toEqual([404, 404, 404]);
+  });
+
+  test("input without a declared length is still limited", async () => {
+    const { conversation_id } = await waitingHandover();
+    let sent = 0;
+    const answer = await fetch(url(conversation_id, `/${nextUuid()}/input`), {
+      method: "POST",
+      headers: { ...session, "content-type": "application/octet-stream" },
+      body: new ReadableStream({
+        pull(controller) {
+          sent += 1;
+          if (sent > 64) controller.close();
+          else controller.enqueue(new Uint8Array(64 * 1024));
+        },
+      }),
+    });
+    expect(answer.status).toBe(413);
+  });
+
+  test("a task's handover is taken over in the conversation of its run", async () => {
+    const { conversation_id, command_id } = await waitingHandover();
+    const { tenantId, userId, db } = harness.server;
+    const fingerprint = "a".repeat(64);
+    const [task] = await db
+      .insert(tasks)
+      .values({
+        locale: "en",
+        tenant_id: tenantId,
+        name: `takeover-${command_id.slice(0, 8)}`,
+        owner_id: userId,
+        goal: "goal",
+        done_when: "done",
+        plan: {},
+        bindings: { workflow_ids: [], connector_ids: [], skill_slugs: [], web_search: false },
+        environment: "dev",
+        fingerprint,
+        description_source: "human",
+        category_source: "human",
+      })
+      .returning();
+    const [run] = await db
+      .insert(taskRuns)
+      .values({
+        tenant_id: tenantId,
+        task_id: String(task?.id),
+        task_revision: 1,
+        fingerprint,
+        trigger: "manual",
+        state: "running",
+        deadline_at: new Date(Date.now() + 600_000), // allow-wall-clock: the engine compares it with the live clock
+        trace_id: "a".repeat(32),
+        conversation_id,
+      })
+      .returning();
+    await db
+      .update(deviceCommands)
+      .set({ conversation_id: null, task_run_id: String(run?.id) })
+      .where(and(eq(deviceCommands.tenant_id, tenantId), eq(deviceCommands.id, command_id)));
+    const device = await deviceStream();
+    const { public_key } = await createTakeoverKeys();
+    const joined = await join(conversation_id, session, public_key);
+    expect(joined.status).toBe(200);
+    expect(await joined.json()).toMatchObject({ command_id });
+    await device.close();
+  });
+
+  test("signing out ends an open page", async () => {
+    const { conversation_id } = await waitingHandover();
+    const device = await deviceStream();
+    const { tenantId, userId, db } = harness.server;
+    const leaving = {
+      ...(await browserSessionHeaders(harness.server, userId)),
+      "x-subkit-client": "cockpit",
+    };
+    const [latest] = await db
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(eq(sessions.tenant_id, tenantId))
+      .orderBy(desc(sessions.created_at))
+      .limit(1);
+    const { public_key } = await createTakeoverKeys();
+    const joined = await join(conversation_id, leaving, public_key);
+    const { viewer_id } = (await joined.json()) as { viewer_id: string };
+    const viewer = sse(
+      await fetch(url(conversation_id, `/${viewer_id}/stream`), { headers: leaving }),
+    );
+    await db
+      .update(sessions)
+      .set({ revoked_at: new Date() }) // allow-wall-clock: the engine compares it with the live clock
+      .where(and(eq(sessions.tenant_id, tenantId), eq(sessions.id, String(latest?.id))));
+    expect(await viewer.next("ended")).toEqual({});
+    await device.close();
+  }, 20_000);
 
   test("with the device offline the person learns it at once", async () => {
     const { conversation_id } = await waitingHandover();

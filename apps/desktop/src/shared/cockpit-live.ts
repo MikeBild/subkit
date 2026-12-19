@@ -58,3 +58,10 @@ export function cockpitLive(state: LiveState, image_at: number | null): CockpitL
     stoppable: stopAvailable(state),
   };
 }
+
+export function liveChatHref(state: Pick<LiveState, "session_id" | "source">): string | undefined {
+  if (state.session_id === null) return undefined;
+  const id = encodeURIComponent(state.session_id);
+  if (state.source === "chat") return `/cockpit/chat/${id}`;
+  return state.source === "task" ? `/cockpit/task-runs/${id}` : undefined;
+}

@@ -422,7 +422,7 @@ export async function executeDeviceTool(
     const locale = await languageFor(ctx.tenant_id, db, ctx.locale);
     const target = confirmationTarget(spec.name, assembled.step, locale, {
       role: resolved.element?.role ?? null,
-      key: spec.name === "browser_press" && typeof input.key === "string" ? input.key : null,
+      key: spec.name === "browser_press" && input.action === "key" ? text(input, "key") : null,
     });
     const question = confirmationQuestion(locale, target);
     await recordPendingCommand(db, ctx.tenant_id, tool_call_id, pending);

@@ -28,9 +28,19 @@ const KEY_CODES: Record<TakeoverKey, number> = {
 
 const SHIFT = 8;
 
+export type PointerButton = Extract<TakeoverInput, { type: "pointer" }>["button"];
+
+export function heldButton(held: PointerButton | null, input: TakeoverInput): PointerButton | null {
+  if (input.type !== "pointer" || input.action === "move") return held;
+  return input.action === "down" ? input.button : null;
+}
+
+const BUTTON_BITS: Record<string, number> = { left: 1, right: 2, middle: 4 };
+
 export function streamMessages(
   input: TakeoverInput,
   size: PageSize,
+  held: PointerButton | null = null,
 ): readonly Record<string, unknown>[] {
   const at = (x: number, y: number) => ({
     x: Math.min(Math.round(x * size.width), size.width - 1),
@@ -44,7 +54,11 @@ export function streamMessages(
           type: "input_mouse",
           eventType: eventType[input.action],
           ...at(input.x, input.y),
-          ...(input.action === "move" ? {} : { button: input.button, clickCount: input.clicks }),
+          ...(input.action !== "move"
+            ? { button: input.button, clickCount: input.clicks }
+            : held === null
+              ? {}
+              : { button: held, buttons: BUTTON_BITS[held] ?? 0 }),
         },
       ];
     }

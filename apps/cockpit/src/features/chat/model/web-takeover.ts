@@ -12,6 +12,9 @@ import {
 } from "@shared/device/takeover-seal.ts";
 
 export const DEVICE_ANSWER_MS = 10_000;
+export const JOIN_RETRY_MS = 1_500;
+export const JOIN_TRIES = 20;
+const DEVICE_TRIES = 3;
 
 export type TakeoverPhase =
   | "connecting"
@@ -27,8 +30,13 @@ export interface TakeoverStreamFrame {
   data: string;
 }
 
+export interface JoinedTakeover {
+  command_id: string;
+  viewer_id: string;
+}
+
 export interface WebTakeoverPort {
-  join(publicKey: string): Promise<{ command_id: string; viewer_id: string } | null>;
+  join(publicKey: string): Promise<JoinedTakeover | "not_yet" | null>;
   watch(viewerId: string, signal: AbortSignal): AsyncIterable<TakeoverStreamFrame>;
   send(viewerId: string, sealed: Uint8Array): Promise<void>;
 }
@@ -72,7 +80,16 @@ export function mergeInputs(queue: readonly TakeoverInput[]): TakeoverInput[] {
   return merged;
 }
 
-export function openWebTakeover(port: WebTakeoverPort, events: WebTakeoverEvents): WebTakeover {
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export function openWebTakeover(
+  port: WebTakeoverPort,
+  events: WebTakeoverEvents,
+  timing: { pause: (ms: number) => Promise<void>; answerMs: number } = {
+    pause: wait,
+    answerMs: DEVICE_ANSWER_MS,
+  },
+): WebTakeover {
   const abort = new AbortController();
   let viewer: string | null = null;
   let seal: TakeoverSeal | null = null;
@@ -105,20 +122,38 @@ export function openWebTakeover(port: WebTakeoverPort, events: WebTakeoverEvents
     }
   };
 
-  const run = async () => {
-    if (!takeoverSealAvailable()) return stop("insecure");
-    events.phase("connecting");
+  const joinWhenReady = async (publicKey: string): Promise<JoinedTakeover | null> => {
+    for (let tries = 1; tries <= JOIN_TRIES && !abort.signal.aborted; tries += 1) {
+      const joined = await port.join(publicKey);
+      if (joined !== "not_yet") return joined;
+      await timing.pause(JOIN_RETRY_MS);
+    }
+    return null;
+  };
+
+  const follow = async (): Promise<"silent" | "done"> => {
     const keys = await createTakeoverKeys();
-    const joined = await port.join(keys.public_key);
-    if (abort.signal.aborted) return;
-    if (!joined) return stop("elsewhere");
+    const joined = await joinWhenReady(keys.public_key);
+    if (abort.signal.aborted) return "done";
+    if (!joined) {
+      stop("elsewhere");
+      return "done";
+    }
     viewer = joined.viewer_id;
-    const silent = setTimeout(() => stop("elsewhere"), DEVICE_ANSWER_MS);
+    seal = null;
+    const attempt = new AbortController();
+    let answered = false;
+    const silent = setTimeout(() => attempt.abort(), timing.answerMs);
+    const signal = AbortSignal.any([abort.signal, attempt.signal]);
     try {
-      for await (const message of port.watch(joined.viewer_id, abort.signal)) {
-        if (abort.signal.aborted) return;
-        if (message.event === "replaced" || message.event === "ended") return stop(message.event);
+      for await (const message of port.watch(joined.viewer_id, signal)) {
+        if (signal.aborted) break;
+        if (message.event === "replaced" || message.event === "ended") {
+          stop(message.event);
+          return "done";
+        }
         if (message.event === "device_key") {
+          answered = true;
           clearTimeout(silent);
           seal = await createTakeoverSeal({
             side: "viewer",
@@ -131,17 +166,28 @@ export function openWebTakeover(port: WebTakeoverPort, events: WebTakeoverEvents
         if (message.event !== "frame" || !seal) continue;
         const opened = await seal.open(bytesOf(field(message.data, "sealed") ?? ""));
         const frame = opened && unpackTakeoverFrame(opened);
-        if (!frame || abort.signal.aborted) continue;
+        if (!frame || signal.aborted) continue;
         events.frame(frame);
         if (!live) {
           live = true;
           events.phase("live");
         }
       }
-      stop("lost");
+    } catch (error) {
+      if (!attempt.signal.aborted) throw error;
     } finally {
       clearTimeout(silent);
     }
+    if (attempt.signal.aborted && !answered) return "silent";
+    stop("lost");
+    return "done";
+  };
+
+  const run = async () => {
+    if (!takeoverSealAvailable()) return stop("insecure");
+    events.phase("connecting");
+    for (let tries = 1; tries <= DEVICE_TRIES; tries += 1) if ((await follow()) === "done") return;
+    stop("elsewhere");
   };
 
   return {

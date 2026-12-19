@@ -36,6 +36,14 @@ describe("parseCredentialFile", () => {
     [{ mode: "header", headers: { "x-api-key": "k" } }],
     [{ mode: "query", query: { key: "k" } }],
     [{ mode: "oauth2_client", client_id: "c", client_secret: "s" }],
+    [
+      {
+        mode: "oauth2_client",
+        client_id: "c",
+        client_secret: "s",
+        issuer: "https://login.example.com",
+      },
+    ],
     [{ mode: "aws_sigv4", access_key_id: "a", secret_access_key: "s", session_token: "x" }],
   ])("accepts %j unchanged", (raw) => {
     expect(parseCredentialFile(raw)).toEqual(raw as never);

@@ -16,11 +16,11 @@ const frame = (seq: number): TakeoverFrame => ({
 });
 
 const settle = async (done: () => boolean) => {
-  for (let i = 0; i < 200 && !done(); i += 1) await new Promise((next) => setTimeout(next, 1));
+  for (let i = 0; i < 20_000 && !done(); i += 1) await new Promise((next) => setImmediate(next));
   expect(done()).toBe(true);
 };
 
-async function setup(answer = true) {
+async function setup(answer = true, outcomes: (boolean | Error)[] = []) {
   const sent: Uint8Array[] = [];
   const inputs: TakeoverInput[] = [];
   const accepted: string[] = [];
@@ -31,10 +31,13 @@ async function setup(answer = true) {
       return answer;
     },
     send: async (_viewer, sealed) => {
+      const outcome = outcomes.shift() ?? true;
+      if (outcome instanceof Error) throw outcome;
       sent.push(sealed);
-      return true;
+      return outcome;
     },
     input: (input) => void inputs.push(input),
+    pause: async () => {},
     failed: (error) => {
       throw error;
     },
@@ -108,4 +111,15 @@ test("a join the engine does not accept sends no image", async () => {
   await open("v1");
   device.frame(frame(1));
   expect(sent).toHaveLength(0);
+});
+
+test("an image that failed to arrive is sent again before input counts", async () => {
+  const { device, sent, inputs, open, message } = await setup(true, [new Error("offline")]);
+  device.frame(frame(1));
+  const seal = await open("v1");
+  await settle(() => sent.length === 1);
+  expect(unpackTakeoverFrame((await seal.open(sent[0] as Uint8Array)) as Uint8Array)?.seq).toBe(1);
+  await settle(() => sent.length === 1);
+  await device.input("v1", await seal.seal(message([{ type: "text", text: "a" }])));
+  expect(inputs).toHaveLength(1);
 });

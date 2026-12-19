@@ -10,14 +10,21 @@ export const PAGE_PROBE_SCRIPT = `JSON.stringify((() => {
     const box = el.getBoundingClientRect();
     return box.width > 20 && box.height > 20;
   };
-  const checks = document.querySelectorAll(
-    'iframe[src*="recaptcha/api2/anchor"], iframe[src*="recaptcha/enterprise/anchor"], iframe[src*="hcaptcha.com"], iframe[src*="challenges.cloudflare.com"], #challenge-form, #challenge-stage, #captchacharacters, form[action*="captcha" i]',
+  const length = document.body ? document.body.innerText.trim().length : 0;
+  const walls = document.querySelectorAll(
+    '#challenge-form, #challenge-stage, #captchacharacters, form[action*="captcha" i]',
+  );
+  const widgets = [...document.querySelectorAll(
+    'iframe[src*="recaptcha/api2/anchor"], iframe[src*="recaptcha/enterprise/anchor"], iframe[src*="hcaptcha.com"], iframe[src*="challenges.cloudflare.com"]',
+  )].filter((el) => shown(el) && !el.closest(".grecaptcha-badge"));
+  const fields = [...document.querySelectorAll("input, textarea, select")].filter(
+    (el) => !["hidden", "submit", "button", "checkbox"].includes(el.type) && shown(el),
   );
   return {
     ready: document.readyState,
     status: navigation && navigation.responseStatus ? navigation.responseStatus : 0,
-    check: [...checks].some(shown),
-    text: document.body ? document.body.innerText.trim().length : 0,
+    check: [...walls].some(shown) || (widgets.length > 0 && fields.length === 0 && length < 600),
+    text: length,
   };
 })())`;
 

@@ -4,7 +4,13 @@ import {
   type TakeoverFrame,
   type TakeoverInput,
 } from "@shared/device/takeover.ts";
-import { type PageSize, streamEvent, streamMessages } from "./takeover-wire.ts";
+import {
+  heldButton,
+  type PageSize,
+  type PointerButton,
+  streamEvent,
+  streamMessages,
+} from "./takeover-wire.ts";
 
 export interface StreamSocket {
   send(message: string): void;
@@ -40,6 +46,7 @@ export function createTakeover(options: TakeoverOptions): Takeover {
   let socket: StreamSocket | null = null;
   let size: PageSize | null = null;
   let url: string | null = null;
+  let held: PointerButton | null = null;
   let ended: Promise<void> | null = null;
   let budget = { second: 0, used: 0 };
 
@@ -104,7 +111,8 @@ export function createTakeover(options: TakeoverOptions): Takeover {
         });
         return "sent";
       }
-      for (const message of streamMessages(input, size)) socket.send(JSON.stringify(message));
+      for (const message of streamMessages(input, size, held)) socket.send(JSON.stringify(message));
+      held = heldButton(held, input);
       return "sent";
     },
     end,

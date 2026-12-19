@@ -122,11 +122,15 @@ describe("refs resolve against the snapshot taken right before", () => {
     const stalled = record({ tool: "browser_press", attempt: key ?? "", stalled: true });
     expect(isStuck([stalled, record(), stalled, stalled], key)).toBe(true);
     expect(isStuck([stalled, stalled], key)).toBe(false);
+    const handed = record({ tool: "browser_handover", snapshot_id: null });
+    expect(isStuck([handed, stalled, stalled, stalled], key)).toBe(false);
+    expect(isStuck([stalled, stalled, stalled, handed], key)).toBe(true);
     expect(isStuck([stalled, { ...stalled, stalled: false }, stalled], key)).toBe(false);
     expect(isStuck([stalled, { ...stalled, attempt: "other" }, stalled], key)).toBe(false);
     expect(isStuck([stalled, stalled, stalled], null)).toBe(false);
     expect(attemptKey(spec("browser_snapshot"), {}, null)).toBeNull();
     expect(attemptKey(press, { action: "click", ref: "e9" }, element)).toBe(key);
+    expect(attemptKey(press, { action: "click", ref: "e1", key: "Escape" }, element)).toBe(key);
   });
 
   test("browser actions without a ref only take the page origin", () => {
@@ -355,6 +359,12 @@ describe("what a dispatched step leaves behind", () => {
     expect(sameElement({ role: "button", name: "Kaufen" }, { role: "button", name: "Abo" })).toBe(
       false,
     );
+    expect(
+      sameElement(
+        { role: "link", name: "Offer", href: "/offer" },
+        { role: "link", name: "Offer", href: "/pay" },
+      ),
+    ).toBe(false);
     expect(sameElement(null, { role: "button", name: "Kaufen" })).toBe(false);
     expect(sameElement({ role: "button", name: "Kaufen" }, undefined)).toBe(false);
   });

@@ -72,6 +72,30 @@ describe("the term lists", () => {
     }
   });
 
+  test.each([
+    ["Accept", "Cookies. Your membership costs 99 EUR a year.", null],
+    ["OK", "Cookies. Ihre Bestellung ist zahlungspflichtig.", null],
+    ["Accept", "We use cookies. By continuing you accept our terms.", null],
+    ["OK", "Cookies", "/checkout/pay"],
+    ["Accept all cookies", "Cookies", "https://shop.example/account/delete"],
+    ["Accept all cookies", "Cookies", "javascript:pay()//#"],
+    ["Send message about cookies", "Contact", null],
+    ["Confirm booking, uses cookies", "Booking", null],
+    ["Accept cookies and pay 5 €", "Cookies", null],
+    ["Agree", "Cookies. Start your free trial.", null],
+  ])("“%s” in “%s” at %s is no cookie choice", (name, container, href) => {
+    expect(classifyBrowserAction(click(name, { container, href }))).not.toBe("prepare");
+  });
+
+  test.each([
+    ["Accept", "We use cookies for statistics.", null],
+    ["Nur notwendige Cookies", "Cookies", null],
+    ["Reject all", "We use cookies. See our terms.", null],
+    ["Ablehnen", "Cookies", "#"],
+  ])("“%s” in “%s” at %s is a cookie choice", (name, container, href) => {
+    expect(classifyBrowserAction(click(name, { container, href }))).toBe("prepare");
+  });
+
   test("every contract term makes a checkbox a commit", () => {
     for (const term of TERMS_TERMS_LIST) {
       expect([
@@ -208,9 +232,9 @@ describe("classifier details", () => {
   });
 
   test("always-ask needs a commit, except for credential entry", () => {
-    expect(
-      alwaysAskClass(click("Auswahl senden", { container: "Cookie-Einstellungen" })),
-    ).toBeNull();
+    expect(alwaysAskClass(click("Auswahl senden", { container: "Cookie-Einstellungen" }))).toBe(
+      "sending",
+    );
     expect(
       alwaysAskClass(
         { action: "select", page_url: PAGE, role: "combobox", name: "Monat" },

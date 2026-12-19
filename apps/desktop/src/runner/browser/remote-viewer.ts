@@ -20,7 +20,10 @@ export interface RemoteViewerOptions {
   send(viewer_id: string, sealed: Uint8Array): Promise<boolean>;
   input(input: TakeoverInput): void;
   failed(error: unknown): void;
+  pause?(ms: number): Promise<void>;
 }
+
+const RETRY_MS = 1_000;
 
 export interface RemoteViewer {
   join(viewer_id: string, public_key: string): Promise<void>;
@@ -54,6 +57,9 @@ export function createRemoteViewer(options: RemoteViewerOptions): RemoteViewer {
   let sending = false;
   let reading: Promise<void> = Promise.resolve();
 
+  const pause =
+    options.pause ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
   const pump = () => {
     send().catch(options.failed);
   };
@@ -67,10 +73,14 @@ export function createRemoteViewer(options: RemoteViewerOptions): RemoteViewer {
         const frame = waiting;
         waiting = null;
         const sealed = await current.seal.seal(packTakeoverFrame(frame));
-        const taken = await options.send(current.id, sealed).catch(() => true);
+        const taken = await options.send(current.id, sealed).catch(() => null);
         if (viewer !== current) continue;
-        if (taken) current.shown = true;
-        else viewer = null;
+        if (taken === true) current.shown = true;
+        else if (taken === false) viewer = null;
+        else {
+          waiting ??= frame;
+          await pause(RETRY_MS);
+        }
       }
     } finally {
       sending = false;

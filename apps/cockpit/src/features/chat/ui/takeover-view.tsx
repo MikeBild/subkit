@@ -177,9 +177,9 @@ export function TakeoverView({ image, onInput, onHandBack, onReconnect, phase }:
       data-testid="chat-takeover-problem"
     >
       {t(problem)}
-      {phase === "lost" || phase === "replaced" ? (
+      {phase === "lost" || phase === "replaced" || phase === "elsewhere" ? (
         <Button size="sm" variant="outline" onClick={onReconnect} data-testid="chat-takeover-retry">
-          {t(phase === "lost" ? "chat.takeover.reconnect" : "chat.takeover.here")}
+          {t(phase === "replaced" ? "chat.takeover.here" : "chat.takeover.reconnect")}
         </Button>
       ) : null}
     </div>

@@ -11,7 +11,12 @@ import { getMcpConnector, redactUpstreamDetail, updateMcpAuthConfig } from "./re
 
 export type OperatorClientResult =
   | { ok: true; credential_id: string; issuer: string }
-  | { ok: false; reason: "not_oauth2" | "issuer_unresolved" };
+  | { ok: false; reason: "not_oauth2" | "issuer_unresolved" }
+  | { ok: false; reason: "issuer_unconfirmed"; issuer: string };
+
+function sameHost(a: string, b: string): boolean {
+  return URL.canParse(a) && URL.canParse(b) && new URL(a).origin === new URL(b).origin;
+}
 
 export async function saveOperatorOAuthClient(
   db: Db,
@@ -21,6 +26,7 @@ export async function saveOperatorOAuthClient(
     environment: "dev" | "prod";
     client_id: string;
     client_secret: string;
+    confirmed_issuer?: string | undefined;
     actor_id: string;
     actor: Actor;
     request_source: RequestSource;
@@ -64,31 +70,40 @@ export async function saveOperatorOAuthClient(
     });
   }
   if (!issuer) return { ok: false, reason: "issuer_unresolved" };
-  await updateMcpAuthConfig(
-    db,
-    p.tenant_id,
-    p.connector_id,
-    { ...server.auth, client_id: p.client_id, client_id_source: "operator" },
-    { actor_id: p.actor_id, request_source: p.request_source },
-  );
-  const row = await upsertCredential(
-    {
-      tenant_id: p.tenant_id,
-      connector_id: p.connector_id,
-      environment: p.environment,
-      mode: "oauth2_client",
-      value: {
+  if (
+    issuer !== server.auth.issuer &&
+    issuer !== p.confirmed_issuer &&
+    !sameHost(issuer, server.url)
+  )
+    return { ok: false, reason: "issuer_unconfirmed", issuer };
+  const { auth } = server;
+  const row = await db.transaction(async (tx) => {
+    await updateMcpAuthConfig(
+      tx,
+      p.tenant_id,
+      p.connector_id,
+      { ...auth, client_id: p.client_id, client_id_source: "operator" },
+      { actor_id: p.actor_id, request_source: p.request_source },
+    );
+    return upsertCredential(
+      {
+        tenant_id: p.tenant_id,
+        connector_id: p.connector_id,
+        environment: p.environment,
         mode: "oauth2_client",
-        issuer,
-        client_id: p.client_id,
-        client_secret: p.client_secret,
-        entered_by: "operator",
+        value: {
+          mode: "oauth2_client",
+          issuer,
+          client_id: p.client_id,
+          client_secret: p.client_secret,
+          entered_by: "operator",
+        },
+        actor_id: p.actor_id,
+        actor: p.actor,
+        source: "http_route",
       },
-      actor_id: p.actor_id,
-      actor: p.actor,
-      source: "http_route",
-    },
-    db,
-  );
+      tx,
+    );
+  });
   return { ok: true, credential_id: row.id, issuer };
 }

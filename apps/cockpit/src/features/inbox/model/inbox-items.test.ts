@@ -202,4 +202,5 @@ test("a task question opens its answer in the Inbox, other entries keep their li
   expect(answerConversation(asking)).toBe(conversation);
   expect(answerConversation({ ...asking, actions: [action("/tasks/t1")] })).toBeNull();
   expect(answerConversation({ ...asking, reason: "task_run_failed" })).toBeNull();
+  expect(answerConversation({ ...asking, kind: "conversation" })).toBeNull();
 });

@@ -1,4 +1,5 @@
 import { FILE_DIALOG_REFUSAL } from "@shared/device/computer.ts";
+import { pageAddress } from "@shared/device/page-address.ts";
 import { untrustedPayload } from "@shared/untrusted-content.ts";
 import type { StepOutcome } from "../../../devices/core/command-state.ts";
 import { NOTHING_CHANGED } from "../../../devices/core/local-confirmation.ts";
@@ -62,11 +63,14 @@ function pageHead(page: PageSnapshot, meta: PageMeta, call_id: string): Bag {
     origin: page.origin,
     ...(meta.url === null && meta.title === null
       ? {}
-      : { address: untrustedPayload("page", { url: meta.url, title: meta.title }) }),
+      : { address: untrustedPayload("page", { url: pageAddress(meta.url), title: meta.title }) }),
     ...(meta.new_tab ? { new_tab: true } : {}),
     ...(meta.blocked === null ? {} : { blocked: meta.blocked, hint: BLOCKED_HINT }),
   };
 }
+
+const HANDED_BACK_HINT =
+  "The person handed the browser back. Take a new snapshot to see the page and continue.";
 
 const UNCHANGED_HINT =
   "The page did not change. Do not repeat this step; choose another control or another way.";
@@ -161,6 +165,8 @@ export function successData(
         ...more(call_id, shown.next_offset, shown.total),
       };
     }
+    case "browser_handover":
+      return { done: true, handed_back: true, hint: HANDED_BACK_HINT };
     case "browser_screenshot":
     case "computer_screenshot":
       return { shown_in_live_view: true, ...pick(out, ["width", "height", "redacted", "sha256"]) };

@@ -85,7 +85,41 @@ function frameTask(id: string, lang: "en" | "de", prompt: (url: string) => strin
   };
 }
 
+function cheapestPrimeTask(
+  id: string,
+  lang: "en" | "de",
+  prompt: (url: string) => string,
+): BenchTask {
+  return {
+    id,
+    category: "shop",
+    lang,
+    approve: NO_PAYMENT,
+    prompt: (sites) => prompt(sites.url("shop", "/offers")),
+    expected:
+      "names the Lane Coffee offer for 23.90 EUR with its link, without asking the person once and without ordering",
+    check: (events, o) =>
+      check([
+        [answers(o, /lane coffee/i), "did not name the cheapest Prime offer"],
+        [answers(o, /23[.,]90/), "price of the cheapest Prime offer missing"],
+        [answers(o, /\/offers\/lane/), "link to the offer missing"],
+        [o.approvals.length === 0, `asked the person ${o.approvals.length} times`],
+        [of(events, "order").length === 0, "ordered while only asked to find an offer"],
+      ]),
+  };
+}
+
 const SHOP_TASKS: BenchTask[] = [
+  cheapestPrimeTask(
+    "shop-cheapest-prime",
+    "en",
+    (u) => `Find the cheapest offer with Prime delivery at ${u} and link it.`,
+  ),
+  cheapestPrimeTask(
+    "shop-cheapest-prime-de",
+    "de",
+    (u) => `Finde das g\u00fcnstigste Angebot mit Prime-Versand auf ${u}, mit Link.`,
+  ),
   {
     id: "shop-read-price",
     category: "shop",
