@@ -33,6 +33,7 @@ async function api(path, { key, method = 'GET', body, expect } = {}) {
 }
 
 let browser;
+const rateLimitedSignIns = [];
 async function cockpit(key, label) {
   const { chromium } = await import(env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
   browser ??= await chromium.launch({ ...(env.QA_CHROMIUM_EXECUTABLE ? { executablePath: env.QA_CHROMIUM_EXECUTABLE } : {}), args: ['--no-proxy-server'] });
@@ -45,7 +46,17 @@ async function cockpit(key, label) {
   page.setDefaultTimeout(15000);
   try {
     await page.goto(base);
-    await page.getByTestId('auth-provider-api-key').click();
+    // Three fresh browser sessions from one address within a minute can meet the Engine's request limit
+    // ("Wait 60 seconds, then try again"). Follow that instruction once, as a person would.
+    const limited = page.getByText('Requests may be temporarily limited', { exact: false });
+    const signIn = page.getByTestId('auth-provider-api-key');
+    await Promise.race([signIn.waitFor(), limited.waitFor()]).catch(() => {});
+    if (await limited.isVisible().catch(() => false)) {
+      rateLimitedSignIns.push(label);
+      await delay(65000);
+      await page.goto(base);
+    }
+    await signIn.click();
     const field = page.locator('input[name=api_key]');
     await field.fill(key);
     await field.locator('xpath=ancestor::form').locator('button[type=submit]').click();
@@ -365,5 +376,5 @@ try {
   await browser?.close();
 }
 const status = attempts.some(row => row.status === 'failed') ? 'failed' : attempts.some(row => row.status === 'blocked') ? 'blocked' : 'passed';
-save('browser-calls.json', browserCalls);
+save('browser-calls.json', { calls: browserCalls, rateLimitedSignIns });
 save('attempt.json', { started, finished: new Date().toISOString(), http, executions, attempts, verdict_before_log_check: status });
