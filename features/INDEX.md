@@ -42,6 +42,7 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | UI-26 | Web research and watcher workflows work out of the box | Spec ready | features/UI-26-web-research-and-watcher-workflows-work-out-of-t |
 | PROJ-1 | Distinguish non-write chat holds from external writes | Built | features/PROJ-1-distinguish-non-write-chat-holds |
 | PROJ-2 | Use glossary terms in engine chat replies | Spec ready | features/PROJ-2-engine-chat-glossary |
+| PROJ-3 | Browser and app use in SubKit Desktop work out of the box | Built | features/PROJ-3-device-browser-and-apps-out-of-the-box |
 | QA-10 | Automate 2 cli journeys | Spec ready | features/QA-10-automate-2-cli-journeys |
 | QA-12 | Automate 2 cli journeys | Spec ready | features/QA-12-automate-2-cli-journeys |
 | QA-13 | Automate 3 cli journeys | Spec ready | features/QA-13-automate-3-cli-journeys |
@@ -50,3 +51,7 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-11 | Automate 2 desktop journeys | Spec ready | features/QA-11-automate-2-desktop-journeys |
 | QA-16 | Automate 3 cli journeys | Spec ready | features/QA-16-automate-3-cli-journeys |
 | QA-17 | Automate 3 mcp journeys | Spec ready | features/QA-17-automate-3-mcp-journeys |
+| QA-18 | Automate 2 http journeys | Spec ready | features/QA-18-automate-2-http-journeys |
+| QA-14470 | Verify Skills status groups through the rendered inventory table | Spec ready | features/QA-14470-verify-skills-status-groups-through-the-rendered |
+| QA-14473 | Automate 4 mcp journeys | Spec ready | features/QA-14473-automate-4-mcp-journeys |
+| QA-14472 | Automate 4 cli journeys | Spec ready | features/QA-14472-automate-4-cli-journeys |

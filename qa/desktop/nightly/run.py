@@ -47,6 +47,7 @@ import vault_native
 import tray_journeys
 import vault_browser
 import receiver as receiver_module  # noqa: E402
+import signin_fixture  # noqa: E402
 
 LOG_DIR = Path.home() / "Library/Logs/SubKit"
 PROFILE_FILES = ("profiles.json", "local-allowances.json")
@@ -1229,6 +1230,13 @@ def skip_reason(journey, skips: dict, previous=None) -> str | None:
     return None
 
 
+def signin_gate(journey, fixture: dict) -> dict | None:
+    """bug #1566: a sign-in journey whose fixture could not start is blocked with the start error, never skipped."""
+    if journey.signin_fixture and fixture.get("status") == "failed":
+        return {"status": "blocked", "reason": fixture["reason"], "source": "signin_fixture"}
+    return None
+
+
 def record_result(result):
     try:
         spec_result(result)
@@ -1297,67 +1305,82 @@ def main():
         if expected.get("min_server"):
             os.environ["QA_MIN_SERVER_VERSION"] = expected["min_server"]
         skips = expected.get("skip") or {}
-    for journey_id in ids:
-        journey = journeys[journey_id]
-        gate = {"status": "blocked", "reason": journey.blocked, "source": "journey_blocked"} if journey.blocked else None
-        if journey.vault_plan and not gate:
-            pin = json.loads((ROOT / "qa/coverage/release-pin.json").read_text())
-            gate = vault_browser.precheck(journey_id, pin, version)
-        if gate:
-            blocked = blocked_receipt(journey, gate)
-            (out / journey_id).mkdir(exist_ok=True)
-            (out / journey_id / "result.json").write_text(json.dumps(blocked, indent=1) + "\n")
-            results.append(blocked)
-            continue
-        previous = None
-        deadline = started + args.budget_seconds
-        if (journey_id == update_source.CASE and journey_id not in skips and not os.environ.get("QA_UPDATE_FROM_RELEASE")
-                and update_source.hosted_update()):
-            deadline = min(deadline, time.time() + journey.timeout)
-            try:
-                previous = update_source.prepare(deadline)
-            except (OSError, ValueError, subprocess.SubprocessError) as error:
-                results.append({"id": journey_id, "title": journey.title, "status": "inconclusive",
-                                "reason": f"predecessor verification failed ({type(error).__name__})",
-                                "action": journey.action, "expected": journey.expected, "assertions": []})
-                folder = out / journey_id
-                if folder.exists():
-                    shutil.rmtree(folder)
-                folder.mkdir()
-                (folder / "result.json").write_text(json.dumps(results[-1], indent=1) + "\n")
-                record_result(results[-1])
-                continue
-            if previous is None:
-                skips[journey_id] = "skipped: no matching signed predecessor or update prompt for this target"
-        reason = skip_reason(journey, skips, previous)
-        if reason:
-            skipped = {"id": journey_id, "title": journey.title, "status": "skipped", "reason": reason}
-            skipped["diagnosis"] = diagnosis_module.diagnose(skipped, [])
-            results.append(skipped)
-            print(json.dumps({"id": journey_id, "status": "skipped", "reason": reason}), flush=True)
-            continue
-        remaining = args.budget_seconds - (time.time() - started)
-        if remaining < MIN_JOURNEY_SECONDS:
-            results.append({"id": journey_id, "title": journey.title, "status": "not_run",
-                            "reason": "global deadline: not enough time left for a full journey"})
-            continue
-        print(f"::group::{journey_id} (journey timeout {journey.timeout} s, {int(remaining)} s left in the run budget)",
-              flush=True)
-        try:
-            execute = run_private_vault if journey.vault_plan else run_journey
-            result = execute(journey, app, executable, driver, out, version, lan,
-                             hard_deadline=deadline, **({"previous": previous} if previous else {}))
-        except Exception as error:  # noqa: BLE001 - isolate one journey's harness crash from the rest
-            reason = (f"vault setup or readback failed ({type(error).__name__})" if journey.vault_plan
-                      else f"harness crash: {type(error).__name__}: {error}")
-            result = {"id": journey_id, "title": journey.title, "status": "inconclusive",
-                      "reason": reason, "action": journey.action,
-                      "expected": journey.expected, "assertions": []}
-        print(json.dumps({k: result.get(k) for k in ("id", "status", "reason", "seconds")}), flush=True)
+    fixture = signin_fixture.not_started()
+    if signin_fixture.needed([journeys[i] for i in ids if i not in skips], os.environ):
+        print("::group::Start the bundled Engine sign-in fixture", flush=True)
+        fixture = signin_fixture.start(runtime, app, version,
+                                       timeout=min(480, max(60, args.budget_seconds - MIN_JOURNEY_SECONDS)))
+        if fixture["status"] == "ready":
+            os.environ.update(signin_fixture.exported(fixture["env"], os.environ))
+        print(json.dumps(signin_fixture.summary(fixture)), flush=True)
         print("::endgroup::", flush=True)
-        results.append(result)
-        if result["status"] not in ("not_run", "skipped"):
-            record_result(result)
+    try:
+        for journey_id in ids:
+            journey = journeys[journey_id]
+            gate = {"status": "blocked", "reason": journey.blocked, "source": "journey_blocked"} if journey.blocked else None
+            gate = gate or (signin_gate(journey, fixture) if journey_id not in skips else None)
+            if journey.vault_plan and not gate:
+                pin = json.loads((ROOT / "qa/coverage/release-pin.json").read_text())
+                gate = vault_browser.precheck(journey_id, pin, version)
+            if gate:
+                blocked = blocked_receipt(journey, gate)
+                (out / journey_id).mkdir(exist_ok=True)
+                (out / journey_id / "result.json").write_text(json.dumps(blocked, indent=1) + "\n")
+                results.append(blocked)
+                continue
+            previous = None
+            deadline = started + args.budget_seconds
+            if (journey_id == update_source.CASE and journey_id not in skips and not os.environ.get("QA_UPDATE_FROM_RELEASE")
+                    and update_source.hosted_update()):
+                deadline = min(deadline, time.time() + journey.timeout)
+                try:
+                    previous = update_source.prepare(deadline)
+                except (OSError, ValueError, subprocess.SubprocessError) as error:
+                    results.append({"id": journey_id, "title": journey.title, "status": "inconclusive",
+                                    "reason": f"predecessor verification failed ({type(error).__name__})",
+                                    "action": journey.action, "expected": journey.expected, "assertions": []})
+                    folder = out / journey_id
+                    if folder.exists():
+                        shutil.rmtree(folder)
+                    folder.mkdir()
+                    (folder / "result.json").write_text(json.dumps(results[-1], indent=1) + "\n")
+                    record_result(results[-1])
+                    continue
+                if previous is None:
+                    skips[journey_id] = "skipped: no matching signed predecessor or update prompt for this target"
+            reason = skip_reason(journey, skips, previous)
+            if reason:
+                skipped = {"id": journey_id, "title": journey.title, "status": "skipped", "reason": reason}
+                skipped["diagnosis"] = diagnosis_module.diagnose(skipped, [])
+                results.append(skipped)
+                print(json.dumps({"id": journey_id, "status": "skipped", "reason": reason}), flush=True)
+                continue
+            remaining = args.budget_seconds - (time.time() - started)
+            if remaining < MIN_JOURNEY_SECONDS:
+                results.append({"id": journey_id, "title": journey.title, "status": "not_run",
+                                "reason": "global deadline: not enough time left for a full journey"})
+                continue
+            print(f"::group::{journey_id} (journey timeout {journey.timeout} s, {int(remaining)} s left in the run budget)",
+                  flush=True)
+            try:
+                execute = run_private_vault if journey.vault_plan else run_journey
+                result = execute(journey, app, executable, driver, out, version, lan,
+                                 hard_deadline=deadline, **({"previous": previous} if previous else {}))
+            except Exception as error:  # noqa: BLE001 - isolate one journey's harness crash from the rest
+                reason = (f"vault setup or readback failed ({type(error).__name__})" if journey.vault_plan
+                          else f"harness crash: {type(error).__name__}: {error}")
+                result = {"id": journey_id, "title": journey.title, "status": "inconclusive",
+                          "reason": reason, "action": journey.action,
+                          "expected": journey.expected, "assertions": []}
+            print(json.dumps({k: result.get(k) for k in ("id", "status", "reason", "seconds")}), flush=True)
+            print("::endgroup::", flush=True)
+            results.append(result)
+            if result["status"] not in ("not_run", "skipped"):
+                record_result(result)
+    finally:
+        teardown = signin_fixture.stop(fixture)
+        (runtime / "evidence" / "signin-fixture.json").write_text(json.dumps(
+            {"status": fixture["status"], "reason": fixture.get("reason"), "teardown": teardown}, indent=1) + "\n")
     summary = {"schema_version": 1, "shard": args.shard, "started": utc(started), "finished": utc(),
                "seconds": round(time.time() - started, 1), "qa_commit": commit,
                "counts": {s: sum(r["status"] == s for r in results)

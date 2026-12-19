@@ -4,13 +4,28 @@ record_seaweedfs_early_exit() {
   local phase=$1 child_exit=0
   wait "$s3_pid" || child_exit=$?
   s3_pid=
+  remove_bundled_seaweedfs_sockets
   if [[ -n "${QA_RUNTIME:-}" && -d "$QA_RUNTIME/evidence" ]]; then
     python3 qa/desktop/seaweedfs-startup-diagnostic.py "$root/logs/s3.log" "$QA_RUNTIME/evidence" "$child_exit" "$phase"
   fi
 }
 
+# SeaweedFS binds gRPC Unix sockets in -grpc.localSocketDir. Below a deep fixture root such as
+# <workspace>/.journeys/run/desktop-nightly/bundled-server-oidc the socket paths exceed the Unix
+# socket path limit (104 bytes on macOS) and SeaweedFS exits 255 (#1578). The folder therefore
+# lives under a short, unique, private /tmp path owned by this start and removed by its owner.
+remove_bundled_seaweedfs_sockets() {
+  if [[ -n "${seaweedfs_socket_dir:-}" ]]; then
+    rm -rf "$seaweedfs_socket_dir"
+    seaweedfs_socket_dir=
+  fi
+}
+
 start_bundled_seaweedfs() {
-mkdir -p "$root/s3/sockets"
+mkdir -p "$root/s3"
+remove_bundled_seaweedfs_sockets
+seaweedfs_socket_dir="$(mktemp -d /tmp/sk-weed.XXXXXX)"
+chmod 700 "$seaweedfs_socket_dir"
 cat > "${root}/config/seaweed-s3.json" <<EOF
 {"identities":[{"name":"subkit","credentials":[{"accessKey":"${s3_access}","secretKey":"${s3_secret}"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
 EOF
@@ -18,7 +33,7 @@ EOF
   -master.port="${master_port}" -master.port.grpc="${master_grpc_port}" \
   -volume.port="${volume_port}" -volume.port.grpc="${volume_grpc_port}" \
   -filer.port="${filer_port}" -filer.port.grpc="${filer_grpc_port}" \
-  -master.volumePreallocate=false -master.telemetry=false -grpc.localSocketDir="$root/s3/sockets" \
+  -master.volumePreallocate=false -master.telemetry=false -grpc.localSocketDir="$seaweedfs_socket_dir" \
   -s3 -s3.port="${s3_port}" -s3.port.grpc="${s3_grpc_port}" -s3.port.iceberg=0 -s3.port.lance=0 \
   -s3.config="${root}/config/seaweed-s3.json" >"${root}/logs/s3.log" 2>&1 &
 s3_pid=$!

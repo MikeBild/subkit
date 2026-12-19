@@ -12,7 +12,7 @@ import {
   setupToolApprovals,
 } from "../tests/tool-approvals-fixtures.ts";
 import { approvalCopy } from "./tool-approval-copy.ts";
-import { WORKSPACE_APPROVALS_HREF } from "./tool-approval-ui.ts";
+import { APPROVAL_CLASSES_HREF, WORKSPACE_APPROVALS_HREF } from "./tool-approval-ui.ts";
 
 setupToolApprovals();
 
@@ -46,13 +46,15 @@ describe("approval decide page action summary", () => {
         reason: "write_gate",
         execution_mode: null,
         args: { id: connector.id },
-        always_asks: true,
+        approval_class: "delete_revoke",
       });
       const html = await open(approval_url ?? "", locale);
       expect(html).toContain("delete_connector");
       expect(html).toContain(`GitHub QA Dispatch (github-qa-dispatch-${locale})`);
       expect(html).toContain(copy.prod);
-      expect(html).toContain(copy.reasonAlwaysAsks);
+      expect(html).toContain(
+        copy.reasonClassFixed.replace("{kind}", copy.approvalClasses.delete_revoke),
+      );
       expect(html).not.toContain(copy.unknownEffect);
       expect(html).not.toContain(`<dd>${copy.unspecified}</dd>`);
     });
@@ -83,7 +85,7 @@ describe("approval decide page action summary", () => {
     expect(html).toContain("Finanz Mail (finanz-mail)");
     expect(html).toContain(copy.prod);
     expect(html).toContain(copy.reasonExternalDefault);
-    expect(html).not.toContain(copy.reasonAlwaysAsks);
+    expect(html).not.toContain(copy.approvalClasses.delete_revoke);
     expect(html).not.toContain(SECRET_ARG_VALUE);
     expect(html).not.toContain("someone@example.test");
   });
@@ -112,8 +114,29 @@ describe("approval decide page action summary", () => {
     expect(html).toContain(copy.workspaceWide);
     expect(html).toContain(copy.inputsOmitted.replace("{count}", "1"));
     expect(html).not.toContain(SECRET_ARG_VALUE);
-    expect(html).toContain(copy.reasonWriteGate.split(".")[0] ?? "");
-    expect(html).toContain(`href="${WORKSPACE_APPROVALS_HREF}"`);
+    expect(html).toContain(
+      copy.reasonClassFixed.replace("{kind}", copy.approvalClasses.credentials),
+    );
+    expect(html).not.toContain(`href="${WORKSPACE_APPROVALS_HREF}"`);
+  });
+
+  test("a switchable kind names itself on the page and links the approval settings", async () => {
+    const copy = approvalCopy("de");
+    const approval_id = nextApprovalId();
+    const { approval_url } = await requestApproval({
+      db: server.db,
+      principal: requester,
+      approval_id,
+      tool: "authenticate_oauth",
+      surface: "mcp",
+      via: "mcp",
+      reason: "write_gate",
+      execution_mode: null,
+      args: { connector_id: "00000000-0000-4000-8000-0000000000aa" },
+    });
+    const html = await open(approval_url ?? "", "de");
+    expect(html).toContain(copy.reasonClassAsk.replace("{kind}", copy.approvalClasses.sign_in));
+    expect(html).toContain(`href="${APPROVAL_CLASSES_HREF}"`);
   });
 
   test("the audit view tells which tool asked and why", async () => {
@@ -142,7 +165,7 @@ describe("approval decide page action summary", () => {
     expect(row?.metadata).toMatchObject({
       tool: "save_task",
       resolver_reason: "write_gate",
-      always_asks: false,
+      approval_class: "subkit_changes",
     });
   });
 });

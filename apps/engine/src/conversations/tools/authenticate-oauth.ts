@@ -3,6 +3,7 @@ import {
   OAUTH_AUTHORIZATION_URL_FIELD,
   OAuthApprovalInputSchema,
 } from "@shared/elicitation-constants.ts";
+import { mintOAuthStartGrantUrl } from "../../connectors/index.ts";
 import type { OAuthFlowOrigin } from "../../connectors/oauth-origin.ts";
 import {
   hasPendingConnectorOAuthState,
@@ -175,13 +176,14 @@ async function awaitOAuthCredentialAndFinalize(
 export const authenticateOAuthTool: ConversationTool = {
   name: "authenticate_oauth",
   description:
-    "Start the OAuth2 authorization-code dance for a saved connector. On MCP clients the authorization prompt is surfaced directly via elicitation and the tool blocks until tokens land; on the portal it pauses for confirmation. Never re-prompt the user for an access token in chat — that path is forbidden. Pair this with `save_connector_draft({ credential: { mode: 'oauth2', ... } })` for connectors with custom client_id/secret.",
+    "Start the OAuth2 authorization-code dance for a saved connector. In a conversation the person gets the sign-in prompt and the tool waits until tokens land; called directly over MCP it returns the URL to open in a browser. Whether a separate approval comes first is the workspace's setting for signing in to services: the standard profile does not ask, because the person's own sign-in is the confirmation. Never re-prompt the user for an access token in chat — that path is forbidden. Pair this with `save_connector_draft({ credential: { mode: 'oauth2', ... } })` for connectors with custom client_id/secret.",
   use_case:
     "After `save_connector_draft` for a connector whose template advertises `auth_type: oauth2` (or whose credential mode is `oauth2`), call this tool to obtain the authorization URL and complete authentication.",
   important_notes: [
     "Requires the connector to be saved (has an id in the connectors table). Use `save_connector_draft` first.",
     "The agent NEVER sees access tokens or refresh tokens — they are persisted server-side via the OAuth callback route.",
     "Returns `redirect_uri` alongside `authorization_url` — surface both to the operator. The redirect_uri must be added to the OAuth provider's allowlist BEFORE opening the authorization URL.",
+    "A connector that is an MCP server signs in on its own route: called directly over MCP, this returns a single-use `sign_in_url` for that route instead of running the OAuth2 dance.",
   ],
   inputSchema,
   category: "tenant_write",
@@ -223,6 +225,9 @@ export const authenticateOAuthTool: ConversationTool = {
     }
 
     const signIn = connectorSignIn(connector);
+    if (signIn?.kind === "mcp" && ctx.direct_mcp_invocation === true) {
+      return mcpSignInLink(ctx, connector);
+    }
     if (signIn?.kind === "mcp") {
       return {
         ok: false,
@@ -252,8 +257,10 @@ export const authenticateOAuthTool: ConversationTool = {
         data: {
           error_code: WRONG_REAUTH_FLOW,
           message:
-            "connector uses Cognito USER_PASSWORD_AUTH (cognito_user_password), not a browser authorization-code flow — call request_connector_reauth to re-issue its credential (email + password) in chat instead of authenticate_oauth.",
-          next_best_actions: ["request_connector_reauth"],
+            ctx.direct_mcp_invocation === true
+              ? "connector uses Cognito USER_PASSWORD_AUTH (cognito_user_password), not a browser authorization-code flow — call conversation_start and ask to reconnect it; the conversation re-issues its credential (email + password) instead of authenticate_oauth."
+              : "connector uses Cognito USER_PASSWORD_AUTH (cognito_user_password), not a browser authorization-code flow — call request_connector_reauth to re-issue its credential (email + password) in chat instead of authenticate_oauth.",
+          next_best_actions: [reissueTool(ctx)],
         },
       };
     }
@@ -263,8 +270,10 @@ export const authenticateOAuthTool: ConversationTool = {
         data: {
           error_code: WRONG_REAUTH_FLOW,
           message:
-            "connector uses a client-credentials (M2M) grant (client_credentials_json), not a browser authorization-code flow — call request_connector_reauth to re-run the credential exchange instead of authenticate_oauth.",
-          next_best_actions: ["request_connector_reauth"],
+            ctx.direct_mcp_invocation === true
+              ? "connector uses a client-credentials (M2M) grant (client_credentials_json), not a browser authorization-code flow — call conversation_start and ask to reconnect it; the conversation re-runs the credential exchange instead of authenticate_oauth."
+              : "connector uses a client-credentials (M2M) grant (client_credentials_json), not a browser authorization-code flow — call request_connector_reauth to re-run the credential exchange instead of authenticate_oauth.",
+          next_best_actions: [reissueTool(ctx)],
         },
       };
     }
@@ -471,6 +480,55 @@ export const authenticateOAuthTool: ConversationTool = {
     );
   },
 };
+
+function reissueTool(ctx: ToolContext): string {
+  return ctx.direct_mcp_invocation === true ? "conversation_start" : "request_connector_reauth";
+}
+
+async function mcpSignInLink(
+  ctx: ToolContext,
+  connector: NonNullable<Awaited<ReturnType<typeof getConnector>>>,
+): Promise<ToolResult> {
+  const grant = await mintOAuthStartGrantUrl(ctx.db, {
+    tenant_id: ctx.tenant_id,
+    connector,
+    actor_id: ctx.actor_id,
+    ...(ctx.engineClient.context.actor_type
+      ? { actor_type: ctx.engineClient.context.actor_type }
+      : {}),
+  });
+  if (!grant.ok) {
+    return {
+      ok: false,
+      data: {
+        error_code: grant.error,
+        message:
+          grant.error === "engine_public_url_missing"
+            ? "engine has no resolvable public origin — set server.public_base_url before running a sign-in."
+            : "connector does not use a browser sign-in.",
+      },
+    };
+  }
+  logger.info({
+    module: "conversation_tool",
+    action: "authenticate_oauth.mcp_sign_in_link_issued",
+    tenant_id: ctx.tenant_id,
+    connector_id: connector.id,
+  });
+  return {
+    ok: true,
+    data: {
+      connector: connector.slug,
+      method: "mcp_oauth",
+      sign_in_url: grant.url,
+      expires_at: grant.expires_at.toISOString(),
+      single_use: true,
+      needs_reauth: connector.needs_reauth,
+      instructions:
+        "Give the user this sign-in link verbatim on its own line. It opens the MCP server's sign-in, is single-use and expires in approximately 10 minutes. After the user finishes, call test_connector to confirm; if the link expired, call authenticate_oauth again for a fresh one.",
+    },
+  };
+}
 
 function authorizationApprovalInput(
   authorizationUrl: string,

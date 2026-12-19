@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
+import type { ApprovalClass } from "@shared/approval-classes.ts";
 import { and, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { auditAwait } from "../audit/audit.ts";
 import { AuditAction } from "../audit/types.ts";
 import type { ResolvedPrincipal } from "../auth/types.ts";
+import { approvalClassFor } from "../conversations/public/policy.ts";
 import { decryptSecret, encryptSecret } from "../crypto/index.ts";
 import type { Db, Executor } from "../db/client.ts";
 import { type ScopedTx, withTenantScope } from "../db/index.ts";
@@ -147,8 +149,7 @@ interface RequestApprovalInput
   readonly execution_mode: ApprovalExecutionMode | null;
   readonly args: Record<string, unknown>;
   readonly preview?: { readonly would_write?: unknown } | undefined;
-  readonly always_asks?: boolean;
-  readonly mcp_change_setting?: boolean;
+  readonly approval_class?: ApprovalClass | null;
 }
 
 interface RequestedApproval {
@@ -181,8 +182,8 @@ export async function requestApproval(input: RequestApprovalInput): Promise<Requ
     tool,
     args,
     reason,
-    always_asks: input.always_asks === true,
-    mcp_change_setting: input.mcp_change_setting === true,
+    approval_class:
+      input.approval_class !== undefined ? input.approval_class : approvalClassFor(tool, args),
     confirmation_reason: input.confirmation_reason,
     egress_target: input.egress_target,
   });
@@ -247,7 +248,7 @@ export async function requestApproval(input: RequestApprovalInput): Promise<Requ
           args_hash,
           portal_link_issued: minted.ok,
           preview_write_count: preview.would_write.length,
-          always_asks: action.always_asks,
+          approval_class: action.approval_class,
           ...(prepared
             ? {
                 prepared_execution_id: prepared.execution_id,
@@ -313,7 +314,7 @@ export async function recordApprovalSkippedByPolicy(p: {
     tool: p.tool,
     args: p.args,
     reason: "workspace_change_rule",
-    always_asks: false,
+    approval_class: approvalClassFor(p.tool, p.args),
   });
   await auditAwait(
     {

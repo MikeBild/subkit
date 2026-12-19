@@ -213,7 +213,7 @@ export function RulesArea({ workspace }: { workspace?: ReactNode }) {
   if (rules.isError)
     return (
       <div className={RULES_AREA} data-testid="settings-area-rules">
-        <AskFirstSwitch />
+        <AskFirstSwitch workspaceLink={workspace !== undefined} />
         {workspace}
         <ErrorNotice
           testId="settings-rules-load-failed"
@@ -228,7 +228,7 @@ export function RulesArea({ workspace }: { workspace?: ReactNode }) {
   if (!rules.data)
     return (
       <div className={RULES_AREA} data-testid="settings-area-rules">
-        <AskFirstSwitch />
+        <AskFirstSwitch workspaceLink={workspace !== undefined} />
         <DataState
           state="loading"
           line={t("platform.inProgress")}
@@ -243,7 +243,7 @@ export function RulesArea({ workspace }: { workspace?: ReactNode }) {
   const busy = revoke.isPending || decide.isPending || renew.isPending;
   return (
     <div className={RULES_AREA} data-testid="settings-area-rules">
-      <AskFirstSwitch />
+      <AskFirstSwitch workspaceLink={workspace !== undefined} />
       <section className="flex flex-col gap-3" data-testid="settings-your-rules">
         <SectionHeading>{t("approvalSettings.rules.title")}</SectionHeading>
         <p className="text-sm text-muted-foreground">{t("approvalSettings.rules.hint")}</p>

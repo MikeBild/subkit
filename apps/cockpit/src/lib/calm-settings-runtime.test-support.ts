@@ -15,14 +15,14 @@ const { options } = ts.parseJsonConfigFileContent(
   ts.sys,
   resolve(import.meta.dir, "../.."),
 );
-export const settingsCaller = "../features/settings/mcp-change-approvals.tsx";
+export const settingsCaller = "../features/settings/approval-classes.tsx";
 export function settingsRuntimeRender(source: string, tenants = ["fixture", "other"]) {
   const renders: { locale: "de" | "en"; tenant: string; html: string }[] = [];
   const uses = new Map<string, Record<string, string>[]>();
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
-  const exports: { McpChangeApprovals?: ComponentType<{ tenant: string }> } = {};
+  const exports: { ApprovalClasses?: ComponentType<{ tenant: string }> } = {};
   const require = createRequire(resolve(import.meta.dir, settingsCaller));
   const dependency = (name: string): unknown => {
     if (name === "react") return React;
@@ -32,8 +32,8 @@ export function settingsRuntimeRender(source: string, tenants = ["fixture", "oth
         .resolvedModule?.resolvedFileName === resolve(import.meta.dir, "i18n-context.ts")
     )
       return context;
-    if (name === "./use-mcp-change-approvals")
-      return { useMcpChangeApprovals: () => ({ view: null, loadFailed: true }) };
+    if (name === "./use-approval-classes")
+      return { useApprovalClasses: () => ({ view: null, loadFailed: true }) };
     const resolved = ts.resolveModuleName(
       name,
       resolve(import.meta.dir, settingsCaller),
@@ -51,7 +51,7 @@ export function settingsRuntimeRender(source: string, tenants = ["fixture", "oth
     );
   };
   new Function("require", "exports", compiled)(dependency, exports);
-  if (!exports.McpChangeApprovals) throw new Error("Missing settings component");
+  if (!exports.ApprovalClasses) throw new Error("Missing settings component");
   for (const locale of ["de", "en"] as const)
     for (const tenant of tenants) {
       const t = (key: TranslationKey, values: Record<string, string | number> = {}) => {
@@ -74,7 +74,7 @@ export function settingsRuntimeRender(source: string, tenants = ["fixture", "oth
               dateTime: (date) => formatDateTime(locale, date),
             } satisfies context.I18nValue,
           },
-          createElement(exports.McpChangeApprovals, { tenant }),
+          createElement(exports.ApprovalClasses, { tenant }),
         ),
       );
       renders.push({ locale, tenant, html });

@@ -2,6 +2,7 @@ import type { Tool } from "@modelcontextprotocol/client";
 import { auditAwait } from "../../audit/audit.ts";
 import { AuditAction } from "../../audit/types.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
+import { mintOAuthStartGrantUrl } from "../../connectors/index.ts";
 import type { OAuthFlowOrigin } from "../../connectors/oauth-origin.ts";
 import * as connectorSvc from "../../connectors/service.ts";
 import { connectorSignIn } from "../../connectors/sign-in.ts";
@@ -49,8 +50,9 @@ interface AuthenticateArgs {
 interface AuthenticateResult {
   portal_url: string;
   expires_at: string;
-  state: string;
-  redirect_uri: string;
+  state?: string;
+  redirect_uri?: string;
+  single_use?: true;
 }
 
 interface AuthenticateContext {
@@ -83,19 +85,51 @@ export async function handleAuthenticate(
   }
 
   const signIn = connectorSignIn(connector);
+  if (signIn?.kind === "mcp") {
+    const grant = await mintOAuthStartGrantUrl(db, {
+      tenant_id: principal.tenant_id,
+      connector,
+      actor_id: principal.id,
+      actor_type: principal.kind === "user" ? "user" : "system_account",
+    });
+    if (!grant.ok) {
+      return {
+        ok: false,
+        data:
+          grant.error === "engine_public_url_missing"
+            ? {
+                error:
+                  "engine has no resolvable public origin — set server.public_base_url before running a sign-in",
+                reason: "engine_public_url_missing",
+              }
+            : { error: "this connector has no browser sign-in", reason: "no_browser_sign_in" },
+      };
+    }
+    logger.info({
+      module: "mcp",
+      action: "mcp.authenticate.mcp_sign_in_link_issued",
+      msg: "authenticate tool produced a one-time MCP sign-in link",
+      connector_id: connector.id,
+      tenant_id: principal.tenant_id,
+      scope,
+    });
+    return {
+      ok: true,
+      data: {
+        portal_url: grant.url,
+        expires_at: grant.expires_at.toISOString(),
+        single_use: true,
+      },
+    };
+  }
   if (signIn?.kind !== "oauth") {
     return {
       ok: false,
-      data: signIn
-        ? {
-            error: `this connector signs in on its own route (${signIn.start}) — request a one-time sign-in link with request_connector_reauth`,
-            reason: "sign_in_route_mismatch",
-          }
-        : {
-            error:
-              "this connector has no browser sign-in — re-issue its credential with request_connector_reauth",
-            reason: "no_browser_sign_in",
-          },
+      data: {
+        error:
+          "this connector has no browser sign-in — re-issue its credential in a conversation: call conversation_start and ask to reconnect it",
+        reason: "no_browser_sign_in",
+      },
     };
   }
 

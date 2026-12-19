@@ -442,7 +442,6 @@ qa/cli/package27/journey.mjs                                                    
 qa/cli/package27/round2.mjs                                                                                            2
 qa/cli/package27/round4.mjs                                                                                            1
 qa/cli/package27/round5.mjs                                                                                            1
-qa/cli/workflow-operations/resume-and-names.mjs                                                                        2
 qa/clipper-managed/journey.mjs                                                                                         2
 qa/coverage/persona-role-map.v1.json                                                                                   44
 qa/desktop/native-label-normalization.json                                                                             1
@@ -601,7 +600,7 @@ qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/fixtu
 qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/journey.mjs                                 1
 qa/files-results/package.mjs                                                                                           2
 qa/interop.mjs                                                                                                         1
-qa/journeys/catalog.json                                                                                               2383
+qa/journeys/catalog.json                                                                                               2376
 qa/journeys/cli/category-curator-merge-preserving-target.md                                                            5
 qa/journeys/cli/category-curator-reject-invalid-or-stale-edit.md                                                       5
 qa/journeys/cli/category-curator-rename-preserving-objects.md                                                          5
@@ -993,7 +992,6 @@ qa/journeys/cockpit/workspace-monthly-spend-park-and-resume-model-work.md       
 qa/journeys/cockpit/workspace-zone-preserves-existing-personal-override.md                                             5
 qa/journeys/desktop/desktop-language-switch-localizes-menu-bar.md                                                      1
 qa/journeys/desktop/README.md                                                                                          1
-qa/journeys/http/appointment-rebook-dst-gap.md                                                                         4
 qa/journeys/http/appointment-select-later-dst-fold.md                                                                  5
 qa/journeys/http/auditor-distinguishes-failed-and-successful-execution-completions.md                                  1
 qa/journeys/http/auditor-finds-renamed-task-by-historical-unicode-name.md                                              2
