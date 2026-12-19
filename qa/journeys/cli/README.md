@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 96 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 100 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -27,10 +27,10 @@
 | [cli-deliver-two-distinct-named-documents-in-one-run](cli-deliver-two-distinct-named-documents-in-one-run.md) | Pass the purchase order and matching receipt as two document inputs in one saved run | automated |
 | [cli-download-binary-to-slow-pipeline-without-corruption](cli-download-binary-to-slow-pipeline-without-corruption.md) | Deliver an intact binary document to a slow consumer through stdout | automated |
 | [cli-download-invalid-destination-reports-recoverable-error](cli-download-invalid-destination-reports-recoverable-error.md) | Recover from an invalid local file-download destination | automated |
-| [cli-download-uses-original-unicode-filename-by-default](cli-download-uses-original-unicode-filename-by-default.md) | Download under the original Unicode filename without an output override | spec only |
-| [cli-execution-window-partitions-offset-boundary](cli-execution-window-partitions-offset-boundary.md) | Partition workflow history at an exact start instant in offset time | spec only |
-| [cli-expiring-key-recover-scheduled-caller](cli-expiring-key-recover-scheduled-caller.md) | Recover a reporting caller after automatic API-key expiry | spec only |
-| [cli-file-inventory-recovers-at-maximum-page-size](cli-file-inventory-recovers-at-maximum-page-size.md) | Recover the file inventory at the maximum page size | spec only |
+| [cli-download-uses-original-unicode-filename-by-default](cli-download-uses-original-unicode-filename-by-default.md) | Download under the original Unicode filename without an output override | automated |
+| [cli-execution-window-partitions-offset-boundary](cli-execution-window-partitions-offset-boundary.md) | Partition workflow history at an exact start instant in offset time | automated |
+| [cli-expiring-key-recover-scheduled-caller](cli-expiring-key-recover-scheduled-caller.md) | Recover a reporting caller after automatic API-key expiry | automated |
+| [cli-file-inventory-recovers-at-maximum-page-size](cli-file-inventory-recovers-at-maximum-page-size.md) | Recover the file inventory at the maximum page size | known failing |
 | [cli-force-retransmission-of-known-content](cli-force-retransmission-of-known-content.md) | Force a fresh transfer of a previously delivered file | spec only |
 | [cli-issue-least-privilege-key-once](cli-issue-least-privilege-key-once.md) | Issue a read-only inventory key without recoverable plaintext | spec only |
 | [cli-knowledge-restore-bundle](cli-knowledge-restore-bundle.md) | Recover the original content from a previous knowledge bundle version | spec only |

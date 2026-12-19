@@ -73,3 +73,38 @@ bun qa/runner/cli.ts run --target main --only cli-download-invalid-destination-r
 The exploratory `resume-and-names` and `reject-and-recover` batches call the same
 functions. Tests under `qa/runner/cli-documents*` exercise each case with
 deterministic CLI, stream and HTTP fakes and check the blocked receipt without Docker.
+
+## Boundaries
+
+The `cli-workflow-boundaries` receipt suite (`boundaries.sh`) runs the four case
+functions in `boundaries.mjs` through the signed CLI. Every readback goes over HTTP
+as a separate member identity (`principal: independent-reader` in the receipt):
+
+```sh
+bun qa/runner/cli.ts run --target main --only cli-file-inventory-recovers-at-maximum-page-size
+bun qa/runner/cli.ts run --target main --only cli-execution-window-partitions-offset-boundary
+bun qa/runner/cli.ts run --target main --only cli-expiring-key-recover-scheduled-caller
+bun qa/runner/cli.ts run --target main --only cli-download-uses-original-unicode-filename-by-default
+```
+
+- Maximum page: with 101 fixture files, `files list --limit 101` and HTTP `limit=101`
+  must be refused with `bad_request` and no rows; limit 100 returns exactly 100 IDs and
+  its continuation the remaining one, identical to the reader's pages. It runs first, so
+  the tenant holds only its own files. Known failing: the continuation cursor is the last
+  row's millisecond `created_at`, so a file created in the same millisecond is skipped;
+  the receipt lists the missing IDs with their `created_at`.
+- Offset windows: two CLI runs of one saved workflow; `executions list` with adjacent
+  UTC+05:45 windows `[first, second)` and `[second, second + 1 s)` must each list exactly
+  one execution, matching the reader's equivalent UTC windows (total one).
+- Expiring key: a CLI-issued key expiring after 12 s works on the CLI and over HTTP,
+  fails after its real expiry (CLI non-zero with an authentication diagnostic, HTTP 401),
+  and a fresh key restores both. One-time keys never reach the receipt.
+- Unicode default download: the stored name `Übergabe 50%25_日本語.csv` and its bytes are
+  reread by the reader; `files download <id>` without `--output` must add exactly that
+  file with the same SHA-256. The exploratory `resume-and-names` batch calls the same case.
+
+All scenarios allow workspace Egress for the operator key first: API-key file downloads
+follow that rule (default Ask = HTTP 409).
+
+Tests under `qa/runner/cli-boundaries*` exercise each case with deterministic fakes
+and check the blocked receipt without Docker.

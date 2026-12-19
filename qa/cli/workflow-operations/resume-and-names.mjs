@@ -1,10 +1,10 @@
+import { runUnicodeDefaultDownload } from './boundaries.mjs';
 import { runPairedDocuments } from './documents.mjs';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 
 export async function runContinuity({ admin, base, calls, check, cli, digest, executionId,
-  http, outbound, releaseHold, root, transform, until, workflow }) {
+  http, outbound, readback, releaseHold, root, transform, until, workflow }) {
   await check('cli-reopen-observation-after-disconnected-workflow-follow',
     'Losing the original CLI stream cannot cancel the execution. A new tail process can read its terminal event.',
     async (row, observed) => {
@@ -61,35 +61,7 @@ export async function runContinuity({ admin, base, calls, check, cli, digest, ex
       }
     });
 
-  await check('cli-download-uses-original-unicode-filename-by-default',
-    'Default CLI download preserves the exact independent HTTP filename, including literal percent text and Unicode.',
-    async (row, observed) => {
-      const name = 'Übergabe 50%25_日本語.csv';
-      const bytes = Buffer.from('position,menge\nÄ,50\n');
-      mkdirSync('upload-source');
-      writeFileSync('upload-source/' + name, bytes);
-      const upload = await cli(row, ['files', 'upload', 'upload-source/' + name, '--json']);
-      assert.equal(upload.exit, 0);
-      const { id } = JSON.parse(upload.stdout);
-      const route = '/v1/files/' + id;
-      const metadata = await http(row, route);
-      const response = await fetch(base + route + '/content', {
-        headers: { authorization: 'Bearer ' + admin }, signal: AbortSignal.timeout(15000),
-      });
-      observed.http = { status: response.status, filename: metadata.filename,
-        disposition: response.headers.get('content-disposition'),
-        sha256: digest(Buffer.from(await response.arrayBuffer())) };
-      const before = new Set(readdirSync('.'));
-      const download = await cli(row, ['files', 'download', id]);
-      observed.exit = download.exit;
-      observed.added = readdirSync('.').filter(item => !before.has(item)).map(item =>
-        ({ filename: item, sha256: digest(readFileSync(item)) }));
-      assert.equal(observed.http.status, 200);
-      assert.equal(observed.http.filename, name);
-      assert.equal(observed.http.sha256, digest(bytes));
-      assert.equal(observed.exit, 0);
-      assert.deepEqual(observed.added, [{ filename: name, sha256: digest(bytes) }]);
-    });
+  await runUnicodeDefaultDownload({ check, cli, digest, readback });
 
   await runPairedDocuments({ calls, check, cli, digest, executionId, http, outbound, root, workflow });
 }
