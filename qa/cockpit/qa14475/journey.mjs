@@ -257,13 +257,16 @@ async function healthJourney() {
       product_id: 'qa14475-health', tenant_slug: 'synthetic-qa14475-health', reject_anonymous: true,
     }]);
     const workflow = randomUUID();
-    await setting('products', { ...(await setting('products')), 'qa14475-health': { assistant_workflow_id: workflow, execution_environment: 'dev' } });
+    await setting('products', { ...(await setting('products')), 'qa14475-health': { assistant_workflow_id: workflow, execution_environment: 'dev', budget_bucket: 'qa14475' } });
     const connector = (await api('/v1/connectors', { key: operatorKey, method: 'POST', expect: 201, body: {
       slug: 'qa14475-meter', name: 'Synthetic health provider', driver: 'http', base_url: provider, environment: 'dev', auth_type: 'none',
       config: { probe_endpoint: { method: 'GET', path: '/status', expected_status: [200, 200] } },
     } })).data;
     const created = (await api('/v1/workflows', { key: operatorKey, method: 'POST', expect: 201, body: {
-      id: workflow, name: 'Synthetic product health', slug: 'qa14475-product-health', product_id: 'qa14475-health', required_caller_kind: 'user',
+      id: workflow, name: 'Synthetic product health', slug: 'qa14475-product-health', product_id: 'qa14475-health', required_caller_kind: 'user', execution_privacy: 'sensitive',
+      // The product's caller budget; generous, so only the execution authority limits the runs.
+      execution_guards: { caller_daily_limit: { bucket: 'qa14475', limit: 5, tz: 'Etc/UTC', unit: 'unit', billable_steps: ['meter'], max_metered: 2, commit_when: 'true' },
+        input_bytes: { unit: 40 } },
       input_schema: { type: 'object', required: ['unit'], properties: { unit: { type: 'string' } } },
       steps: [
         { id: 'meter', kind: 'request', method: 'GET', connector_id: connector.id, path: '/meter' },

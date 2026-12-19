@@ -21,14 +21,13 @@ def check(lines, receipt):
     result, events = shared.check(lines, receipt)
     unclaimed = result.pop('engine_log_unexpected')
     result['engine_log_unclaimed'] = len(unclaimed)
-    verdict = receipt['verdict_before_log_check']
-    if result['engine_log_second_executions']:
-        verdict = 'failed'
-    elif result['engine_log_missing']:
-        verdict = 'inconclusive'
-    result['status'] = verdict
+    # The log decides only between "the journey's own verdicts stand" and a log fault that overrides them.
+    log_fault = 'failed' if result['engine_log_second_executions'] else 'inconclusive' if result['engine_log_missing'] else None
     for row, status in zip(result['attempts'], statuses):
-        row['status'] = status if status != 'passed' or verdict == 'passed' else verdict
+        row['status'] = log_fault if log_fault and status == 'passed' else status
+    result['status'] = log_fault if log_fault and receipt['verdict_before_log_check'] == 'passed' else receipt['verdict_before_log_check']
+    if log_fault == 'failed':
+        result['status'] = 'failed'
     return result, events
 
 

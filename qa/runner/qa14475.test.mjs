@@ -249,3 +249,12 @@ test("Readback: an execution the journey did not start fails the journey", async
   expect(result.status).toBe("failed");
   expect(result.attempts[0].status).toBe("failed");
 });
+
+test("Readback: a failed sibling journey leaves a passed journey passed", async () => {
+  const receipt = attempt();
+  receipt.attempts = [{ id: feedback, status: "passed" }, { id: health, status: "failed" }];
+  receipt.verdict_before_log_check = "failed";
+  const result = await verify(receipt, logged());
+  expect(result.status).toBe("failed");
+  expect(result.attempts.map((row) => row.status)).toEqual(["passed", "failed"]);
+});
