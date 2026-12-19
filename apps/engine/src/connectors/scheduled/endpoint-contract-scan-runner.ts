@@ -3,6 +3,8 @@ import type { Db } from "../../db/client.ts";
 import { connectors, workflows, workflowVersions } from "../../db/schema/index.ts";
 import { hasPlaceholders } from "../../llm/substitution/index.ts";
 import { errorFields, logger } from "../../logging/index.ts";
+import { endpointKey, versionHeaders } from "../core/endpoint-key.ts";
+import { clearEndpointDeprecation } from "../health-state.ts";
 import {
   callConnector,
   flagConnectorAuthFailure,
@@ -21,6 +23,8 @@ interface GetOperation {
   connector_id: string;
   path: string;
   query?: ProbeQuery;
+  headers: Record<string, string>;
+  endpoint_key: string;
 }
 
 interface CommittedOperation extends GetOperation {
@@ -52,26 +56,72 @@ function operationKey(op: GetOperation): string {
           .sort(([a], [b]) => a.localeCompare(b)),
       ).toString()
     : "";
-  return `${op.connector_id} ${op.path}?${query}`;
+  return `${op.connector_id} ${op.endpoint_key} ${op.path}?${query}`;
+}
+
+function requestSteps(dag: unknown): Record<string, unknown>[] {
+  const steps = (dag as { steps?: unknown })?.steps;
+  if (!Array.isArray(steps)) return [];
+  return steps.filter(
+    (step): step is Record<string, unknown> =>
+      Boolean(step) && typeof step === "object" && step.kind === "request",
+  );
 }
 
 function extractGetOperations(dag: unknown): GetOperation[] {
   const out: GetOperation[] = [];
-  const steps = (dag as { steps?: unknown })?.steps;
-  if (!Array.isArray(steps)) return out;
-  for (const step of steps) {
-    if (!step || typeof step !== "object") continue;
-    const s = step as Record<string, unknown>;
-    if (s.kind !== "request") continue;
+  for (const s of requestSteps(dag)) {
     const method = typeof s.method === "string" ? s.method.toUpperCase() : "GET";
     if (method !== "GET") continue;
     if (typeof s.connector_id !== "string" || typeof s.path !== "string") continue;
     if (hasPlaceholders(s.path)) continue;
     const query = staticQuery(s.query);
     if (query === null) continue;
-    out.push({ connector_id: s.connector_id, path: s.path, ...(query ? { query } : {}) });
+    const headers = versionHeaders(s.headers);
+    if (Object.values(headers).some(hasPlaceholders)) continue;
+    out.push({
+      connector_id: s.connector_id,
+      path: s.path,
+      ...(query ? { query } : {}),
+      headers,
+      endpoint_key: endpointKey(s),
+    });
   }
   return out;
+}
+
+async function clearUnusedDeprecations(
+  tenant_id: string,
+  dags: readonly unknown[],
+  db: Db,
+): Promise<void> {
+  const flagged = await db
+    .select({
+      id: connectors.id,
+      slug: connectors.slug,
+      endpoint_key: connectors.health_endpoint_key,
+    })
+    .from(connectors)
+    .where(
+      and(
+        eq(connectors.tenant_id, tenant_id),
+        isNull(connectors.deleted_at),
+        eq(connectors.health_state, "needs_update"),
+        eq(connectors.health_error_code, "endpoint_deprecated"),
+        isNotNull(connectors.health_endpoint_key),
+      ),
+    );
+  if (flagged.length === 0) return;
+  const used = new Set(dags.flatMap((dag) => requestSteps(dag).map(endpointKey)));
+  for (const { id, slug, endpoint_key } of flagged) {
+    if (endpoint_key === null || used.has(endpoint_key)) continue;
+    await clearEndpointDeprecation(
+      db,
+      { id, tenant_id, slug },
+      endpoint_key,
+      `no saved workflow uses ${endpoint_key} any more`,
+    );
+  }
 }
 
 export async function runEndpointContractScanForTenant(
@@ -94,6 +144,12 @@ export async function runEndpointContractScanForTenant(
         isNotNull(workflows.current_version_id),
       ),
     );
+
+  await clearUnusedDeprecations(
+    tenant_id,
+    committed.map((row) => row.dag),
+    db,
+  );
 
   const ops = new Map<string, CommittedOperation>();
   for (const row of committed) {
@@ -172,6 +228,7 @@ export async function runEndpointContractScanForTenant(
         method: "GET",
         path: op.path,
         ...(op.query ? { query: op.query } : {}),
+        ...(Object.keys(op.headers).length > 0 ? { headers: op.headers } : {}),
         timeout_ms: PROBE_TIMEOUT_MS,
       });
       probed += 1;
@@ -196,6 +253,7 @@ export async function runEndpointContractScanForTenant(
         const severity = result.health === "endpoint_gone" ? "removed" : "deprecated";
         const { transitioned } = await flagConnectorContractFailure(db, connector, {
           error_code: severity === "removed" ? "endpoint_removed" : "endpoint_deprecated",
+          endpoint_key: op.endpoint_key,
           deprecation: parseDeprecation(result.headers),
           reason:
             severity === "removed"

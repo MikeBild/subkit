@@ -48,6 +48,29 @@ describe("connector status strip (D15)", () => {
     expect(strip.lower).toEqual(["off", "incomplete"]);
   });
 
+  test("a test without a test address is reachable, not tested and not limited", () => {
+    expect(connectorStrip(input({ probe: { ok: true, warningOnly: true } }))).toEqual({
+      kind: "reachable",
+      tone: "info",
+      action: null,
+      lower: [],
+    });
+    expect(
+      connectorStrip(input({ auth: "expired", probe: { ok: true, warningOnly: true } })).kind,
+    ).toBe("expired");
+  });
+
+  test("an announced retirement is named, also after a successful test", () => {
+    expect(connectorStrip(input({ retirement: "retiring", probe: { ok: true } }))).toMatchObject({
+      kind: "retiring",
+      tone: "info",
+    });
+    expect(connectorStrip(input({ retirement: "gone" }))).toMatchObject({
+      kind: "gone",
+      tone: "error",
+    });
+  });
+
   test("switched off is switched on, and only with the right", () => {
     expect(connectorStrip(input({ enabled: false })).action).toEqual({ kind: "enable" });
     expect(

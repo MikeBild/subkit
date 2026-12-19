@@ -1,6 +1,6 @@
 {
-  "id": "9fa29c78-c04a-4e07-903f-796eec82e1df",
-  "prevId": "f68df9f6-49bf-494f-98c2-aa5dde72a7b7",
+  "id": "b728e240-b30f-469f-b5f1-1fb077083406",
+  "prevId": "9fa29c78-c04a-4e07-903f-796eec82e1df",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5119,6 +5119,12 @@
         },
         "successor_uri": {
           "name": "successor_uri",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "health_endpoint_key": {
+          "name": "health_endpoint_key",
           "type": "text",
           "primaryKey": false,
           "notNull": false

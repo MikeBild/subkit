@@ -466,8 +466,8 @@ describe("probeVerdict", () => {
     expect(probeVerdict(401, [200, 299], true)).toEqual({ ok: false, ...none });
   });
 
-  test("the fallback probe treats 404 and 405 as ambiguous success", () => {
-    for (const status of [404, 405]) {
+  test("the fallback probe treats every other 4xx as reachable but unverified", () => {
+    for (const status of [400, 404, 405, 421, 499]) {
       expect(probeVerdict(status, null, true)).toEqual({
         ok: true,
         warning_only: true,
@@ -475,7 +475,7 @@ describe("probeVerdict", () => {
         warnings: [
           {
             code: "PROBE_AMBIGUOUS",
-            message: `Fallback probe GET / returned ${status}; connectivity likely OK but endpoint unknown.`,
+            message: `Fallback probe GET / returned ${status}: the host answers, but nothing else was verified. Set config.probe_endpoint to a cheap read.`,
           },
         ],
       });
@@ -494,13 +494,11 @@ describe("probeVerdict", () => {
     }
   });
 
-  test("the fallback probe accepts anything below 500 otherwise", () => {
+  test("the fallback probe accepts anything below 400 otherwise", () => {
     const none = { warning_only: false, unverified_fallback: false, warnings: [] };
-    expect(probeVerdict(499, null, true)).toEqual({ ok: true, ...none });
+    expect(probeVerdict(200, null, true)).toEqual({ ok: true, ...none });
+    expect(probeVerdict(399, null, true)).toEqual({ ok: true, ...none });
     expect(probeVerdict(500, null, true)).toEqual({ ok: false, ...none });
-    expect(probeVerdict(400, null, true)).toEqual({ ok: true, ...none });
-    expect(probeVerdict(402, null, true)).toEqual({ ok: true, ...none });
-    expect(probeVerdict(406, null, true)).toEqual({ ok: true, ...none });
   });
 
   test("a configured probe is ok exactly inside its range", () => {

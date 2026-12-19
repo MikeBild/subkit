@@ -16,6 +16,8 @@ export interface ConnectorAuthInput {
   auth_type?: string | null;
   driver?: string | null;
   health_state?: string | null;
+  health_error_code?: string | null;
+  sunset_at?: string | null;
   needs_reauth?: boolean | null;
   auth_failed_at?: string | null;
   credential?: CredentialEvidence;

@@ -117,6 +117,48 @@ describe("getConnectorProbeEndpoint", () => {
   });
 });
 
+const pathOf = (connector: Parameters<typeof getConnectorProbeEndpoint>[0]) =>
+  (getConnectorProbeEndpoint(connector) as { path?: string } | null)?.path;
+
+describe("getConnectorProbeEndpoint for connectors saved before their template had a probe", () => {
+  const digitalocean = loadBuiltinTemplates().find((entry) => entry.slug === "digitalocean");
+  const oldSnapshot = { ...digitalocean, probe_endpoint: null } as unknown as Record<
+    string,
+    unknown
+  >;
+  const saved = { config: { probe_endpoint: null }, template_snapshot: oldSnapshot };
+
+  test("an inherited null falls back to the current template", () => {
+    expect(
+      pathOf({
+        ...saved,
+        template_slug: "digitalocean",
+        base_url: "https://api.digitalocean.com/v2/",
+      }),
+    ).toBe("/account");
+  });
+
+  test("another base address does not get the template's path", () => {
+    expect(
+      getConnectorProbeEndpoint({
+        ...saved,
+        template_slug: "digitalocean",
+        base_url: "https://api.digitalocean.com",
+      }),
+    ).toBeNull();
+  });
+
+  test("a connector without a template is matched by its exact base address", () => {
+    const unbound = { config: { probe_endpoint: null }, template_snapshot: null };
+    expect(pathOf({ ...unbound, base_url: "https://gmail.googleapis.com/gmail/v1" })).toBe(
+      "/users/me/profile",
+    );
+    expect(
+      getConnectorProbeEndpoint({ ...unbound, base_url: "https://gmail.googleapis.com" }),
+    ).toBeNull();
+  });
+});
+
 describe("getConnectorCapabilities", () => {
   const customCaps = { webhooks: false, webhook_events: [], rate_limits: null };
 
