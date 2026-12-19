@@ -30,7 +30,7 @@ import {
   formatKeysetCursor,
   KEYSET_CURSOR_PATTERN,
   parseKeysetCursor,
-} from "../../db/keyset-cursor.ts";
+} from "../../db/index.ts";
 import { catalogGroupOrder } from "../../db/list-result.ts";
 import {
   connectors,
