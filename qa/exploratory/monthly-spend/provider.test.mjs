@@ -81,6 +81,10 @@ test('only the single unbilled pre-call refusal separates the two paid workflow 
   assert.deepEqual(check([probe, first], 'threshold'), [first]);
   assert.deepEqual(check([probe, first, refusal], 'parked'), [first]);
   assert.deepEqual(check([probe, first, refusal, second], 'resumed'), [first, second]);
+  // The non-model control runs while the parked run waits: no workflow model call after the refusal (#1530).
+  assert.deepEqual(check([probe, first, refusal], 'control'), [first]);
+  assert.throws(() => check([probe, first, refusal, second], 'control'));
+  assert.throws(() => check([probe, first], 'control'));
   for (const change of [{latency_ms: 1}, {unpriced: false}, {total_tokens: 1}, {spend_refusal: false},
     {result: 'error'}, {connection_id: 'local'}, {flow: 'other'}])
     assert.throws(() => check([probe, first, {...refusal, ...change}], 'parked'));

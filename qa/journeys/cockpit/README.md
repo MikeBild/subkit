@@ -632,7 +632,7 @@
 | [workspace-admin-keeps-both-disjoint-language-and-zone-edits](workspace-admin-keeps-both-disjoint-language-and-zone-edits.md) | Keep two administrators’ disjoint workspace edits | spec only |
 | [workspace-admin-saves-generated-text-language-without-changing-member-ui-language](workspace-admin-saves-generated-text-language-without-changing-member-ui-language.md) | Save German as the workspace text default while a member keeps an English Cockpit interface | spec only |
 | [workspace-monthly-spend-member-task-continues-this-month](workspace-monthly-spend-member-task-continues-this-month.md) | Wartende Mitgliedsaufgabe für diesen Monat automatisch fortsetzen | spec only |
-| [workspace-monthly-spend-park-and-resume-model-work](workspace-monthly-spend-park-and-resume-model-work.md) | Modellarbeit bei Workspace-Monatsgrenze parken und automatisch fortsetzen | automated |
+| [workspace-monthly-spend-park-and-resume-model-work](workspace-monthly-spend-park-and-resume-model-work.md) | Park model work at the workspace monthly limit and resume it automatically | automated |
 | [workspace-overlay-enforces-role-write-boundary](workspace-overlay-enforces-role-write-boundary.md) | Save a workspace overlay only as a role with settings write permission | spec only |
 | [workspace-preserve-last-admin-until-successor-can-administer](workspace-preserve-last-admin-until-successor-can-administer.md) | Hand over workspace administration while keeping People manageable | spec only |
 | [workspace-remove-group-access-retain-membership](workspace-remove-group-access-retain-membership.md) | Withdraw a selected group membership while preserving workspace access | spec only |

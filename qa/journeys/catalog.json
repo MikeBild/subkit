@@ -22292,13 +22292,13 @@
     {
       "id": "workspace-monthly-spend-park-and-resume-model-work",
       "surface": "cockpit",
-      "persona": "Workspace-Administrator und Mitglied",
-      "goal": "Modellarbeit bei Workspace-Monatsgrenze parken und automatisch fortsetzen",
-      "given": "Synthetische Nutzung im aktuellen UTC-Monat. Kein realer Geldbetrag; Monatswechsel, Tasks und Chat außerhalb der Messung.",
-      "action": "Monatslimit erreichen, normale Modellarbeit starten, Nebenwirkungen kontrollieren und Limit in frischer Admin-Sitzung anheben.",
-      "expected": "Modellarbeit wartet ohne zusätzlichen Modellaufruf oder Abschlusswirkung. Anheben setzt genau denselben Lauf einmal fort.",
-      "readback": "Bei synthetisch 21 von 20 USD blieb der zweite Lauf queued mit waiting_reason: budget und null weiteren Modellcalls. Modellfreie Kontrolle lief einmal. Nach Anheben auf 50 setzte derselbe Lauf mit genau einem Modellcall und einem Abschlusseffekt fort, ohne Vorbereitung zu wiederholen. Frisches Cockpit zeigte 42 von 50.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "persona": "Workspace administrator and member",
+      "goal": "Park model work at the workspace monthly limit and resume it automatically",
+      "given": "Synthetic usage in the current UTC month. No real money; month rollover, tasks and chat are outside the measurement.",
+      "action": "Reach the monthly limit, start normal model work, check side effects per run, and raise the limit in a fresh admin session.",
+      "expected": "Model work waits without an extra model call or completion effect. Raising the limit resumes exactly the same run once.",
+      "readback": "At a synthetic 21 of 20 USD the second run stayed queued with waiting_reason: budget and no further model call. The model-free control ran once. After raising the limit to 50 the same run resumed with exactly one model call and one completion effect, without repeating its preparation. A fresh Cockpit session showed 42 of 50. Each run and the control reach the receiver on execution-specific paths (/<step>/${input.run}), so the scheduled endpoint-contract scan, which probes only static GET steps, is not counted as a run effect.",
+      "channel": "Cockpit and independent HTTP readback",
       "source": {
         "path": "qa/exploratory/monthly-spend/journey.mjs",
         "line": null
@@ -22306,7 +22306,7 @@
       "suite": "monthly-spend",
       "status": "automated",
       "criteria": [
-        "Modellarbeit wartet ohne zusätzlichen Modellaufruf oder Abschlusswirkung. Anheben setzt genau denselben Lauf einmal fort."
+        "Model work waits without an extra model call or completion effect. Raising the limit resumes exactly the same run once."
       ]
     },
     {
