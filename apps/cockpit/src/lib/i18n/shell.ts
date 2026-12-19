@@ -161,6 +161,7 @@ export const shellEn = {
   "common.moreRelations.other": "{count} more relations",
   "desktop.update.available": "Version {version} of the desktop app is available.",
   "desktop.update.ready": "Version {version} is ready. It installs when you restart the app.",
+  "desktop.update.restart": "Restart now",
   "desktop.asked": "Message for your administrator copied",
   "error.cause": "Cause",
   "error.code": "Code",
@@ -472,6 +473,7 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "common.moreRelations.one": "1 weitere Verknüpfung",
   "common.moreRelations.other": "{count} weitere Verknüpfungen",
   "desktop.update.available": "Version {version} der Desktop-App ist verfügbar.",
+  "desktop.update.restart": "Jetzt neu starten",
   "desktop.update.ready":
     "Version {version} ist bereit. Sie wird beim Neustart der App installiert.",
   "desktop.asked": "Nachricht für deinen Administrator kopiert",

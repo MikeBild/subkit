@@ -36,6 +36,7 @@ def previous(target, latest, releases):
 
 CASE = "desktop-auto-update-from-previous-release-keeps-settings"
 DIALOG = "Version {version} installs when you restart or quit SubKit."
+READY = "Version {version} is downloaded. Restart SubKit to install it."
 
 
 def hosted_update():
@@ -45,15 +46,30 @@ def hosted_update():
             and bool(os.environ.get("QA_RELEASE")))
 
 
-def matching_prompt(copy):
-    # Accept only the predecessor's English values under the actual dialog keys.
+def matching_copy(copy, wanted):
+    # Accept only the predecessor's English values under the actual keys.
     literal = r'"(?:[^"\\]|\\.)*"'
-    for key, expected in (("updates.ready.body", DIALOG), ("updates.restart", "Restart now"), ("updates.later", "Later")):
+    for key, expected in wanted:
         entry = rf'^\s*"{re.escape(key)}"\s*:\s*\{{\s*de:\s*{literal},\s*en:\s*({literal}),?\s*\}}'
         values = re.findall(entry, copy, re.MULTILINE)
         if len(values) != 1 or json.loads(values[0]) != expected:
             return False
     return True
+
+
+def matching_prompt(copy):
+    """"dialog" for a predecessor that asks by itself, "settings" for one that only offers the restart."""
+    restart = ("updates.restart", "Restart now")
+    if matching_copy(copy, (("updates.ready.body", DIALOG), restart, ("updates.later", "Later"))):
+        return "dialog"
+    if matching_copy(copy, (("updates.state.ready", READY), restart)) and '"updates.ready.body"' not in copy:
+        return "settings"
+    return None
+
+
+def steps_for(phases, prompt):
+    """The steps marked as dialog steps only exist while the predecessor opens that dialog."""
+    return [[step for step in phase if prompt == "dialog" or not step.get("update_dialog")] for phase in phases]
 
 
 def resolve(target, api, verify, copy_at):
@@ -70,12 +86,12 @@ def resolve(target, api, verify, copy_at):
             not re.fullmatch(r"sha256:[a-f0-9]{64}", meta["asset_digests"][DMG])):
         raise ValueError("signed predecessor does not match the selected release")
     # The predecessor owns the prompt, not the release installed after restart.
-    copy = copy_at(meta["product_commit"])
-    if not matching_prompt(copy):
+    prompt = matching_prompt(copy_at(meta["product_commit"]))
+    if prompt is None:
         return None
     if api("releases/latest")["id"] != target["release_id"]:
         raise ValueError("the latest release changed while preparing the update")
-    return meta
+    return {**meta, "update_prompt": prompt}
 
 
 def prepare(deadline):
