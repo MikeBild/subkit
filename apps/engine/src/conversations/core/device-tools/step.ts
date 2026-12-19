@@ -160,8 +160,10 @@ function browserClass(facts: StepFacts, page_url: string): Classified {
     );
   }
   if (facts.tool.name !== "browser_press" || input.action === "scroll") return READ;
-  if (input.action === "key") return classified({ ...base, action: "key", key: str(input, "key") });
-  return classified({ ...base, href: element?.href ?? null });
+  const href = element?.href ?? null;
+  if (input.action === "key")
+    return classified({ ...base, href, action: "key", key: str(input, "key") });
+  return classified({ ...base, href });
 }
 
 function computerClass(facts: StepFacts): Classified {

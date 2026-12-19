@@ -120,3 +120,24 @@ test("text over several lines is hidden in its own child line too", () => {
     '- textbox "Message" [ref=e1]: Dear Anna\n  - StaticText "Dear Anna\\nplease cancel it"';
   expect(hideValues(page, known)).not.toContain("Anna");
 });
+
+test("numbers and accounts are hidden however they are grouped", () => {
+  const known = entered("482913", "01701234567", "DE02120300000000202051");
+  const shown = hideValues("482 913, +49 170 1234567, DE02 1203 0000 0000 2020 51, 4829130", known);
+  expect(shown).toBe(`${HIDDEN_VALUE}, +49 ${HIDDEN_VALUE}, ${HIDDEN_VALUE}, 4829130`);
+});
+
+test("fields full of text never stop SubKit from reading the page", () => {
+  const known = privateValues();
+  rememberValue(known, `x-${"y".repeat(200_000)}`, true);
+  for (let i = 0; i < 400; i += 1) rememberValue(known, `${i}-${"z".repeat(280)}`);
+  const line = '- button "Send" [ref=e1]';
+  expect(hideValues(`${line}\n399-${"z".repeat(280)}!`, known)).toBe(`${line}\n${HIDDEN_VALUE}!`);
+});
+
+test("a value learned later is hidden from then on", () => {
+  const known = entered("first-1");
+  expect(hideValues("a first-1, second-2", known)).toContain("second-2");
+  rememberValue(known, "second-2");
+  expect(hideValues("a first-1, second-2", known)).toBe(`a ${HIDDEN_VALUE}, ${HIDDEN_VALUE}`);
+});

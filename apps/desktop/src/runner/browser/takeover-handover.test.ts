@@ -23,7 +23,7 @@ function setup(answer: DeviceResult, start: () => Promise<boolean> = async () =>
     takeover: () => ({
       start,
       input: () => "sent",
-      fields: async () => null,
+      fieldKind: async () => null,
       end: async () => void log.push("end"),
     }),
     opened: (_id, takeover) => {

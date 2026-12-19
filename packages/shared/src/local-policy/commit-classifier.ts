@@ -189,7 +189,7 @@ export const CONSENT_TERMS_LIST: readonly string[] = [
 ];
 const CONSENT_TERMS = words(CONSENT_TERMS_LIST);
 const CONSENT_TERM_WORDS = new RegExp(
-  `(?<![\\p{L}\\p{N}])(?:${CONSENT_TERMS_LIST.join("|")})\\p{L}*`,
+  `(?<![\\p{L}\\p{N}])(?:${CONSENT_TERMS_LIST.join("|")})(?:s|en|ung|ungen)?(?!\\p{L})`,
   "gu",
 );
 
@@ -627,5 +627,6 @@ export function alwaysAskClass(
     return "credential";
   }
   if (classifyBrowserAction(target) !== "commit") return null;
-  return alwaysAskClassForName(target.name) ?? (isUnclear(target) ? "unclear" : null);
+  const named = alwaysAskClassForName(target.name);
+  return isUnclear(target) && (named === null || named === "sending") ? "unclear" : named;
 }

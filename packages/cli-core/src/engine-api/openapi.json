@@ -91434,6 +91434,67 @@
         }
       }
     },
+    "/v1/conversations/{id}/takeover/{viewer_id}/stream": {
+      "get": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Follow the live page as server-sent events",
+        "description": "Events: `device_key`, `frame` with a sealed image, `ping` and the end of the takeover. The engine relays the images without reading or storing them.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "viewer_id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The event stream of this takeover",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the signed-in person in the web Cockpit may take over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No takeover of this person is waiting in this conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/conversations/{id}/suggest-next/feedback": {
       "post": {
         "tags": [

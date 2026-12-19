@@ -1,5 +1,6 @@
 import { HIDDEN_VALUE } from "@shared/device/hidden-value.ts";
 import { pageAddress } from "@shared/device/page-address.ts";
+import { SECRET_FIELD } from "./field-kind.ts";
 
 const FIELD_LINE =
   /^(\s*-\s*(?:textbox|searchbox|combobox|spinbutton)(?:\s+"(?:[^"\\]|\\.)*")?\s*\[[^\]]*\]:\s*)(\S.*)$/u;
@@ -10,8 +11,11 @@ const ROLE = /^[a-z]{2,20}$/iu;
 const MAX_VALUES = 200;
 const MIN_EVERYWHERE = 4;
 const MIN_SECRET = 3;
-const MIN_PHONE_DIGITS = 7;
-const SNAPSHOT_SYNTAX = String.raw`ref=e\d+|^\s*-\s*(?:alert|alertdialog|button|cell|checkbox|combobox|dialog|form|generic|gridcell|heading|image|img|link|list|listbox|listitem|main|menu|menuitem|navigation|option|paragraph|radio|region|row|searchbox|slider|spinbutton|StaticText|switch|tab|table|text|textbox)(?=[\s:]|$)`;
+const MAX_EVERYWHERE = 300;
+const MAX_PATTERN = 20_000;
+const MIN_SPACED_DIGITS = 6;
+const ACCOUNT_LIKE = /^[a-z]{2}\d{2}[a-z0-9]{10,30}$/iu;
+const SNAPSHOT_SYNTAX = String.raw`ref=e\d+|^[^\S\n]*-[^\S\n]*(?:alert|alertdialog|button|cell|checkbox|combobox|dialog|form|generic|gridcell|heading|image|img|link|list|listbox|listitem|main|menu|menuitem|navigation|option|paragraph|radio|region|row|searchbox|slider|spinbutton|StaticText|switch|tab|table|text|textbox)(?=[\s:]|$)`;
 
 export const FIELD_VALUES_SCRIPT = `JSON.stringify((() => {
   const found = [];
@@ -30,7 +34,7 @@ export const FIELD_VALUES_SCRIPT = `JSON.stringify((() => {
       if (typeof el.value === "string" && el.value.trim() !== "")
         found.push({
           value: el.value,
-          secret: el.type === "password" || /password|one-time-code|(?:^|\\s)cc-/i.test(el.autocomplete || ""),
+          secret: el.type === "password" || ${SECRET_FIELD}.test([el.autocomplete, el.name, el.id].join(" ")),
         });
     }
   };
@@ -57,6 +61,7 @@ export function rememberValue(values: PrivateValues, value: string, secret = fal
   for (const line of value.split(/\r?\n/u).map((part) => part.trim())) {
     if (line.length === 0) continue;
     values.alone.add(line);
+    if (line.length > MAX_EVERYWHERE) continue;
     if (line.length >= MIN_EVERYWHERE && (secret || !PLAIN_WORDS.test(line)))
       values.everywhere.add(line);
     else if (secret && line.length >= MIN_SECRET) values.separate.add(line);
@@ -94,11 +99,21 @@ function spellings(value: string): string[] {
   return [value, JSON.stringify(value).slice(1, -1), encoded, encoded.replaceAll("%20", "+")];
 }
 
+function spaced(characters: string): string {
+  return [...characters].join(String.raw`[\s().\/-]{0,3}`);
+}
+
 function pattern(value: string): string {
   const digits = value.replace(/\D/gu, "");
-  if (PHONE_LIKE.test(value) && digits.length >= MIN_PHONE_DIGITS)
-    return String.raw`(?<!\d)${[...digits].join(String.raw`[\s().\/-]{0,3}`)}(?!\d)`;
+  if (PHONE_LIKE.test(value) && digits.length >= MIN_SPACED_DIGITS) {
+    const national = /^0(?=[1-9]\d{7,}$)/u.test(digits);
+    return national
+      ? String.raw`(?:(?<!\d)0[\s().\/-]{0,3})?${spaced(digits.slice(1))}(?!\d)`
+      : String.raw`(?<!\d)${spaced(digits)}(?!\d)`;
+  }
   if (digits === value) return String.raw`(?<!\d)${value}(?!\d)`;
+  const account = value.replace(/\s/gu, "");
+  if (ACCOUNT_LIKE.test(account)) return [...account].join(String.raw`[^\S\n]?`);
   return [...new Set(spellings(value))].map((entry) => RegExp.escape(entry)).join("|");
 }
 
@@ -109,6 +124,35 @@ function separatePattern(value: string): string {
 function standsAlone(text: string, values: PrivateValues): boolean {
   const lines = text.split(/\r?\n/u).flatMap((line) => line.trim() || []);
   return lines.length > 0 && lines.every((line) => values.alone.has(line));
+}
+
+function grouped(patterns: readonly string[]): RegExp[] {
+  const groups: string[][] = [];
+  let size = MAX_PATTERN;
+  for (const entry of patterns) {
+    if (size + entry.length > MAX_PATTERN) {
+      groups.push([]);
+      size = 0;
+    }
+    groups.at(-1)?.push(entry);
+    size += entry.length;
+  }
+  const kept = `${RegExp.escape(HIDDEN_VALUE)}|${SNAPSHOT_SYNTAX}`;
+  return groups.map((group) => new RegExp(`(${kept})|${group.join("|")}`, "gimu"));
+}
+
+const compiled = new WeakMap<PrivateValues, { size: number; expressions: RegExp[] }>();
+
+function expressionsFor(values: PrivateValues): RegExp[] {
+  const size = values.everywhere.size + values.separate.size;
+  const before = compiled.get(values);
+  if (before?.size === size) return before.expressions;
+  const expressions = grouped([
+    ...[...values.everywhere].toSorted((a, b) => b.length - a.length).map(pattern),
+    ...[...values.separate].map(separatePattern),
+  ]);
+  compiled.set(values, { size, expressions });
+  return expressions;
 }
 
 export function hideValues(text: string, values: PrivateValues): string {
@@ -124,15 +168,12 @@ export function hideValues(text: string, values: PrivateValues): string {
       return standsAlone(line, values) ? HIDDEN_VALUE : line;
     })
     .join("\n");
-  const patterns = [
-    ...[...values.everywhere].toSorted((a, b) => b.length - a.length).map(pattern),
-    ...[...values.separate].map(separatePattern),
-  ];
-  if (patterns.length === 0) return alone;
-  const kept = `${RegExp.escape(HIDDEN_VALUE)}|${SNAPSHOT_SYNTAX}`;
-  return alone.replace(
-    new RegExp(`(${kept})|${patterns.join("|")}`, "gimu"),
-    (found, syntax: string | undefined) => (syntax === undefined ? HIDDEN_VALUE : found),
+  return expressionsFor(values).reduce(
+    (shown, expression) =>
+      shown.replace(expression, (found, syntax: string | undefined) =>
+        syntax === undefined ? HIDDEN_VALUE : found,
+      ),
+    alone,
   );
 }
 

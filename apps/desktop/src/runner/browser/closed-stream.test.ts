@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { AgentBrowserResult } from "./agent-browser.ts";
 import { createClosedStreamClient, STREAM_RECHECK_MS } from "./closed-stream.ts";
+import { FIELD_KIND_SCRIPT } from "./field-kind.ts";
 
 const DISABLE = "agent_browser_stream_disable";
 const done: AgentBrowserResult = { ok: true, data: null };
@@ -103,4 +104,29 @@ test("SubKit does nothing on the page while the person is in control", async () 
     DISABLE,
     "agent_browser_snapshot",
   ]);
+});
+
+test("during a takeover only the kind of the field is asked, never a value", async () => {
+  const asked: unknown[] = [];
+  const client = createClosedStreamClient(
+    {
+      async call(tool, args) {
+        if (tool === "agent_browser_eval") asked.push(args);
+        return { ok: true, data: { result: "secret", port: 4000, enabled: true } };
+      },
+    },
+    () => 0,
+  );
+  const signal = new AbortController().signal;
+  expect(await client.stream.fieldKind(signal)).toBeNull();
+  await client.stream.open(signal);
+  expect(await client.stream.fieldKind(signal)).toBe("secret");
+  expect(asked).toEqual([{ script: FIELD_KIND_SCRIPT }]);
+});
+
+test("a field question that fails gives no kind", async () => {
+  const { client } = setup(() => ({ ok: false, code: "browser_action", error: "gone" }));
+  const signal = new AbortController().signal;
+  await client.stream.open(signal);
+  expect(await client.stream.fieldKind(signal)).toBeNull();
 });

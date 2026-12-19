@@ -36,7 +36,7 @@ export function withTakeover(options: TakeoverHandoverOptions): DeviceAdapter {
         frame: (frame) => options.frame(command.command_id, frame),
         lost: () => options.unavailable(command),
       });
-      const typed = createTypedText(takeover.fields);
+      const typed = createTypedText(takeover.fieldKind);
       options.opened(command.command_id, {
         ...takeover,
         input(input) {

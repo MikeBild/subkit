@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { textOf } from "../../shared/local/browser-rules.ts";
 import type { AgentBrowserClient, AgentBrowserResult } from "./agent-browser.ts";
-import { FIELD_VALUES_SCRIPT, fieldValues } from "./private-values.ts";
+import { FIELD_KIND_SCRIPT, fieldKind } from "./field-kind.ts";
 import type { StreamAccess } from "./takeover.ts";
 
 export const STREAM_RECHECK_MS = 60_000;
 const STREAM_CLOSE_MS = 10_000;
+const FIELD_KIND_MS = 3_000;
 
 const INPUT_TOOLS: ReadonlySet<string> = new Set([
   "agent_browser_fill",
@@ -64,14 +65,14 @@ export function createClosedStreamClient(
       async navigate(tool, signal) {
         if (held) await client.call(tool, {}, signal);
       },
-      async fields(signal) {
+      async fieldKind(signal) {
         if (!held) return null;
         const result = await client.call(
           "agent_browser_eval",
-          { script: FIELD_VALUES_SCRIPT },
-          signal,
+          { script: FIELD_KIND_SCRIPT },
+          AbortSignal.any([signal, AbortSignal.timeout(FIELD_KIND_MS)]),
         );
-        return result.ok ? fieldValues(textOf(result.data, ["result", "value"])) : null;
+        return result.ok ? fieldKind(textOf(result.data, ["result", "value"])) : null;
       },
     },
     async call(tool, args, signal) {

@@ -45,9 +45,10 @@ export function browserRefKey(ref: string): string {
 const NODE_LINE = /^(\s*)-\s+([A-Za-z]+)(?:\s+"((?:[^"\\]|\\.)*)")?/u;
 const CONSENT_SECTIONS: ReadonlySet<string> = new Set(["dialog", "alertdialog", "region", "form"]);
 const SECTION_MAX_CHARS = 6_000;
-const FIELD_VALUE = /^\s*-\s*[A-Za-z]+(?:\s+"(?:[^"\\]|\\.)*")?\s*\[[^\]]*\]:\s*\S/mu;
+const FIELD_VALUE =
+  /^[^\S\n]*-[^\S\n]*[A-Za-z]+(?:[^\S\n]+"(?:[^"\\]|\\.)*")?\s*\[[^\]]*\]:\s*\S/mu;
 const LINE_LIKE_TEXT =
-  /^\s*-\s*StaticText\s+"(?:(?:[^"\\]|\\.)*\\[nr])?(?:\s|\\[tfrv]|\\u[0-9a-f]{4})*-/imu;
+  /^[^\S\n]*-[^\S\n]*StaticText[^\S\n]+"(?:(?:[^"\\]|\\.)*\\[nr])?(?:\s|\\[tfrv]|\\u[0-9a-f]{4})*-/imu;
 
 interface Frame {
   readonly indent: number;

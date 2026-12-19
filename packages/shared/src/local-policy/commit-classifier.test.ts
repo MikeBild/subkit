@@ -88,6 +88,7 @@ describe("the term lists", () => {
     ["Accept cookies and upgrade to Premium", "Cookies", null],
     ["Cookies akzeptieren + Gratismonat starten", "Cookies", null],
     ["Accept", "Cookies. (entered by the person)", null],
+    ["Accept cookiepayment", "Cookies", null],
     ["Accept", "Cookies", "/pay/(entered by the person)"],
     ["Accept", "Order tracking", null],
     ["Refuse delivery", "Order tracking", null],
@@ -128,6 +129,7 @@ describe("the term lists", () => {
       "unclear",
     );
     expect(alwaysAskClass(click(`Pay ${hidden}`))).toBe("payment");
+    expect(alwaysAskClass(click(`Send ${hidden}`))).toBe("unclear");
   });
 
   test("the space key can press a focused button, so it is no navigation", () => {

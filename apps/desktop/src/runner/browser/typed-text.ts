@@ -1,4 +1,5 @@
-import type { TakeoverInput } from "@shared/device/takeover.ts";
+import type { TakeoverInput, TakeoverKey } from "@shared/device/takeover.ts";
+import type { FieldKind } from "./field-kind.ts";
 import type { FieldValue } from "./private-values.ts";
 
 const MAX_TEXTS = 200;
@@ -8,74 +9,89 @@ export interface TypedText {
   values(): FieldValue[];
 }
 
-type Reading = readonly FieldValue[];
+interface Line {
+  text: string[];
+  cursor: number;
+  anchor: number;
+}
 
-function edits(input: TakeoverInput): boolean {
-  return (
-    input.type === "text" ||
-    (input.type === "key" && (input.key === "Backspace" || input.key === "Delete"))
-  );
+const emptyLine = (): Line => ({ text: [], cursor: 0, anchor: 0 });
+
+function replaceSelection(line: Line, added: readonly string[]): void {
+  const from = Math.min(line.cursor, line.anchor);
+  line.text.splice(from, Math.abs(line.cursor - line.anchor), ...added);
+  line.cursor = from + added.length;
+  line.anchor = line.cursor;
+}
+
+function erase(line: Line, step: -1 | 1): void {
+  if (line.cursor === line.anchor)
+    line.anchor = Math.min(line.text.length, Math.max(0, line.cursor + step));
+  replaceSelection(line, []);
+}
+
+function moved(line: Line, key: TakeoverKey): number | null {
+  if (key === "ArrowLeft") return Math.max(0, line.cursor - 1);
+  if (key === "ArrowRight") return Math.min(line.text.length, line.cursor + 1);
+  if (key === "Home") return 0;
+  return key === "End" ? line.text.length : null;
 }
 
 function keepsField(input: TakeoverInput): boolean {
   return input.type === "wheel" || (input.type === "pointer" && input.action !== "down");
 }
 
-export function createTypedText(read: () => Promise<Reading | null>): TypedText {
-  const typed: string[] = [];
+export function createTypedText(kindOfField: () => Promise<FieldKind | null>): TypedText {
   const known = new Map<string, boolean>();
-  let current: string[] = [];
-  let latest: Reading = [];
+  let line = emptyLine();
   let field = 0;
-  let wanted = false;
-  let reading = false;
+  let kind: FieldKind | null = null;
+  let asking = false;
 
-  const keep = (values: Reading) => {
-    for (const { value, secret } of values) {
-      const line = value.trim();
-      const before = known.get(line) === true;
-      known.delete(line);
-      known.set(line, before || secret);
-    }
-  };
   const flush = () => {
-    const text = current.join("").trim();
-    current = [];
-    if (text.length > 0) typed.push(text);
-    keep(latest);
-    latest = [];
+    const value = line.text.join("").trim();
+    if (value.length > 0) {
+      const secret = kind !== "plain" || known.get(value) === true;
+      known.delete(value);
+      known.set(value, secret);
+    }
+    line = emptyLine();
+    kind = null;
     field += 1;
   };
-  const readAgain = async () => {
-    wanted = true;
-    if (reading) return;
-    reading = true;
-    while (wanted) {
-      wanted = false;
-      const started = field;
-      const values = await read().catch(() => null);
-      if (values === null) continue;
-      if (started === field) latest = values;
-      else keep(values);
+  const ask = async () => {
+    if (asking) return;
+    asking = true;
+    while (kind === null && line.text.length > 0) {
+      const asked = field;
+      const answer = await kindOfField().catch(() => null);
+      if (asked !== field) continue;
+      kind = answer ?? "secret";
     }
-    reading = false;
+    asking = false;
   };
 
   return {
     note(input) {
-      if (edits(input)) {
-        if (input.type === "text") current.push(...input.text);
-        else if (input.type === "key" && input.key === "Backspace") current.pop();
-        readAgain().catch(() => undefined);
-      } else if (!keepsField(input)) flush();
+      if (input.type === "text") {
+        replaceSelection(line, [...input.text]);
+        ask().catch(() => undefined);
+        return;
+      }
+      if (input.type !== "key") {
+        if (!keepsField(input)) flush();
+        return;
+      }
+      if (input.key === "Backspace") return erase(line, -1);
+      if (input.key === "Delete") return erase(line, 1);
+      const cursor = moved(line, input.key);
+      if (cursor === null) return flush();
+      line.cursor = cursor;
+      if (!input.shift) line.anchor = cursor;
     },
     values() {
       flush();
-      const seen = [...known].map(([value, secret]) => ({ value, secret }));
-      const unseen = [...new Set(typed)].flatMap((value) =>
-        known.has(value) ? [] : [{ value, secret: true }],
-      );
-      return [...seen.slice(-MAX_TEXTS), ...unseen.slice(-MAX_TEXTS)];
+      return [...known].slice(-MAX_TEXTS).map(([value, secret]) => ({ value, secret }));
     },
   };
 }

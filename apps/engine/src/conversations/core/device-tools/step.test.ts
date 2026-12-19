@@ -547,3 +547,24 @@ describe("opening a commit-like address counts like clicking a link to it", () =
     expect(sameUrlKey(" Not A URL ")).toBe("not a url");
   });
 });
+
+test("a hidden part of the name asks even when the recipient was given", () => {
+  const press = (name: string, href: string | null = null, input = {}) =>
+    facts(
+      "browser_press",
+      { because: "send the message to anna@x.org", ...input },
+      {
+        element: { role: "button", name, href },
+        page_origin: "https://a.example",
+        filled: [{ field: "To", value: "anna@x.org" }],
+      },
+    ).step;
+  expect(press("Send (entered by the person)")).toMatchObject({
+    phase: "commit",
+    always_ask: "unclear",
+  });
+  expect(press("Send")).toMatchObject({ phase: "commit", always_ask: null });
+  expect(
+    press("Open", "/x/(entered by the person)", { action: "key", key: "Enter" }),
+  ).toMatchObject({ phase: "commit", always_ask: "unclear" });
+});

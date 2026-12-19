@@ -89,6 +89,23 @@ const inputRoute = createRoute({
   },
 });
 
+const streamRoute = createRoute({
+  method: "get",
+  path: "/v1/conversations/{id}/takeover/{viewer_id}/stream",
+  tags: ["conversations"],
+  summary: "Follow the live page as server-sent events",
+  description:
+    "Events: `device_key`, `frame` with a sealed image, `ping` and the end of the takeover. The engine relays the images without reading or storing them.",
+  request: { params: ViewerParam },
+  responses: {
+    200: {
+      description: "The event stream of this takeover",
+      content: { "text/event-stream": { schema: z.string() } },
+    },
+    ...failures,
+  },
+});
+
 const handBackRoute = createRoute({
   method: "post",
   path: "/v1/conversations/{id}/takeover/hand-back",
@@ -187,6 +204,7 @@ export function registerTakeoverRoutes(app: OpenAPIHono<AppEnv>): void {
       : c.json({ code: "device_offline" }, 409);
   });
 
+  app.openAPIRegistry.registerPath(streamRoute);
   app.get("/v1/conversations/:id/takeover/:viewer_id/stream", async (c) => {
     const person = personOf(c);
     if (!person) return c.json(NOT_A_PERSON, 403);
