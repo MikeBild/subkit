@@ -64,6 +64,7 @@ export async function probeConnector(p: {
   const result = await probeWithDriver(p);
   if (
     result.ok &&
+    !result.warning_only &&
     p.credential_override === undefined &&
     p.connector.needs_reauth &&
     p.connector.auth_type !== "none"

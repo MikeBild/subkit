@@ -2,16 +2,34 @@ import type { components } from "@cli-core/engine-api/openapi";
 import type { CollectionConfig } from "@ui/lib/collection";
 import { RUN_DAYS, type RunOutcome } from "@ui/lib/run-history";
 import { catalogCollectionConfig } from "@/lib/catalog-collection";
+import { connectorRetirement } from "./connector-retirement";
 
 type Connector = components["schemas"]["Connector"];
-export type Health = "healthy" | "degraded" | "reauth";
+export type Health = "healthy" | "retiring" | "degraded" | "gone" | "reauth";
 export type Env = "test" | "prod";
 export type SignInMethod = "account" | "key" | "secured";
-export const HEALTH_TONE = { healthy: "success", degraded: "warning", reauth: "danger" } as const;
+export const HEALTH_TONE = {
+  healthy: "success",
+  retiring: "info",
+  degraded: "warning",
+  gone: "danger",
+  reauth: "danger",
+} as const;
 
-export function connectorHealth(c: Pick<Connector, "health_state" | "needs_reauth">): Health {
+type HealthFacts = Pick<Connector, "health_state" | "needs_reauth"> &
+  Partial<Pick<Connector, "health_error_code" | "sunset_at">>;
+
+export function connectorHealth(c: HealthFacts, now = new Date()): Health {
   if (c.needs_reauth || c.health_state === "needs_reauth") return "reauth";
+  const retirement = connectorRetirement(c, now);
+  if (retirement) return retirement.kind;
   return c.health_state === "ok" ? "healthy" : "degraded";
+}
+
+function needsAttention(c: HealthFacts, now = new Date()): boolean {
+  const health = connectorHealth(c, now);
+  if (health === "retiring") return connectorRetirement(c, now)?.urgent === true;
+  return health !== "healthy";
 }
 
 export function signInMethod(authType: Connector["auth_type"]): SignInMethod {
@@ -32,6 +50,7 @@ export interface ConnectorCard {
   account: string;
   env: Env;
   health: Health;
+  attention: boolean;
   method: SignInMethod;
   lastSync: string;
   usedBy: number;
@@ -65,6 +84,7 @@ export function connectorCard(c: Connector, usedBy: number): ConnectorCard {
     account: c.slug,
     env: c.environment === "prod" ? "prod" : "test",
     health: connectorHealth(c),
+    attention: needsAttention(c),
     method: signInMethod(c.auth_type),
     lastSync: c.last_tested_at ?? c.updated_at,
     usedBy,
@@ -87,7 +107,13 @@ export function usageBySlug(
 }
 
 export function sortCards(cards: readonly ConnectorCard[]): ConnectorCard[] {
-  const rank: Record<Health, number> = { reauth: 0, degraded: 1, healthy: 2 };
+  const rank: Record<Health, number> = {
+    reauth: 0,
+    gone: 1,
+    degraded: 2,
+    retiring: 3,
+    healthy: 4,
+  };
   return [...cards].sort((a, b) => rank[a.health] - rank[b.health] || a.name.localeCompare(b.name));
 }
 
@@ -126,13 +152,14 @@ export function signinStrip(s: SigninFinished): {
     : { tone: "danger", key: "cn.signin.failed" };
 }
 
-export type TestOutcome = "ok" | "slow" | "failed";
+export type TestOutcome = "ok" | "unverified" | "slow" | "failed";
 export function testOutcome(
   r: { ok: boolean; warning_only?: boolean | undefined },
   health: Health,
 ): TestOutcome {
+  if (r.warning_only) return "unverified";
   if (!r.ok) return "failed";
-  return r.warning_only || health === "degraded" ? "slow" : "ok";
+  return health === "degraded" ? "slow" : "ok";
 }
 
 export interface ConnectorCollectionLabels {
@@ -162,7 +189,7 @@ export function connectorCollectionConfig(
     noGroupLabel: labels.noGroup,
     categoryLabel: labels.categoryName,
     filters: [
-      { id: "attention", label: labels.attention, test: (c) => c.health !== "healthy" },
+      { id: "attention", label: labels.attention, test: (c) => c.attention },
       ...CONNECTOR_KINDS.map((kind) => ({
         id: `kind-${kind}`,
         label: labels.kindName(kind),

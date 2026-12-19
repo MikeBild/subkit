@@ -44,6 +44,7 @@ interface ConnectorHealthTransition {
   sunset_at?: Date | null;
   successor_uri?: string | null;
   workflow_id?: string | null;
+  endpoint_key?: string | null;
   escalates_error_code?: string | null;
 }
 
@@ -60,7 +61,8 @@ export async function setConnectorHealth(
              health_error_code = ${next.error_code ?? null},
              health_changed_at = now(),
              sunset_at = ${next.sunset_at ?? null},
-             successor_uri = ${next.successor_uri ?? null}
+             successor_uri = ${next.successor_uri ?? null},
+             health_endpoint_key = ${next.endpoint_key ?? null}
         FROM (SELECT id, health_state AS prev_state FROM connectors
                WHERE id = ${connector.id} AND tenant_id = ${connector.tenant_id}
                  AND (health_state <> ${next.state}
@@ -141,12 +143,30 @@ export async function clearConnectorHealthOnSuccess(
   });
 }
 
+export async function clearEndpointDeprecation(
+  db: Db,
+  connector: { id: string; tenant_id: string; slug: string },
+  endpoint_key: string,
+  reason = `${endpoint_key} answered without a deprecation notice`,
+): Promise<{ transitioned: boolean }> {
+  const rows = await db.execute<{ id: string }>(sql`
+    SELECT id FROM connectors
+     WHERE id = ${connector.id} AND tenant_id = ${connector.tenant_id}
+       AND health_state = 'needs_update'
+       AND health_error_code = 'endpoint_deprecated'
+       AND health_endpoint_key = ${endpoint_key}
+  `);
+  if (rows.rows.length === 0) return { transitioned: false };
+  return setConnectorHealth(db, connector, { state: "ok", reason });
+}
+
 export async function flagConnectorContractFailure(
   db: Db,
   connector: { id: string; tenant_id: string; slug: string },
   opts: {
     error_code: "endpoint_removed" | "endpoint_deprecated";
     reason: string;
+    endpoint_key: string;
     deprecation?: DeprecationSignal | null;
     workflow_id?: string | null;
   },
@@ -158,6 +178,7 @@ export async function flagConnectorContractFailure(
     error_code: opts.error_code,
     sunset_at: Number.isFinite(sunsetMs) ? new Date(sunsetMs) : null,
     successor_uri: opts.deprecation?.successor_uri ?? null,
+    endpoint_key: opts.endpoint_key,
     workflow_id: opts.workflow_id ?? null,
     escalates_error_code: opts.error_code === "endpoint_removed" ? "endpoint_deprecated" : null,
   });

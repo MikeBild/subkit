@@ -166,6 +166,9 @@ export const connectorEn = {
   "connectorStrip.state.unverified": "Connected · sign-in not verified",
   "connectorStrip.line.unverified":
     "The address requires sign-in, so the credentials were not checked. Choose a read-only test address that requires sign-in in the connection settings.",
+  "connectorStrip.state.reachable": "Reachable · nothing else checked",
+  "connectorStrip.line.reachable":
+    "No test address is set for this connector. Choose a read-only test address in the connection settings.",
   "connectorStrip.state.incomplete": "Credentials incomplete",
   "connectorStrip.state.tested": "Connection tested",
   "connectorStrip.state.ready": "Ready",
@@ -520,6 +523,9 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorStrip.state.unverified": "Verbunden · Anmeldung nicht geprüft",
   "connectorStrip.line.unverified":
     "Die Adresse verlangt eine Anmeldung, daher wurden die Zugangsdaten nicht geprüft. Wähle in den Verbindungseinstellungen eine schreibgeschützte Testadresse, die eine Anmeldung verlangt.",
+  "connectorStrip.state.reachable": "Erreichbar · sonst nichts geprüft",
+  "connectorStrip.line.reachable":
+    "Für diesen Konnektor ist keine Testadresse hinterlegt. Wähle in den Verbindungseinstellungen eine schreibgeschützte Testadresse.",
   "connectorStrip.state.incomplete": "Zugangsdaten unvollständig",
   "connectorStrip.state.tested": "Verbindung geprüft",
   "connectorStrip.state.ready": "Bereit",

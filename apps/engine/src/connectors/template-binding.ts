@@ -62,20 +62,49 @@ export function validateTemplateSignedJwtPolicy(
   return null;
 }
 
+function sameBaseUrl(left: string, right: string): boolean {
+  return left.replace(/\/+$/, "") === right.replace(/\/+$/, "");
+}
+
+function builtinProbeEndpoint(connector: {
+  template_slug?: string | null;
+  base_url?: string | null;
+}) {
+  const { base_url: baseUrl, template_slug: slug } = connector;
+  if (slug) {
+    const template = getBuiltinTemplate(slug);
+    if (!template?.probe_endpoint) return null;
+    const fits =
+      !baseUrl ||
+      !template.base_url ||
+      (template.base_url.includes("{")
+        ? Boolean(template.url_pattern) && new RegExp(template.url_pattern ?? "").test(baseUrl)
+        : sameBaseUrl(template.base_url, baseUrl));
+    return fits ? template.probe_endpoint : null;
+  }
+  if (!baseUrl) return null;
+  return (
+    loadBuiltinTemplates().find(
+      (template) =>
+        template.driver === "http" &&
+        template.probe_endpoint !== null &&
+        Boolean(template.base_url) &&
+        sameBaseUrl(template.base_url ?? "", baseUrl),
+    )?.probe_endpoint ?? null
+  );
+}
+
 export function getConnectorProbeEndpoint(
   connector: Pick<ConnectorView, "config" | "template_snapshot"> & {
     template_slug?: string | null;
+    base_url?: string | null;
   },
 ) {
   const cfg = connectorConfig(connector);
-  if ("probe_endpoint" in cfg) return cfg.probe_endpoint ?? null;
+  if (cfg.probe_endpoint != null) return cfg.probe_endpoint;
   const fromSnapshot = getConnectorTemplateSnapshot(connector)?.probe_endpoint;
-  if (fromSnapshot != null) return fromSnapshot;
-  if (connector.template_slug) {
-    const fromBuiltin = getBuiltinTemplate(connector.template_slug)?.probe_endpoint;
-    if (fromBuiltin != null) return fromBuiltin;
-  }
-  return null;
+  if (fromSnapshot != null) return "probe_endpoint" in cfg ? null : fromSnapshot;
+  return builtinProbeEndpoint(connector);
 }
 
 export function serviceHostMatches(pattern: string, host: string): boolean {
