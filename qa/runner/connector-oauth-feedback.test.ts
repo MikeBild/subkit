@@ -5,9 +5,21 @@ const { FEEDBACK, REASON, TOAST_SELECTOR, cockpitVerdict, observeFeedback } = aw
   new URL("../exploratory/connector-oauth/cases.mjs", import.meta.url).href
 );
 
+type Toast = {
+  title: string | null;
+  description: string | null;
+  visible: boolean;
+  description_visible: boolean;
+};
 const id = "a0134fa5-0c2c-4983-9231-4e8b1d92392e";
-const allowToast = FEEDBACK.Allow;
-const denyToast = `${FEEDBACK.Deny}\n${REASON}`;
+const toast = (title: string, description: string | null = null, visible = true): Toast => ({
+  title,
+  description,
+  visible,
+  description_visible: description !== null && visible,
+});
+const allowToast = toast(FEEDBACK.Allow);
+const denyToast = toast(FEEDBACK.Deny, REASON);
 const state = (present: boolean) => ({
   health: "ok",
   needs_reauth: false,
@@ -34,6 +46,15 @@ const allowEvidence = {
   exchanges: 1,
   untouched: true,
 };
+const denyRow = (feedback: { observer_banner: boolean; observer_reason: number }) => ({
+  decision: "Deny",
+  item: { id },
+  before: state(false),
+  after: state(false),
+  observer_full_navigations: 0,
+  ...feedback,
+});
+const denyEvidence = { signals: [signal("failed", REASON)], exchanges: 0, untouched: true };
 
 test("bug #1469: feedback strings follow the Cockpit page-level sign-in toast", () => {
   expect(FEEDBACK.Allow).toBe(knEn["cn.signin.succeeded"]);
@@ -42,51 +63,66 @@ test("bug #1469: feedback strings follow the Cockpit page-level sign-in toast", 
   expect(TOAST_SELECTOR).toBe("[data-sonner-toast]");
 });
 
-test("bug #1469: a fresh Allow toast in the open list passes the Allow case", () => {
-  const feedback = observeFeedback("Allow", [], [allowToast]);
+test("bug #1469: a fresh visible Allow toast in the open list passes the Allow case", () => {
+  const feedback = observeFeedback("Allow", [allowToast], true);
   expect(feedback).toEqual({ observer_banner: true, observer_reason: 0 });
   expect(cockpitVerdict(allowRow(feedback), allowEvidence)).toBe("passed");
 });
 
 test("bug #1469: the v14.12.0 observation without page-level feedback still fails", () => {
-  const feedback = observeFeedback("Allow", [], []);
+  const feedback = observeFeedback("Allow", [], false);
   expect(feedback).toEqual({ observer_banner: false, observer_reason: 0 });
   expect(cockpitVerdict(allowRow(feedback), allowEvidence)).toBe("failed");
 });
 
-test("bug #1469: a stale or duplicated toast is not a reaction to one success signal", () => {
-  expect(observeFeedback("Allow", [allowToast], [allowToast]).observer_banner).toBe(false);
-  expect(observeFeedback("Allow", [], [allowToast, allowToast]).observer_banner).toBe(false);
-  expect(observeFeedback("Allow", [], [denyToast]).observer_banner).toBe(false);
-  expect(observeFeedback("Allow", [denyToast], [denyToast, allowToast]).observer_banner).toBe(true);
-});
-
-test("bug #1469: the Deny toast must name provider_error and the Allow toast must not", () => {
-  expect(observeFeedback("Deny", [allowToast], [allowToast, denyToast])).toEqual({
-    observer_banner: true,
-    observer_reason: 1,
-  });
-  expect(observeFeedback("Deny", [], [FEEDBACK.Deny])).toEqual({
+test("bug #1469: hidden feedback or a timed-out wait fails closed", () => {
+  expect(observeFeedback("Allow", [toast(FEEDBACK.Allow, null, false)], true).observer_banner).toBe(
+    false,
+  );
+  expect(observeFeedback("Allow", [toast(FEEDBACK.Allow, null, false)], false).observer_banner).toBe(
+    false,
+  );
+  expect(observeFeedback("Allow", [allowToast], false).observer_banner).toBe(false);
+  const hiddenReason = { ...denyToast, description_visible: false };
+  expect(observeFeedback("Deny", [hiddenReason], true)).toEqual({
     observer_banner: true,
     observer_reason: 0,
   });
-  const deny = {
-    decision: "Deny",
-    item: { id },
-    before: state(false),
-    after: state(false),
-    observer_full_navigations: 0,
-    ...observeFeedback("Deny", [], [denyToast]),
-  };
-  const evidence = { signals: [signal("failed", REASON)], exchanges: 0, untouched: true };
-  expect(cockpitVerdict(deny, evidence)).toBe("passed");
-  expect(cockpitVerdict({ ...deny, observer_reason: 0 }, evidence)).toBe("failed");
-  expect(cockpitVerdict({ ...deny, after: state(true) }, evidence)).toBe("failed");
-  expect(cockpitVerdict(deny, { ...evidence, exchanges: 1 })).toBe("failed");
+});
+
+test("bug #1469: duplicated, wrong-decision or inexact-title toasts are not one success reaction", () => {
+  expect(observeFeedback("Allow", [allowToast, allowToast], true).observer_banner).toBe(false);
+  expect(observeFeedback("Allow", [denyToast], true).observer_banner).toBe(false);
+  expect(observeFeedback("Allow", [denyToast, allowToast], true).observer_banner).toBe(true);
+  expect(observeFeedback("Allow", [toast(`${FEEDBACK.Allow} Again.`)], true).observer_banner).toBe(
+    false,
+  );
+});
+
+test("bug #1469: the Deny toast must carry exactly provider_error and the Allow toast must not", () => {
+  expect(observeFeedback("Deny", [allowToast, denyToast], true)).toEqual({
+    observer_banner: true,
+    observer_reason: 1,
+  });
+  expect(observeFeedback("Deny", [toast(FEEDBACK.Deny)], true)).toEqual({
+    observer_banner: true,
+    observer_reason: 0,
+  });
+  for (const description of ["provider_error_extra", "xprovider_error", "provider_error: x"]) {
+    const feedback = observeFeedback("Deny", [toast(FEEDBACK.Deny, description)], true);
+    expect(feedback).toEqual({ observer_banner: true, observer_reason: 0 });
+    expect(cockpitVerdict(denyRow(feedback), denyEvidence)).toBe("failed");
+  }
+  expect(observeFeedback("Allow", [toast(FEEDBACK.Allow, REASON)], true).observer_reason).toBe(1);
+  const deny = denyRow(observeFeedback("Deny", [denyToast], true));
+  expect(cockpitVerdict(deny, denyEvidence)).toBe("passed");
+  expect(cockpitVerdict({ ...deny, observer_reason: 0 }, denyEvidence)).toBe("failed");
+  expect(cockpitVerdict({ ...deny, after: state(true) }, denyEvidence)).toBe("failed");
+  expect(cockpitVerdict(deny, { ...denyEvidence, exchanges: 1 })).toBe("failed");
 });
 
 test("bug #1469: credential, matching event, sibling and navigation checks stay in force", () => {
-  const row = allowRow(observeFeedback("Allow", [], [allowToast]));
+  const row = allowRow(observeFeedback("Allow", [allowToast], true));
   expect(cockpitVerdict({ ...row, observer_full_navigations: 1 }, allowEvidence)).toBe("failed");
   expect(cockpitVerdict({ ...row, after: state(false) }, allowEvidence)).toBe("failed");
   expect(cockpitVerdict({ ...row, before: state(true) }, allowEvidence)).toBe("failed");
