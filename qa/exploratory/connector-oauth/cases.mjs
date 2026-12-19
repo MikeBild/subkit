@@ -1,6 +1,6 @@
 // Sign-in feedback is a page-level toast on the open connector list since
 // 66e7e17fd (apps/cockpit/src/features/connectors/connectors-page.tsx, the
-// `connector.oauth.signin_finished` subscriber). The texts are the English
+// `connector.oauth.signin_finished` subscriber). The titles are the English
 // `cn.signin.succeeded` and `cn.signin.failed` strings; a failure carries the
 // provider reason as the toast description.
 export const FEEDBACK = {
@@ -9,17 +9,66 @@ export const FEEDBACK = {
 };
 export const REASON = 'provider_error';
 export const TOAST_SELECTOR = '[data-sonner-toast]';
+// Toasts already in the open list before a consent decision carry this mark, so
+// only a toast the decision produced counts as the list's reaction.
+export const SEEN = 'data-qa-seen';
+const FRESH = `${TOAST_SELECTOR}:not([${SEEN}])`;
 
-const matching = (decision, texts) => texts.filter(text => text.includes(FEEDBACK[decision]));
+export async function markSeenToasts(page) {
+  await page.locator(TOAST_SELECTOR).evaluateAll((nodes, seen) => {
+    for (const node of nodes) node.setAttribute(seen, '');
+  }, SEEN);
+}
 
-// `before` and `after` are the toast texts of the open list before the consent
-// decision and once its feedback appeared. Exactly one new matching toast is the
-// list's reaction to one sign-in signal; a stale toast does not count.
-export function observeFeedback(decision, before, after) {
-  const fresh = matching(decision, after).slice(matching(decision, before).length);
+// Runs in the browser. Visibility follows Playwright's rule: a non-empty box
+// and no `visibility: hidden`.
+function readToasts(nodes) {
+  const shown = element => {
+    if (!element) return false;
+    const box = element.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 && getComputedStyle(element).visibility !== 'hidden';
+  };
+  const text = element => (element ? element.textContent.trim() : null);
+  return nodes.map(node => {
+    const title = node.querySelector('[data-title]');
+    const description = node.querySelector('[data-description]');
+    return {
+      title: text(title),
+      description: text(description),
+      visible: shown(node) && shown(title),
+      description_visible: shown(description),
+    };
+  });
+}
+
+// Starts waiting for a fresh, visible toast whose title is exactly the decision's
+// feedback. `observed` is false when no such toast became visible in time; the
+// snapshot of every fresh toast is taken either way.
+export async function awaitFeedback(page, decision, timeout = 20000) {
+  const observed = await page.waitForFunction(({ selector, title }) =>
+    [...document.querySelectorAll(selector)].some(node => {
+      const heading = node.querySelector('[data-title]');
+      if (!heading || heading.textContent.trim() !== title) return false;
+      return [node, heading].every(element => {
+        const box = element.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && getComputedStyle(element).visibility !== 'hidden';
+      });
+    }), { selector: FRESH, title: FEEDBACK[decision] }, { timeout })
+    .then(() => true, () => false);
+  const toasts = await page.locator(FRESH).evaluateAll(readToasts).catch(() => []);
+  return { observed, toasts };
+}
+
+// `fresh` are the toasts the decision added to the open list, `observed` whether
+// the wait for the decision's visible feedback succeeded. Exactly one visible
+// toast with the decision's exact title is the list's reaction to one sign-in
+// signal; `observer_reason` counts its visible descriptions equal to REASON.
+export function observeFeedback(decision, fresh, observed) {
+  const matches = fresh.filter(toast => toast.title === FEEDBACK[decision]);
+  const shown = matches.filter(toast => toast.visible);
   return {
-    observer_banner: fresh.length === 1,
-    observer_reason: fresh.filter(text => text.includes(REASON)).length,
+    observer_banner: observed === true && matches.length === 1 && shown.length === 1,
+    observer_reason: shown.filter(toast => toast.description_visible && toast.description === REASON).length,
   };
 }
 

@@ -47,12 +47,20 @@ afterAll(async () => {
 test("bug #1469: the journey observes the open list through the shared feedback helpers", () => {
   expect(journey).toContain("await markSeenToasts(observer.page)");
   expect(journey).toContain("awaitFeedback(observer.page, decision)");
-  expect(journey).toContain("observeFeedback(decision, row.observer_feedback, row.observer_observed)");
+  expect(journey).toContain(
+    "observeFeedback(decision, row.observer_feedback, row.observer_observed)",
+  );
 });
 
 const allowSuccess = sonner(FEEDBACK.Allow, null, "");
 for (const fixture of [
-  { name: "a fresh visible Allow toast", decision: "Allow", stale: "", fresh: allowSuccess, verdict: "passed" },
+  {
+    name: "a fresh visible Allow toast",
+    decision: "Allow",
+    stale: "",
+    fresh: allowSuccess,
+    verdict: "passed",
+  },
   {
     name: "a fresh Allow toast next to a stale one",
     decision: "Allow",
@@ -60,7 +68,13 @@ for (const fixture of [
     fresh: allowSuccess,
     verdict: "passed",
   },
-  { name: "only a stale Allow toast", decision: "Allow", stale: allowSuccess, fresh: "", verdict: "failed" },
+  {
+    name: "only a stale Allow toast",
+    decision: "Allow",
+    stale: allowSuccess,
+    fresh: "",
+    verdict: "failed",
+  },
   {
     name: "a hidden matching Allow toast",
     decision: "Allow",
@@ -115,11 +129,16 @@ for (const fixture of [
     test(`bug #1469: at ${width} px the open list classifies ${fixture.name} as ${fixture.verdict}`, async () => {
       const page = await browser.newPage({ viewport: { width, height: 800 } });
       try {
-        await page.setContent(`<section aria-label="Notifications"><ol data-sonner-toaster>${fixture.stale}</ol></section>`);
+        await page.setContent(
+          `<section aria-label="Notifications"><ol data-sonner-toaster>${fixture.stale}</ol></section>`,
+        );
         await markSeenToasts(page);
         const pending = awaitFeedback(page, fixture.decision, 1500);
         await page.evaluate((html) => {
-          setTimeout(() => document.querySelector("ol")!.insertAdjacentHTML("afterbegin", html), 150);
+          setTimeout(
+            () => document.querySelector("ol")!.insertAdjacentHTML("afterbegin", html),
+            150,
+          );
         }, fixture.fresh);
         const { observed, toasts } = await pending;
         const feedback = observeFeedback(fixture.decision, toasts, observed);
@@ -132,7 +151,9 @@ for (const fixture of [
           observer_full_navigations: 0,
           ...feedback,
         };
-        expect(cockpitVerdict(row, evidence[fixture.decision as "Allow" | "Deny"])).toBe(fixture.verdict);
+        expect(cockpitVerdict(row, evidence[fixture.decision as "Allow" | "Deny"])).toBe(
+          fixture.verdict,
+        );
       } finally {
         await page.close();
       }

@@ -79,9 +79,9 @@ test("bug #1469: hidden feedback or a timed-out wait fails closed", () => {
   expect(observeFeedback("Allow", [toast(FEEDBACK.Allow, null, false)], true).observer_banner).toBe(
     false,
   );
-  expect(observeFeedback("Allow", [toast(FEEDBACK.Allow, null, false)], false).observer_banner).toBe(
-    false,
-  );
+  expect(
+    observeFeedback("Allow", [toast(FEEDBACK.Allow, null, false)], false).observer_banner,
+  ).toBe(false);
   expect(observeFeedback("Allow", [allowToast], false).observer_banner).toBe(false);
   const hiddenReason = { ...denyToast, description_visible: false };
   expect(observeFeedback("Deny", [hiddenReason], true)).toEqual({

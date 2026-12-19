@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { writeFileSync } from 'node:fs';
 import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
-import { FEEDBACK, TOAST_SELECTOR, cockpitVerdict, observeFeedback } from './cases.mjs';
+import { awaitFeedback, cockpitVerdict, markSeenToasts, observeFeedback } from './cases.mjs';
 
 const env = process.env;
 const report = {
@@ -260,16 +260,12 @@ try {
         const button = page.getByRole('button', { name: /^(Sign in|Sign in again|Connect account)$/i }).first();
         await button.click();
         await page.getByRole('heading', { name: 'Synthetic provider consent' }).waitFor();
-        const toasts = observer.page.locator(TOAST_SELECTOR);
-        const toastsBefore = await toasts.allInnerTexts();
-        const feedback = toasts.filter({ hasText: FEEDBACK[decision] }).nth(toastsBefore
-          .filter(text => text.includes(FEEDBACK[decision])).length)
-          .waitFor({ state: 'visible', timeout: 20000 })
-          .then(() => toasts.allInnerTexts(), () => toasts.allInnerTexts());
+        await markSeenToasts(observer.page);
+        const feedback = awaitFeedback(observer.page, decision);
         await page.getByRole('button', { name: decision, exact: true }).click();
         await page.waitForURL(url => url.origin === env.QA_BASE);
-        row.observer_feedback = await feedback;
-        Object.assign(row, observeFeedback(decision, toastsBefore, row.observer_feedback));
+        ({ observed: row.observer_observed, toasts: row.observer_feedback } = await feedback);
+        Object.assign(row, observeFeedback(decision, row.observer_feedback, row.observer_observed));
         await observer.page.screenshot({ path: output + '/' + decision.toLowerCase() + '-observer.png' });
         row.stream_observed = await wait(() => events.frames.some(frame => frame.connector_id === item.id));
         row.subscription_observed = await wait(() => report.receiver.some(frame => frame.connector_id === item.id));
