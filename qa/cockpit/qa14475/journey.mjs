@@ -256,7 +256,7 @@ async function healthJourney() {
     await setting('auth.providers', [...(await setting('auth.providers')), {
       protocol: 'oidc_bearer', id: 'qa14475-bearer', label: 'Synthetic health app', issuer_url: issuer, jwks_uri: issuer + '/jwks',
       audience: 'qa14475-health', algorithms: ['ES256'], required_claims: [{ path: 'tier', equals: 'member' }],
-      product_id: 'qa14475-health', tenant_slug: 'synthetic-qa14475-health', reject_anonymous: true,
+      product_id: 'qa14475-health', tenant_slug: owner.tenant_slug ?? workspace.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''), reject_anonymous: true,
     }]);
     const workflow = randomUUID();
     await setting('products', { ...(await setting('products')), 'qa14475-health': { assistant_workflow_id: workflow, execution_environment: 'dev', budget_bucket: 'qa14475' } });
@@ -329,9 +329,11 @@ async function healthJourney() {
 }
 
 const journeys = [briefingJourney, feedbackJourney, healthJourney];
+// The product callers belong to this workspace: the bearer provider names its slug.
+const workspace = 'Synthetic QA14475 cockpit workspace';
 try {
   owner = (await api('/v1/bootstrap/complete', { method: 'POST', expect: [200, 201], body: {
-    token: env.QA_BOOTSTRAP_KEY, admin_email: 'qa14475-owner@example.test', tenant_name: 'Synthetic QA14475 cockpit workspace', llm_provider: 'mock', llm_api_key: 'mock',
+    token: env.QA_BOOTSTRAP_KEY, admin_email: 'qa14475-owner@example.test', tenant_name: workspace, llm_provider: 'mock', llm_api_key: 'mock',
   } })).data;
   secrets.push(owner.api_key, env.QA_BOOTSTRAP_KEY);
   for (const [index, id] of ids.entries()) {
