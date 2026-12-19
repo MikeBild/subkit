@@ -248,6 +248,8 @@ async function healthJourney() {
     const callers = { A: mint(), B: mint() };
     secrets.push(callers.A, callers.B);
     const operatorKey = await issueKey('QA14475 product operator');
+    // The operator signs in to the Cockpit before the product's bearer provider is configured.
+    const { page, csrf } = await cockpit(operatorKey);
     const setting = async (path, value) => (await api('/v1/settings/' + path, { key: operatorKey, method: value === undefined ? 'GET' : 'PUT',
       body: value === undefined ? undefined : { value }, expect: 200 })).data.value;
     await setting('egress.mode', 'permissive');
@@ -273,7 +275,6 @@ async function healthJourney() {
         { id: 'result', kind: 'transform', language: 'javascript', expression: "return { answer: 'synthetic-health-output' };" },
       ],
     } })).data;
-    const { page, csrf } = await cockpit(operatorKey);
     // The approval is a human act: it goes through the Cockpit session with its CSRF token.
     const approve = async () => {
       const preview = (await api('/v1/workflows/' + workflow + '/versions/' + created.current_version_id + '/authority-preview?environment=dev', { key: operatorKey, expect: 200 })).data;
