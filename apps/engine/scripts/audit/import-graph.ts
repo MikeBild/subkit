@@ -84,12 +84,14 @@ export function resolveSpecifier(
 
 type ReverseGraph = ReadonlyMap<string, ReadonlySet<string>>;
 
+const DECLARATION_FILE = /\.d\.(?:ts|mts|cts)$/;
+
 export function buildReverseGraph(
   files: readonly string[],
   readText: (repoPath: string) => string | null,
   scopes: readonly AliasScope[],
   exists: (repoPath: string) => boolean,
-  options: { includeTypeOnly?: boolean } = {},
+  options: { includeTypeOnly?: boolean; includeDeclarations?: boolean } = {},
 ): ReverseGraph {
   const out = new Map<string, Set<string>>();
   for (const file of files) {
@@ -98,6 +100,7 @@ export function buildReverseGraph(
     for (const ref of collectImports(file, text)) {
       if (ref.typeOnly && options.includeTypeOnly === false) continue;
       const target = resolveSpecifier(file, ref.specifier, scopes, exists);
+      if (options.includeDeclarations === false && DECLARATION_FILE.test(target)) continue;
       let importers = out.get(target);
       if (!importers) {
         importers = new Set();
@@ -107,6 +110,18 @@ export function buildReverseGraph(
     }
   }
   return out;
+}
+
+export function buildAffectedGraph(
+  files: readonly string[],
+  readText: (repoPath: string) => string | null,
+  scopes: readonly AliasScope[],
+  exists: (repoPath: string) => boolean,
+): ReverseGraph {
+  return buildReverseGraph(files, readText, scopes, exists, {
+    includeTypeOnly: false,
+    includeDeclarations: false,
+  });
 }
 
 const SOURCE_EXTENSION = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
@@ -275,17 +290,32 @@ export interface SkippedTest {
   reason: string;
 }
 
+export type DockerStatus = { kind: "available" } | { kind: "unavailable"; reason: string };
+
+export function dockerStatus(
+  env: Readonly<Record<string, string | undefined>>,
+  dockerResponds: () => boolean,
+): DockerStatus {
+  if (env.SKIP_DOCKER === "1") return { kind: "unavailable", reason: "SKIP_DOCKER=1 is set" };
+  if (dockerResponds()) return { kind: "available" };
+  return {
+    kind: "unavailable",
+    reason: "`docker info` failed, so Docker is not available",
+  };
+}
+
 export function partitionRunnable(
   tests: readonly string[],
-  env: Readonly<Record<string, string | undefined>>,
+  docker: () => DockerStatus,
 ): { run: string[]; skipped: SkippedTest[] } {
-  if (env.SKIP_DOCKER !== "1") return { run: [...tests], skipped: [] };
+  if (!tests.some((file) => DOCKER_ONLY.test(file))) return { run: [...tests], skipped: [] };
+  const status = docker();
+  if (status.kind === "available") return { run: [...tests], skipped: [] };
   const run: string[] = [];
   const skipped: SkippedTest[] = [];
   for (const file of tests) {
-    if (DOCKER_ONLY.test(file)) {
-      skipped.push({ file, reason: "needs Docker and SKIP_DOCKER=1 is set" });
-    } else run.push(file);
+    if (DOCKER_ONLY.test(file)) skipped.push({ file, reason: `needs Docker and ${status.reason}` });
+    else run.push(file);
   }
   return { run, skipped };
 }
