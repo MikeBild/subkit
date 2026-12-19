@@ -18,11 +18,12 @@ function setup(answer: DeviceResult, start: () => Promise<boolean> = async () =>
   const wrapped = withTakeover({
     handover: adapter("person", () => answer),
     handedBack: async (partition, typed) =>
-      void log.push(`handed back ${partition} ${typed.join()}`.trim()),
+      void log.push(`handed back ${partition} ${typed.map((entry) => entry.value).join()}`.trim()),
     pause: async () => void log.push("pause"),
     takeover: () => ({
       start,
       input: () => "sent",
+      fields: async () => null,
       end: async () => void log.push("end"),
     }),
     opened: (_id, takeover) => {

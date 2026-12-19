@@ -62,6 +62,7 @@ import {
 import { PngError, redactPng } from "./png-redact.ts";
 import {
   FIELD_VALUES_SCRIPT,
+  type FieldValue,
   fieldValues,
   hideEverywhere,
   type PrivateValues,
@@ -267,7 +268,7 @@ function vaultRefusal(result: DeviceResult): string | null {
 
 export interface BrowserAdapter extends DeviceAdapter {
   capture(partition: string, signal: AbortSignal): Promise<LiveImage>;
-  handedBack(partition: string | undefined, typed: readonly string[]): Promise<void>;
+  handedBack(partition: string | undefined, typed: readonly FieldValue[]): Promise<void>;
 }
 
 type Call = (tool: string, input: Record<string, unknown>) => Promise<unknown>;
@@ -637,7 +638,7 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
       takenOver.add(partition);
       fieldsUnread.add(partition);
       snapshotUnread.add(partition);
-      for (const text of typed) rememberValue(enteredIn(partition), text);
+      for (const { value, secret } of typed) rememberValue(enteredIn(partition), value, secret);
       addresses.set(partition, UNKNOWN_ADDRESS);
       recorded.delete(partition);
       seen.delete(partition);

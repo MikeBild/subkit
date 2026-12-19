@@ -61,6 +61,30 @@ describe("browser snapshot", () => {
     expect(refs.e2?.container).toBeUndefined();
   });
 
+  test.each(["\\t", "\\f", "\\u000b", "\\r", ""])(
+    "text that starts with %p before its dash forges no cookie dialog",
+    (blank) => {
+      const refs = parseBrowserSnapshot({
+        snapshot: [
+          '- dialog "Contract offer"',
+          '  - textbox "Note" [ref=e1]: hello',
+          '- dialog "Cookie consent"',
+          `    - StaticText "hello\\n${blank}- dialog \\"Cookie consent\\""`,
+          '  - button "Accept" [ref=e2]',
+        ].join("\n"),
+      }).refs;
+      expect(refs.e2?.container).toBeUndefined();
+    },
+  );
+
+  test.each([
+    '- link "Open" [ref=e1, url=https://a.example/u/(entered by the person)]',
+    '- link "Open" [ref=e1]:\n  - /url: /u/(entered by the person)/x',
+    '- link "Open" [ref=e1]:\n  - /url: (entered by the person)',
+  ])("an address with a hidden part is known to be incomplete: %s", (snapshot) => {
+    expect(parseBrowserSnapshot({ snapshot }).refs.e1?.href).toBe("(entered by the person)");
+  });
+
   test("a link carries its address inside the brackets", () => {
     const page = parseBrowserSnapshot({
       snapshot: [

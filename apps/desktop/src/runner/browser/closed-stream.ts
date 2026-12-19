@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { textOf } from "../../shared/local/browser-rules.ts";
 import type { AgentBrowserClient, AgentBrowserResult } from "./agent-browser.ts";
+import { FIELD_VALUES_SCRIPT, fieldValues } from "./private-values.ts";
 import type { StreamAccess } from "./takeover.ts";
 
 export const STREAM_RECHECK_MS = 60_000;
@@ -61,6 +63,15 @@ export function createClosedStreamClient(
       },
       async navigate(tool, signal) {
         if (held) await client.call(tool, {}, signal);
+      },
+      async fields(signal) {
+        if (!held) return null;
+        const result = await client.call(
+          "agent_browser_eval",
+          { script: FIELD_VALUES_SCRIPT },
+          signal,
+        );
+        return result.ok ? fieldValues(textOf(result.data, ["result", "value"])) : null;
       },
     },
     async call(tool, args, signal) {

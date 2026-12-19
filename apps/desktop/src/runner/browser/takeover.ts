@@ -4,6 +4,7 @@ import {
   type TakeoverFrame,
   type TakeoverInput,
 } from "@shared/device/takeover.ts";
+import type { FieldValue } from "./private-values.ts";
 import {
   heldButton,
   type PageSize,
@@ -23,6 +24,7 @@ export interface StreamAccess {
   open(signal: AbortSignal): Promise<number | null>;
   close(): Promise<void>;
   navigate(tool: "agent_browser_back" | "agent_browser_reload", signal: AbortSignal): Promise<void>;
+  fields(signal: AbortSignal): Promise<FieldValue[] | null>;
 }
 
 export interface TakeoverOptions {
@@ -38,6 +40,7 @@ export type InputAnswer = "sent" | "not_ready" | "too_fast" | "ended";
 export interface Takeover {
   start(): Promise<boolean>;
   input(input: TakeoverInput): InputAnswer;
+  fields(): Promise<FieldValue[] | null>;
   end(): Promise<void>;
 }
 
@@ -115,6 +118,7 @@ export function createTakeover(options: TakeoverOptions): Takeover {
       held = heldButton(held, input);
       return "sent";
     },
+    fields: () => options.stream.fields(abort.signal),
     end,
   };
 }

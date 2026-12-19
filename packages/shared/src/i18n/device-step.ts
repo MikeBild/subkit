@@ -28,6 +28,7 @@ const de: DeviceStepCopy = {
     deletion: "kann etwas löschen",
     sending: "kann etwas absenden oder veröffentlichen",
     credential: "betrifft Zugangsdaten",
+    unclear: "Wirkung unklar, weil der Name oder die Adresse deine Eingabe enthält",
   },
 };
 
@@ -45,6 +46,7 @@ const en: DeviceStepCopy = {
     deletion: "can delete something",
     sending: "can send or publish something",
     credential: "involves sign-in details",
+    unclear: "effect unclear, because the name or address contains what you entered",
   },
 };
 

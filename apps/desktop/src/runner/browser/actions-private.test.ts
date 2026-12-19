@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { HIDDEN_VALUE } from "@shared/device/hidden-value.ts";
 import { command, live, ok, outputOf, setup } from "./actions.fixture.ts";
-import { FIELD_VALUES_SCRIPT, HIDDEN_VALUE } from "./private-values.ts";
+import { FIELD_VALUES_SCRIPT } from "./private-values.ts";
 
 const CODE = "482913";
 const snapshot = command("browser.snapshot", {});
@@ -60,7 +61,7 @@ describe("after the person handed the browser back", () => {
         },
       },
     );
-    await adapter.handedBack(undefined, ["me@example.org"]);
+    await adapter.handedBack(undefined, [{ value: "me@example.org", secret: false }]);
     const output = outputOf(await adapter.execute(snapshot, live()));
     expect(JSON.stringify(output)).not.toContain("me@example.org");
   });

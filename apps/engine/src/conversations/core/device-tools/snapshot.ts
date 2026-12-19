@@ -1,3 +1,5 @@
+import { HIDDEN_VALUE, holdsHiddenValue } from "@shared/device/hidden-value.ts";
+
 export interface ElementFacts {
   readonly role: string | null;
   readonly name: string | null;
@@ -33,7 +35,8 @@ function str(value: unknown): string | null {
 const REF_LINE =
   /^(\s*)-\s+([A-Za-z]+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\[(?:(?!url=|ref=)[^\],\s][^\],]*,\s*)*ref=(e[0-9]+)(?=[\],])/u;
 const URL_ATTRIBUTE = /^(?:,\s*(?!url=)[^\],\s][^\],]*)*,\s*url=(\S+)\]\s*:?\s*$/u;
-const URL_LINE = /^(\s*)-\s*\/url:\s*(\S+)\s*$/u;
+const URL_LINE =
+  /^(\s*)-\s*\/url:\s*(\S+|\S.*\(entered by the person\).*|\(entered by the person\).*)\s*$/u;
 
 export function browserRefKey(ref: string): string {
   return ref.startsWith("@") ? ref.slice(1) : ref;
@@ -43,7 +46,8 @@ const NODE_LINE = /^(\s*)-\s+([A-Za-z]+)(?:\s+"((?:[^"\\]|\\.)*)")?/u;
 const CONSENT_SECTIONS: ReadonlySet<string> = new Set(["dialog", "alertdialog", "region", "form"]);
 const SECTION_MAX_CHARS = 6_000;
 const FIELD_VALUE = /^\s*-\s*[A-Za-z]+(?:\s+"(?:[^"\\]|\\.)*")?\s*\[[^\]]*\]:\s*\S/mu;
-const LINE_LIKE_TEXT = /^\s*-\s*StaticText\s+"(?:(?:[^"\\]|\\.)*\\n)?\s*-/mu;
+const LINE_LIKE_TEXT =
+  /^\s*-\s*StaticText\s+"(?:(?:[^"\\]|\\.)*\\[nr])?(?:\s|\\[tfrv]|\\u[0-9a-f]{4})*-/imu;
 
 interface Frame {
   readonly indent: number;
@@ -53,6 +57,12 @@ interface Frame {
 
 function mayHoldForgedLines(text: string): boolean {
   return FIELD_VALUE.test(text) && LINE_LIKE_TEXT.test(text);
+}
+
+function addressIn(attributes: string): string | null {
+  return holdsHiddenValue(attributes)
+    ? HIDDEN_VALUE
+    : (URL_ATTRIBUTE.exec(attributes)?.[1] ?? null);
 }
 
 function enterNode(frames: Frame[], line: string): void {
@@ -93,7 +103,7 @@ function refsFromText(text: string): Record<string, ElementFacts> {
       refs[ref] = {
         role: found[2] as string,
         name: str(found[3]),
-        href: URL_ATTRIBUTE.exec(line.slice(found[0].length))?.[1] ?? null,
+        href: addressIn(line.slice(found[0].length)),
       };
       sections.set(
         ref,
@@ -103,7 +113,10 @@ function refsFromText(text: string): Record<string, ElementFacts> {
     }
     const url = URL_LINE.exec(line);
     if (url && last && (url[1] as string).length > last.indent)
-      refs[last.ref] = { ...(refs[last.ref] as ElementFacts), href: url[2] as string };
+      refs[last.ref] = {
+        ...(refs[last.ref] as ElementFacts),
+        href: holdsHiddenValue(line) ? HIDDEN_VALUE : (url[2] as string),
+      };
   }
   const forged = mayHoldForgedLines(text);
   for (const [ref, facts] of Object.entries(refs)) {

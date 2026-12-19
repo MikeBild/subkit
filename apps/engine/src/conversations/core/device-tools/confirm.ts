@@ -62,9 +62,15 @@ export function confirmationTarget(
   const parts = [
     ...(named === null ? [shortened(step.name ?? tool), step.target ?? ""] : [named]),
     step.always_ask === null ? "" : copy.effect[step.always_ask],
-    ...step.values.map(copy.quote),
   ];
-  const text = parts.filter((part) => part.length > 0).join(" · ");
+  const values = step.values.map(copy.quote);
+  const joined = (shown: readonly string[]) =>
+    [...parts, ...shown].filter((part) => part.length > 0).join(" · ");
+  const text = joined(values);
+  for (let shown = values.length - 1; shown > 0 && text.length > CONFIRMATION_TARGET_MAX; shown--) {
+    const counted = joined([...values.slice(0, shown), `+${values.length - shown}`]);
+    if (counted.length <= CONFIRMATION_TARGET_MAX) return counted;
+  }
   return text.length <= CONFIRMATION_TARGET_MAX
     ? text
     : `${text.slice(0, CONFIRMATION_TARGET_MAX - 1)}…`;

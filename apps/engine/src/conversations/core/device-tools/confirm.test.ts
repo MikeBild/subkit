@@ -105,3 +105,11 @@ test("a long name hides neither its end nor the site nor the effect", () => {
   expect(card).toContain("pay now");
   expect(card).toContain("can trigger a payment or an order");
 });
+
+test("a long list of recipients says how many are not shown", () => {
+  const values = Array.from({ length: 30 }, (_, i) => `person-${i}@example.org`);
+  const card = confirmationTarget("browser_press", step({ always_ask: null, values }), "en");
+  expect(card.length).toBeLessThanOrEqual(CONFIRMATION_TARGET_MAX);
+  const shown = values.filter((value) => card.includes(value)).length;
+  expect(card.endsWith(` · +${30 - shown}`)).toBe(true);
+});

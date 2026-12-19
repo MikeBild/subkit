@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
+import { HIDDEN_VALUE } from "@shared/device/hidden-value.ts";
 import {
   fieldValues,
-  HIDDEN_VALUE,
   hideEverywhere,
   hideValues,
   privateAddress,
@@ -80,4 +80,43 @@ test("values come from the page's fields and from its snapshot", () => {
   ]);
   for (const raw of ["oops", null, '{"a":1}']) expect(fieldValues(raw)).toBeNull();
   expect(snapshotValues(PAGE)).toEqual(["482913", "line one"]);
+});
+
+test("addresses, numbers and user names are hidden in any spelling", () => {
+  const known = entered("Me@Example.org", "01701234567", "jo.doe");
+  const shown = hideValues(
+    '- StaticText "me@example.org, 0170 1234567, @jo.doe, 2026"\n- button "Send" [ref=e1]',
+    known,
+  );
+  expect(shown).toBe(
+    `- StaticText "${HIDDEN_VALUE}, ${HIDDEN_VALUE}, @${HIDDEN_VALUE}, 2026"\n- button "Send" [ref=e1]`,
+  );
+});
+
+test("a card code is hidden as a word, and prices keep their digits", () => {
+  const known = privateValues();
+  rememberValue(known, "123", true);
+  expect(hideValues('- StaticText "Code 123 wrong, 1234 left" [ref=e123]', known)).toBe(
+    `- StaticText "Code ${HIDDEN_VALUE} wrong, 1234 left" [ref=e123]`,
+  );
+});
+
+test("one-digit code boxes and words of the snapshot itself leave the page usable", () => {
+  const known = privateValues();
+  for (const value of ["4", "8", "2", "e", "n", "button", "person", "ref="])
+    rememberValue(known, value, true);
+  const page = '- textbox "Digit 1" [ref=e4]: 4\n- button "Send" [ref=e8]';
+  const shown = hideValues(page, known);
+  expect(shown).toBe(`- textbox "Digit 1" [ref=e4]: ${HIDDEN_VALUE}\n- button "Send" [ref=e8]`);
+  expect(hideValues(shown, known)).toBe(shown);
+  expect(hideEverywhere({ e8: { role: "button", name: "button" } }, known)).toEqual({
+    e8: { role: "button", name: HIDDEN_VALUE },
+  });
+});
+
+test("text over several lines is hidden in its own child line too", () => {
+  const known = entered("Dear Anna\nplease cancel it");
+  const page =
+    '- textbox "Message" [ref=e1]: Dear Anna\n  - StaticText "Dear Anna\\nplease cancel it"';
+  expect(hideValues(page, known)).not.toContain("Anna");
 });

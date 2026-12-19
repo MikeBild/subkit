@@ -85,6 +85,10 @@ describe("the term lists", () => {
     ["Agree", "Cookies. Start your free trial.", null],
     ["Accept cookies and start subscription", "Cookies", null],
     ["Cookies akzeptieren, kostenpflichtig weiter", "Cookies", null],
+    ["Accept cookies and upgrade to Premium", "Cookies", null],
+    ["Cookies akzeptieren + Gratismonat starten", "Cookies", null],
+    ["Accept", "Cookies. (entered by the person)", null],
+    ["Accept", "Cookies", "/pay/(entered by the person)"],
     ["Accept", "Order tracking", null],
     ["Refuse delivery", "Order tracking", null],
   ])("“%s” in “%s” at %s is no cookie choice", (name, container, href) => {
@@ -96,8 +100,34 @@ describe("the term lists", () => {
     ["Nur notwendige Cookies", "Cookies", null],
     ["Reject all", "We use cookies. See our terms.", null],
     ["Ablehnen", "Cookies", "#"],
+    ["Accept and continue", "Cookies", null],
+    ["Alle akzeptieren", "Cookies", null],
+    ["Reject optional cookies", "Cookies", null],
+    ["Weiter ohne Einwilligung", "Cookies", null],
   ])("“%s” in “%s” at %s is a cookie choice", (name, container, href) => {
     expect(classifyBrowserAction(click(name, { container, href }))).toBe("prepare");
+  });
+
+  test("a control whose name or address hides a person's text always asks", () => {
+    const hidden = "(entered by the person)";
+    const roles = ["link", "button", "menuitem", "tab", "option", "checkbox", "switch"];
+    for (const role of roles) {
+      const named = click(hidden, { role, href: role === "link" ? "/x/1" : null });
+      expect([role, classifyBrowserAction(named), alwaysAskClass(named)]).toEqual([
+        role,
+        "commit",
+        "unclear",
+      ]);
+    }
+    const check = { action: "check", page_url: PAGE, role: "checkbox", name: hidden } as const;
+    expect(alwaysAskClass(check)).toBe("unclear");
+    const enter = { ...check, action: "key", key: "enter", in_form: true } as const;
+    expect(alwaysAskClass(enter)).toBe("unclear");
+    expect(classifyBrowserAction({ ...check, action: "key", key: "tab" })).toBe("prepare");
+    expect(alwaysAskClass(click("Profile", { role: "link", href: `/u/${hidden}` }))).toBe(
+      "unclear",
+    );
+    expect(alwaysAskClass(click(`Pay ${hidden}`))).toBe("payment");
   });
 
   test("the space key can press a focused button, so it is no navigation", () => {
