@@ -46,7 +46,6 @@ function isRealInstant(ts: string): boolean {
   );
 }
 
-/** True for a `<ts>|<uuid>` cursor whose timestamp names a real instant the database can cast. */
 export function isKeysetCursor(raw: string): boolean {
   const trimmed = raw.trim();
   return KEYSET_CURSOR_PATTERN.test(trimmed) && isRealInstant(trimmed);
