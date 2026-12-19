@@ -51,6 +51,7 @@ receipt(ids, verdicts, blockedReason?): { cases: Verdict[] }   // missing ids be
 - J1: `device_runners.capabilities.personal` contains `browser` with zero allowed websites; wrapped palette contains `browser_open`; note does not say the browser is not ready.
 - J2: `capabilities.permissions` both false; no `computer_*` tool in the palette; note names Accessibility and Screen Recording.
 - J3: `computer_snapshot` tool result is `outside_allowance` and says the person was asked and to retry; runner-to-main messages contain `ask_app` for Numbers.
+  Since #1599 the runner waits for the person's `app_answer` to `ask_app`. The harness plays the desktop app with a person who has not answered, so the step ends at the Engine's deadline for a computer step (`COMMAND_DEADLINE_MS.computer`, 5 minutes) with the asked-and-retry result; the journey's time limit is that deadline plus the usual journey limit.
 - J4: `capabilities.personal` empty; no tool of `DEVICE_TOOL_SPECS` offered (stricter than the product test); note says personal use is off and how to turn it on.
 
 ## Test plan

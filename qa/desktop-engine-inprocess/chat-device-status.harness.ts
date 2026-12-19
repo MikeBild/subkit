@@ -54,6 +54,7 @@ import { deviceGapNoteFor } from "../../apps/engine/src/conversations/tools/devi
 import { executeDeviceTool } from "../../apps/engine/src/conversations/tools/device-tools/run.ts";
 import { wrapTools } from "../../apps/engine/src/conversations/tools/sdk-wrap.ts";
 import { conversationMessages, deviceRunners } from "../../apps/engine/src/db/schema/index.ts";
+import { COMMAND_DEADLINE_MS } from "../../apps/engine/src/devices/core/offline-policy.ts";
 import { createOrReuseDesktopInstallation } from "../../apps/engine/src/identity/index.ts";
 import { startListener, stopListener } from "../../apps/engine/src/pubsub/listener.ts";
 import { waitFor } from "../../apps/engine/src/test-helpers/determinism/wait.ts";
@@ -69,6 +70,9 @@ const VERDICTS =
   process.env.QA_VERDICTS ?? join(tmpdir(), "desktop-engine-inprocess-verdicts.jsonl");
 const EVIDENCE = process.env.QA_EVIDENCE ?? null;
 const WAIT = { sleepMs: 20, tries: 500 };
+// The person never answers the desktop's question to allow Numbers, so the step runs until the
+// Engine's deadline for a computer step; the journey's own time limit leaves room for setup.
+const UNANSWERED_ASK_TIMEOUT = COMMAND_DEADLINE_MS.computer + JOURNEY_HOOK_TIMEOUT;
 
 let ctx: JourneyCtx;
 let tree = "";
@@ -172,6 +176,8 @@ function answerRunner(message: RunnerToMain): void {
     });
   else if (message.type === "idle_query")
     send({ type: "idle", request_id: message.request_id, seconds: null });
+  // ask_app is the desktop app's question to the person whether an app may be used. It is
+  // recorded and left unanswered: the person has not answered (yet) when the step ends.
 }
 
 function startRunner(): void {
@@ -465,7 +471,7 @@ describe("desktop chat journeys with the real runner in process", () => {
         },
       );
     },
-    JOURNEY_HOOK_TIMEOUT,
+    UNANSWERED_ASK_TIMEOUT,
   );
 
   test(
