@@ -62,7 +62,7 @@ const visible = (html: string) =>
     .trim();
 
 for (const locale of ["de", "en"] as const) {
-  test(`${locale} a gated delete names the tool, the connector, its environment and the fixed rail`, () => {
+  test(`${locale} a gated delete names the tool, the connector, its environment and the setting`, () => {
     const copy = approvalCopy(locale);
     const html = render(view("delete_connector", deleteConnector), locale);
     const text = visible(html);
@@ -70,11 +70,11 @@ for (const locale of ["de", "en"] as const) {
     expect(text).toContain("GitHub QA Dispatch (github-qa-dispatch)");
     expect(text).toContain(copy.prod);
     expect(html).toContain(
-      copy.reasonClassFixed.replace("{kind}", copy.approvalClasses.delete_revoke),
+      copy.reasonClassAsk.replace("{kind}", copy.approvalClasses.delete_revoke),
     );
+    expect(html).toContain(`href="${APPROVAL_CLASSES_HREF}"`);
     expect(text).not.toContain(copy.unknownEffect);
     expect(text).not.toContain(copy.unspecified);
-    expect(html).not.toContain(WORKSPACE_APPROVALS_HREF);
     expect(text.split(" ").length).toBeLessThanOrEqual(120);
   });
 
@@ -129,9 +129,9 @@ test("each recorded reason explains itself and links only the setting that contr
     link: null,
   });
   expect(
-    approvalReason("delete_workflow", { ...base, approval_class: "delete_revoke" }, copy),
+    approvalReason("create_api_key", { ...base, approval_class: "credentials" }, copy),
   ).toEqual({
-    text: copy.reasonClassFixed.replace("{kind}", copy.approvalClasses.delete_revoke),
+    text: copy.reasonClassFixed.replace("{kind}", copy.approvalClasses.credentials),
     link: null,
   });
 });
@@ -146,12 +146,13 @@ test("a switchable kind names itself and links the approval settings; a fixed ki
       "connector_changes",
       "settings_rights",
       "runs",
+      "delete_revoke",
     ] as const)
       expect(approvalReason("any_tool", { ...gate, approval_class: kind }, copy)).toEqual({
         text: copy.reasonClassAsk.replace("{kind}", copy.approvalClasses[kind]),
         link: { href: APPROVAL_CLASSES_HREF, label: copy.openClassSetting },
       });
-    for (const kind of ["delete_revoke", "credentials", "device_sensitive"] as const)
+    for (const kind of ["credentials", "device_sensitive"] as const)
       for (const reason of ["write_gate", "ask_before_writing", "inline_credential"] as const)
         expect(approvalReason("any_tool", { ...gate, reason, approval_class: kind }, copy)).toEqual(
           {
