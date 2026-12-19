@@ -1,7 +1,16 @@
 import { afterEach, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { frozenWaveFixture } from "../../apps/engine/scripts/__tests__/fixtures/frozen-wave.ts";
@@ -117,6 +126,13 @@ async function sealedReleaseFixture() {
         if (shard.id === id)
           shard.receipt_sha256 = hash(readFileSync(join(firstRun, id, "receipt.json"), "utf8"));
     });
+  const editReceipt = (id: string, edit: (receipt: Record<string, unknown>) => void) => {
+    const path = join(firstRun, id, "receipt.json");
+    const receipt = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+    edit(receipt);
+    writeFileSync(path, `${JSON.stringify(receipt, null, 2)}\n`);
+    refreshShardHash(id);
+  };
   return {
     root: f.root,
     firstRun,
@@ -124,6 +140,7 @@ async function sealedReleaseFixture() {
     restore,
     editUnion,
     refreshShardHash,
+    editReceipt,
   };
 }
 
@@ -163,6 +180,56 @@ test("bug #1352: the release check validates every shard the union references", 
     summary.detected += 1;
   });
   expect(() => checkReleaseMutationEvidence(f.root)).toThrow("score");
+  f.restore();
+
+  expect(checkReleaseMutationEvidence(f.root).detected).toBeGreaterThan(0);
+}, 60_000);
+
+test("bug #1352: the release check binds receipts to their run's ticket and runtime snapshot", async () => {
+  const f = await sealedReleaseFixture();
+  const ticketPath = (run: string) => join(run, "mutation-validation-ticket.json");
+  const ticketOf = (run: string) =>
+    JSON.parse(readFileSync(ticketPath(run), "utf8")) as {
+      run_id: string;
+      runtime_snapshot_path: string;
+      runtime_snapshot_sha256: string;
+    };
+  const second = ticketOf(f.secondRun);
+  expect(ticketOf(f.firstRun).runtime_snapshot_sha256).not.toBe(second.runtime_snapshot_sha256);
+  expect(checkReleaseMutationEvidence(f.root).detected).toBeGreaterThan(0);
+
+  f.editReceipt("alpha", (receipt) => {
+    receipt.runtime_snapshot_sha256 = second.runtime_snapshot_sha256;
+  });
+  expect(() => checkReleaseMutationEvidence(f.root)).toThrow("runtime_snapshot_sha256");
+  f.restore();
+
+  cpSync(ticketPath(f.secondRun), ticketPath(f.firstRun));
+  const swappedTicketSha256 = hash(readFileSync(ticketPath(f.firstRun), "utf8"));
+  for (const id of ["alpha", "beta"])
+    f.editReceipt(id, (receipt) => {
+      receipt.parent_validation_ticket_sha256 = swappedTicketSha256;
+    });
+  expect(() => checkReleaseMutationEvidence(f.root)).toThrow("validation ticket run_id");
+  f.restore();
+
+  rmSync(join(f.root, ticketOf(f.firstRun).runtime_snapshot_path), { recursive: true });
+  expect(() => checkReleaseMutationEvidence(f.root)).toThrow("runtime snapshot");
+  f.restore();
+
+  const executable = join(f.root, ticketOf(f.firstRun).runtime_snapshot_path, "dist/subkit");
+  chmodSync(executable, 0o755);
+  appendFileSync(executable, "echo altered\n");
+  expect(() => checkReleaseMutationEvidence(f.root)).toThrow("runtime snapshot");
+  f.restore();
+
+  const seal = join(
+    f.root,
+    ticketOf(f.firstRun).runtime_snapshot_path,
+    "runtime-snapshot.seal.json",
+  );
+  rmSync(seal);
+  expect(() => checkReleaseMutationEvidence(f.root)).toThrow("runtime snapshot seal");
   f.restore();
 
   expect(checkReleaseMutationEvidence(f.root).detected).toBeGreaterThan(0);
