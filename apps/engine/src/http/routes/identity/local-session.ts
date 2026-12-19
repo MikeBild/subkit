@@ -24,7 +24,12 @@ import type { AppEnv } from "../../openapi.ts";
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 const LocalPowerSchema = z
-  .object({ on_battery: z.boolean(), low_power_mode: z.boolean().optional() })
+  .object({
+    on_battery: z.boolean(),
+    low_power_mode: z.boolean().optional(),
+    asleep_since: z.iso.datetime().optional(),
+    slept: z.object({ from: z.iso.datetime(), until: z.iso.datetime() }).strict().optional(),
+  })
   .strict();
 
 const OWNER_REFUSALS = {
@@ -107,6 +112,9 @@ export function registerLocalSessionRoute(
       return c.json({ code: "validation_failed", message: "invalid power state" }, 400);
     const deferred = parsed.data.on_battery || parsed.data.low_power_mode === true;
     workspace.power.defer(deferred);
+    const { asleep_since, slept } = parsed.data;
+    if (slept) workspace.power.slept({ from: new Date(slept.from), until: new Date(slept.until) });
+    if (asleep_since) workspace.power.sleepsSince(new Date(asleep_since));
     logger.info({
       module: "scheduler",
       action: "local_workspace.power",

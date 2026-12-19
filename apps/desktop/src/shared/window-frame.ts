@@ -66,7 +66,6 @@ export function overlayBounds(appContent: Rect | null, workArea: Rect): Rect {
   };
 }
 
-export const LIVE_WINDOW = { width: 960, height: 680, minWidth: 560, minHeight: 520 };
 export const PILL_WINDOW = { width: 420, height: 56, top: 8 };
 
 export function pillBounds(workArea: Rect): Rect {

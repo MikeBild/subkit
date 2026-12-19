@@ -15,6 +15,7 @@ type FilterReason =
   | "has_identifier"
   | "evaluative"
   | "claude_voice"
+  | "repeats_answer"
   | "unknown_catalog"
   | "secret_storage";
 
@@ -69,7 +70,29 @@ function hasIdentifier(text: string): boolean {
   return UUID_RE.test(text) || MARKER_RE.test(text) || SLUG_RE.test(text);
 }
 
-export function filterSuggestion(suggestion: string | null | undefined): FilterReason | null {
+const GERMAN_ASSISTANT_VOICE_RE =
+  /^(?:ich (?:kann|k\u00f6nnte|habe|hab|werde|w\u00fcrde|suche|schaue|pr\u00fcfe|zeige|helfe|denke|empfehle|schlage)\b|soll(?:en)? (?:ich|wir)\b|(?:m\u00f6chtest|willst|brauchst|hast|kannst|k\u00f6nntest|solltest) du\b|du (?:kannst|k\u00f6nntest|solltest|hast)\b|lass mich\b|hier (?:ist|s\u0069nd|findest)\b|das (?:ist|s\u0069nd|war)\b|gerne?\b|nat\u00fcrlich\b|klar,|sag (?:mir )?(?:einfach )?bescheid\b)/iu;
+
+const REPEAT_MIN_WORDS = 4;
+
+function words(text: string): string {
+  return ` ${
+    text
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]+/gu)
+      ?.join(" ") ?? ""
+  } `;
+}
+
+function repeatsAnswer(suggestion: string, answer: string): boolean {
+  const wanted = words(suggestion);
+  return wanted.trim().split(" ").length >= REPEAT_MIN_WORDS && words(answer).includes(wanted);
+}
+
+export function filterSuggestion(
+  suggestion: string | null | undefined,
+  last_answer = "",
+): FilterReason | null {
   if (suggestion == null || suggestion.trim().length === 0) return "empty";
 
   const trimmed = suggestion.trim();
@@ -140,6 +163,8 @@ export function filterSuggestion(suggestion: string | null | undefined): FilterR
   ) {
     return "claude_voice";
   }
+  if (GERMAN_ASSISTANT_VOICE_RE.test(trimmed)) return "claude_voice";
+  if (repeatsAnswer(trimmed, last_answer)) return "repeats_answer";
 
   return null;
 }

@@ -2,6 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { join } from "node:path";
 import { backoffDelay } from "@shared/backoff.ts";
 import type { DeviceCapability } from "@shared/device/protocol.ts";
+import type { TakeoverFrame, TakeoverInput } from "@shared/device/takeover.ts";
 import { workspaceVaultKeys } from "../shared/device-vault-model.ts";
 import type { Locale } from "../shared/i18n.ts";
 import {
@@ -56,7 +57,8 @@ export interface RunnerWiringOptions {
   readonly browserHost: { killAll(): Promise<unknown> };
   readonly permissions: () => Permissions;
   readonly onLive: (event: LiveEvent, screenshot?: Uint8Array) => void;
-  readonly onAskApp: (app: { bundle_id: string; name: string | null }) => void;
+  readonly onTakeoverFrame: (commandId: string, frame: TakeoverFrame) => void;
+  readonly onAskApp: (app: { bundle_id: string; name: string | null }) => Promise<boolean>;
   readonly onBusy: (commandId: string, busy: boolean) => void;
   readonly onExit: (code: number | null) => void;
   readonly idleSeconds: () => number | null;
@@ -93,6 +95,10 @@ export class RunnerWiring {
 
   computerChanged(): void {
     this.running?.host.computerChanged();
+  }
+
+  takeoverInput(commandId: string, input: TakeoverInput): void {
+    this.running?.host.takeoverInput(commandId, input);
   }
 
   handBack(commandId: string): void {
@@ -226,6 +232,7 @@ export class RunnerWiring {
       computer: this.options.computer,
       permissions: this.options.permissions,
       onLive: this.options.onLive,
+      onTakeoverFrame: this.options.onTakeoverFrame,
       onAskApp: this.options.onAskApp,
       onBusy: this.options.onBusy,
       onExit: this.options.onExit,

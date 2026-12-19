@@ -1,5 +1,5 @@
 import { BrowserWindow, screen } from "electron";
-import { isLiveUrl, liveUrl } from "../shared/live-ipc.ts";
+import { isLiveUrl, LIVE_URL } from "../shared/live-ipc.ts";
 import { pillBounds } from "../shared/window-frame.ts";
 import { guardWebContents, securePreferences } from "./hardening.ts";
 
@@ -48,9 +48,7 @@ export class OverlayPill {
     });
     window.once("ready-to-show", () => window.showInactive());
     this.window = window;
-    void window
-      .loadURL(liveUrl("overlay"))
-      .catch((error) => this.options.onError("overlay.load", error));
+    void window.loadURL(LIVE_URL).catch((error) => this.options.onError("overlay.load", error));
   }
 
   hide(): void {

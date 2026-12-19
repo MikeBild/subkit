@@ -1,6 +1,7 @@
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { TakeoverFrame } from "@shared/device/takeover.ts";
 import { app, dialog, powerMonitor, powerSaveBlocker } from "electron";
 import { type Locale, t } from "../shared/i18n.ts";
 import { helperBinaryPath } from "../shared/local/agent-desktop-bundle.ts";
@@ -8,15 +9,12 @@ import { browserCliPath, shouldInstallBrowser } from "../shared/local/browser-ru
 import type { ComputerSnapshot } from "../shared/local/computer-allowances.ts";
 import { wireAllowances } from "../shared/local/files-allowances.ts";
 import {
-  answerAsk,
   askedEvent,
   confirmationsPath,
-  type PendingAsk,
   pendingAsks,
   requestedDevice,
 } from "../shared/local/live-confirmations.ts";
 import { endsSession } from "../shared/local/live-progress.ts";
-import type { LiveDecision } from "../shared/local/live-view-model.ts";
 import { browserSessionConfig } from "../shared/local/memory-profile.ts";
 import { permissionGranted } from "../shared/local/permission-model.ts";
 import { MacPermissions } from "../shared/local/permission-port.ts";
@@ -55,6 +53,8 @@ export interface DeviceGlueOptions {
   locale: () => Locale;
   target: () => DeviceTarget | null;
   render: () => void;
+  liveChanged: () => void;
+  takeoverFrame: (origin: string, session: string, frame: TakeoverFrame) => void;
   showPermissions: () => void;
   onError: (scope: string, error: unknown) => void;
 }
@@ -80,13 +80,13 @@ export class DeviceGlue {
   readonly local: LocalWiring;
   readonly runner: RunnerWiring;
   readonly live: LiveUi;
-  private readonly asks = new Map<string, PendingAsk>();
+  private readonly asks = new Set<string>();
   private readonly awake = new KeepAwake(powerSaveBlocker);
   private liveActive = false;
   runnerState: string | null = null;
   private personalWas = false;
   private browserInstalling = false;
-  private readonly appAsks = new Set<string>();
+  private readonly appAsks = new Map<string, Promise<boolean>>();
 
   constructor(private readonly options: DeviceGlueOptions) {
     const onError = options.onError;
@@ -99,13 +99,16 @@ export class DeviceGlue {
     });
     const port: LivePort = {
       stop: () => this.runner.stop(),
-      confirm: (confirmationId, decision) => void this.answer(confirmationId, decision),
       handBack: (commandId) => this.runner.handBack(commandId),
+      takeoverInput: (commandId, input) => this.runner.takeoverInput(commandId, input),
     };
     this.live = new LiveUi({
       locale: options.locale,
       port: () => port,
       now: () => Date.now(),
+      origin: () => options.target()?.origin ?? null,
+      onChange: options.liveChanged,
+      onTakeoverFrame: options.takeoverFrame,
       onActive: (active) => {
         if (active === this.liveActive) return;
         this.liveActive = active;
@@ -129,7 +132,8 @@ export class DeviceGlue {
           this.awake.apply({ type: "task_started", session_id: event.session_id });
         this.live.push(event, screenshot);
       },
-      onAskApp: (app) => void this.askToAllowApp(app),
+      onTakeoverFrame: (commandId, frame) => this.live.takeoverFrame(commandId, frame),
+      onAskApp: (app) => this.askOnce(app),
       onBusy: (commandId, busy) =>
         this.awake.apply({ type: busy ? "step_started" : "step_ended", command_id: commandId }),
       onExit: (code) => {
@@ -244,12 +248,18 @@ export class DeviceGlue {
       });
   }
 
-  private async askToAllowApp(asked: { bundle_id: string; name: string | null }): Promise<void> {
-    if (this.appAsks.has(asked.bundle_id)) return;
-    this.appAsks.add(asked.bundle_id);
+  private askOnce(asked: { bundle_id: string; name: string | null }): Promise<boolean> {
+    const open = this.appAsks.get(asked.bundle_id);
+    if (open) return open;
+    const answer = this.askToAllowApp(asked).finally(() => this.appAsks.delete(asked.bundle_id));
+    this.appAsks.set(asked.bundle_id, answer);
+    return answer;
+  }
+
+  private async askToAllowApp(asked: { bundle_id: string; name: string | null }): Promise<boolean> {
     try {
       const app = await appForBundleId(asked.bundle_id);
-      if (app === null) return;
+      if (app === null) return false;
       const locale = this.options.locale();
       const name = app.display;
       const answer = await dialog.showMessageBox({
@@ -260,12 +270,12 @@ export class DeviceGlue {
         defaultId: 1,
         cancelId: 1,
       });
-      if (answer.response !== 0) return;
+      if (answer.response !== 0) return false;
       this.local.allowances.allowApp(app);
+      return true;
     } catch (error) {
       this.options.onError("computer.ask_app", error);
-    } finally {
-      this.appAsks.delete(asked.bundle_id);
+      return false;
     }
   }
 
@@ -287,28 +297,11 @@ export class DeviceGlue {
       const response = await target.api.send("GET", confirmationsPath(deviceId));
       for (const ask of pendingAsks(response.json)) {
         if (this.asks.has(ask.confirmation_id)) continue;
-        this.asks.set(ask.confirmation_id, ask);
+        this.asks.add(ask.confirmation_id);
         this.live.push(askedEvent(ask, Date.now()));
       }
     } catch (error) {
       this.options.onError("live.asks", error);
     }
-  }
-
-  private async answer(confirmationId: string, decision: LiveDecision): Promise<void> {
-    const ask = this.asks.get(confirmationId);
-    const api = this.options.target()?.api;
-    if (!ask || !api) return;
-    this.asks.delete(confirmationId);
-    const response = await answerAsk(
-      (method, path, body) => api.send(method, path, body),
-      ask,
-      decision,
-    ).catch((error: unknown) => {
-      this.options.onError("live.confirm", error);
-      return null;
-    });
-    if (response && response.status >= 300)
-      this.options.onError("live.confirm", new Error(`respond ${response.status}`));
   }
 }

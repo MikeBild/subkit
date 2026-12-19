@@ -632,6 +632,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
     console = None
     bound_identity = None
     bound_path = app.resolve()
+    phases = update_source.steps_for(journey.phases, (previous or {}).get("update_prompt", "dialog"))
     try:
         if journey.update_from_previous:
             update_root = Path(os.environ["QA_RUNTIME"]) / "update-journey"
@@ -704,7 +705,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                 harness_error = f"{stage}: {signin_browser.get('reason', 'default browser not set')}"
         log_window = LogWindow()
         window_start = utc()
-        for index, phase in enumerate(journey.phases if not blocked and not harness_error else []):
+        for index, phase in enumerate(phases if not blocked and not harness_error else []):
             remaining = deadline - time.time()
             if remaining < 10:
                 harness_error = f"journey timeout before phase {index}"
@@ -903,12 +904,12 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         if journey.local_stdio and not assertions and any(t.get("status") == "assertion_failed" for t in ctx.transcripts):
             harness_error = harness_error or "Desktop command assertion has no matching Engine or fixture readback"
         status, reason = classify(ctx.transcripts, assertions, blocked, harness_error)
-        assertions = driver_assertions(ctx.transcripts, journey.phases) + assertions
+        assertions = driver_assertions(ctx.transcripts, phases) + assertions
     except Exception as error:  # noqa: BLE001
         # A launcher/setup failure is harness evidence, not a product verdict. Keep it
         # inside the case boundary so cleanup, redaction and the on-disk receipt run.
         status, reason = "inconclusive", f"journey execution raised {type(error).__name__}: {error}"
-        assertions = driver_assertions(ctx.transcripts, journey.phases)
+        assertions = driver_assertions(ctx.transcripts, phases)
     finally:
         fixtures.close()
         if ctx.outage.get("stopped") and not ctx.outage.get("started"):

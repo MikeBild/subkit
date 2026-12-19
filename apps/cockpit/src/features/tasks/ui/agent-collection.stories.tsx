@@ -56,6 +56,7 @@ function agent(
           state,
           waiting_reason: null,
           next_check_at: null,
+          deadline_at: null,
           started_at: "2026-12-08T09:00:00.000Z",
           ended_at: null,
           conversation_id: null,

@@ -20,6 +20,7 @@ export type TaskSleepReason = (typeof TASK_SLEEP_REASONS)[number];
 export interface TaskRunObservation {
   conversation_status: "active" | "awaiting_input" | "committed" | "abandoned" | "missing";
   pending_elicitation: "question" | "approval" | "question_expired" | null;
+  next_start_at?: Date | null;
   playbook: TaskPlaybookFacts | null;
   requested_check_at: Date | null;
   turn_id: string | null;
@@ -41,6 +42,7 @@ export interface TaskRunProgress {
   last_seen_turn_seq: number;
   rejected_playbook_revision: number | null;
   deadline_at: Date;
+  person_wait_since?: Date | null;
 }
 
 export interface TaskRunDecision {
@@ -63,19 +65,54 @@ function within(at: Date, now: Date, deadline: Date): Date {
   return earliest < deadline ? earliest : deadline;
 }
 
+type RunClock = Pick<TaskRunProgress, "deadline_at" | "person_wait_since">;
+
+export function waitsOnAnswer(run: {
+  state: TaskRunState;
+  waiting_reason: TaskRunWaitingReason | null;
+}): boolean {
+  return (
+    run.state === "waiting" &&
+    (run.waiting_reason === "question" || run.waiting_reason === "approval")
+  );
+}
+
+export function effectiveDeadline(run: RunClock, now: Date): Date {
+  if (!run.person_wait_since) return run.deadline_at;
+  const waited = Math.max(0, now.getTime() - run.person_wait_since.getTime());
+  return new Date(run.deadline_at.getTime() + waited);
+}
+
+export function answerWaitEndsAt(
+  deadline_at: Date,
+  next_start_at: Date | null | undefined,
+): Date | null {
+  if (!next_start_at) return null;
+  return next_start_at > deadline_at ? next_start_at : deadline_at;
+}
+
+export function answerWaitOver(
+  run: RunClock,
+  next_start_at: Date | null | undefined,
+  now: Date,
+): boolean {
+  const ends = run.person_wait_since ? answerWaitEndsAt(run.deadline_at, next_start_at) : null;
+  return ends !== null && ends <= now;
+}
+
 export type TaskRunLimitCode = "turn_limit_reached" | "deadline_exceeded";
 
 export function taskRunLimitCode(
-  run: Pick<TaskRunProgress, "turns_used" | "deadline_at">,
+  run: Pick<TaskRunProgress, "turns_used"> & RunClock,
   limits: { max_turns: number },
   now: Date,
 ): TaskRunLimitCode | null {
   if (run.turns_used >= limits.max_turns) return "turn_limit_reached";
-  return run.deadline_at <= now ? "deadline_exceeded" : null;
+  return effectiveDeadline(run, now) <= now ? "deadline_exceeded" : null;
 }
 
 export function taskRunLimitReached(
-  run: Pick<TaskRunProgress, "turns_used" | "deadline_at">,
+  run: Pick<TaskRunProgress, "turns_used"> & RunClock,
   limits: { max_turns: number },
   now: Date,
 ): boolean {
@@ -133,7 +170,10 @@ export function decideTaskRunState(
     ...counters,
   });
   const sleep = (at: Date, sleep_reason: TaskSleepReason) =>
-    settle("sleeping", { next_check_at: within(at, now, run.deadline_at), sleep_reason });
+    settle("sleeping", {
+      next_check_at: within(at, now, effectiveDeadline(run, now)),
+      sleep_reason,
+    });
   const rejected = observation.result_rejected || revision === run.rejected_playbook_revision;
   if (
     observation.conversation_status === "abandoned" &&
@@ -155,8 +195,10 @@ export function decideTaskRunState(
     return settle("result_ready");
   if (observation.pending_elicitation === "question_expired")
     return settle("failed", { failure_code: "question_expired" });
-  const limit = taskRunLimitCode({ turns_used, deadline_at: run.deadline_at }, limits, now);
+  const limit = taskRunLimitCode({ ...run, turns_used }, limits, now);
   if (observation.pending_elicitation) {
+    if (answerWaitOver(run, observation.next_start_at, now))
+      return settle("failed", { failure_code: "question_expired" });
     if (limit) return settle("failed", { failure_code: limit });
     return settle("waiting", { waiting_reason: observation.pending_elicitation });
   }

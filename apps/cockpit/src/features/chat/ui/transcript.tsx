@@ -27,6 +27,7 @@ import { useI18n } from "@/lib/i18n-context";
 import type { ChatLookups } from "../hooks/lookups";
 import type { ChatQuestions } from "../hooks/questions";
 import { useSignInFinished } from "../hooks/sign-in-finished";
+import { useTelegramOffer } from "../hooks/telegram-offer";
 import type { ChatTurn } from "../hooks/turn";
 import { oauthSignInCompletes } from "../model/approval";
 import {
@@ -63,6 +64,7 @@ import { MessageTasks } from "./message-tasks";
 import { FollowSubmittedTurn } from "./parts";
 import { CHAT_INDENT, CHAT_TURN_GAP } from "./rhythm";
 import { SecretOnceCard } from "./secret-once-card";
+import { TelegramOffer } from "./telegram-offer";
 
 export function ChatTranscript({
   turn,
@@ -112,6 +114,7 @@ export function ChatTranscript({
     () => tasksBySourceMessage(sourceTasks.data?.items ?? []),
     [sourceTasks.data],
   );
+  const telegramOffer = useTelegramOffer(sourceTasks.data?.items ?? []);
   const hasMessages = messages.length > 0;
   useEffect(() => {
     const target = hasMessages ? messageIdFromHash(window.location.hash) : null;
@@ -403,6 +406,9 @@ export function ChatTranscript({
                         tasks={tasksByMessage.get(message.id) ?? []}
                         testId={`chat-message-${index}-tasks`}
                       />
+                      {telegramOffer.messageId === message.id ? (
+                        <TelegramOffer onClose={telegramOffer.close} />
+                      ) : null}
                     </MessageScrollerItem>
                   )}
                   {index === playbookPlacement.inlineIndex ? playbookSummary : null}

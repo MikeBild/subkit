@@ -188,3 +188,28 @@ describe("shouldRecordRun", () => {
     expect(shouldRecordRun(60, everyDueWindow(60, since(60_000), now), now)).toBe(true);
   });
 });
+
+describe("a due time the computer slept through", () => {
+  const due = new Date("2026-11-21T03:00:00.000Z");
+  const started = new Date("2026-11-21T06:00:00.000Z");
+  const slept = (at: Date) => at.getTime() === due.getTime();
+
+  test("names the sleep instead of a generic late start and keeps the merged count", () => {
+    expect(classifyRun({ first_due: due, last_due: due, count: 1 }, started, slept)).toEqual({
+      state: "ran_late",
+      reason_code: "computer_asleep",
+      skipped_count: 0,
+    });
+    expect(classifyRun({ first_due: due, last_due: started, count: 3 }, started, slept)).toEqual({
+      state: "ran_late",
+      reason_code: "computer_asleep",
+      skipped_count: 2,
+    });
+  });
+
+  test("a run on time after a nap stays on time", () => {
+    expect(
+      classifyRun({ first_due: started, last_due: started, count: 1 }, started, () => true),
+    ).toEqual({ state: "ran", reason_code: null, skipped_count: 0 });
+  });
+});

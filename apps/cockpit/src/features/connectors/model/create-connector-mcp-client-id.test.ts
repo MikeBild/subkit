@@ -8,7 +8,9 @@ import {
   EMPTY_OAUTH_CLIENT,
   EMPTY_SIGNED_JWT,
   editOAuthFieldsOf,
+  mcpClientCredential,
   mcpClientIdOf,
+  mcpClientProblem,
   oauthClientOf,
   offersMcpClientId,
 } from "./create-connector-model";
@@ -238,5 +240,30 @@ describe("editing the client ID of an MCP connector", () => {
     expect(
       connectorEditProblem(MCP_PRIOR, draftOf({ oauth: withClientId("a") }), "https://x/cb"),
     ).toBeNull();
+  });
+});
+
+describe("an entered client secret for an MCP server", () => {
+  const oauth = { ...EMPTY_OAUTH_CLIENT, clientId: " app ", clientSecret: " hidden " };
+
+  test("goes into the encrypted credential and never into the configuration", () => {
+    expect(mcpClientCredential("mcp", "account", oauth)).toEqual({
+      mode: "oauth2_client",
+      client_id: "app",
+      client_secret: "hidden",
+    });
+    expect(JSON.stringify(createMcp({ oauth }))).not.toContain("hidden");
+    const plan = connectorEditPlan(MCP_PRIOR, draftOf({ oauth }));
+    expect(plan.credential).toMatchObject({ mode: "oauth2_client", client_secret: "hidden" });
+    expect(JSON.stringify(plan.patch)).not.toContain("hidden");
+  });
+
+  test("is only sent for an MCP account sign-in and only with its client ID", () => {
+    expect(mcpClientCredential("mcp", "key", oauth)).toBeNull();
+    expect(mcpClientCredential("web", "account", oauth)).toBeNull();
+    const alone = { ...oauth, clientId: "" };
+    expect(mcpClientCredential("mcp", "account", alone)).toBeNull();
+    expect(mcpClientProblem("mcp", "account", alone)).toBe("create.connector.mcpClientIdMissing");
+    expect(mcpClientProblem("mcp", "account", oauth)).toBeNull();
   });
 });

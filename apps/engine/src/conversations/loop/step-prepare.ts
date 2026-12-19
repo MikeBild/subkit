@@ -7,6 +7,7 @@ import { prepareStep as routerPrepareStep, withStepNudge } from "../../llm/index
 import { logger } from "../../logging/index.ts";
 import { zodToJsonSchema7 } from "../../mcp/json-schema.ts";
 import { readMemoryUsage, timePhaseAsync } from "../../observability/runtime-telemetry.ts";
+import { DEVICE_TOOL_NAMES } from "../core/device-tools/catalog.ts";
 import { hasBoundSavedWorkflowTarget, hasPersistedWorkflow, toMegabytes } from "../core/loop.ts";
 import { elideWithinTurnToolOutputs } from "../tool-output-elision.ts";
 import {
@@ -239,7 +240,7 @@ export function prepareAttemptStep(
       decision?.activeTools,
       forced,
       env.forceNoTools,
-      unlocked,
+      [...unlocked, ...DEVICE_TOOL_NAMES],
     );
     env.ctx.stepToolNames = new Set(activeTools ?? Object.keys(attempt.turnTools));
     const result: Record<string, unknown> = elision ? { messages: elision.messages } : {};

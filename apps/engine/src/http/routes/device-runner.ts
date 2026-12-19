@@ -15,8 +15,6 @@ import {
   UploadCreatedSchema,
   UploadCreateSchema,
 } from "@shared/device/uploads.ts";
-import type { ResolvedPrincipal } from "../../auth/index.ts";
-import type { Db } from "../../db/client.ts";
 import { screenshotExpiryAt } from "../../devices/core/screenshot-retention.ts";
 import {
   abortUpload,
@@ -26,14 +24,14 @@ import {
   exchangeRunnerAssertion,
   openUpload,
   putChunk,
-  type RunnerIdentity,
+  type RunnerFrame,
   recordCommandProgress,
   recordCommandResult,
   recordHeartbeat,
   recordStop,
-  runnerStanding,
   scheduleUploadExpiry,
   streamRunnerFrames,
+  takeoverRelay,
   uploadRefusalStatus,
 } from "../../devices/index.ts";
 import { scheduleScreenshotExpiry } from "../../devices/screenshot-retention.ts";
@@ -42,20 +40,16 @@ import { claimSecretTicket } from "../../vault/index.ts";
 import type { AppEnv } from "../openapi.ts";
 import { streamShutdownSignal } from "../stream-shutdown.ts";
 import { streamTenantSSE } from "../tenant-stream.ts";
+import {
+  CommandParam,
+  commandFailures,
+  Failure,
+  NOT_A_RUNNER,
+  runnerFailures,
+  runnerOf,
+} from "./device-runner-shared.ts";
+import { registerRunnerTakeoverRoutes } from "./device-runner-takeover.ts";
 
-const Failure = z
-  .object({ code: z.string(), message: z.string().optional() })
-  .openapi("DeviceRunnerFailure");
-const runnerFailures = {
-  401: {
-    description: "Runner credential missing or invalid",
-    content: { "application/json": { schema: Failure } },
-  },
-  403: {
-    description: "Not a runner credential, or the device was revoked",
-    content: { "application/json": { schema: Failure } },
-  },
-};
 const Generation = z.object({ stop_generation: z.number().int().nonnegative() });
 
 const tokenRoute = createRoute({
@@ -141,26 +135,6 @@ const stopRoute = createRoute({
     ...runnerFailures,
   },
 });
-
-const CommandParam = z.object({
-  id: z
-    .string()
-    .regex(/^[0-9a-f]{64}$/)
-    .openapi({ param: { name: "id", in: "path" } }),
-});
-
-const commandFailures = {
-  ...runnerFailures,
-  404: {
-    description: "No such command on this device",
-    content: { "application/json": { schema: Failure } },
-  },
-  409: {
-    description:
-      "The command cannot be taken: already claimed, closed, past its deadline or from a stopped generation",
-    content: { "application/json": { schema: Failure } },
-  },
-};
 
 const claimRoute = createRoute({
   method: "post",
@@ -385,20 +359,11 @@ const secretTicketRoute = createRoute({
   },
 });
 
-async function runnerOf(
-  db: Db,
-  principal: ResolvedPrincipal | undefined,
-): Promise<RunnerIdentity | null> {
-  const source = principal?.auth_source;
-  if (source?.kind !== "device_runner") return null;
-  const standing = await runnerStanding(db, source.device_id);
-  return standing.ok && standing.runner.tenant_id === principal?.tenant_id ? standing.runner : null;
+function frameData(frame: RunnerFrame): Record<string, unknown> {
+  if (!("command_id" in frame)) return {};
+  const { event: _, ...data } = frame;
+  return "sealed" in data ? { ...data, sealed: Buffer.from(data.sealed).toString("base64") } : data;
 }
-
-const NOT_A_RUNNER = {
-  code: "device_runner_required",
-  message: "a device runner token is required",
-};
 
 export function registerDeviceRunnerRoutes(app: OpenAPIHono<AppEnv>): void {
   app.openapi(tokenRoute, async (c) => {
@@ -476,12 +441,15 @@ export function registerDeviceRunnerRoutes(app: OpenAPIHono<AppEnv>): void {
       c.req.valid("json"),
     );
     if (!recorded.ok) return c.json({ code: "command_not_found" }, 404);
+    takeoverRelay.end(c.req.valid("param").id);
     const expiry = recorded.stored
       ? screenshotExpiryAt(recorded.kind, recorded.state, Date.now())
       : null;
     if (expiry) await scheduleScreenshotExpiry(runner.tenant_id, expiry);
     return c.json({ stored: recorded.stored, state: recorded.state }, 200);
   });
+
+  registerRunnerTakeoverRoutes(app);
 
   app.openapi(uploadCreateRoute, async (c) => {
     const runner = await runnerOf(c.get("db"), c.get("principal"));
@@ -542,11 +510,7 @@ export function registerDeviceRunnerRoutes(app: OpenAPIHono<AppEnv>): void {
         db,
         runner,
         AbortSignal.any([c.req.raw.signal, streamShutdownSignal()]),
-        (frame) =>
-          stream.writeSSE({
-            event: frame.event,
-            data: JSON.stringify("command_id" in frame ? { command_id: frame.command_id } : {}),
-          }),
+        (frame) => stream.writeSSE({ event: frame.event, data: JSON.stringify(frameData(frame)) }),
       ),
     );
   });

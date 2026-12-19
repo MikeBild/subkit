@@ -169,4 +169,35 @@ describe("filterSuggestion", () => {
       expect(filterSuggestion(s)).toBeNull();
     }
   });
+
+  test("rejects the assistant's own voice in German", () => {
+    for (const s of [
+      "Ich suche nach Angeboten",
+      "Ich habe drei Angebote gefunden",
+      "Soll ich weitersuchen",
+      "M\u00f6chtest du mehr sehen",
+      "Hier ist das Angebot",
+      "Lass mich kurz nachsehen",
+    ])
+      expect(filterSuggestion(s)).toBe("claude_voice");
+  });
+
+  test("keeps what a person would write in German", () => {
+    for (const s of [
+      "Vergleiche die drei Angebote",
+      "Ich brauche die Rechnung als PDF",
+      "Zeig mir nur Angebote unter 50 Euro",
+      "Hierzu einen Bericht schreiben",
+    ])
+      expect(filterSuggestion(s)).toBeNull();
+  });
+
+  test("rejects a sentence the assistant just said", () => {
+    const answer = "Fertig. Der Workflow l\u00e4uft jetzt jeden Montag um acht.";
+    expect(filterSuggestion("der Workflow l\u00e4uft jetzt jeden Montag", answer)).toBe(
+      "repeats_answer",
+    );
+    expect(filterSuggestion("jeden Montag", answer)).toBeNull();
+    expect(filterSuggestion("starte den Workflow jetzt einmal", answer)).toBeNull();
+  });
 });

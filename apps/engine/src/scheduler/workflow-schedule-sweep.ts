@@ -22,6 +22,7 @@ import {
   cronDueWindow,
   everyDueWindow,
   OCCURRENCE_RECORD_MIN_INTERVAL_MS,
+  type SleptAt,
   shouldRecordRun,
 } from "./occurrence-window.ts";
 import { getSchedule, validateScheduleInput } from "./repo.ts";
@@ -241,6 +242,7 @@ async function fireCandidate(
   fire: ScheduleFire,
   lease?: SweepLease,
   seconds?: number,
+  slept_at?: SleptAt,
 ) {
   const row = await boundedTransaction(db, (tx) => readScheduleDescriptor(tx, identity));
   if (!row) return "visited" as const;
@@ -389,6 +391,7 @@ async function fireCandidate(
         reason_code: null,
         started_at: now,
         execution_id: fired?.execution_id ?? null,
+        slept_at,
       });
     }
   } catch (error) {
@@ -410,7 +413,12 @@ async function fireCandidate(
   return "admitted" as const;
 }
 
-export async function runWorkflowCronSweep(db: Db, now: Date, fire: ScheduleFire): Promise<void> {
+export async function runWorkflowCronSweep(
+  db: Db,
+  now: Date,
+  fire: ScheduleFire,
+  slept_at?: SleptAt,
+): Promise<void> {
   const page = await acquireSweepPage("workflow-cron", tenantWorkBootId(), db);
   if (page.kind !== "claimed") return;
   let lease = page.lease;
@@ -424,6 +432,8 @@ export async function runWorkflowCronSweep(db: Db, now: Date, fire: ScheduleFire
             now,
             fire,
             handle,
+            undefined,
+            slept_at,
           );
         } catch (error) {
           if (
@@ -454,8 +464,9 @@ export async function fireEverySchedule(
   definition: EveryScheduleDefinition,
   fire: ScheduleFire,
   now: Date = new Date(),
+  slept_at?: SleptAt,
 ): Promise<void> {
   await withTenantWork(definition.tenant_id, () =>
-    fireCandidate(db, definition, now, fire, undefined, definition.seconds),
+    fireCandidate(db, definition, now, fire, undefined, definition.seconds, slept_at),
   );
 }

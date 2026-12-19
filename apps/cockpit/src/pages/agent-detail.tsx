@@ -10,6 +10,7 @@ import { recordHref, taskHref } from "@/app/links";
 import { LeadText } from "@/components/cockpit/patterns";
 import { Page } from "@/components/cockpit/patterns/page";
 import { ForbiddenState } from "@/components/failure-state";
+import { answerableRun, TaskNeedsYou } from "@/features/chat";
 import { GrantTaskAuthority } from "@/features/grants";
 import { useSkills } from "@/features/knowledge";
 import {
@@ -33,10 +34,21 @@ import {
 import { LOCALE_TAGS } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 
+function taskAnswer(task: TaskView) {
+  const run = answerableRun(task.latest_run);
+  return run ? (
+    <TaskNeedsYou
+      conversationId={run.conversation_id}
+      deadlineAt={run.deadline_at}
+      nextStartAt={task.next_start_at}
+    />
+  ) : null;
+}
+
 export function AgentRoute({ permissions }: { permissions: readonly string[] }) {
   const id = useParams({ strict: false, select: (params) => params.resourceId ?? "" });
   const search = useRouterState({ select: (state) => state.location.searchStr });
-  if (search !== "") return <TaskPage permissions={permissions} />;
+  if (search !== "") return <TaskPage permissions={permissions} renderAnswer={taskAnswer} />;
   return <AgentDetailPage id={id} permissions={permissions} />;
 }
 

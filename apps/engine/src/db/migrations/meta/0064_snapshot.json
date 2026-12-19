@@ -1,6 +1,6 @@
 {
-  "id": "b728e240-b30f-469f-b5f1-1fb077083406",
-  "prevId": "9fa29c78-c04a-4e07-903f-796eec82e1df",
+  "id": "9e3a07e9-8171-48b3-8339-9dd5c67de660",
+  "prevId": "b728e240-b30f-469f-b5f1-1fb077083406",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7689,6 +7689,27 @@
             },
             {
               "expression": "execution_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "device_commands_tenant_conversation_idx": {
+          "name": "device_commands_tenant_conversation_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "conversation_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -21033,6 +21054,50 @@
           "method": "btree",
           "with": {}
         },
+        "schedule_occurrences_execution_idx": {
+          "name": "schedule_occurrences_execution_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "execution_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"schedule_occurrences\".\"execution_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "schedule_occurrences_task_run_idx": {
+          "name": "schedule_occurrences_task_run_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "task_run_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"schedule_occurrences\".\"task_run_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "schedule_occurrences_retention_idx": {
           "name": "schedule_occurrences_retention_idx",
           "columns": [
@@ -23089,6 +23154,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "person_wait_since": {
+          "name": "person_wait_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "turns_used": {
           "name": "turns_used",

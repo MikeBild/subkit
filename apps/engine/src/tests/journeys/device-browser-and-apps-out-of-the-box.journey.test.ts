@@ -15,7 +15,7 @@ import {
   createFakeHelper,
   type FakeHelper,
 } from "../../../../desktop/src/runner/computer/fake-helper.fixture.ts";
-import { APP_ASKED_DETAIL } from "../../../../desktop/src/runner/computer/results.ts";
+import { APP_DENIED_DETAIL } from "../../../../desktop/src/runner/computer/results.ts";
 import { runRunner } from "../../../../desktop/src/runner/runner.ts";
 import type { ComputerSnapshot } from "../../../../desktop/src/shared/local/computer-allowances.ts";
 import type { FilesSnapshot } from "../../../../desktop/src/shared/local/files-allowances.ts";
@@ -54,6 +54,8 @@ let privateKey = "";
 let personal = true;
 let capabilities: RunnerConfig["capabilities"] = ["files", "browser"];
 let permissions = { accessibility: false, screen: false };
+let personAllowsApp = false;
+let numbersAllowed = false;
 const states: string[] = [];
 const fromRunner: RunnerToMain[] = [];
 let toRunner: ((message: MainToRunner) => void) | null = null;
@@ -72,7 +74,10 @@ function computer(): ComputerSnapshot {
   return {
     enabled: true,
     personal_enabled: personal,
-    apps: [{ bundle_id: "com.apple.Safari", team_id: null, display: "Safari" }],
+    apps: [
+      { bundle_id: "com.apple.Safari", team_id: null, display: "Safari" },
+      ...(numbersAllowed ? [{ bundle_id: NUMBERS, team_id: null, display: "Numbers" }] : []),
+    ],
     keep_out: [],
     permissions,
     helper: { path: helper.path, state_root: helper.state_root },
@@ -106,7 +111,11 @@ function answerRunner(message: RunnerToMain): void {
       },
     });
   else if (message.type === "state") states.push(message.state);
-  else if (message.type === "sign_assertion")
+  else if (message.type === "ask_app") {
+    numbersAllowed = personAllowsApp;
+    send({ type: "computer", computer: computer() });
+    send({ type: "app_answer", request_id: message.request_id, ok: personAllowsApp });
+  } else if (message.type === "sign_assertion")
     send({
       type: "signed",
       request_id: message.request_id,
@@ -265,7 +274,7 @@ describe("browser and app use in SubKit Desktop work out of the box", () => {
     expect(turn.note).toContain("Accessibility and Screen Recording");
   });
 
-  test("an app that is not allowed yet makes the desktop ask the person, and the step says to retry", async () => {
+  test("an app that is not allowed yet makes the desktop ask the person, and the step waits for the answer", async () => {
     permissions = { accessibility: true, screen: true };
     capabilities = ["files", "browser", "computer"];
     await restartRunner();
@@ -292,14 +301,17 @@ describe("browser and app use in SubKit Desktop work out of the box", () => {
     expect(listing).toContain(NUMBERS);
     expect(listing).not.toContain("Budget");
     expect(listing).toContain("w-1");
-    const result = await step("computer_snapshot", { window_id: "w-1" });
-    expect(result).toContain("outside_allowance");
-    expect(result).toContain(APP_ASKED_DETAIL);
-    await waitFor(
-      async () =>
-        fromRunner.some((message) => message.type === "ask_app" && message.bundle_id === NUMBERS),
-      { sleepMs: 20 },
-    );
+    const asked = () =>
+      fromRunner.filter((message) => message.type === "ask_app" && message.bundle_id === NUMBERS);
+    const denied = await step("computer_snapshot", { window_id: "w-1" });
+    expect(denied).toContain("outside_allowance");
+    expect(denied).toContain(APP_DENIED_DETAIL);
+    expect(asked()).toHaveLength(1);
+    personAllowsApp = true;
+    const allowed = await step("computer_snapshot", { window_id: "w-1" });
+    expect(allowed).not.toContain("outside_allowance");
+    expect(allowed).toContain("Budget");
+    expect(asked()).toHaveLength(2);
   });
 
   test("with personal use off, the chat says to turn it on", async () => {

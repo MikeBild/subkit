@@ -128,7 +128,7 @@ export interface NativeNotification {
   href: string | null;
   urgency: "critical" | "normal" | "low";
   silent: boolean;
-  onDevice?: "permissions" | "handover";
+  onDevice?: "permissions";
 }
 
 export const PERMISSION_REASON = "device_permission_missing";
@@ -186,6 +186,7 @@ const REASON_KEYS = {
   version_needs_repair: "notify.reason.version_needs_repair",
   approval_expiring: "notify.reason.approval_expiring",
   schedule_auto_paused: "notify.reason.schedule_auto_paused",
+  schedule_runs_missed: "notify.reason.schedule_runs_missed",
   scheduler_stale: "notify.reason.scheduler_stale",
   failing: "notify.reason.failing",
   patch_proposed: "notify.reason.patch_proposed",
@@ -349,7 +350,6 @@ export function toNotification(item: AttentionItem, locale: Locale): NativeNotif
       item.severity === "critical" ? "critical" : item.severity === "urgent" ? "normal" : "low",
     silent: item.severity === "notice",
     ...(item.reason === PERMISSION_REASON ? { onDevice: "permissions" as const } : {}),
-    ...(handover ? { onDevice: "handover" as const } : {}),
   };
 }
 

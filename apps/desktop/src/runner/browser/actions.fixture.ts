@@ -59,6 +59,7 @@ export function fakeClient(page: Page, extra: Record<string, Handler> = {}) {
     agent_browser_get_attr: (args) => ok({ value: page.attrs?.[String(args.name)] ?? null }),
     agent_browser_eval: () => ok({ result: JSON.stringify(page.fields ?? { dpr: 1, fields: [] }) }),
     agent_browser_screenshot: () => ok({ path: "x" }),
+    agent_browser_tab_list: () => ok({ tabs: [{ tabId: "t1" }] }),
     agent_browser_download: () => ok({}),
     ...extra,
   };
@@ -158,6 +159,7 @@ export function setup(
       teardowns.push(partition);
     },
     onStep: (step) => steps.push(step),
+    pause: async () => {},
     ...(options.tickets ? { tickets: options.tickets } : {}),
     ...(options.scripts ? { scripts: options.scripts } : {}),
   });

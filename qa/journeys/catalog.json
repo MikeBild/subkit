@@ -5462,7 +5462,8 @@
         "chat-first-04-yes-without-open-card-writes-nothing",
         "chat-first-04-double-click-has-one-effect",
         "chat-first-04-reload-mid-turn-resumes-card",
-        "chat-first-13-offline-feedback-queues-and-sends"
+        "chat-first-13-offline-feedback-queues-and-sends",
+        "chat-first-20-task-question-answered-in-source-chat"
       ]
     },
     "cockpit-feedback": {
@@ -37828,6 +37829,30 @@
         "While offline, sending confirms “Gespeichert. Die Meldung geht raus, sobald SubKit erreichbar ist” and nothing reaches the engine",
         "Reopening the dialog shows one report waiting",
         "After reconnecting the report is sent exactly once (one 201) and one intake item carries the marker"
+      ],
+      "suite": "chat-first",
+      "severity": "major"
+    },
+    {
+      "id": "chat-first-20-task-question-answered-in-source-chat",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Answer the question of a task without leaving the chat that created it",
+      "given": "Signed in to the Cockpit; a chat saved the task “Delivery route”.",
+      "action": "Start the task, keep the source chat open and choose a route in the card with the keyboard.",
+      "expected": "The question appears in the source chat, the answer reaches the waiting run once and the run goes on.",
+      "readback": "GET /v1/tasks by source conversation and GET /v1/tasks/{id}/runs over a separate person key.",
+      "channel": "Cockpit and independent HTTP readback",
+      "source": {
+        "path": "qa/chat-first/task-question.journey.ts",
+        "line": null
+      },
+      "status": "automated",
+      "tier": "regression",
+      "criteria": [
+        "The chat that created the task shows its chip and, while the run waits, the open question with every option",
+        "Choosing an option with the keyboard closes the card and the same run leaves the question state",
+        "The person stays in the source chat and exactly one run exists"
       ],
       "suite": "chat-first",
       "severity": "major"

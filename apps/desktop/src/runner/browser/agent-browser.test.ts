@@ -107,11 +107,11 @@ describe("call output parsing", () => {
   });
 
   test("arguments travel as one JSON value, never as flags", () => {
-    expect(callArguments("agent_browser_fill", { selector: "@e1", text: "--proxy x" })).toEqual([
+    expect(callArguments("agent_browser_fill")).toEqual([
       "mcp",
       "call",
       "agent_browser_fill",
-      '{"selector":"@e1","text":"--proxy x"}',
+      "-",
       "--tools",
       "all",
     ]);
@@ -119,6 +119,17 @@ describe("call output parsing", () => {
 });
 
 describe("agent-browser process", () => {
+  test("typed text never appears in the process arguments", async () => {
+    const result = await processClient().call(
+      "agent_browser_env",
+      { selector: "@e1", text: "DUMMY-typed-value" },
+      new AbortController().signal,
+    );
+    const data = (result.ok ? result.data : null) as { argv: string[]; args: { text: string } };
+    expect(data.args.text).toBe("DUMMY-typed-value");
+    expect(data.argv).toEqual(["mcp", "call", "agent_browser_env", "-", "--tools", "all"]);
+  });
+
   test("runs one tool call in the SubKit environment", async () => {
     const client = processClient();
     const result = await client.call("agent_browser_env", { text: "--session other" }, live());

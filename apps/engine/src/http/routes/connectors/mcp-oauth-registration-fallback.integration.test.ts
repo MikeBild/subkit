@@ -11,6 +11,7 @@ type Registration = "dynamic" | "unsupported" | "rejected";
 type ResourceMetadata = "well-known" | "challenge-only" | "missing" | "foreign-resource";
 
 interface FakeOptions {
+  secretRequired?: string;
   registration: Registration;
   resourceMetadata: ResourceMetadata;
   challengeScope?: string;
@@ -43,7 +44,9 @@ function startFakes(options: FakeOptions): Fakes {
           : { registration_endpoint: `${origin}/register` }),
         response_types_supported: ["code"],
         code_challenge_methods_supported: ["S256"],
-        token_endpoint_auth_methods_supported: ["none"],
+        token_endpoint_auth_methods_supported: options.secretRequired
+          ? ["client_secret_post"]
+          : ["none"],
       });
     if (url.pathname === "/register") {
       registrations += 1;
@@ -61,13 +64,17 @@ function startFakes(options: FakeOptions): Fakes {
         { status: 201 },
       );
     }
-    if (url.pathname === "/token")
+    if (url.pathname === "/token") {
+      const form = new URLSearchParams(await request.text());
+      if (options.secretRequired && form.get("client_secret") !== options.secretRequired)
+        return Response.json({ error: "invalid_client" }, { status: 401 });
       return Response.json({
         access_token: "access-1",
         refresh_token: "refresh-1",
         token_type: "Bearer",
         expires_in: 3600,
       });
+    }
     return new Response(null, { status: 404 });
   }
   const as: ReturnType<typeof Bun.serve> = Bun.serve({
@@ -310,6 +317,137 @@ describe("MCP sign-in when dynamic client registration is unavailable", () => {
       "dynamic-client",
     );
     expect(fakes.registrations()).toBe(1);
+  });
+});
+
+describe("MCP sign-in with an entered client secret", () => {
+  const SECRET = "entered-client-secret-value";
+
+  async function attach(connectorId: string, body: Record<string, unknown>) {
+    const response = await fetch(`${server.baseUrl}/v1/connectors/${connectorId}/credentials`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${server.apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return { status: response.status, text: await response.text() };
+  }
+
+  for (const resourceMetadata of ["well-known", "challenge-only"] as const) {
+    test(`the secret is bound to the discovered server and signs in (${resourceMetadata})`, async () => {
+      const { connector, fakes } = await seed(
+        { kind: "oauth2" },
+        { registration: "unsupported", resourceMetadata, secretRequired: SECRET },
+      );
+      const entered = {
+        mode: "oauth2_client",
+        client_id: "entered-client",
+        client_secret: SECRET,
+      };
+      if (resourceMetadata === "well-known") {
+        const asked = await attach(connector.id, entered);
+        expect(asked.status).toBe(409);
+        expect(JSON.parse(asked.text)).toMatchObject({
+          code: "mcp_oauth_issuer_unconfirmed",
+          details: { issuer: fakes.issuer },
+        });
+        expect(asked.text).not.toContain(SECRET);
+        expect((await attach(connector.id, { ...entered, issuer: server.baseUrl })).status).toBe(
+          409,
+        );
+        expect(
+          await getOAuth2ClientCredential(server.tenantId, connector.id, "prod", server.db),
+        ).toBeNull();
+        expect(
+          (await getMcpConnector(server.db, server.tenantId, connector.id))?.auth.client_id,
+        ).toBeUndefined();
+      }
+      const saved = await attach(
+        connector.id,
+        resourceMetadata === "well-known" ? { ...entered, issuer: fakes.issuer } : entered,
+      );
+      expect(saved.status).toBe(201);
+      expect(saved.text).not.toContain(SECRET);
+      expect(
+        await getOAuth2ClientCredential(server.tenantId, connector.id, "prod", server.db),
+      ).toMatchObject({
+        client_id: "entered-client",
+        client_secret: SECRET,
+        issuer: fakes.issuer,
+      });
+      const started = await authorize(connector.id);
+      expect(started.status).toBe(200);
+      const url = new URL(String(started.body.authorization_url));
+      expect(url.searchParams.get("client_id")).toBe("entered-client");
+      expect(url.toString()).not.toContain(SECRET);
+      expect(await finishSignIn(url.toString(), fakes.issuer)).toBe(200);
+      const shown = await fetch(`${server.baseUrl}/v1/connectors/${connector.id}`, {
+        headers: { Authorization: `Bearer ${server.apiKey}` },
+      });
+      expect(await shown.text()).not.toContain(SECRET);
+      const audit = await fetch(`${server.baseUrl}/v1/audit-log?limit=100`, {
+        headers: { Authorization: `Bearer ${server.apiKey}` },
+      });
+      expect(audit.status).toBe(200);
+      expect(await audit.text()).not.toContain(SECRET);
+    });
+  }
+
+  test("an unreachable sign-in service saves neither the client ID nor the secret", async () => {
+    const { connector, fakes } = await seed(
+      { kind: "oauth2" },
+      { registration: "unsupported", resourceMetadata: "well-known" },
+    );
+    fakes.stop();
+    const saved = await attach(connector.id, {
+      mode: "oauth2_client",
+      client_id: "entered-client",
+      client_secret: SECRET,
+    });
+    expect(saved.status).toBe(502);
+    expect(saved.text).toContain("mcp_oauth_issuer_unresolved");
+    expect(saved.text).not.toContain(SECRET);
+    expect(
+      await getOAuth2ClientCredential(server.tenantId, connector.id, "prod", server.db),
+    ).toBeNull();
+    expect(
+      (await getMcpConnector(server.db, server.tenantId, connector.id))?.auth.client_id,
+    ).toBeUndefined();
+  });
+
+  test("a client ID without its secret is refused", async () => {
+    const { connector } = await seed(
+      { kind: "oauth2" },
+      { registration: "unsupported", resourceMetadata: "well-known" },
+    );
+    expect(
+      (await attach(connector.id, { mode: "oauth2_client", client_id: "entered-client" })).status,
+    ).toBe(400);
+  });
+
+  test("an entered client ID replaces the one SubKit registered earlier", async () => {
+    const { connector } = await seed(
+      { kind: "oauth2" },
+      { registration: "dynamic", resourceMetadata: "well-known" },
+    );
+    expect((await authorize(connector.id)).status).toBe(200);
+    const current = await getMcpConnector(server.db, server.tenantId, connector.id);
+    const patched = await fetch(`${server.baseUrl}/v1/connectors/${connector.id}`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${server.apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        config: {
+          mcp: {
+            transport: "http",
+            auth: { ...current?.auth, client_id: "entered-client", client_id_source: "operator" },
+          },
+        },
+      }),
+    });
+    expect(patched.status).toBe(200);
+    const started = await authorize(connector.id);
+    expect(new URL(String(started.body.authorization_url)).searchParams.get("client_id")).toBe(
+      "entered-client",
+    );
   });
 });
 

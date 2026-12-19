@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-680 journeys, 312 automated. Generated from `qa/journeys/catalog.json`.
+681 journeys, 313 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -662,6 +662,7 @@
 | [chat-first-10-audit-entry-of-deleted-workflow](chat-first-10-audit-entry-of-deleted-workflow.md) | Read an audit entry whose workflow was deleted | spec only |
 | [chat-first-13-report-problem-from-failed-run](chat-first-13-report-problem-from-failed-run.md) | Report a problem from a failed run inside the chat | spec only |
 | [chat-first-13-offline-feedback-queues-and-sends](chat-first-13-offline-feedback-queues-and-sends.md) | Report a problem while SubKit is unreachable | automated |
+| [chat-first-20-task-question-answered-in-source-chat](chat-first-20-task-question-answered-in-source-chat.md) | Answer the question of a task without leaving the chat that created it | automated |
 | [chat-first-14-final-run-card-saves-turns-on-and-runs-in-one-click](chat-first-14-final-run-card-saves-turns-on-and-runs-in-one-click.md) | Finish a new workflow with exactly one click on the final-run card | spec only |
 | [chat-first-14-final-run-card-blocked-in-production-changes-nothing](chat-first-14-final-run-card-blocked-in-production-changes-nothing.md) | See why production is not possible yet, with nothing turned on or run | spec only |
 | [chat-first-14-expired-final-run-card-asks-again](chat-first-14-expired-final-run-card-asks-again.md) | Pick up an expired final-run card without losing the prepared workflow | spec only |

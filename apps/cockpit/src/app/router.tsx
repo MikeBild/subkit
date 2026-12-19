@@ -32,6 +32,7 @@ import { FinalRunLinkPage } from "@/pages/final-run-link";
 import { InboxPage } from "@/pages/inbox";
 import { RunPage } from "@/pages/run-page";
 import { SettingsPage } from "@/pages/settings";
+import { TaskRunLinkPage } from "@/pages/task-run-link";
 import { VaultPage } from "@/pages/vault";
 import { WorkflowsPage } from "@/pages/workflows";
 import { cockpitBasePath } from "./installation-context";
@@ -219,6 +220,12 @@ const runRoute = createRoute({
   component: RunPage,
 });
 
+const taskRunRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/task-runs/$runId",
+  component: TaskRunLinkPage,
+});
+
 const finalRunRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/final-run",
@@ -269,6 +276,7 @@ const routeTree = rootRoute.addChildren([
   ...docsRoutes,
   runRoute,
   finalRunRoute,
+  taskRunRoute,
 ]);
 
 export const router = createRouter({

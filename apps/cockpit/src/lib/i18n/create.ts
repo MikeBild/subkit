@@ -59,6 +59,10 @@ export const createEn = {
   "create.connector.mcpClientId": "Client ID (optional)",
   "create.connector.mcpClientIdHelp":
     "Only needed if the server does not let SubKit register itself. Register an app with its sign-in service and enter the app’s public client ID here.",
+  "create.connector.mcpClientIdMissing": "Enter the client ID that belongs to the client secret.",
+  "create.connector.mcpClientSecret": "Client secret (optional)",
+  "create.connector.mcpClientSecretHelp":
+    "Only needed if the sign-in service gave your app a secret. SubKit stores it encrypted and never shows it again.",
   "create.connector.clientIdMissing": "The client ID is missing.",
   "create.connector.clientSecret": "Client secret",
   "create.connector.scopes": "Scopes",
@@ -225,6 +229,10 @@ export const createDe: Record<keyof typeof createEn, string> = {
   "create.connector.mcpClientId": "Client-ID (optional)",
   "create.connector.mcpClientIdHelp":
     "Nur nötig, wenn sich SubKit beim Server nicht selbst registrieren darf. Lege beim Anmeldedienst des Servers eine App an und trag hier ihre öffentliche Client-ID ein.",
+  "create.connector.mcpClientIdMissing": "Trag die Client-ID ein, die zum Client-Secret gehört.",
+  "create.connector.mcpClientSecret": "Client-Secret (optional)",
+  "create.connector.mcpClientSecretHelp":
+    "Nur nötig, wenn der Anmeldedienst deiner App ein Client-Secret gegeben hat. SubKit speichert es verschlüsselt und zeigt es nie wieder an.",
   "create.connector.clientIdMissing": "Client-ID fehlt.",
   "create.connector.clientSecret": "Client-Secret",
   "create.connector.scopes": "Berechtigungen",

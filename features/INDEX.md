@@ -43,6 +43,7 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | PROJ-1 | Distinguish non-write chat holds from external writes | Built | features/PROJ-1-distinguish-non-write-chat-holds |
 | PROJ-2 | Use glossary terms in engine chat replies | Spec ready | features/PROJ-2-engine-chat-glossary |
 | PROJ-3 | Browser and app use in SubKit Desktop work out of the box | Built | features/PROJ-3-device-browser-and-apps-out-of-the-box |
+| PROJ-4 | Take over the browser from the chat | Spec ready | features/PROJ-4-take-over-the-browser-in-the-chat |
 | QA-10 | Automate 2 cli journeys | Spec ready | features/QA-10-automate-2-cli-journeys |
 | QA-12 | Automate 2 cli journeys | Spec ready | features/QA-12-automate-2-cli-journeys |
 | QA-13 | Automate 3 cli journeys | Spec ready | features/QA-13-automate-3-cli-journeys |
