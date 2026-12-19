@@ -63,13 +63,19 @@ export function hasVisibleResult(tool: ToolPart): boolean {
   return workflowRunKind(tool.output) === "live" && liveRunExecutionId(tool.output) !== null;
 }
 
-const STOPPED = "conversation_cancelled";
+const STOPPED: ReadonlySet<unknown> = new Set(["conversation_cancelled", "device_stopped"]);
+const RUN_STOPPED = "cancelled";
 
 export function stepWasStopped(tool: ToolPart): boolean {
   const output = tool.output;
   if (!output || typeof output !== "object") return false;
-  const { error, error_code } = output as { error?: unknown; error_code?: unknown };
-  return error_code === STOPPED || error === STOPPED;
+  const { error, error_code, data } = output as {
+    error?: unknown;
+    error_code?: unknown;
+    data?: unknown;
+  };
+  if (STOPPED.has(error_code) || STOPPED.has(error)) return true;
+  return error_code === RUN_STOPPED && recordOf(data)?.status === "aborted";
 }
 
 export function stepHasProblem(tool: ToolPart): boolean {

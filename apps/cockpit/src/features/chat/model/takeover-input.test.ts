@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test";
 import { TAKEOVER_TEXT_MAX, TakeoverInputSchema } from "@shared/device/takeover.ts";
-import { keyInput, pointerInput, pointIn, textInputs, wheelInput } from "./takeover-input";
+import {
+  keyInput,
+  nextPress,
+  pointerInput,
+  pointIn,
+  textInputs,
+  wheelInput,
+} from "./takeover-input";
 
 const plain = { shiftKey: false, ctrlKey: false, metaKey: false, altKey: false };
 
@@ -39,4 +46,16 @@ test("a long paste is split without breaking a character", () => {
   expect(parts).toHaveLength(2);
   expect(parts.join("")).toBe(text);
   expect(textInputs("")).toEqual([]);
+});
+
+test("quick presses on one spot count as a double and a triple click", () => {
+  const press = { button: 0, x: 10, y: 10, at: 1000 };
+  const first = nextPress(null, press);
+  const second = nextPress(first, { ...press, x: 12, at: 1200 });
+  const third = nextPress(second, { ...press, at: 1400 });
+  expect([first, second, third].map((item) => item.clicks)).toEqual([1, 2, 3]);
+  expect(nextPress(third, { ...press, at: 1500 }).clicks).toBe(1);
+  expect(nextPress(first, { ...press, at: 1501 }).clicks).toBe(1);
+  expect(nextPress(first, { ...press, x: 40, at: 1100 }).clicks).toBe(1);
+  expect(nextPress(first, { ...press, button: 2, at: 1100 }).clicks).toBe(1);
 });
