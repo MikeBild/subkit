@@ -7,7 +7,7 @@ import {
   prepareMultipartBody,
 } from "../../../../connectors/drivers/http-multipart.ts";
 import { flagConnectorContractFailure } from "../../../../connectors/health-state.ts";
-import { resolveSigV4Target, resolveUrl } from "../../../../connectors/index.ts";
+import { endpointKey, resolveSigV4Target, resolveUrl } from "../../../../connectors/index.ts";
 import { flagConnectorAuthFailure } from "../../../../connectors/reauth.ts";
 import { connectorMaskedQueryKeys } from "../../../../connectors/recorded-url.ts";
 import { connectorEndpointSchemas } from "../../../../db/schema/index.ts";
@@ -660,6 +660,7 @@ async function httpFailure(x: HttpExchange, err: unknown): Promise<StepResult> {
     } | null;
     await flagConnectorContractFailure(p.ctx.db, activeConnector, {
       error_code: "endpoint_removed",
+      endpoint_key: endpointKey(p.step),
       reason:
         hint?.suggestion ?? "request returned 410 Gone — the vendor removed this endpoint/path",
       deprecation: hint?.deprecation ?? null,

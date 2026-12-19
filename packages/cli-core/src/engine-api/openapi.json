@@ -33810,6 +33810,14 @@
               "null"
             ]
           },
+          "sunset_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the vendor switches off the endpoint named in health_reason, if announced."
+          },
           "circuit_state": {
             "type": "string",
             "enum": [
@@ -33925,6 +33933,7 @@
           "health_state",
           "health_reason",
           "health_error_code",
+          "sunset_at",
           "circuit_state",
           "circuit_opened_at",
           "circuit_failure_count",

@@ -73,6 +73,7 @@ function catalog() {
     health_state: state.tested ? "ok" : "unknown",
     health_reason: null,
     health_error_code: null,
+    sunset_at: null,
     circuit_state: "closed",
     circuit_opened_at: null,
     circuit_failure_count: 0,

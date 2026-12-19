@@ -23,6 +23,7 @@ export {
 } from "./cloud-broker-providers.ts";
 export * from "./config-schemas.ts";
 export { validateConnectorAuthType, validateSftpAuthConsistency } from "./core/config-policy.ts";
+export { endpointKey } from "./core/endpoint-key.ts";
 export { resolveSigV4Target } from "./core/http-request.ts";
 export { type SftpMethod, SftpRefusal } from "./core/sftp.ts";
 export { draftConnectorView } from "./core/view.ts";

@@ -41601,6 +41601,11 @@ export interface components {
             health_state: components["schemas"]["ConnectorHealthState"];
             health_reason: string | null;
             health_error_code: string | null;
+            /**
+             * Format: date-time
+             * @description When the vendor switches off the endpoint named in health_reason, if announced.
+             */
+            sunset_at: string | null;
             /** @enum {string} */
             circuit_state: "closed" | "open" | "half-open";
             /** Format: date-time */
