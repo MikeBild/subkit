@@ -56,3 +56,10 @@ journeys on one server-mode Engine, on the QA-14473/QA-14474 shell:
 - One Engine for the three journeys: product health runs last because it widens egress and
   adds a product bearer provider.
 - Health is judged on the documented `ok` field of `GET /v1/health` (HTTP 200).
+- `GET /v1/health` answers 404 (principal without a product) for about a second after the
+  `products` setting is saved. The journey waits up to 20 s for the configuration to apply
+  before its first reading and records the wait (`productConfiguredAfterMs`); it never waits
+  for a health value.
+- Three fresh Cockpit sessions from one address within a minute can meet the Engine's request
+  limit, which tells the user to wait 60 seconds. The sign-in follows that instruction once
+  and records it (`rateLimitedSignIns` in `browser-calls.json`).
