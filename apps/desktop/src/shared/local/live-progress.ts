@@ -126,6 +126,10 @@ export function quietResult(result: DeviceResult): DeviceResult {
   return result.status === "done" ? { status: "done", output: null, evidence: {} } : result;
 }
 
+function endsByStop(result: DeviceResult): boolean {
+  return result.status === "stopped" || (result.status === "refused" && result.code === "stopped");
+}
+
 export function liveWires(
   current: string | null,
   command: Pick<
@@ -160,7 +164,7 @@ export function liveWires(
     }
     case "result":
       return {
-        session: current,
+        session: endsByStop(progress.result) ? null : current,
         wires: [{ type: "result", command_id, result: quietResult(progress.result) }],
       };
     case "handover":

@@ -234,19 +234,21 @@ export function ChatPage() {
   };
   const dialogs = useConversationDialogs({ activeId, startNew: () => startNew() });
   const current = detail.data?.conversation;
-  const detailsOpen = Boolean(current) && panels.detailsOpen;
   const run = detail.data ? runMarker(detail.data.draft) : null;
+  const liveId = activeId ?? turn.startedId;
   const liveView = useLiveView({
-    conversationId: activeId ?? null,
+    conversationId: liveId,
     taskRunId: run?.taskRunId ?? null,
     calls: detail.data?.tool_calls ?? NO_CALLS,
     running: turn.liveCalls,
     busy: turn.sendPending || decidePending,
     stopTurn: turn.stop,
   });
+  const hasDetails = Boolean(current) || liveView.live !== null;
+  const detailsOpen = hasDetails && panels.detailsOpen;
   useLiveReveal({
     live: liveView.live,
-    conversationId: activeId ?? null,
+    conversationId: liveId,
     open: detailsOpen,
     wide: panels.detailsDocked,
     reveal: panels.revealDetails,
@@ -588,7 +590,7 @@ export function ChatPage() {
             playbook={Boolean(playbook)}
             detailsOpen={detailsOpen}
             onToggleDetails={() => panels.setDetailsOpen(!detailsOpen)}
-            hasConversation={Boolean(current)}
+            hasConversation={hasDetails}
             menuItems={menuItems}
             visibility={current && !run?.taskRunId ? conversationVisibility(current) : null}
             summary={summaryLine}
@@ -596,35 +598,37 @@ export function ChatPage() {
           />
         }
         details={
-          current ? (
+          hasDetails ? (
             <DetailsPanel
               id={CHAT_DETAILS_ID}
               testId="chat-context"
-              title={t(playbook ? "chat.playbook.title" : "chat.details.title")}
+              title={t(playbook && !liveView.live ? "chat.playbook.title" : "chat.details.title")}
               onClose={() => panels.setDetailsOpen(false)}
             >
               <ChatLivePanel view={liveView} />
-              <ChatContextContent
-                playbook={playbook}
-                playbookActionTargetFor={playbookActionTargetFor}
-                openPlaybookQuestion={openPlaybookQuestion}
-                refreshFailed={detail.isRefetchError}
-                current={current}
-                origin={origin}
-                anyQuestion={anyQuestion}
-                decidePending={decidePending}
-                resume={resume}
-                nextAction={nextAction}
-                heldTarget={heldTarget}
-                targetWorkflowId={targetWorkflowId}
-                showScheduleStep={showScheduleStep}
-                activeId={activeId}
-                status={status}
-                setContextOpen={panels.setDetailsOpen}
-                submitTurn={submitTurn}
-                referencedResources={referencedResources}
-                createdResources={createdResources}
-              />
+              {current ? (
+                <ChatContextContent
+                  playbook={playbook}
+                  playbookActionTargetFor={playbookActionTargetFor}
+                  openPlaybookQuestion={openPlaybookQuestion}
+                  refreshFailed={detail.isRefetchError}
+                  current={current}
+                  origin={origin}
+                  anyQuestion={anyQuestion}
+                  decidePending={decidePending}
+                  resume={resume}
+                  nextAction={nextAction}
+                  heldTarget={heldTarget}
+                  targetWorkflowId={targetWorkflowId}
+                  showScheduleStep={showScheduleStep}
+                  activeId={activeId}
+                  status={status}
+                  setContextOpen={panels.setDetailsOpen}
+                  submitTurn={submitTurn}
+                  referencedResources={referencedResources}
+                  createdResources={createdResources}
+                />
+              ) : null}
             </DetailsPanel>
           ) : undefined
         }

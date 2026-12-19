@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "0d35382d18438d23d029737233021efa6233705a",
+  "source": "6823e92059d6647ca65de4d9d0b7b5730b0f94f4",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2977,12 +2977,22 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "**Calmer updates.** SubKit Desktop no longer interrupts you with a dialog when an update is ready. You restart when it suits you.",
         "**Security fixes in SubKit Desktop.** The browser’s local live stream is closed while SubKit works, and text that SubKit types no longer appears in the process list of your computer."
       ]
+    },
+    {
+      "version": "v14.18.1",
+      "notes": [
+        "keep workflow approvals when only a connection test path changes (#1604)"
+      ],
+      "highlights": [
+        "Connection tests no longer cost you approvals. When you add, change or remove the path that SubKit uses to test a connection, your approved workflows stay approved and their schedules keep running.",
+        "Real changes still ask. If a connector gets a new address or other settings that affect a workflow, SubKit still asks for your approval again."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
     "notes": [
-      "keep workflow approvals when only a connection test path changes (#1604)"
+      "keep the live view in step with every browser task (#1614)"
     ],
     "highlights": null
   },
@@ -3438,6 +3448,10 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     "14.18.1": [
       "Connection tests no longer cost you approvals. When you add, change or remove the path that SubKit uses to test a connection, your approved workflows stay approved and their schedules keep running.",
       "Real changes still ask. If a connector gets a new address or other settings that affect a workflow, SubKit still asks for your approval again."
+    ],
+    "14.18.2": [
+      "**The live view keeps up.** Every new browser task in a conversation now shows its own page, steps and status, from the first message of a new chat. You can stop it or take over the page each time.",
+      "**Clearer steps.** The chat says “Page opened” or “Handed over to you” instead of technical names, and a step you stopped reads as stopped, not as a problem."
     ]
   }
 };

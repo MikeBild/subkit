@@ -1,6 +1,10 @@
 import { FILE_DIALOG_REFUSAL } from "@shared/device/computer.ts";
 import type { LocalConfirmation } from "@shared/device/confirmation.ts";
-import type { DeviceCommandKind, DeviceResult } from "@shared/device/protocol.ts";
+import {
+  capabilityOfKind,
+  type DeviceCommandKind,
+  type DeviceResult,
+} from "@shared/device/protocol.ts";
 
 export const LIVE_CAPABILITIES = ["browser", "computer"] as const;
 export type LiveCapability = (typeof LIVE_CAPABILITIES)[number];
@@ -158,6 +162,12 @@ function skipQueued(steps: LiveStep[]): LiveStep[] {
   return steps.map((item) => (item.status === "queued" ? { ...item, status: "notRun" } : item));
 }
 
+function closeOpen(steps: LiveStep[]): LiveStep[] {
+  return skipQueued(steps).map((item) =>
+    item.status === "running" || item.status === "waiting" ? { ...item, status: "stopped" } : item,
+  );
+}
+
 function stopLive(state: LiveState): LiveState {
   if (!stopAvailable(state)) return state;
   return {
@@ -165,16 +175,12 @@ function stopLive(state: LiveState): LiveState {
     status: "stopped",
     ask: null,
     app_ask: null,
-    steps: skipQueued(state.steps).map((item) =>
-      item.status === "running" || item.status === "waiting"
-        ? { ...item, status: "stopped" }
-        : item,
-    ),
+    steps: closeOpen(state.steps),
   };
 }
 
 function endLive(state: LiveState, steps: LiveStep[]): LiveState {
-  return { ...state, status: "finished", ask: null, app_ask: null, steps: skipQueued(steps) };
+  return { ...state, status: "finished", ask: null, app_ask: null, steps: closeOpen(steps) };
 }
 
 function applyResult(state: LiveState, commandId: string, result: DeviceResult): LiveState {
@@ -196,6 +202,22 @@ function applyResult(state: LiveState, commandId: string, result: DeviceResult):
       if (result.code === "stale" && state.ask?.command_id === commandId) return state;
       return { ...state, steps: mark(state, commandId, "refused") };
   }
+}
+
+export function resumesLive(state: LiveState, event: LiveEvent): boolean {
+  return event.type === "running" && state.status === "finished";
+}
+
+function resumed(state: LiveState, step: StepRef): LiveState {
+  return {
+    ...INITIAL_LIVE,
+    session_id: state.session_id,
+    source: state.source,
+    capability: capabilityOfKind(step.kind) === "browser" ? "browser" : "computer",
+    target: step.target,
+    status: "running",
+    steps: withStep(INITIAL_LIVE, step, "running"),
+  };
 }
 
 export function reduceLive(state: LiveState, event: LiveEvent): LiveState {
@@ -229,6 +251,7 @@ export function reduceLive(state: LiveState, event: LiveEvent): LiveState {
   }
   if (event.type === "finished")
     return isActive(state) || state.status === "lost" ? endLive(state, state.steps) : state;
+  if (event.type === "running" && resumesLive(state, event)) return resumed(state, event);
   if (!isActive(state)) return state;
   switch (event.type) {
     case "queued":

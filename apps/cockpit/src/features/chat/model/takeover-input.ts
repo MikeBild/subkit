@@ -31,6 +31,26 @@ export function pointIn(area: Area, clientX: number, clientY: number): Point {
 
 const BUTTONS = ["left", "middle", "right"] as const;
 
+const REPEAT_MS = 500;
+const REPEAT_PX = 5;
+
+export interface PressedAt {
+  button: number;
+  x: number;
+  y: number;
+  at: number;
+  clicks: number;
+}
+
+export function nextPress(last: PressedAt | null, press: Omit<PressedAt, "clicks">): PressedAt {
+  const repeats =
+    last !== null &&
+    last.button === press.button &&
+    press.at - last.at <= REPEAT_MS &&
+    Math.hypot(press.x - last.x, press.y - last.y) <= REPEAT_PX;
+  return { ...press, clicks: repeats ? (last.clicks % 3) + 1 : 1 };
+}
+
 export function pointerInput(
   action: "move" | "down" | "up",
   point: Point,

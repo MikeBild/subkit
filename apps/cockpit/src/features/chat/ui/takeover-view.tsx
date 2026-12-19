@@ -12,6 +12,8 @@ import { hostOf } from "../model/live-view";
 import {
   keyInput,
   MOVE_INTERVAL_MS,
+  nextPress,
+  type PressedAt,
   pointerInput,
   pointIn,
   TAP_SLOP_PX,
@@ -40,6 +42,7 @@ function Surface({ image, onInput }: { image: TakeoverImage; onInput: TakeoverPr
   const hint = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const touch = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const pressed = useRef<PressedAt | null>(null);
   const movedAt = useRef(0);
   const send = useRef(onInput);
   send.current = onInput;
@@ -94,7 +97,13 @@ function Surface({ image, onInput }: { image: TakeoverImage; onInput: TakeoverPr
               };
               return;
             }
-            onInput(pointerInput("down", point, event.button));
+            pressed.current = nextPress(pressed.current, {
+              button: event.button,
+              x: event.clientX,
+              y: event.clientY,
+              at: event.timeStamp,
+            });
+            onInput(pointerInput("down", point, event.button, pressed.current.clicks));
           }}
           onPointerMove={(event) => {
             const start = touch.current;
@@ -125,7 +134,7 @@ function Surface({ image, onInput }: { image: TakeoverImage; onInput: TakeoverPr
               }
               return;
             }
-            onInput(pointerInput("up", point, event.button));
+            onInput(pointerInput("up", point, event.button, pressed.current?.clicks));
           }}
           onPointerCancel={() => {
             touch.current = null;

@@ -393,7 +393,10 @@ export function runRunner(port: RunnerPort, options: RunnerOptions = {}): void {
         ? handover.adapter
         : withTakeover({
             handover: handover.adapter,
-            handedBack: browser.adapter.handedBack,
+            handedBack: async (partition, typed) => {
+              await browser.adapter.handedBack(partition, typed);
+              capture.handedBack();
+            },
             pause: capture.pause,
             takeover: browser.takeover,
             opened: (command_id, takeover) => {
@@ -425,6 +428,7 @@ export function runRunner(port: RunnerPort, options: RunnerOptions = {}): void {
           ...browser.adapter,
           async execute(command, signal) {
             await capture.pause();
+            if (signal.aborted) return { status: "stopped" };
             live(command, browserRunning(command, page));
             const result = await browser.adapter.execute(command, signal);
             const shown = browserPage(result);

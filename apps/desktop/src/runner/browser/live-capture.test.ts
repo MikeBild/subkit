@@ -74,6 +74,20 @@ test("reading, failed steps and a failing capture show no false image", async ()
   expect(emitted).toEqual([{ ok: false, reason: "unavailable" }]);
 });
 
+test("after the person hands the page back, the next read shows the page as it is now", async () => {
+  const { subject, timers, emitted } = capture(async () => IMAGE);
+  const read = command("browser.snapshot", {});
+  subject.handedBack();
+  subject.after(read, { status: "failed", code: "x", detail: "x" });
+  expect(timers).toHaveLength(0);
+  subject.after(read, DONE);
+  timers[0]?.run();
+  await subject.pause();
+  expect(emitted).toEqual([IMAGE]);
+  subject.after(read, DONE);
+  expect(timers).toHaveLength(1);
+});
+
 test("the adapter never hands out an image it could not redact", async () => {
   const { adapter } = setup(
     { url: "https://shop.example.com/", title: "" },

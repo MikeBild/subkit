@@ -27,6 +27,7 @@ import {
   liveSnapshot,
   overlayVisible,
   reduceLive,
+  resumesLive,
   stopAvailable,
 } from "../shared/local/live-view-model.ts";
 import { serveAppFiles } from "./app-protocol.ts";
@@ -78,7 +79,7 @@ export class LiveUi {
   }
 
   push(event: LiveEvent, screenshot?: Uint8Array): void {
-    if (event.type === "started") {
+    if (event.type === "started" || resumesLive(this.state, event)) {
       this.screenshot = null;
       this.screenshotAt = null;
       this.origin = this.hooks.origin();

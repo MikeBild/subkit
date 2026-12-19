@@ -115,6 +115,25 @@ describe("toolLabel", () => {
     expect(toolLabel("create_skill")).toEqual({ kind: "key", key: "tool.name.createSkill" });
   });
 
+  test("names device steps in plain words instead of the tool name", () => {
+    const named = {
+      browser_open: "chat.live.did.open",
+      browser_snapshot: "chat.live.did.read",
+      browser_handover: "chat.live.did.handover",
+      browser_pay: "chat.live.did.pay",
+      computer_open: "chat.live.did.app.open",
+      computer_set_value: "chat.live.did.app.fill",
+      computer_focus: "chat.live.did.app.press",
+      computer_scroll: "chat.live.did.app.read",
+    } as const;
+    for (const [tool, key] of Object.entries(named)) {
+      expect(toolLabel(tool)).toEqual({ kind: "device", key });
+      expect(translate("de", key)).not.toBe(translate("en", key));
+    }
+    expect(translate("en", named.browser_handover)).toBe("Handed over to you");
+    expect(toolLabel("files_read_text").kind).toBe("literal");
+  });
+
   test("falls back to a readable literal for a name nobody registered", () => {
     expect(toolLabel("some_future_tool")).toEqual({
       kind: "literal",
