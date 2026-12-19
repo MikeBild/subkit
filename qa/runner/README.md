@@ -37,6 +37,20 @@ A suite is one command in the catalog. It must:
 6. Tear everything down and write `teardown.json`.
 7. Exit `77` when the environment cannot run it.
 
+**Documented exception to item 1: `desktop-engine-inprocess`.** The desktop chat journeys
+(`desktop-chat-offers-browser-with-no-allowed-website`, `desktop-chat-names-missing-macos-permissions`,
+`desktop-chat-asks-to-allow-app-not-allowed-yet`, `desktop-chat-names-personal-use-off`) run the real
+SubKit Desktop runner (`runRunner`) in process against the Engine with the fake agent-desktop helper, so
+they need the subject's *source*, not its release assets (decided in #1584). The suite
+`qa/desktop-engine-inprocess/suite.ts` therefore runs the source of the subject commit named in
+`QA_RELEASE`: for `--target main` the checkout itself (it refuses a checkout at another commit), for
+`--target vX.Y.Z` a detached `git worktree` of the tagged commit with `bun install --frozen-lockfile`.
+It runs `chat-device-status.harness.ts` through `bun test` on a disposable database in the PostgreSQL of
+`DATABASE_URL`, reads every effect back through the device row in the Engine database, the wrapped tool
+palette, the stored messages and the runner-to-desktop messages, writes `cases.json` and `teardown.json`
+(no database or worktree left behind) and exits `77` without a source checkout or without PostgreSQL.
+Items 2–7 apply unchanged; it uses no Compose project and no ports of its own.
+
 A suite of `kind: "playwright"` runs `@playwright/test` specs. It gets the evidence directory as its argument and the selected journey ids in `QA_ONLY`, and its reporter writes `spec-results.json` through `core/playwright-receipt.ts`.
 
 ## Outcomes

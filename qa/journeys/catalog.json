@@ -6525,6 +6525,31 @@
       "cases": [
         "api-caller-reuses-budgeted-unit-after-cancellation-request"
       ]
+    },
+    "desktop-engine-inprocess": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bun",
+        "qa/desktop-engine-inprocess/suite.ts"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": false,
+      "requiredFiles": [
+        "cases.json",
+        "teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "desktop-chat-offers-browser-with-no-allowed-website",
+        "desktop-chat-names-missing-macos-permissions",
+        "desktop-chat-asks-to-allow-app-not-allowed-yet",
+        "desktop-chat-names-personal-use-off"
+      ]
     }
   },
   "journeys": [
@@ -38352,16 +38377,16 @@
       "expected": "The heartbeat reports browser under personal, and the chat turn offers browser_open without a note that the browser is not ready.",
       "readback": "Device row capabilities.personal contains browser; the wrapped chat palette contains browser_open.",
       "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "status": "automated",
       "criteria": [
         "The device reports browser for personal use with zero allowed websites.",
         "The chat turn offers browser_open."
       ],
       "source": {
-        "path": "apps/engine/src/tests/journeys/device-browser-and-apps-out-of-the-box.journey.test.ts",
+        "path": "qa/desktop-engine-inprocess/chat-device-status.harness.ts",
         "line": null
-      }
+      },
+      "suite": "desktop-engine-inprocess"
     },
     {
       "id": "desktop-chat-names-missing-macos-permissions",
@@ -38373,16 +38398,16 @@
       "expected": "The turn offers no computer tools and carries a device status note that names Accessibility and Screen Recording and the step that fixes it.",
       "readback": "Device row capabilities.permissions; the device status note of the turn.",
       "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "status": "automated",
       "criteria": [
         "No computer tool is offered while the permissions are missing.",
         "The device status note names Accessibility and Screen Recording."
       ],
       "source": {
-        "path": "apps/engine/src/tests/journeys/device-browser-and-apps-out-of-the-box.journey.test.ts",
+        "path": "qa/desktop-engine-inprocess/chat-device-status.harness.ts",
         "line": null
-      }
+      },
+      "suite": "desktop-engine-inprocess"
     },
     {
       "id": "desktop-chat-asks-to-allow-app-not-allowed-yet",
@@ -38394,16 +38419,16 @@
       "expected": "The step is refused with outside_allowance and a hint to retry once the person allowed the app; the runner sends ask_app for Numbers to the desktop app; nothing is sent to the app.",
       "readback": "Tool result of computer_snapshot; runner-to-main messages contain ask_app with the Numbers bundle id.",
       "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "status": "automated",
       "criteria": [
         "The step result says the person was asked and the step can be retried.",
         "The desktop app receives ask_app for the app."
       ],
       "source": {
-        "path": "apps/engine/src/tests/journeys/device-browser-and-apps-out-of-the-box.journey.test.ts",
+        "path": "qa/desktop-engine-inprocess/chat-device-status.harness.ts",
         "line": null
-      }
+      },
+      "suite": "desktop-engine-inprocess"
     },
     {
       "id": "desktop-chat-names-personal-use-off",
@@ -38415,16 +38440,16 @@
       "expected": "The turn offers no browser tools and the device status note says to turn on personal use.",
       "readback": "Device row capabilities.personal is empty; the device status note of the turn.",
       "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "status": "automated",
       "criteria": [
         "No device tool is offered.",
         "The note says personal use is off and how to turn it on."
       ],
       "source": {
-        "path": "apps/engine/src/tests/journeys/device-browser-and-apps-out-of-the-box.journey.test.ts",
+        "path": "qa/desktop-engine-inprocess/chat-device-status.harness.ts",
         "line": null
-      }
+      },
+      "suite": "desktop-engine-inprocess"
     },
     {
       "id": "desktop-chat-names-desktop-offline",
