@@ -176,7 +176,9 @@ export const CONSENT_TERMS_LIST: readonly string[] = [
   "cookies",
   "consent",
   "einwillig",
-  "tracking",
+  "tracking settings",
+  "tracking preferences",
+  "tracking-einstellung",
   "datenschutzeinstellung",
   "privatsphäre-einstellung",
   "privacy settings",
@@ -405,7 +407,6 @@ export const PREPARE_KEYS: ReadonlySet<string> = new Set([
   "end",
   "pageup",
   "pagedown",
-  "space",
 ]);
 
 function text(value: string | null | undefined): string {
@@ -468,6 +469,7 @@ function isConsentChoice(target: BrowserActionTarget, name: string): boolean {
   if (DESTRUCTIVE_TERMS.test(name) || TERMS_TERMS.test(name) || PRICE.test(name)) return false;
   if (alwaysAskClassForName(name) !== null || !staysOnPage(target.href)) return false;
   if (COMMIT_TERMS.test(name.replace(CONSENT_CHOICE_WORDS, " "))) return false;
+  if (CONSENT_SPOILERS.test(name)) return false;
   if (CONSENT_TERMS.test(name)) return true;
   const container = text(target.container);
   if (!CONSENT_TERMS.test(container) || !CONSENT_CHOICES.test(name)) return false;

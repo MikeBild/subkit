@@ -10,7 +10,7 @@ import { VerifiedProviderIdentitySchema } from "../../credentials/provider-ident
 import { describeCredentialForConnector, upsertCredential } from "../../credentials/service.ts";
 import { parseSignedJwtConfig, validateSignedJwtPrivateKey } from "../../credentials/signed-jwt.ts";
 import { credentialServesAuthType, type DecryptedCredential } from "../../credentials/types.ts";
-import { saveOperatorOAuthClient } from "../../mcp/index.ts";
+import { saveOperatorOAuthClient } from "../../mcp/public/operator-client.ts";
 import { IdParam } from "../common-schemas.ts";
 import { ConnectionSummarySchema } from "../connection-schemas.ts";
 import { defineOperation, isRejection, type Rejection, reject } from "./index.ts";

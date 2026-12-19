@@ -1,5 +1,5 @@
 const PRIVATE_PARAM =
-  /(?:^|[_-])(?:code|state|nonce|ticket|key|apikey|sig|signature|auth|authorization|credential|password|passwd|pwd|pass|secret|otp|pin|jwt|sid|email|login|hash|hmac|assertion)(?:$|[_-])|token|session|saml|relaystate/iu;
+  /(?:^|[_-])(?:code|state|nonce|ticket|key|apikey|sig|signature|auth|authorization|credential|password|passwd|pwd|pass|secret|otp|pin|jwt|sid|email|login|user|username|identifier|phone|tel|mobile|hash|hmac|assertion)(?:$|[_-])|token|session|saml|relaystate/iu;
 const LONG_VALUE_CHARS = 64;
 
 export function pageAddress(url: string): string;

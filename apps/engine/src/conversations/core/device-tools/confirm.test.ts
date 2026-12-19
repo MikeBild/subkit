@@ -97,3 +97,11 @@ describe("the confirmation card", () => {
     expect(confirmationQuestion("en", "X")).toBe("Should SubKit do this on your device? X");
   });
 });
+
+test("a long name hides neither its end nor the site nor the effect", () => {
+  const name = `Show details ${"x".repeat(900)} pay now`;
+  const card = confirmationTarget("browser_press", step({ name, always_ask: "payment" }), "en");
+  expect(card).toContain("Show details");
+  expect(card).toContain("pay now");
+  expect(card).toContain("can trigger a payment or an order");
+});

@@ -21,7 +21,7 @@ When SubKit needs the person in the browser, for example to sign in, the live pa
 - AC-9: A new chat message and “Stop” both end the takeover, and later input is refused.
 - AC-10: While the person is in control, a browser command of SubKit returns `person_in_control` without touching the page, and no image is taken for SubKit.
 - AC-11: With an older SubKit Desktop the panel shows the status, the steps and the hint to hand back on the device, and no controls.
-- AC-12: After the hand-back a snapshot of the page shows a placeholder where the person typed, and the returned page address contains no credentials, fragment or sensitive query value.
+- AC-12: After a takeover, however it ended, a snapshot of the page shows a placeholder where the person typed, and the returned page address contains no credentials, fragment or sensitive query value.
 - AC-13: When a task run hands over, the chat of that run shows the live page, and the live view link of SubKit Desktop opens that chat.
 
 ## Security
@@ -31,7 +31,7 @@ When SubKit needs the person in the browser, for example to sign in, the live pa
 | Typed text, page images | Read in the engine, a proxy, a log or a crash report | The web Cockpit and the device agree on a key per takeover (ECDH P-256, HKDF, AES-256-GCM). The engine relays sealed messages and holds them in memory only. |
 | Same | An engine that actively swaps the keys | Not covered. The engine also serves the Cockpit code, so it stays trusted for active attacks. The documentation says so. |
 | Input | Repeated, reordered or moved to another takeover | Direction, command id and a rising counter are bound to every sealed message. |
-| Typed text after the takeover | Read back by SubKit from a form field or the page address | The device hides the values the person entered and removes credentials, fragments and sensitive query values from addresses. The handover itself returns no page content. |
+| Typed text after the takeover | Read back by SubKit from a form field or the page address | The device remembers what the person entered, in memory only. It hides passwords, codes and addresses everywhere, and plain words where they stand alone, so that search results stay readable. Screenshots mask every field. It removes credentials, fragments and sensitive query values from addresses. The handover itself returns no page content. |
 | Takeover | Use by another person or a script | Browser session of the person who owns the device and the conversation, CSRF header, and a claimed `browser.handover` command. The check runs again for every request and every few seconds on an open stream, so signing out ends it. |
 | Local image stream | Another program on the computer connects to the port, reads what SubKit types or sends input | The browser tool opens this stream by itself. SubKit closes it before the browser starts and checks again before every input; without a closed stream nothing is typed. It is open during a takeover only. Programs of the same macOS user are inside the trust boundary for that time, as for the browser profile. |
 | Page scripts and tool messages | Leave the device with the stream | The device forwards image, size and address only and drops every other message type. |

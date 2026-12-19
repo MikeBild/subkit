@@ -17,14 +17,18 @@ function setup(answer: DeviceResult, start: () => Promise<boolean> = async () =>
   });
   const wrapped = withTakeover({
     handover: adapter("person", () => answer),
-    handedBack: async (partition) => void log.push(`handed back ${partition}`),
+    handedBack: async (partition, typed) =>
+      void log.push(`handed back ${partition} ${typed.join()}`.trim()),
     pause: async () => void log.push("pause"),
     takeover: () => ({
       start,
       input: () => "sent",
       end: async () => void log.push("end"),
     }),
-    opened: () => void log.push("opened"),
+    opened: (_id, takeover) => {
+      log.push("opened");
+      takeover.input({ type: "text", text: "hunter2" });
+    },
     closed: () => void log.push("closed"),
     frame: () => {},
     unavailable: () => void log.push("unavailable"),
@@ -42,17 +46,20 @@ test("after the hand-back SubKit learns that, and nothing about the page", async
     "pause",
     "opened",
     expect.stringContaining("person browser.handover"),
-    "handed back p1",
     "closed",
+    "handed back p1 hunter2",
     "end",
   ]);
 });
 
-test("a stopped takeover closes the stream and hands nothing back", async () => {
-  const { log, run } = setup({ status: "stopped" });
-  expect(await run("browser.handover", { reason: "sign_in" })).toEqual({ status: "stopped" });
+test.each([
+  { status: "stopped" },
+  { status: "failed", code: "deadline", detail: "late" },
+] as DeviceResult[])("a takeover that ends as %o still protects what was typed", async (answer) => {
+  const { log, run } = setup(answer);
+  expect(await run("browser.handover", { reason: "sign_in" })).toEqual(answer);
   expect(log).toContain("end");
-  expect(log.some((line) => line.startsWith("handed back"))).toBe(false);
+  expect(log).toContain("handed back undefined hunter2");
 });
 
 test.each([

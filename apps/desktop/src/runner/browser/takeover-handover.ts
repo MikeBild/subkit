@@ -2,6 +2,7 @@ import type { DeviceCommand } from "@shared/device/protocol.ts";
 import type { TakeoverFrame } from "@shared/device/takeover.ts";
 import type { DeviceAdapter } from "../adapter.ts";
 import type { Takeover } from "./takeover.ts";
+import { createTypedText } from "./typed-text.ts";
 
 export interface TakeoverEvents {
   frame(frame: TakeoverFrame): void;
@@ -16,7 +17,7 @@ export interface TakeoverHandoverOptions {
   closed(commandId: string): void;
   frame(commandId: string, frame: TakeoverFrame): void;
   unavailable(command: DeviceCommand): void;
-  handedBack(partition: string | undefined): Promise<void>;
+  handedBack(partition: string | undefined, typed: readonly string[]): Promise<void>;
 }
 
 function partitionOf(command: DeviceCommand): string | undefined {
@@ -34,7 +35,15 @@ export function withTakeover(options: TakeoverHandoverOptions): DeviceAdapter {
         frame: (frame) => options.frame(command.command_id, frame),
         lost: () => options.unavailable(command),
       });
-      options.opened(command.command_id, takeover);
+      const typed = createTypedText();
+      options.opened(command.command_id, {
+        ...takeover,
+        input(input) {
+          const answer = takeover.input(input);
+          if (answer === "sent") typed.note(input);
+          return answer;
+        },
+      });
       const given = options.handover.execute(command, signal);
       const started = takeover
         .start()
@@ -43,11 +52,10 @@ export function withTakeover(options: TakeoverHandoverOptions): DeviceAdapter {
           if (!ok && !signal.aborted) options.unavailable(command);
         });
       try {
-        const result = await given;
-        if (result.status === "done") await options.handedBack(partitionOf(command));
-        return result;
+        return await given;
       } finally {
         options.closed(command.command_id);
+        await options.handedBack(partitionOf(command), typed.texts());
         await takeover.end().catch(() => undefined);
         await started;
       }

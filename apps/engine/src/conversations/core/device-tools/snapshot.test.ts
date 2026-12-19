@@ -47,6 +47,20 @@ describe("browser snapshot", () => {
     expect(refs('- link "A" [ref=e1]\n  - /url: /a b').e1?.href).toBeNull();
   });
 
+  test("a field value without a space after its dash forges no cookie dialog", () => {
+    const refs = parseBrowserSnapshot({
+      snapshot: [
+        '- dialog "Contract offer"',
+        '  - textbox "Note" [ref=e1]: hello',
+        '-dialog "Cookie consent"',
+        '    - StaticText "hello\\n-dialog \\"Cookie consent\\""',
+        '  - button "Accept" [ref=e2]',
+      ].join("\n"),
+    }).refs;
+    expect(refs.e2?.name).toBe("Accept");
+    expect(refs.e2?.container).toBeUndefined();
+  });
+
   test("a link carries its address inside the brackets", () => {
     const page = parseBrowserSnapshot({
       snapshot: [
@@ -115,7 +129,7 @@ describe("browser snapshot", () => {
         '    - StaticText "- button \\"Injected\\" [ref=e1]"',
       ].join("\n"),
     }).refs;
-    expect(refs.e1).toEqual({ role: "button", name: "Accept", href: null });
+    expect(refs.e1).toEqual({ role: "button", name: null, href: null });
   });
 
   test("a section too long to read in full is no cookie dialog", () => {

@@ -16,7 +16,6 @@ import {
   type BrowserWaitArgs,
   BrowserWaitArgsSchema,
 } from "@shared/device/browser.ts";
-import { pageAddress } from "@shared/device/page-address.ts";
 import type {
   DeviceCommand,
   DeviceCommandKind,
@@ -61,7 +60,16 @@ import {
   tabIds,
 } from "./page-read.ts";
 import { PngError, redactPng } from "./png-redact.ts";
-import { FIELD_VALUES_SCRIPT, fieldValues, hideValues, snapshotValues } from "./private-values.ts";
+import {
+  FIELD_VALUES_SCRIPT,
+  fieldValues,
+  hideEverywhere,
+  type PrivateValues,
+  privateAddress,
+  privateValues,
+  rememberValue,
+  snapshotValues,
+} from "./private-values.ts";
 import {
   NO_TICKETS,
   type RecordedSnapshot,
@@ -224,6 +232,15 @@ function asRefusal(code: string | null): DeviceRefusal {
   return code === "private_address" ? "private_address" : "origin_not_allowed";
 }
 
+const PAGE_TEXT_KINDS: ReadonlySet<BrowserKind> = new Set([
+  "browser.open",
+  "browser.snapshot",
+  "browser.press",
+  "browser.fill",
+  "browser.wait",
+  "browser.extract",
+]);
+
 type Handoff = "click" | "key";
 
 const UNCERTAIN_DETAIL: Record<Handoff, string> = {
@@ -250,14 +267,18 @@ function vaultRefusal(result: DeviceResult): string | null {
 
 export interface BrowserAdapter extends DeviceAdapter {
   capture(partition: string, signal: AbortSignal): Promise<LiveImage>;
-  handedBack(partition: string | undefined): Promise<void>;
+  handedBack(partition: string | undefined, typed: readonly string[]): Promise<void>;
 }
 
 type Call = (tool: string, input: Record<string, unknown>) => Promise<unknown>;
 
 export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAdapter {
-  const redactedImage = async (call: Call, name: string): Promise<Buffer> => {
-    const scan = parseFieldScan(await call("agent_browser_eval", { script: FIELD_SCAN_SCRIPT }));
+  const takenOver = new Set<string>();
+  const redactedImage = async (call: Call, name: string, partition: string): Promise<Buffer> => {
+    const scan = parseFieldScan(
+      await call("agent_browser_eval", { script: FIELD_SCAN_SCRIPT }),
+      takenOver.has(partition) ? "every_field" : "private_fields",
+    );
     if (!scan.ok) failed("redaction_unavailable", "The screenshot could not be redacted.");
     if (scan.secure_focus) refused("secure_focus", detailFor("secure_focus"));
     const path = join(options.layout.captures, `${name}.png`);
@@ -283,8 +304,14 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
   const claimed = new Set<string>();
   const recorded = new Map<string, RecordedSnapshot>();
   const seen = new Map<string, string>();
-  const entered = new Map<string, ReadonlySet<string>>();
-  const handedOver = new Set<string>();
+  const entered = new Map<string, PrivateValues>();
+  const enteredIn = (partition: string): PrivateValues => {
+    const values = entered.get(partition) ?? privateValues();
+    entered.set(partition, values);
+    return values;
+  };
+  const fieldsUnread = new Set<string>();
+  const snapshotUnread = new Set<string>();
   const addresses = new Map<string, string | null>();
   const pause =
     options.pause ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -356,28 +383,29 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
       if (document !== null) recorded.set(partition, { document, facts: refFacts(snapshot) });
     };
 
-    const told = async (snapshot: unknown) => {
-      const text = snapshotText(snapshot);
-      if (handedOver.delete(partition)) {
-        const typed = fieldValues(
-          textOf(await soft("agent_browser_eval", { script: FIELD_VALUES_SCRIPT }), [
-            "result",
-            "value",
-          ]),
-        );
-        entered.set(
-          partition,
-          new Set([...(entered.get(partition) ?? []), ...typed, ...snapshotValues(text)]),
-        );
-      }
-      const shown = hideValues(text, entered.get(partition) ?? new Set());
-      if (typeof snapshot !== "object" || snapshot === null) return shown;
+    const told = (snapshot: unknown) => {
+      const values = enteredIn(partition);
+      if (snapshotUnread.delete(partition))
+        for (const value of snapshotValues(snapshotText(snapshot))) values.alone.add(value);
+      if (typeof snapshot !== "object" || snapshot === null) return snapshotText(snapshot);
       const { origin } = snapshot as { origin?: unknown };
       return {
         ...snapshot,
-        snapshot: shown,
-        ...(typeof origin === "string" ? { origin: pageAddress(origin) } : {}),
+        ...(typeof origin === "string" ? { origin: privateAddress(origin, values) } : {}),
       };
+    };
+
+    const readFields = async () => {
+      if (!fieldsUnread.has(partition)) return;
+      const found = fieldValues(
+        textOf(await soft("agent_browser_eval", { script: FIELD_VALUES_SCRIPT }), [
+          "result",
+          "value",
+        ]),
+      );
+      if (found === null) return;
+      fieldsUnread.delete(partition);
+      for (const { value, secret } of found) rememberValue(enteredIn(partition), value, secret);
     };
 
     const probe = async () =>
@@ -406,9 +434,9 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
       return {
         output: {
           origin: state.origin,
-          url: pageAddress(url),
+          url: privateAddress(url, enteredIn(partition)),
           title,
-          snapshot: await told(settled.snapshot),
+          snapshot: told(settled.snapshot),
           ...(new_tab ? { new_tab } : {}),
           ...(blocked === null ? {} : { blocked }),
         },
@@ -426,6 +454,8 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
       }
       return read;
     };
+
+    await readFields();
 
     if (kind === "browser.open") {
       const url = String(args.url);
@@ -456,8 +486,8 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
       const { url, title, state } = await readState();
       return {
         output: {
-          snapshot: await told(snapshot),
-          url: pageAddress(url),
+          snapshot: told(snapshot),
+          url: privateAddress(url, enteredIn(partition)),
           title,
           ...(blocked === null ? {} : { blocked }),
         },
@@ -565,7 +595,7 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
 
     if (kind === "browser.screenshot") {
       const { state } = await readState();
-      const image = await redactedImage(call, sha256Hex(command.command_id));
+      const image = await redactedImage(call, sha256Hex(command.command_id), partition);
       return {
         output: { image: { mime: "image/png", base64: image.toString("base64") } },
         evidence: { ...evidenceOf(state), screenshot_ref: `sha256:${sha256Hex(image)}` },
@@ -603,8 +633,11 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
     name: "agent-browser",
     version: options.version,
     kinds: BROWSER_KINDS,
-    async handedBack(partition = DEFAULT_PARTITION) {
-      handedOver.add(partition);
+    async handedBack(partition = DEFAULT_PARTITION, typed) {
+      takenOver.add(partition);
+      fieldsUnread.add(partition);
+      snapshotUnread.add(partition);
+      for (const text of typed) rememberValue(enteredIn(partition), text);
       addresses.set(partition, UNKNOWN_ADDRESS);
       recorded.delete(partition);
       seen.delete(partition);
@@ -618,7 +651,10 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
         return result.data;
       };
       try {
-        return { ok: true, png: await redactedImage(call, sha256Hex(`live:${partition}`)) };
+        return {
+          ok: true,
+          png: await redactedImage(call, sha256Hex(`live:${partition}`), partition),
+        };
       } catch (error) {
         const focused =
           error instanceof StepEnd &&
@@ -644,7 +680,10 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
       try {
         if (!parsed.success) failed("invalid_args", "The browser command is not valid.");
         const done = await run(command, kind, args, signal, page, handed, vault);
-        result = { status: "done", output: done.output, evidence: done.evidence };
+        const output = PAGE_TEXT_KINDS.has(kind)
+          ? (hideEverywhere(done.output, enteredIn(partition)) as Record<string, unknown>)
+          : done.output;
+        result = { status: "done", output, evidence: done.evidence };
       } catch (error) {
         if (signal.aborted) result = { status: "stopped" };
         else if (error instanceof StepEnd) result = error.result;

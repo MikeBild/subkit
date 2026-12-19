@@ -12,6 +12,15 @@ export interface StepGesture {
   readonly key?: string | null;
 }
 
+const NAME_MAX = 160;
+
+function shortened(name: string): string {
+  const letters = [...name];
+  if (letters.length <= NAME_MAX) return name;
+  const half = Math.floor((NAME_MAX - 3) / 2);
+  return `${letters.slice(0, half).join("")} … ${letters.slice(-half).join("")}`;
+}
+
 function placeOf(step: DeviceStep): string {
   const target = step.target ?? "";
   return target.startsWith("https://") ? target.slice("https://".length) : target;
@@ -33,7 +42,8 @@ function browserTarget(
   const place = placeOf(step);
   if (place.length === 0) return null;
   if (tool === "browser_open") return copy.open(pageOf(step));
-  const name = step.name === null || step.name.length === 0 ? null : copy.quote(step.name);
+  const name =
+    step.name === null || step.name.length === 0 ? null : copy.quote(shortened(step.name));
   if (tool === "browser_fill") return name === null ? null : copy.fill(name, place);
   if (tool !== "browser_press") return null;
   if (gesture.key) return copy.key(copy.quote(gesture.key), place);
@@ -50,7 +60,7 @@ export function confirmationTarget(
   const copy = DEVICE_STEP_COPY[locale];
   const named = browserTarget(tool, step, copy, gesture);
   const parts = [
-    ...(named === null ? [step.name ?? tool, step.target ?? ""] : [named]),
+    ...(named === null ? [shortened(step.name ?? tool), step.target ?? ""] : [named]),
     step.always_ask === null ? "" : copy.effect[step.always_ask],
     ...step.values.map(copy.quote),
   ];

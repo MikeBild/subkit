@@ -502,7 +502,7 @@ export const chatEn = {
   "chat.live.did.app.open": "App opened",
   "chat.live.did.app.read": "Window read",
   "chat.live.did.app.press": "Clicked in the app",
-  "chat.live.did.app.fill": "Filled in in the app",
+  "chat.live.did.app.fill": "Entered text in the app",
   "chat.live.step.running": "Running",
   "chat.live.step.waiting": "Waiting for you",
   "chat.live.step.refused": "Not allowed",

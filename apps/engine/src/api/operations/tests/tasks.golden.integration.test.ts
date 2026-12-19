@@ -244,11 +244,13 @@ describe("the task view carries what a list row needs", () => {
     await http("POST", `/v1/task-runs/${idOf(first)}/abort`);
     const second = await http("POST", `/v1/tasks/${scheduled}/runs`);
     const run = second.body as { id: string; conversation_id: string; created_at: string };
+    const { deadline_at } = second.body as { deadline_at: string };
     const expected = {
       id: run.id,
       state: "running",
       waiting_reason: null,
       next_check_at: null,
+      deadline_at,
       started_at: run.created_at,
       ended_at: null,
       conversation_id: run.conversation_id,

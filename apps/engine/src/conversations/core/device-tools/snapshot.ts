@@ -31,7 +31,7 @@ function str(value: unknown): string | null {
 }
 
 const REF_LINE =
-  /^(\s*)-\s*([A-Za-z]+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\[(?:(?!url=|ref=)[^\],\s][^\],]*,\s*)*ref=(e[0-9]+)(?=[\],])/u;
+  /^(\s*)-\s+([A-Za-z]+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\[(?:(?!url=|ref=)[^\],\s][^\],]*,\s*)*ref=(e[0-9]+)(?=[\],])/u;
 const URL_ATTRIBUTE = /^(?:,\s*(?!url=)[^\],\s][^\],]*)*,\s*url=(\S+)\]\s*:?\s*$/u;
 const URL_LINE = /^(\s*)-\s*\/url:\s*(\S+)\s*$/u;
 
@@ -39,11 +39,11 @@ export function browserRefKey(ref: string): string {
   return ref.startsWith("@") ? ref.slice(1) : ref;
 }
 
-const NODE_LINE = /^(\s*)-\s*([A-Za-z]+)(?:\s+"((?:[^"\\]|\\.)*)")?/u;
+const NODE_LINE = /^(\s*)-\s+([A-Za-z]+)(?:\s+"((?:[^"\\]|\\.)*)")?/u;
 const CONSENT_SECTIONS: ReadonlySet<string> = new Set(["dialog", "alertdialog", "region", "form"]);
 const SECTION_MAX_CHARS = 6_000;
 const FIELD_VALUE = /^\s*-\s*[A-Za-z]+(?:\s+"(?:[^"\\]|\\.)*")?\s*\[[^\]]*\]:\s*\S/mu;
-const LINE_LIKE_TEXT = /^\s*-\s*StaticText\s+"(?:(?:[^"\\]|\\.)*\\n)?\s*-(?:\s|"|\\n)/mu;
+const LINE_LIKE_TEXT = /^\s*-\s*StaticText\s+"(?:(?:[^"\\]|\\.)*\\n)?\s*-/mu;
 
 interface Frame {
   readonly indent: number;
@@ -108,7 +108,7 @@ function refsFromText(text: string): Record<string, ElementFacts> {
   const forged = mayHoldForgedLines(text);
   for (const [ref, facts] of Object.entries(refs)) {
     if (repeated.has(ref)) {
-      refs[ref] = { ...facts, href: null };
+      refs[ref] = { ...facts, name: null, href: null };
       continue;
     }
     const container = forged ? null : sectionText(sections.get(ref) ?? []);

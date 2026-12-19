@@ -83,6 +83,10 @@ describe("the term lists", () => {
     ["Confirm booking, uses cookies", "Booking", null],
     ["Accept cookies and pay 5 €", "Cookies", null],
     ["Agree", "Cookies. Start your free trial.", null],
+    ["Accept cookies and start subscription", "Cookies", null],
+    ["Cookies akzeptieren, kostenpflichtig weiter", "Cookies", null],
+    ["Accept", "Order tracking", null],
+    ["Refuse delivery", "Order tracking", null],
   ])("“%s” in “%s” at %s is no cookie choice", (name, container, href) => {
     expect(classifyBrowserAction(click(name, { container, href }))).not.toBe("prepare");
   });
@@ -94,6 +98,11 @@ describe("the term lists", () => {
     ["Ablehnen", "Cookies", "#"],
   ])("“%s” in “%s” at %s is a cookie choice", (name, container, href) => {
     expect(classifyBrowserAction(click(name, { container, href }))).toBe("prepare");
+  });
+
+  test("the space key can press a focused button, so it is no navigation", () => {
+    expect(classifyBrowserAction({ action: "key", page_url: PAGE, key: "space" })).toBe("commit");
+    expect(classifyBrowserAction({ action: "key", page_url: PAGE, key: "tab" })).toBe("prepare");
   });
 
   test("every contract term makes a checkbox a commit", () => {

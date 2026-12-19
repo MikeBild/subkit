@@ -151,7 +151,12 @@ function candidates(data: unknown): unknown[] {
   return [data, decoded(record.result), decoded(record.value)];
 }
 
-export function parseFieldScan(data: unknown): FieldScan {
+const UNTYPED_INPUTS = new Set(["checkbox", "radio", "button", "submit", "reset", "image"]);
+
+export function parseFieldScan(
+  data: unknown,
+  mask: "private_fields" | "every_field" = "private_fields",
+): FieldScan {
   for (const candidate of candidates(data)) {
     const parsed = ScanSchema.safeParse(candidate);
     if (!parsed.success) continue;
@@ -162,6 +167,7 @@ export function parseFieldScan(data: unknown): FieldScan {
     const masked = fields.filter(
       (field) =>
         field.vault ||
+        (mask === "every_field" && !UNTYPED_INPUTS.has(field.type)) ||
         isCredentialField({ input_type: field.type, autocomplete: field.autocomplete }),
     );
     return {

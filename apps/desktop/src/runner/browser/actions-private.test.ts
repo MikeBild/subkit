@@ -17,7 +17,12 @@ function signedIn() {
             snapshot: `- textbox "One-time code" [ref=e1]: ${CODE}\n  - StaticText "${CODE}"\n- button "Buy" [ref=e2]`,
           }),
         agent_browser_eval: (args) =>
-          ok({ result: JSON.stringify(args.script === FIELD_VALUES_SCRIPT ? [CODE] : probe) }),
+          ok({
+            result: JSON.stringify(
+              args.script === FIELD_VALUES_SCRIPT ? [{ value: CODE, secret: true }] : probe,
+            ),
+          }),
+        agent_browser_get_text: () => ok({ text: `Your code ${CODE} is valid` }),
       },
     },
   );
@@ -26,7 +31,7 @@ function signedIn() {
 describe("after the person handed the browser back", () => {
   test("typed values and sign-in codes stay on the device, in later snapshots too", async () => {
     const { adapter } = signedIn();
-    await adapter.handedBack(undefined);
+    await adapter.handedBack(undefined, []);
     for (let i = 0; i < 2; i += 1) {
       const output = outputOf(await adapter.execute(snapshot, live()));
       expect(JSON.stringify(output)).not.toContain(CODE);
@@ -34,6 +39,30 @@ describe("after the person handed the browser back", () => {
       expect(JSON.stringify(output)).toContain(HIDDEN_VALUE);
       expect(output.url).toBe("https://shop.example.com/cb?lang=en");
     }
+  });
+
+  test("reading the text of the page first does not reveal it either", async () => {
+    const { adapter } = signedIn();
+    await adapter.handedBack(undefined, []);
+    const extract = command("browser.extract", {});
+    const output = outputOf(await adapter.execute(extract, live()));
+    expect(JSON.stringify(output)).not.toContain(CODE);
+    expect(JSON.stringify(output)).toContain("is valid");
+  });
+
+  test("a value that has left the page is known from typing", async () => {
+    const { adapter } = setup(
+      { url: "https://shop.example.com/step-2", title: "me@example.org" },
+      {
+        extra: {
+          agent_browser_snapshot: () =>
+            ok({ snapshot: '- StaticText "Code sent to me@example.org"' }),
+        },
+      },
+    );
+    await adapter.handedBack(undefined, ["me@example.org"]);
+    const output = outputOf(await adapter.execute(snapshot, live()));
+    expect(JSON.stringify(output)).not.toContain("me@example.org");
   });
 
   test("without a handover SubKit sees what it typed itself", async () => {
@@ -62,7 +91,7 @@ describe("opening a page that does not answer in time", () => {
 
   test("after a handover only the named address counts", async () => {
     const { adapter } = slow({ url: "https://shop.example.com/a", title: "" }, null);
-    await adapter.handedBack(undefined);
+    await adapter.handedBack(undefined, []);
     expect(await adapter.execute(open, live())).toMatchObject({ code: "browser_timeout" });
   });
 

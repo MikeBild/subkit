@@ -14,7 +14,7 @@ export type OperatorClientResult =
   | { ok: false; reason: "not_oauth2" | "issuer_unresolved" }
   | { ok: false; reason: "issuer_unconfirmed"; issuer: string };
 
-function sameHost(a: string, b: string): boolean {
+export function signsInAtSameHost(a: string, b: string): boolean {
   return URL.canParse(a) && URL.canParse(b) && new URL(a).origin === new URL(b).origin;
 }
 
@@ -70,11 +70,7 @@ export async function saveOperatorOAuthClient(
     });
   }
   if (!issuer) return { ok: false, reason: "issuer_unresolved" };
-  if (
-    issuer !== server.auth.issuer &&
-    issuer !== p.confirmed_issuer &&
-    !sameHost(issuer, server.url)
-  )
+  if (issuer !== p.confirmed_issuer && !signsInAtSameHost(issuer, server.url))
     return { ok: false, reason: "issuer_unconfirmed", issuer };
   const { auth } = server;
   const row = await db.transaction(async (tx) => {
