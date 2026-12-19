@@ -33,3 +33,7 @@ A watchdog timeout or parent interruption now fails its shard on its own, whethe
 ## Rework round 2: runtime ticket and snapshot binding
 
 The release check now validates the retained run's `mutation-validation-ticket.json` against its frozen `wave.json` and run directory (wave, run, manifest, freezes, policy, target digest, runtime artifact digest, closure, snapshot path inside the run). It also requires every shard receipt's `runtime_snapshot_sha256` and `runtime_artifact_digest_sha256` to equal the ticket's. It fully re-verifies the referenced runtime snapshot: inventory, manifest digest, per-artifact bytes and digest. It checks the seal file against the ticket's seal digest and its identity, sizes and modes. Device, inode and mtime in the seal are host-local campaign guards; the content digests replace them at check time.
+
+## Rework round 3: retained ticket input bindings
+
+The retained-ticket check also verifies the ticket's own input bindings against the frozen wave and the clean checkout, without host-local file identity: `runtime_inputs`, `closure_files`, `test_paths`, `shards`, `target_inventory` and `patch_inputs` must equal what the wave and checkout produce, and `runtime_input_paths_sha256`, `runtime_input_source_sha256` (also equal to the wave's source freeze), `closure_paths_sha256`, `closure_source_sha256`, `ownership_sha256`, `test_paths_sha256`, `target_inventory_sha256` and `patch_provenance_sha256` are recomputed. A foreign digest or an incomplete inventory fails the release check even when every enclosing hash is refreshed.

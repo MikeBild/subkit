@@ -616,6 +616,7 @@ export function verifyRetainedMutationValidationTicket(input: {
   wave: MutationWaveManifest;
   manifestText: string;
   ticketText: string;
+  entries: readonly PureTargetEntry[];
 }): { ticket: MutationValidationTicket; errors: string[] } {
   let ticket: MutationValidationTicket;
   try {
@@ -664,5 +665,83 @@ export function verifyRetainedMutationValidationTicket(input: {
     !SHA256.test(ticket.runtime_snapshot_seal_sha256)
   )
     errors.push("validation ticket runtime snapshot digests are invalid");
+  errors.push(...retainedTicketInputErrors(input.repo, wave, input.entries, ticket));
   return { ticket, errors };
+}
+
+function stringList(value: unknown): readonly string[] | null {
+  return Array.isArray(value) && value.every((item) => typeof item === "string") ? value : null;
+}
+
+function filesDigest(repo: string, files: readonly string[]): string | null {
+  try {
+    return files.every(canonicalRepoPath) ? digestWaveFiles(repo, files) : null;
+  } catch {
+    return null;
+  }
+}
+
+function retainedTicketInputErrors(
+  repo: string,
+  wave: MutationWaveManifest,
+  entries: readonly PureTargetEntry[],
+  ticket: MutationValidationTicket,
+): string[] {
+  const literalShards = shards(wave);
+  const tests = sorted(wave.shards.flatMap((shard) => shard.tests.map((test) => test.path)));
+  const runtimeInputs = sorted(mutationTestInputs(repo));
+  const closureFiles = sorted(mutationClosureFiles(repo));
+  const ticketRuntimeInputs = stringList(ticket.runtime_inputs);
+  const ticketClosureFiles = stringList(ticket.closure_files);
+  const ticketTests = stringList(ticket.test_paths);
+  const patch = patchInputs(repo);
+  const checks: [keyof MutationValidationTicket, boolean][] = [
+    [
+      "runtime_inputs",
+      ticketRuntimeInputs !== null &&
+        JSON.stringify(ticketRuntimeInputs) === JSON.stringify(runtimeInputs),
+    ],
+    ["runtime_input_paths_sha256", ticket.runtime_input_paths_sha256 === listHash(runtimeInputs)],
+    [
+      "runtime_input_source_sha256",
+      ticket.runtime_input_source_sha256 === wave.source_freeze_sha256 &&
+        ticket.runtime_input_source_sha256 === filesDigest(repo, runtimeInputs),
+    ],
+    [
+      "closure_files",
+      ticketClosureFiles !== null &&
+        JSON.stringify(ticketClosureFiles) === JSON.stringify(closureFiles),
+    ],
+    ["closure_paths_sha256", ticket.closure_paths_sha256 === listHash(closureFiles)],
+    ["closure_source_sha256", ticket.closure_source_sha256 === filesDigest(repo, closureFiles)],
+    [
+      "shards",
+      Array.isArray(ticket.shards) &&
+        digestCanonical(ticket.shards) === digestCanonical(literalShards),
+    ],
+    [
+      "ownership_sha256",
+      ticket.ownership_sha256 ===
+        digestCanonical(
+          literalShards.flatMap((shard) => shard.targets.map((target) => [target, shard.id])),
+        ),
+    ],
+    ["test_paths", ticketTests !== null && JSON.stringify(ticketTests) === JSON.stringify(tests)],
+    ["test_paths_sha256", ticket.test_paths_sha256 === listHash(tests)],
+    [
+      "target_inventory",
+      Array.isArray(ticket.target_inventory) &&
+        digestCanonical(ticket.target_inventory) === digestCanonical(entries),
+    ],
+    ["target_inventory_sha256", ticket.target_inventory_sha256 === digestCanonical(entries)],
+    [
+      "patch_inputs",
+      Array.isArray(ticket.patch_inputs) &&
+        JSON.stringify(ticket.patch_inputs) === JSON.stringify(patch),
+    ],
+    ["patch_provenance_sha256", ticket.patch_provenance_sha256 === patchHash(patch)],
+  ];
+  return checks.flatMap(([field, valid]) =>
+    valid ? [] : [`validation ticket ${field} differs from its frozen wave and checkout`],
+  );
 }

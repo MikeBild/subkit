@@ -603,6 +603,7 @@ export function verifyPublishedMutationUnion(repo: string, unionPath: string): s
     wave: loaded.wave,
     manifestText: loaded.manifestText,
     ticketText,
+    entries: loaded.entries,
   });
   errors.push(...retained.errors);
   const { ticket } = retained;
