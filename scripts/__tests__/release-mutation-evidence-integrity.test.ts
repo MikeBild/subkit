@@ -14,6 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { frozenWaveFixture } from "../../apps/engine/scripts/__tests__/fixtures/frozen-wave.ts";
+import { digestCanonical } from "../../apps/engine/scripts/audit/mutation-wave.ts";
 import { executeMutationWave } from "../../apps/engine/scripts/run-mutation-shards.ts";
 import {
   buildReleaseMutationReceipt,
@@ -234,3 +235,50 @@ test("bug #1352: the release check binds receipts to their run's ticket and runt
 
   expect(checkReleaseMutationEvidence(f.root).detected).toBeGreaterThan(0);
 }, 60_000);
+
+test("bug #1352: the release check rejects a retained ticket with foreign or incomplete inputs", async () => {
+  const f = await sealedReleaseFixture();
+  const ticketPath = join(f.firstRun, "mutation-validation-ticket.json");
+  const foreign = "7df9b62f".padEnd(64, "0");
+  const editTicket = (edit: (ticket: Record<string, unknown>) => void) => {
+    const ticket = JSON.parse(readFileSync(ticketPath, "utf8")) as Record<string, unknown>;
+    edit(ticket);
+    writeFileSync(ticketPath, `${JSON.stringify(ticket, null, 2)}\n`);
+    const ticketSha256 = hash(readFileSync(ticketPath, "utf8"));
+    for (const id of ["alpha", "beta"])
+      f.editReceipt(id, (receipt) => {
+        receipt.parent_validation_ticket_sha256 = ticketSha256;
+      });
+  };
+  expect(checkReleaseMutationEvidence(f.root).detected).toBeGreaterThan(0);
+
+  const variations: [string, (ticket: Record<string, unknown>) => void][] = [
+    ["runtime_input_source_sha256", (t) => (t.runtime_input_source_sha256 = foreign)],
+    ["closure_source_sha256", (t) => (t.closure_source_sha256 = foreign)],
+    ["runtime_input_paths_sha256", (t) => (t.runtime_input_paths_sha256 = foreign)],
+    ["closure_paths_sha256", (t) => (t.closure_paths_sha256 = foreign)],
+    ["shards", (t) => (t.shards = (t.shards as unknown[]).slice(1))],
+    ["test_paths", (t) => (t.test_paths = [])],
+    ["test_paths_sha256", (t) => (t.test_paths_sha256 = "0".repeat(64))],
+    ["target_inventory_sha256", (t) => (t.target_inventory_sha256 = "0".repeat(64))],
+    [
+      "target_inventory",
+      (t) => {
+        const inventory = (t.target_inventory as unknown[]).slice(1);
+        t.target_inventory = inventory;
+        t.target_inventory_sha256 = digestCanonical(inventory);
+      },
+    ],
+    ["runtime_inputs", (t) => (t.runtime_inputs = (t.runtime_inputs as unknown[]).slice(1))],
+    ["closure_files", (t) => (t.closure_files = (t.closure_files as unknown[]).slice(1))],
+    ["ownership_sha256", (t) => (t.ownership_sha256 = "0".repeat(64))],
+    ["patch_provenance_sha256", (t) => (t.patch_provenance_sha256 = "0".repeat(64))],
+    ["patch_inputs", (t) => (t.patch_inputs = [])],
+  ];
+  for (const [field, edit] of variations) {
+    editTicket(edit);
+    expect(() => checkReleaseMutationEvidence(f.root), field).toThrow(field);
+    f.restore();
+    expect(checkReleaseMutationEvidence(f.root).detected, field).toBeGreaterThan(0);
+  }
+}, 120_000);
