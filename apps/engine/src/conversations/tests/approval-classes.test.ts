@@ -6,6 +6,7 @@ import {
   FIXED_APPROVAL_CLASSES,
   isSwitchableApprovalClass,
   PROFILE_MODES,
+  profileModes,
   profileOf,
   SWITCHABLE_APPROVAL_CLASSES,
   UNGATED_WRITE_TOOLS,
@@ -41,7 +42,7 @@ describe("one table of confirmation kinds", () => {
     expect(stale).toEqual([]);
   });
 
-  test("deleting and revoking are fixed, wherever they appear", () => {
+  test("deleting and revoking share one kind, wherever they appear", () => {
     for (const tool of Object.keys(APPROVAL_CLASS_OF_TOOL))
       if (/^(delete|revoke|discard)_/.test(tool))
         expect({ tool, kind: APPROVAL_CLASS_OF_TOOL[tool] }).toEqual({
@@ -53,19 +54,16 @@ describe("one table of confirmation kinds", () => {
     expect(APPROVAL_CLASS_OF_TOOL.create_api_key).toBe("credentials");
   });
 
-  test("the owner's switchable kinds are exactly the agreed five", () => {
+  test("the owner's switchable kinds are exactly the agreed six", () => {
     expect([...SWITCHABLE_APPROVAL_CLASSES]).toEqual([
       "subkit_changes",
       "sign_in",
       "connector_changes",
       "settings_rights",
       "runs",
-    ]);
-    expect([...FIXED_APPROVAL_CLASSES]).toEqual([
       "delete_revoke",
-      "credentials",
-      "device_sensitive",
     ]);
+    expect([...FIXED_APPROVAL_CLASSES]).toEqual(["credentials", "device_sensitive"]);
     expect(APPROVAL_CLASS_OF_TOOL.authenticate_oauth).toBe("sign_in");
     expect(APPROVAL_CLASS_OF_TOOL.rerun_execution).toBe("runs");
     expect(APPROVAL_CLASS_OF_TOOL.update_connector).toBe("connector_changes");
@@ -89,16 +87,36 @@ describe("one table of confirmation kinds", () => {
     }
   });
 
-  test("profiles: careful asks for everything, standard only lets sign-in through, quick allows all", () => {
+  test("profiles: careful asks for everything, standard only lets sign-in through, quick allows all but deleting", () => {
     expect([...APPROVAL_PROFILES]).toEqual(["careful", "standard", "quick"]);
     for (const id of SWITCHABLE_APPROVAL_CLASSES) {
       expect(PROFILE_MODES.careful[id]).toBe("ask");
-      expect(PROFILE_MODES.quick[id]).toBe("allow");
+      expect(PROFILE_MODES.quick[id]).toBe(id === "delete_revoke" ? "ask" : "allow");
       expect(PROFILE_MODES.standard[id]).toBe(id === "sign_in" ? "allow" : "ask");
     }
     for (const profile of APPROVAL_PROFILES)
       expect(profileOf(PROFILE_MODES[profile])).toBe(profile);
     expect(profileOf({ ...PROFILE_MODES.careful, runs: "allow" })).toBe("custom");
+  });
+
+  test("no profile allows deleting; only quick keeps a deletion the administrator allowed", () => {
+    const allowed = { ...PROFILE_MODES.standard, delete_revoke: "allow" } as const;
+    expect(profileModes("quick", allowed)).toEqual({
+      ...PROFILE_MODES.quick,
+      delete_revoke: "allow",
+    });
+    expect(profileModes("quick", PROFILE_MODES.standard)).toEqual(PROFILE_MODES.quick);
+    expect(profileModes("standard", allowed)).toEqual(PROFILE_MODES.standard);
+    expect(profileModes("careful", allowed)).toEqual(PROFILE_MODES.careful);
+    expect(profileOf({ ...PROFILE_MODES.quick, delete_revoke: "allow" })).toBe("quick");
+    expect(profileOf(allowed)).toBe("custom");
+    expect(profileOf({ ...PROFILE_MODES.careful, delete_revoke: "allow" })).toBe("custom");
+  });
+
+  test("a workspace stored before deleting was a setting keeps asking and keeps its profile", () => {
+    const { delete_revoke: _, ...stored } = PROFILE_MODES.quick;
+    expect(approvalModes(stored).delete_revoke).toBe("ask");
+    expect(profileOf(approvalModes(stored))).toBe("quick");
   });
 
   test("stored modes fall back to the standard profile per kind and ignore unknown values", () => {
@@ -117,7 +135,8 @@ describe("one table of confirmation kinds", () => {
       "credentials",
     );
     expect(fixedApprovalClass("update_connector", { name: "x" })).toBeNull();
-    expect(fixedApprovalClass("delete_workflow", {})).toBe("delete_revoke");
+    expect(fixedApprovalClass("delete_workflow", {})).toBeNull();
+    expect(fixedApprovalClass("create_api_key", {})).toBe("credentials");
     expect(approvalClassFor("run_workflow", { token: "abc" })).toBeNull();
   });
 

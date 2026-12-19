@@ -27,7 +27,7 @@ async function open(url: string, locale: "de" | "en"): Promise<string> {
 
 describe("approval decide page action summary", () => {
   for (const locale of ["de", "en"] as const) {
-    test(`${locale}: an MCP connector delete shows tool, connector, environment and why it always asks`, async () => {
+    test(`${locale}: an MCP connector delete shows tool, connector, environment and the setting that controls it`, async () => {
       const copy = approvalCopy(locale);
       const connector = await seedConnector(server.db, {
         tenant_id: server.tenantId,
@@ -53,7 +53,7 @@ describe("approval decide page action summary", () => {
       expect(html).toContain(`GitHub QA Dispatch (github-qa-dispatch-${locale})`);
       expect(html).toContain(copy.prod);
       expect(html).toContain(
-        copy.reasonClassFixed.replace("{kind}", copy.approvalClasses.delete_revoke),
+        copy.reasonClassAsk.replace("{kind}", copy.approvalClasses.delete_revoke),
       );
       expect(html).not.toContain(copy.unknownEffect);
       expect(html).not.toContain(`<dd>${copy.unspecified}</dd>`);

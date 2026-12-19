@@ -155,7 +155,7 @@ describe("runConfirmGate — one decision, one side-effect sequence", () => {
     expect(result.record.surface).toBe("mcp");
   });
 
-  test("an MCP-direct delete records its fixed kind, an unclassified write records none", async () => {
+  test("an MCP-direct delete records its kind, an unclassified write records none", async () => {
     for (const [tool, kind] of [
       ["delete_connector", "delete_revoke"],
       ["imaginary_tenant_write_tool", null],

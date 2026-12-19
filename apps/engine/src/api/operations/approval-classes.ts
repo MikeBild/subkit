@@ -32,7 +32,9 @@ const output = z
   .object({
     profile: z
       .enum([...APPROVAL_PROFILES, "custom"])
-      .describe("The preset whose modes match the workspace, or custom."),
+      .describe(
+        "The preset whose modes match the workspace, or custom. quick leaves delete_revoke as it is set.",
+      ),
     classes: Modes.describe(
       "Per kind of confirmation: ask, or allow without asking. Applies the same way in chat, AI clients over MCP, Slack, Telegram, Google Chat and task runs.",
     ),
@@ -114,7 +116,7 @@ export const putApprovalClasses = defineOperation<z.infer<typeof update>, View>(
   async handler(scope, input) {
     const person = administrator(scope.principal, scope.tenant_id);
     if (isRejection(person)) return person;
-    const next = "profile" in input ? PROFILE_MODES[input.profile] : input.classes;
+    const next = "profile" in input ? input.profile : input.classes;
     const changed = await changeApprovalClasses(scope.db, {
       tenant_id: scope.tenant_id,
       next,
@@ -127,7 +129,7 @@ export const putApprovalClasses = defineOperation<z.infer<typeof update>, View>(
     path,
     tags,
     description:
-      "Deleting and revoking, credentials, and payments, sending and account creation on a device always ask; they are listed in `fixed`. A person who chose “Always ask” for themselves is still asked. Every skipped approval is audited as `tool_policy.confirmation_skipped` with the kind of confirmation.",
+      "Credentials, and payments, sending and account creation on a device always ask; they are listed in `fixed`. No preset allows `delete_revoke`: careful and standard set it to ask, quick keeps the current value. A person who chose “Always ask” for themselves is still asked. Every skipped approval is audited as `tool_policy.confirmation_skipped` with the kind of confirmation.",
     body: update,
     response: output,
     errors: { 403: "Administrator required" },

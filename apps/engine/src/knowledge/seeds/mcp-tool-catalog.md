@@ -380,8 +380,9 @@ authority: a client-side permission dialog does not approve the write in subkit.
 
 Not every write asks. Each workspace sets per kind (changes in SubKit, signing
 in to services, connector changes, settings and rights, rerunning and stopping
-runs) whether it asks; the standard profile lets signing in run without an
-approval. Deleting, revoking and credentials always ask. A write the workspace
+runs, deleting and revoking) whether it asks; the standard profile lets signing in run without an
+approval. Deleting and revoking ask unless an administrator allowed that kind.
+Credentials always ask. A write the workspace
 allows returns its result at once. When one asks, `reason.change_url` names the
 setting an administrator can change.
 

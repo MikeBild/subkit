@@ -30202,7 +30202,7 @@ export interface paths {
         };
         /**
          * Choose a preset or set ask or allow per kind of confirmation
-         * @description Deleting and revoking, credentials, and payments, sending and account creation on a device always ask; they are listed in `fixed`. A person who chose “Always ask” for themselves is still asked. Every skipped approval is audited as `tool_policy.confirmation_skipped` with the kind of confirmation.
+         * @description Credentials, and payments, sending and account creation on a device always ask; they are listed in `fixed`. No preset allows `delete_revoke`: careful and standard set it to ask, quick keeps the current value. A person who chose “Always ask” for themselves is still asked. Every skipped approval is audited as `tool_policy.confirmation_skipped` with the kind of confirmation.
          */
         put: {
             parameters: {
@@ -46452,7 +46452,7 @@ export interface components {
         };
         WorkspaceApprovalClasses: {
             /**
-             * @description The preset whose modes match the workspace, or custom.
+             * @description The preset whose modes match the workspace, or custom. quick leaves delete_revoke as it is set.
              * @enum {string}
              */
             profile: "careful" | "standard" | "quick" | "custom";
@@ -46468,6 +46468,8 @@ export interface components {
                 settings_rights: "ask" | "allow";
                 /** @enum {string} */
                 runs: "ask" | "allow";
+                /** @enum {string} */
+                delete_revoke: "ask" | "allow";
             };
             profiles: {
                 careful: {
@@ -46481,6 +46483,8 @@ export interface components {
                     settings_rights: "ask" | "allow";
                     /** @enum {string} */
                     runs: "ask" | "allow";
+                    /** @enum {string} */
+                    delete_revoke: "ask" | "allow";
                 };
                 standard: {
                     /** @enum {string} */
@@ -46493,6 +46497,8 @@ export interface components {
                     settings_rights: "ask" | "allow";
                     /** @enum {string} */
                     runs: "ask" | "allow";
+                    /** @enum {string} */
+                    delete_revoke: "ask" | "allow";
                 };
                 quick: {
                     /** @enum {string} */
@@ -46505,10 +46511,12 @@ export interface components {
                     settings_rights: "ask" | "allow";
                     /** @enum {string} */
                     runs: "ask" | "allow";
+                    /** @enum {string} */
+                    delete_revoke: "ask" | "allow";
                 };
             };
             /** @description Kinds that always ask. No setting changes them. */
-            fixed: ("delete_revoke" | "credentials" | "device_sensitive")[];
+            fixed: ("credentials" | "device_sensitive")[];
             /** @enum {string} */
             policy: "approvals.classes";
         };
@@ -46527,6 +46535,8 @@ export interface components {
                 settings_rights: "ask" | "allow";
                 /** @enum {string} */
                 runs: "ask" | "allow";
+                /** @enum {string} */
+                delete_revoke: "ask" | "allow";
             };
         };
         ToolApprovalRuleListResponse: {
