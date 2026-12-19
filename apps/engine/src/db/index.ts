@@ -59,6 +59,7 @@ export {
   cursorTimestamp,
   formatKeysetCursor,
   InvalidKeysetCursorError,
+  isKeysetCursor,
   KEYSET_CURSOR_PATTERN,
   parseKeysetCursor,
 } from "./keyset-cursor.ts";

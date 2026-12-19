@@ -28,7 +28,7 @@ import {
   beforeKeyset,
   cursorTimestamp,
   formatKeysetCursor,
-  KEYSET_CURSOR_PATTERN,
+  isKeysetCursor,
   parseKeysetCursor,
 } from "../../db/index.ts";
 import { catalogGroupOrder } from "../../db/list-result.ts";
@@ -108,7 +108,7 @@ export async function listFiles(
   const cursorOrder =
     !q.group_by && (!q.sort || q.sort === "created_at") && (!q.order || q.order === "desc");
   if (q.cursor && cursorOrder) {
-    if (KEYSET_CURSOR_PATTERN.test(q.cursor.trim())) {
+    if (isKeysetCursor(q.cursor)) {
       tenantConds.push(beforeKeyset(files.created_at, files.id, parseKeysetCursor(q.cursor)));
     } else {
       const cursorDate = new Date(q.cursor);
