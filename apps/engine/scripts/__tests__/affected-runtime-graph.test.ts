@@ -7,6 +7,7 @@ import {
   parseTsconfigPaths,
   partitionRunnable,
   selectAffected,
+  selectRuntimeAffected,
 } from "../audit/import-graph.ts";
 
 describe("bug #1582: type-only imports do not propagate the affected-test selection", () => {
@@ -88,6 +89,80 @@ describe("bug #1582: type-only imports do not propagate the affected-test select
       "apps/engine/src/client.ts",
       "apps/engine/src/declaration-user.ts",
     ]);
+  });
+});
+
+describe("bug #1582: the text-reference rule does not re-add type-only importers", () => {
+  const FILES: Record<string, string> = {
+    "apps/engine/src/conversations/types.ts": "export type X = number; export const y = 1;",
+    "apps/engine/src/gen/openapi.d.ts": "export interface G {}",
+    "apps/engine/src/conversations/t-typeonly.test.ts":
+      'import type { X } from "./types.ts";\nconst x: X = 1;',
+    "apps/engine/src/conversations/t-inline-type.test.ts":
+      'import {\n  type X,\n} from "./types.ts";\nconst x: X = 1;',
+    "apps/engine/src/conversations/t-type-reexport.test.ts": 'export type { X } from "./types.ts";',
+    "apps/engine/src/conversations/t-type-query.test.ts":
+      'type T = import("./types.ts").X;\nconst t: T = 1;',
+    "apps/engine/src/api/t-alias-type.test.ts":
+      'import type { X } from "@engine/conversations/types.ts";',
+    "apps/engine/src/gen/t-dts.test.ts": 'import { G } from "./openapi.d.ts";',
+    "apps/engine/src/gen/t-dts-type.test.ts": 'import type { G } from "./openapi.d.ts";',
+    "apps/engine/src/conversations/t-runtime.test.ts": 'import { y } from "./types.ts";',
+    "apps/engine/src/conversations/t-mixed.test.ts": 'import { y, type X } from "./types.ts";',
+    "apps/engine/src/conversations/t-reads-text.test.ts":
+      'import type { X } from "./types.ts";\nreadFileSync(join(import.meta.dir, "types.ts"));',
+    "apps/engine/src/conversations/t-require.test.ts": 'require("./types.ts");',
+    "apps/engine/src/gen/t-dts-text.test.ts": 'readFileSync(join(import.meta.dir, "openapi.d.ts"));',
+  };
+  const scopes = [
+    parseTsconfigPaths(
+      "",
+      JSON.stringify({ compilerOptions: { paths: { "@engine/*": ["./apps/engine/src/*"] } } }),
+    ),
+  ];
+  const files = Object.keys(FILES);
+  const exists = (p: string) => p in FILES;
+  const readText = (p: string) => FILES[p] ?? null;
+  const reverse = buildAffectedGraph(files, readText, scopes, exists);
+  const affected = (changed: string[]) =>
+    selectRuntimeAffected({
+      changed,
+      testFiles: files.filter(isTestFile),
+      reverse,
+      depth: 2,
+      testText: (test) => readText(test) ?? "",
+      exists,
+    });
+
+  test("a changed module selects its runtime importers and real text readers, not its type-only importers", () => {
+    const selection = affected(["apps/engine/src/conversations/types.ts"]);
+    expect(selection.tests).toEqual([
+      "apps/engine/src/conversations/t-mixed.test.ts",
+      "apps/engine/src/conversations/t-reads-text.test.ts",
+      "apps/engine/src/conversations/t-require.test.ts",
+      "apps/engine/src/conversations/t-runtime.test.ts",
+    ]);
+    expect(selection.reasons.get("apps/engine/src/conversations/t-reads-text.test.ts")).toBe(
+      "reads apps/engine/src/conversations/types.ts as text",
+    );
+  });
+
+  test("a changed .d.ts file selects no importer, only a test that reads it as text", () => {
+    expect(affected(["apps/engine/src/gen/openapi.d.ts"]).tests).toEqual([
+      "apps/engine/src/gen/t-dts-text.test.ts",
+    ]);
+  });
+
+  test("the audit selection without the runtime rule still reads every literal", () => {
+    const all = selectAffected({
+      changed: ["apps/engine/src/conversations/types.ts"],
+      testFiles: files.filter(isTestFile),
+      reverse,
+      depth: 2,
+      testText: (test) => readText(test) ?? "",
+      exists,
+    });
+    expect(all.tests).toContain("apps/engine/src/conversations/t-typeonly.test.ts");
   });
 });
 
