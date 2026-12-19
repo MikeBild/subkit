@@ -4,9 +4,10 @@ export const SWITCHABLE_APPROVAL_CLASSES = [
   "connector_changes",
   "settings_rights",
   "runs",
+  "delete_revoke",
 ] as const;
 
-export const FIXED_APPROVAL_CLASSES = ["delete_revoke", "credentials", "device_sensitive"] as const;
+export const FIXED_APPROVAL_CLASSES = ["credentials", "device_sensitive"] as const;
 
 export const APPROVAL_PROFILES = ["careful", "standard", "quick"] as const;
 
@@ -96,6 +97,7 @@ export const PROFILE_MODES: Readonly<Record<ApprovalProfile, ApprovalClassModes>
     connector_changes: "ask",
     settings_rights: "ask",
     runs: "ask",
+    delete_revoke: "ask",
   },
   standard: {
     subkit_changes: "ask",
@@ -103,6 +105,7 @@ export const PROFILE_MODES: Readonly<Record<ApprovalProfile, ApprovalClassModes>
     connector_changes: "ask",
     settings_rights: "ask",
     runs: "ask",
+    delete_revoke: "ask",
   },
   quick: {
     subkit_changes: "allow",
@@ -110,6 +113,7 @@ export const PROFILE_MODES: Readonly<Record<ApprovalProfile, ApprovalClassModes>
     connector_changes: "allow",
     settings_rights: "allow",
     runs: "allow",
+    delete_revoke: "ask",
   },
 };
 
@@ -135,10 +139,19 @@ export function approvalModes(stored: unknown): ApprovalClassModes {
   ) as unknown as ApprovalClassModes;
 }
 
+export function profileModes(
+  profile: ApprovalProfile,
+  current: ApprovalClassModes,
+): ApprovalClassModes {
+  const modes = PROFILE_MODES[profile];
+  return profile === "quick" ? { ...modes, delete_revoke: current.delete_revoke } : modes;
+}
+
 export function profileOf(modes: ApprovalClassModes): ApprovalProfile | "custom" {
   return (
-    APPROVAL_PROFILES.find((profile) =>
-      SWITCHABLE_APPROVAL_CLASSES.every((id) => PROFILE_MODES[profile][id] === modes[id]),
-    ) ?? "custom"
+    APPROVAL_PROFILES.find((profile) => {
+      const preset = profileModes(profile, modes);
+      return SWITCHABLE_APPROVAL_CLASSES.every((id) => preset[id] === modes[id]);
+    }) ?? "custom"
   );
 }
