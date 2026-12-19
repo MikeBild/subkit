@@ -1,0 +1,59 @@
+# Affected-test selection
+
+`bun scripts/affected-tests.ts [--list] [--depth <n>] [--workers <n>] [<git-range>]` runs the
+test files a change can break. The factory's `affected` check in `.factory/setup.json` runs it
+with `--depth 2` against `FETCH_HEAD...HEAD`.
+
+## What is selected
+
+The selection is deterministic: the same tree and the same range always select the same files,
+sorted by path.
+
+1. Every changed test file.
+2. Tests colocated with a changed module (`foo.ts` → `foo.*.test.ts` in the same folder,
+   `tests/` or `__tests__/`).
+3. Tests that import a changed module, walking the reverse import graph up to `--depth` levels
+   (no `--depth` walks the whole graph).
+4. Tests that read a changed file as text by its path (`readFileSync(join(dir, "env.ts"))`, a
+   path in a string). The module specifiers the runtime graph leaves out (see below) do not
+   count as such a reference, so `import type { X } from "./types.ts"` in a test does not select
+   it through this rule either.
+
+## Runtime imports only
+
+The graph walk follows only imports that exist at runtime (`buildAffectedGraph` in
+`apps/engine/scripts/audit/import-graph.ts`):
+
+- `import type { X } from "…"`, `import { type X } from "…"` (every binding type-only),
+  `export type { X } from "…"` and `import("…").X` type queries do not propagate the selection.
+- An import of a declaration file (`.d.ts`, such as the generated engine OpenAPI types) does not
+  propagate the selection, because it has no runtime code.
+- An import with at least one runtime binding (`import { x, type Y } from "…"`), a side-effect
+  import, a dynamic `import()` and a runtime re-export still propagate.
+
+The same rule applies to test files: the text-reference rule (step 4) ignores the specifiers of
+type-only imports and re-exports, `import("…")` type queries and imports of `.d.ts` files
+(`selectRuntimeAffected` in `apps/engine/scripts/audit/import-graph.ts`). Any other quoted path
+in a test, including a `.d.ts` file it reads as text, still selects it.
+
+Type-only dependents stay covered by the `typecheck` check, which compiles every file that uses
+the changed types.
+
+## Why `--depth 2`
+
+Shared engine modules (`config/schema.ts`, `conversations/types.ts`, `execution/run/env.ts`)
+have thousands of transitive runtime importers. At depth 3 a change to them selects more test
+files than a 60-minute factory build can run (about 35 files per minute with 8 workers); depth 2
+keeps the direct importers and their importers, which is where a change in behaviour shows first.
+Deeper dependents are covered by the nightly full suite (`.github/workflows/full-suite.yml`).
+
+## Docker-only tests
+
+`*.docker.test.ts` files need a Docker daemon. They are skipped, and reported on stderr as
+`SKIP <file> (<reason>)` and counted in the summary, when:
+
+- `SKIP_DOCKER=1` is set (Docker is not probed), or
+- `docker info` fails, so Docker is not available (factory jobs have no Docker).
+
+Docker is probed at most once, and only when the selection contains a Docker-only test. Every
+other selected test still runs.

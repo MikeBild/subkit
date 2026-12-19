@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { writeFileSync } from 'node:fs';
 import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { awaitFeedback, cockpitVerdict, markSeenToasts, observeFeedback } from './cases.mjs';
 
 const env = process.env;
 const report = {
@@ -259,24 +260,22 @@ try {
         const button = page.getByRole('button', { name: /^(Sign in|Sign in again|Connect account)$/i }).first();
         await button.click();
         await page.getByRole('heading', { name: 'Synthetic provider consent' }).waitFor();
+        await markSeenToasts(observer.page);
+        const feedback = awaitFeedback(observer.page, decision);
         await page.getByRole('button', { name: decision, exact: true }).click();
         await page.waitForURL(url => url.origin === env.QA_BASE);
+        ({ observed: row.observer_observed, toasts: row.observer_feedback } = await feedback);
+        Object.assign(row, observeFeedback(decision, row.observer_feedback, row.observer_observed));
+        await observer.page.screenshot({ path: output + '/' + decision.toLowerCase() + '-observer.png' });
         row.stream_observed = await wait(() => events.frames.some(frame => frame.connector_id === item.id));
         row.subscription_observed = await wait(() => report.receiver.some(frame => frame.connector_id === item.id));
-        const card = observer.page.getByText(item.name, { exact: true }).locator('xpath=ancestor::li[1]');
-        const banner = card.getByText(decision === 'Allow' ?
-          /Signed in again – the connection works\./ : /Sign-in did not finish\. Nothing was changed\./).first();
-        row.observer_banner = await banner.count() === 1 && await banner.isVisible();
-        row.observer_reason = await card.getByText('provider_error', { exact: true }).count();
         row.observer_full_navigations = observerNavigations;
         row.after = await state(item);
         row.sibling_after = await state(sibling);
-        row.card = await card.innerText();
         row.return_path = new URL(page.url()).pathname;
         if (!new URL(page.url()).searchParams.has('code') && !new URL(page.url()).searchParams.has('state')) {
           await page.screenshot({ path: output + '/' + decision.toLowerCase() + '-return.png' });
         }
-        await observer.page.screenshot({ path: output + '/' + decision.toLowerCase() + '-observer.png' });
       }
       await pause(1000);
       report.stream = events.frames;
@@ -290,16 +289,11 @@ try {
         const reason = row.decision === 'Allow' ? null : 'provider_error';
         const signals = events.frames.filter(frame => frame.connector_id === row.item.id);
         const exchanges = report.provider.filter(entry =>
-          entry.action === 'token_exchange' && entry.client === row.item.slug);
+          entry.action === 'token_exchange' && entry.client === row.item.slug).length;
         const deliveries = report.receiver.filter(frame => frame.connector_id === row.item.id);
-        const streamMatches = signals.length === 1 && signals[0].outcome === outcome &&
-          (signals[0].reason ?? null) === reason && signals[0].attention_id === 'connector:' + row.item.id;
         const untouched = JSON.stringify(row.sibling_before) === JSON.stringify(row.sibling_after) &&
           report.unrelated_signal_count === 0 && report.unrelated_delivery_count === 0;
-        row.cockpit_verdict = streamMatches && row.observer_banner && row.observer_full_navigations === 0 &&
-          row.observer_reason === (row.decision === 'Deny' ? 1 : 0) &&
-          row.after.credential_present === (row.decision === 'Allow') && !row.before.credential_present &&
-          exchanges.length === (row.decision === 'Allow' ? 1 : 0) && untouched ? 'passed' : 'failed';
+        row.cockpit_verdict = cockpitVerdict(row, { signals, exchanges, untouched });
         row.subscription_verdict = deliveries.length === 1 && deliveries[0].signed &&
           deliveries[0].connector_slug === row.item.slug && deliveries[0].outcome === outcome &&
           deliveries[0].reason === reason ? 'passed' : 'failed';

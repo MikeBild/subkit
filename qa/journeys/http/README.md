@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 211 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 214 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -24,9 +24,9 @@
 | [app-user-signs-in-again-after-expired-token](app-user-signs-in-again-after-expired-token.md) | Keep using the app after its sign-in has gone stale: a refused expired token must not lock the user out or split their account. | automated |
 | [app-user-with-a-workspace-email-gets-a-separate-member-account](app-user-with-a-workspace-email-gets-a-separate-member-account.md) | Signing in to the app with the same email as a workspace admin gives the app user their own limited account, never the admin's. | automated |
 | [appointment-rebook-dst-gap](appointment-rebook-dst-gap.md) | Correct a nonexistent local appointment time | automated |
-| [appointment-select-later-dst-fold](appointment-select-later-dst-fold.md) | Doppelte lokale Terminzeit eindeutig auflösen | spec only |
-| [auditor-distinguishes-failed-and-successful-execution-completions](auditor-distinguishes-failed-and-successful-execution-completions.md) | Fehlgeschlagene und erfolgreiche Abschlüsse im Audit trennen | spec only |
-| [auditor-finds-renamed-task-by-historical-unicode-name](auditor-finds-renamed-task-by-historical-unicode-name.md) | Audit-Einträge einer umbenannten Aufgabe über den früheren Namen wiederfinden | spec only |
+| [appointment-select-later-dst-fold](appointment-select-later-dst-fold.md) | Resolve a doubled local appointment time unambiguously | automated |
+| [auditor-distinguishes-failed-and-successful-execution-completions](auditor-distinguishes-failed-and-successful-execution-completions.md) | Separate failed and successful completions in the audit log | automated |
+| [auditor-finds-renamed-task-by-historical-unicode-name](auditor-finds-renamed-task-by-historical-unicode-name.md) | Find the audit entries of a renamed task by its former name | automated |
 | [auditor-identifies-used-api-key-after-rotation](auditor-identifies-used-api-key-after-rotation.md) | Verwendeten API-Schlüssel nach der Rotation im Audit zuordnen | spec only |
 | [auditor-partitions-events-at-exact-utc-cutoff](auditor-partitions-events-at-exact-utc-cutoff.md) | Audit-Fenster am exakten UTC-Zeitpunkt teilen | spec only |
 | [auditor-reopens-original-execution-caller-after-member-deactivation](auditor-reopens-original-execution-caller-after-member-deactivation.md) | After deactivating an active member, reopen an existing workflow execution as an administrator and retain its stored caller identity. | spec only |
