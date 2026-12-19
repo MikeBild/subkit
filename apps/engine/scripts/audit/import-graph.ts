@@ -247,11 +247,6 @@ function leftOutOfRuntimeGraph(ref: { specifier: string; typeOnly: boolean }): b
   return ref.typeOnly || DECLARATION_FILE.test(ref.specifier);
 }
 
-/**
- * Blanks the module specifiers that `buildAffectedGraph` leaves out (type-only imports and
- * re-exports, `import("…")` type queries, imports of `.d.ts` files), so the text-reference rule
- * cannot select their importers again. Offsets stay the same; every other literal is kept.
- */
 export function withoutTypeOnlySpecifiers(file: string, text: string): string {
   const sites = collectImportSites(parseSource(file, text)).filter((site) =>
     leftOutOfRuntimeGraph(site.ref),
@@ -266,10 +261,6 @@ export function withoutTypeOnlySpecifiers(file: string, text: string): string {
   return out + text.slice(at);
 }
 
-/**
- * `every-literal`: any quoted path in a test can select it (audits that keep type-only edges).
- * `outside-type-imports`: the specifiers `buildAffectedGraph` leaves out do not count.
- */
 export type TextReferences = "every-literal" | "outside-type-imports";
 
 type SelectInput = {
@@ -328,7 +319,6 @@ export function selectAffected(
   return { tests: [...reasons.keys()].sort(), reasons };
 }
 
-/** The selection `scripts/affected-tests.ts` runs: a runtime-only graph and text references. */
 export function selectRuntimeAffected(input: SelectInput): Selection {
   return selectAffected({ ...input, textReferences: "outside-type-imports" });
 }
