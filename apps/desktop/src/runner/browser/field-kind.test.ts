@@ -32,9 +32,21 @@ test("the page answers with the kind, the place and the length, never with the t
   for (const nothing of [{ tagName: "BODY" }, null]) expect(focusedField(ask(nothing))).toBeNull();
 });
 
-test.each(["cvc", "user_pass", "userPin", "otpCode", "recoveryKey", "cc-number", "tan"])(
-  "a text field called %s holds a secret",
-  (name) => expect(focusedField(ask(input({ name })))?.secret).toBe(true),
+test.each([
+  "cvc",
+  "user_pass",
+  "userPin",
+  "otpCode",
+  "recoveryKey",
+  "cc-number",
+  "tan",
+  "seedPhrase",
+  "geheimzahl",
+  "mfa_code",
+  "verificationCode",
+  "api_token",
+])("a text field called %s holds a secret", (name) =>
+  expect(focusedField(ask(input({ name })))?.secret).toBe(true),
 );
 
 test.each(["q", "shipping", "company", "compass", "standard", "importance"])(

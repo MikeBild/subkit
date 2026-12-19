@@ -58,12 +58,15 @@ function keepsField(input: TakeoverInput): boolean {
 export function createTypedText(focused: () => Promise<FocusedField | null>): TypedText {
   const known = new Map<string, boolean>();
   let line = lineOf();
+  let whole = lineOf();
+  let holdsSecret = false;
   let edits = 0;
   let asking = false;
 
   const keep = (text: readonly string[], secret: boolean) => {
     const value = text.join("").trim();
     if (value.length === 0) return;
+    holdsSecret ||= secret;
     const before = known.get(value) === true;
     known.delete(value);
     known.set(value, before || secret);
@@ -71,7 +74,16 @@ export function createTypedText(focused: () => Promise<FocusedField | null>): Ty
   const flush = () => {
     const unchecked = line.text.length - line.checked;
     keep(line.text, line.field?.secret !== false || unchecked > MAX_UNCHECKED);
+    if (whole.text.length > line.text.length) {
+      keep(
+        whole.text.filter((character) => !/[\s-]/u.test(character)),
+        holdsSecret,
+      );
+      keep(whole.text, holdsSecret);
+    }
     line = lineOf();
+    whole = lineOf();
+    holdsSecret = false;
   };
   const follow = (field: FocusedField, settled: boolean) => {
     const before = line.field;
@@ -112,7 +124,7 @@ export function createTypedText(focused: () => Promise<FocusedField | null>): Ty
   return {
     note(input) {
       if (input.type === "text") {
-        replaceSelection(line, [...input.text]);
+        for (const part of [line, whole]) replaceSelection(part, [...input.text]);
         return edited();
       }
       if (input.type !== "key") {
@@ -120,14 +132,16 @@ export function createTypedText(focused: () => Promise<FocusedField | null>): Ty
         return;
       }
       if (input.key === "Backspace" || input.key === "Delete") {
-        erase(line, input.key === "Backspace" ? -1 : 1);
+        for (const part of [line, whole]) erase(part, input.key === "Backspace" ? -1 : 1);
         line.checked = Math.min(line.checked, line.text.length);
         return edited();
       }
-      const cursor = moved(line, input.key, input.shift);
-      if (cursor === null) return flush();
-      line.cursor = cursor;
-      if (!input.shift) line.anchor = cursor;
+      for (const part of [line, whole]) {
+        const cursor = moved(part, input.key, input.shift);
+        if (cursor === null) return flush();
+        part.cursor = cursor;
+        if (!input.shift) part.anchor = cursor;
+      }
     },
     values() {
       flush();

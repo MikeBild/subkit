@@ -73,10 +73,11 @@ export function rememberValue(values: PrivateValues, value: string, secret = fal
 }
 
 export function rememberField(values: PrivateValues, { value, secret }: FieldValue): void {
-  for (const [index, line] of value.split(/\r?\n/u).entries())
-    if (index < MAX_FIELD_LINES && values.everywhere.size < MAX_FROM_FIELDS)
-      rememberValue(values, line, secret);
+  for (const [index, line] of value.split(/\r?\n/u).entries()) {
+    const room = index < MAX_FIELD_LINES && values.everywhere.size < MAX_FROM_FIELDS;
+    if (room || (secret && index === 0)) rememberValue(values, line, secret);
     else if (line.trim().length > 0) values.alone.add(line.trim());
+  }
 }
 
 export function fieldValues(raw: string | null): FieldValue[] | null {
@@ -123,7 +124,8 @@ function numberPattern(value: string): string {
     .map((code) => country.slice(code))
     .filter((rest) => rest.length >= 8)
     .map((rest) => String.raw`(?<!\d)0?${spaced(rest)}(?!\d)`);
-  return [exact, ...national].join("|");
+  const international = country ? [String.raw`(?<!\d)${spaced(country)}(?!\d)`] : [];
+  return [exact, ...international, ...national].join("|");
 }
 
 function pattern(value: string): string {

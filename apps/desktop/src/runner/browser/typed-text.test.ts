@@ -101,6 +101,35 @@ test("a page that empties the field by itself starts a new text", async () => {
   );
 });
 
+test("a code typed into boxes of one digit is remembered as a whole too", async () => {
+  const { typed, type } = page(null);
+  for (const [index, digit] of [..."482913"].entries())
+    await type(digit, field(String(Math.min(index + 2, 6)), index === 5 ? 1 : 0, true));
+  expect(typed.values()).toContainEqual(secret("482913"));
+});
+
+test("a field that is emptied after every digit still gives the whole code", async () => {
+  const { typed, type } = page(null);
+  for (const digit of "482913") await type(digit, field("1", 0));
+  expect(typed.values()).toContainEqual(plain("482913"));
+});
+
+test("a code the field stores without its separators is remembered both ways", async () => {
+  const { typed, type } = page(null);
+  await type("ABCD-12", field("1", 6));
+  await type("34", field("1", 8));
+  expect(typed.values().map((entry) => entry.value)).toEqual(
+    expect.arrayContaining(["ABCD-1234", "ABCD1234"]),
+  );
+});
+
+test("words typed before a page moved the focus stay words", async () => {
+  const { typed, type } = page(null);
+  await type("Berlin", field("1", 6));
+  await type("Mitte", field("2", 5));
+  expect(typed.values()).toEqual(expect.arrayContaining([plain("Berlin"), plain("Mitte")]));
+});
+
 test("a field that takes fewer characters is remembered as it stands", async () => {
   const { typed, type } = page(null);
   await type("4829130", field("1", 6));

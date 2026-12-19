@@ -155,3 +155,20 @@ test("a field with thousands of lines hides the first ones everywhere and all wh
   expect(known.everywhere.size).toBe(300);
   expect(hideValues('- StaticText "row 1999@x"', known)).toBe(`- StaticText "${HIDDEN_VALUE}"`);
 });
+
+test("a password is hidden everywhere however much text the other fields hold", () => {
+  const known = privateValues();
+  for (const name of ["a", "b"])
+    rememberField(known, {
+      value: Array.from({ length: 300 }, (_, row) => `row ${name}${row}@x`).join("\n"),
+      secret: false,
+    });
+  rememberField(known, { value: "correct-horse-1", secret: true });
+  expect(hideValues("Your password correct-horse-1 is weak", known)).not.toContain("correct-horse");
+});
+
+test("a number typed with 00 is hidden in its spelling with a plus", () => {
+  const known = privateValues();
+  rememberValue(known, "0049 170 1234567");
+  expect(hideValues("Call +491701234567 now", known)).not.toContain("1234567");
+});

@@ -7,7 +7,7 @@ export interface FocusedField {
 export const SECRET_FIELD_FUNCTION = `const secretField = (el) => {
     if (el.type === "password") return true;
     const hints = [el.autocomplete, el.name, el.id].join(" ").replace(/([a-z])([A-Z])/g, "$1 $2");
-    return /password|passwd|passwort|passcode|passphrase|kennwort|one-time-code|mnemonic|recovery|security.?answer|(?:^|[^a-z])(?:pass|secret|otp|totp|tan|pin|pwd|cvc|cvv|cc-[a-z-]+)(?:$|[^a-z])/i.test(hints);
+    return /password|passwd|passwort|passcode|passphrase|kennwort|geheimzahl|one-time-code|verification.?code|seed.?phrase|api.?(?:token|key)|mnemonic|recovery|security.?answer|(?:^|[^a-z])(?:pass|secret|otp|totp|mfa|tan|pin|pwd|cvc|cvv|cc-[a-z-]+)(?:$|[^a-z])/i.test(hints);
   };`;
 
 export const FOCUSED_FIELD_SCRIPT = `JSON.stringify((() => {
