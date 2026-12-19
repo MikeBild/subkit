@@ -125,6 +125,7 @@ function target(facts: StepFacts, page_url: string): BrowserActionTarget {
     page_url,
     role: facts.element?.role ?? null,
     name: facts.element?.name ?? null,
+    container: facts.element?.container ?? null,
   };
 }
 

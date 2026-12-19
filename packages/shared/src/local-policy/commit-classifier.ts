@@ -184,6 +184,40 @@ export const CONSENT_TERMS_LIST: readonly string[] = [
 ];
 const CONSENT_TERMS = words(CONSENT_TERMS_LIST);
 
+export const CONSENT_CHOICES_LIST: readonly string[] = [
+  "accept",
+  "agree",
+  "allow",
+  "reject",
+  "refuse",
+  "decline",
+  "deny",
+  "necessary",
+  "essential",
+  "save",
+  "selection",
+  "preferences",
+  "settings",
+  "customize",
+  "manage",
+  "continue without",
+  "got it",
+  "ok",
+  "akzeptier",
+  "zustimm",
+  "einverstanden",
+  "erlauben",
+  "ablehn",
+  "notwendig",
+  "erforderlich",
+  "auswahl",
+  "speicher",
+  "einstellung",
+  "anpassen",
+  "verstanden",
+];
+const CONSENT_CHOICES = words(CONSENT_CHOICES_LIST);
+
 export const TERMS_TERMS_LIST: readonly string[] = [
   "terms",
   "conditions",
@@ -214,6 +248,8 @@ export const PREPARE_NAMES_LIST: readonly string[] = [
   "in den warenkorb",
   "zum warenkorb",
   "warenkorb",
+  "einkaufswagen",
+  "add to bag",
   "merken",
   "wishlist",
   "merkliste",
@@ -378,14 +414,23 @@ function submitsForm(target: BrowserActionTarget, role: string): boolean {
   return target.in_form === true && role === "button" && text(target.input_type) !== "button";
 }
 
+function isConsentChoice(target: BrowserActionTarget, name: string): boolean {
+  if (DESTRUCTIVE_TERMS.test(name) || TERMS_TERMS.test(name)) return false;
+  const always = alwaysAskClassForName(name);
+  if (always === "payment" || always === "deletion") return false;
+  if (CONSENT_TERMS.test(name)) return true;
+  const container = text(target.container);
+  return (
+    CONSENT_TERMS.test(container) && !TERMS_TERMS.test(container) && CONSENT_CHOICES.test(name)
+  );
+}
+
 function classifyClick(
   target: BrowserActionTarget,
   name: string,
   role: string,
 ): BrowserActionClass {
-  if (CONSENT_TERMS.test(`${name} ${text(target.container)}`) && !DESTRUCTIVE_TERMS.test(name)) {
-    return "prepare";
-  }
+  if (isConsentChoice(target, name)) return "prepare";
   if (isSearchContext(target, role) && isGetMethod(target.form_method)) return "prepare";
   if (COMMIT_TERMS.test(name)) return "commit";
   if (role === "link" || (target.href ?? "") !== "") return classifyLink(target, name);

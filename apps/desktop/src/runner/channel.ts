@@ -40,6 +40,8 @@ export interface RunnerChannel {
   progress(commandId: string, note: string): Promise<void>;
   result(commandId: string, result: DeviceResult): Promise<void>;
   stream(onEvent: (event: StreamEvent) => void, signal: AbortSignal): Promise<void>;
+  acceptTakeover(commandId: string, viewerId: string, publicKey: string): Promise<boolean>;
+  takeoverFrame(commandId: string, viewerId: string, sealed: Uint8Array): Promise<boolean>;
   createUpload(body: UploadCreate): Promise<unknown>;
   putChunk(uploadId: string, n: number, bytes: Uint8Array): Promise<void>;
   commitUpload(uploadId: string, body: UploadCommit): Promise<unknown>;
@@ -145,6 +147,18 @@ export function createHttpChannel(options: HttpChannelOptions): RunnerChannel {
     },
     progress: (commandId, note) => expectOk(RUNNER_ROUTES.progress(commandId), { note }),
     result: (commandId, result) => expectOk(RUNNER_ROUTES.result(commandId), result),
+    async acceptTakeover(commandId, viewer_id, public_key) {
+      const response = await call(RUNNER_ROUTES.takeoverAccept(commandId), {
+        viewer_id,
+        public_key,
+      });
+      return response.ok;
+    },
+    async takeoverFrame(commandId, viewerId, sealed) {
+      const path = RUNNER_ROUTES.takeoverFrame(commandId, viewerId);
+      const response = await send("POST", path, { bytes: sealed });
+      return response.status !== 404;
+    },
     async createUpload(body) {
       return jsonOf(await call(RUNNER_UPLOAD_ROUTES.create, body));
     },

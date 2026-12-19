@@ -215,6 +215,15 @@ function batchOf(output: Record<string, unknown>): DeviceStepOutput {
   };
 }
 
+const READING_KINDS: ReadonlySet<string> = new Set(["browser.snapshot", "computer.snapshot"]);
+
+function withoutPage(kind: string, raw: unknown): unknown {
+  if (READING_KINDS.has(kind) || !/^(?:browser|computer)\./u.test(kind)) return raw ?? null;
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return raw ?? null;
+  const { snapshot: _page, after: _window, ...rest } = raw as Record<string, unknown>;
+  return rest;
+}
+
 export function deviceStepOutput(
   kind: string,
   raw: unknown,
@@ -247,6 +256,6 @@ export function deviceStepOutput(
     case "computer.screenshot":
       return screenshotOf(output, evidence);
     default:
-      return { kind: "output", output: raw ?? null };
+      return { kind: "output", output: withoutPage(kind, raw) };
   }
 }

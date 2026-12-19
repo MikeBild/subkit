@@ -73,8 +73,8 @@ export function parseCallOutput(stdout: string, version: string): AgentBrowserRe
   return { ok: true, data: response.data ?? null };
 }
 
-export function callArguments(tool: string, args: Record<string, unknown>): string[] {
-  return ["mcp", "call", tool, JSON.stringify(args), "--tools", "all"];
+export function callArguments(tool: string): string[] {
+  return ["mcp", "call", tool, "-", "--tools", "all"];
 }
 
 function killGroup(pid: number | undefined): void {
@@ -95,12 +95,14 @@ export function createAgentBrowserProcess(options: AgentBrowserProcessOptions): 
     call(tool, args, signal) {
       if (signal.aborted) return Promise.resolve({ ok: false, code: "stopped", error: "Stopped." });
       return new Promise((resolve) => {
-        const child = spawn(executable, [...prefix, ...callArguments(tool, args)], {
+        const child = spawn(executable, [...prefix, ...callArguments(tool)], {
           cwd: options.cwd,
           env: options.env,
           detached: true,
-          stdio: ["ignore", "pipe", "ignore"],
+          stdio: ["pipe", "pipe", "ignore"],
         });
+        child.stdin?.on("error", () => undefined);
+        child.stdin?.end(JSON.stringify(args));
         const chunks: Buffer[] = [];
         let size = 0;
         let settled = false;

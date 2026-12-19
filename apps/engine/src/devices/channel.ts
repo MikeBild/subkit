@@ -267,6 +267,20 @@ export function storedResult(row: DeviceCommandRow): DeviceResult | null {
   return parsed.success ? parsed.data : null;
 }
 
+export async function deviceCommandResult(
+  db: Executor,
+  device: Device,
+  command_id: string,
+): Promise<{ kind: DeviceCommandKind; output: unknown } | null> {
+  const [row] = await db
+    .select()
+    .from(deviceCommands)
+    .where(commandWhere(device, command_id))
+    .limit(1);
+  const result = row ? storedResult(row) : null;
+  return row && result?.status === "done" ? { kind: row.kind, output: result.output } : null;
+}
+
 async function closeRow(
   tx: Executor,
   row: DeviceCommandRow,

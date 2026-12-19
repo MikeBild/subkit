@@ -113,18 +113,24 @@ export function getConversation(id: string): Promise<ConversationDetail> {
 
 type ConversationStreamEvent = { type: string; [key: string]: unknown };
 
+export function sessionHeaders(extra: Record<string, string>): Headers {
+  return new Headers({
+    "x-subkit-client": "cockpit",
+    ...extra,
+    ...csrfHeaders(),
+    ...tenantContextHeaders(),
+  });
+}
+
 async function streamConversation(
   path: string,
   body: Record<string, unknown>,
   onEvent?: (event: ConversationStreamEvent) => void,
 ): Promise<ConversationRun> {
-  const headers = new Headers({
+  const headers = sessionHeaders({
     accept: "text/event-stream",
     "content-type": "application/json",
-    "x-subkit-client": "cockpit",
   });
-  for (const [key, value] of Object.entries(csrfHeaders())) headers.set(key, value);
-  for (const [key, value] of Object.entries(tenantContextHeaders())) headers.set(key, value);
   const response = await fetch(cockpitApiHref(path), {
     method: "POST",
     credentials: "same-origin",

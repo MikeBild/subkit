@@ -31,20 +31,16 @@ const SAME_GERMAN_VALUE_ALLOWED: MessageKey[] = [
   "relogin.title",
   "relogin.button",
   "firstRun.workspace.title",
-  "profiles.open",
   "profiles.signIn",
   "profiles.remove",
   "profiles.remove.confirm",
   "permissions.missing",
   "permissions.done",
   "settings.title",
-  "local.read",
   "workspace.choice.local",
   "workspace.running",
-  "workspace.stopped",
   "common.offline",
   "quick.send",
-  "live.status.asking",
 ];
 
 const LAYER_ONE_BANNED = /\b(?:Origin|Port|Bundle|Trace-ID|Workspace|Engine)\b/;

@@ -1,30 +1,21 @@
 import {
-  app,
-  BrowserWindow,
-  globalShortcut,
-  type IpcMainInvokeEvent,
-  ipcMain,
-  nativeTheme,
-  session,
-} from "electron";
-import { z } from "zod";
+  type TakeoverFrame,
+  type TakeoverInput,
+  TakeoverInputSchema,
+} from "@shared/device/takeover.ts";
+import { globalShortcut, type IpcMainInvokeEvent, ipcMain, nativeTheme, session } from "electron";
+import { type CockpitImage, type CockpitLive, cockpitLive } from "../shared/cockpit-live.ts";
 import { dictionary, type Locale } from "../shared/i18n.ts";
 import {
   isLiveUrl,
   LIVE_CHANNELS,
-  LIVE_SCREENSHOT,
-  type LiveView,
   type LiveWindowState,
-  liveUrl,
-  liveViewOf,
   STOP_ACCELERATOR,
 } from "../shared/live-ipc.ts";
 import {
-  askExpiresAt,
   decideLive,
   INITIAL_LIVE,
   type LiveCommand,
-  type LiveDecision,
   type LiveEffect,
   type LiveEvent,
   type LiveState,
@@ -33,14 +24,8 @@ import {
   reduceLive,
   stopAvailable,
 } from "../shared/local/live-view-model.ts";
-import { LIVE_WINDOW, windowBackground } from "../shared/window-frame.ts";
 import { serveAppFiles } from "./app-protocol.ts";
-import {
-  confineToAppScheme,
-  guardWebContents,
-  hardenSession,
-  securePreferences,
-} from "./hardening.ts";
+import { confineToAppScheme, hardenSession } from "./hardening.ts";
 import { OverlayPill } from "./overlay.ts";
 import { PATHS } from "./windows.ts";
 
@@ -48,27 +33,28 @@ export const LIVE_PARTITION = "live";
 
 export interface LivePort {
   stop(): void;
-  confirm(confirmationId: string, decision: LiveDecision): void;
   handBack(commandId: string): void;
+  takeoverInput(commandId: string, input: TakeoverInput): void;
 }
 
 export interface LiveUiHooks {
   locale(): Locale;
   port(): LivePort | null;
   now(): number;
+  origin(): string | null;
   onActive(active: boolean): void;
+  onChange(): void;
+  onTakeoverFrame(origin: string, session: string, frame: TakeoverFrame): void;
   onError(scope: string, error: unknown): void;
 }
-
-const DecideSchema = z.boolean();
 
 export class LiveUi {
   private state: LiveState = INITIAL_LIVE;
   private screenshot: Uint8Array | null = null;
-  private window: BrowserWindow | null = null;
+  private screenshotAt: number | null = null;
+  private origin: string | null = null;
   private shortcut = false;
   private shortcutFailed = false;
-  private expiry: ReturnType<typeof setTimeout> | null = null;
   private readonly overlay: OverlayPill;
 
   constructor(private readonly hooks: LiveUiHooks) {
@@ -83,24 +69,72 @@ export class LiveUi {
     const live = session.fromPartition(LIVE_PARTITION);
     hardenSession(live, null);
     confineToAppScheme(live);
-    serveAppFiles(live, PATHS.liveRoot, { path: LIVE_SCREENSHOT, read: () => this.screenshot });
+    serveAppFiles(live, PATHS.liveRoot);
   }
 
   push(event: LiveEvent, screenshot?: Uint8Array): void {
-    if (event.type === "started") this.screenshot = null;
-    if (event.type === "screenshot" && screenshot) this.screenshot = screenshot;
+    if (event.type === "started") {
+      this.screenshot = null;
+      this.screenshotAt = null;
+      this.origin = this.hooks.origin();
+    }
+    if (event.type === "screenshot" && screenshot) {
+      this.screenshot = screenshot;
+      this.screenshotAt = this.hooks.now();
+    }
     this.state = reduceLive(this.state, event);
-    if (event.type === "started" && this.state.open) this.reveal();
     this.sync();
   }
 
-  show(): void {
-    this.command({ type: "show" });
-    if (this.state.open) this.reveal();
+  chatHref(): string | undefined {
+    const { session_id, source } = this.state;
+    return session_id !== null && source === "chat"
+      ? `/cockpit/chat/${encodeURIComponent(session_id)}`
+      : undefined;
   }
 
   stop(): void {
     this.command({ type: "stop" });
+  }
+
+  cockpit(origin: string): CockpitLive | null {
+    return this.origin === origin ? cockpitLive(this.state, this.screenshotAt) : null;
+  }
+
+  cockpitImage(origin: string): CockpitImage | null {
+    return this.origin === origin && this.screenshot !== null
+      ? { version: this.state.screenshot, png: this.screenshot }
+      : null;
+  }
+
+  cockpitStop(origin: string, session: string): void {
+    if (this.owns(origin, session)) this.stop();
+  }
+
+  cockpitHandBack(origin: string, session: string): void {
+    if (this.owns(origin, session)) this.command({ type: "hand_back" });
+  }
+
+  takeoverFrame(commandId: string, frame: TakeoverFrame): void {
+    const { session_id } = this.state;
+    if (this.controlled() === commandId && this.origin !== null && session_id !== null)
+      this.hooks.onTakeoverFrame(this.origin, session_id, frame);
+  }
+
+  cockpitInput(origin: string, session: string, raw: unknown): void {
+    const commandId = this.controlled();
+    const input = TakeoverInputSchema.safeParse(raw);
+    if (commandId !== null && input.success && this.owns(origin, session))
+      this.hooks.port()?.takeoverInput(commandId, input.data);
+  }
+
+  private controlled(): string | null {
+    if (this.state.status !== "handover" || this.state.capability !== "browser") return null;
+    return this.state.steps.find((step) => step.status === "waiting")?.command_id ?? null;
+  }
+
+  private owns(origin: string, session: string): boolean {
+    return this.origin === origin && this.state.session_id === session;
   }
 
   session(): string | null {
@@ -113,38 +147,18 @@ export class LiveUi {
 
   closeAll(): void {
     this.unregisterShortcut();
-    if (this.expiry) clearTimeout(this.expiry);
     this.overlay.hide();
-    if (this.window && !this.window.isDestroyed()) this.window.destroy();
-    this.window = null;
   }
 
   registerIpc(): void {
-    const handle = (
-      channel: string,
-      action: (view: LiveView, ...args: unknown[]) => unknown | Promise<unknown>,
-    ) => {
-      ipcMain.handle(channel, (event, ...args: unknown[]) => {
-        const view = this.viewOf(event);
-        if (!view) throw new Error("Unexpected sender");
-        return action(view, ...args);
+    const handle = (channel: string, action: () => unknown) => {
+      ipcMain.handle(channel, (event) => {
+        if (!this.fromOverlay(event)) throw new Error("Unexpected sender");
+        return action();
       });
     };
-    handle(LIVE_CHANNELS.getState, (view) => this.windowState(view));
+    handle(LIVE_CHANNELS.getState, () => this.windowState());
     handle(LIVE_CHANNELS.stop, () => this.stop());
-    handle(LIVE_CHANNELS.decide, (view, allow) => {
-      const parsed = DecideSchema.safeParse(allow);
-      if (view === "window" && parsed.success)
-        this.command({ type: "decide", allow: parsed.data, now: this.hooks.now() });
-    });
-    handle(LIVE_CHANNELS.handBack, (view) => {
-      if (view === "window") this.command({ type: "hand_back" });
-    });
-    handle(LIVE_CHANNELS.close, (view) => {
-      if (view !== "window") return;
-      this.command({ type: "close" });
-      if (this.window && !this.window.isDestroyed()) this.window.hide();
-    });
   }
 
   refresh(): void {
@@ -163,73 +177,30 @@ export class LiveUi {
     if (!port) return;
     try {
       if (effect.kind === "stop") port.stop();
-      else if (effect.kind === "confirm") port.confirm(effect.confirmation_id, effect.decision);
       else port.handBack(effect.command_id);
     } catch (error) {
       this.hooks.onError(`live.${effect.kind}`, error);
     }
   }
 
-  private viewOf(event: IpcMainInvokeEvent): LiveView | null {
+  private fromOverlay(event: IpcMainInvokeEvent): boolean {
     const frame = event.senderFrame;
-    if (!frame || frame !== event.sender.mainFrame || !isLiveUrl(frame.url)) return null;
-    const view = liveViewOf(frame.url);
-    const owner =
-      view === "window"
-        ? this.window && !this.window.isDestroyed()
-          ? this.window.webContents
-          : null
-        : this.overlay.contents;
-    return owner && event.sender === owner ? view : null;
+    return (
+      frame !== null &&
+      frame === event.sender.mainFrame &&
+      isLiveUrl(frame.url) &&
+      event.sender === this.overlay.contents
+    );
   }
 
-  private windowState(view: LiveView): LiveWindowState {
+  private windowState(): LiveWindowState {
     const locale = this.hooks.locale();
     return {
-      view,
       locale,
       dark: nativeTheme.shouldUseDarkColors,
       messages: dictionary(locale),
-      live: liveSnapshot(this.state, this.hooks.now()),
+      live: liveSnapshot(this.state),
     };
-  }
-
-  private reveal(): void {
-    if (!this.window || this.window.isDestroyed()) this.window = this.create();
-    else {
-      this.window.show();
-      this.window.focus();
-    }
-  }
-
-  private create(): BrowserWindow {
-    const window = new BrowserWindow({
-      width: LIVE_WINDOW.width,
-      height: LIVE_WINDOW.height,
-      minWidth: LIVE_WINDOW.minWidth,
-      minHeight: LIVE_WINDOW.minHeight,
-      show: false,
-      title: app.name,
-      backgroundColor: windowBackground(nativeTheme.shouldUseDarkColors),
-      fullscreenable: false,
-      webPreferences: securePreferences(PATHS.livePreload, LIVE_PARTITION),
-    });
-    guardWebContents(window.webContents, (url) => (isLiveUrl(url) ? "allow" : "deny"));
-    window.on("close", (event) => {
-      if (!this.window || this.window !== window) return;
-      event.preventDefault();
-      this.command({ type: "close" });
-      window.hide();
-    });
-    window.on("closed", () => {
-      if (this.window === window) this.window = null;
-    });
-    window.once("ready-to-show", () => {
-      window.show();
-      window.focus();
-    });
-    void window.loadURL(liveUrl("window")).catch((error) => this.hooks.onError("live.load", error));
-    return window;
   }
 
   private sync(): void {
@@ -238,18 +209,8 @@ export class LiveUi {
     else this.overlay.hide();
     if (stopAvailable(this.state)) this.registerShortcut();
     else this.unregisterShortcut();
-    this.scheduleExpiry();
-    const window = this.window && !this.window.isDestroyed() ? this.window : null;
-    if (window) window.webContents.send(LIVE_CHANNELS.state, this.windowState("window"));
-    this.overlay.contents?.send(LIVE_CHANNELS.state, this.windowState("overlay"));
-  }
-
-  private scheduleExpiry(): void {
-    if (this.expiry) clearTimeout(this.expiry);
-    this.expiry = null;
-    const at = askExpiresAt(this.state);
-    const wait = at === null ? 0 : at - this.hooks.now();
-    if (wait > 0) this.expiry = setTimeout(() => this.sync(), wait);
+    this.overlay.contents?.send(LIVE_CHANNELS.state, this.windowState());
+    this.hooks.onChange();
   }
 
   private registerShortcut(): void {

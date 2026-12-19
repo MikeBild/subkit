@@ -27,6 +27,8 @@ export interface PendingDeviceCommand {
   readonly partition: string | null;
   readonly filled: readonly FilledValue[];
   readonly step_signature?: string;
+  readonly attempt?: string;
+  readonly page_before?: string;
   readonly vault?: PendingVaultUse;
 }
 

@@ -20,17 +20,38 @@ const step = (over: Partial<DeviceStep> = {}): DeviceStep => ({
 describe("the confirmation card", () => {
   test("names the element, the page and the values exactly", () => {
     expect(confirmationTarget("browser_press", step(), "de")).toBe(
-      "Jetzt kaufen · https://shop.example.com",
+      "„Jetzt kaufen“ auf shop.example.com anklicken · kann eine Zahlung oder Bestellung auslösen",
     );
     expect(
       confirmationTarget(
         "browser_press",
-        step({ name: null, target: null, values: ["a@b.c", ""] }),
-        "de",
+        step({ always_ask: null, name: null, target: null, values: ["a@b.c", ""] }),
+        "en",
       ),
-    ).toBe("browser_press · „a@b.c“ · „“");
-    expect(confirmationTarget("t", step({ values: ["Hi"] }), "en")).toBe(
-      "Jetzt kaufen · https://shop.example.com · “Hi”",
+    ).toBe("browser_press · “a@b.c” · “”");
+    expect(
+      confirmationTarget("computer_press", step({ target: "Mail", values: ["Hi"] }), "en"),
+    ).toBe("Jetzt kaufen · Mail · can trigger a payment or an order · “Hi”");
+  });
+
+  test("says what happens on which page", () => {
+    const plain = step({ always_ask: null, name: "Offer", url: "https://shop.example.com/a?x=1" });
+    const of = (tool: string, over: Partial<DeviceStep> = {}, gesture = {}) =>
+      confirmationTarget(tool, { ...plain, ...over }, "en", gesture);
+    expect(of("browser_open")).toBe("Open shop.example.com/a");
+    expect(of("browser_open", { url: "https://shop.example.com/" })).toBe("Open shop.example.com");
+    expect(of("browser_open", { url: null })).toBe("Open shop.example.com");
+    expect(of("browser_press", {}, { role: "link" })).toBe(
+      "Open the link “Offer” on shop.example.com",
+    );
+    expect(of("browser_press", {}, { role: "button" })).toBe("Click “Offer” on shop.example.com");
+    expect(of("browser_press", { name: "" })).toBe("Click an unnamed element on shop.example.com");
+    expect(of("browser_press", {}, { key: "Enter" })).toBe("Press “Enter” on shop.example.com");
+    expect(of("browser_fill", { values: ["1"] })).toBe("Fill in “Offer” on shop.example.com · “1”");
+    expect(of("browser_fill", { name: null })).toBe("browser_fill · https://shop.example.com");
+    expect(of("browser_wait")).toBe("Offer · https://shop.example.com");
+    expect(of("browser_press", { target: "http://shop.example.com" })).toBe(
+      "Click “Offer” on http://shop.example.com",
     );
   });
 
@@ -40,7 +61,12 @@ describe("the confirmation card", () => {
     expect(long.endsWith("…")).toBe(true);
     const exact = confirmationTarget(
       "t",
-      step({ name: "n", target: null, values: ["x".repeat(CONFIRMATION_TARGET_MAX - 6)] }),
+      step({
+        always_ask: null,
+        name: "n",
+        target: null,
+        values: ["x".repeat(CONFIRMATION_TARGET_MAX - 6)],
+      }),
       "de",
     );
     expect(exact).toHaveLength(CONFIRMATION_TARGET_MAX);

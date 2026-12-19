@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   browserRefKey,
+  carriesPage,
   computerRefSnapshot,
+  pageMeta,
   parseBrowserSnapshot,
   parseWindowSnapshot,
   refFreshness,
@@ -27,9 +29,9 @@ describe("browser snapshot", () => {
     expect(page.text).toBe(PAGE);
     expect(page.refs).toEqual({
       e1: { role: "heading", name: "Kontakt", href: null },
-      e2: { role: "textbox", name: "E-Mail", href: null },
-      e3: { role: "button", name: 'Senden \\"jetzt\\"', href: null },
-      e4: { role: "link", name: null, href: "/home" },
+      e2: { role: "textbox", name: "E-Mail", href: null, container: "Kontakt" },
+      e3: { role: "button", name: 'Senden \\"jetzt\\"', href: null, container: "Kontakt" },
+      e4: { role: "link", name: null, href: "/home", container: "Kontakt" },
     });
   });
 
@@ -43,6 +45,63 @@ describe("browser snapshot", () => {
     expect(refs('- link "A" [ref=e1]\n  - /url: ').e1?.href).toBeNull();
     expect(refs('- link "A" [ref=e1]\n  x - /url: /a').e1?.href).toBeNull();
     expect(refs('- link "A" [ref=e1]\n  - /url: /a b').e1?.href).toBeNull();
+  });
+
+  test("a link carries its address inside the brackets", () => {
+    const page = parseBrowserSnapshot({
+      snapshot: [
+        '- link "A [x]" [ref=e1, url=https://shop.example/dp/1?a=1]',
+        '- link "B url=https://evil.example]" [ref=e2]',
+        '- link "C" [ref=e3, url=https://shop.example/c]:',
+      ].join("\n"),
+    });
+    expect(page.refs.e1?.href).toBe("https://shop.example/dp/1?a=1");
+    expect(page.refs.e2?.href).toBeNull();
+    expect(page.refs.e3?.href).toBe("https://shop.example/c");
+  });
+
+  test("an element knows the dialog or section it belongs to", () => {
+    const refs = parseBrowserSnapshot({
+      snapshot: [
+        '- dialog "Before you go on" [ref=e1]',
+        '  - heading "Your privacy" [level=2, ref=e2]',
+        "  - paragraph",
+        '    - StaticText "We use cookies."',
+        "  - generic",
+        '    - button "Reject" [ref=e3]',
+        "- main",
+        '  - button "Send" [ref=e4]',
+        '  - heading "Offers" [ref=e5]',
+        "  - list",
+        '    - link "One" [ref=e6]',
+        '  - region "Reviews"',
+        '    - button "More" [ref=e7]',
+        '- heading "Cookies" [ref=e8]',
+        '- button "Accept" [ref=e9]',
+        "- contentinfo",
+        '  - button "Agree" [ref=e10]',
+      ].join("\n"),
+    }).refs;
+    expect(refs.e3?.container).toBe("Before you go on Your privacy We use cookies.");
+    expect(refs.e4?.container).toBeUndefined();
+    expect(refs.e6?.container).toBe("Offers");
+    expect(refs.e7?.container).toBe("Reviews");
+    expect(refs.e9?.container).toBe("Cookies");
+    expect(refs.e10?.container).toBeUndefined();
+  });
+
+  test("page facts come from the device output", () => {
+    expect(
+      pageMeta({ url: "https://a.example/x", title: "T", new_tab: true, blocked: "captcha" }),
+    ).toEqual({ url: "https://a.example/x", title: "T", new_tab: true, blocked: "captcha" });
+    expect(pageMeta({ snapshot: { origin: "https://a.example/y", snapshot: "" } })).toEqual({
+      url: "https://a.example/y",
+      title: null,
+      new_tab: false,
+      blocked: null,
+    });
+    expect(carriesPage({ snapshot: { snapshot: "- x" } })).toBe(true);
+    expect(carriesPage({ origin: "https://a.example" })).toBe(false);
   });
 
   test("the refs map of the snapshot wins over the text and fills gaps", () => {
@@ -59,8 +118,18 @@ describe("browser snapshot", () => {
         },
       },
     });
-    expect(page.refs.e2).toEqual({ role: "searchbox", name: "E-Mail", href: null });
-    expect(page.refs.e4).toEqual({ role: "link", name: "Home", href: "/home" });
+    expect(page.refs.e2).toEqual({
+      role: "searchbox",
+      name: "E-Mail",
+      href: null,
+      container: "Kontakt",
+    });
+    expect(page.refs.e4).toEqual({
+      role: "link",
+      name: "Home",
+      href: "/home",
+      container: "Kontakt",
+    });
     expect(page.refs.e9).toEqual({ role: null, name: null, href: null });
     expect(page.refs.e8).toEqual({ role: null, name: null, href: null });
     expect(page.refs.e7?.href).toBe("/u");
@@ -172,38 +241,29 @@ describe("window snapshot", () => {
 
 describe("a ref action needs the snapshot taken right before it", () => {
   test.each([
-    [null, "browser_snapshot", "s1", { fresh: false, reason: "no_snapshot" }],
-    [
-      { tool: "browser_press", snapshot_id: null },
-      "browser_snapshot",
-      "s1",
-      { fresh: false, reason: "snapshot_used" },
-    ],
+    [null, "s1", { fresh: false, reason: "no_snapshot" }],
+    [{ tool: "browser_press", snapshot_id: null }, "s1", { fresh: false, reason: "snapshot_used" }],
     [
       { tool: "browser_snapshot", snapshot_id: "s2" },
-      "browser_snapshot",
       "s1",
       { fresh: false, reason: "other_snapshot" },
     ],
     [
       { tool: "browser_snapshot", snapshot_id: "s1" },
-      "browser_snapshot",
       null,
       { fresh: false, reason: "other_snapshot" },
     ],
     [
       { tool: "browser_snapshot", snapshot_id: "s1" },
-      "browser_snapshot",
       "s1",
       { fresh: true, snapshot: { tool: "browser_snapshot", snapshot_id: "s1" } },
     ],
     [
       { tool: "computer_snapshot", snapshot_id: "1a" },
-      "computer_snapshot",
       "1a",
       { fresh: true, snapshot: { tool: "computer_snapshot", snapshot_id: "1a" } },
     ],
-  ] as const)("%j %s %s", (latest, tool, requested, expected) => {
-    expect(refFreshness(latest, tool, requested)).toEqual(expected);
+  ] as const)("%j %s", (latest, requested, expected) => {
+    expect(refFreshness(latest, requested)).toEqual(expected);
   });
 });

@@ -190,6 +190,20 @@ describe("browser steps are classified from the fresh snapshot, not from the mod
     expect(facts("browser_open", { url: "https://a.example.com" }).other_paths).toEqual([]);
   });
 
+  test.each([
+    ["Reject all", "We use cookies", "prepare", null],
+    ["Accept", "Cookies", "prepare", null],
+    ["Accept", "Job offer", "commit", null],
+    ["Buy now", "We use cookies", "commit", "payment"],
+    ["Delete", "Cookies", "commit", "deletion"],
+  ])("“%s” in “%s” is %s", (name, container, phase, always_ask) => {
+    const element = { role: "button", name, container };
+    expect(facts("browser_press", { action: "click" }, { element }).step).toMatchObject({
+      phase,
+      always_ask,
+    });
+  });
+
   test("reading tools read", () => {
     for (const name of [
       "browser_snapshot",

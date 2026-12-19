@@ -5,6 +5,8 @@ import { sha256Hex } from "../../shared/local/browser-rules.ts";
 
 export const VAULT_MARK = "data-subkit-vault";
 
+import { PAGE_PROBE_SCRIPT } from "./page-read.ts";
+
 export const DOCUMENT_PROBE_SCRIPT = `JSON.stringify((() => {
   const items = [];
   const visit = (root, depth) => {
@@ -73,6 +75,7 @@ export const TOTAL_PROBE_SCRIPT = `JSON.stringify((() => {
 })())`;
 
 export const RUNNER_SCRIPTS: ReadonlySet<string> = new Set([
+  PAGE_PROBE_SCRIPT,
   DOCUMENT_PROBE_SCRIPT,
   FRAME_PROBE_SCRIPT,
   TOTAL_PROBE_SCRIPT,

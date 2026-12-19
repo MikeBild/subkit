@@ -6,6 +6,7 @@ import {
   conversationElicitations,
   conversationToolCalls,
   deviceCommands,
+  events,
 } from "../../db/schema/index.ts";
 import { conversationCommandId } from "../../devices/core/command-id.ts";
 import { getMockProvider, resetMockProvider } from "../../llm/mock-provider.ts";
@@ -125,6 +126,18 @@ async function askedToTrash() {
   return { conversation_id: conversation.id, elicitation, tool_call_id: asked.id };
 }
 
+async function sessionEnds(conversation_id: string): Promise<number> {
+  const rows = await harness.server.db
+    .select({ payload: events.payload })
+    .from(events)
+    .where(
+      and(eq(events.tenant_id, harness.server.tenantId), eq(events.type, "device.session_ended")),
+    );
+  return rows.filter(
+    ({ payload }) => (payload as { conversation_id?: string }).conversation_id === conversation_id,
+  ).length;
+}
+
 type Asked = Awaited<ReturnType<typeof askedToTrash>>;
 
 const ROUTES: Record<string, (asked: Asked) => { path: string; body: unknown }> = {
@@ -147,6 +160,7 @@ describe("an approved device step keeps the device tools in the same turn", () =
     for (const accept of ["application/json", "text/event-stream"])
       test(`${route}, ${accept}`, async () => {
         const asked = await askedToTrash();
+        expect(await sessionEnds(asked.conversation_id)).toBe(0);
         const { path, body } = request(asked);
         const responding = fetch(`${harness.server.baseUrl}${path}`, {
           method: "POST",
@@ -167,6 +181,10 @@ describe("an approved device step keeps the device tools in the same turn", () =
         expect(response.status).toBe(200);
         await response.text();
         expect((await toolCall(asked.conversation_id, "files_list")).outcome).toBe("ok");
+        await waitFor(async () => (await sessionEnds(asked.conversation_id)) === 1, {
+          label: "the device session ends with the turn",
+          sleepMs: 20,
+        });
       }, 60_000);
 
   test("without the Cockpit header the resumed turn gets no device tools", async () => {

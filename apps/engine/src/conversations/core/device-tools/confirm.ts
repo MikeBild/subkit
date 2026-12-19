@@ -1,18 +1,58 @@
 import { createHash } from "node:crypto";
 import { CONFIRMATION_TARGET_MAX } from "@shared/device/protocol.ts";
+import {
+  DEVICE_STEP_COPY,
+  type DeviceStepCopy,
+  type DeviceStepLocale,
+} from "@shared/i18n/device-step.ts";
 import type { DeviceStep } from "../../instruction-cover/job.ts";
 
-const QUOTES: Readonly<Record<"de" | "en", readonly [string, string]>> = {
-  de: ["„", "“"],
-  en: ["“", "”"],
-};
+export interface StepGesture {
+  readonly role?: string | null;
+  readonly key?: string | null;
+}
 
-export function confirmationTarget(tool: string, step: DeviceStep, locale: "de" | "en"): string {
-  const [open, close] = QUOTES[locale];
+function placeOf(step: DeviceStep): string {
+  const target = step.target ?? "";
+  return target.startsWith("https://") ? target.slice("https://".length) : target;
+}
+
+function pageOf(step: DeviceStep): string {
+  const url = step.url ?? "";
+  if (!URL.canParse(url)) return placeOf(step);
+  const { pathname } = new URL(url);
+  return `${placeOf(step)}${pathname === "/" ? "" : pathname}`;
+}
+
+function browserTarget(
+  tool: string,
+  step: DeviceStep,
+  copy: DeviceStepCopy,
+  gesture: StepGesture,
+): string | null {
+  const place = placeOf(step);
+  if (place.length === 0) return null;
+  if (tool === "browser_open") return copy.open(pageOf(step));
+  const name = step.name === null || step.name.length === 0 ? null : copy.quote(step.name);
+  if (tool === "browser_fill") return name === null ? null : copy.fill(name, place);
+  if (tool !== "browser_press") return null;
+  if (gesture.key) return copy.key(copy.quote(gesture.key), place);
+  if (name === null) return copy.clickUnnamed(place);
+  return gesture.role === "link" ? copy.openLink(name, place) : copy.click(name, place);
+}
+
+export function confirmationTarget(
+  tool: string,
+  step: DeviceStep,
+  locale: DeviceStepLocale,
+  gesture: StepGesture = {},
+): string {
+  const copy = DEVICE_STEP_COPY[locale];
+  const named = browserTarget(tool, step, copy, gesture);
   const parts = [
-    step.name ?? tool,
-    step.target ?? "",
-    ...step.values.map((value) => `${open}${value}${close}`),
+    ...(named === null ? [step.name ?? tool, step.target ?? ""] : [named]),
+    step.always_ask === null ? "" : copy.effect[step.always_ask],
+    ...step.values.map(copy.quote),
   ];
   const text = parts.filter((part) => part.length > 0).join(" · ");
   return text.length <= CONFIRMATION_TARGET_MAX
@@ -31,8 +71,6 @@ export function bindingHash(p: {
     .digest("hex");
 }
 
-export function confirmationQuestion(locale: "de" | "en", target: string): string {
-  return locale === "de"
-    ? `Soll SubKit das auf deinem Gerät ausführen? ${target}`
-    : `Should SubKit do this on your device? ${target}`;
+export function confirmationQuestion(locale: DeviceStepLocale, target: string): string {
+  return DEVICE_STEP_COPY[locale].question(target);
 }

@@ -46,7 +46,19 @@ import {
 import { type BrowserLayout, DEFAULT_PARTITION } from "../../shared/local/browser-runtime.ts";
 import type { DownloadWrite } from "../../shared/local/download-write.ts";
 import type { DeviceAdapter } from "../adapter.ts";
-import type { AgentBrowserClient } from "./agent-browser.ts";
+import type { AgentBrowserClient, AgentBrowserResult } from "./agent-browser.ts";
+import type { LiveImage } from "./live-capture.ts";
+import {
+  explainFailure,
+  openedTab,
+  PAGE_PROBE_SCRIPT,
+  pageBlock,
+  pageProbe,
+  SNAPSHOT_ARGS,
+  settledPage,
+  snapshotText,
+  tabIds,
+} from "./page-read.ts";
 import { PngError, redactPng } from "./png-redact.ts";
 import {
   NO_TICKETS,
@@ -103,7 +115,12 @@ export interface BrowserAdapterOptions {
   onStep?(step: BrowserStep): void;
   readonly tickets?: SecretTickets;
   readonly scripts?: ScriptLedger;
+  pause?(ms: number): Promise<void>;
 }
+
+const CLICK_UNCHANGED_TRIES = 8;
+const QUIET_UNCHANGED_TRIES = 2;
+const UNANSWERED: ReadonlySet<string> = new Set(["outcome_unknown", "browser_timeout"]);
 
 export const BROWSER_KINDS = [
   "browser.open",
@@ -162,6 +179,11 @@ function failed(code: string, detail: string): never {
   });
 }
 
+function fail(result: Extract<AgentBrowserResult, { ok: false }>): never {
+  const { code, detail } = explainFailure(result);
+  failed(code, detail);
+}
+
 function refused(code: DeviceRefusal, detail: string): never {
   throw new StepEnd({ status: "refused", code, detail });
 }
@@ -215,11 +237,42 @@ function vaultRefusal(result: DeviceResult): string | null {
     : String(output.outcome);
 }
 
-export function createBrowserAdapter(options: BrowserAdapterOptions): DeviceAdapter {
+export interface BrowserAdapter extends DeviceAdapter {
+  capture(partition: string, signal: AbortSignal): Promise<LiveImage>;
+}
+
+type Call = (tool: string, input: Record<string, unknown>) => Promise<unknown>;
+
+export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAdapter {
+  const redactedImage = async (call: Call, name: string): Promise<Buffer> => {
+    const scan = parseFieldScan(await call("agent_browser_eval", { script: FIELD_SCAN_SCRIPT }));
+    if (!scan.ok) failed("redaction_unavailable", "The screenshot could not be redacted.");
+    if (scan.secure_focus) refused("secure_focus", detailFor("secure_focus"));
+    const path = join(options.layout.captures, `${name}.png`);
+    await options.files.mkdir(options.layout.captures);
+    try {
+      await call("agent_browser_screenshot", { path });
+      const bytes = await options.files.read(path);
+      if (bytes === null) failed("screenshot_missing", "The screenshot was not saved.");
+      try {
+        return redactPng(bytes, scan.rects);
+      } catch (error) {
+        if (error instanceof PngError)
+          failed("redaction_unavailable", "The screenshot could not be redacted.");
+        throw error;
+      }
+    } finally {
+      await options.files.remove(path);
+    }
+  };
+
   const scripts = options.scripts ?? createScriptLedger();
   const tickets = options.tickets ?? NO_TICKETS;
   const claimed = new Set<string>();
   const recorded = new Map<string, RecordedSnapshot>();
+  const seen = new Map<string, string>();
+  const pause =
+    options.pause ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const run = async (
     command: DeviceCommand,
     kind: BrowserKind,
@@ -249,7 +302,7 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): DeviceAdap
       if (signal.aborted) throw new StepEnd({ status: "stopped" });
       const result = await client.call(tool, input, signal);
       if (signal.aborted) throw new StepEnd({ status: "stopped" });
-      if (!result.ok) failed(result.code, "The browser action failed.");
+      if (!result.ok) fail(result);
       return result.data;
     };
 
@@ -260,7 +313,7 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): DeviceAdap
       if (signal.aborted) throw new StepEnd({ status: "stopped" });
       if (!result.ok) {
         if (result.code !== "browser_timeout") handed.kind = null;
-        failed(result.code, "The browser action failed.");
+        fail(result);
       }
       return result.data;
     };
@@ -269,17 +322,69 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): DeviceAdap
       const url = textOf(await call("agent_browser_get_url", {}), ["url", "value", "result"]);
       const title = textOf(await call("agent_browser_get_title", {}), ["title", "value", "result"]);
       page.state = pageState(url, title);
-      return { url, state: page.state };
+      return { url, title, state: page.state };
+    };
+
+    const soft = async (tool: string, input: Record<string, unknown>) => {
+      if (signal.aborted) throw new StepEnd({ status: "stopped" });
+      const result = await client.call(tool, input, signal);
+      if (signal.aborted) throw new StepEnd({ status: "stopped" });
+      return result.ok ? result.data : null;
+    };
+
+    const record = async (snapshot: unknown) => {
+      seen.set(partition, snapshotText(snapshot));
+      const document = documentId(
+        await soft("agent_browser_eval", { script: DOCUMENT_PROBE_SCRIPT }),
+      );
+      if (document !== null) recorded.set(partition, { document, facts: refFacts(snapshot) });
+    };
+
+    const probe = async () =>
+      pageProbe(await soft("agent_browser_eval", { script: PAGE_PROBE_SCRIPT }));
+
+    const afterStep = async (
+      unchanged_tries: number,
+      before_tabs: ReadonlySet<string> | null = null,
+    ) => {
+      recorded.delete(partition);
+      const settled = await settledPage({
+        before: seen.get(partition) ?? null,
+        unchanged_tries,
+        probe,
+        snapshot: () => soft("agent_browser_snapshot", SNAPSHOT_ARGS),
+        pause,
+      });
+      const { url, title, state } = await settle();
+      const evidence = evidenceOf(state);
+      if (settled === null) return { output: { origin: state.origin }, evidence };
+      await record(settled.snapshot);
+      const blocked = pageBlock(settled.probe);
+      const new_tab =
+        before_tabs !== null &&
+        openedTab(before_tabs, tabIds(await soft("agent_browser_tab_list", {})));
+      return {
+        output: {
+          origin: state.origin,
+          url,
+          title,
+          snapshot: settled.snapshot,
+          ...(new_tab ? { new_tab } : {}),
+          ...(blocked === null ? {} : { blocked }),
+        },
+        evidence,
+      };
     };
 
     const settle = async () => {
-      const { url, state } = await readState();
+      const read = await readState();
+      const { url } = read;
       const target = url === null ? null : requestTarget(url);
       if (target === null || !targetAllowed(target, rules).ok) {
         const code = asRefusal(options.refusals.last());
         refused(code, detailFor(code));
       }
-      return state;
+      return read;
     };
 
     if (kind === "browser.open") {
@@ -289,24 +394,33 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): DeviceAdap
       const allowed = targetAllowed(target, rules);
       if (!allowed.ok) refused(allowed.code, detailFor(allowed.code));
       recorded.delete(partition);
-      await call("agent_browser_open", { url: target.url });
+      if (signal.aborted) throw new StepEnd({ status: "stopped" });
+      const opened = await client.call("agent_browser_open", { url: target.url }, signal);
+      if (signal.aborted) throw new StepEnd({ status: "stopped" });
+      if (!opened.ok) {
+        const reached = UNANSWERED.has(explainFailure(opened).code)
+          ? textOf(await soft("agent_browser_get_url", {}), ["url", "value", "result"])
+          : null;
+        if (
+          reached === null ||
+          pageState(reached, null).origin !== pageState(target.url, null).origin
+        )
+          fail(opened);
+      }
       scripts.reset(partition);
-      const state = await settle();
-      return { output: { origin: state.origin }, evidence: evidenceOf(state) };
+      return await afterStep(QUIET_UNCHANGED_TRIES);
     }
 
     if (kind === "browser.snapshot") {
       recorded.delete(partition);
-      const snapshot = await call("agent_browser_snapshot", { interactive: true });
-      const probed = await client.call(
-        "agent_browser_eval",
-        { script: DOCUMENT_PROBE_SCRIPT },
-        signal,
-      );
-      const document = probed.ok ? documentId(probed.data) : null;
-      if (document !== null) recorded.set(partition, { document, facts: refFacts(snapshot) });
-      const { state } = await readState();
-      return { output: { snapshot }, evidence: evidenceOf(state) };
+      const snapshot = await call("agent_browser_snapshot", SNAPSHOT_ARGS);
+      await record(snapshot);
+      const blocked = pageBlock(await probe());
+      const { url, title, state } = await readState();
+      return {
+        output: { snapshot, url, title, ...(blocked === null ? {} : { blocked }) },
+        evidence: evidenceOf(state),
+      };
     }
 
     if (VAULT_KINDS.has(kind)) {
@@ -343,9 +457,12 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): DeviceAdap
 
     if (kind === "browser.press") {
       const press = args as unknown as BrowserPressArgs;
-      if (press.action === "click")
+      if (press.action === "click") {
+        const tabs = tabIds(await soft("agent_browser_tab_list", {}));
         await hand("click", "agent_browser_click", { selector: selector(press.ref) });
-      else if (press.action === "key") {
+        return await afterStep(CLICK_UNCHANGED_TRIES, tabs);
+      }
+      if (press.action === "key") {
         if (!NAVIGATION_KEYS.has(press.key)) {
           const scan = parseFieldScan(
             await call("agent_browser_eval", { script: FIELD_SCAN_SCRIPT }),
@@ -357,8 +474,7 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): DeviceAdap
         } else await call("agent_browser_press", { key: press.key });
       } else
         await call("agent_browser_scroll", { direction: press.direction, amount: press.pixels });
-      const state = await settle();
-      return { output: { origin: state.origin }, evidence: evidenceOf(state) };
+      return await afterStep(handed.kind === "key" ? CLICK_UNCHANGED_TRIES : QUIET_UNCHANGED_TRIES);
     }
 
     if (kind === "browser.fill") {
@@ -382,8 +498,7 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): DeviceAdap
           selector: target,
           text: fill.text,
         });
-      const { state } = await readState();
-      return { output: { origin: state.origin }, evidence: evidenceOf(state) };
+      return await afterStep(QUIET_UNCHANGED_TRIES);
     }
 
     if (kind === "browser.wait") {
@@ -391,8 +506,7 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): DeviceAdap
       if (wait.for === "load") await call("agent_browser_wait_for_load", { state: wait.state });
       else if (wait.for === "text") await call("agent_browser_wait_for_text", { text: wait.text });
       else await call("agent_browser_wait_ms", { ms: wait.ms });
-      const state = await settle();
-      return { output: { origin: state.origin }, evidence: evidenceOf(state) };
+      return await afterStep(QUIET_UNCHANGED_TRIES);
     }
 
     if (kind === "browser.extract") {
@@ -409,31 +523,11 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): DeviceAdap
 
     if (kind === "browser.screenshot") {
       const { state } = await readState();
-      const scan = parseFieldScan(await call("agent_browser_eval", { script: FIELD_SCAN_SCRIPT }));
-      if (!scan.ok) failed("redaction_unavailable", "The screenshot could not be redacted.");
-      if (scan.secure_focus) refused("secure_focus", detailFor("secure_focus"));
-      const path = join(options.layout.captures, `${sha256Hex(command.command_id)}.png`);
-      await options.files.mkdir(options.layout.captures);
-      try {
-        await call("agent_browser_screenshot", { path });
-        const bytes = await options.files.read(path);
-        if (bytes === null) failed("screenshot_missing", "The screenshot was not saved.");
-        let image: Buffer;
-        try {
-          image = redactPng(bytes, scan.rects);
-        } catch (error) {
-          if (error instanceof PngError)
-            failed("redaction_unavailable", "The screenshot could not be redacted.");
-          throw error;
-        }
-        const digest = sha256Hex(image);
-        return {
-          output: { image: { mime: "image/png", base64: image.toString("base64") } },
-          evidence: { ...evidenceOf(state), screenshot_ref: `sha256:${digest}` },
-        };
-      } finally {
-        await options.files.remove(path);
-      }
+      const image = await redactedImage(call, sha256Hex(command.command_id));
+      return {
+        output: { image: { mime: "image/png", base64: image.toString("base64") } },
+        evidence: { ...evidenceOf(state), screenshot_ref: `sha256:${sha256Hex(image)}` },
+      };
     }
 
     const download = BrowserDownloadArgsSchema.parse(args);
@@ -467,6 +561,24 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): DeviceAdap
     name: "agent-browser",
     version: options.version,
     kinds: BROWSER_KINDS,
+    async capture(partition, signal) {
+      const client = options.clientFor(partition);
+      const call: Call = async (tool, input) => {
+        if (signal.aborted) throw new StepEnd({ status: "stopped" });
+        const result = await client.call(tool, input, signal);
+        if (!result.ok) fail(result);
+        return result.data;
+      };
+      try {
+        return { ok: true, png: await redactedImage(call, sha256Hex(`live:${partition}`)) };
+      } catch (error) {
+        const focused =
+          error instanceof StepEnd &&
+          error.result.status === "refused" &&
+          error.result.code === "secure_focus";
+        return { ok: false, reason: focused ? "secure_focus" : "unavailable" };
+      }
+    },
     async execute(command, signal) {
       const kind = command.kind as BrowserKind;
       const parsed = SCHEMAS[kind].safeParse(command.args);

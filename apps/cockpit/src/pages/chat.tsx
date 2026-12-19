@@ -24,6 +24,7 @@ import {
   ChatCardStack,
   ChatComposerArea,
   ChatContextContent,
+  ChatLivePanel,
   ChatPlaybookLine,
   ChatStart,
   ChatTranscript,
@@ -78,6 +79,8 @@ import {
   useConversationDialogs,
   useConversationList,
   useConversationModel,
+  useLiveReveal,
+  useLiveView,
   usePinnedConversations,
   useRunOfConversation,
   useSavedWorkflowBadgeKey,
@@ -173,6 +176,8 @@ function ChatSupportArea({
   );
 }
 
+const NO_CALLS: ConversationDetail["tool_calls"] = [];
+
 export function ChatPage() {
   const { t, locale } = useI18n();
   const seed = chatSeedFromUrl(window.location.search);
@@ -230,6 +235,20 @@ export function ChatPage() {
   const dialogs = useConversationDialogs({ activeId, startNew: () => startNew() });
   const current = detail.data?.conversation;
   const detailsOpen = Boolean(current) && panels.detailsOpen;
+  const liveView = useLiveView({
+    conversationId: activeId ?? null,
+    calls: detail.data?.tool_calls ?? NO_CALLS,
+    running: turn.liveCalls,
+    busy: turn.sendPending || decidePending,
+    stopTurn: turn.stop,
+  });
+  useLiveReveal({
+    live: liveView.live,
+    conversationId: activeId ?? null,
+    open: detailsOpen,
+    wide: panels.detailsDocked,
+    reveal: panels.revealDetails,
+  });
   const resume = detail.data?.resume_summary;
   const run = detail.data ? runMarker(detail.data.draft) : null;
   const storedPlaybook = detail.data?.playbook ?? null;
@@ -572,6 +591,7 @@ export function ChatPage() {
             menuItems={menuItems}
             visibility={current && !run?.taskRunId ? conversationVisibility(current) : null}
             summary={summaryLine}
+            live={liveView.live}
           />
         }
         details={
@@ -582,6 +602,7 @@ export function ChatPage() {
               title={t(playbook ? "chat.playbook.title" : "chat.details.title")}
               onClose={() => panels.setDetailsOpen(false)}
             >
+              <ChatLivePanel view={liveView} />
               <ChatContextContent
                 playbook={playbook}
                 playbookActionTargetFor={playbookActionTargetFor}
