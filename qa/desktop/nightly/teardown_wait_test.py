@@ -8,6 +8,7 @@ journey that passed, and two needs_browser journeys failed at the browser hand-o
 - the default-browser setup (prepare_signin_browser, #1566) ran only for signin_fixture journeys,
   never for needs_browser journeys, and the native helper it needs was only started for them.
 """
+import dataclasses
 import json
 import os
 import subprocess
@@ -47,18 +48,23 @@ def pids_after(*answers):
 
 
 class Harness:
-    def execute(self, journey, running, transcript=COMPLETED, prepare=None, bound=1.0, stop=None):
+    def execute(self, journey, running, transcript=COMPLETED, prepare=None, bound=1.0, stop=None, clock=None):
         with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
             app = Path(folder) / "SubKit.app"
             (app / "Contents/MacOS").mkdir(parents=True)
 
+            self.driver_calls = []
+
             def command(args, **kwargs):
                 if args[0] == "driver":
+                    self.driver_calls.append({"at": run.time.time(), "timeout": kwargs.get("timeout")})
                     Path(args[3]).write_text(json.dumps(transcript))
                 return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
             processes = [Mock(pid=200 + i) for i in range(len(journey.phases))]
             for process in processes:
                 process.poll.return_value = None
+            if clock:
+                stack.enter_context(patch.object(run, "time", clock))
             stack.enter_context(patch.object(run, "running", side_effect=running))
             stack.enter_context(patch.object(run, "EXIT_WAIT_SECONDS", bound, create=True))
             stack.enter_context(patch.object(run, "EXIT_POLL_SECONDS", 0.01, create=True))
@@ -146,6 +152,96 @@ class TeardownRaceTest(unittest.TestCase):
     def test_wait_without_leftovers_returns_at_once(self):
         record = run.wait_for_exit("SubKit", 30, probe=lambda _e: [], poll=0.01)
         self.assertEqual(record, {"pids": [], "remaining": [], "waited_seconds": 0.0, "bound_seconds": 30})
+
+
+class Clock:
+    """A simulated clock for run.time: sleeping advances it, nothing else does."""
+
+    def __init__(self, now=1000.0):
+        self.now = now
+
+    def time(self):
+        return self.now
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+class DriverDeadlineTest(unittest.TestCase):
+    def test_bug_1589_a_phase_wait_never_lets_the_driver_run_past_the_journey_deadline(self):
+        # Journey timeout 29 s from 1000; after the clean preflight the previous Desktop (PID 200) exits at 1019.
+        clock = Clock(1000.0)
+        journey = dataclasses.replace(TWO_PHASES, timeout=29)
+        calls = []
+
+        def running(_executable):
+            calls.append(clock.now)
+            return [] if len(calls) == 1 or clock.now >= 1019 else [200]
+        harness = Harness()
+        result = harness.execute(journey, running, bound=20.0, clock=clock)
+        waits = [w for w in result.get("exit_waits", []) if w["boundary"].startswith("phase-")]
+        self.assertTrue(waits and waits[0]["waited_seconds"] >= 18, result.get("exit_waits"))
+        self.assertTrue(harness.driver_calls, result.get("reason"))
+        for call in harness.driver_calls:
+            self.assertLessEqual(call["at"] + call["timeout"], 1029,
+                                 f"driver may run until {call['at'] + call['timeout']} past the deadline 1029")
+
+
+VAULT = "desktop-vault-sign-in-totp-values-never-reach-model"
+
+
+class PrivateVaultReceiptTest(unittest.TestCase):
+    def vault(self, execute):
+        journey = journeys.by_id()[VAULT]
+        self.assertTrue(journey.vault_plan)
+        with tempfile.TemporaryDirectory() as runtime, \
+                patch.dict(os.environ, {"QA_RUNTIME": runtime}), ExitStack() as stack:
+            out = Path(runtime) / "nightly"
+            out.mkdir()
+            app = Path(runtime) / "SubKit.app"
+            (app / "Contents/MacOS").mkdir(parents=True)
+            execute(stack)
+            safe = run.run_private_vault(journey, app, "SubKit", Path("driver"), out, "14.15.0", "localhost", None)
+            published = json.loads((out / VAULT / "result.json").read_text())
+            return safe, published
+
+    def test_bug_1589_a_persistent_desktop_publishes_a_complete_blocked_vault_receipt(self):
+        def execute(stack):
+            stack.enter_context(patch.object(run, "running", return_value=[101]))
+            stack.enter_context(patch.object(run, "EXIT_WAIT_SECONDS", 0.05))
+            stack.enter_context(patch.object(run, "EXIT_POLL_SECONDS", 0.01))
+            stack.enter_context(patch.object(run.os, "kill"))
+        safe, published = self.vault(execute)
+        self.assertEqual(published, safe)
+        self.assertEqual(published["status"], "blocked")
+        self.assertEqual(published["reason"], "Desktop is already running; close it before retrying")
+        self.assertEqual(published["existing_pids"], [101])
+        self.assertEqual(published["exit_waits"][0]["boundary"], "preflight")
+        self.assertEqual(published["exit_waits"][0]["remaining"], [101])
+        for key in ("id", "title", "started", "finished", "seconds", "persona", "action", "expected",
+                    "basis", "assertions", "phases", "diagnosis"):
+            self.assertIn(key, published)
+
+    def test_bug_1589_the_vault_receipt_keeps_the_exit_waits(self):
+        waits = [{"boundary": "preflight", "pids": [101], "remaining": [], "waited_seconds": 0.5, "bound_seconds": 20.0},
+                 {"boundary": "phase-1", "pids": [200], "remaining": [], "waited_seconds": 0.3, "bound_seconds": 20.0}]
+        teardown = {"profile_removed": True, "remaining_pids": [], "folder_removed": True,
+                    "exit_wait": {"pids": [], "remaining": [], "waited_seconds": 0.0, "bound_seconds": 20.0}}
+        native = {"id": VAULT, "title": "t", "started": "s", "finished": "f", "seconds": 1.0, "status": "passed",
+                  "reason": None, "persona": "p", "action": "a", "expected": "e", "basis": [], "assertions": [],
+                  "teardown": teardown, "phases": [], "exit_waits": waits, "diagnosis": {"fault": "none"},
+                  "app_log": ["private native log"], "signin": {"secret": "never published"}}
+
+        def execute(stack):
+            stack.enter_context(patch.object(run, "run_journey", return_value=native))
+        safe, published = self.vault(execute)
+        self.assertEqual(published["exit_waits"], waits)
+        self.assertEqual(published["teardown"]["exit_wait"], teardown["exit_wait"])
+        self.assertNotIn("app_log", published)
+        self.assertNotIn("signin", published)
 
 
 class DefaultBrowserTest(unittest.TestCase):
