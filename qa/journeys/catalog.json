@@ -7051,7 +7051,7 @@
         "Limit 101 returns HTTP 400 bad_request without a page. Limit 100 returns exactly 100 stored IDs and its continuation returns the one remaining file."
       ],
       "suite": "cli-workflow-boundaries",
-      "reason": "The file inventory skips files at the page boundary. GET /v1/files returns the last visible row's created_at (millisecond ISO) as next_cursor and continues with created_at < cursor (apps/engine/src/files/service/read.ts), so a file created in the same millisecond as the 100th row is never listed. With 101 files uploaded in concurrent batches of 8, the limit-100 continuation returned no rows on the signed CLI and the independent HTTP reader while HTTP reported total 101, in 3 of 8 live runs on main@df0184de0; each time the missing file had the same created_at millisecond as the last visible row."
+      "reason": "The file inventory skips files at the page boundary. GET /v1/files returns the last visible row's created_at (millisecond ISO) as next_cursor and continues with created_at < cursor (apps/engine/src/files/service/read.ts), so a file created in the same millisecond as the 100th row is never listed. With 101 files uploaded in concurrent batches of 8, the limit-100 continuation returned no rows on the signed CLI and the independent HTTP reader while HTTP reported total 101, in 4 of 9 live runs on main@df0184de0; each time the missing file had the same created_at millisecond as the last visible row."
     },
     {
       "id": "cli-force-retransmission-of-known-content",
