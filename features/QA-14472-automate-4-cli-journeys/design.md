@@ -47,7 +47,8 @@ pattern in `qa/cli/workflow-operations/`: case modules with injected ports,
 - Live runs in this job (signed main subject built by the runner, server-mode Engine on
   the job's PostgreSQL and S3 through `qa/lib/launcher.sh` functions, scratch script not
   committed): offset windows, expiring key and unicode download passed in every run; the
-  inventory failed in 2 of 4 runs because `next_cursor` is the last row's millisecond
+  inventory failed in 4 of 9 runs (the missing file always shared the last visible
+  row's `created_at` millisecond) because `next_cursor` is the last row's millisecond
   `created_at` and the continuation uses `created_at < cursor`, so a file created in the
   same millisecond as the 100th row is skipped. That journey is `known-failing` with the
   defect in `reason`; the receipt records the missing IDs and their `created_at`.
