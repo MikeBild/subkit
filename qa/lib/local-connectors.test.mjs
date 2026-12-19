@@ -114,6 +114,15 @@ test('a TLS loopback service is trusted with its own CA and refused without it',
   }
 });
 
+test('the local CA covers further addresses only when they are named', async () => {
+  const { makeLocalCa } = await import('./local-connectors.mjs');
+  const { X509Certificate } = await import('node:crypto');
+  const named = new X509Certificate(makeLocalCa('QA', ['10.1.0.5']).cert);
+  assert.equal(named.checkIP('10.1.0.5'), '10.1.0.5');
+  assert.equal(named.checkIP('127.0.0.1'), '127.0.0.1');
+  assert.equal(new X509Certificate(makeLocalCa().cert).checkIP('10.1.0.5'), undefined);
+});
+
 test('a form-encoded request body is logged as fields (OAuth token requests)', async () => {
   const service = await startLoopbackService('127.0.0.1', (request, body) => ({ status: 200, json: { grant: body.grant_type } }));
   try {
