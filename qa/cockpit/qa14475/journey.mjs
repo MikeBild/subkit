@@ -307,7 +307,15 @@ async function healthJourney() {
       }
       return { admission: status, id, completed: false, ended: 'did not settle in 30 s' };
     };
-    const observation = { before: await health('A') };
+    // The product setting reaches the product routes shortly after the PUT; until then GET /v1/health
+    // answers 404 (principal without a product). Wait for the configuration, not for a health value.
+    const configured = Date.now();
+    let before = await health('A');
+    while (before.status === 404 && Date.now() - configured < 20000) {
+      await delay(500);
+      before = await health('A');
+    }
+    const observation = { before, productConfiguredAfterMs: Date.now() - configured };
     await approve();
     observation.armed = await health('A');
     observation.first = await runOnce('A', 'first-approved-run');
