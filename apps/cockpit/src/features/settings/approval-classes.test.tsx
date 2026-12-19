@@ -108,6 +108,15 @@ describe("how often SubKit asks", () => {
     expect(pressed(html, "approval-classes-mode-runs-allow")).toBe(true);
   });
 
+  test("allowing deletion shows a warning in its row; asking shows none", () => {
+    for (const locale of ["de", "en"] as const) {
+      const warning = translate(locale, "workspace.approvalClasses.deleteWarning");
+      const allowed = { ...PROFILE_MODES.quick, delete_revoke: "allow" } as const;
+      expect(render(panel(view("quick", allowed)), locale)).toContain(warning);
+      expect(render(panel(view("quick", PROFILE_MODES.quick)), locale)).not.toContain(warning);
+    }
+  });
+
   test("controls lock while saving and a failed save offers a retry", () => {
     const busy = render(panel(view("standard"), { busy: true }));
     expect(busy).toMatch(

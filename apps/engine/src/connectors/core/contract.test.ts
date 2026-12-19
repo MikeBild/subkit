@@ -53,7 +53,7 @@ describe("scaffoldTemplateContract", () => {
   test("it probes the declared endpoint and falls back to the root path", () => {
     expect(exchange("airtable").request).toEqual({ method: "GET", path: "/meta/bases" });
     expect(exchange("airtable").expect.url).toBe("https://api.airtable.com/v0/meta/bases");
-    expect(exchange("asana").request.path).toBe("/");
+    expect(exchange("dropbox").request.path).toBe("/");
   });
 
   test("a placeholder host gets a synthetic base_url that matches the template", () => {

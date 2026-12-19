@@ -4,6 +4,7 @@ import {
   buildReverseGraph,
   colocatedTests,
   diffArgs,
+  dockerStatus,
   isTestFile,
   parseAffectedArgs,
   parseTsconfigPaths,
@@ -436,7 +437,7 @@ describe("bug #1550: Docker-only tests under SKIP_DOCKER", () => {
   ];
 
   test("SKIP_DOCKER=1 skips Docker-only tests with a reason", () => {
-    expect(partitionRunnable(TESTS, { SKIP_DOCKER: "1" })).toEqual({
+    expect(partitionRunnable(TESTS, () => dockerStatus({ SKIP_DOCKER: "1" }, () => true))).toEqual({
       run: ["apps/engine/src/a.test.ts", "tests/docker/_harness.test.ts"],
       skipped: [
         {
@@ -447,9 +448,12 @@ describe("bug #1550: Docker-only tests under SKIP_DOCKER", () => {
     });
   });
 
-  test("without SKIP_DOCKER every selected test runs", () => {
-    expect(partitionRunnable(TESTS, {})).toEqual({ run: TESTS, skipped: [] });
-    expect(partitionRunnable(TESTS, { SKIP_DOCKER: "0" })).toEqual({
+  test("with Docker available every selected test runs", () => {
+    expect(partitionRunnable(TESTS, () => dockerStatus({}, () => true))).toEqual({
+      run: TESTS,
+      skipped: [],
+    });
+    expect(partitionRunnable(TESTS, () => dockerStatus({ SKIP_DOCKER: "0" }, () => true))).toEqual({
       run: TESTS,
       skipped: [],
     });

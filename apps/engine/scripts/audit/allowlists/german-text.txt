@@ -442,7 +442,6 @@ qa/cli/package27/journey.mjs                                                    
 qa/cli/package27/round2.mjs                                                                                            2
 qa/cli/package27/round4.mjs                                                                                            1
 qa/cli/package27/round5.mjs                                                                                            1
-qa/cli/workflow-operations/resume-and-names.mjs                                                                        2
 qa/clipper-managed/journey.mjs                                                                                         2
 qa/coverage/persona-role-map.v1.json                                                                                   44
 qa/desktop/native-label-normalization.json                                                                             1
@@ -601,7 +600,7 @@ qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/fixtu
 qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/journey.mjs                                 1
 qa/files-results/package.mjs                                                                                           2
 qa/interop.mjs                                                                                                         1
-qa/journeys/catalog.json                                                                                               2376
+qa/journeys/catalog.json                                                                                               2301
 qa/journeys/cli/category-curator-merge-preserving-target.md                                                            5
 qa/journeys/cli/category-curator-reject-invalid-or-stale-edit.md                                                       5
 qa/journeys/cli/category-curator-rename-preserving-objects.md                                                          5
@@ -989,13 +988,9 @@ qa/journeys/cockpit/workflow-review-ignores-personal-production-default.md      
 qa/journeys/cockpit/workflow-review-retain-approval-after-effect-narrowing.md                                          1
 qa/journeys/cockpit/workflow-schedule-history-coalesces-same-held-reason.md                                            2
 qa/journeys/cockpit/workspace-monthly-spend-member-task-continues-this-month.md                                        6
-qa/journeys/cockpit/workspace-monthly-spend-park-and-resume-model-work.md                                              6
 qa/journeys/cockpit/workspace-zone-preserves-existing-personal-override.md                                             5
 qa/journeys/desktop/desktop-language-switch-localizes-menu-bar.md                                                      1
 qa/journeys/desktop/README.md                                                                                          1
-qa/journeys/http/appointment-select-later-dst-fold.md                                                                  5
-qa/journeys/http/auditor-distinguishes-failed-and-successful-execution-completions.md                                  1
-qa/journeys/http/auditor-finds-renamed-task-by-historical-unicode-name.md                                              2
 qa/journeys/http/auditor-identifies-used-api-key-after-rotation.md                                                     1
 qa/journeys/http/auditor-scopes-mixed-resource-category-to-selected-types.md                                           1
 qa/journeys/http/auditor-traces-api-origin-through-queue-execution.md                                                  1
@@ -1027,7 +1022,7 @@ qa/journeys/http/operator-queries-schedule-history-with-iso-8601-offset.md      
 qa/journeys/http/operator-retains-valid-cadence-after-invalid-interval-edit.md                                         2
 qa/journeys/http/partner-roster-csv-roundtrip.md                                                                       3
 qa/journeys/http/product-customer-save-reopen-own-delivery-preference.md                                               5
-qa/journeys/http/README.md                                                                                             43
+qa/journeys/http/README.md                                                                                             40
 qa/journeys/http/recipe-github-install-triage-digest.md                                                                2
 qa/journeys/http/recipe-github-retrieve-open-issues.md                                                                 4
 qa/journeys/http/recipe-jira-retrieve-my-open-issues.md                                                                5

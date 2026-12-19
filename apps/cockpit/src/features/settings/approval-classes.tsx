@@ -26,8 +26,9 @@ export const SWITCHABLE_ROWS = [
   "connector_changes",
   "settings_rights",
   "runs",
+  "delete_revoke",
 ] as const satisfies readonly SwitchableClass[];
-export const FIXED_ROWS = ["delete_revoke", "credentials", "device_sensitive"] as const;
+export const FIXED_ROWS = ["credentials", "device_sensitive"] as const;
 export const LINKED_ROWS = ["external", "egress"] as const;
 
 type FixedRow = (typeof FIXED_ROWS)[number];
@@ -221,6 +222,15 @@ export function ApprovalClassesPanel({
                 <th scope="row" className={`${CELL} font-normal`}>
                   <span className={NAME}>{t(KIND[kind].label)}</span>
                   <span className={`block ${EXAMPLE}`}>{t(KIND[kind].examples)}</span>
+                  {kind === "delete_revoke" && view.classes[kind] === "allow" ? (
+                    <span
+                      role="status"
+                      className="mt-1 block text-xs text-destructive"
+                      data-testid="approval-classes-delete-warning"
+                    >
+                      {t("workspace.approvalClasses.deleteWarning")}
+                    </span>
+                  ) : null}
                 </th>
                 <td className="py-3 align-top">
                   <SegmentedControl

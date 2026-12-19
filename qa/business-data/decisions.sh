@@ -6,7 +6,7 @@ root=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
 export QA_BUSINESS_ONLY=${1:?journey id required}
 output=$(realpath -m "${2:?evidence directory required}")
 case "$QA_BUSINESS_ONLY" in
-  appointment-rebook-dst-gap) ;;
+  appointment-rebook-dst-gap|appointment-select-later-dst-fold) ;;
   *) exit 2 ;;
 esac
 mkdir -p "$output"

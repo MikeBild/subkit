@@ -442,6 +442,13 @@
       "when": 1797596824717,
       "tag": "0062_drop_mcp_changes_without_grant",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797667048178,
+      "tag": "0063_connector_health_endpoint",
+      "breakpoints": true
     }
   ]
 }

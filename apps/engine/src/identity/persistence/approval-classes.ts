@@ -1,6 +1,8 @@
 import {
   type ApprovalClassModes,
+  type ApprovalProfile,
   approvalModes,
+  profileModes,
   type SwitchableApprovalClass,
 } from "@shared/approval-classes.ts";
 import { eq } from "drizzle-orm";
@@ -40,7 +42,7 @@ export async function changeApprovalClasses(
   db: Executor,
   change: {
     readonly tenant_id: string;
-    readonly next: ApprovalClassModes;
+    readonly next: ApprovalClassModes | ApprovalProfile;
     readonly actor_id: string;
   },
 ): Promise<{ readonly modes: ApprovalClassModes; readonly changed: boolean }> {
@@ -53,7 +55,10 @@ export async function changeApprovalClasses(
       .limit(1);
     if (!tenant) throw new ApprovalClassesError("tenant_not_found");
     const before = approvalModes(tenant.modes);
-    const next = approvalModes(change.next);
+    const next =
+      typeof change.next === "string"
+        ? profileModes(change.next, before)
+        : approvalModes(change.next);
     if (Object.entries(next).every(([id, mode]) => before[id as SwitchableApprovalClass] === mode))
       return { modes: before, changed: false };
     await tx

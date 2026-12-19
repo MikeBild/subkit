@@ -2,15 +2,15 @@
 
 Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
 
-**Goal:** Modellarbeit bei Workspace-Monatsgrenze parken und automatisch fortsetzen  
-**Who:** Workspace-Administrator und Mitglied  
-**Given:** Synthetische Nutzung im aktuellen UTC-Monat. Kein realer Geldbetrag; Monatswechsel, Tasks und Chat außerhalb der Messung.  
-**When:** Monatslimit erreichen, normale Modellarbeit starten, Nebenwirkungen kontrollieren und Limit in frischer Admin-Sitzung anheben.  
-**Read back through:** Cockpit und unabhängige HTTP-Rücklesung  
+**Goal:** Park model work at the workspace monthly limit and resume it automatically  
+**Who:** Workspace administrator and member  
+**Given:** Synthetic usage in the current UTC month. No real money; month rollover, tasks and chat are outside the measurement.  
+**When:** Reach the monthly limit, start normal model work, check side effects per run, and raise the limit in a fresh admin session.  
+**Read back through:** Cockpit and independent HTTP readback  
 **Status:** automated · suite `monthly-spend`
 
 **Then (acceptance criteria):**
 
-1. Modellarbeit wartet ohne zusätzlichen Modellaufruf oder Abschlusswirkung. Anheben setzt genau denselben Lauf einmal fort.
+1. Model work waits without an extra model call or completion effect. Raising the limit resumes exactly the same run once.
 
 Harness: [`qa/exploratory/monthly-spend/journey.mjs`](../../../qa/exploratory/monthly-spend/journey.mjs)
