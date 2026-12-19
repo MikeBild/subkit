@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""bug #1589: desktop-nightly v14.15.0 (receipt 50387445022-1) reported 7 journeys `blocked` with
+“Desktop is already running” / “Desktop process outside this phase is running”, each directly after a
+journey that passed, and two needs_browser journeys failed at the browser hand-off.
+
+- run_journey checked for a leftover Desktop process once and blocked at once, so a previous
+  journey's Desktop process that was still exiting blocked the next journey (teardown race);
+- the default-browser setup (prepare_signin_browser, #1566) ran only for signin_fixture journeys,
+  never for needs_browser journeys, and the native helper it needs was only started for them.
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+import urllib.request
+from contextlib import ExitStack
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import journeys  # noqa: E402
+import receiver as receiver_module  # noqa: E402
+import run  # noqa: E402
+import signin_fixture  # noqa: E402
+
+TWO_PHASES = journeys.Journey(
+    id="qa-teardown-wait", title="teardown wait", persona="QA", action="launch twice", expected="both phases run",
+    basis=[], phases=[[journeys.attach()], [journeys.attach()]],
+    check=lambda ctx: [journeys.ok("readback", True, None)])
+COMPLETED = {"status": "completed", "steps": [], "captures": {}}
+
+
+def pids_after(*answers):
+    """`running` answers in order; the last answer repeats."""
+    calls = []
+
+    def running(_executable):
+        calls.append(len(calls))
+        return list(answers[min(len(calls) - 1, len(answers) - 1)])
+    running.calls = calls
+    return running
+
+
+class Harness:
+    def execute(self, journey, running, transcript=COMPLETED, prepare=None, bound=1.0, stop=None):
+        with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
+            app = Path(folder) / "SubKit.app"
+            (app / "Contents/MacOS").mkdir(parents=True)
+
+            def command(args, **kwargs):
+                if args[0] == "driver":
+                    Path(args[3]).write_text(json.dumps(transcript))
+                return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
+            processes = [Mock(pid=200 + i) for i in range(len(journey.phases))]
+            for process in processes:
+                process.poll.return_value = None
+            stack.enter_context(patch.object(run, "running", side_effect=running))
+            stack.enter_context(patch.object(run, "EXIT_WAIT_SECONDS", bound, create=True))
+            stack.enter_context(patch.object(run, "EXIT_POLL_SECONDS", 0.01, create=True))
+            stack.enter_context(patch.object(run, "downscale"))
+            stack.enter_context(patch.object(run, "LogWindow"))
+            stack.enter_context(patch.object(run.LogWindow.return_value, "collect", return_value=[]))
+            stack.enter_context(patch.object(run.subprocess, "run", side_effect=command))
+            stack.enter_context(patch.object(run.subprocess, "Popen", side_effect=processes))
+            stop = stack.enter_context(patch.object(run, "stop", side_effect=stop or (lambda *a, **k: False)))
+            kill = stack.enter_context(patch.object(run.os, "kill"))
+            if prepare:
+                stack.enter_context(patch.object(run, "prepare_signin_browser", side_effect=prepare))
+            result = run.run_journey(journey, app, "SubKit", Path("driver"), Path(folder), "14.15.0", "localhost")
+            kill.assert_not_called()
+            self.stopped = [c.args[0] for c in stop.call_args_list]
+            self.processes = processes
+            return result
+
+
+class TeardownRaceTest(unittest.TestCase):
+    def test_bug_1589_previous_desktop_still_exiting_does_not_block_the_next_journey(self):
+        running = pids_after([101], [101], [])
+        result = Harness().execute(TWO_PHASES, running)
+        self.assertEqual(result["status"], "passed", result.get("reason"))
+        self.assertEqual(len(result["phases"]), 2)
+        wait = result["exit_waits"][0]
+        self.assertEqual(wait["boundary"], "preflight")
+        self.assertEqual(wait["pids"], [101])
+        self.assertEqual(wait["remaining"], [])
+        self.assertGreater(wait["waited_seconds"], 0)
+        self.assertEqual(wait["bound_seconds"], 1.0)
+
+    def test_bug_1589_desktop_outliving_the_bound_still_blocks_and_names_the_pid(self):
+        result = Harness().execute(TWO_PHASES, pids_after([101]), bound=0.1)
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["reason"], "Desktop is already running; close it before retrying")
+        self.assertEqual(result["existing_pids"], [101])
+        wait = result["exit_waits"][0]
+        self.assertEqual(wait["remaining"], [101])
+        self.assertGreaterEqual(wait["waited_seconds"], 0.1)
+
+    def test_bug_1589_previous_phase_still_exiting_does_not_block_the_next_phase(self):
+        # preflight, phase 0: none; phase 1: the phase-0 process is still exiting for two polls.
+        running = pids_after([], [], [200], [200], [])
+        harness = Harness()
+        result = harness.execute(TWO_PHASES, running)
+        self.assertEqual(result["status"], "passed", result.get("reason"))
+        self.assertEqual(len(result["phases"]), 2)
+        phase_wait = next(w for w in result["exit_waits"] if w["boundary"] == "phase-1")
+        self.assertEqual(phase_wait["pids"], [200])
+        self.assertEqual(phase_wait["remaining"], [])
+
+    def test_bug_1589_a_phase_process_outliving_the_bound_still_blocks(self):
+        result = Harness().execute(TWO_PHASES, pids_after([], [], [200]), bound=0.1)
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["reason"], "Desktop process outside this phase is running; close it before retrying")
+        self.assertEqual(len(result["phases"]), 1)
+
+    def test_bug_1589_teardown_waits_for_the_desktop_to_exit_and_records_it(self):
+        # Every launch check is clean; after the last owned process is stopped it is still exiting for two polls.
+        state = {"stopped": 0, "polls": 0}
+
+        def stopping(_process, *args, **kwargs):
+            state["stopped"] += 1
+            return False
+
+        def running(_executable):
+            if state["stopped"] < len(TWO_PHASES.phases) or state["polls"] >= 2:
+                return []
+            state["polls"] += 1
+            return [201]
+        result = Harness().execute(TWO_PHASES, running, stop=stopping)
+        teardown = result["teardown"]
+        self.assertEqual(teardown["remaining_pids"], [])
+        self.assertEqual(teardown["exit_wait"]["pids"], [201])
+        self.assertGreater(teardown["exit_wait"]["waited_seconds"], 0)
+
+    def test_bug_1589_the_wait_never_signals_a_foreign_process(self):
+        with patch.object(run.os, "kill") as kill, patch.object(run.os, "killpg") as killpg:
+            record = run.wait_for_exit("SubKit", 0.05, probe=lambda _e: [999], poll=0.01)
+        kill.assert_not_called()
+        killpg.assert_not_called()
+        self.assertEqual(record["remaining"], [999])
+
+    def test_wait_without_leftovers_returns_at_once(self):
+        record = run.wait_for_exit("SubKit", 30, probe=lambda _e: [], poll=0.01)
+        self.assertEqual(record, {"pids": [], "remaining": [], "waited_seconds": 0.0, "bound_seconds": 30})
+
+
+class DefaultBrowserTest(unittest.TestCase):
+    def test_bug_1589_every_needs_browser_journey_gets_the_default_browser_setup(self):
+        journey = journeys.by_id()["desktop-invitation-join-opens-browser-and-waits"]
+        self.assertTrue(journey.needs_browser)
+        self.assertFalse(journey.signin_fixture)
+        calls = []
+
+        def prepare(work, origin, owned, requests=None):
+            calls.append({"origin": origin, "requests": requests})
+            return {"status": "ready", "bundle": "com.google.Chrome"}
+        failed = {"status": "assertion_failed", "steps": [], "captures": {},
+                  "failed_step": {"index": 8, "op": "wait_text"}}
+        result = Harness().execute(journey, pids_after([]), transcript=failed, prepare=prepare)
+        self.assertEqual(len(calls), 1)
+        self.assertRegex(calls[0]["origin"], r"^http://localhost:\d+$")
+        self.assertIsNotNone(calls[0]["requests"], "the probe must read the receiver journal, not the Engine log")
+        self.assertEqual(result["signin_browser"]["status"], "ready")
+        self.assertEqual(result["status"], "failed")
+
+    def test_bug_1589_a_needs_browser_journey_without_a_default_browser_is_not_a_product_verdict(self):
+        journey = journeys.by_id()["desktop-signin-cancel-creates-no-profile"]
+        result = Harness().execute(journey, pids_after([]), prepare=lambda *a, **k: {
+            "status": "inconclusive", "reason": "default browser helper unavailable"})
+        self.assertEqual(result["status"], "inconclusive")
+        self.assertIn("default browser helper unavailable", result["reason"])
+        self.assertEqual(result["phases"], [])
+
+    def test_journeys_without_a_browser_skip_the_setup(self):
+        prepare = Mock()
+        Harness().execute(TWO_PHASES, pids_after([]), prepare=prepare)
+        prepare.assert_not_called()
+
+    def test_bug_1589_the_native_helper_is_started_for_needs_browser_journeys(self):
+        journey = journeys.by_id()["desktop-invitation-join-opens-browser-and-waits"]
+        self.assertTrue(signin_fixture.needed([journey], {}))
+        self.assertFalse(signin_fixture.needed([TWO_PHASES], {}))
+        given = {key: "set" for key in signin_fixture.KEYS}
+        self.assertFalse(signin_fixture.needed([journey], given))
+
+    def test_bug_1589_the_readiness_probe_reads_the_receiver_journal(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            journal = work / "receiver-journal.jsonl"
+            server = receiver_module.serve("fixture", journal, work / "receiver-port", "127.0.0.1", {})
+            import threading
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            origin = f"http://localhost:{server.server_address[1]}"
+
+            def browser(args, **kwargs):
+                # curl (direct control) and `open` (the default browser) both reach the receiver.
+                try:
+                    urllib.request.urlopen(args[-1], timeout=5)
+                except OSError:
+                    pass
+                return subprocess.CompletedProcess(args, 0, stdout="404", stderr="")
+            try:
+                with patch.object(run.subprocess, "run", side_effect=browser), \
+                     patch.object(run, "engine_log_size", side_effect=AssertionError("engine log read")):
+                    record = run.browser_readiness_probe(work, origin, "com.apple.Safari", [],
+                                                         requests=run.journal_requests(journal))
+            finally:
+                server.shutdown()
+                server.server_close()
+        self.assertEqual(record["status"], "ready", record.get("reason"))
+        self.assertTrue(record["fixtureRequestObserved"])
+
+
+if __name__ == "__main__":
+    unittest.main()
