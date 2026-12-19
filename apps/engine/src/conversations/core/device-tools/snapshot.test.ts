@@ -7,6 +7,7 @@ import {
   parseBrowserSnapshot,
   parseWindowSnapshot,
   refFreshness,
+  windowAfter,
 } from "./snapshot.ts";
 
 const PAGE = [
@@ -352,4 +353,11 @@ describe("a ref action needs the snapshot taken right before it", () => {
   ] as const)("%j %s", (latest, requested, expected) => {
     expect(refFreshness(latest, requested)).toEqual(expected);
   });
+});
+
+test("the window after an app action is read from its own field", () => {
+  const after = { snapshot_id: "1", window: { id: "w" } };
+  expect(windowAfter({ after })).toMatchObject({ snapshot_id: "1", window_id: "w" });
+  expect(windowAfter(after)).toBeNull();
+  expect(windowAfter(null)).toBeNull();
 });

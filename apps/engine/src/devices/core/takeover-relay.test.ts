@@ -82,3 +82,12 @@ test("nothing stays behind when the viewer leaves", async () => {
   expect(relay.size()).toBe(0);
   expect(relay.frame(target, "v1", bytes(1))).toBe(false);
 });
+
+test("handing back reaches only a device that is connected", () => {
+  const { relay, device, off } = setup();
+  expect(relay.handBack(target)).toBe(true);
+  expect(device).toEqual([{ event: "takeover.hand_back", command_id: "c1" }]);
+  off();
+  expect(relay.handBack(target)).toBe(false);
+  expect(device).toHaveLength(1);
+});

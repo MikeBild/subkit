@@ -7,6 +7,7 @@ import {
   type TaskRunDecision,
   type TaskRunObservation,
   type TaskRunProgress,
+  waitsOnAnswer,
 } from "./run-state.ts";
 
 const NOW = new Date(FROZEN_NOW);
@@ -159,4 +160,11 @@ describe("the deadline rests while a run waits on an answer", () => {
     expect(decideAt(60_000, -1).state).toBe("waiting");
     expect(decideAt(-60_000, null).state).toBe("waiting");
   });
+});
+
+test("only a waiting run with a question or an approval waits on an answer", () => {
+  expect(waitsOnAnswer({ state: "waiting", waiting_reason: "question" })).toBe(true);
+  expect(waitsOnAnswer({ state: "waiting", waiting_reason: "approval" })).toBe(true);
+  expect(waitsOnAnswer({ state: "waiting", waiting_reason: null })).toBe(false);
+  expect(waitsOnAnswer({ state: "running", waiting_reason: "question" })).toBe(false);
 });
