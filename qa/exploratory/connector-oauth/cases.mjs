@@ -21,22 +21,24 @@ export async function markSeenToasts(page) {
 }
 
 // Runs in the browser. Visibility follows Playwright's rule: a non-empty box
-// and no `visibility: hidden`.
-function readToasts(nodes) {
+// and no `visibility: hidden`. `reasons` counts the toast's visible elements
+// whose own text is exactly the reason, the way an exact `getByText` count does:
+// an element counts unless a child element already carries the same text.
+function readToasts(nodes, reason) {
   const shown = element => {
     if (!element) return false;
     const box = element.getBoundingClientRect();
     return box.width > 0 && box.height > 0 && getComputedStyle(element).visibility !== 'hidden';
   };
-  const text = element => (element ? element.textContent.trim() : null);
+  const exact = element => element.textContent.trim() === reason;
   return nodes.map(node => {
     const title = node.querySelector('[data-title]');
-    const description = node.querySelector('[data-description]');
+    const reasons = [...node.querySelectorAll('*')].filter(element =>
+      exact(element) && ![...element.children].some(exact) && shown(element)).length;
     return {
-      title: text(title),
-      description: text(description),
+      title: title ? title.textContent.trim() : null,
       visible: shown(node) && shown(title),
-      description_visible: shown(description),
+      reasons,
     };
   });
 }
@@ -55,20 +57,21 @@ export async function awaitFeedback(page, decision, timeout = 20000) {
       });
     }), { selector: FRESH, title: FEEDBACK[decision] }, { timeout })
     .then(() => true, () => false);
-  const toasts = await page.locator(FRESH).evaluateAll(readToasts).catch(() => []);
+  const toasts = await page.locator(FRESH).evaluateAll(readToasts, REASON).catch(() => []);
   return { observed, toasts };
 }
 
 // `fresh` are the toasts the decision added to the open list, `observed` whether
 // the wait for the decision's visible feedback succeeded. Exactly one visible
 // toast with the decision's exact title is the list's reaction to one sign-in
-// signal; `observer_reason` counts its visible descriptions equal to REASON.
+// signal; `observer_reason` counts every visible element in it whose text is
+// exactly REASON, so a Deny toast passes only with exactly one such reason.
 export function observeFeedback(decision, fresh, observed) {
   const matches = fresh.filter(toast => toast.title === FEEDBACK[decision]);
   const shown = matches.filter(toast => toast.visible);
   return {
     observer_banner: observed === true && matches.length === 1 && shown.length === 1,
-    observer_reason: shown.filter(toast => toast.description_visible && toast.description === REASON).length,
+    observer_reason: shown.reduce((sum, toast) => sum + toast.reasons, 0),
   };
 }
 

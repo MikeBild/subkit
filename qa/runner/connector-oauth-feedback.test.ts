@@ -5,21 +5,12 @@ const { FEEDBACK, REASON, TOAST_SELECTOR, cockpitVerdict, observeFeedback } = aw
   new URL("../exploratory/connector-oauth/cases.mjs", import.meta.url).href
 );
 
-type Toast = {
-  title: string | null;
-  description: string | null;
-  visible: boolean;
-  description_visible: boolean;
-};
+type Toast = { title: string | null; visible: boolean; reasons: number };
 const id = "a0134fa5-0c2c-4983-9231-4e8b1d92392e";
-const toast = (title: string, description: string | null = null, visible = true): Toast => ({
-  title,
-  description,
-  visible,
-  description_visible: description !== null && visible,
-});
+// `reasons` is the number of visible elements in the toast whose text is exactly REASON.
+const toast = (title: string, reasons = 0, visible = true): Toast => ({ title, visible, reasons });
 const allowToast = toast(FEEDBACK.Allow);
-const denyToast = toast(FEEDBACK.Deny, REASON);
+const denyToast = toast(FEEDBACK.Deny, 1);
 const state = (present: boolean) => ({
   health: "ok",
   needs_reauth: false,
@@ -76,15 +67,14 @@ test("bug #1469: the v14.12.0 observation without page-level feedback still fail
 });
 
 test("bug #1469: hidden feedback or a timed-out wait fails closed", () => {
-  expect(observeFeedback("Allow", [toast(FEEDBACK.Allow, null, false)], true).observer_banner).toBe(
+  expect(observeFeedback("Allow", [toast(FEEDBACK.Allow, 0, false)], true).observer_banner).toBe(
     false,
   );
-  expect(
-    observeFeedback("Allow", [toast(FEEDBACK.Allow, null, false)], false).observer_banner,
-  ).toBe(false);
+  expect(observeFeedback("Allow", [toast(FEEDBACK.Allow, 0, false)], false).observer_banner).toBe(
+    false,
+  );
   expect(observeFeedback("Allow", [allowToast], false).observer_banner).toBe(false);
-  const hiddenReason = { ...denyToast, description_visible: false };
-  expect(observeFeedback("Deny", [hiddenReason], true)).toEqual({
+  expect(observeFeedback("Deny", [toast(FEEDBACK.Deny, 0)], true)).toEqual({
     observer_banner: true,
     observer_reason: 0,
   });
@@ -108,12 +98,13 @@ test("bug #1469: the Deny toast must carry exactly provider_error and the Allow 
     observer_banner: true,
     observer_reason: 0,
   });
-  for (const description of ["provider_error_extra", "xprovider_error", "provider_error: x"]) {
-    const feedback = observeFeedback("Deny", [toast(FEEDBACK.Deny, description)], true);
-    expect(feedback).toEqual({ observer_banner: true, observer_reason: 0 });
+  for (const reasons of [0, 2, 3]) {
+    const feedback = observeFeedback("Deny", [toast(FEEDBACK.Deny, reasons)], true);
+    expect(feedback).toEqual({ observer_banner: true, observer_reason: reasons });
     expect(cockpitVerdict(denyRow(feedback), denyEvidence)).toBe("failed");
   }
-  expect(observeFeedback("Allow", [toast(FEEDBACK.Allow, REASON)], true).observer_reason).toBe(1);
+  expect(observeFeedback("Deny", [toast(FEEDBACK.Deny, 1, false)], true).observer_reason).toBe(0);
+  expect(observeFeedback("Allow", [toast(FEEDBACK.Allow, 1)], true).observer_reason).toBe(1);
   const deny = denyRow(observeFeedback("Deny", [denyToast], true));
   expect(cockpitVerdict(deny, denyEvidence)).toBe("passed");
   expect(cockpitVerdict({ ...deny, observer_reason: 0 }, denyEvidence)).toBe("failed");
