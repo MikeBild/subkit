@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "d1bd597b26652a35c0d323401cd1879cad6d5b2a",
+  "source": "0d35382d18438d23d029737233021efa6233705a",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2962,12 +2962,27 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "The approval page shows the way. When a deletion still asks, the page links straight to the setting that controls it.",
         "Some things always ask. Entering credentials, and payments, sending and new accounts on a device, still need your confirmation."
       ]
+    },
+    {
+      "version": "v14.18.0",
+      "notes": [
+        "show browser work in the chat and let a person take over (#1599)"
+      ],
+      "highlights": [
+        "**Browser work in the chat.** The side panel shows the page, the steps and the status while SubKit works in the browser or in an app. The extra window is gone.",
+        "**Take over the page yourself.** When a site needs you, for example to sign in, you click and type in the live page in the side panel, in SubKit Desktop and in the web Cockpit, and then hand it back.",
+        "**Fewer questions, finished work.** Links, search, filters and declining cookies no longer ask. Orders, payments, messages and deletions still do. After your approval, SubKit carries on in the same turn.",
+        "**Answer tasks where you are.** Questions from a task can be answered in the chat it came from, on the agent page and in the inbox. Waiting for your answer no longer uses up the time limit of the run.",
+        "**More MCP servers.** You can enter a client secret for servers that need one. SubKit stores it encrypted and asks before it goes to a sign-in service at another address.",
+        "**Calmer updates.** SubKit Desktop no longer interrupts you with a dialog when an update is ready. You restart when it suits you.",
+        "**Security fixes in SubKit Desktop.** The browser’s local live stream is closed while SubKit works, and text that SubKit types no longer appears in the process list of your computer."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
     "notes": [
-      "show browser work in the chat and let a person take over (#1599)"
+      "keep workflow approvals when only a connection test path changes (#1604)"
     ],
     "highlights": null
   },
@@ -3419,6 +3434,10 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "**More MCP servers.** You can enter a client secret for servers that need one. SubKit stores it encrypted and asks before it goes to a sign-in service at another address.",
       "**Calmer updates.** SubKit Desktop no longer interrupts you with a dialog when an update is ready. You restart when it suits you.",
       "**Security fixes in SubKit Desktop.** The browser’s local live stream is closed while SubKit works, and text that SubKit types no longer appears in the process list of your computer."
+    ],
+    "14.18.1": [
+      "Connection tests no longer cost you approvals. When you add, change or remove the path that SubKit uses to test a connection, your approved workflows stay approved and their schedules keep running.",
+      "Real changes still ask. If a connector gets a new address or other settings that affect a workflow, SubKit still asks for your approval again."
     ]
   }
 };
