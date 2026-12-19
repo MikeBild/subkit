@@ -24,6 +24,13 @@ import {
 } from "../../audit/index.ts";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { Db } from "../../db/client.ts";
+import {
+  beforeKeyset,
+  cursorTimestamp,
+  formatKeysetCursor,
+  KEYSET_CURSOR_PATTERN,
+  parseKeysetCursor,
+} from "../../db/index.ts";
 import { catalogGroupOrder } from "../../db/list-result.ts";
 import {
   connectors,
@@ -101,9 +108,13 @@ export async function listFiles(
   const cursorOrder =
     !q.group_by && (!q.sort || q.sort === "created_at") && (!q.order || q.order === "desc");
   if (q.cursor && cursorOrder) {
-    const cursorDate = new Date(q.cursor);
-    if (!Number.isNaN(cursorDate.getTime())) {
-      tenantConds.push(lt(files.created_at, cursorDate));
+    if (KEYSET_CURSOR_PATTERN.test(q.cursor.trim())) {
+      tenantConds.push(beforeKeyset(files.created_at, files.id, parseKeysetCursor(q.cursor)));
+    } else {
+      const cursorDate = new Date(q.cursor);
+      if (!Number.isNaN(cursorDate.getTime())) {
+        tenantConds.push(lt(files.created_at, cursorDate));
+      }
     }
   }
 
@@ -123,15 +134,19 @@ export async function listFiles(
     .from(files)
     .where(and(eq(files.tenant_id, tenant_id), ...totalConds.slice(1)));
   const rows = await db
-    .select()
+    .select({ row: files, ts_cursor: cursorTimestamp(files.created_at) })
     .from(files)
     .where(and(eq(files.tenant_id, tenant_id), ...tenantConds.slice(1)))
-    .orderBy(...catalogGroupOrder(q.group_by, files.category), ordered, asc(files.id))
+    .orderBy(
+      ...catalogGroupOrder(q.group_by, files.category),
+      ordered,
+      cursorOrder ? desc(files.id) : asc(files.id),
+    )
     .limit(limit + 1)
     .offset(q.offset ?? 0);
 
   const hasMore = rows.length > limit;
-  const page = hasMore ? rows.slice(0, limit) : rows;
+  const page = (hasMore ? rows.slice(0, limit) : rows).map((r) => r.row);
   const pageIds = page.map((r) => r.id);
   const workflowCounts = await workflowUsageCounts(db, tenant_id, page);
   const conversationRows =
@@ -165,7 +180,9 @@ export async function listFiles(
   return {
     entries,
     total: Number(totalRow?.total ?? 0),
-    next_cursor: lastVisible ? lastVisible.created_at.toISOString() : null,
+    next_cursor: lastVisible
+      ? formatKeysetCursor({ ts: lastVisible.ts_cursor, id: lastVisible.row.id })
+      : null,
   };
 }
 
