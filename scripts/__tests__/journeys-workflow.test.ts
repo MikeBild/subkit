@@ -128,7 +128,7 @@ describe("journeys workflow wiring", () => {
     });
     const text = readFileSync(summary, "utf8");
     rmSync(dir, { recursive: true, force: true });
-    return { status: result.status, stdout: result.stdout, summary: text };
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr, summary: text };
   };
 
   test("report passes with a notice when prepare planned no matrix at all", () => {
@@ -182,11 +182,9 @@ describe("journeys workflow wiring", () => {
         },
       ]);
       expect(result.status).toBe(1);
-      expect(result.stdout).toContain("::error title=journeys-retest-not-passed::");
-      expect(result.stdout).toContain("::notice title=journeys-digest::");
-      expect(result.summary).toContain(
-        `requested-case (1469:requested-case) did not pass: ${status}`,
-      );
+      expect(result.stderr).toContain("::error title=journeys-retest-not-passed::");
+      expect(result.stdout).toContain("::error title=journeys-summary-failed::");
+      expect(result.summary).toContain(`Retest of requested-case (#1469) did not pass: ${status}`);
       expect(result.summary).toContain("The suite exited 1 without a receipt");
     }
   });

@@ -25,7 +25,7 @@ test("bug #1601: a retest whose suite ended blocked without a receipt is not pas
   });
 });
 
-test("a retest passes only when every report of the requested journey passed without error", () => {
+test("a retest passes only when every reported case of the requested journey passed", () => {
   const id = "requested";
   expect(retestVerdict([report("passed", [{ id, status: "passed" }])], id)).toEqual({
     kind: "passed",
@@ -35,10 +35,11 @@ test("a retest passes only when every report of the requested journey passed wit
   });
   for (const status of ["failed", "blocked", "inconclusive"])
     expect(retestVerdict([report("regression", [{ id, status }])], id).kind).toBe("not-passed");
+  // A lost SoFaKit receipt only withholds the verified comment (#1423); the journey itself passed.
   expect(
-    retestVerdict([report("passed", [{ id, status: "passed" }], { error: "publish failed" })], id)
+    retestVerdict([report("blocked", [{ id, status: "passed" }], { error: "ECONNRESET" })], id)
       .kind,
-  ).toBe("not-passed");
+  ).toBe("passed");
   expect(
     retestVerdict(
       [
