@@ -1036,7 +1036,40 @@ export const ModelStepSchema = z
   })
   .openapi("ModelStep");
 
+export const WebSearchStepSchema = z
+  .object({
+    kind: z.literal("web_search"),
+    ...baseStep,
+    query: z.string().min(1).openapi({
+      description:
+        "What to search the web for. Placeholders such as ${input.x} are filled in before the call.",
+    }),
+    instructions: z.string().min(1).optional().openapi({
+      description:
+        "How to read the search results and what to extract, for example scoring rules. Placeholders are filled in.",
+    }),
+    output_schema: z.record(z.string(), z.unknown()).openapi({
+      description:
+        "JSON Schema the extracted answer must match. It must admit the step's empty value: [] for an array schema, null otherwise.",
+    }),
+    connection: z.string().min(1).openapi({
+      description:
+        "Name (or id) of the workspace AI connection that runs the search. It must be an OpenAI or Anthropic connection.",
+    }),
+    model: z.string().min(1).optional().openapi({
+      description: "Model to use. Defaults to the provider's standard model.",
+    }),
+    max_results: z.number().int().min(1).max(50).optional().openapi({
+      description: "Upper bound for the number of results in an array answer. Defaults to 10.",
+    }),
+    allowed_domains: z.array(z.string().min(1)).max(100).optional().openapi({
+      description: 'Only search these domains, for example ["tesla.com"].',
+    }),
+  })
+  .openapi("WebSearchStep");
+
 export const StepSchema = z.discriminatedUnion("kind", [
+  WebSearchStepSchema,
   RequestStepSchema,
   TransformStepSchema,
   CallStepSchema,
@@ -1311,6 +1344,7 @@ export type StepDef = z.infer<typeof StepSchema>;
 export type RequestStep = z.infer<typeof RequestStepSchema>;
 export type TransformStep = z.infer<typeof TransformStepSchema>;
 export type ModelStep = z.infer<typeof ModelStepSchema>;
+export type WebSearchStep = z.infer<typeof WebSearchStepSchema>;
 export type CallStep = z.infer<typeof CallStepSchema>;
 export type WaitStep = z.infer<typeof WaitStepSchema>;
 export type WaitForEventStep = z.infer<typeof WaitForEventStepSchema>;

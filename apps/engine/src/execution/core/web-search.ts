@@ -1,4 +1,4 @@
-import { checkJsonSchemaContract, compileJsonSchemaContract } from "../json-schema-contract.ts";
+import { checkJsonSchemaContract } from "../json-schema-contract.ts";
 
 export const WEB_SEARCH_OUTPUT_INVALID = "web_search_output_invalid";
 export const WEB_SEARCH_OUTPUT_SCHEMA_INVALID = "web_search_output_schema_invalid";
@@ -10,8 +10,6 @@ export type WebSearchWarningCode =
   | typeof WEB_SEARCH_OUTPUT_SCHEMA_INVALID
   | typeof WEB_SEARCH_TIMEOUT
   | typeof WEB_SEARCH_RATE_LIMITED;
-
-export type WebSearchEmptyValue = [] | null;
 
 export interface WebSearchCitation {
   url: string;
@@ -43,14 +41,6 @@ export interface SettledWebSearch {
   warning: WebSearchWarning | null;
 }
 
-export type WebSearchSchemaAdmission =
-  | { ok: true; empty: WebSearchEmptyValue }
-  | {
-      ok: false;
-      code: "web_search_schema_invalid" | "web_search_schema_rejects_empty";
-      message: string;
-    };
-
 type JsonObject = Record<string, unknown>;
 
 function isObject(value: unknown): value is JsonObject {
@@ -65,31 +55,8 @@ function count(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
 }
 
-export function webSearchEmptyValue(schema: JsonObject): WebSearchEmptyValue {
+function emptyValueOf(schema: JsonObject): [] | null {
   return schema.type === "array" ? [] : null;
-}
-
-export function checkWebSearchSchemaAdmission(schema: JsonObject): WebSearchSchemaAdmission {
-  const compiled = compileJsonSchemaContract(schema);
-  if (!compiled.ok)
-    return {
-      ok: false,
-      code: "web_search_schema_invalid",
-      message: `web_search output_schema is not a valid JSON Schema: ${compiled.error}`,
-    };
-  const empty = webSearchEmptyValue(schema);
-  const check = checkJsonSchemaContract(empty, schema, "output_schema");
-  if (check.ok && check.valid) return { ok: true, empty };
-  const shown = empty === null ? "null" : "[]";
-  const hint =
-    empty === null
-      ? 'Allow null, for example "type": ["object", "null"].'
-      : "Remove minItems or other constraints that forbid an empty list.";
-  return {
-    ok: false,
-    code: "web_search_schema_rejects_empty",
-    message: `web_search output_schema must admit the empty value ${shown}, which the step returns when the search fails, times out or is rate-limited. ${hint}`,
-  };
 }
 
 function citation(url: unknown, title: unknown): WebSearchCitation | null {
@@ -209,7 +176,7 @@ function emptyWith(
   warning: WebSearchWarning,
   response: Pick<WebSearchResponse, "searches" | "tokens"> & { citations: WebSearchCitation[] },
 ): SettledWebSearch {
-  return { output: webSearchEmptyValue(schema), ...response, warning };
+  return { output: emptyValueOf(schema), ...response, warning };
 }
 
 export function settleWebSearch(input: {
@@ -288,7 +255,7 @@ export interface WebSearchProviderRequest {
 }
 
 function searchInstructions(input: WebSearchRequestInput): string {
-  const empty = webSearchEmptyValue(input.schema) === null ? "null" : "[]";
+  const empty = emptyValueOf(input.schema) === null ? "null" : "[]";
   return [
     input.instructions,
     `Search the web, then answer with JSON only that matches this JSON Schema: ${JSON.stringify(input.schema)}.`,
@@ -331,4 +298,115 @@ export function anthropicWebSearchRequest(input: WebSearchRequestInput): WebSear
       max_tokens: input.maxOutputTokens,
     },
   };
+}
+
+export type WebSearchProvider = "openai" | "anthropic";
+
+export const WEB_SEARCH_CONNECTION_MISSING = "web_search_connection_missing";
+export const WEB_SEARCH_CAPABILITY_MISSING = "web_search_capability_missing";
+export const WEB_SEARCH_PROVIDER_ERROR = "web_search_provider_error";
+export const WEB_SEARCH_DEFAULT_MAX_RESULTS = 10;
+export const WEB_SEARCH_MAX_RESULTS = 50;
+export const WEB_SEARCH_DEFAULT_TIMEOUT_MS = 120_000;
+
+export function webSearchProviderFor(kind: string): WebSearchProvider | null {
+  return kind === "openai" || kind === "anthropic" ? kind : null;
+}
+
+export function webSearchConnectionGap(
+  connection: string,
+  found: { name: string; kind: string } | null,
+): { code: string; message: string } | null {
+  if (!found)
+    return {
+      code: WEB_SEARCH_CONNECTION_MISSING,
+      message: `The web_search step names the AI connection "${connection}", which does not exist in this workspace. Connect an OpenAI or Anthropic model under Settings › AI and name it in the step's connection.`,
+    };
+  if (webSearchProviderFor(found.kind)) return null;
+  return {
+    code: WEB_SEARCH_CAPABILITY_MISSING,
+    message: `The AI connection "${found.name}" (${found.kind}) cannot search the web. Connect an OpenAI or Anthropic model, which offer web search, and name it in the step's connection.`,
+  };
+}
+
+export function webSearchRequest(
+  provider: WebSearchProvider,
+  input: WebSearchRequestInput,
+): WebSearchProviderRequest {
+  return provider === "openai" ? openAiWebSearchRequest(input) : anthropicWebSearchRequest(input);
+}
+
+export function parseWebSearchResponse(
+  provider: WebSearchProvider,
+  body: unknown,
+): WebSearchResponse {
+  return provider === "openai"
+    ? parseOpenAiWebSearchResponse(body)
+    : parseAnthropicWebSearchResponse(body);
+}
+
+export function webSearchUsage(body: unknown): { input_tokens: number; output_tokens: number } {
+  const usage = isObject(body) && isObject(body.usage) ? body.usage : {};
+  return { input_tokens: count(usage.input_tokens), output_tokens: count(usage.output_tokens) };
+}
+
+export type WebSearchHttpOutcome =
+  | { kind: "transport"; transport: WebSearchTransport }
+  | { kind: "failed"; code: string; message: string; status: number };
+
+export function classifyWebSearchHttp(
+  provider: WebSearchProvider,
+  status: number,
+  body: unknown,
+): WebSearchHttpOutcome {
+  if (status === 429) return { kind: "transport", transport: { kind: "rate_limited" } };
+  if (status === 408 || status === 504)
+    return { kind: "transport", transport: { kind: "timeout" } };
+  if (status >= 200 && status < 300)
+    return {
+      kind: "transport",
+      transport: { kind: "ok", response: parseWebSearchResponse(provider, body) },
+    };
+  const detail =
+    isObject(body) && isObject(body.error) && typeof body.error.message === "string"
+      ? `: ${body.error.message.slice(0, 300)}`
+      : "";
+  return {
+    kind: "failed",
+    code: WEB_SEARCH_PROVIDER_ERROR,
+    status,
+    message: `The web search provider answered HTTP ${status}${detail}`,
+  };
+}
+
+export interface WebSearchStepOutput {
+  data: unknown;
+  citations: WebSearchCitation[];
+  searches: number;
+}
+
+export function webSearchStepOutput(settled: SettledWebSearch): WebSearchStepOutput {
+  return { data: settled.output, citations: settled.citations, searches: settled.searches };
+}
+
+function unescapeDoubleDollar(text: string): string {
+  return text.replaceAll("$${", "${");
+}
+
+export function webSearchQueryText(
+  template: string,
+  tokens: ReadonlyArray<{ raw: string; span: { start: number; end: number } }>,
+  values: ReadonlyMap<string, unknown>,
+): string {
+  let out = "";
+  let cursor = 0;
+  for (const token of tokens) {
+    out += unescapeDoubleDollar(template.slice(cursor, token.span.start));
+    const value = values.get(token.raw);
+    if (!values.has(token.raw)) out += token.raw;
+    else out += typeof value === "string" ? value : (JSON.stringify(value) ?? "null");
+    cursor = token.span.end;
+  }
+  out += unescapeDoubleDollar(template.slice(cursor));
+  return out.replace(/\s+/g, " ").trim();
 }

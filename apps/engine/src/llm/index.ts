@@ -39,6 +39,7 @@ export {
   CATALOG_MODEL_PROVIDERS,
   type CatalogModelEntry,
   type CatalogModelProvider,
+  DEFAULT_MODELS,
   MODEL_BADGE_OUTPUT_PRICE,
   type ModelCatalogView,
   modelCatalogView,
@@ -116,7 +117,11 @@ export {
   readModelList,
 } from "./runtime/connection-model-response.ts";
 export { type ConnectionQuote, costOfConnectionCalls } from "./runtime/connection-pricing.ts";
-export { isLocalModelServer } from "./runtime/connection-transport.ts";
+export {
+  aiConnectionEndpoint,
+  fetchAiConnection,
+  isLocalModelServer,
+} from "./runtime/connection-transport.ts";
 export * from "./runtime/context-assembler.ts";
 export {
   CREATION_DONE_TOOLS,

@@ -36336,7 +36336,7 @@ export interface components {
             output_transform?: string;
             output_transform_function?: string;
             response_filters?: components["schemas"]["ResponseFilter"][];
-            steps: (components["schemas"]["RequestStepOutput"] | components["schemas"]["TransformStepOutput"] | components["schemas"]["CallStepOutput"] | components["schemas"]["WaitStepOutput"] | components["schemas"]["WaitForEventStepOutput"] | components["schemas"]["BranchStepOutput"] | components["schemas"]["ParallelStepOutput"] | components["schemas"]["ModelStepOutput"])[];
+            steps: (components["schemas"]["WebSearchStepOutput"] | components["schemas"]["RequestStepOutput"] | components["schemas"]["TransformStepOutput"] | components["schemas"]["CallStepOutput"] | components["schemas"]["WaitStepOutput"] | components["schemas"]["WaitForEventStepOutput"] | components["schemas"]["BranchStepOutput"] | components["schemas"]["ParallelStepOutput"] | components["schemas"]["ModelStepOutput"])[];
             timeout_ms?: number;
             /** @enum {string} */
             device_offline?: "wait" | "fail";
@@ -36357,6 +36357,66 @@ export interface components {
             mask?: string;
             /** @enum {string} */
             scope?: "FIELD" | "ITEM" | "ENTRY";
+        };
+        WebSearchStep: {
+            /** @enum {string} */
+            kind: "web_search";
+            id: string;
+            /**
+             * @default fail
+             * @enum {string}
+             */
+            on_error?: "fail" | "continue";
+            data_selector?: string;
+            timeout_ms?: number;
+            for_each?: string;
+            for_each_concurrency?: number;
+            /** @description What to search the web for. Placeholders such as ${input.x} are filled in before the call. */
+            query: string;
+            /** @description How to read the search results and what to extract, for example scoring rules. Placeholders are filled in. */
+            instructions?: string;
+            /** @description JSON Schema the extracted answer must match. It must admit the step's empty value: [] for an array schema, null otherwise. */
+            output_schema: {
+                [key: string]: unknown;
+            };
+            /** @description Name (or id) of the workspace AI connection that runs the search. It must be an OpenAI or Anthropic connection. */
+            connection: string;
+            /** @description Model to use. Defaults to the provider's standard model. */
+            model?: string;
+            /** @description Upper bound for the number of results in an array answer. Defaults to 10. */
+            max_results?: number;
+            /** @description Only search these domains, for example ["tesla.com"]. */
+            allowed_domains?: string[];
+        };
+        WebSearchStepOutput: {
+            /** @enum {string} */
+            kind: "web_search";
+            id: string;
+            /**
+             * @default fail
+             * @enum {string}
+             */
+            on_error: "fail" | "continue";
+            data_selector?: string;
+            timeout_ms?: number;
+            for_each?: string;
+            for_each_concurrency?: number;
+            /** @description What to search the web for. Placeholders such as ${input.x} are filled in before the call. */
+            query: string;
+            /** @description How to read the search results and what to extract, for example scoring rules. Placeholders are filled in. */
+            instructions?: string;
+            /** @description JSON Schema the extracted answer must match. It must admit the step's empty value: [] for an array schema, null otherwise. */
+            output_schema: {
+                [key: string]: unknown;
+            };
+            /** @description Name (or id) of the workspace AI connection that runs the search. It must be an OpenAI or Anthropic connection. */
+            connection: string;
+            /** @description Model to use. Defaults to the provider's standard model. */
+            model?: string;
+            /** @description Upper bound for the number of results in an array answer. Defaults to 10. */
+            max_results?: number;
+            /** @description Only search these domains, for example ["tesla.com"]. */
+            allowed_domains?: string[];
         };
         RequestStep: components["schemas"]["HttpRequestStep"] | components["schemas"]["GraphqlRequestStep"] | components["schemas"]["SqlRequestStep"] | components["schemas"]["S3RequestStep"] | components["schemas"]["SftpRequestStep"] | components["schemas"]["McpRequestStep"];
         RequestStepOutput: components["schemas"]["HttpRequestStepOutput"] | components["schemas"]["GraphqlRequestStepOutput"] | components["schemas"]["SqlRequestStepOutput"] | components["schemas"]["S3RequestStepOutput"] | components["schemas"]["SftpRequestStepOutput"] | components["schemas"]["McpRequestStepOutput"];
@@ -39228,7 +39288,7 @@ export interface components {
             output_transform?: string;
             output_transform_function?: string;
             response_filters?: components["schemas"]["ResponseFilter"][];
-            steps: (components["schemas"]["RequestStep"] | components["schemas"]["TransformStep"] | components["schemas"]["CallStep"] | components["schemas"]["WaitStep"] | components["schemas"]["WaitForEventStep"] | components["schemas"]["BranchStep"] | components["schemas"]["ParallelStep"] | components["schemas"]["ModelStep"])[];
+            steps: (components["schemas"]["WebSearchStep"] | components["schemas"]["RequestStep"] | components["schemas"]["TransformStep"] | components["schemas"]["CallStep"] | components["schemas"]["WaitStep"] | components["schemas"]["WaitForEventStep"] | components["schemas"]["BranchStep"] | components["schemas"]["ParallelStep"] | components["schemas"]["ModelStep"])[];
             timeout_ms?: number;
             /** @enum {string} */
             device_offline?: "wait" | "fail";
@@ -39266,7 +39326,7 @@ export interface components {
             output_transform?: string;
             output_transform_function?: string;
             response_filters?: components["schemas"]["ResponseFilter"][];
-            steps: (components["schemas"]["RequestStepOutput"] | components["schemas"]["TransformStepOutput"] | components["schemas"]["CallStepOutput"] | components["schemas"]["WaitStepOutput"] | components["schemas"]["WaitForEventStepOutput"] | components["schemas"]["BranchStepOutput"] | components["schemas"]["ParallelStepOutput"] | components["schemas"]["ModelStepOutput"])[];
+            steps: (components["schemas"]["WebSearchStepOutput"] | components["schemas"]["RequestStepOutput"] | components["schemas"]["TransformStepOutput"] | components["schemas"]["CallStepOutput"] | components["schemas"]["WaitStepOutput"] | components["schemas"]["WaitForEventStepOutput"] | components["schemas"]["BranchStepOutput"] | components["schemas"]["ParallelStepOutput"] | components["schemas"]["ModelStepOutput"])[];
             timeout_ms?: number;
             /** @enum {string} */
             device_offline?: "wait" | "fail";

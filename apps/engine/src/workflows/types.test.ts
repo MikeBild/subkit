@@ -35,6 +35,7 @@ describe("StepSchema — retired `tool` step is rejected", () => {
       "transform",
       "wait",
       "wait_for_event",
+      "web_search",
     ]);
   });
 
@@ -53,6 +54,13 @@ describe("StepSchema — retired `tool` step is rejected", () => {
         then_steps: ["a"],
       },
       { ...baseFields, kind: "parallel", branches: [["a"], ["b"]] },
+      {
+        ...baseFields,
+        kind: "web_search",
+        query: "Tesla Model Y 0% financing",
+        connection: "OpenAI",
+        output_schema: { type: ["object", "null"] },
+      },
     ];
     for (const s of samples) {
       const result = StepSchema.safeParse(s);

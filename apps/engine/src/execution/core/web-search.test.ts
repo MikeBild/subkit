@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   anthropicWebSearchRequest,
-  checkWebSearchSchemaAdmission,
   normalizeResultUrl,
   openAiWebSearchRequest,
   parseAnthropicWebSearchResponse,
@@ -11,7 +10,6 @@ import {
   WEB_SEARCH_OUTPUT_SCHEMA_INVALID,
   WEB_SEARCH_RATE_LIMITED,
   WEB_SEARCH_TIMEOUT,
-  webSearchEmptyValue,
 } from "./web-search.ts";
 
 const listingSchema = {
@@ -28,43 +26,6 @@ const offerSchema = {
   required: ["offers_zero_percent"],
   properties: { offers_zero_percent: { type: "boolean" } },
 };
-
-describe("web_search declared empty value", () => {
-  test("is [] for an array schema and null otherwise", () => {
-    expect(webSearchEmptyValue(listingSchema)).toEqual([]);
-    expect(webSearchEmptyValue(offerSchema)).toBeNull();
-    expect(webSearchEmptyValue({ type: "object" })).toBeNull();
-  });
-
-  test("admits schemas that accept their empty value", () => {
-    expect(checkWebSearchSchemaAdmission(listingSchema)).toEqual({ ok: true, empty: [] });
-    expect(checkWebSearchSchemaAdmission(offerSchema)).toEqual({ ok: true, empty: null });
-  });
-
-  test("refuses an array schema with minItems 1 and names the empty value", () => {
-    const result = checkWebSearchSchemaAdmission({ ...listingSchema, minItems: 1 });
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.code).toBe("web_search_schema_rejects_empty");
-    expect(result.message).toContain("[]");
-    expect(result.message).toContain("minItems");
-  });
-
-  test("refuses an object schema that does not admit null", () => {
-    const result = checkWebSearchSchemaAdmission({ type: "object" });
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.code).toBe("web_search_schema_rejects_empty");
-    expect(result.message).toContain("null");
-  });
-
-  test("refuses a schema that does not compile", () => {
-    const result = checkWebSearchSchemaAdmission({ type: "array", minItems: "one" });
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.code).toBe("web_search_schema_invalid");
-  });
-});
 
 describe("provider responses", () => {
   test("reads OpenAI Responses output text, url citations and search calls", () => {

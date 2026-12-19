@@ -212,7 +212,11 @@ export function deriveExecutionOutcome<
 export function fixedPlannedSteps(steps: readonly OutcomeDefinitionStep[]): number | null {
   return steps.length > 0 &&
     steps.every(
-      (step) => step.kind === "request" || step.kind === "transform" || step.kind === "model",
+      (step) =>
+        step.kind === "request" ||
+        step.kind === "transform" ||
+        step.kind === "model" ||
+        step.kind === "web_search",
     )
     ? steps.length
     : null;

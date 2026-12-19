@@ -20,6 +20,7 @@ import { runRequestStep } from "./steps/request.ts";
 import { runTransformStep } from "./steps/transform.ts";
 import { runWaitStep } from "./steps/wait.ts";
 import { runWaitForEventStep } from "./steps/wait-for-event.ts";
+import { runWebSearchStep } from "./steps/web-search.ts";
 import type { StepResult, StepRunContext } from "./types.ts";
 
 export interface RunStepOutcome {
@@ -399,6 +400,9 @@ export async function runStep(
       break;
     case "model":
       result = await runModelStep({ ctx, step, scope });
+      break;
+    case "web_search":
+      result = await runWebSearchStep({ ctx, step, scope });
       break;
     case "call":
       result =

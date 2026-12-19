@@ -111,7 +111,8 @@ export type StepWarningCode =
   | "graphql_partial_errors"
   | "mcp_remote_error"
   | "step_failed_continued"
-  | "held_preview_no_writes";
+  | "held_preview_no_writes"
+  | "web_search_empty_result";
 
 export const HELD_PREVIEW_WARNING_CODE = "held_preview_no_writes" as const;
 

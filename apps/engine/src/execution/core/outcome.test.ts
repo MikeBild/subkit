@@ -156,6 +156,15 @@ test("model steps count toward a fixed planned step count", () => {
   ).toBe(3);
 });
 
+test("a web_search step counts as one fixed planned step", () => {
+  expect(
+    fixedPlannedSteps([
+      { id: "search", kind: "web_search" },
+      { id: "shape", kind: "transform" },
+    ]),
+  ).toBe(2);
+});
+
 test("mixed fixed and dynamic steps do not advertise a fixed planned count", () => {
   expect(
     fixedPlannedSteps([

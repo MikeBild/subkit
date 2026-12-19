@@ -13651,6 +13651,9 @@
             "items": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/WebSearchStepOutput"
+                },
+                {
                   "$ref": "#/components/schemas/RequestStepOutput"
                 },
                 {
@@ -13753,6 +13756,175 @@
           "target",
           "action",
           "pattern"
+        ]
+      },
+      "WebSearchStep": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "web_search"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "on_error": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "continue"
+            ],
+            "default": "fail"
+          },
+          "data_selector": {
+            "type": "string"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "for_each": {
+            "type": "string"
+          },
+          "for_each_concurrency": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What to search the web for. Placeholders such as ${input.x} are filled in before the call."
+          },
+          "instructions": {
+            "type": "string",
+            "minLength": 1,
+            "description": "How to read the search results and what to extract, for example scoring rules. Placeholders are filled in."
+          },
+          "output_schema": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "JSON Schema the extracted answer must match. It must admit the step's empty value: [] for an array schema, null otherwise."
+          },
+          "connection": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Name (or id) of the workspace AI connection that runs the search. It must be an OpenAI or Anthropic connection."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model to use. Defaults to the provider's standard model."
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Upper bound for the number of results in an array answer. Defaults to 10."
+          },
+          "allowed_domains": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 100,
+            "description": "Only search these domains, for example [\"tesla.com\"]."
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "query",
+          "output_schema",
+          "connection"
+        ]
+      },
+      "WebSearchStepOutput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "web_search"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "on_error": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "continue"
+            ],
+            "default": "fail"
+          },
+          "data_selector": {
+            "type": "string"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "for_each": {
+            "type": "string"
+          },
+          "for_each_concurrency": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What to search the web for. Placeholders such as ${input.x} are filled in before the call."
+          },
+          "instructions": {
+            "type": "string",
+            "minLength": 1,
+            "description": "How to read the search results and what to extract, for example scoring rules. Placeholders are filled in."
+          },
+          "output_schema": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "JSON Schema the extracted answer must match. It must admit the step's empty value: [] for an array schema, null otherwise."
+          },
+          "connection": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Name (or id) of the workspace AI connection that runs the search. It must be an OpenAI or Anthropic connection."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model to use. Defaults to the provider's standard model."
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Upper bound for the number of results in an array answer. Defaults to 10."
+          },
+          "allowed_domains": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 100,
+            "description": "Only search these domains, for example [\"tesla.com\"]."
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "query",
+          "output_schema",
+          "connection",
+          "on_error"
         ]
       },
       "RequestStep": {
@@ -24531,6 +24703,9 @@
             "items": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/WebSearchStep"
+                },
+                {
                   "$ref": "#/components/schemas/RequestStep"
                 },
                 {
@@ -24680,6 +24855,9 @@
             "type": "array",
             "items": {
               "oneOf": [
+                {
+                  "$ref": "#/components/schemas/WebSearchStepOutput"
+                },
                 {
                   "$ref": "#/components/schemas/RequestStepOutput"
                 },
