@@ -7,6 +7,7 @@ import {
   requestIsWrite,
   retrySkip,
   stepLeavesRunWritten,
+  writeConnectionError,
 } from "./write-retry.ts";
 
 describe("graphqlOperationOf", () => {
@@ -73,6 +74,32 @@ describe("notRepeatedError", () => {
   test("other errors carry no retry facts", () => {
     expect(pickRetrySkipFacts(new Error("x"))).toBeNull();
     expect(pickRetrySkipFacts({ meta: { retry: { retried: true } } })).toBeNull();
+  });
+});
+
+describe("writeConnectionError", () => {
+  const retry = { retried: false, retry_skipped: "write_not_repeated" };
+
+  test("a lost connection says the write may have arrived and keeps the cause", () => {
+    const err = writeConnectionError({ message: "The socket was closed.", code: "ECONNRESET" });
+    expect(err.cause_kind).toBe("connection");
+    expect(err.message).toContain("(The socket was closed). It may have reached the target");
+    expect(pickRetrySkipFacts(err)).toMatchObject(retry);
+  });
+
+  test("a request SubKit blocked keeps its reason and does not claim it may have arrived", () => {
+    const err = writeConnectionError({
+      message: "private_ip_blocked: 10.0.0.1",
+      code: "egress_blocked",
+    });
+    expect(err.message).toBe("private_ip_blocked: 10.0.0.1");
+    expect(pickRetrySkipFacts(err)).toMatchObject(retry);
+  });
+
+  test("an error without a message has no empty cause", () => {
+    expect(writeConnectionError({}).message).toStartWith(
+      "The connection failed while sending a change. It may",
+    );
   });
 });
 
