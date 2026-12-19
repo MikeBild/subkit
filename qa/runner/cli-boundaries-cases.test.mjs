@@ -167,7 +167,7 @@ for (const fault of ['never-expires', 'cli-exit-zero', 'vague', 'fresh-refused']
 
 async function unicode(fault) {
   workspace('unicode-' + (fault ?? 'pass'));
-  const name = 'Übergabe 50%25_日本語.csv';
+  const name = 'Réception 50%25_日本語.csv';
   let bytes;
   return run(cases.runUnicodeDefaultDownload, {
     digest,

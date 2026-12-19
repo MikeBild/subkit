@@ -99,7 +99,7 @@ bun qa/runner/cli.ts run --target main --only cli-download-uses-original-unicode
 - Expiring key: a CLI-issued key expiring after 12 s works on the CLI and over HTTP,
   fails after its real expiry (CLI non-zero with an authentication diagnostic, HTTP 401),
   and a fresh key restores both. One-time keys never reach the receipt.
-- Unicode default download: the stored name `Übergabe 50%25_日本語.csv` and its bytes are
+- Unicode default download: the stored name `Réception 50%25_日本語.csv` and its bytes are
   reread by the reader; `files download <id>` without `--output` must add exactly that
   file with the same SHA-256. The exploratory `resume-and-names` batch calls the same case.
 

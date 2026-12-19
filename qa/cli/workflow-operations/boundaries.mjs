@@ -144,8 +144,8 @@ export async function runUnicodeDefaultDownload({ check, cli, digest, readback }
   await check('cli-download-uses-original-unicode-filename-by-default',
     'Default CLI download preserves the exact independent HTTP filename, including literal percent text and Unicode.',
     async (row, observed) => {
-      const name = 'Übergabe 50%25_日本語.csv';
-      const bytes = Buffer.from('position,menge\nÄ,50\n');
+      const name = 'Réception 50%25_日本語.csv';
+      const bytes = Buffer.from('position,quantity\nÉ,50\n');
       mkdirSync('upload-source', { recursive: true });
       writeFileSync('upload-source/' + name, bytes);
       const upload = await cli(row, ['files', 'upload', 'upload-source/' + name, '--json']);
