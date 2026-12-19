@@ -30,7 +30,7 @@ test("a new workspace reads the standard profile with the fixed kinds listed", a
     profile: "standard",
     classes: PROFILE_MODES.standard,
     profiles: PROFILE_MODES,
-    fixed: ["delete_revoke", "credentials", "device_sensitive"],
+    fixed: ["credentials", "device_sensitive"],
     policy: "approvals.classes",
   });
 });
@@ -65,12 +65,26 @@ test("an admin picks a profile or sets single kinds; custom modes read as custom
   expect(entries.every((entry) => entry.actor === admin.payload.user_id)).toBe(true);
 });
 
+test("an admin allows deleting; quick keeps it and still reads as quick, standard resets it", async () => {
+  const admin = await login("approval-classes-delete");
+  const allowed = { ...PROFILE_MODES.quick, delete_revoke: "allow" };
+  expect(await (await put(admin, { classes: allowed })).json()).toMatchObject({
+    profile: "quick",
+    classes: allowed,
+  });
+  expect(await (await put(admin, { profile: "quick" })).json()).toMatchObject({ classes: allowed });
+  expect(await (await put(admin, { profile: "standard" })).json()).toMatchObject({
+    profile: "standard",
+    classes: PROFILE_MODES.standard,
+  });
+});
+
 test("invalid bodies are refused: unknown profile, missing kind, a fixed kind, an unknown mode", async () => {
   const admin = await login("approval-classes-invalid");
   for (const body of [
     { profile: "anything" },
     { classes: { subkit_changes: "allow" } },
-    { classes: { ...PROFILE_MODES.quick, delete_revoke: "allow" } },
+    { classes: { ...PROFILE_MODES.quick, credentials: "allow" } },
     { classes: { ...PROFILE_MODES.quick, runs: "sometimes" } },
     { profile: "quick", classes: PROFILE_MODES.quick },
   ])

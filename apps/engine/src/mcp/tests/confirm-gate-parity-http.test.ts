@@ -326,10 +326,10 @@ describe("confirm gate parity through the real MCP route — delete_workflow", (
     expect(body.status).toBe("needs_confirm");
     expect(body.tool).toBe("delete_workflow");
     expect(body.reason).toEqual({
-      class: "guard",
-      rule_id: "write_gate",
-      scope: "builtin",
-      change_url: "/cockpit/settings?area=rules",
+      class: "approval_class",
+      rule_id: "approvals.classes.delete_revoke",
+      scope: "workspace",
+      change_url: "/cockpit/settings?area=rules#approval-classes",
     });
     expect(body.policy_mode).toBe("confirm_before_execution");
     const toolCallId = body.tool_call_id;

@@ -87,7 +87,7 @@ export const shellEn = {
   "workspace.approvalClasses.profileHint.standard":
     "Asks before every kind below except signing in. Your own sign-in in the browser is the confirmation.",
   "workspace.approvalClasses.profileHint.quick":
-    "Runs every kind below without asking. Deleting, revoking and credentials still ask.",
+    "Runs the kinds below without asking. You decide about deleting and revoking in their own row.",
   "workspace.approvalClasses.profileHint.custom":
     "You changed single rows. Pick a profile to start from its settings again.",
   "workspace.approvalClasses.column.kind": "Kind",
@@ -121,6 +121,8 @@ export const shellEn = {
   "workspace.approvalClasses.linked.egressExamples":
     "Full connector responses for AI clients and API keys",
   "workspace.approvalClasses.linked.perConnector": "Set per connector in your rules",
+  "workspace.approvalClasses.deleteWarning":
+    "SubKit deletes and revokes without asking. Much of it cannot be undone.",
   "workspace.approvalClasses.alwaysAsks": "Always asks",
   "workspace.approvalClasses.askFirstNote":
     "Anyone who turned on “Ask before writing” is still asked.",
@@ -396,7 +398,7 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvalClasses.profileHint.standard":
     "Fragt bei jeder Art unten außer beim Anmelden. Deine eigene Anmeldung im Browser ist die Bestätigung.",
   "workspace.approvalClasses.profileHint.quick":
-    "Führt jede Art unten ohne Rückfrage aus. Löschen, Widerrufen und Zugangsdaten fragen weiter.",
+    "Führt die Arten unten ohne Rückfrage aus. Über Löschen und Widerrufen entscheidest du in der eigenen Zeile.",
   "workspace.approvalClasses.profileHint.custom":
     "Du hast einzelne Zeilen geändert. Wähle ein Profil, um wieder mit seinen Einstellungen zu starten.",
   "workspace.approvalClasses.column.kind": "Art",
@@ -430,6 +432,8 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvalClasses.linked.egressExamples":
     "Vollständige Konnektor-Antworten für KI-Clients und API-Keys",
   "workspace.approvalClasses.linked.perConnector": "Pro Konnektor in deinen Regeln festlegen",
+  "workspace.approvalClasses.deleteWarning":
+    "SubKit löscht und widerruft ohne Rückfrage. Vieles davon lässt sich nicht rückgängig machen.",
   "workspace.approvalClasses.alwaysAsks": "Fragt immer",
   "workspace.approvalClasses.askFirstNote":
     "Wer „Vor dem Schreiben fragen“ eingeschaltet hat, wird weiter gefragt.",

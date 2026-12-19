@@ -125,8 +125,22 @@ describe("approval settings over a real MCP connection", () => {
 
     const removal = await call("delete_schedule", { id: UNKNOWN });
     expect(removal).toMatchObject({ status: "needs_confirm", tool: "delete_schedule" });
-    expect((removal.reason as { change_url: string }).change_url).not.toContain(
-      "#approval-classes",
+    expect(removal.reason).toMatchObject({
+      rule_id: "approvals.classes.delete_revoke",
+      change_url: "/cockpit/settings?area=rules#approval-classes",
+    });
+  });
+
+  test("deleting allowed: the tool runs without a link and is audited", async () => {
+    await changeApprovalClasses(suite.http.db, {
+      tenant_id: suite.http.tenantId,
+      next: { ...PROFILE_MODES.quick, delete_revoke: "allow" },
+      actor_id: suite.http.userId,
+    });
+    const removal = await call("delete_schedule", { id: UNKNOWN });
+    expect(removal.status).not.toBe("needs_confirm");
+    expect(await skipped("delete_schedule")).toContainEqual(
+      expect.objectContaining({ policy: "approvals.classes", reason: "delete_revoke" }),
     );
   });
 

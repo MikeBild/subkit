@@ -6,6 +6,7 @@ import {
   APPROVAL_CLASS_OF_TOOL,
   APPROVAL_CLASSES_POLICY,
   type ApprovalClassModes,
+  type ApprovalProfile,
   changeApprovalClasses,
   PROFILE_MODES,
   readApprovalClasses,
@@ -61,13 +62,15 @@ async function person(email: string) {
   return dbPrincipal({ id: row.id, kind: "user" });
 }
 
-async function setModes(next: ApprovalClassModes, actor_id: string) {
+async function setModes(next: ApprovalClassModes | ApprovalProfile, actor_id: string) {
   await changeApprovalClasses(testDb.db, {
     tenant_id: dbPrincipal().tenant_id,
     next,
     actor_id,
   });
 }
+
+const ALL_ALLOWED: ApprovalClassModes = { ...PROFILE_MODES.quick, delete_revoke: "allow" };
 
 const ARGS = { id: "22222222-2222-4222-8222-222222222222", name: "Example" };
 
@@ -152,7 +155,7 @@ describe("tools/dispatcher — kinds of confirmation set per workspace", () => {
 
   test("every switchable tool runs without a grant once its kind is allowed, and is audited", async () => {
     const principal = await person("quick@test.local");
-    await setModes(PROFILE_MODES.quick, principal.id);
+    await setModes(ALL_ALLOWED, principal.id);
     const switchable = Object.entries(APPROVAL_CLASS_OF_TOOL).filter(
       ([, kind]) => kind in PROFILE_MODES.quick,
     );
@@ -206,16 +209,37 @@ describe("tools/dispatcher — kinds of confirmation set per workspace", () => {
     expect(runs).toEqual([]);
   });
 
-  test("deleting, revoking and creating credentials ask under every profile", async () => {
+  test("no profile lets deleting, revoking or creating credentials run", async () => {
     const principal = await person("fixed@test.local");
-    await setModes(PROFILE_MODES.quick, principal.id);
+    await setModes("quick", principal.id);
     for (const [tool, kind] of Object.entries(APPROVAL_CLASS_OF_TOOL)) {
       if (kind !== "delete_revoke" && kind !== "credentials") continue;
+      const before = await skippedRows(tool);
       const { envelope, runs } = await call(principal, tool, ARGS);
       expect({ tool, status: envelope.status }).toEqual({ tool, status: "needs_confirm" });
       expect(runs).toEqual([]);
-      expect(await skippedRows(tool)).toEqual([]);
+      expect(await skippedRows(tool)).toEqual(before);
       expect(await grantAction(envelope)).toMatchObject({ approval_class: kind });
+    }
+  });
+
+  test("creating credentials asks even when deleting is allowed", async () => {
+    const principal = await person("credentials-fixed@test.local");
+    await setModes(ALL_ALLOWED, principal.id);
+    const { envelope, runs } = await call(principal, "create_api_key", ARGS);
+    expect(envelope.status).toBe("needs_confirm");
+    expect(runs).toEqual([]);
+  });
+
+  test("picking quick keeps an allowed deletion; careful and standard set it back to ask", async () => {
+    const principal = await person("profile-delete@test.local");
+    const stored = () => readApprovalClasses(testDb.db, principal.tenant_id);
+    for (const reset of ["standard", "careful"] as const) {
+      await setModes({ ...PROFILE_MODES.standard, delete_revoke: "allow" }, principal.id);
+      await setModes("quick", principal.id);
+      expect(await stored()).toEqual(ALL_ALLOWED);
+      await setModes(reset, principal.id);
+      expect(await stored()).toEqual(PROFILE_MODES[reset]);
     }
   });
 
@@ -334,6 +358,10 @@ describe("runConfirmGate — the same kinds apply on every channel", () => {
       await setModes({ ...PROFILE_MODES.standard, runs: "allow" }, principal.id);
       expect((await gate("rerun_execution")).kind).toBe("proceed");
       expect((await gate("delete_workflow")).kind).toBe("needs_confirm");
+      await setModes({ ...PROFILE_MODES.standard, delete_revoke: "allow" }, principal.id);
+      for (const [tool, kind] of Object.entries(APPROVAL_CLASS_OF_TOOL))
+        if (kind === "delete_revoke")
+          expect({ tool, kind: (await gate(tool)).kind }).toEqual({ tool, kind: "proceed" });
       await setModes(PROFILE_MODES.careful, principal.id);
       expect((await gate("authenticate_oauth")).kind).toBe("needs_confirm");
     });
