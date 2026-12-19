@@ -21,6 +21,7 @@ import {
   createMutationRuntimeSnapshot,
   sealMutationRuntimeSnapshot,
   validateMutationRuntimeSnapshot,
+  verifyRetainedMutationRuntimeSnapshot,
 } from "./audit/mutation-runtime-snapshot.ts";
 import { planMutationBatches } from "./audit/mutation-scheduler.ts";
 import { buildMutationShardConfig } from "./audit/mutation-shard-config.ts";
@@ -34,6 +35,7 @@ import {
 } from "./audit/mutation-union.ts";
 import {
   createMutationValidationTicket,
+  verifyRetainedMutationValidationTicket,
   writeMutationValidationTicket,
 } from "./audit/mutation-validation-ticket.ts";
 import {
@@ -590,6 +592,40 @@ export function verifyPublishedMutationUnion(repo: string, unionPath: string): s
     errors.push("union manifest_sha256 differs from its frozen wave");
   if (union.target_count !== loaded.entries.length)
     errors.push("union target_count differs from the target inventory");
+  const ticketPath = join(runRoot, "mutation-validation-ticket.json");
+  const ticketText = existsSync(ticketPath) ? readFileSync(ticketPath, "utf8") : null;
+  if (ticketText === null) return [...errors, "release mutation run has no validation ticket"];
+  const ticketSha256 = hash(ticketText);
+  const retained = verifyRetainedMutationValidationTicket({
+    repo,
+    runRoot,
+    runId,
+    wave: loaded.wave,
+    manifestText: loaded.manifestText,
+    ticketText,
+  });
+  errors.push(...retained.errors);
+  const { ticket } = retained;
+  if (retained.errors.length === 0) {
+    try {
+      verifyRetainedMutationRuntimeSnapshot({
+        path: join(repo, ticket.runtime_snapshot_path),
+        sha256: ticket.runtime_snapshot_sha256,
+        sealSha256: ticket.runtime_snapshot_seal_sha256,
+        expected: {
+          wave_id: loaded.wave.wave_id,
+          run_id: runId,
+          source_freeze_sha256: loaded.wave.source_freeze_sha256,
+          manifest_sha256: manifestSha256,
+          artifact_digest_sha256: ticket.runtime_artifact_digest_sha256,
+        },
+      });
+    } catch (error) {
+      errors.push(
+        `release runtime snapshot does not verify: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
   const references = Array.isArray(union.shards)
     ? (union.shards as { id?: unknown; receipt_sha256?: unknown }[])
     : [];
@@ -617,14 +653,17 @@ export function verifyPublishedMutationUnion(repo: string, unionPath: string): s
       not_applicable?: unknown;
       parent_validation_ticket_path?: unknown;
       parent_validation_ticket_sha256?: unknown;
+      runtime_snapshot_sha256?: unknown;
+      runtime_artifact_digest_sha256?: unknown;
     };
-    const ticketPath = join(runRoot, "mutation-validation-ticket.json");
     if (
       receipt.parent_validation_ticket_path !== relative(repo, ticketPath) ||
-      !existsSync(ticketPath) ||
-      receipt.parent_validation_ticket_sha256 !== hash(readFileSync(ticketPath))
+      receipt.parent_validation_ticket_sha256 !== ticketSha256
     )
       errors.push(`shard ${id} receipt is not bound to this run's validation ticket`);
+    for (const field of ["runtime_snapshot_sha256", "runtime_artifact_digest_sha256"] as const)
+      if (receipt[field] !== ticket[field])
+        errors.push(`shard ${id} receipt ${field} differs from its run's validation ticket`);
     const applicable = receipt.not_applicable === undefined;
     shards.push({
       id,

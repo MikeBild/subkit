@@ -608,3 +608,61 @@ export function validateParentMutationValidationTicket(input: {
     writeFileStamp(stampPath, parent.sha256, fileState);
   return { ticket, wave, manifestText, ticketSha256: parent.sha256, reusedFileStamp };
 }
+
+export function verifyRetainedMutationValidationTicket(input: {
+  repo: string;
+  runRoot: string;
+  runId: string;
+  wave: MutationWaveManifest;
+  manifestText: string;
+  ticketText: string;
+}): { ticket: MutationValidationTicket; errors: string[] } {
+  let ticket: MutationValidationTicket;
+  try {
+    ticket = JSON.parse(input.ticketText) as MutationValidationTicket;
+  } catch {
+    return {
+      ticket: {} as MutationValidationTicket,
+      errors: ["validation ticket is not valid JSON"],
+    };
+  }
+  if (!ticket || typeof ticket !== "object" || Array.isArray(ticket))
+    return { ticket: {} as MutationValidationTicket, errors: ["validation ticket is invalid"] };
+  const { wave } = input;
+  const expected: [keyof MutationValidationTicket, unknown][] = [
+    ["version", 1],
+    ["wave_id", wave.wave_id],
+    ["run_id", input.runId],
+    ["manifest_sha256", sha(input.manifestText)],
+    ["manifest_semantic_sha256", semanticHash(input.manifestText)],
+    ["source_freeze_sha256", wave.source_freeze_sha256],
+    ["test_freeze_sha256", wave.test_freeze_sha256],
+    ["config_sha256", wave.config_sha256],
+    ["lock_sha256", wave.lock_sha256],
+    ["equivalence_manifest_sha256", wave.equivalence_manifest_sha256],
+    ["dynamic_import_ledger_sha256", wave.dynamic_import_ledger_sha256],
+    ["quality_policy_sha256", wave.quality_policy_sha256],
+    ["target_digest_sha256", wave.target_digest_sha256],
+    ["runtime_artifact_digest_sha256", wave.runtime_artifact_digest_sha256],
+    ["closure_sha256", digestCanonical(shards(wave))],
+  ];
+  const errors = expected.flatMap(([field, value]) =>
+    ticket[field] === value ? [] : [`validation ticket ${field} differs from its run`],
+  );
+  const snapshotRoot = `${relative(input.repo, input.runRoot)}/runtime-snapshots/`;
+  if (
+    typeof ticket.runtime_snapshot_path !== "string" ||
+    !canonicalRepoPath(ticket.runtime_snapshot_path) ||
+    !ticket.runtime_snapshot_path.startsWith(snapshotRoot) ||
+    ticket.runtime_snapshot_path.slice(snapshotRoot.length).includes("/")
+  )
+    errors.push("validation ticket runtime_snapshot_path is outside its run");
+  if (
+    typeof ticket.runtime_snapshot_sha256 !== "string" ||
+    !SHA256.test(ticket.runtime_snapshot_sha256) ||
+    typeof ticket.runtime_snapshot_seal_sha256 !== "string" ||
+    !SHA256.test(ticket.runtime_snapshot_seal_sha256)
+  )
+    errors.push("validation ticket runtime snapshot digests are invalid");
+  return { ticket, errors };
+}
