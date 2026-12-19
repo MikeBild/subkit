@@ -22,8 +22,11 @@
 - exits 77 (runner verdict `blocked`) when the host is not Apple Silicon macOS with Accessibility;
 - starts the bundled Engine fixture with the QA OIDC provider (`signin_fixture=True`, `QA_SIGNIN_*`) and
   signs the Desktop in through the browser (as in `desktop-signin-keeps-session-not-password`);
-- has an operator API key for that fixture (`bundled-server-oidc/config/vault-setup.json`) and mints
-  person-owned, short-lived reader keys (`vault_native.run_chat`), which gives the independent HTTP channel.
+- has an operator API key for that fixture and mints person-owned, short-lived reader keys (as
+  `vault_native.run_chat` does), which gives the independent HTTP channel. The operator key is the bootstrap
+  workspace key the sign-in fixture hands over as `QA_SIGNIN_READBACK_KEY` (bug #1581); the person is the
+  `GET /v1/identity/whoami` answer for that key (`kind: user`). `bundled-server-oidc/config/vault-setup.json`
+  (written only with `QA_VAULT_NIGHTLY=1`) remains the fallback with its recorded `user_id`.
 
 ### Steps (native, Swift driver ops that exist today)
 
@@ -67,7 +70,8 @@ criterion changes.
 - `qa/desktop/nightly/tray_capture.py`: the pure verdict `check_tray_capture`, the readback `read_back` and the
   imperative edge `collect` (person-owned reader key minted through the fixture operator key, removed afterwards).
 - `Journey.readback`: `run.py` calls it once after the phases (also after a failed native assertion) and keeps the
-  result in the receipt under `readback`. Without the fixture's operator key the case is `blocked`, never `failed`.
+  result in the receipt under `readback`. Without either operator key source the case is skipped with the same reason as
+  the other HTTP readback journeys (`skip_reason`), never `failed`. The receipt names the key source, never a key.
 - `{capture_text}`: a unique `QA-9 capture <hex>` per run, typed into the quick note.
 
 ## Audit

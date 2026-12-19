@@ -65,7 +65,7 @@ NEVER_READY_FIXTURE = textwrap.dedent("""\
 
 def signin_journey():
     return next(j for j in journeys.JOURNEYS if j.signin_fixture and not j.blocked and not j.update_from_previous
-                and not j.http_readback and not j.engine_outage)
+                and not j.http_readback and not j.readback and not j.engine_outage)
 
 
 def plain_journey():

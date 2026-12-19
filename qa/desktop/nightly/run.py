@@ -655,8 +655,6 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             ctx.folder_real = os.path.realpath(folder)
             mapping.update(folder=ctx.folder_real, folder_name=folder.name,
                            folder_display="~/" + os.path.relpath(ctx.folder_real, os.path.realpath(Path.home())))
-        if journey.readback and not tray_capture.readback_available(os.environ.get("QA_RUNTIME")):
-            blocked = "the bundled Engine fixture has no operator key for the independent HTTP readback"
         if journey.signin_fixture and not blocked:
             # Desktop hands the sign-in to the default browser; make that a browser that keeps the
             # fixture's Secure session cookie on http://localhost before the app starts (issue #13).
@@ -1232,7 +1230,8 @@ def skip_reason(journey, skips: dict, previous=None) -> str | None:
     if journey.signin_fixture and not all(os.environ.get(k) for k in (
             "QA_SIGNIN_ORIGIN", "QA_SIGNIN_IDP_ORIGIN", "QA_SIGNIN_ENGINE_LOG", "QA_SIGNIN_DRIVER")):
         return "skipped: the bundled Engine sign-in fixture did not start in this run"
-    if journey.http_readback and not os.environ.get("QA_SIGNIN_READBACK_KEY"):
+    if ((journey.http_readback and not os.environ.get("QA_SIGNIN_READBACK_KEY")) or (
+            journey.readback and not tray_capture.readback_available(os.environ, os.environ.get("QA_RUNTIME")))):
         return "skipped: the sign-in fixture provided no readback key for the independent HTTP readback"
     if journey.engine_outage and not os.environ.get("QA_SIGNIN_ENGINE_CONTROL"):
         return "skipped: the sign-in fixture cannot stop and restart its Engine (QA_SIGNIN_ENGINE_CONTROL)"

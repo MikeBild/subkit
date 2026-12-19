@@ -2,8 +2,9 @@
 
 The verdict (`check_tray_capture`) is pure: it reads the tray titles the native driver captured, the
 driver's timestamps and an independent HTTP readback. `collect` is the imperative edge: it mints a
-short-lived reader key owned by the signed-in person through the fixture's operator key and reads the
-intake item and the new conversations over the bundled Engine's HTTP API, never through the Desktop.
+short-lived reader key owned by the signed-in person through the fixture's operator key (the sign-in
+fixture's QA_SIGNIN_READBACK_KEY, else vault-setup.json) and reads the intake item and the new
+conversations over the bundled Engine's HTTP API, never through the Desktop. No key is ever logged.
 """
 from __future__ import annotations
 
@@ -132,25 +133,54 @@ def read_back(reader, text: str, since: str) -> dict:
     return {"items": items, "conversations": conversations}
 
 
-def collect(ctx) -> dict:
-    """The independent HTTP readback, with a reader key that is not the Desktop's session."""
-    import vault_readback as readback
+def _engine(origin, key):
+    import vault_readback
 
-    setup = Path(os.environ["QA_RUNTIME"]) / SETUP
-    cfg = json.loads(setup.read_text())
-    operator = readback.FixtureEngine(ctx.signin_origin, cfg["api_key"])
-    person = str(UUID(cfg["user_id"]))
+    return vault_readback.FixtureEngine(origin, key)
+
+
+def operator_key(environ, runtime) -> dict | None:
+    """Where the fixture operator key comes from: the sign-in fixture's readback key (bug #1581), else the
+    vault fixture's `vault-setup.json`. The person is only known up front from the latter."""
+    if environ.get("QA_SIGNIN_READBACK_KEY"):
+        return {"source": "sign-in fixture readback key", "api_key": environ["QA_SIGNIN_READBACK_KEY"],
+                "user_id": None}
+    setup = Path(runtime) / SETUP if runtime else None
+    if setup and setup.is_file():
+        cfg = json.loads(setup.read_text())
+        return {"source": "vault-setup.json", "api_key": cfg["api_key"], "user_id": cfg["user_id"]}
+    return None
+
+
+def person_of(whoami: dict) -> str:
+    """The bootstrap key belongs to the workspace's first user; anything else cannot own a reader key."""
+    if whoami.get("kind") != "user":
+        raise RuntimeError("the fixture readback key does not belong to a person")
+    return str(UUID(str(whoami.get("id"))))
+
+
+def collect(ctx, environ=None) -> dict:
+    """The independent HTTP readback, with a reader key that is not the Desktop's session."""
+    environ = os.environ if environ is None else environ
+    operator_cfg = operator_key(environ, environ.get("QA_RUNTIME"))
+    if operator_cfg is None:
+        raise RuntimeError("the sign-in fixture provided no readback key for the independent HTTP readback")
+    operator = _engine(ctx.signin_origin, operator_cfg["api_key"])
+    person = (str(UUID(operator_cfg["user_id"])) if operator_cfg["user_id"]
+              else person_of(operator.get("/v1/identity/whoami")))
     with ExitStack() as cleanup:
         expires = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat(timespec="seconds")
         data = operator.request("POST", "/v1/identity/api-keys", {
             "owner_kind": "user", "owner_id": person, "name": "Desktop QA tray capture reader",
             "expires_at": expires.replace("+00:00", "Z")}, 201)
         cleanup.callback(operator.request, "DELETE", "/v1/identity/api-keys/" + str(UUID(data["id"])), status=204)
-        reader = readback.FixtureEngine(ctx.signin_origin, data["plaintext_key"])
+        reader = _engine(ctx.signin_origin, data["plaintext_key"])
         if reader.get("/v1/identity/whoami").get("id") != person:
             raise RuntimeError("the reader key does not belong to the signed-in person")
-        return read_back(reader, ctx.capture_text, ctx.captures.get("chat_at") or "")
+        return {"operator": operator_cfg["source"],
+                **read_back(reader, ctx.capture_text, ctx.captures.get("chat_at") or "")}
 
 
-def readback_available(runtime: str | None) -> bool:
-    return bool(runtime) and (Path(runtime) / SETUP).is_file()
+def readback_available(environ, runtime: str | None) -> bool:
+    """An operator key exists for the readback, without reading or parsing it."""
+    return bool(environ.get("QA_SIGNIN_READBACK_KEY")) or (bool(runtime) and (Path(runtime) / SETUP).is_file())

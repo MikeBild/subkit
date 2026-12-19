@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """QA-9: the tray capture verdict and its HTTP readback, without launching SubKit."""
+import json
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import journeys  # noqa: E402
+import run  # noqa: E402
 import tray_capture as tc  # noqa: E402
 
 ITEM = "11111111-2222-4333-8444-555555555555"
@@ -154,6 +159,130 @@ class RegistrationTest(unittest.TestCase):
         self.assertIn(["Review in chat"], pressed)
         self.assertNotIn(["Im Chat besprechen"], pressed)
         self.assertIn("menu_signed_in", [s.get("as") for s in steps])
+
+
+PERSON = "33333333-2222-4333-8444-555555555555"
+READER_KEY_ID = "44444444-2222-4333-8444-555555555555"
+SIGNIN_KEY = "sk_signin_bootstrap_secret"
+VAULT_KEY = "sk_vault_setup_secret"
+READER_KEY = "sk_minted_reader_secret"
+SIGNIN_ENV = {"QA_SIGNIN_ORIGIN": "http://localhost:1", "QA_SIGNIN_IDP_ORIGIN": "http://localhost:2",
+              "QA_SIGNIN_ENGINE_LOG": "/tmp/engine.log", "QA_SIGNIN_DRIVER": "/tmp/driver"}
+
+
+class FakeEngine:
+    """The fixture Engine over HTTP: the operator mints and deletes, the minted key reads."""
+
+    def __init__(self, log, whoami=None):
+        self.log, self.whoami = log, {"id": PERSON, "kind": "user"} if whoami is None else whoami
+
+    def __call__(self, origin, key):
+        engine = self
+
+        class Client:
+            def get(self, path):
+                return self.request("GET", path)
+
+            def request(self, method, path, body=None, status=200):
+                engine.log.append((key, method, path.split("?")[0], body))
+                if path == "/v1/identity/whoami":
+                    return engine.whoami if key != READER_KEY else {"id": PERSON, "kind": "user"}
+                if method == "POST" and path == "/v1/identity/api-keys":
+                    return {"id": READER_KEY_ID, "plaintext_key": READER_KEY}
+                if method == "DELETE":
+                    return None
+                return {"items": []}
+        return Client()
+
+
+class OperatorKeyTest(unittest.TestCase):
+    def setUp(self):
+        self.runtime = Path(tempfile.mkdtemp())
+
+    def vault_setup(self):
+        path = self.runtime / tc.SETUP
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({"api_key": VAULT_KEY, "user_id": PERSON, "tenant_id": "t"}))
+
+    def collect(self, environ, whoami=None):
+        log = []
+        context = SimpleNamespace(signin_origin="http://localhost:4100", capture_text=TEXT,
+                                  captures={"chat_at": "2026-12-18T02:00:20.000Z"})
+        with patch.object(tc, "_engine", FakeEngine(log, whoami)):
+            found = tc.collect(context, {**environ, "QA_RUNTIME": str(self.runtime)})
+        return found, log
+
+    def test_signin_readback_key_is_the_operator_and_whoami_names_the_person(self):
+        self.vault_setup()  # the handed-over key wins over the fallback
+        found, log = self.collect({"QA_SIGNIN_READBACK_KEY": SIGNIN_KEY})
+        self.assertEqual(log[0], (SIGNIN_KEY, "GET", "/v1/identity/whoami", None))
+        minted = [row for row in log if row[1] == "POST"]
+        self.assertEqual(len(minted), 1)
+        self.assertEqual(minted[0][0], SIGNIN_KEY)
+        self.assertEqual((minted[0][3]["owner_kind"], minted[0][3]["owner_id"]), ("user", PERSON))
+        self.assertNotIn(VAULT_KEY, [row[0] for row in log])
+        self.assertEqual(found["operator"], "sign-in fixture readback key")
+
+    def test_vault_setup_is_the_fallback_operator(self):
+        self.vault_setup()
+        found, log = self.collect({})
+        minted = [row for row in log if row[1] == "POST"]
+        self.assertEqual(minted[0][0], VAULT_KEY)
+        self.assertEqual(minted[0][3]["owner_id"], PERSON)
+        self.assertNotIn((VAULT_KEY, "GET", "/v1/identity/whoami", None), log)
+        self.assertEqual(found["operator"], "vault-setup.json")
+
+    def test_the_minted_reader_key_reads_and_is_deleted_afterwards(self):
+        for environ, setup in (({"QA_SIGNIN_READBACK_KEY": SIGNIN_KEY}, False), ({}, True)):
+            with self.subTest(setup=setup):
+                self.runtime = Path(tempfile.mkdtemp())
+                if setup:
+                    self.vault_setup()
+                found, log = self.collect(environ)
+                reads = [row for row in log if row[0] == READER_KEY]
+                self.assertIn((READER_KEY, "GET", "/v1/identity/whoami", None), reads)
+                self.assertIn((READER_KEY, "GET", "/v1/intake/items", None), reads)
+                self.assertEqual(log[-1][1:3], ("DELETE", "/v1/identity/api-keys/" + READER_KEY_ID))
+                for secret in (SIGNIN_KEY, VAULT_KEY, READER_KEY):
+                    self.assertNotIn(secret, json.dumps(found))
+
+    def test_a_readback_key_that_is_not_a_person_does_not_mint(self):
+        for whoami in ({"id": PERSON, "kind": "system_account"}, {"id": "not-a-uuid", "kind": "user"}, {}):
+            with self.subTest(whoami):
+                with self.assertRaises((RuntimeError, ValueError)):
+                    self.collect({"QA_SIGNIN_READBACK_KEY": SIGNIN_KEY}, whoami)
+
+    def test_no_operator_key_at_all_is_an_error_not_a_silent_pass(self):
+        with self.assertRaises(RuntimeError):
+            self.collect({})
+
+    def test_readback_is_available_from_either_source(self):
+        self.assertFalse(tc.readback_available({}, str(self.runtime)))
+        self.assertFalse(tc.readback_available({}, None))
+        self.assertFalse(tc.readback_available({"QA_SIGNIN_READBACK_KEY": ""}, str(self.runtime)))
+        self.assertTrue(tc.readback_available({"QA_SIGNIN_READBACK_KEY": SIGNIN_KEY}, None))
+        self.vault_setup()
+        self.assertTrue(tc.readback_available({}, str(self.runtime)))
+
+
+class SkipTest(unittest.TestCase):
+    def test_without_either_key_source_the_case_is_skipped_with_the_readback_wording(self):
+        case = journeys.by_id()[tc.CASE_ID]
+        runtime = tempfile.mkdtemp()
+        with patch.dict(run.os.environ, {**SIGNIN_ENV, "QA_RUNTIME": runtime}, clear=True):
+            reason = run.skip_reason(case, {})
+            self.assertEqual(reason, "skipped: the sign-in fixture provided no readback key for the "
+                                     "independent HTTP readback")
+        with patch.dict(run.os.environ, {**SIGNIN_ENV, "QA_RUNTIME": runtime,
+                                         "QA_SIGNIN_READBACK_KEY": SIGNIN_KEY}, clear=True):
+            self.assertIsNone(run.skip_reason(case, {}))
+        (Path(runtime) / tc.SETUP).parent.mkdir(parents=True)
+        (Path(runtime) / tc.SETUP).write_text("{}")
+        with patch.dict(run.os.environ, {**SIGNIN_ENV, "QA_RUNTIME": runtime}, clear=True):
+            self.assertIsNone(run.skip_reason(case, {}))
+
+    def test_the_run_has_no_separate_blocked_text_for_a_missing_operator_key(self):
+        self.assertFalse("has no operator key" in (HERE / "run.py").read_text())
 
 
 if __name__ == "__main__":
