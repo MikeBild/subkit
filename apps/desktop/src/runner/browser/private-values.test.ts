@@ -172,3 +172,13 @@ test("a number typed with 00 is hidden in its spelling with a plus", () => {
   rememberValue(known, "0049 170 1234567");
   expect(hideValues("Call +491701234567 now", known)).not.toContain("1234567");
 });
+
+test("a page full of long secret fields cannot make hiding slow", () => {
+  const known = privateValues();
+  rememberField(known, { value: "correct-horse-1", secret: true });
+  for (let i = 0; i < 200; i += 1)
+    rememberField(known, { value: `${"a".repeat(1_990)}${i}`, secret: true });
+  expect([...known.everywhere].join("").length).toBeLessThanOrEqual(20_000);
+  expect(hideValues("Your password correct-horse-1 is weak", known)).not.toContain("correct-horse");
+  expect(known.alone.size).toBe(201);
+});

@@ -13,6 +13,7 @@ const MIN_EVERYWHERE = 4;
 const MIN_SECRET = 3;
 const MAX_EVERYWHERE = 300;
 const MAX_SECRET = 2_000;
+const MAX_SECRET_TEXT = 20_000;
 const MAX_FIELD_LINES = 300;
 const MAX_FROM_FIELDS = 500;
 const MAX_PATTERN = 20_000;
@@ -55,10 +56,11 @@ export interface PrivateValues {
   readonly alone: Set<string>;
   readonly everywhere: Set<string>;
   readonly separate: Set<string>;
+  secret_text: number;
 }
 
 export function privateValues(): PrivateValues {
-  return { alone: new Set(), everywhere: new Set(), separate: new Set() };
+  return { alone: new Set(), everywhere: new Set(), separate: new Set(), secret_text: 0 };
 }
 
 export function rememberValue(values: PrivateValues, value: string, secret = false): void {
@@ -66,6 +68,10 @@ export function rememberValue(values: PrivateValues, value: string, secret = fal
     if (line.length === 0) continue;
     values.alone.add(line);
     if (line.length > (secret ? MAX_SECRET : MAX_EVERYWHERE)) continue;
+    if (secret && !values.everywhere.has(line)) {
+      if (values.secret_text + line.length > MAX_SECRET_TEXT) continue;
+      values.secret_text += line.length;
+    }
     if (line.length >= MIN_EVERYWHERE && (secret || !PLAIN_WORDS.test(line)))
       values.everywhere.add(line);
     else if (secret && line.length >= MIN_SECRET) values.separate.add(line);

@@ -108,6 +108,14 @@ test("a code typed into boxes of one digit is remembered as a whole too", async 
   expect(typed.values()).toContainEqual(secret("482913"));
 });
 
+test("a second try in boxes the page emptied is remembered as its own code", async () => {
+  const { typed, type } = page(null);
+  for (const code of ["111111", "482913"])
+    for (const [index, digit] of [...code].entries())
+      await type(digit, field(String((index + 1) % 6), 0, true));
+  expect(typed.values()).toContainEqual(secret("482913"));
+});
+
 test("a field that is emptied after every digit still gives the whole code", async () => {
   const { typed, type } = page(null);
   for (const digit of "482913") await type(digit, field("1", 0));

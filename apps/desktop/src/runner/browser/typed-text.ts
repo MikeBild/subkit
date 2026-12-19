@@ -4,6 +4,8 @@ import type { FieldValue } from "./private-values.ts";
 
 const MAX_TEXTS = 200;
 const MAX_UNCHECKED = 3;
+const MIN_BOXES = 4;
+const CODE_LENGTHS = [4, 5, 6, 7, 8];
 
 export interface TypedText {
   note(input: TakeoverInput): void;
@@ -60,6 +62,7 @@ export function createTypedText(focused: () => Promise<FocusedField | null>): Ty
   let line = lineOf();
   let whole = lineOf();
   let holdsSecret = false;
+  let splits = 0;
   let edits = 0;
   let asking = false;
 
@@ -71,19 +74,23 @@ export function createTypedText(focused: () => Promise<FocusedField | null>): Ty
     known.delete(value);
     known.set(value, before || secret);
   };
+  const keepWhole = (text: readonly string[]) => {
+    keep(
+      text.filter((character) => !/[\s-]/u.test(character)),
+      holdsSecret,
+    );
+    keep(text, holdsSecret);
+  };
   const flush = () => {
     const unchecked = line.text.length - line.checked;
     keep(line.text, line.field?.secret !== false || unchecked > MAX_UNCHECKED);
-    if (whole.text.length > line.text.length) {
-      keep(
-        whole.text.filter((character) => !/[\s-]/u.test(character)),
-        holdsSecret,
-      );
-      keep(whole.text, holdsSecret);
-    }
+    if (whole.text.length > line.text.length) keepWhole(whole.text);
+    if (splits >= MIN_BOXES)
+      for (const size of CODE_LENGTHS) keep(whole.text.slice(-size), holdsSecret);
     line = lineOf();
     whole = lineOf();
     holdsSecret = false;
+    splits = 0;
   };
   const follow = (field: FocusedField, settled: boolean) => {
     const before = line.field;
@@ -95,10 +102,12 @@ export function createTypedText(focused: () => Promise<FocusedField | null>): Ty
       keep(text.slice(0, cut), before.secret);
       if (cut !== checked) keep(text.slice(0, checked), before.secret);
       line = lineOf(text.slice(cut), field);
+      splits += 1;
     } else if (measured && extra > 0) {
       keep(text, field.secret);
       keep(text.slice(0, field.length), field.secret);
       line = lineOf(text.slice(extra), field);
+      splits += 1;
     } else {
       line.field = field;
       line.checked = text.length;
