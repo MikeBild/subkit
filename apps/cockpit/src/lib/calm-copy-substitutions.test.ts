@@ -36,7 +36,7 @@ for (const method of [false, true, "alias", "direct", "import"])
   test(`R8 scans bare uses in another real component: method=${method}`, () => {
     const uses = productionSubstitutionUses((path) => {
       const source = readFileSync(new URL(path, import.meta.url), "utf8");
-      return path.endsWith("/mcp-change-approvals.tsx")
+      return path.endsWith("/approval-classes.tsx")
         ? source
             .replace(
               "const { t } = useI18n();",
@@ -49,7 +49,7 @@ for (const method of [false, true, "alias", "direct", "import"])
                     : "const { t } = useI18n();",
             )
             .replace(
-              't("workspace.mcpChanges.loadFailed")',
+              't("workspace.approvalClasses.loadFailed")',
               method === "alias" || method === "direct" || method === "import"
                 ? 'translate("workspace.approvals.httpTargetInvalid")'
                 : method
@@ -145,7 +145,7 @@ test("R8 ignores a local hook shadowing the imported hook", () => {
   ).toBe(false);
 });
 test("R8 rejects a same-named export from a resolved foreign module", () => {
-  const caller = new URL("../features/settings/mcp-change-approvals.tsx", import.meta.url).pathname;
+  const caller = new URL("../features/settings/approval-classes.tsx", import.meta.url).pathname;
   expect(
     substitutionUses(
       'import { useI18n as useCopy } from "../../lib/i18n"; const translate = useCopy().t; translate("fixture");',
@@ -155,7 +155,7 @@ test("R8 rejects a same-named export from a resolved foreign module", () => {
 });
 
 test("R8 keeps relative imported aliases distinct from shadowing parameters", () => {
-  const caller = new URL("../features/settings/mcp-change-approvals.tsx", import.meta.url).pathname;
+  const caller = new URL("../features/settings/approval-classes.tsx", import.meta.url).pathname;
   expect(
     substitutionUses(
       'import { useI18n as useCopy } from "../../lib/i18n-context"; function other(useCopy) { const translate = useCopy().t; translate("fixture"); }',
@@ -271,15 +271,14 @@ for (const locale of ["de", "en"])
       );
       writeFileSync(
         join(dir, "other.ts"),
-        'export const messageKey = "workspace.mcpChanges.loadFailed";',
+        'export const messageKey = "workspace.approvalClasses.loadFailed";',
       );
       writeFileSync(join(dir, "barrel.ts"), 'export { messageKey } from "./key";');
       writeFileSync(
         join(dir, "finite.ts"),
-        'declare const condition: boolean; export const messageKey = condition ? "workspace.approvals.httpTargetInvalid" : "workspace.mcpChanges.loadFailed";',
+        'declare const condition: boolean; export const messageKey = condition ? "workspace.approvals.httpTargetInvalid" : "workspace.approvalClasses.loadFailed";',
       );
-      const caller = new URL("../features/settings/mcp-change-approvals.tsx", import.meta.url)
-        .pathname;
+      const caller = new URL("../features/settings/approval-classes.tsx", import.meta.url).pathname;
       const original = readFileSync(caller, "utf8");
       const entry = copy.find(
         (item) =>
@@ -293,7 +292,7 @@ for (const locale of ["de", "en"])
             `import { messageKey } from "${dir}/${module}";
 ` +
             original.replace(
-              't("workspace.mcpChanges.loadFailed")',
+              't("workspace.approvalClasses.loadFailed")',
               supplied ? 't(messageKey, {origin: "https://fixture.invalid"})' : "t(messageKey)",
             );
           const uses = substitutionUses(source, caller);
@@ -386,19 +385,19 @@ test("R8 traces real admin and dock producers without catalog-wide false uses", 
 });
 
 test("R8 finite settings parameters keep missing and supplied calls distinct in both locales", () => {
-  const caller = new URL("../features/settings/mcp-change-approvals.tsx", import.meta.url).pathname;
+  const caller = new URL("../features/settings/approval-classes.tsx", import.meta.url).pathname;
   const original = readFileSync(caller, "utf8");
   for (const supplied of [false, true]) {
     const source = original
       .replace(
         "const { t } = useI18n();",
         `const { t } = useI18n();
-      type Key = "workspace.approvals.httpTargetInvalid" | "workspace.mcpChanges.loadFailed";
+      type Key = "workspace.approvals.httpTargetInvalid" | "workspace.approvalClasses.loadFailed";
       const message = (key: Key) => t(key${supplied ? ', {origin: "https://fixture.invalid"}' : ""});`,
       )
       .replace(
-        't("workspace.mcpChanges.loadFailed")',
-        'message(tenant ? "workspace.approvals.httpTargetInvalid" : "workspace.mcpChanges.loadFailed")',
+        't("workspace.approvalClasses.loadFailed")',
+        'message(tenant ? "workspace.approvals.httpTargetInvalid" : "workspace.approvalClasses.loadFailed")',
       );
     const uses = substitutionUses(source, caller);
     for (const locale of ["de", "en"]) {
@@ -418,18 +417,18 @@ test("R8 finite settings parameters keep missing and supplied calls distinct in 
 });
 
 test("R8 destructured settings parameters keep missing and supplied calls distinct in both locales", () => {
-  const caller = new URL("../features/settings/mcp-change-approvals.tsx", import.meta.url).pathname;
+  const caller = new URL("../features/settings/approval-classes.tsx", import.meta.url).pathname;
   const original = readFileSync(caller, "utf8");
   for (const supplied of [false, true]) {
     const source = original
       .replace(
         "const { t } = useI18n();",
         `const { t } = useI18n();
-      type Key = "workspace.approvals.httpTargetInvalid" | "workspace.mcpChanges.loadFailed";
+      type Key = "workspace.approvals.httpTargetInvalid" | "workspace.approvalClasses.loadFailed";
       const message = ({ key }: { key: Key }) => t(key${supplied ? ', {origin: "https://fixture.invalid"}' : ""});
-      const key: Key = tenant ? "workspace.approvals.httpTargetInvalid" : "workspace.mcpChanges.loadFailed";`,
+      const key: Key = tenant ? "workspace.approvals.httpTargetInvalid" : "workspace.approvalClasses.loadFailed";`,
       )
-      .replace('t("workspace.mcpChanges.loadFailed")', "message({ key })");
+      .replace('t("workspace.approvalClasses.loadFailed")', "message({ key })");
     const uses = substitutionUses(source, caller);
     for (const locale of ["de", "en"]) {
       const entry = copy.find(

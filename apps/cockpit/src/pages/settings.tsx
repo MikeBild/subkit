@@ -34,6 +34,7 @@ import {
   AiArea,
   AiPage,
   AiRoleRoutes,
+  ApprovalClasses,
   AreaList,
   AreaListSkeleton,
   applySettingsPatch,
@@ -52,7 +53,6 @@ import {
   isPersonalArea,
   LaunchAtLoginRow,
   LocalDevicesQuestion,
-  McpChangeApprovals,
   NO_SETTING_DRAFTS,
   NotificationSettings,
   Notifications,
@@ -571,16 +571,16 @@ export function SettingsPage() {
               <RulesArea
                 workspace={
                   session.principal.role_name === "admin" && permissions.includes("rbac:write") ? (
-                    <ExternalApprovals key={tenantId} tenant={tenantId} />
+                    <>
+                      <ApprovalClasses key={`classes-${tenantId}`} tenant={tenantId} />
+                      <ExternalApprovals key={tenantId} tenant={tenantId} />
+                    </>
                   ) : undefined
                 }
               />
               {permissions.includes("workflow:read") ? <ConfirmedWorkflows /> : null}
               {permissions.includes("execution:read") ? <HeldRuns /> : null}
               <ConfirmPlaces />
-              {session.principal.role_name === "admin" && permissions.includes("rbac:write") && (
-                <McpChangeApprovals key={`mcp-${tenantId}`} tenant={tenantId} />
-              )}
             </>,
           )
         ) : personalArea === "usage" ? (

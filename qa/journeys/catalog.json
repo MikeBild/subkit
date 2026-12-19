@@ -6217,6 +6217,31 @@
         "cli-download-invalid-destination-reports-recoverable-error"
       ]
     },
+    "cli-workflow-boundaries": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/workflow-operations/boundaries.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "result.json",
+        "release.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cli-file-inventory-recovers-at-maximum-page-size",
+        "cli-execution-window-partitions-offset-boundary",
+        "cli-expiring-key-recover-scheduled-caller",
+        "cli-download-uses-original-unicode-filename-by-default"
+      ]
+    },
     "http-budget-local-midnight": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -6411,6 +6436,25 @@
         "integration-connector-search-by-url-path",
         "integration-connector-search-rejects-overlong-query-and-recovers",
         "integration-description-source-human-filters-authored-connector"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14473-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14473/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "integration-disabled-connectors-excluded-from-unhealthy-inventory",
+        "integration-environment-filter-selects-independent-mcp-detail",
+        "knowledge-mcp-reader-matches-category-to-http-catalog",
+        "mcp-app-budget-day-follows-assistant-timezone"
       ],
       "cleanupReceipt": true
     },
@@ -6937,16 +6981,17 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Upload a CSV with accented and Japanese characters, spaces and literal percent text. Independently reread the stored name and bytes, then download using the default destination.",
       "expected": "Default CLI download preserves the exact independent HTTP filename, including literal percent text and Unicode.",
-      "readback": "The default destination used the exact stored filename, including literal percent text, and its SHA-256 matched the source HTTP document.",
+      "readback": "A separate member HTTP reader returned the exact uploaded filename with literal percent text and Unicode and the source SHA-256. The default CLI download added exactly one file with that name and SHA-256.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/resume-and-names.mjs",
+        "path": "qa/cli/workflow-operations/boundaries.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Default CLI download preserves the exact independent HTTP filename, including literal percent text and Unicode."
-      ]
+      ],
+      "suite": "cli-workflow-boundaries"
     },
     {
       "id": "cli-execution-window-partitions-offset-boundary",
@@ -6956,16 +7001,17 @@
       "given": "Signed v12.1.6 Linux CLI and Engine with isolated signed Compose services and synthetic data.",
       "action": "Run a saved workflow twice, then list executions in two adjacent CLI windows expressed in UTC+05:45. Independently query the equivalent UTC windows as a separate HTTP identity.",
       "expected": "A UTC+05:45 window includes an execution at the lower start instant and excludes one at the upper instant. The adjacent window contains only the second execution.",
-      "readback": "The first window contained only the first execution and the adjacent window only the second. Each CLI list matched the exact HTTP execution ID and each HTTP total was one.",
+      "readback": "Two CLI runs of one saved workflow. The first UTC+05:45 CLI window listed only the first execution and the adjacent one only the second; a separate member HTTP reader returned the same single ID with total one for each equivalent UTC window.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round2.mjs",
-        "line": 48
+        "path": "qa/cli/workflow-operations/boundaries.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A UTC+05:45 window includes an execution at the lower start instant and excludes one at the upper instant. The adjacent window contains only the second execution."
-      ]
+      ],
+      "suite": "cli-workflow-boundaries"
     },
     {
       "id": "cli-expiring-key-recover-scheduled-caller",
@@ -6975,16 +7021,17 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Run with a time-limited key before and after its real expiration, read authentication independently, and retry with a fresh key.",
       "expected": "A working credential expires automatically, the CLI identifies an authentication failure and a fresh credential restores access.",
-      "readback": "CLI exits were 0, 2, 0 and independent HTTP statuses were 200, 401, 200. CLI identified unauthorized/missing_or_invalid_credentials; the replacement restored access.",
+      "readback": "CLI exits with the expiring key were zero, then non-zero with an authentication diagnostic; HTTP with the same key independently returned 200, then 401. A fresh key restored CLI exit zero and HTTP 200.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/lifecycle/journey.mjs",
+        "path": "qa/cli/workflow-operations/boundaries.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A working credential expires automatically, the CLI identifies an authentication failure and a fresh credential restores access."
-      ]
+      ],
+      "suite": "cli-workflow-boundaries"
     },
     {
       "id": "cli-file-inventory-recovers-at-maximum-page-size",
@@ -6994,16 +7041,18 @@
       "given": "Signed v12.1.6 Linux CLI and Engine with isolated signed Compose services and synthetic data.",
       "action": "Request an inventory page of 101, recover with 100 and follow the continuation. Compare both pages and the complete set of fixture IDs against an independent HTTP identity.",
       "expected": "Limit 101 returns HTTP 400 bad_request without a page. Limit 100 returns exactly 100 stored IDs and its continuation returns the one remaining file.",
-      "readback": "The oversized request returned HTTP 400 bad_request with zero rows. The valid first page returned exactly 100 IDs, the continuation returned one, and both pages matched the separate HTTP reader exactly.",
+      "readback": "The signed CLI and a separate member HTTP reader both refused limit 101 with bad_request and no rows. The CLI's first page of 100 IDs and its one-file continuation matched the reader's pages exactly and together equal the 101 fixture IDs.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round5.mjs",
-        "line": 43
+        "path": "qa/cli/workflow-operations/boundaries.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "known-failing",
       "criteria": [
         "Limit 101 returns HTTP 400 bad_request without a page. Limit 100 returns exactly 100 stored IDs and its continuation returns the one remaining file."
-      ]
+      ],
+      "suite": "cli-workflow-boundaries",
+      "reason": "The file inventory skips files at the page boundary. GET /v1/files returns the last visible row's created_at (millisecond ISO) as next_cursor and continues with created_at < cursor (apps/engine/src/files/service/read.ts), so a file created in the same millisecond as the 100th row is never listed. With 101 files uploaded in concurrent batches of 8, the limit-100 continuation returned no rows on the signed CLI and the independent HTTP reader while HTTP reported total 101, in 4 of 9 live runs on main@df0184de0; each time the missing file had the same created_at millisecond as the last visible row."
     },
     {
       "id": "cli-force-retransmission-of-known-content",
@@ -33925,13 +33974,14 @@
       "readback": "{\"combined\": [], \"disabled\": [\"be5bd928-54e0-4399-9bdd-aa3f4bb53402\"], \"mcp\": [\"be5bd928-54e0-4399-9bdd-aa3f4bb53402\"], \"total\": 0}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-and-report-contracts/journey.mjs",
-        "line": 94
+        "path": "qa/mcp/qa14473/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The combined disabled and operational-health filters return an empty list while preserving the connector in inventory."
-      ]
+      ],
+      "suite": "launcher-qa14473-mcp"
     },
     {
       "id": "integration-environment-filter-selects-independent-mcp-detail",
@@ -33944,13 +33994,14 @@
       "readback": "{\"detail\": {\"environment\": \"prod\", \"id\": \"02386c4b-1ee3-41e2-a7c5-3039e5b31515\"}, \"dev\": [\"49d981f7-ea2c-4749-8203-ae2ee0e4b08b\"], \"prod\": [\"02386c4b-1ee3-41e2-a7c5-3039e5b31515\"]}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-integration-environment-and-counts/journey.mjs",
-        "line": 80
+        "path": "qa/mcp/qa14473/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The production filter selects only the production integration, and MCP detail reports the same environment."
-      ]
+      ],
+      "suite": "launcher-qa14473-mcp"
     },
     {
       "id": "integration-http-pages-filtered-connector-catalog",
@@ -34023,13 +34074,14 @@
       "readback": "The advertised MCP tool returned the same source IDs, categories and descriptions as HTTP. The control category returned only its own source.",
       "channel": "MCP and independent HTTP",
       "source": {
-        "path": "qa/knowledge-search/surfaces-and-recovery.mjs",
-        "line": 207
+        "path": "qa/mcp/qa14473/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Discover knowledge sources by catalog category using the advertised MCP tool. Compare selected source IDs and descriptions with independent HTTP readback, and confirm an unrelated category stays outside the selection."
-      ]
+      ],
+      "suite": "launcher-qa14473-mcp"
     },
     {
       "id": "mcp-answer-retention-question",
@@ -34062,13 +34114,14 @@
       "readback": "{\"budget\": {\"bucket\": \"stock-east\", \"day\": \"2026-11-27\", \"tz\": \"Asia/Kathmandu\", \"resets_at\": \"2026-11-27T18:15:00.000Z\", \"consumed\": 0, \"reserved\": 0, \"refusals_today\": 0}, \"http\": {\"bucket\": \"stock-east\", \"day\": \"2026-11-27\", \"tz\": \"Asia/Kathmandu\", \"resets_at\": \"2026-11-27T18:15:00.000Z\", \"consumed\": 0, \"reserved\": 0, \"refusals_today\": 0}, \"neighbor\": null, \"limit\": {\"bucket\": \"stock-east\", \"limit_per_caller\": 3, \"unit\": \"stock\", \"tz\": \"Asia/Kathmandu\"}}",
       "channel": "MCP with independent HTTP readback",
       "source": {
-        "path": "qa/exploratory/mcp-app-readback-b/journey.mjs",
-        "line": 160
+        "path": "qa/mcp/qa14473/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Read the configured assistant budget time zone and next local midnight."
-      ]
+      ],
+      "suite": "launcher-qa14473-mcp"
     },
     {
       "id": "mcp-app-displays-updated-budget-bucket",

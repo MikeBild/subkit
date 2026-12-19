@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "21208b488ca9206593c6a9b106824ebcff635468",
+  "source": "8b5e9fb1a7b5c39543bade1eebf0e993ad49b116",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2908,11 +2908,25 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Signing in to MCP servers that send their issuer back with the sign-in, such as Linear’s, now completes instead of ending with “The sign-in was not completed.”",
         "When a sign-in comes back from a different issuer than the one it started with, SubKit now says so instead of reporting a generic exchange failure."
       ]
+    },
+    {
+      "version": "v14.14.0",
+      "notes": [],
+      "highlights": [
+        "SubKit Desktop sets up its browser as soon as you turn on personal use, so the first website you allow works right away.",
+        "Sites you allow in SubKit Desktop take effect immediately, without a restart.",
+        "In personal use, SubKit Desktop can ask you on your Mac before it uses an app you have not allowed yet, instead of saying it cannot.",
+        "When the chat cannot control your computer, it now says why: SubKit Desktop is offline, personal use is off, the browser is not ready yet, or macOS permissions are missing.",
+        "MCP clients can sign in to an MCP server connector again, such as Linear, with a one-time link instead of being sent to a step they cannot reach.",
+        "Gmail attachments you fetch keep their real file name, such as “2602064.pdf”, instead of a generic one."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
-    "notes": [],
+    "notes": [
+      "choose how often SubKit asks, per kind of action (#1579)"
+    ],
     "highlights": null
   },
   "highlights": {
@@ -3330,6 +3344,14 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "When the chat cannot control your computer, it now says why: SubKit Desktop is offline, personal use is off, the browser is not ready yet, or macOS permissions are missing.",
       "MCP clients can sign in to an MCP server connector again, such as Linear, with a one-time link instead of being sent to a step they cannot reach.",
       "Gmail attachments you fetch keep their real file name, such as “2602064.pdf”, instead of a generic one."
+    ],
+    "14.15.0": [
+      "Choose how often SubKit asks before it changes something: pick Careful, Standard or Quick under Settings › Rules, or set each kind to Ask or Allow.",
+      "The same setting now applies everywhere: in the Cockpit chat, AI clients over MCP, Slack, Google Chat, Telegram, the terminal and task runs.",
+      "Signing in to a service no longer asks for a separate approval in the Standard profile, because your own sign-in in the browser is the confirmation.",
+      "Deleting, revoking and entering credentials still always ask, and the settings table shows them so nothing is hidden.",
+      "“Ask before writing” shows the value that applies, tells you when it follows the workspace, and can follow the workspace again after you chose.",
+      "When SubKit asks, the approval page names the kind of action and links straight to the setting that decides it."
     ]
   }
 };

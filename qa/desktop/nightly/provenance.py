@@ -16,7 +16,8 @@ HARNESS_FILES += tuple("qa/desktop/nightly/" + name for name in (
     "vault_native.py", "vault_trace.py", "vault_readback.py", "vault_chat.mjs", "vault_creation.mjs", "vault_late_approval.mjs", "vault_redaction.py",
     "vault_reference.mjs", "vault_pixels.mjs", "vault_codes.mjs", "vault_snapshot.mjs", "vault_code_pair.mjs", "vault_payments.py", "vault_binding.py", "tray_capture.py"))
 HARNESS_FILES += ("qa/lib/vault-values.mjs", "qa/lib/security-code-oracle.mjs", "qa/desktop/fixture_libpq.py", "qa/desktop/configure-runtime-oidc.sh",
-                  "qa/desktop/bundled-server-oidc-fixture.sh", "qa/desktop/nightly/signin_fixture.py")
+                  "qa/desktop/bundled-server-oidc-fixture.sh", "qa/desktop/fixture-engine-supervisor.sh",
+                  "qa/desktop/nightly/signin_fixture.py")
 
 
 @lru_cache(maxsize=8)

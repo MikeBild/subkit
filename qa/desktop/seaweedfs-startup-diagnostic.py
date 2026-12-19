@@ -7,7 +7,8 @@ import sys
 PATTERNS = {
     "unsupported_flag": r"flag provided but not defined|unknown (?:flag|option)",
     "port_in_use": r"address already in use",
-    "unix_socket_path": r"unix.*(?:name too long|invalid argument)|sun_path|socket path.{0,30}too long",
+    "unix_socket_path": (r"unix.*(?:name too long|invalid argument)|sun_path|socket path.{0,30}too long"
+                         r"|unix socket path limit|socket path.{0,300}does not fit"),
     "bind_denied": r"(?:listen|bind).{0,100}(?:permission denied|operation not permitted|can't assign requested address)",
     "permission_denied": r"permission denied|operation not permitted",
     "invalid_configuration": r"(?:config|identity|json).{0,100}(?:invalid|parse|failed|error)",

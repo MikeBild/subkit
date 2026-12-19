@@ -7,6 +7,11 @@ identity provider (qa/desktop/bundled-server-oidc-fixture.sh), plus the native s
 (qa/desktop/normal-desktop-signin.swift). A fixture that cannot start yields a `failed` state whose
 reason the affected journeys report as `blocked`.
 
+bug #1581: once ready, the fixture also hands over QA_SIGNIN_READBACK_KEY (the bootstrap workspace API key
+from bundled-server-oidc/config/readback-key) and QA_SIGNIN_ENGINE_CONTROL (bundled-server-oidc/engine-control,
+which stops and restarts the fixture Engine on the same origin with the same data). `exported` applies them
+only where the caller did not set them; `summary` is what may be printed, never the key.
+
 States are plain dicts: {"status": "not_started"} | {"status": "ready", "env", "process", ...}
 | {"status": "failed", "reason"}.
 """
@@ -21,6 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 KEYS = ("QA_SIGNIN_ORIGIN", "QA_SIGNIN_IDP_ORIGIN", "QA_SIGNIN_ENGINE_LOG", "QA_SIGNIN_DRIVER")
+HANDOFF_KEYS = ("QA_SIGNIN_READBACK_KEY", "QA_SIGNIN_ENGINE_CONTROL")
 FIXTURE = ["bash", "qa/desktop/bundled-server-oidc-fixture.sh"]
 CLI_ASSET = "subkit-darwin-arm64"
 PREFIX = "the bundled Engine sign-in fixture could not start: "
@@ -139,11 +145,35 @@ def start(runtime: Path, app: Path, version: str, *, timeout: float, command=Non
             env_out = {"QA_SIGNIN_ORIGIN": (root / "engine-origin").read_text().strip(),
                        "QA_SIGNIN_IDP_ORIGIN": (root / "idp-origin").read_text().strip(),
                        "QA_SIGNIN_ENGINE_LOG": str(root / "logs" / "engine.log"),
-                       "QA_SIGNIN_DRIVER": tools["QA_SIGNIN_DRIVER"]}
+                       "QA_SIGNIN_DRIVER": tools["QA_SIGNIN_DRIVER"], **handoff(root)}
             return {**state, "status": "ready", "env": env_out}
         time.sleep(0.2)
     stop(state)
     return failed(f"not ready within {int(timeout)} s: {_last_line(log.read_text(errors='replace'))}")
+
+
+def handoff(root: Path) -> dict:
+    """The readback key and Engine control the fixture provides; a value it did not write is left out."""
+    values = {}
+    key = root / "config" / "readback-key"
+    if key.is_file() and key.read_text().strip():
+        values["QA_SIGNIN_READBACK_KEY"] = key.read_text().strip()
+    control = root / "engine-control"
+    if control.is_file() and os.access(control, os.X_OK):
+        values["QA_SIGNIN_ENGINE_CONTROL"] = str(control)
+    return values
+
+
+def exported(env: dict, environ) -> dict:
+    """The values to apply: the four base values belong together; a caller-set readback key or Engine
+    control wins over the fixture's."""
+    return {key: value for key, value in env.items() if key not in HANDOFF_KEYS or not environ.get(key)}
+
+
+def summary(state: dict) -> dict:
+    """A printable view of the state: names of the handed-over values, never their content."""
+    return {"signin_fixture": state["status"], "reason": state.get("reason"),
+            "handed_over": sorted(key for key in state.get("env", {}) if key in HANDOFF_KEYS)}
 
 
 def stop(state: dict) -> dict:

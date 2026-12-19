@@ -1,3 +1,4 @@
+import { APPROVAL_CLASSES_SETTING_URL } from "@shared/approval-classes.ts";
 import { MCP_AUTHORING_SCOPE } from "../auth/index.ts";
 import { decideToolMode } from "../conversations/public/policy.ts";
 import type {
@@ -169,6 +170,15 @@ export function builtinConfirmationReason(rule: ConfirmReason): ConfirmationReas
     rule_id: rule,
     scope: "builtin",
     change_url: "/cockpit/settings?area=rules",
+  };
+}
+
+export function approvalClassReason(approvalClass: string): ConfirmationReason {
+  return {
+    class: "approval_class",
+    rule_id: `approvals.classes.${approvalClass}`,
+    scope: "workspace",
+    change_url: APPROVAL_CLASSES_SETTING_URL,
   };
 }
 

@@ -6,8 +6,7 @@ import { settingsRuntimeUses } from "./calm-settings-runtime.test-support";
 
 for (const scalar of [false, true])
   test(`R8 ${scalar ? "scalar" : "binding"} defaults apply only to omitted or undefined settings keys`, () => {
-    const caller = new URL("../features/settings/mcp-change-approvals.tsx", import.meta.url)
-      .pathname;
+    const caller = new URL("../features/settings/approval-classes.tsx", import.meta.url).pathname;
     const original = readFileSync(caller, "utf8");
     for (const argument of scalar
       ? [
@@ -29,55 +28,55 @@ for (const scalar of [false, true])
           "selectedSpread.value",
           "alternateObject.value",
           "unknownObject.value",
-          'tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined',
+          'tenant === "other" ? "workspace.approvalClasses.loadFailed" : undefined',
           "...returnedUndefined()",
           "...alternate()",
           "...([undefined] as const)",
-          '...(["workspace.mcpChanges.loadFailed"] as const)',
+          '...(["workspace.approvalClasses.loadFailed"] as const)',
           '"workspace.approvals.httpTargetInvalid"',
-          '"workspace.mcpChanges.loadFailed"',
+          '"workspace.approvalClasses.loadFailed"',
         ]
       : [
           "",
           "undefined",
           "{}",
           "{ key: undefined }",
-          '{ key: "workspace.mcpChanges.loadFailed" }',
+          '{ key: "workspace.approvalClasses.loadFailed" }',
         ]) {
       for (const supplied of [false, true]) {
         const source = original
           .replace(
             "const { t } = useI18n();",
             `const { t } = useI18n();
-        const select = (): "workspace.mcpChanges.loadFailed" | undefined =>
-          tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined;
-        const selected = tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined;
-        const bareSelect = (): "workspace.mcpChanges.loadFailed" | undefined => {
+        const select = (): "workspace.approvalClasses.loadFailed" | undefined =>
+          tenant === "other" ? "workspace.approvalClasses.loadFailed" : undefined;
+        const selected = tenant === "other" ? "workspace.approvalClasses.loadFailed" : undefined;
+        const bareSelect = (): "workspace.approvalClasses.loadFailed" | undefined => {
           if (tenant !== "other") return;
-          return "workspace.mcpChanges.loadFailed";
+          return "workspace.approvalClasses.loadFailed";
         };
-        const implicitSelect = (): "workspace.mcpChanges.loadFailed" | undefined => {
-          if (tenant === "other") return "workspace.mcpChanges.loadFailed";
+        const implicitSelect = (): "workspace.approvalClasses.loadFailed" | undefined => {
+          if (tenant === "other") return "workspace.approvalClasses.loadFailed";
         };
-        const nullish = tenant === "other" ? "workspace.mcpChanges.loadFailed" as const : null;
+        const nullish = tenant === "other" ? "workspace.approvalClasses.loadFailed" as const : null;
         const alternateFinally = () => {
           try { if (tenant !== "other") return; }
-          finally { return "workspace.mcpChanges.loadFailed" as const; }
+          finally { return "workspace.approvalClasses.loadFailed" as const; }
         };
         const field = "value";
-        const selectedSpread = { value: undefined, ...(tenant === "other" ? { [field]: "workspace.mcpChanges.loadFailed" as const } : {}) };
-        const alternateComputed = { value: selected, ...{ [field]: "workspace.mcpChanges.loadFailed" as const } };
-        const alternateSpread = { value: selected, ...{ value: "workspace.mcpChanges.loadFailed" as const } };
+        const selectedSpread = { value: undefined, ...(tenant === "other" ? { [field]: "workspace.approvalClasses.loadFailed" as const } : {}) };
+        const alternateComputed = { value: selected, ...{ [field]: "workspace.approvalClasses.loadFailed" as const } };
+        const alternateSpread = { value: selected, ...{ value: "workspace.approvalClasses.loadFailed" as const } };
         const selectedAlias = selected;
         const selectedObject = { value: selected } as const;
-        const alternateObject = { value: "workspace.mcpChanges.loadFailed" } as const;
+        const alternateObject = { value: "workspace.approvalClasses.loadFailed" } as const;
         const unknownObject = { value: tenant as string };
-        const mixed = (): readonly ["workspace.mcpChanges.loadFailed" | undefined] =>
-          [tenant === "other" ? "workspace.mcpChanges.loadFailed" : undefined];
+        const mixed = (): readonly ["workspace.approvalClasses.loadFailed" | undefined] =>
+          [tenant === "other" ? "workspace.approvalClasses.loadFailed" : undefined];
         const empty = (): readonly [] => [];
         const returnedUndefined = (): readonly [undefined] => [undefined];
-        const alternate = (): readonly ["workspace.mcpChanges.loadFailed"] => ["workspace.mcpChanges.loadFailed"];
-        type MessageKey = "workspace.approvals.httpTargetInvalid" | "workspace.mcpChanges.loadFailed";
+        const alternate = (): readonly ["workspace.approvalClasses.loadFailed"] => ["workspace.approvalClasses.loadFailed"];
+        type MessageKey = "workspace.approvals.httpTargetInvalid" | "workspace.approvalClasses.loadFailed";
         const message = (${
           scalar
             ? 'key: MessageKey = "workspace.approvals.httpTargetInvalid"'
@@ -85,11 +84,11 @@ for (const scalar of [false, true])
         }) =>
           t(key${supplied ? ', { origin: "https://fixture.invalid" }' : ""});`,
           )
-          .replace('t("workspace.mcpChanges.loadFailed")', `message(${argument})`);
+          .replace('t("workspace.approvalClasses.loadFailed")', `message(${argument})`);
         const uses = substitutionUses(source, caller);
         const executed = settingsRuntimeUses(
           source,
-          argument.includes("unknown") ? ["workspace.mcpChanges.loadFailed"] : undefined,
+          argument.includes("unknown") ? ["workspace.approvalClasses.loadFailed"] : undefined,
         );
         const usesDefault =
           (!argument.includes("loadFailed") || argument.includes("tenant")) &&
@@ -109,7 +108,7 @@ for (const scalar of [false, true])
           argument.startsWith("selected") ||
           argument.includes("tenant")
         )
-          expect(uses.get("workspace.mcpChanges.loadFailed")).toEqual([
+          expect(uses.get("workspace.approvalClasses.loadFailed")).toEqual([
             supplied ? { origin: " " } : {},
           ]);
         for (const locale of ["de", "en"]) {

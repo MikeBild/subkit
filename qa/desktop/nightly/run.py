@@ -1322,8 +1322,8 @@ def main():
         fixture = signin_fixture.start(runtime, app, version,
                                        timeout=min(480, max(60, args.budget_seconds - MIN_JOURNEY_SECONDS)))
         if fixture["status"] == "ready":
-            os.environ.update(fixture["env"])
-        print(json.dumps({"signin_fixture": fixture["status"], "reason": fixture.get("reason")}), flush=True)
+            os.environ.update(signin_fixture.exported(fixture["env"], os.environ))
+        print(json.dumps(signin_fixture.summary(fixture)), flush=True)
         print("::endgroup::", flush=True)
     try:
         for journey_id in ids:
