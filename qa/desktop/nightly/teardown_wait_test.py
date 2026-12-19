@@ -190,6 +190,78 @@ class DriverDeadlineTest(unittest.TestCase):
                                  f"driver may run until {call['at'] + call['timeout']} past the deadline 1029")
 
 
+class HostedUpdateDeadlineTest(unittest.TestCase):
+    """bug #1589 (acceptance round 2): on the hosted update path main() caps the hard deadline at the
+    journey timeout before predecessor discovery; preflight must still get a bounded wait from it."""
+
+    def main(self, running):
+        import update_source
+        clock = Clock(1000.0)
+        case = update_source.CASE
+        journey = journeys.by_id()[case]
+        with tempfile.TemporaryDirectory() as runtime, ExitStack() as stack:
+            app = Path(runtime) / "Example.app" / "Contents"
+            (app / "MacOS").mkdir(parents=True)
+            (app / "Info.plist").write_bytes(run.plistlib.dumps(
+                {"CFBundleShortVersionString": "14.15.0", "CFBundleExecutable": "Example"}))
+            env = {"QA_RUNTIME": runtime, "QA_VERSION": "14.15.0", "QA_SKIP_JOURNEYS": "{}", "QA_RELEASE": "{}",
+                   "QA_EXECUTION_HOST": "github-actions-journeys", "RUNNER_ENVIRONMENT": "github-hosted",
+                   "RUNNER_OS": "macOS"}
+            deadlines = []
+
+            def prepare(deadline):
+                deadlines.append(deadline)
+                clock.sleep(40)  # predecessor discovery and verification take time of their own
+                return {"tag": "v14.14.0", "version": "14.14.0"}
+            installs = []
+
+            def install(_target, deadline, _previous):
+                installs.append({"at": clock.now, "deadline": deadline})
+                raise TimeoutError("stop after preflight")
+            stack.enter_context(patch.dict(os.environ, env, clear=True))
+            stack.enter_context(patch.object(sys, "argv", ["run.py", "--only", case]))
+            stack.enter_context(patch.object(run, "time", clock))
+            stack.enter_context(patch.object(run, "select", return_value=[case]))
+            stack.enter_context(patch.object(run.subprocess, "run",
+                                             return_value=SimpleNamespace(stdout="{}", returncode=0)))
+            stack.enter_context(patch.object(run, "lan_address", return_value=""))
+            stack.enter_context(patch.object(run, "spec_result"))
+            stack.enter_context(patch.object(run, "downscale"))
+            stack.enter_context(patch.object(update_source, "prepare", side_effect=prepare))
+            stack.enter_context(patch.object(run, "install_previous_release", side_effect=install))
+            stack.enter_context(patch.object(run, "running", side_effect=running))
+            kill = stack.enter_context(patch.object(run.os, "kill"))
+            run.main()
+            kill.assert_not_called()
+            receipt = json.loads((Path(runtime) / "evidence/nightly" / case / "result.json").read_text())
+        return receipt, journey, deadlines[0], installs
+
+    def test_bug_1589_hosted_update_waits_for_an_exiting_desktop_before_its_preflight(self):
+        receipt, journey, deadline, installs = self.main(pids_after([711], [711], []))
+        self.assertNotEqual(receipt.get("reason"), "Desktop is already running; close it before retrying", receipt)
+        wait = receipt["exit_waits"][0]
+        self.assertEqual(wait["boundary"], "preflight")
+        self.assertEqual(wait["pids"], [711])
+        self.assertEqual(wait["remaining"], [])
+        self.assertGreater(wait["bound_seconds"], 0)
+        self.assertEqual(len(installs), 1, "the journey went on past preflight")
+        # The predecessor deadline still bounds the journey, and a minimum journey time stays after the wait.
+        self.assertEqual(installs[0]["deadline"], deadline)
+        self.assertLessEqual(installs[0]["at"] + run.MIN_JOURNEY_SECONDS, deadline)
+        self.assertEqual(deadline, 1000.0 + journey.timeout)
+
+    def test_bug_1589_hosted_update_still_blocks_a_desktop_that_outlives_the_bound(self):
+        receipt, _journey, deadline, installs = self.main(pids_after([711]))
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertEqual(receipt["reason"], "Desktop is already running; close it before retrying")
+        self.assertEqual(receipt["existing_pids"], [711])
+        wait = receipt["exit_waits"][0]
+        self.assertEqual(wait["remaining"], [711])
+        self.assertEqual(wait["bound_seconds"], run.EXIT_WAIT_SECONDS)
+        self.assertGreaterEqual(wait["waited_seconds"], run.EXIT_WAIT_SECONDS)
+        self.assertEqual(installs, [])
+
+
 VAULT = "desktop-vault-sign-in-totp-values-never-reach-model"
 
 
