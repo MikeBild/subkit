@@ -164,6 +164,54 @@ describe("journeys workflow wiring", () => {
     expect(result.stdout).toContain("::notice title=journeys-digest::");
   });
 
+  test("bug #1601: issue retest fails when the requested journey did not pass", () => {
+    const env = {
+      RETEST: "1469:requested-case",
+      LINUX_PLANNED: "true",
+      LINUX_RESULT: "failure",
+      DESKTOP_PLANNED: "false",
+      DESKTOP_RESULT: "skipped",
+    };
+    for (const status of ["blocked", "inconclusive", "failed"]) {
+      const result = summarize(env, [
+        {
+          suite: "connector-oauth",
+          outcome: status === "failed" ? "regression" : "blocked",
+          reason: "The suite exited 1 without a receipt",
+          cases: [{ id: "requested-case", status }],
+        },
+      ]);
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("::error title=journeys-retest-not-passed::");
+      expect(result.stdout).toContain("::notice title=journeys-digest::");
+      expect(result.summary).toContain(
+        `requested-case (1469:requested-case) did not pass: ${status}`,
+      );
+      expect(result.summary).toContain("The suite exited 1 without a receipt");
+    }
+  });
+
+  test("a non-retest run with a blocked suite keeps its report-only exit", () => {
+    const result = summarize(
+      {
+        LINUX_PLANNED: "true",
+        LINUX_RESULT: "success",
+        DESKTOP_PLANNED: "false",
+        DESKTOP_RESULT: "skipped",
+      },
+      [
+        {
+          suite: "connector-oauth",
+          outcome: "blocked",
+          reason: "blocked",
+          cases: [{ id: "requested-case", status: "blocked" }],
+        },
+      ],
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain("journeys-retest-not-passed");
+  });
+
   test("report fails and names the matrix when a planned linux matrix was skipped", () => {
     const result = summarize({
       LINUX_PLANNED: "true",
