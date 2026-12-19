@@ -1,8 +1,9 @@
 import type { TakeoverInput, TakeoverKey } from "@shared/device/takeover.ts";
-import type { FieldKind } from "./field-kind.ts";
+import type { FocusedField } from "./field-kind.ts";
 import type { FieldValue } from "./private-values.ts";
 
 const MAX_TEXTS = 200;
+const MAX_UNCHECKED = 3;
 
 export interface TypedText {
   note(input: TakeoverInput): void;
@@ -13,9 +14,17 @@ interface Line {
   text: string[];
   cursor: number;
   anchor: number;
+  checked: number;
+  field: FocusedField | null;
 }
 
-const emptyLine = (): Line => ({ text: [], cursor: 0, anchor: 0 });
+const lineOf = (text: string[] = [], field: FocusedField | null = null): Line => ({
+  text,
+  cursor: text.length,
+  anchor: text.length,
+  checked: field === null ? 0 : text.length,
+  field,
+});
 
 function replaceSelection(line: Line, added: readonly string[]): void {
   const from = Math.min(line.cursor, line.anchor);
@@ -30,9 +39,14 @@ function erase(line: Line, step: -1 | 1): void {
   replaceSelection(line, []);
 }
 
-function moved(line: Line, key: TakeoverKey): number | null {
-  if (key === "ArrowLeft") return Math.max(0, line.cursor - 1);
-  if (key === "ArrowRight") return Math.min(line.text.length, line.cursor + 1);
+function moved(line: Line, key: TakeoverKey, extends_selection: boolean): number | null {
+  const selected = line.cursor !== line.anchor && !extends_selection;
+  if (key === "ArrowLeft")
+    return selected ? Math.min(line.cursor, line.anchor) : Math.max(0, line.cursor - 1);
+  if (key === "ArrowRight")
+    return selected
+      ? Math.max(line.cursor, line.anchor)
+      : Math.min(line.text.length, line.cursor + 1);
   if (key === "Home") return 0;
   return key === "End" ? line.text.length : null;
 }
@@ -41,50 +55,76 @@ function keepsField(input: TakeoverInput): boolean {
   return input.type === "wheel" || (input.type === "pointer" && input.action !== "down");
 }
 
-export function createTypedText(kindOfField: () => Promise<FieldKind | null>): TypedText {
+export function createTypedText(focused: () => Promise<FocusedField | null>): TypedText {
   const known = new Map<string, boolean>();
-  let line = emptyLine();
-  let field = 0;
-  let kind: FieldKind | null = null;
+  let line = lineOf();
+  let edits = 0;
   let asking = false;
 
+  const keep = (text: readonly string[], secret: boolean) => {
+    const value = text.join("").trim();
+    if (value.length === 0) return;
+    const before = known.get(value) === true;
+    known.delete(value);
+    known.set(value, before || secret);
+  };
   const flush = () => {
-    const value = line.text.join("").trim();
-    if (value.length > 0) {
-      const secret = kind !== "plain" || known.get(value) === true;
-      known.delete(value);
-      known.set(value, secret);
+    const unchecked = line.text.length - line.checked;
+    keep(line.text, line.field?.secret !== false || unchecked > MAX_UNCHECKED);
+    line = lineOf();
+  };
+  const follow = (field: FocusedField, settled: boolean) => {
+    const before = line.field;
+    const { text, checked } = line;
+    const extra = text.length - field.length;
+    const measured = settled && field.length >= 0 && extra >= 0;
+    if (before !== null && before.place !== field.place) {
+      const cut = measured && extra >= checked ? extra : checked;
+      keep(text.slice(0, cut), before.secret);
+      if (cut !== checked) keep(text.slice(0, checked), before.secret);
+      line = lineOf(text.slice(cut), field);
+    } else if (measured && extra > 0) {
+      keep(text, field.secret);
+      keep(text.slice(0, field.length), field.secret);
+      line = lineOf(text.slice(extra), field);
+    } else {
+      line.field = field;
+      line.checked = text.length;
     }
-    line = emptyLine();
-    kind = null;
-    field += 1;
   };
   const ask = async () => {
     if (asking) return;
     asking = true;
-    while (kind === null && line.text.length > 0) {
-      const asked = field;
-      const answer = await kindOfField().catch(() => null);
-      if (asked !== field) continue;
-      kind = answer ?? "secret";
+    let seen = -1;
+    while (seen !== edits) {
+      seen = edits;
+      const asked = line;
+      const field = await focused().catch(() => null);
+      if (field !== null && asked === line) follow(field, seen === edits);
     }
     asking = false;
+  };
+  const edited = () => {
+    edits += 1;
+    ask().catch(() => undefined);
   };
 
   return {
     note(input) {
       if (input.type === "text") {
         replaceSelection(line, [...input.text]);
-        ask().catch(() => undefined);
-        return;
+        return edited();
       }
       if (input.type !== "key") {
         if (!keepsField(input)) flush();
         return;
       }
-      if (input.key === "Backspace") return erase(line, -1);
-      if (input.key === "Delete") return erase(line, 1);
-      const cursor = moved(line, input.key);
+      if (input.key === "Backspace" || input.key === "Delete") {
+        erase(line, input.key === "Backspace" ? -1 : 1);
+        line.checked = Math.min(line.checked, line.text.length);
+        return edited();
+      }
+      const cursor = moved(line, input.key, input.shift);
       if (cursor === null) return flush();
       line.cursor = cursor;
       if (!input.shift) line.anchor = cursor;

@@ -68,6 +68,7 @@ import {
   type PrivateValues,
   privateAddress,
   privateValues,
+  rememberField,
   rememberValue,
   snapshotValues,
 } from "./private-values.ts";
@@ -406,7 +407,7 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
       );
       if (found === null) return;
       fieldsUnread.delete(partition);
-      for (const { value, secret } of found) rememberValue(enteredIn(partition), value, secret);
+      for (const field of found) rememberField(enteredIn(partition), field);
     };
 
     const probe = async () =>

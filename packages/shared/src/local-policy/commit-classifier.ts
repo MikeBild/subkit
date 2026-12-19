@@ -189,7 +189,7 @@ export const CONSENT_TERMS_LIST: readonly string[] = [
 ];
 const CONSENT_TERMS = words(CONSENT_TERMS_LIST);
 const CONSENT_TERM_WORDS = new RegExp(
-  `(?<![\\p{L}\\p{N}])(?:${CONSENT_TERMS_LIST.join("|")})(?:s|en|ung|ungen)?(?!\\p{L})`,
+  `(?<![\\p{L}\\p{N}])(?:${CONSENT_TERMS_LIST.join("|")})(?:s|en|ung|ungen|einstellung|einstellungen)?(?!\\p{L})`,
   "gu",
 );
 

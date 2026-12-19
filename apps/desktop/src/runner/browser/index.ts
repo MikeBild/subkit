@@ -179,7 +179,7 @@ export function createBrowserCapability(
           open: async (signal) => (await stream()).open(signal),
           close: async () => (await stream()).close(),
           navigate: async (tool, signal) => (await stream()).navigate(tool, signal),
-          fieldKind: async (signal) => (await stream()).fieldKind(signal),
+          focusedField: async (signal) => (await stream()).focusedField(signal),
         },
         connect: connectStream,
         frame: events.frame,

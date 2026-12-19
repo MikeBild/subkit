@@ -1,6 +1,6 @@
 import { HIDDEN_VALUE } from "@shared/device/hidden-value.ts";
 import { pageAddress } from "@shared/device/page-address.ts";
-import { SECRET_FIELD } from "./field-kind.ts";
+import { SECRET_FIELD_FUNCTION } from "./field-kind.ts";
 
 const FIELD_LINE =
   /^(\s*-\s*(?:textbox|searchbox|combobox|spinbutton)(?:\s+"(?:[^"\\]|\\.)*")?\s*\[[^\]]*\]:\s*)(\S.*)$/u;
@@ -12,12 +12,16 @@ const MAX_VALUES = 200;
 const MIN_EVERYWHERE = 4;
 const MIN_SECRET = 3;
 const MAX_EVERYWHERE = 300;
+const MAX_SECRET = 2_000;
+const MAX_FIELD_LINES = 300;
+const MAX_FROM_FIELDS = 500;
 const MAX_PATTERN = 20_000;
 const MIN_SPACED_DIGITS = 6;
 const ACCOUNT_LIKE = /^[a-z]{2}\d{2}[a-z0-9]{10,30}$/iu;
 const SNAPSHOT_SYNTAX = String.raw`ref=e\d+|^[^\S\n]*-[^\S\n]*(?:alert|alertdialog|button|cell|checkbox|combobox|dialog|form|generic|gridcell|heading|image|img|link|list|listbox|listitem|main|menu|menuitem|navigation|option|paragraph|radio|region|row|searchbox|slider|spinbutton|StaticText|switch|tab|table|text|textbox)(?=[\s:]|$)`;
 
 export const FIELD_VALUES_SCRIPT = `JSON.stringify((() => {
+  ${SECRET_FIELD_FUNCTION}
   const found = [];
   const skip = ["hidden", "checkbox", "radio", "button", "submit", "reset", "image", "file", "range", "color"];
   const visit = (root, depth) => {
@@ -34,7 +38,7 @@ export const FIELD_VALUES_SCRIPT = `JSON.stringify((() => {
       if (typeof el.value === "string" && el.value.trim() !== "")
         found.push({
           value: el.value,
-          secret: el.type === "password" || ${SECRET_FIELD}.test([el.autocomplete, el.name, el.id].join(" ")),
+          secret: secretField(el),
         });
     }
   };
@@ -61,11 +65,18 @@ export function rememberValue(values: PrivateValues, value: string, secret = fal
   for (const line of value.split(/\r?\n/u).map((part) => part.trim())) {
     if (line.length === 0) continue;
     values.alone.add(line);
-    if (line.length > MAX_EVERYWHERE) continue;
+    if (line.length > (secret ? MAX_SECRET : MAX_EVERYWHERE)) continue;
     if (line.length >= MIN_EVERYWHERE && (secret || !PLAIN_WORDS.test(line)))
       values.everywhere.add(line);
     else if (secret && line.length >= MIN_SECRET) values.separate.add(line);
   }
+}
+
+export function rememberField(values: PrivateValues, { value, secret }: FieldValue): void {
+  for (const [index, line] of value.split(/\r?\n/u).entries())
+    if (index < MAX_FIELD_LINES && values.everywhere.size < MAX_FROM_FIELDS)
+      rememberValue(values, line, secret);
+    else if (line.trim().length > 0) values.alone.add(line.trim());
 }
 
 export function fieldValues(raw: string | null): FieldValue[] | null {
@@ -103,14 +114,21 @@ function spaced(characters: string): string {
   return [...characters].join(String.raw`[\s().\/-]{0,3}`);
 }
 
+function numberPattern(value: string): string {
+  const digits = value.replace(/\D/gu, "");
+  const exact = String.raw`(?<!\d)${spaced(digits)}(?!\d)`;
+  if (/^0[1-9]\d{7,}$/u.test(digits)) return `${exact}|${spaced(digits.slice(1))}(?!\\d)`;
+  const country = /^(?:\s*\+|00)/u.test(value) ? digits.replace(/^00/u, "") : "";
+  const national = [1, 2, 3]
+    .map((code) => country.slice(code))
+    .filter((rest) => rest.length >= 8)
+    .map((rest) => String.raw`(?<!\d)0?${spaced(rest)}(?!\d)`);
+  return [exact, ...national].join("|");
+}
+
 function pattern(value: string): string {
   const digits = value.replace(/\D/gu, "");
-  if (PHONE_LIKE.test(value) && digits.length >= MIN_SPACED_DIGITS) {
-    const national = /^0(?=[1-9]\d{7,}$)/u.test(digits);
-    return national
-      ? String.raw`(?:(?<!\d)0[\s().\/-]{0,3})?${spaced(digits.slice(1))}(?!\d)`
-      : String.raw`(?<!\d)${spaced(digits)}(?!\d)`;
-  }
+  if (PHONE_LIKE.test(value) && digits.length >= MIN_SPACED_DIGITS) return numberPattern(value);
   if (digits === value) return String.raw`(?<!\d)${value}(?!\d)`;
   const account = value.replace(/\s/gu, "");
   if (ACCOUNT_LIKE.test(account)) return [...account].join(String.raw`[^\S\n]?`);

@@ -4,7 +4,7 @@ import {
   type TakeoverFrame,
   type TakeoverInput,
 } from "@shared/device/takeover.ts";
-import type { FieldKind } from "./field-kind.ts";
+import type { FocusedField } from "./field-kind.ts";
 import {
   heldButton,
   type PageSize,
@@ -24,7 +24,7 @@ export interface StreamAccess {
   open(signal: AbortSignal): Promise<number | null>;
   close(): Promise<void>;
   navigate(tool: "agent_browser_back" | "agent_browser_reload", signal: AbortSignal): Promise<void>;
-  fieldKind(signal: AbortSignal): Promise<FieldKind | null>;
+  focusedField(signal: AbortSignal): Promise<FocusedField | null>;
 }
 
 export interface TakeoverOptions {
@@ -40,7 +40,7 @@ export type InputAnswer = "sent" | "not_ready" | "too_fast" | "ended";
 export interface Takeover {
   start(): Promise<boolean>;
   input(input: TakeoverInput): InputAnswer;
-  fieldKind(): Promise<FieldKind | null>;
+  focusedField(): Promise<FocusedField | null>;
   end(): Promise<void>;
 }
 
@@ -118,7 +118,7 @@ export function createTakeover(options: TakeoverOptions): Takeover {
       held = heldButton(held, input);
       return "sent";
     },
-    fieldKind: () => options.stream.fieldKind(abort.signal),
+    focusedField: () => options.stream.focusedField(abort.signal),
     end,
   };
 }

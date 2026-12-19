@@ -6,6 +6,7 @@ import {
   hideValues,
   privateAddress,
   privateValues,
+  rememberField,
   rememberValue,
   snapshotValues,
 } from "./private-values.ts";
@@ -140,4 +141,17 @@ test("a value learned later is hidden from then on", () => {
   expect(hideValues("a first-1, second-2", known)).toContain("second-2");
   rememberValue(known, "second-2");
   expect(hideValues("a first-1, second-2", known)).toBe(`a ${HIDDEN_VALUE}, ${HIDDEN_VALUE}`);
+});
+
+test("a number typed with its country code is hidden in the national spelling", () => {
+  for (const typed of ["+49 170 1234567", "0049 170 1234567"])
+    expect(hideValues("0170 1234567, +49 170 1234567", entered(typed))).not.toContain("1234567");
+});
+
+test("a field with thousands of lines hides the first ones everywhere and all where they stand alone", () => {
+  const known = privateValues();
+  const lines = Array.from({ length: 2_000 }, (_, i) => `row ${i}@x`);
+  rememberField(known, { value: lines.join("\n"), secret: false });
+  expect(known.everywhere.size).toBe(300);
+  expect(hideValues('- StaticText "row 1999@x"', known)).toBe(`- StaticText "${HIDDEN_VALUE}"`);
 });

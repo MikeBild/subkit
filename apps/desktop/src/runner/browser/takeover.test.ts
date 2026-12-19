@@ -32,7 +32,7 @@ function setup(port: number | null = 4000) {
       open: async () => port,
       close: async () => void log.push("stream closed"),
       navigate: async (tool) => void log.push(tool),
-      fieldKind: async () => "plain",
+      focusedField: async () => null,
     },
     connect: (url) => {
       log.push(url);
@@ -121,7 +121,7 @@ describe("takeover", () => {
   });
 
   test("the kind of the field is asked through the stream's own access", async () => {
-    expect(await setup().takeover.fieldKind()).toBe("plain");
+    expect(await setup().takeover.focusedField()).toBeNull();
   });
 
   test("back and reload are the only navigation", async () => {

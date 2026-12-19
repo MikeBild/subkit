@@ -103,6 +103,7 @@ describe("the term lists", () => {
     ["Ablehnen", "Cookies", "#"],
     ["Accept and continue", "Cookies", null],
     ["Alle akzeptieren", "Cookies", null],
+    ["Cookieeinstellungen", "Cookies", null],
     ["Reject optional cookies", "Cookies", null],
     ["Weiter ohne Einwilligung", "Cookies", null],
   ])("“%s” in “%s” at %s is a cookie choice", (name, container, href) => {

@@ -1,25 +1,47 @@
-export type FieldKind = "secret" | "plain";
+export interface FocusedField {
+  readonly secret: boolean;
+  readonly place: string;
+  readonly length: number;
+}
 
-export const SECRET_FIELD =
-  "/password|passwd|passwort|kennwort|one-time-code|(?:^|[^a-z])(?:otp|pin|pwd|cvc|cvv|cc-[a-z-]+)(?:$|[^a-z])/i";
+export const SECRET_FIELD_FUNCTION = `const secretField = (el) => {
+    if (el.type === "password") return true;
+    const hints = [el.autocomplete, el.name, el.id].join(" ").replace(/([a-z])([A-Z])/g, "$1 $2");
+    return /password|passwd|passwort|passcode|passphrase|kennwort|one-time-code|mnemonic|recovery|security.?answer|(?:^|[^a-z])(?:pass|secret|otp|totp|tan|pin|pwd|cvc|cvv|cc-[a-z-]+)(?:$|[^a-z])/i.test(hints);
+  };`;
 
-export const FIELD_KIND_SCRIPT = `(() => {
-  let el = document.activeElement;
+export const FOCUSED_FIELD_SCRIPT = `JSON.stringify((() => {
+  ${SECRET_FIELD_FUNCTION}
+  const place = [];
+  let root = document;
+  let el = root.activeElement;
   for (let depth = 0; el && depth < 8; depth += 1) {
-    let inner = el.shadowRoot ? el.shadowRoot.activeElement : null;
+    place.push([...root.querySelectorAll("*")].indexOf(el));
+    let inner = el.shadowRoot;
     if (!inner && (el.tagName === "IFRAME" || el.tagName === "FRAME")) {
-      try { inner = el.contentDocument ? el.contentDocument.activeElement : null; } catch (error) { inner = null; }
+      try { inner = el.contentDocument; } catch (error) { inner = null; }
     }
-    if (!inner) break;
-    el = inner;
+    if (!inner || !inner.activeElement) break;
+    root = inner;
+    el = inner.activeElement;
   }
-  if (!el) return "unknown";
-  if (el.isContentEditable) return "plain";
-  if (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA") return "unknown";
-  const hints = [el.autocomplete, el.name, el.id].join(" ");
-  return el.type === "password" || ${SECRET_FIELD}.test(hints) ? "secret" : "plain";
-})()`;
+  if (!el) return null;
+  const field = el.tagName === "INPUT" || el.tagName === "TEXTAREA";
+  if (!field && !el.isContentEditable) return null;
+  return {
+    secret: field && secretField(el),
+    place: place.join("."),
+    length: field ? [...String(el.value)].length : -1,
+  };
+})())`;
 
-export function fieldKind(answer: string | null): FieldKind | null {
-  return answer === "secret" || answer === "plain" ? answer : null;
+export function focusedField(answer: string | null): FocusedField | null {
+  try {
+    const { secret, place, length } = Object(JSON.parse(String(answer))) as Record<string, unknown>;
+    return typeof secret === "boolean" && typeof place === "string" && typeof length === "number"
+      ? { secret, place, length }
+      : null;
+  } catch {
+    return null;
+  }
 }

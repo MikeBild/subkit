@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { TakeoverInput, TakeoverKey } from "@shared/device/takeover.ts";
-import type { FieldKind } from "./field-kind.ts";
+import type { FocusedField } from "./field-kind.ts";
 import type { FieldValue } from "./private-values.ts";
 import { createTypedText } from "./typed-text.ts";
 
@@ -46,35 +46,83 @@ test("an edited field is remembered as it stands, not as it was typed", () => {
   expect(typing(text("48a"), key("ArrowLeft", true), text("2"), key("ArrowRight"))).toEqual([
     "482",
   ]);
+  const back = [key("ArrowLeft", true), key("ArrowLeft", true)];
+  expect(typing(text("abc-123"), ...back, key("ArrowLeft"), text("X"))).toEqual(["abc-1X23"]);
+  expect(typing(text("abc-123"), ...back, key("ArrowRight"), text("X"))).toEqual(["abc-123X"]);
   expect(typing(text("ab"), key("Home"), key("Backspace"), key("End"), key("Delete"))).toEqual([
     "ab",
   ]);
 });
 
+function page(first: FocusedField | null) {
+  const focus = { field: first };
+  const typed = createTypedText(async () => focus.field);
+  return {
+    typed,
+    async type(value: string, field: FocusedField | null = focus.field) {
+      focus.field = field;
+      typed.note(text(value));
+      await settle();
+    },
+  };
+}
+const field = (place: string, length: number, secret = false): FocusedField => ({
+  place,
+  length,
+  secret,
+});
+
 test("a submitted password of plain letters stays a password, a search stays a word", async () => {
-  let kind: FieldKind = "plain";
-  const typed = createTypedText(async () => kind);
-  typed.note(text("Ber"));
-  await settle();
-  typed.note(text("lin"));
+  const { typed, type } = page(null);
+  await type("Berli", field("1", 5));
+  typed.note(text("n"));
   typed.note(key("Enter"));
-  kind = "secret";
-  typed.note(text("correcthorse"));
-  await settle();
+  await type("correcthorse", field("2", 12, true));
   typed.note(key("Enter"));
   expect(typed.values()).toEqual([plain("Berlin"), secret("correcthorse")]);
 });
 
-test("an answer that belongs to the field before is not used for the next one", async () => {
-  const answers: ((kind: FieldKind) => void)[] = [];
+test("a page that moves the focus by itself starts a new text", async () => {
+  const { typed, type } = page(null);
+  await type("annaber", field("1", 7));
+  await type("g", field("2", 0, true));
+  await type("correcthorse", field("2", 12, true));
+  expect(typed.values()).toEqual(
+    expect.arrayContaining([plain("annaberg"), secret("correcthorse")]),
+  );
+});
+
+test("a page that empties the field by itself starts a new text", async () => {
+  const { typed, type } = page(null);
+  await type("111111", field("1", 6));
+  await type("482913", field("1", 6));
+  expect(typed.values().map((entry) => entry.value)).toEqual(
+    expect.arrayContaining(["111111", "482913"]),
+  );
+});
+
+test("a field that takes fewer characters is remembered as it stands", async () => {
+  const { typed, type } = page(null);
+  await type("4829130", field("1", 6));
+  expect(typed.values().map((entry) => entry.value)).toContain("482913");
+});
+
+test("text pasted right before Enter counts as secret", () => {
+  const typed = createTypedText(async () => field("1", 0));
+  typed.note(text("correcthorse"));
+  typed.note(key("Enter"));
+  expect(typed.values()).toEqual([secret("correcthorse")]);
+});
+
+test("an answer about the field before is not used for the next one", async () => {
+  const answers: ((value: FocusedField) => void)[] = [];
   const typed = createTypedText(() => new Promise((resolve) => void answers.push(resolve)));
   typed.note(text("first"));
   typed.note(key("Tab"));
   typed.note(text("second"));
-  answers[0]?.("plain");
+  answers[0]?.(field("1", 5));
   await settle();
-  expect(answers).toHaveLength(2);
-  answers[1]?.("plain");
+  answers[1]?.(field("2", 6));
   await settle();
   expect(typed.values()).toEqual([secret("first"), plain("second")]);
 });
