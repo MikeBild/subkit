@@ -19,6 +19,16 @@ describe("endpointKey", () => {
     expect(at("2022-11-28")).toBe("GET /runs · x-github-api-version: 2022-11-28");
     expect(at("2026-03-10")).not.toBe(at("2022-11-28"));
   });
+
+  test("the order of the version headers does not change the key", () => {
+    const key = "GET /runs · api-version: 2 · x-schema-version: 7";
+    expect(
+      endpointKey({ path: "/runs", headers: { "X-Schema-Version": "7", "Api-Version": "2" } }),
+    ).toBe(key);
+    expect(
+      endpointKey({ path: "/runs", headers: { "Api-Version": "2", "X-Schema-Version": "7" } }),
+    ).toBe(key);
+  });
 });
 
 describe("versionHeaders", () => {
