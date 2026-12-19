@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { applyLiveCall, elapsedMs, type LiveCall, reduceLiveCall } from "./live-calls";
+import {
+  applyLiveCall,
+  closeParagraph,
+  elapsedMs,
+  type LiveCall,
+  reduceLiveCall,
+} from "./live-calls";
 
 const NOW = Date.parse("2026-08-18T12:00:00.000Z");
 
@@ -89,4 +95,11 @@ describe("elapsedMs", () => {
   test("a clock that went backwards never produces a negative age", () => {
     expect(elapsedMs(call, NOW - 1_000)).toBe(0);
   });
+});
+
+test("text before a step ends its paragraph, so the next sentence never sticks to it", () => {
+  expect(`${closeParagraph("Nothing yet.")}The cheapest`).toBe("Nothing yet.\n\nThe cheapest");
+  expect(closeParagraph("Nothing yet. \n")).toBe("Nothing yet.\n\n");
+  expect(closeParagraph("Done.\n\n")).toBe("Done.\n\n");
+  expect(closeParagraph("")).toBe("");
 });

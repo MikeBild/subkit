@@ -202,17 +202,78 @@ describe("reduceLive", () => {
   });
 
   test("steps change only while the run is active", () => {
-    for (const status of ["stopped", "finished", "lost"] as const) {
+    const next = { command_id: "c", kind: "computer.press" as const, target: "OK" };
+    const lost = at("lost");
+    expect(reduceLive(lost, { type: "running", ...next })).toBe(lost);
+    for (const status of ["stopped", "finished"] as const) {
       const state = at(status);
-      expect(
-        reduceLive(state, {
-          type: "running",
-          command_id: "c",
-          kind: "computer.press",
-          target: "OK",
-        }),
-      ).toBe(state);
+      expect(reduceLive(state, { type: "queued", ...next })).toBe(state);
+      expect(reduceLive(state, { type: "handover", command_id: "a" })).toBe(state);
     }
+  });
+
+  test("a new step after a finished turn starts the same session over and can be handed over", () => {
+    const before = at("finished", {
+      steps: [step("a", "done")],
+      screenshot: 4,
+      page: { url: "https://shop.example.com/", title: "Shop" },
+    });
+    const again = reduceLive(before, {
+      type: "running",
+      command_id: "b",
+      kind: "browser.handover",
+      target: "Anmeldung",
+    });
+    expect(again).toEqual({
+      ...INITIAL_LIVE,
+      session_id: before.session_id,
+      source: before.source,
+      capability: "browser",
+      target: "Anmeldung",
+      status: "running",
+      steps: [
+        {
+          command_id: "b",
+          kind: "browser.handover",
+          target: "Anmeldung",
+          status: "running",
+        },
+      ],
+    });
+    expect(stopAvailable(again)).toBe(true);
+    const waiting = reduceLive(again, { type: "handover", command_id: "b" });
+    expect(waiting.status).toBe("handover");
+    expect(decideLive(waiting, { type: "hand_back" }).effects).toEqual([
+      { kind: "hand_back", command_id: "b" },
+    ]);
+    expect(
+      reduceLive(at("finished"), {
+        type: "running",
+        command_id: "c",
+        kind: "computer.press",
+        target: "OK",
+      }).capability,
+    ).toBe("computer");
+  });
+
+  test("a late step never revives a stopped session", () => {
+    const stopped = at("stopped", { steps: [step("a", "stopped")] });
+    expect(
+      reduceLive(stopped, {
+        type: "running",
+        command_id: "b",
+        kind: "browser.press",
+        target: "OK",
+      }),
+    ).toBe(stopped);
+  });
+
+  test("no step stays open once the turn has ended", () => {
+    const ended = reduceLive(
+      at("handover", { steps: [step("a", "done"), step("b", "running"), step("c", "waiting")] }),
+      { type: "finished" },
+    );
+    expect(statuses(ended)).toEqual(["done", "stopped", "stopped"]);
   });
 
   test("queued steps are added once and started steps keep their place", () => {

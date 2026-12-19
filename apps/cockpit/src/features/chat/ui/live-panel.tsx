@@ -1,5 +1,3 @@
-import { deviceAction } from "@shared/device/actions.ts";
-import type { DeviceCommandKind } from "@shared/device/protocol.ts";
 import { Button } from "@ui/atoms/button";
 import { Pill } from "@ui/atoms/pill";
 import { STATUS_PILL_TONE, STATUS_TONE, type StatusState } from "@ui/lib/status-vocabulary";
@@ -9,6 +7,7 @@ import { useState } from "react";
 import { dialogWidthClass, SectionSubheading } from "@/components/cockpit/patterns";
 import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
+import { deviceStepKey } from "@/lib/tool-presentation";
 import type { LiveViewState } from "../hooks/live-view";
 import {
   groupSteps,
@@ -37,26 +36,6 @@ const STEP_NOTE: Partial<Record<LiveStepStatus, { state: StatusState; key: Trans
   stopped: { state: "stopped", key: "chat.live.step.stopped" },
   notRun: { state: "stopped", key: "chat.live.step.notRun" },
 };
-
-function stepLabel(kind: DeviceCommandKind): TranslationKey {
-  if (kind === "browser.handover" || kind === "computer.handover") return "chat.live.did.handover";
-  if (kind === "browser.pay") return "chat.live.did.pay";
-  if (kind.startsWith("computer.")) return `chat.live.did.app.${appAction(kind)}`;
-  return `chat.live.did.${browserAction(kind)}`;
-}
-
-function appAction(kind: DeviceCommandKind): "open" | "read" | "press" | "fill" {
-  const action = deviceAction(kind);
-  if (action === "open" || action === "fill") return action;
-  return action === "press" || action === "focus" ? "press" : "read";
-}
-
-function browserAction(
-  kind: DeviceCommandKind,
-): "open" | "read" | "press" | "fill" | "wait" | "download" | "screenshot" | "signin" {
-  const action = deviceAction(kind);
-  return action === "focus" || action === "files" ? "read" : action;
-}
 
 function missingLine(live: LiveSession, local: boolean): TranslationKey {
   if (!local) return "chat.live.image.elsewhere";
@@ -126,7 +105,7 @@ function LiveSteps({ live }: { live: LiveSession }) {
         return (
           <li key={step.id} className="flex min-w-0 items-center gap-2">
             <span className="min-w-0 flex-1 truncate text-muted-foreground">
-              {t(stepLabel(step.kind))}
+              {t(deviceStepKey(step.kind))}
               {step.kind === "browser.open" && step.host ? `: ${step.host}` : null}
               {step.count > 1 ? ` (${t("chat.live.times", { count: step.count })})` : null}
             </span>

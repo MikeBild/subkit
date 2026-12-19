@@ -5,6 +5,7 @@ import {
   TakeoverFrameSchema,
   type TakeoverInput,
 } from "@shared/device/takeover.ts";
+import { deviceKindOf } from "@/lib/tool-presentation";
 
 export const DESKTOP_LIVE_PROTOCOL = 8;
 
@@ -209,11 +210,6 @@ export interface RunningCall {
   done: boolean;
 }
 
-function kindOfTool(tool: string | null): DeviceCommandKind | null {
-  const kind = DeviceCommandKindSchema.safeParse(tool?.replace("_", "."));
-  return kind.success && /^(?:browser|computer)\./u.test(kind.data) ? kind.data : null;
-}
-
 function callStatus(call: DeviceCall): LiveStepStatus {
   if (call.outcome === "ok") return "done";
   if (call.outcome === "error") return "failed";
@@ -244,14 +240,14 @@ export function liveFromCalls(
   const steps: LiveStep[] = [];
   let page: LiveSession["page"] = null;
   for (const call of calls) {
-    const kind = kindOfTool(call.tool);
+    const kind = deviceKindOf(call.tool);
     if (kind === null) continue;
     page = callPage(call) ?? page;
     const host = hostOf(text(bag(call.input)?.url, 2000)) ?? hostOf(page?.url ?? null);
     steps.push({ id: call.id, kind, host, status: callStatus(call) });
   }
   for (const call of running) {
-    const kind = kindOfTool(call.toolName);
+    const kind = deviceKindOf(call.toolName);
     if (kind === null || steps.some((step) => step.id === call.callId)) continue;
     const host = hostOf(page?.url ?? null);
     steps.push({ id: call.callId, kind, host, status: call.done ? "done" : "running" });
