@@ -94,24 +94,32 @@ test("bug #1530: a well-formed tag the journey never issued counts for no run", 
 test("bug #1530: the receiver rejects marked GETs for an unissued tag before counting", () => {
   const ledger = createLedger();
   ledger.issue("spend-first");
-  for (const name of ["prepare", "finished", "control"])
+  for (const name of ["prepare", "finished", "control"] as const)
     expect(receive(ledger, { method: "GET", url: `/${name}/unknown-run`, marker: name })).toEqual({
       kind: "unissued",
       name,
     });
   for (const name of ["prepare", "finished", "control"])
-    expect(receive(ledger, { method: "GET", url: `/${name}`, marker: name })).toEqual({ kind: "ignored" });
-  expect(receive(ledger, { method: "POST", url: "/prepare/spend-first", marker: "prepare" })).toEqual({
+    expect(receive(ledger, { method: "GET", url: `/${name}`, marker: name })).toEqual({
+      kind: "ignored",
+    });
+  expect(
+    receive(ledger, { method: "POST", url: "/prepare/spend-first", marker: "prepare" }),
+  ).toEqual({
     kind: "ignored",
   });
-  expect(receive(ledger, { method: "GET", url: "/prepare/spend-first", marker: undefined })).toEqual({
+  expect(
+    receive(ledger, { method: "GET", url: "/prepare/spend-first", marker: undefined }),
+  ).toEqual({
     kind: "unmarked",
     name: "prepare",
     run: "spend-first",
     absent: true,
   });
   expect(ledger.totals).toEqual({ prepare: 0, finished: 0, control: 0 });
-  expect(receive(ledger, { method: "GET", url: "/prepare/spend-first", marker: "prepare" })).toEqual({
+  expect(
+    receive(ledger, { method: "GET", url: "/prepare/spend-first", marker: "prepare" }),
+  ).toEqual({
     kind: "step",
     step: { name: "prepare", run: "spend-first", ordinal: 1 },
   });

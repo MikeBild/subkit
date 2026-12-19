@@ -40,5 +40,9 @@ export type Received =
   | { kind: "step"; step: { name: StepName; run: string; ordinal: number } };
 export function receive(
   ledger: ReturnType<typeof createLedger>,
-  request: { method: string | undefined; url: string | undefined; marker: string | string[] | undefined },
+  request: {
+    method: string | undefined;
+    url: string | undefined;
+    marker: string | string[] | undefined;
+  },
 ): Received;
