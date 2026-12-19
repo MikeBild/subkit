@@ -5462,7 +5462,8 @@
         "chat-first-04-yes-without-open-card-writes-nothing",
         "chat-first-04-double-click-has-one-effect",
         "chat-first-04-reload-mid-turn-resumes-card",
-        "chat-first-13-offline-feedback-queues-and-sends"
+        "chat-first-13-offline-feedback-queues-and-sends",
+        "chat-first-20-task-question-answered-in-source-chat"
       ]
     },
     "cockpit-feedback": {
@@ -6590,6 +6591,31 @@
         "auditor-finds-renamed-task-by-historical-unicode-name"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14475-cockpit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cockpit/qa14475/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "agent-briefing-two-repositories-retain-independent-domain-scope",
+        "anonymous-feedback-retry-after-lost-acceptance",
+        "api-caller-sees-product-health-turn-false-when-authority-is-consumed"
+      ]
     }
   },
   "journeys": [
@@ -10723,21 +10749,22 @@
     {
       "id": "agent-briefing-two-repositories-retain-independent-domain-scope",
       "surface": "cockpit",
-      "persona": "Entwickler mit zwei Repositories",
-      "goal": "Bestätigtes Wissen im passenden Repository-Briefing lesen und dessen Domänen erweitern",
-      "given": "Signierte CLI, HTTP MCP und menschliche Cockpit-Bestätigung. Vorschlag über Intake API vorbereitet; native Agent-Oberfläche und Modellgenerierung außerhalb des Versuchs.",
-      "action": "Eingerichtetes Profil in zwei Repositories nutzen, Intake-Übergabe im Cockpit bestätigen und inventory um supply erweitern.",
-      "expected": "Vor Bestätigung bleibt der Entwurf unsichtbar. Danach findet inventory die bestätigte Quelle und behält sie nach Erweiterung. Research bleibt getrennt.",
-      "readback": "Leeres HOME blieb unkonfiguriert. MCP lieferte eine gespeicherte Unterhaltung mit Cockpit-Pfad. Vor Bestätigung keine Treffer; danach zitierte MCP dieselbe Quell-ID wie HTTP und inventory enthielt titanium-checklist. Nach Hinzufügen von supply blieb die Quelle erhalten; research blieb unverändert ohne Treffer.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "persona": "Developer with two repositories",
+      "goal": "Read confirmed knowledge in the matching repository briefing and extend its domains",
+      "given": "Signed CLI, HTTP MCP and a human confirmation in the cockpit. The proposal is prepared through the Intake API; the native agent surface and model generation are outside the experiment.",
+      "action": "Use the configured profile in two repositories, confirm the intake handover in the cockpit and extend inventory with supply.",
+      "expected": "Before confirmation the draft stays invisible. After confirmation inventory finds the confirmed source and keeps it after the extension. Research stays separate.",
+      "readback": "An empty HOME stayed unconfigured. MCP returned a stored conversation with a cockpit path. Before confirmation there were no hits; afterwards MCP cited the same source ID as HTTP and inventory contained titanium-checklist. After adding supply the source was kept; research stayed unchanged without hits.",
+      "channel": "Cockpit and an independent HTTP read-back",
       "source": {
-        "path": "qa/exploratory/agent-briefing-readback/journey.mjs",
+        "path": "qa/cockpit/qa14475/cases.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Vor Bestätigung bleibt der Entwurf unsichtbar. Danach findet inventory die bestätigte Quelle und behält sie nach Erweiterung. Research bleibt getrennt."
-      ]
+        "Before confirmation the draft stays invisible. After confirmation inventory finds the confirmed source and keeps it after the extension. Research stays separate."
+      ],
+      "suite": "launcher-qa14475-cockpit"
     },
     {
       "id": "airtable-inventory-delete-only-obsolete-record",
@@ -10835,21 +10862,22 @@
     {
       "id": "anonymous-feedback-retry-after-lost-acceptance",
       "surface": "cockpit",
-      "persona": "Anonymer Melder und Support-Operator",
-      "goal": "Anonyme Meldung nach verlorener Annahme genau einmal behalten",
-      "given": "Signierte Cloud-Linux-Engine, zwei isolierte Stacks, echte Chromium-Sitzungen und synthetischer Kontakt/PNG. Der JSON-Client verwirft nur seine erste Annahmeantwort; keine Aussage über Wiederholung im HTML-Formular.",
-      "action": "Erste Serverantwort am Client verwerfen, denselben Request erneut senden, eine zweite Meldung mit neuer ID absenden.",
-      "expected": "Ein erneuter dokumentierter JSON-POST mit derselben client_request_id liefert die gespeicherte Meldung zurück. Eine neue ID erzeugt einen getrennten Eintrag.",
-      "readback": "Erster POST 201 und ein Eintrag. Retry 201 replayed=true mit identischen Feedback- und Intake-IDs und unveränderten Bildbytes. Späterer POST 201 replayed=false und insgesamt zwei verschiedene Intake-Einträge.",
-      "channel": "Cockpit und HTTP",
+      "persona": "Anonymous reporter and support operator",
+      "goal": "Keep an anonymous report exactly once after a lost acceptance",
+      "given": "Signed cloud Linux Engine, two isolated stacks, real Chromium sessions and a synthetic contact/PNG. The JSON client discards only its first acceptance response; no claim is made about retries in the HTML form.",
+      "action": "Discard the first server response on the client, send the same request again, submit a second report with a new ID.",
+      "expected": "A repeated documented JSON POST with the same client_request_id returns the stored report. A new ID creates a separate entry.",
+      "readback": "First POST 201 and one entry. Retry 201 replayed=true with identical feedback and intake IDs and unchanged image bytes. A later POST 201 replayed=false and two distinct intake entries in total.",
+      "channel": "Cockpit and HTTP",
       "source": {
-        "path": "qa/exploratory/anonymous-feedback-triage/journey.mjs",
+        "path": "qa/cockpit/qa14475/cases.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Ein erneuter dokumentierter JSON-POST mit derselben client_request_id liefert die gespeicherte Meldung zurück. Eine neue ID erzeugt einen getrennten Eintrag."
-      ]
+        "A repeated documented JSON POST with the same client_request_id returns the stored report. A new ID creates a separate entry."
+      ],
+      "suite": "launcher-qa14475-cockpit"
     },
     {
       "id": "api-caller-sees-product-health-turn-false-when-authority-is-consumed",
@@ -10862,13 +10890,14 @@
       "readback": "Health returned false before approval, true while the one-run authority was available, and false to both callers after consumption. A new approval restored health and the second caller ran successfully. The independent provider received exactly two requests.",
       "channel": "Public product health and executions HTTP API, approval through a cockpit session, independent synthetic HTTP provider",
       "source": {
-        "path": "qa/exploratory/operator-product-health-live-authority/journey.mjs",
+        "path": "qa/cockpit/qa14475/cases.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The product health endpoint is unhealthy without a live execution authority, healthy while approval is usable, unhealthy when its final run consumes it, and healthy again after a new approval."
-      ]
+      ],
+      "suite": "launcher-qa14475-cockpit"
     },
     {
       "id": "app-operator-inspects-separate-deployments",
@@ -37825,6 +37854,30 @@
         "While offline, sending confirms “Gespeichert. Die Meldung geht raus, sobald SubKit erreichbar ist” and nothing reaches the engine",
         "Reopening the dialog shows one report waiting",
         "After reconnecting the report is sent exactly once (one 201) and one intake item carries the marker"
+      ],
+      "suite": "chat-first",
+      "severity": "major"
+    },
+    {
+      "id": "chat-first-20-task-question-answered-in-source-chat",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Answer the question of a task without leaving the chat that created it",
+      "given": "Signed in to the Cockpit; a chat saved the task “Delivery route”.",
+      "action": "Start the task, keep the source chat open and choose a route in the card with the keyboard.",
+      "expected": "The question appears in the source chat, the answer reaches the waiting run once and the run goes on.",
+      "readback": "GET /v1/tasks by source conversation and GET /v1/tasks/{id}/runs over a separate person key.",
+      "channel": "Cockpit and independent HTTP readback",
+      "source": {
+        "path": "qa/chat-first/task-question.journey.ts",
+        "line": null
+      },
+      "status": "automated",
+      "tier": "regression",
+      "criteria": [
+        "The chat that created the task shows its chip and, while the run waits, the open question with every option",
+        "Choosing an option with the keyboard closes the card and the same run leaves the question state",
+        "The person stays in the source chat and exactly one run exists"
       ],
       "suite": "chat-first",
       "severity": "major"

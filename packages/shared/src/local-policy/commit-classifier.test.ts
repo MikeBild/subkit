@@ -72,6 +72,72 @@ describe("the term lists", () => {
     }
   });
 
+  test.each([
+    ["Accept", "Cookies. Your membership costs 99 EUR a year.", null],
+    ["OK", "Cookies. Ihre Bestellung ist zahlungspflichtig.", null],
+    ["Accept", "We use cookies. By continuing you accept our terms.", null],
+    ["OK", "Cookies", "/checkout/pay"],
+    ["Accept all cookies", "Cookies", "https://shop.example/account/delete"],
+    ["Accept all cookies", "Cookies", "javascript:pay()//#"],
+    ["Send message about cookies", "Contact", null],
+    ["Confirm booking, uses cookies", "Booking", null],
+    ["Accept cookies and pay 5 €", "Cookies", null],
+    ["Agree", "Cookies. Start your free trial.", null],
+    ["Accept cookies and start subscription", "Cookies", null],
+    ["Cookies akzeptieren, kostenpflichtig weiter", "Cookies", null],
+    ["Accept cookies and upgrade to Premium", "Cookies", null],
+    ["Cookies akzeptieren + Gratismonat starten", "Cookies", null],
+    ["Accept", "Cookies. (entered by the person)", null],
+    ["Accept cookiepayment", "Cookies", null],
+    ["Accept", "Cookies", "/pay/(entered by the person)"],
+    ["Accept", "Order tracking", null],
+    ["Refuse delivery", "Order tracking", null],
+  ])("“%s” in “%s” at %s is no cookie choice", (name, container, href) => {
+    expect(classifyBrowserAction(click(name, { container, href }))).not.toBe("prepare");
+  });
+
+  test.each([
+    ["Accept", "We use cookies for statistics.", null],
+    ["Nur notwendige Cookies", "Cookies", null],
+    ["Reject all", "We use cookies. See our terms.", null],
+    ["Ablehnen", "Cookies", "#"],
+    ["Accept and continue", "Cookies", null],
+    ["Alle akzeptieren", "Cookies", null],
+    ["Cookieeinstellungen", "Cookies", null],
+    ["Reject optional cookies", "Cookies", null],
+    ["Weiter ohne Einwilligung", "Cookies", null],
+  ])("“%s” in “%s” at %s is a cookie choice", (name, container, href) => {
+    expect(classifyBrowserAction(click(name, { container, href }))).toBe("prepare");
+  });
+
+  test("a control whose name or address hides a person's text always asks", () => {
+    const hidden = "(entered by the person)";
+    const roles = ["link", "button", "menuitem", "tab", "option", "checkbox", "switch"];
+    for (const role of roles) {
+      const named = click(hidden, { role, href: role === "link" ? "/x/1" : null });
+      expect([role, classifyBrowserAction(named), alwaysAskClass(named)]).toEqual([
+        role,
+        "commit",
+        "unclear",
+      ]);
+    }
+    const check = { action: "check", page_url: PAGE, role: "checkbox", name: hidden } as const;
+    expect(alwaysAskClass(check)).toBe("unclear");
+    const enter = { ...check, action: "key", key: "enter", in_form: true } as const;
+    expect(alwaysAskClass(enter)).toBe("unclear");
+    expect(classifyBrowserAction({ ...check, action: "key", key: "tab" })).toBe("prepare");
+    expect(alwaysAskClass(click("Profile", { role: "link", href: `/u/${hidden}` }))).toBe(
+      "unclear",
+    );
+    expect(alwaysAskClass(click(`Pay ${hidden}`))).toBe("payment");
+    expect(alwaysAskClass(click(`Send ${hidden}`))).toBe("unclear");
+  });
+
+  test("the space key can press a focused button, so it is no navigation", () => {
+    expect(classifyBrowserAction({ action: "key", page_url: PAGE, key: "space" })).toBe("commit");
+    expect(classifyBrowserAction({ action: "key", page_url: PAGE, key: "tab" })).toBe("prepare");
+  });
+
   test("every contract term makes a checkbox a commit", () => {
     for (const term of TERMS_TERMS_LIST) {
       expect([
@@ -208,9 +274,9 @@ describe("classifier details", () => {
   });
 
   test("always-ask needs a commit, except for credential entry", () => {
-    expect(
-      alwaysAskClass(click("Auswahl senden", { container: "Cookie-Einstellungen" })),
-    ).toBeNull();
+    expect(alwaysAskClass(click("Auswahl senden", { container: "Cookie-Einstellungen" }))).toBe(
+      "sending",
+    );
     expect(
       alwaysAskClass(
         { action: "select", page_url: PAGE, role: "combobox", name: "Monat" },

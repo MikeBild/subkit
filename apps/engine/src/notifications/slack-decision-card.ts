@@ -1,3 +1,4 @@
+import { latenessText } from "@shared/schedule-lateness.ts";
 import type { CardElement } from "chat";
 import {
   absoluteLink,
@@ -7,9 +8,14 @@ import {
   safeCockpitPath,
   tenantLanguage,
 } from "../chat/index.ts";
-import { type SlackDecisionCopy, slackDecisionCopy } from "../chat/public/decision-copy.ts";
+import {
+  type SlackDecisionCopy,
+  type SlackDecisionLocale,
+  slackDecisionCopy,
+} from "../chat/public/decision-copy.ts";
 import { getConfig } from "../config/index.ts";
 import type { Db } from "../db/index.ts";
+import { readRunOccurrences } from "../scheduler/public/missed-runs.ts";
 import type { NotificationEvent } from "./matcher.ts";
 
 const CARD_EVENTS = new Set([
@@ -40,10 +46,29 @@ function configuredBaseUrl(): string {
 
 type CardFacts = Omit<PendingDecisionCard, "copy" | "link">;
 
+async function lateRunLine(
+  db: Db,
+  tenant_id: string,
+  task_run_id: string,
+  copy: SlackDecisionCopy,
+  locale: SlackDecisionLocale,
+): Promise<string | null> {
+  const run = (await readRunOccurrences(db, tenant_id, { task_run_ids: [task_run_id] })).get(
+    task_run_id,
+  );
+  if (run?.state !== "ran_late" || !run.started_at) return null;
+  return copy.ranLate(
+    latenessText(run.planned_at, run.started_at, locale),
+    run.reason_code === "computer_asleep",
+    run.skipped_count,
+  );
+}
+
 async function cardFacts(
   db: Db,
   event: NotificationEvent,
   copy: SlackDecisionCopy,
+  locale: SlackDecisionLocale,
 ): Promise<CardFacts | null> {
   const payload = event.payload ?? null;
   const taskRunId = field(payload, "task_run_id");
@@ -74,7 +99,7 @@ async function cardFacts(
     const held = await heldTaskRun(db, event.tenant_id, taskRunId);
     return {
       title: copy.resultReadyTitle(held?.task_name ?? null),
-      detail: null,
+      detail: await lateRunLine(db, event.tenant_id, taskRunId, copy, locale),
       kind: "task_run",
       subject_id: taskRunId,
       decidable: false,
@@ -102,8 +127,9 @@ export async function slackDecisionBlocks(
   publicBaseUrl: string = configuredBaseUrl(),
 ): Promise<CardElement | null> {
   if (!CARD_EVENTS.has(event.type)) return null;
-  const copy = slackDecisionCopy(await tenantLanguage(db, event.tenant_id));
-  const facts = await cardFacts(db, event, copy);
+  const locale = (await tenantLanguage(db, event.tenant_id)) === "de" ? "de" : "en";
+  const copy = slackDecisionCopy(locale);
+  const facts = await cardFacts(db, event, copy, locale);
   if (!facts) return null;
   return pendingDecisionCard({
     ...facts,

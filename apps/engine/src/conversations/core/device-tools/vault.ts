@@ -9,7 +9,7 @@ import { redactKnownValues, scrubStringsDeep } from "@shared/redaction.ts";
 import { untrustedPayload } from "@shared/untrusted-content.ts";
 import { normalizeOrigin } from "@shared/vault-validate.ts";
 import type { DeviceStep } from "../../instruction-cover/job.ts";
-import type { DeviceStepRecord } from "./history.ts";
+import { type DeviceStepRecord, latestPageStep } from "./history.ts";
 import { type DeviceToolFailure, stoppedOutput } from "./result.ts";
 import {
   browserRefKey,
@@ -49,9 +49,9 @@ export function vaultPage(
   input: Input,
   steps: readonly DeviceStepRecord[],
 ): VaultPage | DeviceToolFailure {
-  const latest = steps[0] ?? null;
+  const latest = latestPageStep(steps);
   const requested = typeof input.snapshot_id === "string" ? input.snapshot_id : null;
-  const freshness = refFreshness(latest, "browser_snapshot", requested);
+  const freshness = refFreshness(latest, requested);
   if (!freshness.fresh) return stoppedOutput(freshness.reason);
   const page = freshness.snapshot;
   const origin = normalizeOrigin(String(page.origin ?? ""));

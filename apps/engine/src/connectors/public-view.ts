@@ -146,6 +146,7 @@ type ProjectableConnector = {
   config: unknown;
   dsn: string | null;
   base_url: string | null;
+  authority_probe_baseline?: Record<string, unknown> | null;
 } & Partial<Record<(typeof STATUS_TEXT_FIELDS)[number], string | null>>;
 
 export function toPublicConnector<T extends ProjectableConnector>(connector: T): T {
@@ -160,6 +161,7 @@ export function toPublicConnector<T extends ProjectableConnector>(connector: T):
     const text = connector[name];
     if (typeof text === "string") out[name] = maskStatusText(text);
   }
+  delete out.authority_probe_baseline;
   return out as T;
 }
 

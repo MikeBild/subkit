@@ -148,7 +148,6 @@ export class FeedFlow {
     for (const notification of notifications) {
       showNotification(notification, (href) => {
         if (notification.onDevice === "permissions") return core.showConnect("permissions");
-        if (notification.onDevice === "handover") return core.device.live.show();
         core.profiles.openNotification(profileId, href ?? undefined);
       });
     }

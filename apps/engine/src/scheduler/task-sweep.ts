@@ -6,7 +6,7 @@ import { withIsolatedContext } from "../logging/context.ts";
 import { errorFields, logger } from "../logging/index.ts";
 import { recordTaskSweepClaim } from "../observability/task-metrics.ts";
 import type { TaskServiceDeps } from "../tasks/index.ts";
-import { cronDueWindow, onceDueWindow } from "./occurrence-window.ts";
+import { cronDueWindow, onceDueWindow, type SleptAt } from "./occurrence-window.ts";
 import { type OccurrenceEntry, recordScheduleOccurrence } from "./schedule-occurrences.ts";
 import {
   acquireSweepPage,
@@ -51,6 +51,7 @@ async function startDue(
   row: ScheduledTask,
   now: Date,
   deps: Partial<TaskServiceDeps>,
+  slept_at?: SleptAt,
 ): Promise<boolean> {
   const schedule = {
     schedule_cron: row.schedule_cron,
@@ -76,7 +77,13 @@ async function startDue(
     });
   if (outcome.admitted) {
     recordTaskSweepClaim({ result: "claimed" });
-    await note({ state: "ran", reason_code: null, started_at: now, task_run_id: outcome.run.id });
+    await note({
+      state: "ran",
+      reason_code: null,
+      started_at: now,
+      task_run_id: outcome.run.id,
+      slept_at,
+    });
     return true;
   }
   if ("run" in outcome) recordTaskSweepClaim({ result: "failed" });
@@ -107,6 +114,7 @@ export async function sweepTenantTasks(
   tenant_id: string,
   now: Date,
   deps: Partial<TaskServiceDeps> = {},
+  slept_at?: SleptAt,
 ): Promise<number> {
   const api = await import("../tasks/index.ts");
   const driver = await import("../tasks/run-driver.ts");
@@ -116,7 +124,7 @@ export async function sweepTenantTasks(
   ).length;
   for (const row of await scheduledTasks(db, tenant_id)) {
     try {
-      if (await startDue(db, api, tenant_id, row, now, deps)) acted++;
+      if (await startDue(db, api, tenant_id, row, now, deps, slept_at)) acted++;
     } catch (error) {
       recordTaskSweepClaim({ result: "failed" });
       candidateFailed("task_sweep.start_failed", tenant_id, row.id, error);
@@ -164,6 +172,7 @@ export async function runTaskSweep(
   db: Db,
   now: Date = new Date(),
   deps: Partial<TaskServiceDeps> = {},
+  slept_at?: SleptAt,
 ): Promise<void> {
   const page = await acquireSweepPage("task", tenantWorkBootId(), db);
   if (page.kind !== "claimed") return;
@@ -174,7 +183,7 @@ export async function runTaskSweep(
         withIsolatedContext(
           { tenant_id: candidate.tenant_id, request_source: "scheduler", actor_id: "scheduler" },
           async () =>
-            (await sweepTenantTasks(db, candidate.tenant_id, now, deps)) > 0
+            (await sweepTenantTasks(db, candidate.tenant_id, now, deps, slept_at)) > 0
               ? ("admitted" as const)
               : ("visited" as const),
         ),

@@ -538,9 +538,11 @@ function abandonedRunActions(
 export function TaskDetail({
   task,
   permissions,
+  renderAnswer,
 }: {
   task: TaskView;
   permissions: readonly string[];
+  renderAnswer?: ((task: TaskView) => ReactNode) | undefined;
 }) {
   const { t, locale, dateTime } = useI18n();
   const viewerId = useOptionalSession()?.principal.id ?? null;
@@ -634,6 +636,10 @@ export function TaskDetail({
   });
 
   const reviewInline = latest?.state === "result_ready" && permissions.includes("task:run");
+  const answer =
+    status.action === "answer" && permissions.includes("conversation:read")
+      ? (renderAnswer?.(task) ?? null)
+      : null;
   const startBlocked = !permissions.includes("task:run")
     ? t("tasks.start.unavailable.permission")
     : task.paused_at
@@ -840,16 +846,18 @@ export function TaskDetail({
             />
           </>
         ),
-        action: stripAction(status, latest, permissions, t, {
-          review: () => setReviewing(true),
-          reviewInline,
-          allow: () => setGranting(true),
-          resume: () => resume.mutate(),
-          resuming: resume.isPending,
-          stop: () => confirmation.ask("stop"),
-          newConversation: mayMove && latest ? () => moveConversation.mutate(latest.id) : null,
-          movingConversation: moveConversation.isPending,
-        }),
+        action: answer
+          ? undefined
+          : stripAction(status, latest, permissions, t, {
+              review: () => setReviewing(true),
+              reviewInline,
+              allow: () => setGranting(true),
+              resume: () => resume.mutate(),
+              resuming: resume.isPending,
+              stop: () => confirmation.ask("stop"),
+              newConversation: mayMove && latest ? () => moveConversation.mutate(latest.id) : null,
+              movingConversation: moveConversation.isPending,
+            }),
       }}
       notice={
         reviewInline && latest ? (
@@ -860,7 +868,7 @@ export function TaskDetail({
             canOpen={permissions.includes("conversation:read")}
           />
         ) : (
-          failure
+          (answer ?? failure)
         )
       }
       technical={<TaskTechnicalFacts task={task} />}
@@ -920,7 +928,13 @@ export function TaskDetail({
   );
 }
 
-export function TaskPage({ permissions }: { permissions: readonly string[] }) {
+export function TaskPage({
+  permissions,
+  renderAnswer,
+}: {
+  permissions: readonly string[];
+  renderAnswer?: (task: TaskView) => ReactNode;
+}) {
   const { t } = useI18n();
   const { resourceId: id = "" } = useParams({ strict: false }) as { resourceId?: string };
   const canRead = permissions.includes("task:read");
@@ -951,5 +965,12 @@ export function TaskPage({ permissions }: { permissions: readonly string[] }) {
         />
       </div>
     );
-  return <TaskDetail key={query.data.id} task={query.data} permissions={permissions} />;
+  return (
+    <TaskDetail
+      key={query.data.id}
+      task={query.data}
+      permissions={permissions}
+      renderAnswer={renderAnswer}
+    />
+  );
 }

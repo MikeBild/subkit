@@ -106,7 +106,7 @@ A run's result, error message, log and audit trail do not contain the value. Sub
 ### Rotation
 
 **Replace value** in the vault or `subkit vault rotate` stores a new value and raises the version. The next run uses it. The workflow's approval stays valid, because it binds the handle, not the value.
-You rotate the engine's master key (`MASTER_KEY`) with the rewrap maintenance, as before.
+You cannot rotate the engine's master key (`MASTER_KEY`) once the vault holds an item. The offline command `--rewrap-master-key` covers only the stored settings secrets and refuses as soon as other encrypted data exists. In that case, keep the original `MASTER_KEY`.
 
 ### Reveal and activity
 

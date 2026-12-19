@@ -729,6 +729,7 @@ export async function getOAuth2ClientCredential(
   client_id: string;
   issuer?: string;
   client_secret: string | undefined;
+  entered_by?: "operator";
   credential_snapshot: CredentialUseSnapshot;
 } | null> {
   if (!isUuid(connector_id)) return null;
@@ -761,6 +762,7 @@ export async function getOAuth2ClientCredential(
     client_id: value.client_id,
     ...(value.issuer ? { issuer: value.issuer } : {}),
     client_secret: value.client_secret,
+    ...(value.entered_by ? { entered_by: value.entered_by } : {}),
     credential_snapshot: {
       connector_id,
       environment,

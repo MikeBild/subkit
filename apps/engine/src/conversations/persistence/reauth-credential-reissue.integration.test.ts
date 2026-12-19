@@ -152,6 +152,7 @@ describe("request_connector_reauth + credential re-issue", () => {
         .update(connectors)
         .set({
           driver: "mcp",
+          base_url: "https://issuer.example.test/mcp",
           circuit_state: "open",
           circuit_failure_count: 5,
           auth_type: "oauth2",

@@ -5,7 +5,7 @@ import type { Db } from "../db/client.ts";
 import { sessions } from "../db/schema/index.ts";
 import { endCockpitPushForSessions } from "../identity/index.ts";
 import type { RequestSource } from "../observability/service-metadata.ts";
-import { browserSessionDenyReason } from "./browser-session-validity.ts";
+import { browserSessionDenyReason, liveBrowserSessionWhere } from "./browser-session-validity.ts";
 
 interface OwnedSessionKey {
   session_id: string;
@@ -43,6 +43,26 @@ export async function touchSessionIfLive(
     .set({ last_seen_at: new Date(now), expires_at: new Date(now + 8 * 60 * 60 * 1000) })
     .where(and(eq(sessions.id, sessionId), eq(sessions.tenant_id, tenantId)));
   return true;
+}
+
+export async function isSessionLive(
+  db: Pick<Db, "select">,
+  sessionId: string,
+  tenantId: string,
+  at: Date,
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.id, sessionId),
+        eq(sessions.tenant_id, tenantId),
+        liveBrowserSessionWhere(at),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
 }
 
 export async function findOwnedSession(

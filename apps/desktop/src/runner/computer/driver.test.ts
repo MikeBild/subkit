@@ -172,7 +172,8 @@ describe("computer adapter", () => {
     expect(output.delivery).toBe("delivered_unverified");
     expect(output.audit.ax_role).toBe("button");
     expect(output.audit.label_hash).toMatch(/^[a-f0-9]{64}$/);
-    expect(JSON.stringify(result)).not.toContain("Send");
+    expect(JSON.stringify(output.audit)).not.toContain("Send");
+    expect(result.output).toMatchObject({ unchanged: true, after: { window: { id: "w-1" } } });
     expect(h.idleAsked()).toBe(1);
     expect(h.fake.commands().slice(3)).toEqual([
       "list-windows",
@@ -180,8 +181,9 @@ describe("computer adapter", () => {
       "snapshot",
       "click",
       "snapshot",
+      "snapshot",
     ]);
-    expect(h.fake.calls().at(-2)?.argv).toEqual(["click", "@s1:e2", "--timeout-ms", "5000"]);
+    expect(h.fake.calls().at(-3)?.argv).toEqual(["click", "@s1:e2", "--timeout-ms", "5000"]);
   });
 
   test("a ref the runner never saw is stale and nothing runs", async () => {
@@ -310,7 +312,7 @@ describe("computer adapter", () => {
     const typed = h.fake.calls().find((call) => call.argv[0] === "type");
     expect(typed?.argv).toEqual(["type", "@s1:e1", "--stdin"]);
     expect(typed?.stdin).toBe("--headed 42");
-    expect(h.fake.commands().slice(-2)).toEqual(["type", "snapshot"]);
+    expect(h.fake.commands().slice(-3)).toEqual(["type", "snapshot", "snapshot"]);
   });
 
   test("typing stops when a password field got the focus", async () => {
@@ -366,7 +368,7 @@ describe("computer adapter", () => {
     await snapshotFirst(h);
     const result = await h.run(command("computer.press", { window_id: "w-1", ref: "@s1:e2" }));
     expect(result.status).toBe("done");
-    expect(h.fake.calls().at(-2)?.argv).toEqual(["--headed", "mouse-click", "--xy", "330,410"]);
+    expect(h.fake.calls().at(-3)?.argv).toEqual(["--headed", "mouse-click", "--xy", "330,410"]);
   });
 
   test("no pointer fallback for stale refs", async () => {

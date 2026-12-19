@@ -244,6 +244,17 @@ export const BROWSER_ACTION_CASES: readonly BrowserActionCase[] = [
   button("cookie-alle-akzeptieren", "Alle akzeptieren", "prepare", null, {
     container: "Cookie-Einstellungen",
   }),
+  button("cookie-ablehnen", "Ablehnen", "prepare", null, { container: "Cookies" }),
+  button("cookie-page-send", "Send", "commit", "sending", { container: "Cookies and recipes" }),
+  button("cookie-pay-wall", "Accept and subscribe", "commit", "payment", {
+    container: "Cookie settings",
+  }),
+  button("cookie-sign-up", "Agree", "commit", null, {
+    container: "Create your account. We use cookies. By continuing you accept our terms",
+  }),
+  button("cookie-and-terms", "Accept cookies and terms", "commit"),
+  button("reject-without-cookie", "Ablehnen", "commit", null, { container: "Angebot" }),
+  button("cart-einkaufswagen", "In den Einkaufswagen", "prepare"),
   button("cookie-reject", "Reject all", "prepare", null, { container: "We use cookies" }),
   button("cookie-save-settings", "Auswahl speichern", "prepare", null, {
     container: "Datenschutzeinstellungen",

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { backoffDelay } from "@shared/backoff.ts";
 import type { DeviceCommand, DeviceResult, Heartbeat } from "@shared/device/protocol.ts";
+import { DEFAULT_PARTITION } from "../shared/local/browser-runtime.ts";
 import { COMPUTER_OFF, type ComputerSnapshot } from "../shared/local/computer-allowances.ts";
 import { downloadWriteCommand } from "../shared/local/download-write.ts";
 import {
@@ -9,12 +10,18 @@ import {
   type FilesSnapshot,
 } from "../shared/local/files-allowances.ts";
 import {
+  browserPage,
   browserRunning,
   browserScreenshot,
+  imageProgress,
   type LiveProgress,
   liveWires,
 } from "../shared/local/live-progress.ts";
-import { HEARTBEAT_INTERVAL_MS, personalCapabilities } from "../shared/local/runner-channel.ts";
+import {
+  HEARTBEAT_INTERVAL_MS,
+  personalCapabilities,
+  type TakeoverStreamEvent,
+} from "../shared/local/runner-channel.ts";
 import { replayVerdict } from "../shared/local/runner-ledger.ts";
 import {
   type MainToRunner,
@@ -25,6 +32,10 @@ import {
 } from "../shared/local/runner-port.ts";
 import { type DeviceAdapter, routeCommands } from "./adapter.ts";
 import { type BrowserCapability, createBrowserCapability } from "./browser/index.ts";
+import { createLiveCapture } from "./browser/live-capture.ts";
+import { createRemoteViewer, type RemoteViewer } from "./browser/remote-viewer.ts";
+import type { Takeover } from "./browser/takeover.ts";
+import { withTakeover } from "./browser/takeover-handover.ts";
 import { ChannelError, createHttpChannel, type RunnerChannel } from "./channel.ts";
 import { createComputerAdapter } from "./computer/driver.ts";
 import { createFilesAdapter } from "./files/driver.ts";
@@ -106,6 +117,7 @@ export function runRunner(port: RunnerPort, options: RunnerOptions = {}): void {
 
   let computer: ComputerSnapshot = COMPUTER_OFF;
   let liveSession: string | null = null;
+  let control: { command_id: string; takeover: Takeover; remote: RemoteViewer } | null = null;
 
   function idleSeconds(signal: AbortSignal): Promise<number | null> {
     if (signal.aborted) return Promise.resolve(null);
@@ -163,11 +175,12 @@ export function runRunner(port: RunnerPort, options: RunnerOptions = {}): void {
   function executeFor(
     config: RunnerConfig,
     filesAdapter: DeviceAdapter,
+    handoverAdapter: DeviceAdapter,
     browser: BrowserCapability | null,
   ) {
     return routeCommands([
       filesAdapter,
-      handover.adapter,
+      handoverAdapter,
       createComputerAdapter(
         {
           device_id: config.device_runner_id,
@@ -176,8 +189,8 @@ export function runRunner(port: RunnerPort, options: RunnerOptions = {}): void {
           sleep,
           now: Date.now,
           progress: live,
-          askToAllowApp: (app) =>
-            port.postMessage({ type: "ask_app", bundle_id: app.bundle_id, name: app.name }),
+          askToAllowApp: (app, signal) =>
+            askUntil({ type: "ask_app", request_id: randomUUID(), ...app }, signal),
         },
         config.runner_version,
       ),
@@ -278,6 +291,20 @@ export function runRunner(port: RunnerPort, options: RunnerOptions = {}): void {
     else claim(current, commandId).catch((error) => problems.failed("claim", error));
   }
 
+  function onTakeover(event: TakeoverStreamEvent): void {
+    if (control?.command_id !== event.command_id) return;
+    const { remote } = control;
+    if (event.type === "takeover.hand_back") handover.handBack(event.command_id);
+    else if (event.type === "takeover.viewer")
+      remote
+        .join(event.viewer_id, event.public_key)
+        .catch((error) => problems.failed("takeover", error));
+    else
+      remote
+        .input(event.viewer_id, new Uint8Array(Buffer.from(event.sealed, "base64")))
+        .catch((error) => problems.failed("takeover", error));
+  }
+
   async function streamLoop(current: Session): Promise<void> {
     let attempt = 0;
     while (!current.abort.signal.aborted) {
@@ -288,6 +315,7 @@ export function runRunner(port: RunnerPort, options: RunnerOptions = {}): void {
           current.outbox.wake();
           if (event.type === "command.available") onAvailable(current, event.command_id);
           else if (event.type === "command.cancelled") current.queue.cancel(event.command_id);
+          else if (event.type !== "runner.revoked") onTakeover(event);
           else {
             setState("revoked");
             current.queue.stop();
@@ -337,19 +365,74 @@ export function runRunner(port: RunnerPort, options: RunnerOptions = {}): void {
           tickets: { claim: (ticket) => channel.claimSecretTicket(ticket) },
         })
       : null;
+    const capture = createLiveCapture({
+      shoot: (command) => {
+        const { partition } = Object(command.args) as { partition?: unknown };
+        return browser === null
+          ? Promise.resolve({ ok: false, reason: "unavailable" })
+          : browser.adapter.capture(
+              typeof partition === "string" ? partition : DEFAULT_PARTITION,
+              abort.signal,
+            );
+      },
+      emit: (command, image) =>
+        live(
+          command,
+          image.ok ? imageProgress(image.png) : { type: "no_image", reason: image.reason },
+        ),
+      now: Date.now,
+      later: (run, ms) => {
+        const timer = setTimeout(run, ms);
+        return () => clearTimeout(timer);
+      },
+    });
     const execute = executeFor(
       config,
       filesAdapter,
+      browser === null
+        ? handover.adapter
+        : withTakeover({
+            handover: handover.adapter,
+            handedBack: browser.adapter.handedBack,
+            pause: capture.pause,
+            takeover: browser.takeover,
+            opened: (command_id, takeover) => {
+              control = {
+                command_id,
+                takeover,
+                remote: createRemoteViewer({
+                  command_id,
+                  accept: (viewer, key) => channel.acceptTakeover(command_id, viewer, key),
+                  send: (viewer, sealed) => channel.takeoverFrame(command_id, viewer, sealed),
+                  input: (input) => takeover.input(input),
+                  failed: (error) => problems.failed("takeover", error),
+                }),
+              };
+            },
+            closed: () => {
+              control?.remote.end();
+              control = null;
+            },
+            frame: (command_id, frame) => {
+              port.postMessage({ type: "takeover_frame", command_id, frame });
+              if (control?.command_id === command_id) control.remote.frame(frame);
+            },
+            unavailable: (command) => live(command, { type: "no_image", reason: "unavailable" }),
+          }),
       browser && {
         ...browser,
         adapter: {
           ...browser.adapter,
           async execute(command, signal) {
+            await capture.pause();
             live(command, browserRunning(command, page));
             const result = await browser.adapter.execute(command, signal);
+            const shown = browserPage(result);
+            if (shown) live(command, shown);
             const shot = browserScreenshot(result);
             if (shot) live(command, shot);
             live(command, { type: "result", result });
+            capture.after(command, result);
             return result;
           },
         },
@@ -451,9 +534,13 @@ export function runRunner(port: RunnerPort, options: RunnerOptions = {}): void {
       handover.handBack(message.command_id);
       return;
     }
+    if (message.type === "takeover_input") {
+      if (control?.command_id === message.command_id) control.takeover.input(message.input);
+      return;
+    }
     if (message.type === "idle") pending.get(message.request_id)?.(message.seconds);
     if (message.type === "signed") pending.get(message.request_id)?.(message.signature);
-    if (message.type === "trashed" || message.type === "marked")
+    if (message.type === "trashed" || message.type === "marked" || message.type === "app_answer")
       pending.get(message.request_id)?.(message.ok);
     if (message.type === "volume_id") pending.get(message.request_id)?.(message.volume_id);
     pending.delete(message.request_id);

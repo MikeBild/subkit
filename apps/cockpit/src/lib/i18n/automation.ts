@@ -132,6 +132,8 @@ export const automationEn = {
   "scheduleHistory.state.held": "On hold until you act.",
   "scheduleHistory.reason.late_start":
     "Started later than planned, because the engine was busy or not running.",
+  "scheduleHistory.reason.computer_asleep":
+    "Started later than planned, because the computer was asleep.",
   "scheduleHistory.reason.merged_missed":
     "Ran once for several missed times instead of catching up on each.",
   "scheduleHistory.reason.calendar_weekend": "Skipped: this schedule does not run on weekends.",
@@ -337,6 +339,8 @@ export const automationDe: Record<keyof typeof automationEn, string> = {
   "scheduleHistory.state.held": "Angehalten, bis du handelst.",
   "scheduleHistory.reason.late_start":
     "Später gestartet als geplant, weil die Engine beschäftigt war oder nicht lief.",
+  "scheduleHistory.reason.computer_asleep":
+    "Später als geplant gestartet, weil der Computer im Ruhezustand war.",
   "scheduleHistory.reason.merged_missed":
     "Einmal für mehrere verpasste Termine gelaufen, statt jeden nachzuholen.",
   "scheduleHistory.reason.calendar_weekend":

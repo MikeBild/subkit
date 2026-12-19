@@ -42,6 +42,7 @@ function facts(overrides: Partial<ConnectorViewFacts> = {}): ConnectorViewFacts 
     health_error_code: null,
     sunset_at: null,
     successor_uri: null,
+    authority_probe_baseline: null,
     ...overrides,
   };
 }

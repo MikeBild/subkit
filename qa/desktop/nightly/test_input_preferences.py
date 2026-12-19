@@ -477,8 +477,15 @@ class AcceptanceRegressionTest(unittest.TestCase):
                     info['CFBundleShortVersionString'] = '14.11.9'
                     (app / 'Contents/Info.plist').write_bytes(plistlib.dumps(info))
                 return list(existing)
+            def late_pids(_):
+                nonlocal process_checks
+                process_checks += 1
+                return [] if process_checks <= 2 else [101]
             stack.enter_context(patch.object(run, 'running',
-                side_effect=[[], [], [101]] if late_process else running_pids))
+                side_effect=late_pids if late_process else running_pids))
+            # bug #1589: leftover Desktop processes are awaited (bounded); keep the bound short here.
+            stack.enter_context(patch.object(run, 'EXIT_WAIT_SECONDS', 0.05))
+            stack.enter_context(patch.object(run, 'EXIT_POLL_SECONDS', 0.01))
             stack.enter_context(patch.object(run, 'downscale'))
             stack.enter_context(patch.object(run, 'LogWindow'))
             stack.enter_context(patch.object(run.LogWindow.return_value, 'collect', return_value=[]))

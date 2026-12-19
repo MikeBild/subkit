@@ -42,8 +42,10 @@ def not_started() -> dict:
 
 
 def needed(selected, environ) -> bool:
-    """A selected, runnable journey needs the fixture and the caller did not provide its values."""
-    return (any(j.signin_fixture and not j.blocked for j in selected)
+    """A selected, runnable journey needs the fixture and the caller did not provide its values.
+
+    bug #1589: needs_browser journeys need its native driver to make the default browser ready."""
+    return (any((j.signin_fixture or j.needs_browser) and not j.blocked for j in selected)
             and not all(environ.get(key) for key in KEYS))
 
 

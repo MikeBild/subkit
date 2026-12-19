@@ -1,6 +1,8 @@
 import { discoverMcpOAuthIssuer } from "../../connectors/index.ts";
 import { logger } from "../../logging/index.ts";
+import { signsInAtSameHost } from "../../mcp/public/operator-client.ts";
 import type { ToolContext, ToolResult } from "../tools/index.ts";
+import { clearDraftCredential } from "./draft-credential-cache.ts";
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -31,20 +33,54 @@ export function withMcpIssuer(
   return { ...config, mcp: { ...mcp, auth: { ...mcpAuth(config), issuer } } };
 }
 
+interface McpClientCredential {
+  readonly mode: string;
+  readonly client_id?: string;
+  readonly client_secret?: string | undefined;
+}
+
 export type McpIssuerBinding =
   | { ok: true; config: Record<string, unknown>; discovered: boolean }
   | { ok: false; result: ToolResult };
+
+function unconfirmedSecret(
+  ctx: ToolContext,
+  issuer: unknown,
+  p: { base_url: string | null | undefined; credential: McpClientCredential | undefined },
+): McpIssuerBinding | null {
+  if (p.credential?.mode !== "oauth2" || !p.credential.client_secret) return null;
+  if (typeof issuer !== "string" || issuer.length === 0) return null;
+  if (p.base_url && signsInAtSameHost(issuer, p.base_url)) return null;
+  clearDraftCredential(ctx.conversation_id);
+  const message = `This MCP server signs in at ${new URL(issuer).origin}, which is another address. Only the person can confirm that their client secret may go there, so SubKit did not store it. Set config.mcp.auth.client_id with update_connector_draft, save the connector without the secret, then ask the person to enter the client secret on the connector's page in the Cockpit, where SubKit shows the address to confirm.`;
+  return {
+    ok: false,
+    result: {
+      ok: false,
+      error_code: "mcp_oauth_issuer_unconfirmed",
+      message,
+      next_best_actions: ["update_connector_draft", "save_connector_draft"],
+      data: { error_code: "mcp_oauth_issuer_unconfirmed", message, issuer },
+    },
+  };
+}
 
 export async function bindMcpClientIssuer(
   ctx: ToolContext,
   p: {
     base_url: string | null | undefined;
     config: Record<string, unknown>;
-    credential: { mode: string; client_id?: string } | undefined;
+    credential: McpClientCredential | undefined;
   },
 ): Promise<McpIssuerBinding> {
   if (!preRegisteredClientNeedsIssuer(p.config, p.credential))
-    return { ok: true, config: p.config, discovered: false };
+    return (
+      unconfirmedSecret(ctx, mcpAuth(p.config).issuer, p) ?? {
+        ok: true,
+        config: p.config,
+        discovered: false,
+      }
+    );
   const correlation_id = ctx.tool_call_id ?? ctx.conversation_id;
   const found = p.base_url
     ? await discoverMcpOAuthIssuer({
@@ -78,6 +114,8 @@ export async function bindMcpClientIssuer(
       },
     };
   }
+  const unconfirmed = unconfirmedSecret(ctx, found.issuer, p);
+  if (unconfirmed) return unconfirmed;
   const config = withMcpIssuer(p.config, found.issuer);
   logger.info({
     module: "conversation_persistence",

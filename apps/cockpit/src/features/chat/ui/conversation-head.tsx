@@ -1,11 +1,19 @@
 import { IconButton } from "@ui/molecules/icon-button";
-import { BookOpen, PanelLeftClose, PanelLeftOpen, PanelRight, SquarePen } from "lucide-react";
+import {
+  BookOpen,
+  Globe,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRight,
+  SquarePen,
+} from "lucide-react";
 import { ApiError } from "@/api/client";
 import { absolute } from "@/app/links";
 import { ActionMenu, Button, StatusBadge, StatusStrip } from "@/components/cockpit/patterns";
 import { ModelErrorNotice } from "@/components/cockpit/patterns/model-error-notice";
 import { useI18n } from "@/lib/i18n-context";
 import type { ChatTurn } from "../hooks/turn";
+import type { LiveStatus } from "../model/live-view";
 import type { ConversationVisibility } from "../model/visibility";
 import { ReadingColumn } from "./parts";
 import { VisibilityBadge } from "./visibility-badge";
@@ -26,7 +34,9 @@ export function ConversationHead({
   menuItems,
   visibility = null,
   summary = null,
+  live = null,
 }: {
+  live?: { status: LiveStatus } | null;
   summary?: string | null;
   headerText: string;
   badge: { label: string; state: string } | null;
@@ -83,6 +93,18 @@ export function ConversationHead({
         <span className="hidden sm:inline-flex">
           <VisibilityBadge visibility={visibility} />
         </span>
+      ) : null}
+      {live && !detailsOpen ? (
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label={t("chat.live.open")}
+          onClick={onToggleDetails}
+          data-testid="chat-live-chip"
+        >
+          <Globe className="size-3.5" aria-hidden />
+          <span className="hidden sm:inline">{t(`chat.live.status.${live.status}`)}</span>
+        </Button>
       ) : null}
       <IconButton
         label={t(playbook ? "chat.playbook.title" : "chat.details.toggle")}

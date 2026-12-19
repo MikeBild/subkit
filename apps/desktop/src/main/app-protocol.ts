@@ -19,24 +19,8 @@ export function registerAppScheme(): void {
   ]);
 }
 
-export interface AppImage {
-  path: string;
-  read(): Uint8Array | null;
-}
-
-function serveImage(image: AppImage): Response {
-  const body = image.read();
-  if (!body) return refuse(404);
-  return new Response(new Uint8Array(body), {
-    status: 200,
-    headers: { ...COMMON_HEADERS, "content-type": "image/png" },
-  });
-}
-
-export function serveAppFiles(session: Session, root: string, image?: AppImage): void {
+export function serveAppFiles(session: Session, root: string): void {
   session.protocol.handle(APP_SCHEME, async (request) => {
-    if (image && request.method === "GET" && new URL(request.url).pathname === `/${image.path}`)
-      return serveImage(image);
     const file = resolveAppFile(request.method, request.url, root);
     if (!file.ok) return refuse(file.status);
     try {

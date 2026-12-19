@@ -47,6 +47,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { currentHost, serviceIdentity, templateIdentity } from "@/lib/service-icons";
 import { useConfirmLocalCommand } from "../hooks/confirm-local-command";
+import { attachCredential, useSignInServiceQuestion } from "../hooks/connector-credential";
 import { credentialBody } from "../model/connector-detail-model";
 import { popularTemplates, serviceHost, signInChipKey } from "../model/connector-view-model";
 import {
@@ -72,6 +73,7 @@ import {
   manualConnectorProblem,
   manualCredentialBody,
   manualSourceProblem,
+  mcpClientCredential,
   type OAuthClientFields,
   offersHeaderName,
   showsTls,
@@ -87,6 +89,7 @@ import {
   TlsFieldset,
 } from "./local-command";
 import { ServiceIcon } from "./service-icon";
+import { SignInServiceConfirm } from "./sign-in-service-confirm";
 
 type CreatedConnector = Awaited<ReturnType<typeof createTemplateConnector>>;
 type CreateConnectorRequest = components["schemas"]["CreateConnectorBody"];
@@ -143,7 +146,7 @@ export type ConnectorWizardStart =
   | { way: "template"; template?: string }
   | { way: "manual" };
 
-type Step = "how" | "service" | "signin" | "review" | "confirm";
+type Step = "how" | "service" | "signin" | "review" | "confirm" | "recipient";
 type Way = "template" | "manual";
 
 interface CreateFields {
@@ -195,7 +198,12 @@ function freshCreateWizard(from: ConnectorWizardStart): CreateWizard {
   };
 }
 
-const STEPS: readonly Exclude<Step, "confirm">[] = ["how", "service", "signin", "review"];
+const STEPS: readonly Exclude<Step, "confirm" | "recipient">[] = [
+  "how",
+  "service",
+  "signin",
+  "review",
+];
 
 const STEP_KEYS = {
   how: "wizard.step.how",
@@ -230,7 +238,7 @@ function ConnectorProgress({ step }: { step: Step }) {
   return (
     <WizardProgress
       steps={STEPS.map((entry) => t(STEP_KEYS[entry]))}
-      current={STEPS.indexOf(step === "confirm" ? "review" : step)}
+      current={STEPS.indexOf(step === "confirm" || step === "recipient" ? "review" : step)}
       testId="create-connector-progress"
     />
   );
@@ -429,6 +437,12 @@ export function CreateConnectorDialog({
     reset();
     await finish(connector, { keyed, tab: afterCreateTab(target) });
   };
+  const recipient = useSignInServiceQuestion({
+    onSaved: async () => {
+      if (created) await done(created);
+    },
+    onError: (failure) => fail(dialogFailure(refuse(failure), failure)),
+  });
   const connectManual = useMutation({
     mutationFn: async () => {
       const body = {
@@ -450,14 +464,20 @@ export function CreateConnectorDialog({
       const connector = await apiCall("post", "/v1/connectors", {
         body: body as CreateConnectorRequest,
       });
-      if (credential)
-        await apiCall("post", "/v1/connectors/{id}/credentials", {
-          path: { id: connector.id },
-          body: credential,
-        });
-      return connector;
+      for (const body of [credential, local ? null : mcpClientCredential(target, signIn, oauth)])
+        if (body) {
+          const question = await attachCredential(connector.id, body);
+          if (question) return { connector, question };
+        }
+      return { connector, question: null };
     },
-    onSuccess: async (connector) => {
+    onSuccess: async ({ connector, question }) => {
+      if (question) {
+        edit("created", connector);
+        recipient.ask(question);
+        goTo("recipient");
+        return;
+      }
       if (!local || !canConfirmCommand) return done(connector);
       edit("created", connector);
       goTo("confirm");
@@ -471,7 +491,11 @@ export function CreateConnectorDialog({
     },
     onError: (failure) => fail(dialogFailure(confirmCommandFailure(failure, t), failure)),
   });
-  const pending = connectTemplate.isPending || connectManual.isPending || allowCommand.isPending;
+  const pending =
+    connectTemplate.isPending ||
+    connectManual.isPending ||
+    allowCommand.isPending ||
+    recipient.pending;
   const close = (next: boolean) => {
     if (pending) return;
     if (!next && created) {
@@ -847,6 +871,16 @@ export function CreateConnectorDialog({
         const problem = manualProblem();
         if (problem) return fail(t(problem));
         goTo("review");
+      },
+    });
+
+  if (step === "recipient" && recipient.question)
+    return frame({
+      body: <SignInServiceConfirm issuer={recipient.question.issuer} />,
+      submit: { label: t("connectorSignInService.confirm"), pending: recipient.pending },
+      onSubmit: () => {
+        fail(null);
+        recipient.confirm();
       },
     });
 
