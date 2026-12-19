@@ -5,6 +5,7 @@ import {
   createLedger,
   inputSchema,
   modelWorkflowSteps,
+  receive,
   runInput,
 } from "../exploratory/monthly-spend/receiver.mjs";
 
@@ -87,6 +88,33 @@ test("bug #1530: a well-formed tag the journey never issued counts for no run", 
   expect(ledger.run("unknown-run")).toEqual({ prepare: 0, finished: 0, control: 0 });
   expect(ledger.issued("spend-first")).toBe(true);
   expect(ledger.step("/prepare/spend-first")).toMatchObject({ name: "prepare", ordinal: 1 });
+  expect(ledger.totals).toEqual({ prepare: 1, finished: 0, control: 0 });
+});
+
+test("bug #1530: the receiver rejects marked GETs for an unissued tag before counting", () => {
+  const ledger = createLedger();
+  ledger.issue("spend-first");
+  for (const name of ["prepare", "finished", "control"])
+    expect(receive(ledger, { method: "GET", url: `/${name}/unknown-run`, marker: name })).toEqual({
+      kind: "unissued",
+      name,
+    });
+  for (const name of ["prepare", "finished", "control"])
+    expect(receive(ledger, { method: "GET", url: `/${name}`, marker: name })).toEqual({ kind: "ignored" });
+  expect(receive(ledger, { method: "POST", url: "/prepare/spend-first", marker: "prepare" })).toEqual({
+    kind: "ignored",
+  });
+  expect(receive(ledger, { method: "GET", url: "/prepare/spend-first", marker: undefined })).toEqual({
+    kind: "unmarked",
+    name: "prepare",
+    run: "spend-first",
+    absent: true,
+  });
+  expect(ledger.totals).toEqual({ prepare: 0, finished: 0, control: 0 });
+  expect(receive(ledger, { method: "GET", url: "/prepare/spend-first", marker: "prepare" })).toEqual({
+    kind: "step",
+    step: { name: "prepare", run: "spend-first", ordinal: 1 },
+  });
   expect(ledger.totals).toEqual({ prepare: 1, finished: 0, control: 0 });
 });
 

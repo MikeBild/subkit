@@ -33,3 +33,12 @@ export function createLedger(): {
   step(url: string | undefined): { name: StepName; run: string; ordinal: number } | null;
   run(run: string): StepCounts;
 };
+export type Received =
+  | { kind: "ignored" }
+  | { kind: "unissued"; name: StepName }
+  | { kind: "unmarked"; name: StepName; run: string; absent: boolean }
+  | { kind: "step"; step: { name: StepName; run: string; ordinal: number } };
+export function receive(
+  ledger: ReturnType<typeof createLedger>,
+  request: { method: string | undefined; url: string | undefined; marker: string | string[] | undefined },
+): Received;

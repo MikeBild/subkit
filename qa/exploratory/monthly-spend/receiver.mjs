@@ -45,21 +45,35 @@ export function parseStep(url) {
   return new RegExp(RUN_PATTERN).test(match[2]) ? {name: match[1], run: match[2]} : null;
 }
 
+// The journey issues every run tag before it submits the run. Requests for a tag
+// it never issued are no workflow effect of this journey and count for no run.
 export function createLedger() {
   const totals = {prepare: 0, finished: 0, control: 0};
   const runs = new Map();
-  const forRun = run => {
-    if (!runs.has(run)) runs.set(run, {prepare: 0, finished: 0, control: 0});
-    return runs.get(run);
-  };
   return {
     totals,
+    issue(run) {
+      const input = runInput(run);
+      if (!runs.has(run)) runs.set(run, {prepare: 0, finished: 0, control: 0});
+      return input;
+    },
+    issued: run => runs.has(run),
     step(url) {
       const step = parseStep(url);
-      if (!step) return null;
+      if (!step || !runs.has(step.run)) return null;
       totals[step.name]++;
-      return {...step, ordinal: ++forRun(step.run)[step.name]};
+      return {...step, ordinal: ++runs.get(step.run)[step.name]};
     },
-    run: run => ({...forRun(run)}),
+    run: run => ({prepare: 0, finished: 0, control: 0, ...runs.get(run)}),
   };
+}
+
+// What the journey's HTTP receiver does with one request. Only a GET on
+// /<step>/<issued tag> with the matching step header counts.
+export function receive(ledger, {method, url, marker}) {
+  const parsed = method === 'GET' ? parseStep(url) : null;
+  if (!parsed) return {kind: 'ignored'};
+  if (!ledger.issued(parsed.run)) return {kind: 'unissued', name: parsed.name};
+  if (marker !== parsed.name) return {kind: 'unmarked', ...parsed, absent: marker === undefined};
+  return {kind: 'step', step: ledger.step(url)};
 }

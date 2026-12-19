@@ -1,5 +1,5 @@
 import {stepHeader} from './scan.mjs';
-import {controlWorkflowSteps, createLedger, inputSchema, modelWorkflowSteps, parseStep, runInput} from './receiver.mjs';
+import {controlWorkflowSteps, createLedger, inputSchema, modelWorkflowSteps, receive} from './receiver.mjs';
 import {observeBrowserStartup} from '../../lib/browser-readiness.mjs';
 import {timeoutSummary} from './observation.mjs';
 import {modelStep, localGateway, splitLedger, checkedUsage} from './model-step.mjs';
@@ -32,22 +32,26 @@ const fixture = createServer(async (req, res) => {
     res.writeHead(status, {'Content-Type': 'application/json'});
     res.end(JSON.stringify(value));
   };
-  // Steps call /<step>/<run>. Static paths such as the scheduled endpoint-contract
-  // scan's probes are not workflow effects and never count (#1530).
-  const parsed = req.method === 'GET' ? parseStep(req.url) : null;
-  if (!parsed) {
+  // Steps call /<step>/<run> for a run the journey issued. Static paths such as
+  // the scheduled endpoint-contract scan's probes and tags the journey never
+  // issued are not workflow effects and never count (#1530).
+  const received = receive(ledger, {method: req.method, url: req.url, marker: req.headers[stepHeader]});
+  if (received.kind === 'ignored') {
     record('fixture-ignored', {method: req.method, route: hide(req.url)});
     return send(404, {code: 'unsupported_fixture_route'});
   }
-  const marker = req.headers[stepHeader];
-  if (marker !== parsed.name) {
-    unmarked.push({...parsed, at: Date.now(), absent: marker === undefined});
-    record('fixture-unmarked', {...parsed, absent: marker === undefined});
+  if (received.kind === 'unissued') {
+    record('fixture-unissued', {name: received.name});
+    return send(404, {code: 'unissued_fixture_run'});
+  }
+  if (received.kind === 'unmarked') {
+    const parsed = {name: received.name, run: received.run, absent: received.absent};
+    unmarked.push({...parsed, at: Date.now()});
+    record('fixture-unmarked', parsed);
     return send(404, {code: 'unmarked_fixture_request'});
   }
-  const step = ledger.step(req.url);
-  record('fixture-step', step);
-  send(200, {ok: true, step: step.name});
+  record('fixture-step', received.step);
+  send(200, {ok: true, step: received.step.name});
 });
 await new Promise(resolve => fixture.listen(0, '127.0.0.2', resolve));
 const ordinaryReceiver = 'http://127.0.0.2:' + fixture.address().port;
@@ -206,7 +210,7 @@ let requestNumber = 0;
 const runPrefix = 'spend-' + Date.now().toString(36) + '-';
 async function run(workflow, authority, tag) {
   const value = await api('POST', '/v1/executions', {key: member, environment: 'dev', want: 202,
-    body: {source: 'saved', workflow_id: workflow.id, execution_authority_id: authority, input: runInput(runPrefix + tag), request_source: 'api', idempotency_key: 'spend-fixture-' + (++requestNumber), async: true}});
+    body: {source: 'saved', workflow_id: workflow.id, execution_authority_id: authority, input: ledger.issue(runPrefix + tag), request_source: 'api', idempotency_key: 'spend-fixture-' + (++requestNumber), async: true}});
   assert.match(value.execution_id, /^[a-f0-9-]{36}$/);
   return value.execution_id;
 }
