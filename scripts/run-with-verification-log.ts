@@ -20,7 +20,19 @@ export type VerificationLogCommand = Readonly<{
   retention?: Exclude<RetentionClass, "historical">;
 }>;
 
+export type VerificationLogOutcome = Readonly<{
+  exitCode: number;
+  timedOut: boolean;
+  parentInterrupted: boolean;
+}>;
+
 export async function runWithVerificationLog(command: VerificationLogCommand): Promise<number> {
+  return (await runWithVerificationLogOutcome(command)).exitCode;
+}
+
+export async function runWithVerificationLogOutcome(
+  command: VerificationLogCommand,
+): Promise<VerificationLogOutcome> {
   const run = createVerificationRun({
     root: command.root,
     owner: command.owner,
@@ -104,11 +116,12 @@ export async function runWithVerificationLog(command: VerificationLogCommand): P
     };
     writeFileSync(result, `${JSON.stringify(receipt, null, 2)}\n`, { mode: 0o600, flag: "wx" });
     finalizeVerificationRun(run, { status, resultPath: "result.json" });
-    return status === "passed"
-      ? 0
-      : outcome.exitCode && outcome.exitCode !== 0
-        ? outcome.exitCode
-        : 1;
+    return {
+      exitCode:
+        status === "passed" ? 0 : outcome.exitCode && outcome.exitCode !== 0 ? outcome.exitCode : 1,
+      timedOut: outcome.timedOut,
+      parentInterrupted,
+    };
   } catch (error) {
     child.stop();
     await child.completed;

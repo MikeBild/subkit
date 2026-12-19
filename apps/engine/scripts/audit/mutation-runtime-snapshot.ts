@@ -383,6 +383,50 @@ export function validateMutationRuntimeSnapshot(input: {
   return snapshot;
 }
 
+export function verifyRetainedMutationRuntimeSnapshot(input: {
+  path: string;
+  sha256: string;
+  sealSha256: string;
+  expected: Pick<
+    MutationRuntimeSnapshot,
+    "wave_id" | "run_id" | "source_freeze_sha256" | "manifest_sha256" | "artifact_digest_sha256"
+  >;
+}): MutationRuntimeSnapshot {
+  if (!lstatSync(input.path, { throwIfNoEntry: false }))
+    throw new Error("runtime snapshot directory is missing");
+  const snapshot = validateMutationRuntimeSnapshot(input);
+  const sealPath = join(input.path, SEAL);
+  if (!lstatSync(sealPath, { throwIfNoEntry: false }))
+    throw new Error("runtime snapshot seal is missing");
+  const sealText = readFileSync(regularFile(sealPath, "runtime snapshot seal"), "utf8");
+  if (sha(sealText) !== input.sealSha256) throw new Error("runtime snapshot seal sha256 differs");
+  const seal = JSON.parse(sealText) as RuntimeSnapshotSeal;
+  if (
+    seal.version !== 1 ||
+    seal.snapshot_sha256 !== input.sha256 ||
+    seal.wave_id !== snapshot.wave_id ||
+    seal.run_id !== snapshot.run_id ||
+    seal.source_freeze_sha256 !== snapshot.source_freeze_sha256 ||
+    seal.manifest_sha256 !== snapshot.manifest_sha256 ||
+    seal.artifact_digest_sha256 !== snapshot.artifact_digest_sha256 ||
+    !Array.isArray(seal.artifacts) ||
+    seal.artifacts.length !== snapshot.artifacts.length
+  )
+    throw new Error("runtime snapshot seal differs from its snapshot");
+  for (const [index, artifact] of snapshot.artifacts.entries()) {
+    const sealed = seal.artifacts[index];
+    const mode = lstatSync(join(input.path, artifact.path)).mode & 0o777;
+    if (
+      sealed?.path !== artifact.path ||
+      sealed.bytes !== artifact.bytes ||
+      sealed.mode !== mode ||
+      sealed.mode !== (artifact.executable ? 0o555 : 0o444)
+    )
+      throw new Error(`runtime snapshot seal artifact ${artifact.path} differs`);
+  }
+  return snapshot;
+}
+
 export function mutationRuntimeArtifactPaths(): string[] {
   return [...MUTATION_RUNTIME_ARTIFACTS];
 }

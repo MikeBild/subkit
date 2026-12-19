@@ -2,7 +2,10 @@ import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { executeMutationWave } from "../apps/engine/scripts/run-mutation-shards.ts";
+import {
+  executeMutationWave,
+  verifyPublishedMutationUnion,
+} from "../apps/engine/scripts/run-mutation-shards.ts";
 import { verificationRunsRoot } from "./lib/verification-run-lifecycle.ts";
 import { runWithVerificationLog } from "./run-with-verification-log.ts";
 
@@ -95,6 +98,7 @@ export function assertReleaseMutationReceipt(input: {
   commit: string;
   tree: string;
   readUnion: (path: string) => string | null;
+  verifyUnion: (path: string) => readonly string[];
 }): ReleaseMutationReceipt {
   if (input.receiptText === null)
     throw new Error(
@@ -123,6 +127,11 @@ export function assertReleaseMutationReceipt(input: {
     receipt.equivalent_excluded !== score.equivalentExcluded
   )
     throw new Error("release mutation evidence differs from its union");
+  const evidenceErrors = input.verifyUnion(receipt.union_path);
+  if (evidenceErrors.length > 0)
+    throw new Error(
+      `release mutation union is not backed by its shard evidence: ${evidenceErrors.join("; ")}`,
+    );
   return receipt as ReleaseMutationReceipt;
 }
 
@@ -213,6 +222,7 @@ export function checkReleaseMutationEvidence(repo: string): ReleaseMutationRecei
       const absolute = join(repo, path);
       return existsSync(absolute) ? readFileSync(absolute, "utf8") : null;
     },
+    verifyUnion: (path) => verifyPublishedMutationUnion(repo, path),
   });
 }
 

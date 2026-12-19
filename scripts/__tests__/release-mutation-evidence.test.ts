@@ -26,7 +26,12 @@ const receiptFor = (unionText = union()) =>
   });
 const check = (
   receipt: unknown,
-  options: { commit?: string; tree?: string; unionText?: string | null } = {},
+  options: {
+    commit?: string;
+    tree?: string;
+    unionText?: string | null;
+    evidenceErrors?: string[];
+  } = {},
 ) =>
   assertReleaseMutationReceipt({
     receiptText: receipt === null ? null : JSON.stringify(receipt),
@@ -34,6 +39,8 @@ const check = (
     tree: options.tree ?? tree,
     readUnion: (path) =>
       path === unionPath ? (options.unionText === undefined ? union() : options.unionText) : null,
+    verifyUnion: (path) =>
+      path === unionPath ? (options.evidenceErrors ?? []) : ["foreign union"],
   });
 
 test("a receipt binds commit, tree and the exact union bytes", () => {
@@ -84,6 +91,12 @@ test("the check rejects evidence of another commit, a changed union and edited c
   expect(() => check({ ...receipt, version: 2 })).toThrow("malformed");
   expect(() => check({ ...receipt, union_path: "../union.json" })).toThrow("malformed");
   expect(() => check({ ...receipt, recorded_at: "soon" })).toThrow("malformed");
+});
+
+test("bug #1352: the check rejects a union its shard evidence does not back", () => {
+  expect(() => check(receiptFor(), { evidenceErrors: ["union omits shard cockpit"] })).toThrow(
+    "not backed by its shard evidence: union omits shard cockpit",
+  );
 });
 
 test("the receipt path is derived from a full commit id only", () => {
