@@ -3,6 +3,7 @@ import type { ChatAdapterRegistry } from "../chat/registry.ts";
 import { getConfig } from "../config/loader.ts";
 import { type Db, getPool, readAdvisoryLockSnapshot } from "../db/client.ts";
 import { printIssuedKey, seedAtBoot } from "../db/seed.ts";
+import { registerDeviceSessionListener } from "../devices/public/session-listener.ts";
 import { deviceLifecycleHandler } from "../devices/waiting.ts";
 import { type EngineBootLifetime, EngineBootStoppedError } from "../engine-boot-lifetime.ts";
 import { startAbortMonitor } from "../execution/index.ts";
@@ -55,6 +56,7 @@ export async function startWorker(db: Db, deps: WorkerDeps): Promise<Worker> {
   );
   deps.recordBootConsumer("queue");
   registerTaskRunTurnListener();
+  registerDeviceSessionListener();
   await lifetime.step(() =>
     bootPhase("queue_handlers", () => registerAllHandlers({ boss, db, chatRegistry })),
   );

@@ -307,6 +307,10 @@ export const connectorEn = {
   "connectorLocal.envNameTwice": "Each variable name can appear only once. Remove the duplicate.",
   "connectorLocal.cwdInvalid":
     "Enter the working folder as an absolute path, such as /Users/me/project.",
+  "connectorSignInService.title": "Send the client secret to this sign-in service?",
+  "connectorSignInService.body":
+    "The connected server names this address for signing in. Confirm only if you got the client ID and client secret from this service.",
+  "connectorSignInService.confirm": "Confirm and save",
   "connectorLocal.confirm.title": "Allow this command?",
   "connectorLocal.confirm.body":
     "SubKit starts this command on the computer the engine runs on, with the engine’s rights. Allow it only if you know and trust it.",
@@ -667,6 +671,10 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
     "Jeder Variablenname darf nur einmal vorkommen. Entferne den doppelten.",
   "connectorLocal.cwdInvalid":
     "Gib den Arbeitsordner als absoluten Pfad ein, etwa /Users/ich/projekt.",
+  "connectorSignInService.title": "Client-Secret an diesen Anmeldedienst senden?",
+  "connectorSignInService.body":
+    "Der verbundene Server nennt diese Adresse für die Anmeldung. Bestätige nur, wenn du Client-ID und Client-Secret von diesem Dienst hast.",
+  "connectorSignInService.confirm": "Bestätigen und speichern",
   "connectorLocal.confirm.title": "Diesen Befehl erlauben?",
   "connectorLocal.confirm.body":
     "SubKit startet diesen Befehl auf dem Rechner, auf dem die Engine läuft, mit den Rechten der Engine. Erlaube ihn nur, wenn du ihn kennst und ihm vertraust.",

@@ -26876,7 +26876,7 @@
               "string",
               "null"
             ],
-            "description": "Why: late_start, merged_missed, calendar_weekend, calendar_skip_date, failure_backoff, repeated_failures, input_required, execution_authority_required, execution_authority_expired, execution_authority_exhausted, execution_authority_revoked, execution_authority_changed, or a task admission reason such as grant_required, grant_expired, previous_run_active. Null for a run on time."
+            "description": "Why: late_start, merged_missed, computer_asleep (the computer of a local workspace slept at the planned time), calendar_weekend, calendar_skip_date, failure_backoff, repeated_failures, input_required, execution_authority_required, execution_authority_expired, execution_authority_exhausted, execution_authority_revoked, execution_authority_changed, or a task admission reason such as grant_required, grant_expired, previous_run_active. Null for a run on time."
           },
           "skipped_count": {
             "type": "integer",
@@ -28849,6 +28849,44 @@
               "null"
             ]
           },
+          "schedule_occurrence": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "ran",
+                  "ran_late",
+                  "skipped",
+                  "held"
+                ]
+              },
+              "reason_code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "skipped_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "planned_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "state",
+              "reason_code",
+              "skipped_count",
+              "planned_at"
+            ],
+            "description": "The planned time this run stands for: ran on time or ran_late, why, and how many earlier planned runs were merged into it. Null unless a schedule started the run, or when the record has passed its 90-day retention."
+          },
           "input": {},
           "started_at": {
             "type": [
@@ -28884,6 +28922,7 @@
           "request_source",
           "caller",
           "parent_execution_id",
+          "schedule_occurrence",
           "started_at",
           "finished_at",
           "created_at"
@@ -33439,7 +33478,8 @@
               "aws_sigv4",
               "signed_jwt",
               "enterprise_idp",
-              "connection"
+              "connection",
+              "oauth2_client"
             ]
           },
           "connection_id": {
@@ -33484,7 +33524,8 @@
           },
           "issuer": {
             "type": "string",
-            "format": "uri"
+            "format": "uri",
+            "description": "enterprise_idp: the identity provider. oauth2_client: the sign-in service you confirm as the recipient of the client secret."
           },
           "id_token": {
             "type": "string",
@@ -38811,6 +38852,13 @@
             ],
             "format": "date-time"
           },
+          "deadline_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
           "started_at": {
             "type": "string",
             "format": "date-time"
@@ -38835,6 +38883,7 @@
           "state",
           "waiting_reason",
           "next_check_at",
+          "deadline_at",
           "started_at",
           "ended_at",
           "conversation_id"
@@ -48026,6 +48075,20 @@
           "grant"
         ]
       },
+      "TakeoverFailure": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
       "SuggestNextFeedbackResponse": {
         "type": "object",
         "properties": {
@@ -51269,6 +51332,7 @@
               "version_needs_repair",
               "approval_expiring",
               "schedule_auto_paused",
+              "schedule_runs_missed",
               "scheduler_stale",
               "failing",
               "patch_proposed",
@@ -51491,6 +51555,11 @@
                 "type": "integer",
                 "exclusiveMinimum": 0,
                 "description": "Knowledge sources whose review date has passed."
+              },
+              "missed_runs": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Planned runs of one schedule that were skipped or held since its last successful run. Days the schedule excludes do not count."
               }
             }
           },
@@ -69753,6 +69822,227 @@
         }
       }
     },
+    "/v1/device-runner/commands/{id}/takeover": {
+      "post": {
+        "tags": [
+          "device-runner"
+        ],
+        "summary": "Answer a person who opened the takeover in the web Cockpit",
+        "description": "Carries the device's key for this takeover. Images and input are sealed between the device and the web Cockpit; the engine relays them in memory and neither opens nor stores them. The engine hands over the keys, so both sides trust it to pass them on unchanged.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "viewer_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "public_key": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{87}$/u"
+                  }
+                },
+                "required": [
+                  "viewer_id",
+                  "public_key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Key handed on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Runner credential missing or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRunnerFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a runner credential, or the device was revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRunnerFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such command on this device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRunnerFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The command cannot be taken: already claimed, closed, past its deadline or from a stopped generation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRunnerFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/device-runner/commands/{id}/takeover/{viewer_id}/frame": {
+      "post": {
+        "tags": [
+          "device-runner"
+        ],
+        "summary": "Send one sealed image of the page during a takeover",
+        "description": "Only the newest image is kept, in memory, until the web Cockpit took it. Answers 404 when the takeover ended or another window took over.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "viewer_id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Image handed on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Runner credential missing or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRunnerFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a runner credential, or the device was revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRunnerFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such command on this device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRunnerFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The command cannot be taken: already claimed, closed, past its deadline or from a stopped generation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRunnerFailure"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The image is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRunnerFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/device-runner/uploads": {
       "post": {
         "tags": [
@@ -79014,6 +79304,26 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The client secret would go to a sign-in service you have not confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The sign-in service of the MCP server could not be found",
             "content": {
               "application/json": {
                 "schema": {
@@ -90856,6 +91166,328 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}/takeover": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Open the live page of a waiting browser handover",
+        "description": "For the person who owns the conversation and the device, in a browser session. A second window takes over from the first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "public_key": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{87}$/u"
+                  }
+                },
+                "required": [
+                  "public_key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Joined; open the stream with the returned viewer id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "command_id": {
+                      "type": "string"
+                    },
+                    "viewer_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "command_id",
+                    "viewer_id"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the signed-in person in the web Cockpit may take over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No takeover of this person is waiting in this conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The device is offline, or several engine instances run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}/takeover/{viewer_id}/input": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Send sealed input to the live page",
+        "description": "The engine hands the message to the device without reading or storing it. Never send a message twice; the device drops repeated ones.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "viewer_id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Handed on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the signed-in person in the web Cockpit may take over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No takeover of this person is waiting in this conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The message is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}/takeover/hand-back": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Hand the page back to SubKit",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Handed back",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the signed-in person in the web Cockpit may take over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No takeover of this person is waiting in this conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The device is offline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}/takeover/{viewer_id}/stream": {
+      "get": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Follow the live page as server-sent events",
+        "description": "Events: `device_key`, `frame` with a sealed image, `ping` and the end of the takeover. The engine relays the images without reading or storing them.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "viewer_id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The event stream of this takeover",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the signed-in person in the web Cockpit may take over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No takeover of this person is waiting in this conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
                 }
               }
             }

@@ -6,7 +6,7 @@ import type { Db } from "../../../db/client.ts";
 import { dispatchedOutcome, parseCommandArgs } from "../../../devices/core/command-args.ts";
 import { conversationCommandId } from "../../../devices/core/command-id.ts";
 import { localAgenticRefusal } from "../../../devices/core/run-source.ts";
-import { deviceConnectorSlug } from "../../../devices/index.ts";
+import { deviceCommandResult, deviceConnectorSlug } from "../../../devices/index.ts";
 import { activeAllowances } from "../../../devices/registry.ts";
 import {
   askBeforeWritingFor,
@@ -25,7 +25,10 @@ import {
   confirmationTarget,
 } from "../../core/device-tools/confirm.ts";
 import {
+  attemptKey,
   filledBy,
+  isStuck,
+  latestPageStep,
   resolveRef,
   sameElement,
   stepRecord,
@@ -44,8 +47,13 @@ import {
   type DeviceToolOutput,
   deviceToolOutput,
   stoppedOutput,
+  successData,
 } from "../../core/device-tools/result.ts";
-import { parseBrowserSnapshot } from "../../core/device-tools/snapshot.ts";
+import {
+  carriesPage,
+  parseBrowserSnapshot,
+  windowAfter,
+} from "../../core/device-tools/snapshot.ts";
 import { assembleDeviceStep, type FilledValue } from "../../core/device-tools/step.ts";
 import {
   loadDeviceSteps,
@@ -177,7 +185,20 @@ export async function dispatchPending(
     kind: pending.kind as DeviceCommandKind,
     args: pending.args,
   });
-  const output = deviceToolOutput(pending.tool, dispatchedOutcome(outcome), p.tool_call_id);
+  const before = pending.page_before
+    ? await deviceCommandResult(
+        db,
+        { tenant_id: p.tenant_id, device_id: pending.device_id },
+        pending.page_before,
+      )
+    : null;
+  const output = deviceToolOutput(
+    pending.tool,
+    dispatchedOutcome(outcome),
+    p.tool_call_id,
+    before ? { before: before.output } : {},
+  );
+  const stalled = output.ok && (output.data.unchanged === true || "blocked" in output.data);
   if (outcome.kind !== "refused") {
     const done =
       outcome.kind === "result" && outcome.result.status === "done" ? outcome.result.output : null;
@@ -185,10 +206,41 @@ export async function dispatchPending(
       db,
       p.tenant_id,
       p.tool_call_id,
-      stepRecord(pending, done, p.tool_call_id, changedUnknown(output)),
+      stepRecord({ ...pending, stalled }, done, p.tool_call_id, changedUnknown(output)),
     );
   }
   return output;
+}
+
+async function readOn(
+  db: Db,
+  p: {
+    readonly spec: DeviceToolSpec;
+    readonly device: { readonly tenant_id: string; readonly device_id: string };
+    readonly owner: PendingDeviceCommand["owner"];
+    readonly call_id: string;
+    readonly offset: number;
+  },
+): Promise<DeviceToolOutput> {
+  const stored = await deviceCommandResult(
+    db,
+    p.device,
+    conversationCommandId({
+      owner_kind: p.owner.kind,
+      owner_id: p.owner.id,
+      tool_call_id: p.call_id,
+    }),
+  );
+  const fits =
+    stored !== null &&
+    (stored.kind === p.spec.kind ||
+      (p.spec.name === "browser_snapshot" && carriesPage(stored.output)) ||
+      (p.spec.name === "computer_snapshot" && windowAfter(stored.output) !== null));
+  if (!fits) return stoppedOutput("nothing_to_continue");
+  return {
+    ok: true,
+    data: successData(p.spec.name, stored.output, p.call_id, { offset: p.offset }),
+  };
 }
 
 function boundView(
@@ -233,6 +285,21 @@ export async function executeDeviceTool(
   const source = turnRunSource(turn.facts, person);
   const refusal = localAgenticRefusal(source);
   if (refusal !== null) return toolResult(stoppedOutput("not_started_by_person", refusal));
+  const owner =
+    turn.task_run_id !== null
+      ? { kind: "task_run" as const, id: turn.task_run_id }
+      : { kind: "conversation" as const, id: ctx.conversation_id };
+  const continued = text(input, "continue_from");
+  if (continued !== null)
+    return toolResult(
+      await readOn(db, {
+        spec,
+        device: { tenant_id: ctx.tenant_id, device_id },
+        owner,
+        call_id: continued,
+        offset: typeof input.offset === "number" ? input.offset : 0,
+      }),
+    );
   const covering = await coverJob(db, ctx, turn, now);
   if (!covering) return toolResult(stoppedOutput("not_started_by_person"));
   const allowances = await activeAllowances(db, ctx.tenant_id, device_id);
@@ -262,10 +329,6 @@ export async function executeDeviceTool(
       ? await askBeforeWritingFor(db, ctx, false)
       : ctx.ask_before_writing === true;
   if (isVaultTool(spec.name)) {
-    const owner =
-      turn.task_run_id !== null
-        ? { kind: "task_run" as const, id: turn.task_run_id }
-        : { kind: "conversation" as const, id: ctx.conversation_id };
     return await executeVaultTool(db, {
       spec,
       ctx: { ...ctx, ask_before_writing: workspaceRule?.mode === "ask" || askBeforeWrite },
@@ -290,6 +353,8 @@ export async function executeDeviceTool(
   }
   const resolved = resolveRef(spec, input, steps);
   if ("ok" in resolved) return toolResult(resolved);
+  const attempt = attemptKey(spec, input, resolved.element);
+  if (isStuck(steps, attempt)) return toolResult(stoppedOutput("no_progress"));
   const assembled = assembleDeviceStep({
     tool: spec,
     input,
@@ -315,10 +380,15 @@ export async function executeDeviceTool(
   );
   if (!args.ok)
     return { ok: false, error_code: args.code, message: args.issues.join("; ") || spec.kind };
-  const owner =
-    turn.task_run_id !== null
-      ? { kind: "task_run" as const, id: turn.task_run_id }
-      : { kind: "conversation" as const, id: ctx.conversation_id };
+  const latest = latestPageStep(steps);
+  const page_before =
+    spec.capability === "browser" && latest?.snapshot_id && latest.device_id === device_id
+      ? conversationCommandId({
+          owner_kind: owner.kind,
+          owner_id: owner.id,
+          tool_call_id: latest.snapshot_id,
+        })
+      : null;
   const filled: FilledValue[] = filledBy(spec, input, resolved.element);
   const pending: PendingDeviceCommand = {
     tool: spec.name,
@@ -335,6 +405,8 @@ export async function executeDeviceTool(
     ...(assembled.step.phase === "commit"
       ? { step_signature: deviceSignature(assembled.step) }
       : {}),
+    ...(attempt ? { attempt } : {}),
+    ...(page_before ? { page_before } : {}),
   };
   const decision = decideDeviceTool({
     request: covering.request,
@@ -348,7 +420,10 @@ export async function executeDeviceTool(
     return toolResult(stoppedOutput(decision.reason, decision.detail ?? null));
   if (decision.decision === "ask") {
     const locale = await languageFor(ctx.tenant_id, db, ctx.locale);
-    const target = confirmationTarget(spec.name, assembled.step, locale);
+    const target = confirmationTarget(spec.name, assembled.step, locale, {
+      role: resolved.element?.role ?? null,
+      key: spec.name === "browser_press" && input.action === "key" ? text(input, "key") : null,
+    });
     const question = confirmationQuestion(locale, target);
     await recordPendingCommand(db, ctx.tenant_id, tool_call_id, pending);
     const requested = await requestLocalConfirmation(db, {

@@ -234,6 +234,22 @@ describe("device step output", () => {
   });
 });
 
+test("a workflow step keeps what it did, not the whole page or window", () => {
+  const output = (kind: string, raw: unknown) => deviceStepOutput(kind, raw, {});
+  expect(
+    output("browser.press", { origin: "https://a.example", snapshot: { snapshot: "page" } }),
+  ).toEqual({ kind: "output", output: { origin: "https://a.example" } });
+  expect(output("computer.press", { delivery: "delivered", after: { tree: {} } })).toEqual({
+    kind: "output",
+    output: { delivery: "delivered" },
+  });
+  expect(output("browser.snapshot", { snapshot: "page" })).toEqual({
+    kind: "output",
+    output: { snapshot: "page" },
+  });
+  expect(output("browser.wait", null)).toEqual({ kind: "output", output: null });
+});
+
 describe("remedies and shapes in detail", () => {
   test("the shared remedy phrases are spelled out", () => {
     expect(DEVICE_STEP_REMEDIES.outside_boundary?.guidance).toBe(

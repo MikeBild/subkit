@@ -204,7 +204,7 @@ describe("toNotification", () => {
     expect("onDevice" in toNotification(workflow, "de")).toBe(false);
   });
 
-  test("a waiting browser handover names the device and opens the live window", () => {
+  test("a waiting browser handover names the device and leads to its conversation", () => {
     const [workflow] = items();
     if (!workflow) throw new Error("fixture incomplete");
     const handover = {
@@ -217,10 +217,11 @@ describe("toNotification", () => {
     };
     expect(toNotification(handover, "en")).toMatchObject({
       body: "A browser step is waiting for you on Studio Mac. Take over, finish it, then hand back.",
-      onDevice: "handover",
+      href: primaryAction(workflow)?.href,
       urgency: "normal",
       silent: false,
     });
+    expect("onDevice" in toNotification(handover, "en")).toBe(false);
     expect(toNotification({ ...handover, subjectName: null }, "en").body).toBe(
       "A browser step is waiting for you on this device. Take over, finish it, then hand back.",
     );

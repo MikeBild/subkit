@@ -45,6 +45,7 @@ export function latestRun(run: TaskRun): TaskLatestRun {
     state: run.state,
     waiting_reason: run.waiting_reason,
     next_check_at: run.next_check_at,
+    deadline_at: run.deadline_at,
     started_at: run.created_at,
     ended_at: run.ended_at,
     conversation_id: run.conversation_id,

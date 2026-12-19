@@ -370,7 +370,12 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
       this.environment,
       this.db,
     );
-    if (cred) {
+    const operatorClient =
+      this.auth.client_id_source === "operator" ? this.auth.client_id : undefined;
+    const replaced =
+      (operatorClient !== undefined || cred?.entered_by === "operator") &&
+      cred?.client_id !== operatorClient;
+    if (cred && !replaced) {
       if (!cred.issuer) return undefined;
       const info: OAuthClientInformation = { client_id: cred.client_id, issuer: cred.issuer };
       if (cred.client_secret !== undefined) info.client_secret = cred.client_secret;
@@ -414,6 +419,9 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
           issuer: info.issuer,
           client_id: info.client_id,
           ...(client_secret !== undefined ? { client_secret } : {}),
+          ...(!registered && this.auth.client_id_source === "operator"
+            ? { entered_by: "operator" as const }
+            : {}),
         },
         actor_id: null,
         source: "oauth_callback",

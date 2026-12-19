@@ -34,6 +34,7 @@ import {
   recoverExecutionPayload,
 } from "../../execution/sensitive-payload.ts";
 import { findVisibleExecution } from "../../execution/visible-reads.ts";
+import { type RunOccurrence, readRunOccurrences } from "../../scheduler/public/missed-runs.ts";
 import { IdParam } from "../common-schemas.ts";
 import { admissionRejection } from "./execution-admission.ts";
 import { ExecutionCost } from "./execution-cost-representation.ts";
@@ -42,6 +43,7 @@ import {
   ExecListResponse,
   StepListResponse,
   serializeExec,
+  serializeOccurrence,
   serializeResultMarkdown,
   serializeStep,
 } from "./execution-representation.ts";
@@ -154,6 +156,7 @@ interface ExecutionListInput {
 }
 
 type ExecutionListOutcome = ExecutionListResult & {
+  readonly occurrences: ReadonlyMap<string, RunOccurrence>;
   readonly enrichment?: Pick<ExecutionPage, "workflow_names" | "failures" | "held_execution_ids">;
 };
 
@@ -198,13 +201,19 @@ export const listExecutionsOperation = defineOperation<ExecutionListInput, Execu
   async handler(scope, { options, enrich }) {
     const principal = scope.principal;
     if (!principal) return reject.unauthorized();
-    if (!enrich) return listExecutions(scope.tenant_id, { principal, ...options }, scope.db);
+    const occurrencesOf = (rows: ExecutionListResult["rows"]) =>
+      readRunOccurrences(scope.db, scope.tenant_id, { execution_ids: rows.map((row) => row.id) });
+    if (!enrich) {
+      const page = await listExecutions(scope.tenant_id, { principal, ...options }, scope.db);
+      return { ...page, occurrences: await occurrencesOf(page.rows) };
+    }
     const { workflow_names, failures, held_execution_ids, ...page } = await listExecutionPage(
       scope.db,
       principal,
       options,
     );
-    return { ...page, enrichment: { workflow_names, failures, held_execution_ids } };
+    const occurrences = await occurrencesOf(page.rows);
+    return { ...page, occurrences, enrichment: { workflow_names, failures, held_execution_ids } };
   },
   http: {
     method: "get",
@@ -213,11 +222,12 @@ export const listExecutionsOperation = defineOperation<ExecutionListInput, Execu
     query: ListExecutionsQuery,
     response: ExecListResponse,
     toInput: ({ query }) => ({ options: listOptionsFromQuery(query as ListQuery), enrich: true }),
-    toBody: ({ rows, total, next_cursor, enrichment }) => ({
+    toBody: ({ rows, total, next_cursor, enrichment, occurrences }) => ({
       items: rows.map((r) => ({
         ...serializeExec(
           r,
           r.workflow_id ? (enrichment?.workflow_names.get(r.workflow_id) ?? null) : null,
+          occurrences.get(r.id) ?? null,
         ),
         held_effects: enrichment?.held_execution_ids.has(r.id) ?? false,
         failure: enrichment?.failures.get(r.id) ?? null,
@@ -236,7 +246,7 @@ export const listExecutionsOperation = defineOperation<ExecutionListInput, Execu
     toInput: (raw) => ({ options: listOptionsFromToolArgs(raw as ListToolArgs), enrich: false }),
     toResult: (outcome) => {
       if (isRejection(outcome)) return { ok: false, data: { error: "principal_required" } };
-      const { rows, total, next_cursor } = outcome;
+      const { rows, total, next_cursor, occurrences } = outcome;
       return {
         ok: true,
         data: {
@@ -247,6 +257,7 @@ export const listExecutionsOperation = defineOperation<ExecutionListInput, Execu
             status: e.status,
             started_at: e.started_at,
             finished_at: e.finished_at,
+            schedule_occurrence: serializeOccurrence(occurrences.get(e.id)),
           })),
           total,
           returned: rows.length,
@@ -269,6 +280,7 @@ interface ExecutionGetResult {
   readonly outcome: Awaited<ReturnType<typeof loadExecutionOutcome>>;
   readonly trace_id: Awaited<ReturnType<typeof executionStartTraceId>>;
   readonly record_links: RecordLink[];
+  readonly occurrence: RunOccurrence | null;
 }
 
 export const getExecutionOperation = defineOperation<ExecutionGetInput, ExecutionGetResult>({
@@ -280,17 +292,26 @@ export const getExecutionOperation = defineOperation<ExecutionGetInput, Executio
   async handler(scope, { id, with_workflow_name }) {
     const principal = scope.principal;
     if (!principal) return reject.unauthorized();
+    const occurrenceOf = async (execution_id: string) =>
+      (await readRunOccurrences(scope.db, scope.tenant_id, { execution_ids: [execution_id] })).get(
+        execution_id,
+      ) ?? null;
     if (with_workflow_name) {
       const detail = await loadExecutionDetail(scope.db, principal, id);
       if (!detail) return reject.notFound("execution");
-      return { ...detail, record_links: await loadRecordLinks(scope.db, detail.row) };
+      return {
+        ...detail,
+        record_links: await loadRecordLinks(scope.db, detail.row),
+        occurrence: await occurrenceOf(detail.row.id),
+      };
     }
     const row = await findVisibleExecution(scope.db, scope.tenant_id, id, principal);
     if (!row) return reject.notFound("execution");
     const trace_id = await executionStartTraceId(scope.db, scope.tenant_id, row.id);
     const outcome = await loadExecutionOutcome(scope.tenant_id, row, scope.db);
     const record_links = await loadRecordLinks(scope.db, row);
-    return { row, workflow_name: null, outcome, trace_id, record_links };
+    const occurrence = await occurrenceOf(row.id);
+    return { row, workflow_name: null, outcome, trace_id, record_links, occurrence };
   },
   http: {
     method: "get",
@@ -300,8 +321,8 @@ export const getExecutionOperation = defineOperation<ExecutionGetInput, Executio
     response: ExecDetailSchema,
     errors: { 404: "Not found" },
     toInput: ({ param }) => ({ id: (param as { id: string }).id, with_workflow_name: true }),
-    toBody: ({ row, workflow_name, outcome, trace_id, record_links }) => ({
-      ...serializeExec(row, workflow_name),
+    toBody: ({ row, workflow_name, outcome, trace_id, record_links, occurrence }) => ({
+      ...serializeExec(row, workflow_name, occurrence),
       outcome,
       trace_id,
       ...serializeResultMarkdown(row),
@@ -317,7 +338,7 @@ export const getExecutionOperation = defineOperation<ExecutionGetInput, Executio
     toInput: (raw) => ({ id: (raw as { id: string }).id, with_workflow_name: false }),
     toResult: (outcome) => {
       if (isRejection(outcome)) return { ok: false, data: { error: toolError(outcome) } };
-      const { row: e, outcome: executionOutcome, trace_id, record_links } = outcome;
+      const { row: e, outcome: executionOutcome, trace_id, record_links, occurrence } = outcome;
       return {
         ok: true,
         data: {
@@ -336,6 +357,7 @@ export const getExecutionOperation = defineOperation<ExecutionGetInput, Executio
             created_at: e.created_at,
             ...serializeResultMarkdown(e),
             record_links,
+            schedule_occurrence: serializeOccurrence(occurrence),
           },
           outcome: executionOutcome,
         },

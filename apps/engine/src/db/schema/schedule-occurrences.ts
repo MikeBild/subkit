@@ -33,6 +33,12 @@ export const scheduleOccurrences = pgTable(
     index("schedule_occurrences_task_idx")
       .on(t.tenant_id, t.task_id, t.due_at.desc())
       .where(sql`${t.task_id} IS NOT NULL`),
+    index("schedule_occurrences_execution_idx")
+      .on(t.tenant_id, t.execution_id)
+      .where(sql`${t.execution_id} IS NOT NULL`),
+    index("schedule_occurrences_task_run_idx")
+      .on(t.tenant_id, t.task_run_id)
+      .where(sql`${t.task_run_id} IS NOT NULL`),
     index("schedule_occurrences_retention_idx").on(t.created_at),
     check(
       "schedule_occurrences_subject_check",

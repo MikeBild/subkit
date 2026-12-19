@@ -126,7 +126,7 @@ const authorizeMcpConnectorOperation = defineOperation<
           "mcp_registration_failed",
           "the authorization server does not let SubKit register itself as a client",
           { issuer: started.issuer },
-          "register an app with this authorization server and enter its public client ID on the connector",
+          "register an app with this authorization server and enter its client ID on the connector, with its client secret if it has one",
         );
       case "start_failed":
         return reject.status(

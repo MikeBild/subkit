@@ -16,6 +16,7 @@ describe("parseCredentialFile", () => {
     [{ mode: "aws_sigv4", access_key_id: "a" }, "mode aws_sigv4 requires `secret_access_key`"],
     [{ mode: "signed_jwt" }, "mode signed_jwt requires `private_key`"],
     [{ mode: "connection" }, "mode connection requires `connection_id`"],
+    [{ mode: "oauth2_client", client_id: "c" }, "mode oauth2_client requires `client_secret`"],
     [[], "must be a JSON object"],
     ["bearer", "must be a JSON object"],
   ])("rejects %j naming the offending field", (raw, message) => {
@@ -24,7 +25,7 @@ describe("parseCredentialFile", () => {
 
   test("the missing-mode error lists the modes and an example", () => {
     expect(() => parseCredentialFile({ token: "t" })).toThrow(
-      'credential file: field `mode` is required (one of none|header|query|bearer|basic|aws_sigv4|signed_jwt|enterprise_idp|connection), e.g. {"mode":"bearer","token":"…"}',
+      'credential file: field `mode` is required (one of none|header|query|bearer|basic|aws_sigv4|signed_jwt|enterprise_idp|oauth2_client|connection), e.g. {"mode":"bearer","token":"…"}',
     );
   });
 
@@ -34,6 +35,15 @@ describe("parseCredentialFile", () => {
     [{ mode: "basic", username: "u", password: "" }],
     [{ mode: "header", headers: { "x-api-key": "k" } }],
     [{ mode: "query", query: { key: "k" } }],
+    [{ mode: "oauth2_client", client_id: "c", client_secret: "s" }],
+    [
+      {
+        mode: "oauth2_client",
+        client_id: "c",
+        client_secret: "s",
+        issuer: "https://login.example.com",
+      },
+    ],
     [{ mode: "aws_sigv4", access_key_id: "a", secret_access_key: "s", session_token: "x" }],
   ])("accepts %j unchanged", (raw) => {
     expect(parseCredentialFile(raw)).toEqual(raw as never);

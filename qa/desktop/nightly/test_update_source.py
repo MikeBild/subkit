@@ -43,12 +43,26 @@ class UpdateTest(unittest.TestCase):
 
         for key in ("updates.ready.body", "updates.restart", "updates.later"):
             other = copy_at(meta["product_commit"]).replace(key, "permissions.later")
-            self.assertFalse(source.matching_prompt(other))
-        self.assertEqual(source.resolve(self.target, api, lambda _:meta, copy_at), meta)
+            self.assertIsNone(source.matching_prompt(other))
+        self.assertEqual(source.resolve(self.target, api, lambda _:meta, copy_at), {**meta, "update_prompt": "dialog"})
         self.assertIsNone(source.resolve(self.target, api, lambda _:meta, lambda _: "other wording"))
         self.assertIsNone(source.resolve(self.target, lambda _: row(5), None, None))
         with self.assertRaises(ValueError):
             source.resolve(self.target, api, lambda _:dict(meta, release_id=8), copy_at)
+
+    def test_predecessor_without_dialog_keeps_the_journey_and_drops_only_its_dialog_steps(self):
+        phases = journeys.by_id()[source.CASE].phases
+        self.assertEqual(source.steps_for(phases, "dialog"), phases)
+        kept = source.steps_for(phases, "settings")
+        self.assertNotIn("Later", json.dumps(kept))
+        self.assertNotIn(source.DIALOG, json.dumps(kept))
+        self.assertIn("Restart now", json.dumps(kept))
+        self.assertEqual(kept[0][0]["op"], "attach")
+        self.assertEqual(kept[0][1], journeys.WELCOME)
+
+    def test_source_copy_of_this_checkout_offers_the_restart_without_a_dialog(self):
+        copy = (source.ROOT / "apps/desktop/src/shared/i18n.ts").read_text()
+        self.assertEqual(source.matching_prompt(copy), "settings")
 
     def test_no_automatic_resolution_on_workstation(self):
         with patch.dict(os.environ, {}, clear=True):

@@ -1,5 +1,6 @@
 export {
   claimDeviceCommand,
+  deviceCommandResult,
   recordCommandProgress,
   recordCommandResult,
 } from "./channel.ts";
@@ -30,6 +31,12 @@ export {
 } from "./runner-auth.ts";
 export { recordHeartbeat, recordStop } from "./runner-state.ts";
 export { type RunnerFrame, streamRunnerFrames } from "./runner-stream.ts";
+export {
+  runnerTakeover,
+  singleEngineInstance,
+  takeoverRelay,
+  viewerTakeover,
+} from "./takeover.ts";
 export {
   abortUpload,
   commitUpload,

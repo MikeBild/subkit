@@ -380,4 +380,28 @@ describe("the chat names why browser or app control is missing", () => {
     });
     expect(await deviceGapNoteFor(harness.server.db, ctx, person, [])).toBeNull();
   });
+
+  test("a turn that lost the device tools after a device step says why", async () => {
+    const conversation_id = await chat("Tidy /Users/anna/Downloads");
+    const person = browserPerson();
+    const ctx = makeToolCtx({
+      db: harness.server.db,
+      tenant_id: harness.server.tenantId,
+      conversation_id,
+      actor_id: person.id,
+      principal: person,
+      locale: "de",
+    });
+    expect(await deviceGapNoteFor(harness.server.db, ctx, person, [])).toBeNull();
+    await harness.server.db.insert(conversationToolCalls).values({
+      tenant_id: harness.server.tenantId,
+      conversation_id,
+      tool: "files_list",
+      input: {},
+      confirmation_data: { device_step: { tool: "files_list" } },
+    });
+    expect(await deviceGapNoteFor(harness.server.db, ctx, person, [])).toContain(
+      "only while the person writes in the Cockpit or in SubKit Desktop",
+    );
+  });
 });

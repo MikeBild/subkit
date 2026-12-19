@@ -14,6 +14,7 @@ import { registerMessagesRoutes } from "./messages.ts";
 import { registerSetupSampleRoutes } from "./setup-sample.ts";
 import { registerStreamRoutes } from "./stream.ts";
 import { registerSuggestNextFeedbackRoute } from "./suggest-next-feedback.ts";
+import { registerTakeoverRoutes } from "./takeover.ts";
 import { registerToolPoliciesRoutes } from "./tool-policies.ts";
 import { registerWorkflowReviewRoutes } from "./workflow-reviews.ts";
 
@@ -78,5 +79,6 @@ export function registerConversationRoutes(app: OpenAPIHono<AppEnv>): void {
   registerToolPoliciesRoutes(app);
   registerWorkflowReviewRoutes(app);
   registerStreamRoutes(app);
+  registerTakeoverRoutes(app);
   registerSuggestNextFeedbackRoute(app);
 }

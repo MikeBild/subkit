@@ -10,6 +10,7 @@ import { VerifiedProviderIdentitySchema } from "../../credentials/provider-ident
 import { describeCredentialForConnector, upsertCredential } from "../../credentials/service.ts";
 import { parseSignedJwtConfig, validateSignedJwtPrivateKey } from "../../credentials/signed-jwt.ts";
 import { credentialServesAuthType, type DecryptedCredential } from "../../credentials/types.ts";
+import { saveOperatorOAuthClient } from "../../mcp/public/operator-client.ts";
 import { IdParam } from "../common-schemas.ts";
 import { ConnectionSummarySchema } from "../connection-schemas.ts";
 import { defineOperation, isRejection, type Rejection, reject } from "./index.ts";
@@ -26,6 +27,7 @@ export const CredentialBody = z
       "signed_jwt",
       "enterprise_idp",
       "connection",
+      "oauth2_client",
     ]),
     connection_id: z.string().uuid().optional(),
     headers: z.record(z.string(), z.string()).optional(),
@@ -42,7 +44,13 @@ export const CredentialBody = z
       .max(16384)
       .optional()
       .describe("PKCS#8 PEM private key for signed_jwt. Secret; never returned."),
-    issuer: z.string().url().optional(),
+    issuer: z
+      .string()
+      .url()
+      .optional()
+      .describe(
+        "enterprise_idp: the identity provider. oauth2_client: the sign-in service you confirm as the recipient of the client secret.",
+      ),
     id_token: z.string().min(1).optional(),
     expires_at: z.iso.datetime({ offset: true }).optional(),
     client_id: z.string().min(1).optional(),
@@ -75,7 +83,8 @@ export interface CredentialBodyInput {
     | "aws_sigv4"
     | "signed_jwt"
     | "enterprise_idp"
-    | "connection";
+    | "connection"
+    | "oauth2_client";
   headers?: Record<string, string> | undefined;
   query?: Record<string, string> | undefined;
   token?: string | undefined;
@@ -96,6 +105,8 @@ export function credentialValueOf(body: CredentialBodyInput): StaticCredentialVa
   switch (body.mode) {
     case "connection":
       return reject.badRequest("connection mode carries no credential value");
+    case "oauth2_client":
+      return reject.badRequest("oauth2_client is only available for a saved MCP connector");
     case "none":
       return { mode: "none" };
     case "header":
@@ -245,6 +256,40 @@ export const attachConnectorCredentialsOperation = defineOperation<
       return { id: row.id };
     }
 
+    if (body.mode === "oauth2_client") {
+      if (!body.client_id || !body.client_secret)
+        return reject.badRequest("oauth2_client mode requires client_id and client_secret");
+      const saved = await saveOperatorOAuthClient(scope.db, {
+        tenant_id: scope.tenant_id,
+        connector_id: body.id,
+        environment: connector.environment,
+        client_id: body.client_id,
+        client_secret: body.client_secret,
+        confirmed_issuer: body.issuer,
+        actor_id: principal.id,
+        actor,
+        request_source: scope.request_source ?? "api",
+      });
+      if (saved.ok) return { id: saved.credential_id };
+      if (saved.reason === "issuer_unconfirmed")
+        return reject.status(
+          409,
+          "mcp_oauth_issuer_unconfirmed",
+          `this MCP server signs in at ${saved.issuer}, which would receive the client secret; nothing was saved`,
+          { issuer: saved.issuer },
+          "check the address, then send the request again with issuer set to it",
+        );
+      return saved.reason === "not_oauth2"
+        ? reject.badRequest("oauth2_client credentials require an mcp connector that uses oauth2")
+        : reject.status(
+            502,
+            "mcp_oauth_issuer_unresolved",
+            "the sign-in service of this MCP server could not be found, so the client secret was not saved",
+            undefined,
+            "check the address of the MCP server, or set config.mcp.auth.issuer to the address of its authorization server",
+          );
+    }
+
     const value = credentialValueOf(body);
     if (isRejection(value)) return value;
     if (value.mode === "enterprise_idp") {
@@ -298,7 +343,12 @@ export const attachConnectorCredentialsOperation = defineOperation<
     body: CredentialBody,
     response: z.object({ id: z.string() }),
     success: { status: 201, description: "Created" },
-    errors: { 400: "Bad request", 404: "Not found" },
+    errors: {
+      400: "Bad request",
+      404: "Not found",
+      409: "The client secret would go to a sign-in service you have not confirmed",
+      502: "The sign-in service of the MCP server could not be found",
+    },
     toInput: ({ param, json }) => ({
       id: (param as { id: string }).id,
       ...(json as z.infer<typeof CredentialBody>),

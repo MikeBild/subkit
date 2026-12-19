@@ -1,4 +1,5 @@
 import { isAbsolute, normalize } from "node:path";
+import type { TakeoverFrame, TakeoverInput } from "@shared/device/takeover.ts";
 import { shell, type UtilityProcess, utilityProcess } from "electron";
 import { type ComputerSnapshot, computerPermissions } from "../shared/local/computer-allowances.ts";
 import type { FilesSnapshot } from "../shared/local/files-allowances.ts";
@@ -32,7 +33,8 @@ export interface RunnerHostOptions {
   computer: () => Omit<ComputerSnapshot, "permissions">;
   permissions: () => Permissions;
   onLive: (event: LiveEvent, screenshot?: Uint8Array) => void;
-  onAskApp?: (app: { bundle_id: string; name: string | null }) => void;
+  onTakeoverFrame: (commandId: string, frame: TakeoverFrame) => void;
+  onAskApp?: (app: { bundle_id: string; name: string | null }) => Promise<boolean>;
   onBusy: (commandId: string, busy: boolean) => void;
   onExit: (code: number | null) => void;
   idleSeconds: () => number | null;
@@ -53,6 +55,7 @@ export interface RunnerHost {
   stop(): void;
   computerChanged(): void;
   handBack(commandId: string): void;
+  takeoverInput(commandId: string, input: TakeoverInput): void;
   shutdown(): Promise<void>;
   allowancesChanged(): void;
   sitesChanged(sites: RunnerBrowserConfig["sites"]): void;
@@ -102,12 +105,16 @@ export function createRunnerHost(options: RunnerHostOptions): RunnerHost {
           computer: computer(),
         },
       });
-    else if (message.type === "ask_app")
-      options.onAskApp?.({ bundle_id: message.bundle_id, name: message.name });
-    else if (message.type === "live") {
+    else if (message.type === "ask_app") {
+      const { bundle_id, name, request_id } = message;
+      const ok = (await options.onAskApp?.({ bundle_id, name })) ?? false;
+      send({ type: "app_answer", request_id, ok });
+    } else if (message.type === "live") {
       const live = liveEventOf(message.event);
       if (live) options.onLive(live.event, live.screenshot);
-    } else if (message.type === "busy") options.onBusy(message.command_id, message.busy);
+    } else if (message.type === "takeover_frame")
+      options.onTakeoverFrame(message.command_id, message.frame);
+    else if (message.type === "busy") options.onBusy(message.command_id, message.busy);
     else if (message.type === "idle_query") {
       let seconds: number | null = null;
       try {
@@ -198,6 +205,9 @@ export function createRunnerHost(options: RunnerHostOptions): RunnerHost {
     },
     handBack(commandId) {
       send({ type: "hand_back", command_id: commandId });
+    },
+    takeoverInput(commandId, input) {
+      send({ type: "takeover_input", command_id: commandId, input });
     },
     stop() {
       saveStopState(markStopped(stopState, options.now()));
