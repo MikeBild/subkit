@@ -40,6 +40,14 @@ export const appointmentCriterion = Object.freeze({
   recipient: "2026-03-08T04:30-04:00",
 });
 
+// Journey appointment-select-later-dst-fold: 01:30 New York happens twice on 2026-11-01; the later
+// instance keeps 01:30 at UTC−05:00 (06:30 UTC), which Phoenix (UTC−07:00, no DST) shows as 23:30 the day before.
+export const foldCriterion = Object.freeze({
+  confirmed: "2026-11-01T01:30-05:00",
+  instant: "2026-11-01T06:30:00Z",
+  recipient: "2026-10-31T23:30-07:00",
+});
+
 // Selects the goals named in a space- or comma-separated list; an empty list keeps all of them.
 export function selectGoals(goals, only) {
   const ids = String(only ?? "").split(/[\s,]+/).filter(Boolean);
@@ -77,7 +85,8 @@ recipient:sk.date.convertZone(parsed.instant,p.recipientZone)})};`;
   }
   return [settlement,
     appointment("appointment-select-later-dst-fold", "Resolve the later occurrence of a double-bookable local appointment",
-      {reference:"CALL-FOLD",wall:"2026-11-01T01:30:00",zone:"America/New_York",recipientZone:"America/Phoenix",kind:"fold"}),
+      {reference:"CALL-FOLD",wall:"2026-11-01T01:30:00",zone:"America/New_York",recipientZone:"America/Phoenix",kind:"fold"},
+      foldCriterion),
     appointment("appointment-rebook-dst-gap", "Move an appointment out of a nonexistent local hour with explicit approval",
       {reference:"CALL-GAP",wall:"2026-03-08T02:30:00",zone:"America/Chicago",recipientZone:"America/New_York",kind:"gap"},
       appointmentCriterion),

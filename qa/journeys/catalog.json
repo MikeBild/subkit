@@ -6525,6 +6525,46 @@
       "cases": [
         "api-caller-reuses-budgeted-unit-after-cancellation-request"
       ]
+    },
+    "business-data-appointment-dst-fold": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/business-data/decisions.sh",
+        "appointment-select-later-dst-fold"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "spec-results.json",
+        "release-verification.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "appointment-select-later-dst-fold"
+      ]
+    },
+    "launcher-qa14474-http-audit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-audit/qa14474/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "auditor-distinguishes-failed-and-successful-execution-completions",
+        "auditor-finds-renamed-task-by-historical-unicode-name"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -24201,59 +24241,62 @@
     {
       "id": "appointment-select-later-dst-fold",
       "surface": "http",
-      "persona": "Finanzprüfer und Terminoperator",
-      "goal": "Doppelte lokale Terminzeit eindeutig auflösen",
+      "persona": "Financial auditor and appointment operator",
+      "goal": "Resolve a doubled local appointment time unambiguously",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "New York 01:30 beim Herbstwechsel zunächst ohne Auswahl eingeben, dann die spätere Instanz bestätigen und Empfängeransicht prüfen.",
-      "expected": "Mehrdeutige Zeit erzeugt ohne Auswahl kein Ergebnis. Die spätere Instanz bleibt bei 01:30 mit UTC−05:00 und wird korrekt für Phoenix ausgegeben.",
-      "readback": "Bulk retest on v13.4.0 (runner suite business-data-decisions, attempt 20261127T223203Z-5b8e6156): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data-decisions, attempt 20261127T143002Z-7b9fd5af): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data-decisions, attempt 20261127T072354Z-b541c400): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data-decisions, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data-decisions, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Unqualifizierte Eingabe scheiterte ohne Ergebnis. Spätere Auswahl speicherte 06:30 UTC. Phoenix-Ausgabe zeigte 23:30 am 31. Oktober bei UTC−07:00.",
-      "channel": "Freigegebener Workflow und unabhängige Ergebnis-Rücklesung",
+      "action": "Enter New York 01:30 on the autumn daylight-saving change, first without choosing an instance, then confirm the later instance and check the recipient view.",
+      "expected": "The ambiguous time produces no result without a choice. The later instance stays at 01:30 with UTC−05:00 and is rendered correctly for Phoenix.",
+      "readback": "Bulk retest on v13.4.0 (runner suite business-data-decisions, attempt 20261127T223203Z-5b8e6156): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data-decisions, attempt 20261127T143002Z-7b9fd5af): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data-decisions, attempt 20261127T072354Z-b541c400): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data-decisions, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data-decisions, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: The unqualified input failed without a result. The later choice stored 06:30 UTC. The Phoenix output showed 23:30 on 31 October at UTC−07:00.",
+      "channel": "Approved workflow and independent result readback",
       "source": {
-        "path": "qa/business-data/journeys.mjs",
+        "path": "qa/business-data/decision-goals.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Mehrdeutige Zeit erzeugt ohne Auswahl kein Ergebnis. Die spätere Instanz bleibt bei 01:30 mit UTC−05:00 und wird korrekt für Phoenix ausgegeben."
-      ]
+        "The ambiguous time produces no result without a choice. The later instance stays at 01:30 with UTC−05:00 and is rendered correctly for Phoenix."
+      ],
+      "suite": "business-data-appointment-dst-fold"
     },
     {
       "id": "auditor-distinguishes-failed-and-successful-execution-completions",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "Fehlgeschlagene und erfolgreiche Abschlüsse im Audit trennen",
+      "goal": "Separate failed and successful completions in the audit log",
       "given": "Signed v12.1.6 Engine on Managed Cloud Linux, synthetic fixtures, independent readback, verified teardown.",
       "action": "Select actual failed workflow completions in audit while excluding a successful control and reopen the independent execution outcomes.",
       "expected": "The error audit filter selects the failed completion and excludes the successful control, and independent run details retain both terminal verdicts.",
-      "readback": "Die Fehlerabfrage enthielt nur den fehlgeschlagenen Lauf, die Erfolgsabfrage nur die Kontrolle. Die separat geöffneten Ausführungsdetails bestätigten beide Endzustände.",
+      "readback": "The error query contained only the failed run, the success query only the control. The separately opened execution details confirmed both terminal states.",
       "channel": "Published HTTP audit filters and independent HTTP execution detail",
       "source": {
-        "path": "qa/exploratory/audit-export-and-outcomes/journey.mjs",
-        "line": 121
+        "path": "qa/http-audit/qa14474/cases.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The error audit filter selects the failed completion and excludes the successful control, and independent run details retain both terminal verdicts."
-      ]
+      ],
+      "suite": "launcher-qa14474-http-audit"
     },
     {
       "id": "auditor-finds-renamed-task-by-historical-unicode-name",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "Audit-Einträge einer umbenannten Aufgabe über den früheren Namen wiederfinden",
+      "goal": "Find the audit entries of a renamed task by its former name",
       "given": "Signed v12.1.6 Engine, separate synthetic administrators, isolated PostgreSQL and object storage, verified teardown.",
       "action": "Rename a synthetic task and search the audit records as a separate administrator.",
-      "expected": "Die Suche nach dem aufgezeichneten früheren Namen mit Unicode, Prozentzeichen und Unterstrich findet weiterhin genau dieselbe Aufgabe.",
-      "readback": "Früherer Name, neuer Name und stabile ID lieferten jeweils genau dieselbe Aufgabe. Die Suche nach dem ähnlich benannten Kontrollobjekt lieferte nur dieses Objekt. Der ursprüngliche Audit-Eintrag ließ sich über seine ID öffnen.",
+      "expected": "A search for the recorded former name, containing Unicode, a percent sign and an underscore, still finds exactly the same task.",
+      "readback": "The former name, the new name and the stable ID each returned exactly the same task. The search for the similarly named control object returned only that object. The original audit entry opened by its ID.",
       "channel": "Published HTTP audit search and entry detail",
       "source": {
-        "path": "qa/exploratory/audit-historical-task-name/journey.mjs",
-        "line": 91
+        "path": "qa/http-audit/qa14474/cases.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Die Suche nach dem aufgezeichneten früheren Namen mit Unicode, Prozentzeichen und Unterstrich findet weiterhin genau dieselbe Aufgabe."
-      ]
+        "A search for the recorded former name, containing Unicode, a percent sign and an underscore, still finds exactly the same task."
+      ],
+      "suite": "launcher-qa14474-http-audit"
     },
     {
       "id": "auditor-identifies-used-api-key-after-rotation",
