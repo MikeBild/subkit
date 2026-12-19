@@ -28,6 +28,8 @@ export function controlWorkflowSteps(options: { stepConnector: string }): Reques
 export function parseStep(url: string | undefined): { name: StepName; run: string } | null;
 export function createLedger(): {
   totals: StepCounts;
+  issue(run: string): { run: string };
+  issued(run: string): boolean;
   step(url: string | undefined): { name: StepName; run: string; ordinal: number } | null;
   run(run: string): StepCounts;
 };

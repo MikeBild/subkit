@@ -54,9 +54,9 @@ test("bug #1530: a scan probe of a static step path counts for no run", () => {
 
 test("bug #1530: each run counts its own prepare, finished and control exactly", () => {
   const ledger = createLedger();
-  const first = runInput("spend-first");
-  const second = runInput("spend-second");
-  const control = runInput("spend-control");
+  const first = ledger.issue("spend-first");
+  const second = ledger.issue("spend-second");
+  const control = ledger.issue("spend-control");
   const byId = new Map(steps().map((step) => [step.id, step.path ?? ""]));
   for (const [input, id] of [
     [first, "prepare"],
@@ -74,6 +74,29 @@ test("bug #1530: each run counts its own prepare, finished and control exactly",
   expect(ledger.run("spend-second")).toEqual({ prepare: 1, finished: 1, control: 0 });
   expect(ledger.run("spend-control")).toEqual({ prepare: 0, finished: 0, control: 1 });
   expect(ledger.totals).toEqual({ prepare: 2, finished: 2, control: 1 });
+});
+
+test("bug #1530: a well-formed tag the journey never issued counts for no run", () => {
+  const ledger = createLedger();
+  ledger.issue("spend-first");
+  for (const name of ["prepare", "finished", "control"]) {
+    expect(ledger.issued("unknown-run")).toBe(false);
+    expect(ledger.step(`/${name}/unknown-run`)).toBeNull();
+  }
+  expect(ledger.totals).toEqual({ prepare: 0, finished: 0, control: 0 });
+  expect(ledger.run("unknown-run")).toEqual({ prepare: 0, finished: 0, control: 0 });
+  expect(ledger.issued("spend-first")).toBe(true);
+  expect(ledger.step("/prepare/spend-first")).toMatchObject({ name: "prepare", ordinal: 1 });
+  expect(ledger.totals).toEqual({ prepare: 1, finished: 0, control: 0 });
+});
+
+test("bug #1530: issuing a run tag validates it and keeps earlier counts", () => {
+  const ledger = createLedger();
+  expect(() => ledger.issue("Bad/run")).toThrow();
+  expect(ledger.issue("spend-first")).toEqual({ run: "spend-first" });
+  ledger.step("/finished/spend-first");
+  expect(ledger.issue("spend-first")).toEqual({ run: "spend-first" });
+  expect(ledger.run("spend-first")).toEqual({ prepare: 0, finished: 1, control: 0 });
 });
 
 test("bug #1530: the run input satisfies the workflow input schema", () => {
