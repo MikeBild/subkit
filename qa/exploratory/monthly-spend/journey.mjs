@@ -1,4 +1,5 @@
-import {observeRequest, scanEvidence, stepHeader} from './scan.mjs';
+import {stepHeader} from './scan.mjs';
+import {controlWorkflowSteps, createLedger, inputSchema, modelWorkflowSteps, receive} from './receiver.mjs';
 import {observeBrowserStartup} from '../../lib/browser-readiness.mjs';
 import {timeoutSummary} from './observation.mjs';
 import {modelStep, localGateway, splitLedger, checkedUsage} from './model-step.mjs';
@@ -14,7 +15,13 @@ assert.equal(new URL(base).hostname, '127.0.0.1');
 assert.match(process.env.QA_SPEND_POSTGRES, /^subkit-monthly-spend-[a-z0-9]+-postgres-1$/);
 const record = (event, value) => appendFileSync(output + '/runtime.jsonl',
   JSON.stringify({event, at: new Date().toISOString(), ...value}) + '\n');
-const counts = {get model() { return readFileSync('model-calls', 'utf8').split('\n').filter(Boolean).length; }, prepare: 0, finished: 0, control: 0};
+const ledger = createLedger();
+const counts = {
+  get model() { return readFileSync('model-calls', 'utf8').split('\n').filter(Boolean).length; },
+  get prepare() { return ledger.totals.prepare; },
+  get finished() { return ledger.totals.finished; },
+  get control() { return ledger.totals.control; },
+};
 const gateway = localGateway(readFileSync('model-port', 'utf8'));
 const model = gateway.verify_model;
 let gatewayId, tenantId;
@@ -25,12 +32,26 @@ const fixture = createServer(async (req, res) => {
     res.writeHead(status, {'Content-Type': 'application/json'});
     res.end(JSON.stringify(value));
   };
-  const name = req.url?.slice(1);
-  if (req.method !== 'GET' || !['prepare', 'finished', 'control'].includes(name))
+  // Steps call /<step>/<run> for a run the journey issued. Static paths such as
+  // the scheduled endpoint-contract scan's probes and tags the journey never
+  // issued are not workflow effects and never count (#1530).
+  const received = receive(ledger, {method: req.method, url: req.url, marker: req.headers[stepHeader]});
+  if (received.kind === 'ignored') {
+    record('fixture-ignored', {method: req.method, route: hide(req.url)});
     return send(404, {code: 'unsupported_fixture_route'});
-  observeRequest(counts, unmarked, name, req.headers[stepHeader], Date.now());
-  record('fixture-step', {name, ordinal: counts[name]});
-  send(200, {ok: true, step: name});
+  }
+  if (received.kind === 'unissued') {
+    record('fixture-unissued', {name: received.name});
+    return send(404, {code: 'unissued_fixture_run'});
+  }
+  if (received.kind === 'unmarked') {
+    const parsed = {name: received.name, run: received.run, absent: received.absent};
+    unmarked.push({...parsed, at: Date.now()});
+    record('fixture-unmarked', parsed);
+    return send(404, {code: 'unmarked_fixture_request'});
+  }
+  record('fixture-step', received.step);
+  send(200, {ok: true, step: received.step.name});
 });
 await new Promise(resolve => fixture.listen(0, '127.0.0.2', resolve));
 const ordinaryReceiver = 'http://127.0.0.2:' + fixture.address().port;
@@ -185,9 +206,11 @@ async function uiLimit(page, amount) {
 }
 const readBudget = () => api('GET', budgetPath, {want: 200});
 let requestNumber = 0;
-async function run(workflow, authority) {
+// Every run has its own tag, so the receiver counts its effects per run.
+const runPrefix = 'spend-' + Date.now().toString(36) + '-';
+async function run(workflow, authority, tag) {
   const value = await api('POST', '/v1/executions', {key: member, environment: 'dev', want: 202,
-    body: {source: 'saved', workflow_id: workflow.id, execution_authority_id: authority, input: {}, request_source: 'api', idempotency_key: 'spend-fixture-' + (++requestNumber), async: true}});
+    body: {source: 'saved', workflow_id: workflow.id, execution_authority_id: authority, input: ledger.issue(runPrefix + tag), request_source: 'api', idempotency_key: 'spend-fixture-' + (++requestNumber), async: true}});
   assert.match(value.execution_id, /^[a-f0-9-]{36}$/);
   return value.execution_id;
 }
@@ -197,6 +220,10 @@ async function detail(id) {
   lastDetail = {id, value};
   return value;
 }
+const perRun = () => ({first: ledger.run(runPrefix + 'first'), parked: ledger.run(runPrefix + 'parked'),
+  control: ledger.run(runPrefix + 'control')});
+const modelCalls = (rows, id) => rows.filter(row => row.execution_id === id).length;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const state = value => ({status: value.status, waiting_reason: value.waiting_reason, error: value.error?.code,
   execution_id: value.execution_id ?? value.id});
 let failed = false;
@@ -251,23 +278,17 @@ try {
   await uiLimit(setup.page, 20);
   const baseline = await readBudget();
   assert.deepEqual([baseline.limit_usd, baseline.currency, baseline.spent_usd], [20, 'USD', 0]);
-  const request = (id, path, extra = {}) => ({id, kind: 'request', method: 'GET',
-    connector_id: ordinaryConnector.id, path, headers: {[stepHeader]: id}, ...extra});
   const workflow = await api('POST', '/v1/workflows', {want: 201, body: {
-    name: 'Synthetic monthly model work', slug: 'monthly-model-work',
-    steps: [
-      request('prepare', '/prepare'),
-      modelStep,
-      request('finished', '/finished', {depends_on: ['ask']}),
-    ],
+    name: 'Synthetic monthly model work', slug: 'monthly-model-work', input_schema: inputSchema,
+    steps: modelWorkflowSteps({stepConnector: ordinaryConnector.id, modelStep}),
   }});
   const control = await api('POST', '/v1/workflows', {want: 201, body: {
-    name: 'Non-model budget control', slug: 'non-model-budget-control',
-    steps: [request('control', '/control')],
+    name: 'Non-model budget control', slug: 'non-model-budget-control', input_schema: inputSchema,
+    steps: controlWorkflowSteps({stepConnector: ordinaryConnector.id}),
   }});
   const authority = await approve(setup, workflow);
   const controlAuthority = await approve(setup, control);
-  const first = await run(workflow, authority);
+  const first = await run(workflow, authority, 'first');
   await waitFor(() => detail(first), value => value.status === 'succeeded', 'first execution success');
   const reached = await waitFor(readBudget, value => value.state === 'reached', 'priced spend posted');
   const initialUsage = usage('threshold');
@@ -276,24 +297,34 @@ try {
   assert.equal(counts.model, 1);
   assert.equal(initialUsage.length, 1);
   assert.equal(initialUsage[0].execution_id, first);
-  const pending = await run(workflow, authority);
+  const pending = await run(workflow, authority, 'parked');
   assert.notEqual(pending, first);
   const waiting = await waitFor(() => detail(pending), value => value.waiting_reason === 'budget', 'durable parked execution');
   const before = {...counts};
+  const beforeRuns = perRun();
   const waitingSteps = stepCounts(pending);
   await sleep(1500);
   const stillWaiting = await detail(pending);
-  const unchangedWhileParked = counts.model === before.model && counts.finished === before.finished;
+  const unchangedWhileParked = same({...counts}, before) && same(perRun(), beforeRuns);
   const parkedUsage = usage('parked');
   goal('workspace-monthly-spend-park', 'After $21 synthetic spend against $20, the next run parks before invoking the provider',
-    {budget: reached, waiting: state(waiting), reread: state(stillWaiting), counts: before, waitingSteps, initialUsage, parkedUsage},
+    {budget: reached, waiting: state(waiting), reread: state(stillWaiting), counts: before, runs: beforeRuns, waitingSteps, initialUsage, parkedUsage},
     parkedUsage.length === 1 && parkedUsage[0].execution_id === first &&
+      modelCalls(parkedUsage, first) === 1 && modelCalls(parkedUsage, pending) === 0 &&
+      same(beforeRuns.first, {prepare: 1, finished: 1, control: 0}) &&
+      same(beforeRuns.parked, {prepare: 1, finished: 0, control: 0}) &&
+      same(beforeRuns.control, {prepare: 0, finished: 0, control: 0}) &&
       waiting.status === 'queued' && stillWaiting.status === 'queued' && stillWaiting.waiting_reason === 'budget' && before.model === 1 &&
-      waitingSteps.prepare === 1 && !waitingSteps.ask && !waitingSteps.finished && before.prepare === 2 && before.finished === 1 && unchangedWhileParked);
-  const noModel = await run(control, controlAuthority);
+      waitingSteps.prepare === 1 && !waitingSteps.ask && !waitingSteps.finished && before.prepare === 2 && before.finished === 1 && before.control === 0 && unchangedWhileParked);
+  const noModel = await run(control, controlAuthority, 'control');
   const controlDone = await waitFor(() => detail(noModel), value => value.status === 'succeeded', 'non-model control');
+  const controlRuns = perRun();
+  const controlUsage = usage('control');
   goal('workspace-monthly-spend-non-model-control', 'A separate non-model work item completes while the workspace limit is reached',
-    {execution: state(controlDone), counts: {...counts}}, counts.control === 1 && counts.model === 1);
+    {execution: state(controlDone), counts: {...counts}, runs: controlRuns, usage: controlUsage},
+    same(controlRuns.control, {prepare: 0, finished: 0, control: 1}) && same(controlRuns.first, beforeRuns.first) &&
+      same(controlRuns.parked, beforeRuns.parked) && counts.control === 1 && counts.model === 1 &&
+      modelCalls(controlUsage, noModel) === 0 && modelCalls(controlUsage, pending) === 0);
   await setup.context.close();
   const recovery = await login(admin, 'recovery');
   await budgetPage(recovery.page);
@@ -320,15 +351,18 @@ try {
   }, pending);
   const audits = sql("SELECT coalesce(jsonb_agg(action ORDER BY ts),'[]') FROM audit_log WHERE action LIKE '%spend_limit%' OR action='execution.budget_parked';");
   const rows = usage('resumed');
-  const scan = scanEvidence(unmarked, readFileSync('engine.private.log', 'utf8'), tenantId);
+  const runs = perRun();
   goal('workspace-monthly-spend-raise-and-resume', 'A finance owner raises the budget in Cockpit. The same run completes once without replaying its earlier step and the new limit survives a fresh session',
     {resumed: state(done), reopenedRun: state(reread), freshBrowserRun: browserRead, budget: after, visibleLimit: visible, meter,
       counterDeltas: {model: counts.model - before.model, prepare: counts.prepare - before.prepare,
-        finished: counts.finished - before.finished}, counts: {...counts}, steps, usage: rows, audits, catalogErrors, scan},
-    scan.matched && counts.control === 1 && browserRead.http === 200 && browserRead.status === 'succeeded' && !browserRead.waiting_reason &&
+        finished: counts.finished - before.finished}, counts: {...counts}, runs, unmarked, steps, usage: rows, audits, catalogErrors},
+    unmarked.length === 0 && counts.control === 1 && browserRead.http === 200 && browserRead.status === 'succeeded' && !browserRead.waiting_reason &&
       reread.status === 'succeeded' && !reread.waiting_reason && after.limit_usd === 50 &&
       matchesBudget && counts.model === 2 && counts.prepare === before.prepare &&
       counts.finished === before.finished + 1 && steps.prepare === 1 && steps.ask === 1 && steps.finished === 1 &&
+      same(runs.first, beforeRuns.first) && same(runs.parked, {prepare: 1, finished: 1, control: 0}) &&
+      same(runs.control, {prepare: 0, finished: 0, control: 1}) &&
+      modelCalls(rows, first) === 1 && modelCalls(rows, pending) === 1 && modelCalls(rows, noModel) === 0 &&
       rows.length === 2 && rows[0].execution_id === first && rows[1].execution_id === pending &&
       rows.every(row => row.flow === 'workflow_step' && row.result === 'success' && row.completion_tokens === 1000000) &&
       audits.filter(action => action === 'workspace.spend_limit_changed').length === 2 &&

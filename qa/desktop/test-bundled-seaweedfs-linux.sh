@@ -15,14 +15,18 @@ skip_unless '[[ "$(uname -s)-$(uname -m)" == Linux-x86_64 && -n "$seaweed_arg" ]
 s3=$(realpath "${1:?Pass the verified SeaweedFS 4.55 Linux amd64 binary}")
 [[ "$(uname -s)-$(uname -m)" == Linux-x86_64 ]]
 "$s3" version | grep -E ' 4\.55 .* linux amd64'
-root=$(mktemp -d)
+base=$(mktemp -d)
+# bug #1578: run at the depth of the hosted macOS runner's desktop-nightly fixture root, so a
+# socket folder below the root no longer fits the Unix socket path limit.
+root="$base/Users/runner/work/subkit/subkit/.journeys/run/desktop-nightly/bundled-server-oidc"
 cleanup() {
   status=$?
   if [[ -n "${s3_pid:-}" ]]; then
     kill "$s3_pid" 2>/dev/null || true
     wait "$s3_pid" 2>/dev/null || true
   fi
-  rm -rf "$root"
+  remove_bundled_seaweedfs_sockets 2>/dev/null || true
+  rm -rf "$base"
   exit "$status"
 }
 trap cleanup EXIT

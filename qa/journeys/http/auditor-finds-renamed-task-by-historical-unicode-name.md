@@ -2,15 +2,15 @@
 
 Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
 
-**Goal:** Audit-Einträge einer umbenannten Aufgabe über den früheren Namen wiederfinden  
+**Goal:** Find the audit entries of a renamed task by its former name  
 **Who:** Workspace auditor  
 **Given:** Signed v12.1.6 Engine, separate synthetic administrators, isolated PostgreSQL and object storage, verified teardown.  
 **When:** Rename a synthetic task and search the audit records as a separate administrator.  
 **Read back through:** Published HTTP audit search and entry detail  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14474-http-audit`
 
 **Then (acceptance criteria):**
 
-1. Die Suche nach dem aufgezeichneten früheren Namen mit Unicode, Prozentzeichen und Unterstrich findet weiterhin genau dieselbe Aufgabe.
+1. A search for the recorded former name, containing Unicode, a percent sign and an underscore, still finds exactly the same task.
 
-Harness: [`qa/exploratory/audit-historical-task-name/journey.mjs`](../../../qa/exploratory/audit-historical-task-name/journey.mjs)
+Harness: [`qa/http-audit/qa14474/cases.mjs`](../../../qa/http-audit/qa14474/cases.mjs)

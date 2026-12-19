@@ -51,9 +51,10 @@ reopens the execution in Cockpit, reads the stored result independently, and che
 exact loopback receiver payloads. A duplicate inventory key must fail before the dispatch
 step. The payroll policy selections are two inputs for one workflow-owner goal.
 
-## Nightly appointment DST-gap suite
+## Nightly appointment DST suites
 
-The suite `business-data-appointment-dst-gap` runs only `appointment-rebook-dst-gap`
+The suites `business-data-appointment-dst-gap` and `business-data-appointment-dst-fold` run
+only `appointment-rebook-dst-gap` and `appointment-select-later-dst-fold`, each
 through `qa/business-data/decisions.sh <journey-id> <evidence-directory>`:
 
 ```sh
@@ -69,3 +70,5 @@ fresh child directory and copies `spec-results.json`, `result.json`,
 Next to the Python zoneinfo oracle, the independent consumer requires the literal
 criterion values: 03:30 Chicago (UTC−05:00), 04:30 New York (UTC−04:00) and one
 instant, 08:30 UTC.
+For the fold journey it requires the later instance of 01:30 New York on 2026-11-01:
+01:30 at UTC−05:00, 06:30 UTC, and 23:30 Phoenix (UTC−07:00) on 31 October.

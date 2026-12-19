@@ -1,19 +1,20 @@
 #!/usr/bin/env bun
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import {
   type AliasScope,
-  buildReverseGraph,
+  buildAffectedGraph,
   diffArgs,
+  dockerStatus,
   isTestFile,
   parseAffectedArgs,
   parseTsconfigPaths,
   partitionRunnable,
   type RunOutcome,
   runPool,
-  selectAffected,
+  selectRuntimeAffected,
   summarize,
 } from "../apps/engine/scripts/audit/import-graph.ts";
 
@@ -90,8 +91,8 @@ const changed = [
 const files = git(["ls-files", "--cached", "--others", "--exclude-standard"]).filter(
   (f) => SOURCE.test(f) && ROOTS.test(f) && !SKIPPED.test(f) && exists(f),
 );
-const reverse = buildReverseGraph(files, readText, aliasScopes(), exists);
-const selection = selectAffected({
+const reverse = buildAffectedGraph(files, readText, aliasScopes(), exists);
+const selection = selectRuntimeAffected({
   changed,
   testFiles: files.filter(isTestFile),
   reverse,
@@ -100,10 +101,16 @@ const selection = selectAffected({
   exists,
 });
 
-const { run, skipped } = partitionRunnable(
-  selection.tests,
-  process.env,
-  Bun.which("docker") !== null,
+function dockerResponds(): boolean {
+  try {
+    return spawnSync("docker", ["info"], { stdio: "ignore", timeout: 15_000 }).status === 0;
+  } catch {
+    return false;
+  }
+}
+
+const { run, skipped } = partitionRunnable(selection.tests, () =>
+  dockerStatus(process.env, dockerResponds),
 );
 for (const skip of skipped) console.error(`SKIP ${skip.file} (${skip.reason})`);
 
@@ -112,7 +119,9 @@ if (args.list) {
   process.exit(0);
 }
 if (run.length === 0) {
-  console.log(`no affected tests to run for ${changed.length} changed file(s)`);
+  console.log(
+    `no affected tests to run for ${changed.length} changed file(s)${skipped.length > 0 ? `, ${skipped.length} skipped` : ""}`,
+  );
   process.exit(0);
 }
 console.log(

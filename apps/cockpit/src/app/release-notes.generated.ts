@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "8b5e9fb1a7b5c39543bade1eebf0e993ad49b116",
+  "source": "0100ca47b901654b3651f7146c65b136f1a1d5df",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2920,12 +2920,26 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "MCP clients can sign in to an MCP server connector again, such as Linear, with a one-time link instead of being sent to a step they cannot reach.",
         "Gmail attachments you fetch keep their real file name, such as “2602064.pdf”, instead of a generic one."
       ]
+    },
+    {
+      "version": "v14.15.0",
+      "notes": [
+        "choose how often SubKit asks, per kind of action (#1579)"
+      ],
+      "highlights": [
+        "Choose how often SubKit asks before it changes something: pick Careful, Standard or Quick under Settings › Rules, or set each kind to Ask or Allow.",
+        "The same setting now applies everywhere: in the Cockpit chat, AI clients over MCP, Slack, Google Chat, Telegram, the terminal and task runs.",
+        "Signing in to a service no longer asks for a separate approval in the Standard profile, because your own sign-in in the browser is the confirmation.",
+        "Deleting, revoking and entering credentials still always ask, and the settings table shows them so nothing is hidden.",
+        "“Ask before writing” shows the value that applies, tells you when it follows the workspace, and can follow the workspace again after you chose.",
+        "When SubKit asks, the approval page names the kind of action and links straight to the setting that decides it."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
     "notes": [
-      "choose how often SubKit asks, per kind of action (#1579)"
+      "make connector tests honest and let retirement notices clear (#1590)"
     ],
     "highlights": null
   },
@@ -3352,6 +3366,14 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "Deleting, revoking and entering credentials still always ask, and the settings table shows them so nothing is hidden.",
       "“Ask before writing” shows the value that applies, tells you when it follows the workspace, and can follow the workspace again after you chose.",
       "When SubKit asks, the approval page names the kind of action and links straight to the setting that decides it."
+    ],
+    "14.16.0": [
+      "“Test connection” tells you the truth: when SubKit reaches a service but has nothing suitable to test, it says so instead of calling the connector limited.",
+      "Connectors for DigitalOcean, Gmail, Google Calendar, Google Drive, Google Chat, Search Console, Asana, Intercom, SendGrid, Vercel and more now come with a real test that also checks your sign-in.",
+      "Connectors you already use get these tests too, as long as they still use the address from their template.",
+      "A signed-out connector stays marked as signed out until a test really proves that the sign-in works again.",
+      "When a vendor announces that an endpoint will be retired, the connector shows the date and asks for your attention only in the last 30 days.",
+      "Such a notice goes away by itself once your active workflows no longer use the old endpoint or version."
     ]
   }
 };

@@ -19,6 +19,8 @@ case "${QA_FIXTURE_ROOT}" in "${QA_RUNTIME}"/*) ;; *) echo "Fixture root must be
 [[ "${QA_OIDC_ISSUER}" =~ ^http://127\.0\.0\.1:[0-9]+$ ]] || {
   echo "OIDC issuer must be loopback." >&2; exit 2;
 }
+case "${QA_READBACK_KEY_FILE:-${QA_FIXTURE_ROOT}/}" in "${QA_FIXTURE_ROOT}"/*) ;; *)
+  echo "The readback key file must be below QA_FIXTURE_ROOT." >&2; exit 2;; esac
 
 cli_home="${QA_FIXTURE_ROOT}/cli-home"
 mkdir -p "${cli_home}"
@@ -72,6 +74,13 @@ printf '%s' "${bootstrap_response}" | python3 -c 'import hashlib,json,sys; value
 if [[ "${QA_VAULT_NIGHTLY:-}" == 1 ]]; then
   # The isolated fixture owns this key and removes config/ on exit.
   printf '%s' "${bootstrap_response}" | jq -ec '{api_key,user_id,tenant_id}' > "${QA_FIXTURE_ROOT}/config/vault-setup.json"
+fi
+if [[ -n "${QA_READBACK_KEY_FILE:-}" ]]; then
+  # bug #1581: the bootstrap workspace key is the fixture's readback key (QA_SIGNIN_READBACK_KEY).
+  # Only the 0600 file below the fixture root holds it; the fixture's cleanup removes it.
+  stage=readback_key
+  printf '%s' "${SUBKIT_API_KEY}" > "${QA_READBACK_KEY_FILE}"
+  chmod 600 "${QA_READBACK_KEY_FILE}"
 fi
 unset bootstrap_response
 

@@ -77,4 +77,4 @@ export async function handle(req,res){
   const data=rows.slice(start,start+limit);
   return reply(200,{object:'list',url:path,has_more:start+data.length<rows.length,data});
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)createServer(handle).listen(8081,'0.0.0.0');
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)createServer(handle).listen(Number(process.env.FIXTURE_LISTEN_PORT??8081),'0.0.0.0');

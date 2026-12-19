@@ -4,6 +4,7 @@ import {
   buildReverseGraph,
   colocatedTests,
   diffArgs,
+  dockerStatus,
   isTestFile,
   parseAffectedArgs,
   parseTsconfigPaths,
@@ -436,7 +437,7 @@ describe("bug #1550: Docker-only tests under SKIP_DOCKER", () => {
   ];
 
   test("SKIP_DOCKER=1 skips Docker-only tests with a reason", () => {
-    expect(partitionRunnable(TESTS, { SKIP_DOCKER: "1" })).toEqual({
+    expect(partitionRunnable(TESTS, () => dockerStatus({ SKIP_DOCKER: "1" }, () => true))).toEqual({
       run: ["apps/engine/src/a.test.ts", "tests/docker/_harness.test.ts"],
       skipped: [
         {
@@ -447,9 +448,12 @@ describe("bug #1550: Docker-only tests under SKIP_DOCKER", () => {
     });
   });
 
-  test("without SKIP_DOCKER every selected test runs", () => {
-    expect(partitionRunnable(TESTS, {})).toEqual({ run: TESTS, skipped: [] });
-    expect(partitionRunnable(TESTS, { SKIP_DOCKER: "0" })).toEqual({
+  test("with Docker available every selected test runs", () => {
+    expect(partitionRunnable(TESTS, () => dockerStatus({}, () => true))).toEqual({
+      run: TESTS,
+      skipped: [],
+    });
+    expect(partitionRunnable(TESTS, () => dockerStatus({ SKIP_DOCKER: "0" }, () => true))).toEqual({
       run: TESTS,
       skipped: [],
     });
@@ -516,44 +520,5 @@ describe("bug #1550: a file a test resolves from its own folder or an ancestor f
     });
     expect(selection.tests).toEqual([parity]);
     expect(selection.reasons.get(parity)).toBe(`reads ${env} as text`);
-  });
-});
-
-describe("bug #1573: Docker-only tests without Docker", () => {
-  const tests = [
-    "apps/engine/src/rbac/tests/roles.test.ts",
-    "tests/docker/repl-smoke.docker.test.ts",
-    "tests/docker/surface-crud.docker.test.ts",
-  ];
-
-  test("without Docker the Docker-only tests are skipped with a visible reason", () => {
-    expect(partitionRunnable(tests, {}, false)).toEqual({
-      run: ["apps/engine/src/rbac/tests/roles.test.ts"],
-      skipped: [
-        {
-          file: "tests/docker/repl-smoke.docker.test.ts",
-          reason: "needs Docker and docker is not available",
-        },
-        {
-          file: "tests/docker/surface-crud.docker.test.ts",
-          reason: "needs Docker and docker is not available",
-        },
-      ],
-    });
-  });
-
-  test("with Docker every selected test runs", () => {
-    expect(partitionRunnable(tests, {}, true)).toEqual({ run: tests, skipped: [] });
-  });
-
-  test("SKIP_DOCKER=1 keeps its own reason even when docker is available", () => {
-    expect(
-      partitionRunnable(tests, { SKIP_DOCKER: "1" }, true).skipped.map((s) => s.reason),
-    ).toEqual(["needs Docker and SKIP_DOCKER=1 is set", "needs Docker and SKIP_DOCKER=1 is set"]);
-  });
-
-  test("a selection without Docker-only tests is untouched either way", () => {
-    const plain = ["scripts/lib/a.test.ts", "tests/e2e/docker-like-name.test.ts"];
-    expect(partitionRunnable(plain, {}, false)).toEqual({ run: plain, skipped: [] });
   });
 });

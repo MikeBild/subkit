@@ -6216,6 +6216,31 @@
         "cli-download-invalid-destination-reports-recoverable-error"
       ]
     },
+    "cli-workflow-boundaries": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/workflow-operations/boundaries.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "result.json",
+        "release.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cli-file-inventory-recovers-at-maximum-page-size",
+        "cli-execution-window-partitions-offset-boundary",
+        "cli-expiring-key-recover-scheduled-caller",
+        "cli-download-uses-original-unicode-filename-by-default"
+      ]
+    },
     "http-budget-local-midnight": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -6413,6 +6438,25 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14473-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14473/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "integration-disabled-connectors-excluded-from-unhealthy-inventory",
+        "integration-environment-filter-selects-independent-mcp-detail",
+        "knowledge-mcp-reader-matches-category-to-http-catalog",
+        "mcp-app-budget-day-follows-assistant-timezone"
+      ],
+      "cleanupReceipt": true
+    },
     "http-operator-caller-turn-conflict": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -6481,6 +6525,46 @@
       "cases": [
         "api-caller-reuses-budgeted-unit-after-cancellation-request"
       ]
+    },
+    "business-data-appointment-dst-fold": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/business-data/decisions.sh",
+        "appointment-select-later-dst-fold"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "spec-results.json",
+        "release-verification.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "appointment-select-later-dst-fold"
+      ]
+    },
+    "launcher-qa14474-http-audit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-audit/qa14474/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "auditor-distinguishes-failed-and-successful-execution-completions",
+        "auditor-finds-renamed-task-by-historical-unicode-name"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -6936,16 +7020,17 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Upload a CSV with accented and Japanese characters, spaces and literal percent text. Independently reread the stored name and bytes, then download using the default destination.",
       "expected": "Default CLI download preserves the exact independent HTTP filename, including literal percent text and Unicode.",
-      "readback": "The default destination used the exact stored filename, including literal percent text, and its SHA-256 matched the source HTTP document.",
+      "readback": "A separate member HTTP reader returned the exact uploaded filename with literal percent text and Unicode and the source SHA-256. The default CLI download added exactly one file with that name and SHA-256.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/resume-and-names.mjs",
+        "path": "qa/cli/workflow-operations/boundaries.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Default CLI download preserves the exact independent HTTP filename, including literal percent text and Unicode."
-      ]
+      ],
+      "suite": "cli-workflow-boundaries"
     },
     {
       "id": "cli-execution-window-partitions-offset-boundary",
@@ -6955,16 +7040,17 @@
       "given": "Signed v12.1.6 Linux CLI and Engine with isolated signed Compose services and synthetic data.",
       "action": "Run a saved workflow twice, then list executions in two adjacent CLI windows expressed in UTC+05:45. Independently query the equivalent UTC windows as a separate HTTP identity.",
       "expected": "A UTC+05:45 window includes an execution at the lower start instant and excludes one at the upper instant. The adjacent window contains only the second execution.",
-      "readback": "The first window contained only the first execution and the adjacent window only the second. Each CLI list matched the exact HTTP execution ID and each HTTP total was one.",
+      "readback": "Two CLI runs of one saved workflow. The first UTC+05:45 CLI window listed only the first execution and the adjacent one only the second; a separate member HTTP reader returned the same single ID with total one for each equivalent UTC window.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round2.mjs",
-        "line": 48
+        "path": "qa/cli/workflow-operations/boundaries.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A UTC+05:45 window includes an execution at the lower start instant and excludes one at the upper instant. The adjacent window contains only the second execution."
-      ]
+      ],
+      "suite": "cli-workflow-boundaries"
     },
     {
       "id": "cli-expiring-key-recover-scheduled-caller",
@@ -6974,16 +7060,17 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Run with a time-limited key before and after its real expiration, read authentication independently, and retry with a fresh key.",
       "expected": "A working credential expires automatically, the CLI identifies an authentication failure and a fresh credential restores access.",
-      "readback": "CLI exits were 0, 2, 0 and independent HTTP statuses were 200, 401, 200. CLI identified unauthorized/missing_or_invalid_credentials; the replacement restored access.",
+      "readback": "CLI exits with the expiring key were zero, then non-zero with an authentication diagnostic; HTTP with the same key independently returned 200, then 401. A fresh key restored CLI exit zero and HTTP 200.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/lifecycle/journey.mjs",
+        "path": "qa/cli/workflow-operations/boundaries.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A working credential expires automatically, the CLI identifies an authentication failure and a fresh credential restores access."
-      ]
+      ],
+      "suite": "cli-workflow-boundaries"
     },
     {
       "id": "cli-file-inventory-recovers-at-maximum-page-size",
@@ -6993,16 +7080,18 @@
       "given": "Signed v12.1.6 Linux CLI and Engine with isolated signed Compose services and synthetic data.",
       "action": "Request an inventory page of 101, recover with 100 and follow the continuation. Compare both pages and the complete set of fixture IDs against an independent HTTP identity.",
       "expected": "Limit 101 returns HTTP 400 bad_request without a page. Limit 100 returns exactly 100 stored IDs and its continuation returns the one remaining file.",
-      "readback": "The oversized request returned HTTP 400 bad_request with zero rows. The valid first page returned exactly 100 IDs, the continuation returned one, and both pages matched the separate HTTP reader exactly.",
+      "readback": "The signed CLI and a separate member HTTP reader both refused limit 101 with bad_request and no rows. The CLI's first page of 100 IDs and its one-file continuation matched the reader's pages exactly and together equal the 101 fixture IDs.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round5.mjs",
-        "line": 43
+        "path": "qa/cli/workflow-operations/boundaries.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "known-failing",
       "criteria": [
         "Limit 101 returns HTTP 400 bad_request without a page. Limit 100 returns exactly 100 stored IDs and its continuation returns the one remaining file."
-      ]
+      ],
+      "suite": "cli-workflow-boundaries",
+      "reason": "The file inventory skips files at the page boundary. GET /v1/files returns the last visible row's created_at (millisecond ISO) as next_cursor and continues with created_at < cursor (apps/engine/src/files/service/read.ts), so a file created in the same millisecond as the 100th row is never listed. With 101 files uploaded in concurrent batches of 8, the limit-100 continuation returned no rows on the signed CLI and the independent HTTP reader while HTTP reported total 101, in 4 of 9 live runs on main@df0184de0; each time the missing file had the same created_at millisecond as the last visible row."
     },
     {
       "id": "cli-force-retransmission-of-known-content",
@@ -20617,39 +20706,40 @@
     {
       "id": "stripe-incremental-charge-watermark-no-reexport",
       "surface": "cockpit",
-      "persona": "Abrechnungsoperator",
-      "goal": "Neue Stripe-Buchungen einmalig inkrementell exportieren",
+      "persona": "Billing operator",
+      "goal": "Export new Stripe charges once, incrementally",
       "channel": "Cockpit",
       "suite": "stripe-recipes",
       "status": "automated",
       "criteria": [
-        "Neue Stripe-Buchungen einmalig inkrementell exportieren"
+        "The released incremental charges recipe, installed against the Stripe connector, exports the initial charges, nothing on a retry, and then only the newly added charge."
       ],
       "issue": 541
     },
     {
       "id": "stripe-reconcile-available-and-pending-balance",
       "surface": "cockpit",
-      "persona": "Abrechnungsoperator",
-      "goal": "Verfügbare und ausstehende Stripe-Salden vollständig abgleichen",
+      "persona": "Billing operator",
+      "goal": "Reconcile available and pending Stripe balances completely",
       "channel": "Cockpit",
       "suite": "stripe-recipes",
       "status": "automated",
       "criteria": [
-        "Verfügbare und ausstehende Stripe-Salden vollständig abgleichen"
+        "The released balance transactions recipe, installed against the Stripe connector, returns every transaction across both pages and reconciles net amounts by status without changing provider records."
       ],
       "issue": 540
     },
     {
       "id": "stripe-retry-customer-creation-once",
       "surface": "cockpit",
-      "persona": "Abrechnungsoperator",
-      "goal": "Veröffentlichtes Stripe-Rezept legt beim Retry genau einen Kunden an",
+      "persona": "Billing operator",
+      "goal": "Create exactly one Stripe customer when the released recipe is retried",
       "channel": "Cockpit",
       "suite": "stripe-recipes",
       "status": "automated",
       "criteria": [
-        "Veröffentlichtes Stripe-Rezept legt beim Retry genau einen Kunden an"
+        "The released customer recipe, installed against the Stripe connector, reopens the first result for the same caller idempotency value and reuses one Stripe customer for a separate invocation with the same operation key (idempotency_key).",
+        "A distinct operation key for the same email creates its own customer, and the recipe with an unbound connector placeholder is refused before any provider call."
       ],
       "issue": 542
     },
@@ -22242,13 +22332,13 @@
     {
       "id": "workspace-monthly-spend-park-and-resume-model-work",
       "surface": "cockpit",
-      "persona": "Workspace-Administrator und Mitglied",
-      "goal": "Modellarbeit bei Workspace-Monatsgrenze parken und automatisch fortsetzen",
-      "given": "Synthetische Nutzung im aktuellen UTC-Monat. Kein realer Geldbetrag; Monatswechsel, Tasks und Chat außerhalb der Messung.",
-      "action": "Monatslimit erreichen, normale Modellarbeit starten, Nebenwirkungen kontrollieren und Limit in frischer Admin-Sitzung anheben.",
-      "expected": "Modellarbeit wartet ohne zusätzlichen Modellaufruf oder Abschlusswirkung. Anheben setzt genau denselben Lauf einmal fort.",
-      "readback": "Bei synthetisch 21 von 20 USD blieb der zweite Lauf queued mit waiting_reason: budget und null weiteren Modellcalls. Modellfreie Kontrolle lief einmal. Nach Anheben auf 50 setzte derselbe Lauf mit genau einem Modellcall und einem Abschlusseffekt fort, ohne Vorbereitung zu wiederholen. Frisches Cockpit zeigte 42 von 50.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "persona": "Workspace administrator and member",
+      "goal": "Park model work at the workspace monthly limit and resume it automatically",
+      "given": "Synthetic usage in the current UTC month. No real money; month rollover, tasks and chat are outside the measurement.",
+      "action": "Reach the monthly limit, start normal model work, check side effects per run, and raise the limit in a fresh admin session.",
+      "expected": "Model work waits without an extra model call or completion effect. Raising the limit resumes exactly the same run once.",
+      "readback": "At a synthetic 21 of 20 USD the second run stayed queued with waiting_reason: budget and no further model call. The model-free control ran once. After raising the limit to 50 the same run resumed with exactly one model call and one completion effect, without repeating its preparation. A fresh Cockpit session showed 42 of 50. Each run and the control reach the receiver on execution-specific paths (/<step>/${input.run}), so the scheduled endpoint-contract scan, which probes only static GET steps, is not counted as a run effect.",
+      "channel": "Cockpit and independent HTTP readback",
       "source": {
         "path": "qa/exploratory/monthly-spend/journey.mjs",
         "line": null
@@ -22256,7 +22346,7 @@
       "suite": "monthly-spend",
       "status": "automated",
       "criteria": [
-        "Modellarbeit wartet ohne zusätzlichen Modellaufruf oder Abschlusswirkung. Anheben setzt genau denselben Lauf einmal fort."
+        "Model work waits without an extra model call or completion effect. Raising the limit resumes exactly the same run once."
       ]
     },
     {
@@ -24151,59 +24241,62 @@
     {
       "id": "appointment-select-later-dst-fold",
       "surface": "http",
-      "persona": "Finanzprüfer und Terminoperator",
-      "goal": "Doppelte lokale Terminzeit eindeutig auflösen",
+      "persona": "Financial auditor and appointment operator",
+      "goal": "Resolve a doubled local appointment time unambiguously",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "New York 01:30 beim Herbstwechsel zunächst ohne Auswahl eingeben, dann die spätere Instanz bestätigen und Empfängeransicht prüfen.",
-      "expected": "Mehrdeutige Zeit erzeugt ohne Auswahl kein Ergebnis. Die spätere Instanz bleibt bei 01:30 mit UTC−05:00 und wird korrekt für Phoenix ausgegeben.",
-      "readback": "Bulk retest on v13.4.0 (runner suite business-data-decisions, attempt 20261127T223203Z-5b8e6156): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data-decisions, attempt 20261127T143002Z-7b9fd5af): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data-decisions, attempt 20261127T072354Z-b541c400): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data-decisions, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data-decisions, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Unqualifizierte Eingabe scheiterte ohne Ergebnis. Spätere Auswahl speicherte 06:30 UTC. Phoenix-Ausgabe zeigte 23:30 am 31. Oktober bei UTC−07:00.",
-      "channel": "Freigegebener Workflow und unabhängige Ergebnis-Rücklesung",
+      "action": "Enter New York 01:30 on the autumn daylight-saving change, first without choosing an instance, then confirm the later instance and check the recipient view.",
+      "expected": "The ambiguous time produces no result without a choice. The later instance stays at 01:30 with UTC−05:00 and is rendered correctly for Phoenix.",
+      "readback": "Bulk retest on v13.4.0 (runner suite business-data-decisions, attempt 20261127T223203Z-5b8e6156): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data-decisions, attempt 20261127T143002Z-7b9fd5af): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data-decisions, attempt 20261127T072354Z-b541c400): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data-decisions, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data-decisions, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: The unqualified input failed without a result. The later choice stored 06:30 UTC. The Phoenix output showed 23:30 on 31 October at UTC−07:00.",
+      "channel": "Approved workflow and independent result readback",
       "source": {
-        "path": "qa/business-data/journeys.mjs",
+        "path": "qa/business-data/decision-goals.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Mehrdeutige Zeit erzeugt ohne Auswahl kein Ergebnis. Die spätere Instanz bleibt bei 01:30 mit UTC−05:00 und wird korrekt für Phoenix ausgegeben."
-      ]
+        "The ambiguous time produces no result without a choice. The later instance stays at 01:30 with UTC−05:00 and is rendered correctly for Phoenix."
+      ],
+      "suite": "business-data-appointment-dst-fold"
     },
     {
       "id": "auditor-distinguishes-failed-and-successful-execution-completions",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "Fehlgeschlagene und erfolgreiche Abschlüsse im Audit trennen",
+      "goal": "Separate failed and successful completions in the audit log",
       "given": "Signed v12.1.6 Engine on Managed Cloud Linux, synthetic fixtures, independent readback, verified teardown.",
       "action": "Select actual failed workflow completions in audit while excluding a successful control and reopen the independent execution outcomes.",
       "expected": "The error audit filter selects the failed completion and excludes the successful control, and independent run details retain both terminal verdicts.",
-      "readback": "Die Fehlerabfrage enthielt nur den fehlgeschlagenen Lauf, die Erfolgsabfrage nur die Kontrolle. Die separat geöffneten Ausführungsdetails bestätigten beide Endzustände.",
+      "readback": "The error query contained only the failed run, the success query only the control. The separately opened execution details confirmed both terminal states.",
       "channel": "Published HTTP audit filters and independent HTTP execution detail",
       "source": {
-        "path": "qa/exploratory/audit-export-and-outcomes/journey.mjs",
-        "line": 121
+        "path": "qa/http-audit/qa14474/cases.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The error audit filter selects the failed completion and excludes the successful control, and independent run details retain both terminal verdicts."
-      ]
+      ],
+      "suite": "launcher-qa14474-http-audit"
     },
     {
       "id": "auditor-finds-renamed-task-by-historical-unicode-name",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "Audit-Einträge einer umbenannten Aufgabe über den früheren Namen wiederfinden",
+      "goal": "Find the audit entries of a renamed task by its former name",
       "given": "Signed v12.1.6 Engine, separate synthetic administrators, isolated PostgreSQL and object storage, verified teardown.",
       "action": "Rename a synthetic task and search the audit records as a separate administrator.",
-      "expected": "Die Suche nach dem aufgezeichneten früheren Namen mit Unicode, Prozentzeichen und Unterstrich findet weiterhin genau dieselbe Aufgabe.",
-      "readback": "Früherer Name, neuer Name und stabile ID lieferten jeweils genau dieselbe Aufgabe. Die Suche nach dem ähnlich benannten Kontrollobjekt lieferte nur dieses Objekt. Der ursprüngliche Audit-Eintrag ließ sich über seine ID öffnen.",
+      "expected": "A search for the recorded former name, containing Unicode, a percent sign and an underscore, still finds exactly the same task.",
+      "readback": "The former name, the new name and the stable ID each returned exactly the same task. The search for the similarly named control object returned only that object. The original audit entry opened by its ID.",
       "channel": "Published HTTP audit search and entry detail",
       "source": {
-        "path": "qa/exploratory/audit-historical-task-name/journey.mjs",
-        "line": 91
+        "path": "qa/http-audit/qa14474/cases.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Die Suche nach dem aufgezeichneten früheren Namen mit Unicode, Prozentzeichen und Unterstrich findet weiterhin genau dieselbe Aufgabe."
-      ]
+        "A search for the recorded former name, containing Unicode, a percent sign and an underscore, still finds exactly the same task."
+      ],
+      "suite": "launcher-qa14474-http-audit"
     },
     {
       "id": "auditor-identifies-used-api-key-after-rotation",
@@ -33924,13 +34017,14 @@
       "readback": "{\"combined\": [], \"disabled\": [\"be5bd928-54e0-4399-9bdd-aa3f4bb53402\"], \"mcp\": [\"be5bd928-54e0-4399-9bdd-aa3f4bb53402\"], \"total\": 0}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-and-report-contracts/journey.mjs",
-        "line": 94
+        "path": "qa/mcp/qa14473/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The combined disabled and operational-health filters return an empty list while preserving the connector in inventory."
-      ]
+      ],
+      "suite": "launcher-qa14473-mcp"
     },
     {
       "id": "integration-environment-filter-selects-independent-mcp-detail",
@@ -33943,13 +34037,14 @@
       "readback": "{\"detail\": {\"environment\": \"prod\", \"id\": \"02386c4b-1ee3-41e2-a7c5-3039e5b31515\"}, \"dev\": [\"49d981f7-ea2c-4749-8203-ae2ee0e4b08b\"], \"prod\": [\"02386c4b-1ee3-41e2-a7c5-3039e5b31515\"]}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-integration-environment-and-counts/journey.mjs",
-        "line": 80
+        "path": "qa/mcp/qa14473/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The production filter selects only the production integration, and MCP detail reports the same environment."
-      ]
+      ],
+      "suite": "launcher-qa14473-mcp"
     },
     {
       "id": "integration-http-pages-filtered-connector-catalog",
@@ -34022,13 +34117,14 @@
       "readback": "The advertised MCP tool returned the same source IDs, categories and descriptions as HTTP. The control category returned only its own source.",
       "channel": "MCP and independent HTTP",
       "source": {
-        "path": "qa/knowledge-search/surfaces-and-recovery.mjs",
-        "line": 207
+        "path": "qa/mcp/qa14473/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Discover knowledge sources by catalog category using the advertised MCP tool. Compare selected source IDs and descriptions with independent HTTP readback, and confirm an unrelated category stays outside the selection."
-      ]
+      ],
+      "suite": "launcher-qa14473-mcp"
     },
     {
       "id": "mcp-answer-retention-question",
@@ -34061,13 +34157,14 @@
       "readback": "{\"budget\": {\"bucket\": \"stock-east\", \"day\": \"2026-11-27\", \"tz\": \"Asia/Kathmandu\", \"resets_at\": \"2026-11-27T18:15:00.000Z\", \"consumed\": 0, \"reserved\": 0, \"refusals_today\": 0}, \"http\": {\"bucket\": \"stock-east\", \"day\": \"2026-11-27\", \"tz\": \"Asia/Kathmandu\", \"resets_at\": \"2026-11-27T18:15:00.000Z\", \"consumed\": 0, \"reserved\": 0, \"refusals_today\": 0}, \"neighbor\": null, \"limit\": {\"bucket\": \"stock-east\", \"limit_per_caller\": 3, \"unit\": \"stock\", \"tz\": \"Asia/Kathmandu\"}}",
       "channel": "MCP with independent HTTP readback",
       "source": {
-        "path": "qa/exploratory/mcp-app-readback-b/journey.mjs",
-        "line": 160
+        "path": "qa/mcp/qa14473/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Read the configured assistant budget time zone and next local midnight."
-      ]
+      ],
+      "suite": "launcher-qa14473-mcp"
     },
     {
       "id": "mcp-app-displays-updated-budget-bucket",

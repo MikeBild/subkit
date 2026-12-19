@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, setSystemTime } from "bun:test";
 import type { components } from "@cli-core/engine-api/openapi";
 import {
   connectorCard,
@@ -74,12 +74,31 @@ describe("sign-in finished signal", () => {
 });
 
 describe("connectors", () => {
-  it("health: needs_reauth wins, ok is healthy, everything else degraded", () => {
+  afterEach(() => {
+    setSystemTime();
+  });
+  it("health: needs_reauth wins, then retirement, ok is healthy, degraded stays", () => {
     expect(connectorHealth({ health_state: "ok", needs_reauth: true })).toBe("reauth");
     expect(connectorHealth({ health_state: "needs_reauth", needs_reauth: false })).toBe("reauth");
     expect(connectorHealth({ health_state: "ok", needs_reauth: false })).toBe("healthy");
-    expect(connectorHealth({ health_state: "needs_update", needs_reauth: false })).toBe("degraded");
+    expect(connectorHealth({ health_state: "needs_update", needs_reauth: false })).toBe("gone");
     expect(connectorHealth({ health_state: "degraded", needs_reauth: false })).toBe("degraded");
+  });
+  it("an announced retirement far away is shown but does not need anyone", () => {
+    const at = (sunset_at: string) =>
+      connectorCard(
+        {
+          ...base,
+          health_state: "needs_update",
+          health_error_code: "endpoint_deprecated",
+          sunset_at,
+        },
+        0,
+      );
+    setSystemTime(new Date("2026-12-19T12:00:00Z"));
+    expect(at("2028-03-10T00:00:00Z")).toMatchObject({ health: "retiring", attention: false });
+    expect(at("2026-12-29T12:00:00Z")).toMatchObject({ health: "retiring", attention: true });
+    expect(at("2026-12-18T12:00:00Z")).toMatchObject({ health: "gone", attention: true });
   });
   it("sign-in method follows the auth type", () => {
     expect(signInMethod("oauth2")).toBe("account");
@@ -120,9 +139,11 @@ describe("connectors", () => {
     ];
     expect(sortCards(cards).map((c) => c.name)).toEqual(["A", "C", "B"]);
   });
-  it("test outcome: failed, slow on warnings or degraded, ok otherwise", () => {
+  it("test outcome: a warning is unverified, never limited or failed", () => {
     expect(testOutcome({ ok: false }, "healthy")).toBe("failed");
-    expect(testOutcome({ ok: true, warning_only: true }, "healthy")).toBe("slow");
+    expect(testOutcome({ ok: true, warning_only: true }, "healthy")).toBe("unverified");
+    expect(testOutcome({ ok: false, warning_only: true }, "healthy")).toBe("unverified");
+    expect(testOutcome({ ok: true }, "retiring")).toBe("ok");
     expect(testOutcome({ ok: true }, "degraded")).toBe("slow");
     expect(testOutcome({ ok: true }, "healthy")).toBe("ok");
   });

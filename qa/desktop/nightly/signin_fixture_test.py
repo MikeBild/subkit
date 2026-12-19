@@ -44,6 +44,14 @@ READY_FIXTURE = textwrap.dedent("""\
     while true; do sleep 0.1; done
     """)
 
+# The fixture as fixed for bug #1581: it also hands over the bootstrap workspace key and an Engine control.
+HANDOFF_FIXTURE = READY_FIXTURE.replace(
+    'echo \'{"status":"runtime_oidc_configured"}\'',
+    'mkdir -p "$root/config"; printf "%s" "$FAKE_READBACK_KEY" > "$root/config/readback-key"\n'
+    'printf "#!/bin/sh\\nexit 0\\n" > "$root/engine-control"; chmod 700 "$root/engine-control"\n'
+    'echo \'{"status":"runtime_oidc_configured"}\'')
+READBACK_KEY = "sk_fixture_" + "fedcba9876543210" * 2
+
 FAILING_FIXTURE = textwrap.dedent("""\
     echo "Bundle has no local runtime resources." >&2
     exit 2
@@ -131,6 +139,81 @@ class StartFixtureTest(FixtureCase):
         state = signin_fixture.not_started()
         self.assertIsNone(run.signin_gate(signin_journey(), state))
         self.assertEqual(signin_fixture.stop(state), {"stopped": True, "started": False})
+
+
+def qa11_journeys():
+    return [journeys.by_id()[i] for i in ("chat-first-11-tray-capture-offline-queued",
+                                                 "chat-first-13-desktop-tray-report-problem")]
+
+
+class ReadbackHandoffTest(FixtureCase):
+    def setUp(self):
+        super().setUp()
+        for key in signin_fixture.HANDOFF_KEYS:
+            os.environ.pop(key, None)
+        os.environ["FAKE_READBACK_KEY"] = READBACK_KEY
+
+    def test_bug_1581_the_ready_fixture_hands_over_the_readback_key_and_engine_control(self):
+        for journey in qa11_journeys():
+            os.environ.update({key: "set" for key in KEYS})
+            self.assertIn("skipped", run.skip_reason(journey, {}))  # the reported skip
+            for key in KEYS:
+                os.environ.pop(key)
+
+        state = self.start(HANDOFF_FIXTURE)
+
+        self.assertEqual(state["status"], "ready", state.get("reason"))
+        root = self.runtime / "bundled-server-oidc"
+        self.assertEqual(state["env"]["QA_SIGNIN_READBACK_KEY"], READBACK_KEY)
+        self.assertEqual(state["env"]["QA_SIGNIN_ENGINE_CONTROL"], str(root / "engine-control"))
+        os.environ.update(signin_fixture.exported(state["env"], os.environ))
+        for journey in qa11_journeys():
+            self.assertIsNone(run.skip_reason(journey, {}), journey.id)
+        self.assertNotIn(READBACK_KEY, Path(state["log"]).read_text())
+        self.assertNotIn(READBACK_KEY, repr(signin_fixture.summary(state)))
+
+    def test_caller_set_readback_key_and_engine_control_win(self):
+        state = self.start(HANDOFF_FIXTURE)
+        caller = {"QA_SIGNIN_READBACK_KEY": "caller-key", "QA_SIGNIN_ENGINE_CONTROL": "/caller/control"}
+
+        applied = signin_fixture.exported(state["env"], caller)
+
+        self.assertNotIn("QA_SIGNIN_READBACK_KEY", applied)
+        self.assertNotIn("QA_SIGNIN_ENGINE_CONTROL", applied)
+        self.assertEqual({key: applied[key] for key in KEYS}, {key: state["env"][key] for key in KEYS})
+
+    def test_a_fixture_without_the_handoff_keeps_the_existing_skips(self):
+        state = self.start(READY_FIXTURE)
+
+        self.assertEqual(state["status"], "ready", state.get("reason"))
+        self.assertEqual(sorted(state["env"]), sorted(KEYS))
+        os.environ.update(signin_fixture.exported(state["env"], os.environ))
+        for journey in qa11_journeys():
+            self.assertIn("readback key", run.skip_reason(journey, {}))
+
+    def test_run_applies_the_fixture_values_through_exported(self):
+        source = (HERE / "run.py").read_text()
+        self.assertIn('os.environ.update(signin_fixture.exported(fixture["env"], os.environ))', source)
+        self.assertIn("signin_fixture.summary(fixture)", source)
+
+
+class BundledFixtureScriptTest(unittest.TestCase):
+    """The macOS fixture script wires the tested building blocks together (bug #1581)."""
+
+    def setUp(self):
+        self.script = (HERE.parent / "bundled-server-oidc-fixture.sh").read_text()
+
+    def test_it_hands_the_readback_key_to_the_config_folder_its_cleanup_removes(self):
+        self.assertTrue('QA_READBACK_KEY_FILE="${root}/config/readback-key"' in self.script, 'QA_READBACK_KEY_FILE="${root}/config/readback-key"')
+        self.assertTrue('rm -rf "${root}/pgdata" "${root}/s3" "${root}/rustfs" "${root}/config"' in self.script, 'rm -rf "${root}/pgdata" "${root}/s3" "${root}/rustfs" "${root}/config"')
+
+    def test_it_supervises_the_engine_instead_of_a_bare_wait(self):
+        self.assertTrue("source qa/desktop/fixture-engine-supervisor.sh" in self.script, "source qa/desktop/fixture-engine-supervisor.sh")
+        self.assertTrue('write_engine_control "${root}/engine-control"' in self.script, 'write_engine_control "${root}/engine-control"')
+        self.assertTrue(self.script.rstrip().endswith("supervise_engine"))
+        self.assertFalse('wait "${engine_pid}"\n' in self.script, "bare wait on the Engine")
+        control = self.script.index('write_engine_control "${root}/engine-control"')
+        self.assertLess(control, self.script.index('mv "${root}/evidence/bundled-server-fixture.json"'))
 
 
 class FixtureFailureTest(FixtureCase):
