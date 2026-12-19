@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
 import { AuditAction } from "../../audit/types.ts";
+import { updateConnector } from "../../connectors/index.ts";
 import { CatalogVocabularyBusyError, lockCatalogVocabulary } from "../../db/catalog-vocabulary.ts";
 import {
   auditLog,
@@ -40,6 +41,21 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await ctx.cleanup();
+});
+
+test("a changed connection test path keeps the approval, a changed request setting ends it", async () => {
+  const f = await fixture(null);
+  const configure = (config: Record<string, unknown>) =>
+    updateConnector(f.params.tenant_id, f.connector.id, { config }, actor, ctx.db);
+  await configure({ probe_endpoint: { method: "GET", path: "/me" } });
+  const admitted = await admitAuthorizedWorkflowExecution(f.params, ctx.db);
+  expect(admitted.execution_authority_id).toBe(f.authority.id);
+  await configure({ probe_endpoint: { method: "GET", path: "/account" } });
+  await assertExecutionAuthorityCurrent(ctx.db, f.params.tenant_id, admitted.execution_id);
+  await configure({ timeout_ms: 5_000 });
+  await expect(admitAuthorizedWorkflowExecution(f.params, ctx.db)).rejects.toMatchObject({
+    code: "execution_authority_changed",
+  });
 });
 
 test("successive runs automatically use the matching authority without another grant", async () => {

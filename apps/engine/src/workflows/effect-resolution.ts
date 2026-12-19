@@ -13,7 +13,10 @@ import {
 } from "../execution/connector-availability.ts";
 import { transactionalWebhookAvailable } from "../execution/transactional-mail.ts";
 import { mcpServerIdentityOf } from "../mcp/client/stdio-identity.ts";
-import { authorityConnectorConfiguration } from "./authority-configuration.ts";
+import {
+  authorityConnectorConfig,
+  authorityConnectorConfiguration,
+} from "./authority-configuration.ts";
 import { authorityExecutionShape, type ResolvedCallShape } from "./authority-execution-shape.ts";
 import { contradictedStorageBoundaries } from "./boundary-evidence.ts";
 import { workflowJsonDigest } from "./canonical-json.ts";
@@ -506,7 +509,7 @@ async function resolveBindings(
         JSON.stringify({
           base_url: connector?.base_url,
           dsn: connector?.dsn,
-          config: connector?.config,
+          config: connector ? authorityConnectorConfig(connector) : undefined,
         }).includes("${"),
     });
   }
