@@ -82,6 +82,7 @@ import sql0061ApprovalClasses from "./0061_approval_classes.sql" with { type: "t
 import sql0062DropMcpChangesWithoutGrant from "./0062_drop_mcp_changes_without_grant.sql" with { type: "text" };
 import sql0063ConnectorHealthEndpoint from "./0063_connector_health_endpoint.sql" with { type: "text" };
 import sql0064GreatDoctorFaustus from "./0064_great_doctor_faustus.sql" with { type: "text" };
+import sql0065ConnectorAuthorityProbeBaseline from "./0065_connector_authority_probe_baseline.sql" with { type: "text" };
 import journalMeta from "./meta/_journal.json" with { type: "json" };
 
 interface JournalEntry {
@@ -171,6 +172,7 @@ const SQL_BY_TAG: Record<string, string> = {
   "0062_drop_mcp_changes_without_grant": sql0062DropMcpChangesWithoutGrant,
   "0063_connector_health_endpoint": sql0063ConnectorHealthEndpoint,
   "0064_great_doctor_faustus": sql0064GreatDoctorFaustus,
+  "0065_connector_authority_probe_baseline": sql0065ConnectorAuthorityProbeBaseline,
 };
 
 const journal = journalMeta as unknown as Journal;
