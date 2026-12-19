@@ -111,6 +111,33 @@ for (const fixture of [
     verdict: "failed",
   },
   {
+    name: "a Deny toast with two visible provider_error descriptions",
+    decision: "Deny",
+    stale: "",
+    fresh:
+      `<li data-sonner-toast><div data-title>${FEEDBACK.Deny}</div>` +
+      `<div data-description>${REASON}</div><div data-description>${REASON}</div></li>`,
+    verdict: "failed",
+  },
+  {
+    name: "a Deny toast with provider_error repeated outside its description",
+    decision: "Deny",
+    stale: "",
+    fresh:
+      `<li data-sonner-toast><div data-title>${FEEDBACK.Deny}</div>` +
+      `<div data-description>${REASON}</div><span>${REASON}</span></li>`,
+    verdict: "failed",
+  },
+  {
+    name: "a Deny toast with one visible and one hidden provider_error",
+    decision: "Deny",
+    stale: "",
+    fresh:
+      `<li data-sonner-toast><div data-title>${FEEDBACK.Deny}</div>` +
+      `<div data-description>${REASON}</div><div data-description hidden>${REASON}</div></li>`,
+    verdict: "passed",
+  },
+  {
     name: "a Deny toast whose provider_error is hidden",
     decision: "Deny",
     stale: "",
