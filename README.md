@@ -494,6 +494,7 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| Administrators decide whether deleting and revoking asks first, with “Ask” as the default | 14.17.0 |
 | Testing a connector checks its sign-in, and SubKit says so when it could not check it | 14.16.0 |
 | MCP clients and the chat hand out short-lived download links for stored files | 14.13.0 |
 | MCP connectors that sign in with OAuth stay signed in when two checks renew the sign-in at the same time | 14.12.4 |
