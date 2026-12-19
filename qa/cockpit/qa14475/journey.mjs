@@ -33,7 +33,7 @@ async function api(path, { key, method = 'GET', body, expect } = {}) {
 }
 
 let browser;
-async function cockpit(key) {
+async function cockpit(key, label) {
   const { chromium } = await import(env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
   browser ??= await chromium.launch({ ...(env.QA_CHROMIUM_EXECUTABLE ? { executablePath: env.QA_CHROMIUM_EXECUTABLE } : {}), args: ['--no-proxy-server'] });
   const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 900 } });
@@ -43,12 +43,18 @@ async function cockpit(key) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
-  await page.goto(base);
-  await page.getByTestId('auth-provider-api-key').click();
-  const field = page.locator('input[name=api_key]');
-  await field.fill(key);
-  await field.locator('xpath=ancestor::form').locator('button[type=submit]').click();
-  await page.waitForURL(/\/cockpit(?:[/?#]|$)/);
+  try {
+    await page.goto(base);
+    await page.getByTestId('auth-provider-api-key').click();
+    const field = page.locator('input[name=api_key]');
+    await field.fill(key);
+    await field.locator('xpath=ancestor::form').locator('button[type=submit]').click();
+    await page.waitForURL(/\/cockpit(?:[/?#]|$)/);
+  } catch (error) {
+    await page.screenshot({ path: out + '/cockpit-sign-in-' + label + '.png' }).catch(() => {});
+    const text = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
+    throw new Error('Cockpit sign-in at ' + new URL(page.url()).pathname + ' failed: ' + String(error.message).split('\n')[0] + ' Page: ' + text);
+  }
   const skip = page.getByTestId('setup-skip');
   if (await skip.waitFor({ timeout: 4500 }).then(() => true, () => false)) {
     await skip.click();
@@ -153,7 +159,7 @@ async function briefingJourney() {
     item_ids: [captured.id], title, body: note, target: { name: title, category: 'inventory', tags: ['domain:inventory'] },
   } })).data;
   const draft = { inventory: briefing(repos.inventory), research: briefing(repos.research), search: await mcp.call('search_knowledge', { query: marker }) };
-  const { page } = await cockpit(curator);
+  const { page } = await cockpit(curator, 'curator');
   await page.goto(base + '/cockpit/intake/' + captured.id + '?tab=review&proposal=' + proposal.id);
   await page.getByTestId('intake-proposal-' + proposal.id + '-confirm').click();
   const [confirmation] = await Promise.all([
@@ -180,7 +186,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 async function feedbackJourney() {
   const operatorKey = await issueKey('QA14475 support operator');
-  const { page } = await cockpit(operatorKey);
+  const { page } = await cockpit(operatorKey, 'support');
   const inbox = async () => {
     const list = await browserRead(page, '/v1/intake/items?category=feedback');
     fail(list.status === 200, 'Inbox read HTTP ' + list.status);
@@ -249,7 +255,7 @@ async function healthJourney() {
     secrets.push(callers.A, callers.B);
     const operatorKey = await issueKey('QA14475 product operator');
     // The operator signs in to the Cockpit before the product's bearer provider is configured.
-    const { page, csrf } = await cockpit(operatorKey);
+    const { page, csrf } = await cockpit(operatorKey, 'product');
     const setting = async (path, value) => (await api('/v1/settings/' + path, { key: operatorKey, method: value === undefined ? 'GET' : 'PUT',
       body: value === undefined ? undefined : { value }, expect: 200 })).data.value;
     await setting('egress.mode', 'permissive');
