@@ -596,9 +596,12 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
     if work.exists():
         shutil.rmtree(work)
     (work / "profile").mkdir(parents=True)
-    # The previous journey's Desktop may still be exiting; this wait is not part of the journey's time.
+    # The previous journey's Desktop may still be exiting. The wait ends before the hard deadline leaves
+    # less than the minimum journey time main() launches with; a hard deadline that is already the
+    # journey's own (hosted predecessor discovery) would otherwise leave no wait at all (bug #1589).
     preflight = {"boundary": "preflight",
-                 **wait_for_exit(executable, exit_bound(hard_deadline or float("inf"), reserve=journey.timeout))}
+                 **wait_for_exit(executable, exit_bound(hard_deadline or float("inf"),
+                                                        reserve=min(journey.timeout, MIN_JOURNEY_SECONDS)))}
     started = time.time()
     # A journey never runs past the global deadline, so the job keeps time for upload and commit.
     deadline = min(started + journey.timeout, hard_deadline or float("inf"))

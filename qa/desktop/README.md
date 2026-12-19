@@ -121,6 +121,9 @@ A readback key or Engine control set by the caller wins over the fixture's.
 A Desktop process that was just stopped can still be exiting when the next journey or phase starts.
 `run.py` therefore waits for it, bounded by `EXIT_WAIT_SECONDS` (20 s) and the run's deadline, before the
 journey's preflight, before every phase and after teardown. It never signals a process it did not start.
+The preflight wait stops early enough that the minimum journey time (`MIN_JOURNEY_SECONDS`, 30 s) is left
+before the hard deadline, also when that deadline is the hosted auto-update journey's own (predecessor
+discovery caps it at the journey timeout).
 Each wait that saw a PID is recorded in the journey's `result.json`: `exit_waits` (boundary `preflight` or
 `phase-<n>`) and `teardown.exit_wait`, each with `pids`, `remaining`, `waited_seconds` and `bound_seconds`.
 A process that outlives the bound still blocks the journey (“Desktop is already running” or “Desktop
