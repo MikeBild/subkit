@@ -112,7 +112,8 @@ describe("bug #1582: the text-reference rule does not re-add type-only importers
     "apps/engine/src/conversations/t-reads-text.test.ts":
       'import type { X } from "./types.ts";\nreadFileSync(join(import.meta.dir, "types.ts"));',
     "apps/engine/src/conversations/t-require.test.ts": 'require("./types.ts");',
-    "apps/engine/src/gen/t-dts-text.test.ts": 'readFileSync(join(import.meta.dir, "openapi.d.ts"));',
+    "apps/engine/src/gen/t-dts-text.test.ts":
+      'readFileSync(join(import.meta.dir, "openapi.d.ts"));',
   };
   const scopes = [
     parseTsconfigPaths(

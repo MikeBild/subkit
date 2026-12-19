@@ -1,6 +1,12 @@
 import { basename, dirname, join, normalize } from "node:path/posix";
 import ts from "typescript";
-import { collectImports, resolveImport, resolveRepoPath } from "./imports.ts";
+import {
+  collectImportSites,
+  collectImports,
+  parseSource,
+  resolveImport,
+  resolveRepoPath,
+} from "./imports.ts";
 
 export interface AliasRule {
   pattern: string;
@@ -237,14 +243,47 @@ export function referencesSource(
   return false;
 }
 
-export function selectAffected(input: {
+function leftOutOfRuntimeGraph(ref: { specifier: string; typeOnly: boolean }): boolean {
+  return ref.typeOnly || DECLARATION_FILE.test(ref.specifier);
+}
+
+/**
+ * Blanks the module specifiers that `buildAffectedGraph` leaves out (type-only imports and
+ * re-exports, `import("…")` type queries, imports of `.d.ts` files), so the text-reference rule
+ * cannot select their importers again. Offsets stay the same; every other literal is kept.
+ */
+export function withoutTypeOnlySpecifiers(file: string, text: string): string {
+  const sites = collectImportSites(parseSource(file, text)).filter((site) =>
+    leftOutOfRuntimeGraph(site.ref),
+  );
+  if (sites.length === 0) return text;
+  let out = "";
+  let at = 0;
+  for (const site of sites) {
+    out += text.slice(at, site.start) + " ".repeat(site.end - site.start);
+    at = site.end;
+  }
+  return out + text.slice(at);
+}
+
+/**
+ * `every-literal`: any quoted path in a test can select it (audits that keep type-only edges).
+ * `outside-type-imports`: the specifiers `buildAffectedGraph` leaves out do not count.
+ */
+export type TextReferences = "every-literal" | "outside-type-imports";
+
+type SelectInput = {
   changed: readonly string[];
   testFiles: readonly string[];
   reverse: ReverseGraph;
   depth: number;
   testText?: (test: string) => string;
   exists?: (repoPath: string) => boolean;
-}): Selection {
+};
+
+export function selectAffected(
+  input: SelectInput & { textReferences?: TextReferences },
+): Selection {
   const tests = new Set(input.testFiles);
   const reasons = new Map<string, string>();
   const add = (test: string, reason: string) => {
@@ -275,12 +314,23 @@ export function selectAffected(input: {
     const sources = input.changed.filter((path) => !isTestFile(path));
     for (const test of input.testFiles) {
       if (reasons.has(test)) continue;
-      const text = input.testText(test);
-      for (const path of sources)
-        if (referencesSource(text, path, test, input.exists)) add(test, `reads ${path} as text`);
+      const raw = input.testText(test);
+      let masked: string | undefined;
+      const reads = (path: string) => {
+        if (!referencesSource(raw, path, test, input.exists)) return false;
+        if (input.textReferences !== "outside-type-imports") return true;
+        masked ??= withoutTypeOnlySpecifiers(test, raw);
+        return referencesSource(masked, path, test, input.exists);
+      };
+      for (const path of sources) if (reads(path)) add(test, `reads ${path} as text`);
     }
   }
   return { tests: [...reasons.keys()].sort(), reasons };
+}
+
+/** The selection `scripts/affected-tests.ts` runs: a runtime-only graph and text references. */
+export function selectRuntimeAffected(input: SelectInput): Selection {
+  return selectAffected({ ...input, textReferences: "outside-type-imports" });
 }
 
 const DOCKER_ONLY = /\.docker\.test\.(?:ts|tsx|js|jsx)$/;

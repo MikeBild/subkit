@@ -14,7 +14,10 @@ sorted by path.
    `tests/` or `__tests__/`).
 3. Tests that import a changed module, walking the reverse import graph up to `--depth` levels
    (no `--depth` walks the whole graph).
-4. Tests that read a changed file as text by its path.
+4. Tests that read a changed file as text by its path (`readFileSync(join(dir, "env.ts"))`, a
+   path in a string). The module specifiers the runtime graph leaves out (see below) do not
+   count as such a reference, so `import type { X } from "./types.ts"` in a test does not select
+   it through this rule either.
 
 ## Runtime imports only
 
@@ -27,6 +30,11 @@ The graph walk follows only imports that exist at runtime (`buildAffectedGraph` 
   propagate the selection, because it has no runtime code.
 - An import with at least one runtime binding (`import { x, type Y } from "…"`), a side-effect
   import, a dynamic `import()` and a runtime re-export still propagate.
+
+The same rule applies to test files: the text-reference rule (step 4) ignores the specifiers of
+type-only imports and re-exports, `import("…")` type queries and imports of `.d.ts` files
+(`selectRuntimeAffected` in `apps/engine/scripts/audit/import-graph.ts`). Any other quoted path
+in a test, including a `.d.ts` file it reads as text, still selects it.
 
 Type-only dependents stay covered by the `typecheck` check, which compiles every file that uses
 the changed types.

@@ -22,5 +22,12 @@ describe("bug #1582: the factory affected check fits a build budget", () => {
     expect(doc).toContain("*.docker.test.ts");
     expect(doc).toContain("SKIP_DOCKER=1");
     expect(doc).toContain("docker info");
+    expect(doc).toContain("selectRuntimeAffected");
+  });
+
+  test("the script selects with the runtime rule, so type-only importers are not read as text", () => {
+    const script = read("scripts/affected-tests.ts");
+    expect(script).toContain("selectRuntimeAffected({");
+    expect(script).not.toContain("selectAffected({");
   });
 });

@@ -14,7 +14,7 @@ import {
   partitionRunnable,
   type RunOutcome,
   runPool,
-  selectAffected,
+  selectRuntimeAffected,
   summarize,
 } from "../apps/engine/scripts/audit/import-graph.ts";
 
@@ -92,7 +92,7 @@ const files = git(["ls-files", "--cached", "--others", "--exclude-standard"]).fi
   (f) => SOURCE.test(f) && ROOTS.test(f) && !SKIPPED.test(f) && exists(f),
 );
 const reverse = buildAffectedGraph(files, readText, aliasScopes(), exists);
-const selection = selectAffected({
+const selection = selectRuntimeAffected({
   changed,
   testFiles: files.filter(isTestFile),
   reverse,
