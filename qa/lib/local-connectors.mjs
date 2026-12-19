@@ -215,8 +215,9 @@ export const mcpHandler = () => (request, body) => {
 };
 
 /** A local certificate authority and a leaf for localhost, 127.0.0.1 and ::1 (what `mkcert localhost
- * 127.0.0.1 ::1` makes), generated with openssl for one run. Returns PEM strings; nothing stays on disk. */
-export function makeLocalCa(name = 'QA local CA') {
+ * 127.0.0.1 ::1` makes) plus any further IP `addresses`, generated with openssl for one run. Returns PEM
+ * strings; nothing stays on disk. */
+export function makeLocalCa(name = 'QA local CA', addresses = []) {
   const dir = mkdtempSync(join(tmpdir(), 'qa-local-ca-'));
   const ssl = (...args) => execFileSync('openssl', args, { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
   try {
@@ -224,7 +225,7 @@ export function makeLocalCa(name = 'QA local CA') {
       '-subj', `/CN=${name}`, '-addext', 'basicConstraints=critical,CA:TRUE', '-addext', 'keyUsage=critical,keyCertSign,cRLSign',
       '-keyout', 'ca.key', '-out', 'ca.pem');
     ssl('req', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-subj', '/CN=localhost', '-keyout', 'leaf.key', '-out', 'leaf.csr');
-    writeFileSync(join(dir, 'leaf.ext'), 'subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n');
+    writeFileSync(join(dir, 'leaf.ext'), `subjectAltName=${['DNS:localhost', 'IP:127.0.0.1', 'IP:::1', ...addresses.map(a => 'IP:' + a)].join(',')}\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n`);
     ssl('x509', '-req', '-in', 'leaf.csr', '-CA', 'ca.pem', '-CAkey', 'ca.key', '-CAcreateserial', '-days', '2', '-extfile', 'leaf.ext', '-out', 'leaf.pem');
     const read = file => readFileSync(join(dir, file), 'utf8');
     return { ca: read('ca.pem'), cert: read('leaf.pem'), key: read('leaf.key') };

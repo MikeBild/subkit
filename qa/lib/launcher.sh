@@ -13,6 +13,7 @@
 #
 # QA_DEPLOYMENT_MODE=server starts a multi-user engine (default local_workspace) on S3-compatible object
 # storage (qa/lib/object-store.sh) and exports QA_BOOTSTRAP_KEY for POST /v1/bootstrap/complete.
+# QA_ENGINE_EXTRA_CA_CERTS names a PEM file the Engine trusts in addition to the public roots (HTTPS fixtures).
 # QA_KEEP_ENGINE_LOG=1 keeps engine.raw in the evidence folder (debugging only).
 # QA_RUNTIME_PARENT (default: the parent of the checkout) holds the runtime folder with the Engine binary.
 # Database: the release's Compose Postgres, or QA_EXTERNAL_DATABASE_URL (sofakit factory jobs).
@@ -181,6 +182,7 @@ qa_launcher_start_engine() {
     exec env -i PATH="$PATH" HOME="$QA_RUNTIME/home" CONFIGURATION_DIRECTORY="$QA_RUNTIME/config" STATE_DIRECTORY="$QA_RUNTIME/state" \
       NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" SUBKIT_DEPLOYMENT_MODE="$mode" SUBKIT_LOCAL_PORT="$port" \
       ${BUN_JSC_forceRAMSize:+BUN_JSC_forceRAMSize="$BUN_JSC_forceRAMSize"} \
+      ${QA_ENGINE_EXTRA_CA_CERTS:+NODE_EXTRA_CA_CERTS="$QA_ENGINE_EXTRA_CA_CERTS"} \
       DATABASE_URL="$QA_DATABASE_URL" MASTER_KEY="$MASTER_KEY" \
       SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" "${objects[@]}" "${wasm[@]}" "${mock[@]}" "$binary"
   ) <"$QA_RUNTIME/launcher.stdin" 9>&- > "$QA_RUNTIME/engine.raw" 2>&1 &
