@@ -72,6 +72,7 @@ import {
   manualConnectorProblem,
   manualCredentialBody,
   manualSourceProblem,
+  mcpClientCredential,
   type OAuthClientFields,
   offersHeaderName,
   showsTls,
@@ -450,11 +451,12 @@ export function CreateConnectorDialog({
       const connector = await apiCall("post", "/v1/connectors", {
         body: body as CreateConnectorRequest,
       });
-      if (credential)
-        await apiCall("post", "/v1/connectors/{id}/credentials", {
-          path: { id: connector.id },
-          body: credential,
-        });
+      for (const body of [credential, local ? null : mcpClientCredential(target, signIn, oauth)])
+        if (body)
+          await apiCall("post", "/v1/connectors/{id}/credentials", {
+            path: { id: connector.id },
+            body,
+          });
       return connector;
     },
     onSuccess: async (connector) => {

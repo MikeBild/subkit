@@ -259,6 +259,7 @@ export const run = {
     origin_execution_id: null,
   },
   parent_execution_id: null,
+  schedule_occurrence: null,
   started_at: NOW,
   finished_at: NOW,
   created_at: NOW,

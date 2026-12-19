@@ -3,6 +3,7 @@ import { FROZEN_NOW } from "../../test-helpers/determinism/clock.ts";
 import type { TaskPlaybookFacts } from "./plan-instance.ts";
 import {
   decideTaskRunState,
+  effectiveDeadline,
   type TaskRunDecision,
   type TaskRunObservation,
   type TaskRunProgress,
@@ -127,5 +128,35 @@ describe("a run that waits on a question", () => {
         playbook: playbook({ awaiting_result_confirmation: true }),
       }).state,
     ).toBe("result_ready");
+  });
+});
+
+describe("the deadline rests while a run waits on an answer", () => {
+  const asked = at(-10 * 60_000);
+
+  test("an answer after the old deadline lets the run go on", () => {
+    const late = { deadline_at: at(-5 * 60_000), person_wait_since: asked };
+    expect(decide({ pending_elicitation: "question" }, late).state).toBe("waiting");
+    expect(decide({ human_input_since_last_turn: true }, late).state).toBe("running");
+    expect(
+      decide({ human_input_since_last_turn: true }, { ...late, turns_used: 20 }),
+    ).toMatchObject({ state: "failed", failure_code: "turn_limit_reached" });
+    expect(effectiveDeadline({ ...late }, NOW)).toEqual(at(5 * 60_000));
+  });
+
+  test("the next planned start ends the wait, but never before the old deadline", () => {
+    const pending = { pending_elicitation: "question" } as const;
+    const decideAt = (deadline: number, next: number | null) =>
+      decide(
+        { ...pending, next_start_at: next === null ? null : at(next) },
+        { deadline_at: at(deadline), person_wait_since: asked },
+      );
+    expect(decideAt(-60_000, 0)).toMatchObject({
+      state: "failed",
+      failure_code: "question_expired",
+    });
+    expect(decideAt(-60_000, 1).state).toBe("waiting");
+    expect(decideAt(60_000, -1).state).toBe("waiting");
+    expect(decideAt(-60_000, null).state).toBe("waiting");
   });
 });

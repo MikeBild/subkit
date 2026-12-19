@@ -68,6 +68,15 @@ export interface InboxItem {
   source: InboxSource;
 }
 
+export function answerConversation(
+  item: Pick<AttentionItem, "kind" | "reason" | "subject" | "actions">,
+): string | null {
+  if (item.reason !== "awaiting_answer") return null;
+  if (item.subject?.kind === "conversation") return item.subject.id;
+  const href = item.actions.find((action) => action.primary)?.href ?? "";
+  return /\/chat\/([0-9a-f-]{36})(?=[?#]|$)/i.exec(href)?.[1] ?? null;
+}
+
 const FAILING_CLASSES: ReadonlySet<string> = new Set(["failing", "stopped"]);
 
 export function attentionKind(item: Pick<AttentionItem, "class" | "reason">): InboxKind {

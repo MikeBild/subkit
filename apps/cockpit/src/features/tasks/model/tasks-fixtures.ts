@@ -87,6 +87,7 @@ export function latestRun(of: TaskRun | null): TaskLatestRun | null {
         state: of.state,
         waiting_reason: of.waiting_reason,
         next_check_at: of.next_check_at,
+        deadline_at: of.deadline_at,
         started_at: of.created_at,
         ended_at: of.ended_at,
         conversation_id: of.conversation_id,

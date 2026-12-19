@@ -106,7 +106,7 @@ Ergebnis, Fehlermeldung, Log und Audit-Trail eines Runs enthalten den Wert nicht
 ### Rotation
 
 **Wert ersetzen** im Tresor oder `subkit vault rotate` speichert einen neuen Wert und erhöht die Version. Der nächste Run nutzt ihn. Die Freigabe des Workflows bleibt gültig, weil sie das Handle bindet und nicht den Wert.
-Den Master-Schlüssel der Engine (`MASTER_KEY`) tauschst du wie bisher mit der Rewrap-Wartung.
+Den Master-Schlüssel der Engine (`MASTER_KEY`) kannst du nicht mehr wechseln, sobald der Tresor einen Eintrag enthält. Der Offline-Befehl `--rewrap-master-key` deckt nur die gespeicherten Einstellungsgeheimnisse ab und lehnt ab, sobald es weitere verschlüsselte Daten gibt. Behalte in diesem Fall den bisherigen `MASTER_KEY`.
 
 ### Aufdecken und Aktivität
 

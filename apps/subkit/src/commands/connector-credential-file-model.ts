@@ -19,6 +19,7 @@ export const CREDENTIAL_MODE_FIELDS: Readonly<
     client_id: "string",
     client_secret: "string",
   },
+  oauth2_client: { client_id: "string", client_secret: "string" },
   connection: { connection_id: "string" },
 };
 

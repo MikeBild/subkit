@@ -162,6 +162,8 @@ export const overviewEn = {
   "overview.reason.knowledge_review_dueCount": "{count} knowledge sources are due for a review",
   "overview.reason.schedule_auto_paused":
     "{subject} was paused automatically after failing several times in a row",
+  "overview.reason.schedule_runs_missed": "A planned run of {subject} did not happen",
+  "overview.reason.schedule_runs_missedCount": "{count} planned runs of {subject} did not happen",
   "overview.reason.other": "{subject} needs you",
   "overview.reason.otherWithoutSubject": "Something needs you",
   "overview.withCause": "{sentence}: {cause}",
@@ -336,6 +338,9 @@ export const overviewEn = {
   "overview.short.knowledge_review_due": "Review due",
   "overview.short.morning_brief_offer": "Morning brief available",
   "overview.short.schedule_auto_paused": "After repeated failures",
+  "overview.short.schedule_runs_missed": "Since the last successful run",
+  "overview.state.missed": "Missed",
+  "overview.action.openSchedule": "Open schedule",
   "overview.short.other": "Needs a look",
   "overview.state.stale": "Stale",
   "overview.state.secret": "Unreadable",
@@ -539,6 +544,9 @@ export const overviewDe: Record<keyof typeof overviewEn, string> = {
   "overview.reason.knowledge_review_dueCount": "{count} Wissensquellen sind zur Prüfung fällig",
   "overview.reason.schedule_auto_paused":
     "{subject} wurde nach mehreren Fehlern in Folge automatisch pausiert",
+  "overview.reason.schedule_runs_missed": "Ein geplanter Run von {subject} ist ausgefallen",
+  "overview.reason.schedule_runs_missedCount":
+    "{count} geplante Runs von {subject} sind ausgefallen",
   "overview.reason.other": "{subject} braucht dich",
   "overview.reason.otherWithoutSubject": "Etwas braucht dich",
   "overview.withCause": "{sentence}: {cause}",
@@ -714,6 +722,9 @@ export const overviewDe: Record<keyof typeof overviewEn, string> = {
   "overview.short.knowledge_review_due": "Prüfung fällig",
   "overview.short.morning_brief_offer": "Morgen-Briefing verfügbar",
   "overview.short.schedule_auto_paused": "Nach wiederholten Fehlern",
+  "overview.short.schedule_runs_missed": "Seit dem letzten erfolgreichen Run",
+  "overview.state.missed": "Ausgefallen",
+  "overview.action.openSchedule": "Zeitplan öffnen",
   "overview.short.other": "Braucht einen Blick",
   "overview.state.stale": "Veraltet",
   "overview.state.secret": "Nicht lesbar",

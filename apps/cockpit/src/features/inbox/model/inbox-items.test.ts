@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { item, NOW } from "@/features/overview/model/overview-model-fixtures";
 import { formatDate, translate } from "@/lib/i18n";
 import { retirementGerman } from "@/lib/i18n/retirement-test-fixtures";
-import { attentionInboxItem } from "./inbox-items";
+import { answerConversation, attentionInboxItem } from "./inbox-items";
 
 for (const locale of ["en", "de"] as const) {
   for (const scenario of [
@@ -183,3 +183,23 @@ for (const locale of ["en", "de"] as const) {
     expect(result.action?.label).toBe(translate(locale, "overview.action.reviewKnowledge"));
   });
 }
+
+test("a task question opens its answer in the Inbox, other entries keep their link", () => {
+  const conversation = "018f4b4a-6d33-7b3a-9c2d-0000000000c1";
+  const action = (href: string) => ({
+    verb: "answer" as const,
+    href,
+    primary: true,
+    permission: "conversation:write",
+  });
+  const asking = item({
+    id: "task:t1",
+    kind: "task",
+    subject: { kind: "task", id: "t1", name: "Weekly report" },
+    reason: "awaiting_answer",
+    actions: [action(`/chat/${conversation}`)],
+  });
+  expect(answerConversation(asking)).toBe(conversation);
+  expect(answerConversation({ ...asking, actions: [action("/tasks/t1")] })).toBeNull();
+  expect(answerConversation({ ...asking, reason: "task_run_failed" })).toBeNull();
+});

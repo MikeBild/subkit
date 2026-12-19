@@ -22,6 +22,7 @@ const STATE_KEYS: Record<ScheduleOccurrence["state"], TranslationKey> = {
 const REASON_KEYS: Record<string, TranslationKey> = {
   late_start: "scheduleHistory.reason.late_start",
   merged_missed: "scheduleHistory.reason.merged_missed",
+  computer_asleep: "scheduleHistory.reason.computer_asleep",
   calendar_weekend: "scheduleHistory.reason.calendar_weekend",
   calendar_skip_date: "scheduleHistory.reason.calendar_skip_date",
   failure_backoff: "scheduleHistory.reason.failure_backoff",
@@ -39,6 +40,10 @@ const REASON_KEYS: Record<string, TranslationKey> = {
 
 export function occurrenceTone(state: ScheduleOccurrence["state"]): Tone {
   return STATE_TONE[state];
+}
+
+export function occurrenceReasonKey(reason_code: string): TranslationKey | undefined {
+  return REASON_KEYS[reason_code];
 }
 
 export function occurrenceSentenceKey(

@@ -6,6 +6,7 @@ import {
   conversationElicitations,
   conversations,
   conversationToolCalls,
+  scheduleOccurrences,
   taskRuns,
   tasks,
   tenants,
@@ -188,6 +189,35 @@ describe("Slack decision card on notifications", () => {
     expect(actionIds(adapter.sends[0]?.card)).toContain(
       `sk_decide:approve:tool_approval:${approval_id}`,
     );
+  }, 60_000);
+
+  test("a late result says once how late it ran and why, a result on time does not", async () => {
+    const { task_run_id } = await heldRun(false);
+    const event = {
+      tenant_id: ctx.tenant_id,
+      type: "task_run.result_ready",
+      payload: { task_run_id, task_id: nextId(), trigger: "schedule" },
+    };
+    expect(JSON.stringify(await slackDecisionBlocks(ctx.db, event, BASE))).not.toContain(
+      "als geplant",
+    );
+    const [run] = await ctx.db
+      .select({ task_id: taskRuns.task_id })
+      .from(taskRuns)
+      .where(eq(taskRuns.id, task_run_id));
+    await ctx.db.insert(scheduleOccurrences).values({
+      tenant_id: ctx.tenant_id,
+      task_id: run?.task_id ?? null,
+      task_run_id,
+      due_at: new Date("2026-11-23T07:00:00.000Z"),
+      last_due_at: new Date("2026-11-23T07:00:00.000Z"),
+      started_at: new Date("2026-11-23T10:00:00.000Z"),
+      state: "ran_late",
+      reason_code: "computer_asleep",
+      skipped_count: 0,
+    });
+    const card = JSON.stringify(await slackDecisionBlocks(ctx.db, event, BASE));
+    expect(card.split(SLACK_DECISION_COPY.de.ranLate("3 Stunden", true, 0))).toHaveLength(2);
   }, 60_000);
 
   test("other events keep the plain notification", async () => {

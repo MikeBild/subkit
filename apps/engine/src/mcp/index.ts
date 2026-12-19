@@ -22,6 +22,7 @@ export {
   buildMcpOAuthRedirectUri,
   MCP_OAUTH_CALLBACK_PATH,
 } from "./client/oauth-redirect.ts";
+export { saveOperatorOAuthClient } from "./client/operator-client.ts";
 export {
   cancelRemoteMcpTask,
   connectServerById,
