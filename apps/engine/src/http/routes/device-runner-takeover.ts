@@ -3,7 +3,6 @@ import { RUNNER_ROUTE_PATHS } from "@shared/device/runner-wire.ts";
 import {
   TAKEOVER_SEALED_FRAME_MAX_BYTES,
   TakeoverAcceptSchema,
-  TakeoverViewerIdSchema,
 } from "@shared/device/takeover-wire.ts";
 import { bodyLimit } from "hono/body-limit";
 import { runnerTakeover, takeoverRelay } from "../../devices/index.ts";
@@ -45,7 +44,10 @@ const takeoverFrameRoute = createRoute({
     "Only the newest image is kept, in memory, until the web Cockpit took it. Answers 404 when the takeover ended or another window took over.",
   request: {
     params: CommandParam.extend({
-      viewer_id: TakeoverViewerIdSchema.openapi({ param: { name: "viewer_id", in: "path" } }),
+      viewer_id: z
+        .string()
+        .uuid()
+        .openapi({ param: { name: "viewer_id", in: "path" } }),
     }),
     body: {
       required: true,

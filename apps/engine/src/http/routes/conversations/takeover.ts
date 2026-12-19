@@ -4,7 +4,6 @@ import {
   TAKEOVER_SEALED_INPUT_MAX_BYTES,
   TakeoverJoinedSchema,
   TakeoverJoinSchema,
-  TakeoverViewerIdSchema,
 } from "@shared/device/takeover-wire.ts";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -41,7 +40,10 @@ const ConversationParam = z.object({
     .openapi({ param: { name: "id", in: "path" } }),
 });
 const ViewerParam = ConversationParam.extend({
-  viewer_id: TakeoverViewerIdSchema.openapi({ param: { name: "viewer_id", in: "path" } }),
+  viewer_id: z
+    .string()
+    .uuid()
+    .openapi({ param: { name: "viewer_id", in: "path" } }),
 });
 const Ok = z.object({ ok: z.literal(true) });
 

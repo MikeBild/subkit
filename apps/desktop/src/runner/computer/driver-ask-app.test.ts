@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { command, harness, NUMBERS, ON } from "./driver.fixture.ts";
+import { command, harness, NOW, NUMBERS, ON } from "./driver.fixture.ts";
 import { APP_ASKED_DETAIL, APP_DENIED_DETAIL } from "./results.ts";
 
 const SAFARI_ONLY = { ...ON, apps: ON.apps.filter((app) => app.bundle_id !== NUMBERS) };
@@ -68,6 +68,28 @@ describe("an app that is not allowed yet", () => {
       "running",
       "result",
     ]);
+  });
+
+  test("without an answer in time the step ends and says to retry later", async () => {
+    const h = harness(
+      {},
+      {
+        askToAllowApp: (_app, signal) =>
+          new Promise((resolve) => {
+            signal.addEventListener("abort", () => resolve(false), { once: true });
+          }),
+      },
+      SAFARI_ONLY,
+    );
+    const result = await h.run({
+      ...command("computer.snapshot", { window_id: "w-1" }),
+      deadline_at: new Date(NOW + 5_000).toISOString(),
+    });
+    expect(result).toEqual({
+      status: "refused",
+      code: "outside_allowance",
+      detail: APP_ASKED_DETAIL,
+    });
   });
 
   test("a workflow step never asks and keeps the plain refusal", async () => {
