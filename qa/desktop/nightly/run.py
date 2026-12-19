@@ -610,7 +610,9 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
     if leftovers:
         result.update(status="blocked", reason="Desktop is already running; close it before retrying",
                       assertions=[], expected=journey.expected, action=journey.action, persona=journey.persona,
-                      existing_pids=leftovers)
+                      existing_pids=leftovers, finished=utc(timespec=precision),
+                      seconds=round(time.time() - started, 1),
+                      basis=[{"file": f, "line": line, "quote": quote} for f, line, quote in journey.basis])
         shutil.rmtree(work / "profile")
         (work / "result.json").write_text(json.dumps(result, indent=2) + "\n")
         return result
@@ -710,6 +712,11 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             if leftover["remaining"]:
                 blocked = "Desktop process outside this phase is running; close it before retrying"
                 break
+            # bug #1589: the wait used part of the journey's time; the driver gets only what is left.
+            remaining = deadline - time.time()
+            if remaining < 10:
+                harness_error = f"journey timeout before phase {index}"
+                break
             if journey.id in {"desktop-language-persists", "desktop-correct-malformed-invitation-input"}:
                 identity, valid = bundle_identity(app, executable, version)
                 bound_identity = bound_identity or identity
@@ -738,7 +745,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             transcript_path = phase_dir / "transcript.json"
             try:
                 subprocess.run([str(driver), str(process.pid), str(script), str(transcript_path), str(phase_dir)],
-                               timeout=max(5, remaining - 8), capture_output=True, env={**driver_env(journey), "QA_TESTED_APP_BUNDLE": str(app.resolve())})
+                               timeout=max(5, deadline - time.time() - 8), capture_output=True, env={**driver_env(journey), "QA_TESTED_APP_BUNDLE": str(app.resolve())})
             except subprocess.TimeoutExpired:
                 harness_error = f"driver timed out in phase {index}"
             transcript = {}
@@ -972,7 +979,9 @@ def run_private_vault(journey, app, executable, driver, out, version, lan, hard_
         result = run_journey(journey, app, executable, driver, Path(tmp), version, lan, hard_deadline)
         source = Path(tmp) / journey.id
         safe = {k: result[k] for k in ("id", "title", "started", "finished", "seconds", "status", "reason",
-                                       "persona", "action", "expected", "basis", "assertions", "teardown", "phases")}
+                                       "persona", "action", "expected", "basis", "assertions", "phases")}
+        # A blocked journey launched nothing, so it has no teardown; the waits hold PIDs and seconds only (bug #1589).
+        safe.update({k: result[k] for k in ("teardown", "exit_waits", "existing_pids") if k in result})
         safe["source"] = "signed_release"
         safe["desktop_version"] = version
         safe["fixture_sources"] = {"model": "scripted recording model", "website": "loopback vault fixtures"}
@@ -983,8 +992,10 @@ def run_private_vault(journey, app, executable, driver, out, version, lan, hard_
             picture = source / (name + "-review.png")
             if picture.exists():
                 shutil.copyfile(picture, target / picture.name)
-        safe["diagnosis"] = dict(result["diagnosis"])
-        if "artifacts" in safe["diagnosis"]:
+        # A blocked receipt carries no diagnosis, so the ledger does not count it as a harness gap.
+        if "diagnosis" in result:
+            safe["diagnosis"] = dict(result["diagnosis"])
+        if "artifacts" in safe.get("diagnosis", {}):
             safe["diagnosis"]["artifacts"] = diagnosis_module.artifacts(target)
         (target / "result.json").write_text(json.dumps(safe, indent=2) + "\n")
         return safe

@@ -124,7 +124,10 @@ journey's preflight, before every phase and after teardown. It never signals a p
 Each wait that saw a PID is recorded in the journey's `result.json`: `exit_waits` (boundary `preflight` or
 `phase-<n>`) and `teardown.exit_wait`, each with `pids`, `remaining`, `waited_seconds` and `bound_seconds`.
 A process that outlives the bound still blocks the journey (“Desktop is already running” or “Desktop
-process outside this phase is running”) with its PID.
+process outside this phase is running”) with its PID. A wait before a phase counts against the journey's
+time: the driver gets only the time left after it, and a phase with less than 10 s left ends as
+`journey timeout before phase <n>`. Private vault receipts keep `exit_waits` and `existing_pids` (PIDs and
+seconds only); a blocked vault journey still publishes its blocked receipt.
 
 Every `needs_browser` journey gets the same default-browser setup as the sign-in journeys before the app
 starts: the native driver makes Chrome (or the recorded Safari fallback) the default browser and a harmless

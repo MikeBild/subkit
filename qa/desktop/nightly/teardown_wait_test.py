@@ -222,8 +222,10 @@ class PrivateVaultReceiptTest(unittest.TestCase):
         self.assertEqual(published["exit_waits"][0]["boundary"], "preflight")
         self.assertEqual(published["exit_waits"][0]["remaining"], [101])
         for key in ("id", "title", "started", "finished", "seconds", "persona", "action", "expected",
-                    "basis", "assertions", "phases", "diagnosis"):
+                    "basis", "assertions", "phases"):
             self.assertIn(key, published)
+        # Like every blocked receipt it carries no diagnosis, so the ledger lists no harness gap for it.
+        self.assertNotIn("diagnosis", published)
 
     def test_bug_1589_the_vault_receipt_keeps_the_exit_waits(self):
         waits = [{"boundary": "preflight", "pids": [101], "remaining": [], "waited_seconds": 0.5, "bound_seconds": 20.0},
