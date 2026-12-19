@@ -28,53 +28,57 @@ function importClauseIsTypeOnly(clause: ts.ImportClause | undefined): boolean {
   return bindings.elements.length > 0 && bindings.elements.every((el) => el.isTypeOnly);
 }
 
-export function collectImportsFromSource(sf: ts.SourceFile): ImportRef[] {
-  const out: ImportRef[] = [];
+export interface ImportSite {
+  ref: ImportRef;
+  start: number;
+  end: number;
+}
+
+export function collectImportSites(sf: ts.SourceFile): ImportSite[] {
+  const out: ImportSite[] = [];
+  const add = (literal: ts.StringLiteralLike, typeOnly: boolean, node: ts.Node) =>
+    out.push({
+      ref: { specifier: literal.text, typeOnly, line: lineOf(sf, node) },
+      start: literal.getStart(sf),
+      end: literal.getEnd(),
+    });
   const visit = (node: ts.Node) => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-      out.push({
-        specifier: node.moduleSpecifier.text,
-        typeOnly: importClauseIsTypeOnly(node.importClause),
-        line: lineOf(sf, node),
-      });
+      add(node.moduleSpecifier, importClauseIsTypeOnly(node.importClause), node);
     } else if (
       ts.isExportDeclaration(node) &&
       node.moduleSpecifier &&
       ts.isStringLiteral(node.moduleSpecifier)
     ) {
-      out.push({
-        specifier: node.moduleSpecifier.text,
-        typeOnly: node.isTypeOnly,
-        line: lineOf(sf, node),
-      });
+      add(node.moduleSpecifier, node.isTypeOnly, node);
     } else if (
       ts.isImportEqualsDeclaration(node) &&
       ts.isExternalModuleReference(node.moduleReference) &&
       ts.isStringLiteral(node.moduleReference.expression)
     ) {
-      out.push({
-        specifier: node.moduleReference.expression.text,
-        typeOnly: node.isTypeOnly,
-        line: lineOf(sf, node),
-      });
+      add(node.moduleReference.expression, node.isTypeOnly, node);
     } else if (
       ts.isCallExpression(node) &&
       node.expression.kind === ts.SyntaxKind.ImportKeyword &&
       node.arguments[0] &&
       ts.isStringLiteralLike(node.arguments[0])
     ) {
-      out.push({ specifier: node.arguments[0].text, typeOnly: false, line: lineOf(sf, node) });
+      add(node.arguments[0], false, node);
     } else if (
       ts.isImportTypeNode(node) &&
       ts.isLiteralTypeNode(node.argument) &&
       ts.isStringLiteral(node.argument.literal)
     ) {
-      out.push({ specifier: node.argument.literal.text, typeOnly: true, line: lineOf(sf, node) });
+      add(node.argument.literal, true, node);
     }
     ts.forEachChild(node, visit);
   };
   visit(sf);
   return out;
+}
+
+export function collectImportsFromSource(sf: ts.SourceFile): ImportRef[] {
+  return collectImportSites(sf).map((site) => site.ref);
 }
 
 export function collectImports(file: string, text: string): ImportRef[] {

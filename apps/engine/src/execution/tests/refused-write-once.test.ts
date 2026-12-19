@@ -142,6 +142,57 @@ describe("a write the provider refuses is sent once", () => {
   }
 });
 
+describe("a write whose connection closes without a response is sent once", () => {
+  const hangUp: Reply = (req) => {
+    req.resume();
+    req.on("end", () => req.socket.destroy());
+  };
+
+  for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+    test(`${method}: one request, connection, outcome unclear`, async () => {
+      replies[`${method} /orders`] = hangUp;
+      const { result, step } = await run([order({ method })]);
+      expect(sent(method, "/orders")).toBe(1);
+      expect(result.status).toBe("failed");
+      expect(step("order")?.retry_count).toBe(0);
+      expect(step("order")?.error).toMatchObject({
+        code: "connection",
+        message: expect.stringContaining("may have reached the target"),
+        details: { retried: false, retry_skipped: "write_not_repeated" },
+      });
+    });
+  }
+
+  test("a write on a kept-alive connection is sent once", async () => {
+    replies["POST /orders"] = hangUp;
+    const { step } = await run([
+      { kind: "request", id: "warm", method: "GET", url: `${mock.baseUrl}/orders` },
+      order(),
+    ]);
+    expect(step("warm")?.status).toBe("succeeded");
+    expect(sent("POST", "/orders")).toBe(1);
+  });
+
+  test("a GET keeps its retries", async () => {
+    let calls = 0;
+    replies["GET /orders"] = (req, res) => {
+      calls += 1;
+      (calls < 3 ? hangUp : ok)(req, res);
+    };
+    const { result } = await run([
+      {
+        kind: "request",
+        id: "list",
+        method: "GET",
+        url: `${mock.baseUrl}/orders`,
+        retry_backoff_ms: 50,
+      },
+    ]);
+    expect(result.status).toBe("succeeded");
+    expect(calls).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe("retry_on_status applies to reads only", () => {
   test("a POST that lists 503 in retry_on_status is still sent once", async () => {
     replies["POST /orders"] = answer(503);

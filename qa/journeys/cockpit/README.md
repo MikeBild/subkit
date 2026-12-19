@@ -1,17 +1,17 @@
 # Cockpit journeys
 
-680 journeys, 309 automated. Generated from `qa/journeys/catalog.json`.
+680 journeys, 312 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
-| [agent-briefing-two-repositories-retain-independent-domain-scope](agent-briefing-two-repositories-retain-independent-domain-scope.md) | Bestätigtes Wissen im passenden Repository-Briefing lesen und dessen Domänen erweitern | spec only |
+| [agent-briefing-two-repositories-retain-independent-domain-scope](agent-briefing-two-repositories-retain-independent-domain-scope.md) | Read confirmed knowledge in the matching repository briefing and extend its domains | automated |
 | [airtable-inventory-delete-only-obsolete-record](airtable-inventory-delete-only-obsolete-record.md) | Nur den ausgemusterten Airtable-Artikel löschen | automated |
 | [airtable-inventory-find-all-reorder-pages](airtable-inventory-find-all-reorder-pages.md) | Alle nachzubestellenden Artikel über mehrere Seiten finden | automated |
 | [airtable-inventory-select-destination-and-create](airtable-inventory-select-destination-and-create.md) | Bestandsartikel in der richtigen Airtable-Tabelle anlegen | automated |
 | [airtable-inventory-update-quantity-preserve-fields](airtable-inventory-update-quantity-preserve-fields.md) | Bestandsmenge ändern und übrige Artikelwerte erhalten | automated |
 | [airtable-inventory-use-unchanged-published-recipes](airtable-inventory-use-unchanged-published-recipes.md) | Veröffentlichte Airtable-Rezepte unverändert mit aktivem Connector verwenden | automated |
-| [anonymous-feedback-retry-after-lost-acceptance](anonymous-feedback-retry-after-lost-acceptance.md) | Anonyme Meldung nach verlorener Annahme genau einmal behalten | spec only |
-| [api-caller-sees-product-health-turn-false-when-authority-is-consumed](api-caller-sees-product-health-turn-false-when-authority-is-consumed.md) | Observe product health when a live authority runs out | spec only |
+| [anonymous-feedback-retry-after-lost-acceptance](anonymous-feedback-retry-after-lost-acceptance.md) | Keep an anonymous report exactly once after a lost acceptance | automated |
+| [api-caller-sees-product-health-turn-false-when-authority-is-consumed](api-caller-sees-product-health-turn-false-when-authority-is-consumed.md) | Observe product health when a live authority runs out | automated |
 | [app-operator-inspects-separate-deployments](app-operator-inspects-separate-deployments.md) | Zwei App-Deployments vor einer Änderung eindeutig zuordnen | spec only |
 | [app-operator-restores-target-deployment-with-preview-continuity](app-operator-restores-target-deployment-with-preview-continuity.md) | Ein Ziel-Deployment zurückrollen und die parallele Vorschau verfügbar halten | spec only |
 | [approval-delegate-existing-choice-gains-eligibility-after-role-change](approval-delegate-existing-choice-gains-eligibility-after-role-change.md) | Gespeicherte Vertretung nach autorisierter Rollenänderung einsetzen | spec only |
@@ -632,7 +632,7 @@
 | [workspace-admin-keeps-both-disjoint-language-and-zone-edits](workspace-admin-keeps-both-disjoint-language-and-zone-edits.md) | Keep two administrators’ disjoint workspace edits | spec only |
 | [workspace-admin-saves-generated-text-language-without-changing-member-ui-language](workspace-admin-saves-generated-text-language-without-changing-member-ui-language.md) | Save German as the workspace text default while a member keeps an English Cockpit interface | spec only |
 | [workspace-monthly-spend-member-task-continues-this-month](workspace-monthly-spend-member-task-continues-this-month.md) | Wartende Mitgliedsaufgabe für diesen Monat automatisch fortsetzen | spec only |
-| [workspace-monthly-spend-park-and-resume-model-work](workspace-monthly-spend-park-and-resume-model-work.md) | Modellarbeit bei Workspace-Monatsgrenze parken und automatisch fortsetzen | automated |
+| [workspace-monthly-spend-park-and-resume-model-work](workspace-monthly-spend-park-and-resume-model-work.md) | Park model work at the workspace monthly limit and resume it automatically | automated |
 | [workspace-overlay-enforces-role-write-boundary](workspace-overlay-enforces-role-write-boundary.md) | Save a workspace overlay only as a role with settings write permission | spec only |
 | [workspace-preserve-last-admin-until-successor-can-administer](workspace-preserve-last-admin-until-successor-can-administer.md) | Hand over workspace administration while keeping People manageable | spec only |
 | [workspace-remove-group-access-retain-membership](workspace-remove-group-access-retain-membership.md) | Withdraw a selected group membership while preserving workspace access | spec only |

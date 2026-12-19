@@ -2,6 +2,7 @@ import {
   type ApprovalClassModes,
   FIXED_APPROVAL_CLASSES,
   PROFILE_MODES,
+  profileModes,
   profileOf,
   SWITCHABLE_APPROVAL_CLASSES,
 } from "@shared/approval-classes";
@@ -28,7 +29,7 @@ function workspace(initial: ApprovalClassModes) {
     [`PUT ${PATH}`]: ({ body }: StoryRequest) => {
       const change = body as { profile?: keyof typeof PROFILE_MODES; classes?: ApprovalClassModes };
       classes = change.profile
-        ? { ...PROFILE_MODES[change.profile] }
+        ? profileModes(change.profile, classes)
         : { ...classes, ...change.classes };
       return view();
     },
@@ -82,7 +83,13 @@ export const ChooseQuickProfile: Story = {
       expect(isOn(canvas.getByTestId("approval-classes-profile-quick"))).toBe(true),
     );
     for (const kind of SWITCHABLE_APPROVAL_CLASSES)
-      await expect(isOn(canvas.getByTestId(`approval-classes-mode-${kind}-allow`))).toBe(true);
+      await expect(
+        isOn(
+          canvas.getByTestId(
+            `approval-classes-mode-${kind}-${kind === "delete_revoke" ? "ask" : "allow"}`,
+          ),
+        ),
+      ).toBe(true);
     await expect(canvas.getByTestId("approval-classes-profile-hint")).toHaveTextContent(
       storyText(globals, "workspace.approvalClasses.profileHint.quick"),
     );
@@ -105,6 +112,24 @@ export const ChangeOneRowBecomesCustom: Story = {
     await expect(engine?.sent.filter((r) => r.method === "PUT").map((r) => r.body)).toEqual([
       { classes: { ...PROFILE_MODES.standard, runs: "allow" } },
     ]);
+  },
+};
+
+export const AllowDeletingWarnsAndKeepsQuick: Story = {
+  tags: ["visual"],
+  play: async ({ canvas, globals }) => {
+    await userEvent.click(await canvas.findByTestId("approval-classes-profile-quick"));
+    await waitFor(() =>
+      expect(isOn(canvas.getByTestId("approval-classes-profile-quick"))).toBe(true),
+    );
+    await expect(canvas.queryByTestId("approval-classes-delete-warning")).toBeNull();
+    await userEvent.click(canvas.getByTestId("approval-classes-mode-delete_revoke-allow"));
+    await waitFor(() =>
+      expect(canvas.getByTestId("approval-classes-delete-warning")).toHaveTextContent(
+        storyText(globals, "workspace.approvalClasses.deleteWarning"),
+      ),
+    );
+    await expect(isOn(canvas.getByTestId("approval-classes-profile-quick"))).toBe(true);
   },
 };
 

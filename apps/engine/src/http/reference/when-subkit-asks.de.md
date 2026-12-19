@@ -24,7 +24,7 @@ Diese Regeln gelten nur für Anfragen an externe Systeme (Connector-Aufrufe, Too
 
 - **Bestehende Ressourcen, die du nicht übernommen hast.** Ein Connector, Workflow oder eine Aufgabe, die vor dem Speichern der Regeln angelegt wurde, fragt weiter, bis du sie unter **Auch auf bestehende Ressourcen anwenden** auswählst.
 - **„Vor dem Schreiben fragen“.** Ist diese persönliche Regel eingeschaltet, fragt ein einzelner Connector-Aufruf oder ein Tool eines externen MCP-Servers vor dem Schreiben, auch wenn der Arbeitsbereich ihn ohne Rückfrage erlaubt. Ein gespeicherter Workflow, dessen Schreibzugriffe eine Regel vollständig abdeckt, startet im Chat trotzdem ohne Rückfrage.
-- **Änderungen an SubKit selbst.** Eine Aufgabe speichern, einen Workflow ändern, sich bei einem Dienst anmelden oder eine Einstellung ändern ist keine Anfrage an ein externes System. Darüber entscheidet **Wie oft SubKit fragt** weiter unten. Löschen, Widerrufen und das Eingeben von Zugangsdaten fragen immer und lassen sich nicht abschalten.
+- **Änderungen an SubKit selbst.** Eine Aufgabe speichern, einen Workflow ändern, sich bei einem Dienst anmelden oder eine Einstellung ändern ist keine Anfrage an ein externes System. Darüber entscheidet **Wie oft SubKit fragt** weiter unten. Das Eingeben von Zugangsdaten fragt immer und lässt sich nicht abschalten.
 
 ### Vollständige Connector-Antworten an externe Clients (Egress)
 
@@ -48,7 +48,7 @@ Fragt Egress nach, enthält `needs_confirm` einen `reason` mit `class: "egress"`
 | --- | --- |
 | **Vorsichtig** | Fragt bei jeder Art unten, auch beim Anmelden bei einem Dienst. |
 | **Standard** | Fragt bei jeder Art unten außer beim Anmelden. Neue Arbeitsbereiche starten hier. |
-| **Zügig** | Führt jede Art unten ohne Rückfrage aus. Anfragen an externe Systeme und Daten für KI-Clients behalten ihre eigenen Regeln. |
+| **Zügig** | Führt jede Art unten ohne Rückfrage aus, außer **Löschen und Widerrufen**: Diese Zeile bleibt so, wie du sie eingestellt hast. Anfragen an externe Systeme und Daten für KI-Clients behalten ihre eigenen Regeln. |
 
 Unter den Profilen zeigt eine Tabelle eine Zeile pro Art mit **Fragen** oder **Erlauben**. Änderst du eine einzelne Zeile, heißt das Profil **Eigene**. Die Einstellung gilt überall gleich: im Cockpit-Chat, in KI-Clients über MCP, in Slack, Google Chat und Telegram, im Terminal und in Aufgaben-Runs.
 
@@ -59,12 +59,14 @@ Unter den Profilen zeigt eine Tabelle eine Zeile pro Art mit **Fragen** oder **E
 | **Änderungen an Konnektoren** | `update_connector`, `promote_connector`, `enroll_service_package_connector` |
 | **Einstellungen, Rechte und Vorschläge** | `subkit_update_setting`, `edit_role`, `update_subscription`, `approve_patch_candidate`, `approve_skill_candidate`, `reject_skill_candidate`, `approve_discovery_artifact`, `publish_skill`, `apply_package_import`, `reset_tenant_branding` |
 | **Runs erneut starten und abbrechen** | `rerun_execution`, `abort_task_run` |
+| **Löschen und Widerrufen** | Jedes `delete_*`, `discard_intake_items`, `revoke_api_key`, `revoke_portal_token` |
+
+**Löschen und Widerrufen** fragt, bis du die Zeile auf **Erlauben** stellst. Kein Profil macht das für dich: **Vorsichtig** und **Standard** stellen die Zeile auf **Fragen** zurück, **Zügig** lässt sie, wie sie ist. Vieles, was diese Tools entfernen, lässt sich nicht wiederherstellen. Die Zeile gilt nur für SubKits eigene Tools. Eine `DELETE`-Anfrage an ein externes System folgt deinen Regeln für Anfragen.
 
 Zwei weitere Zeilen verweisen auf die Regeln weiter oben, weil du sie pro Connector festlegst: **Anfragen an externe Systeme** und **Daten für KI-Clients (Egress)**.
 
 Diese Arten fragen immer, in jedem Profil:
 
-- **Löschen und Widerrufen**: jedes `delete_*`, `discard_intake_items`, `revoke_api_key`, `revoke_portal_token`.
 - **Zugangsdaten eingeben**: `create_api_key` und jeder Aufruf, dessen Eingaben einen Schlüssel, ein Token oder ein Passwort enthalten.
 - **Zahlungen, Senden und neue Konten auf einem Gerät**: Hier fragt SubKit Desktop selbst nach.
 
@@ -74,7 +76,7 @@ Jede Aktion, die ohne Rückfrage läuft, steht als `approval.skipped_by_policy` 
 
 In einem neuen Workflow braucht ein öffentlicher Connector ohne Anmeldung keinen eigenen Schritt: Er geht zusammen mit der Bestätigung des Workflows in die Produktion, und die finale Karte nennt ihn. Nur ein direkter Aufruf von `promote_connector` außerhalb einer solchen Bestätigung folgt **Änderungen an Konnektoren**.
 
-Über die HTTP-API lesen Administratoren die Einstellung mit `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` nimmt entweder `{"profile": "careful" | "standard" | "quick"}` oder `{"classes": {...}}` mit `ask` oder `allow` für `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights` und `runs`. Beide Routen brauchen eine Browser-Sitzung als Administrator.
+Über die HTTP-API lesen Administratoren die Einstellung mit `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` nimmt entweder `{"profile": "careful" | "standard" | "quick"}` oder `{"classes": {...}}` mit `ask` oder `allow` für `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` und `delete_revoke`. Beide Routen brauchen eine Browser-Sitzung als Administrator.
 
 ### Der Freigabe-Link aus einem KI-Client
 

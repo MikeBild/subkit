@@ -1,6 +1,12 @@
 import { basename, dirname, join, normalize } from "node:path/posix";
 import ts from "typescript";
-import { collectImports, resolveImport, resolveRepoPath } from "./imports.ts";
+import {
+  collectImportSites,
+  collectImports,
+  parseSource,
+  resolveImport,
+  resolveRepoPath,
+} from "./imports.ts";
 
 export interface AliasRule {
   pattern: string;
@@ -84,12 +90,14 @@ export function resolveSpecifier(
 
 type ReverseGraph = ReadonlyMap<string, ReadonlySet<string>>;
 
+const DECLARATION_FILE = /\.d\.(?:ts|mts|cts)$/;
+
 export function buildReverseGraph(
   files: readonly string[],
   readText: (repoPath: string) => string | null,
   scopes: readonly AliasScope[],
   exists: (repoPath: string) => boolean,
-  options: { includeTypeOnly?: boolean } = {},
+  options: { includeTypeOnly?: boolean; includeDeclarations?: boolean } = {},
 ): ReverseGraph {
   const out = new Map<string, Set<string>>();
   for (const file of files) {
@@ -98,6 +106,7 @@ export function buildReverseGraph(
     for (const ref of collectImports(file, text)) {
       if (ref.typeOnly && options.includeTypeOnly === false) continue;
       const target = resolveSpecifier(file, ref.specifier, scopes, exists);
+      if (options.includeDeclarations === false && DECLARATION_FILE.test(target)) continue;
       let importers = out.get(target);
       if (!importers) {
         importers = new Set();
@@ -107,6 +116,18 @@ export function buildReverseGraph(
     }
   }
   return out;
+}
+
+export function buildAffectedGraph(
+  files: readonly string[],
+  readText: (repoPath: string) => string | null,
+  scopes: readonly AliasScope[],
+  exists: (repoPath: string) => boolean,
+): ReverseGraph {
+  return buildReverseGraph(files, readText, scopes, exists, {
+    includeTypeOnly: false,
+    includeDeclarations: false,
+  });
 }
 
 const SOURCE_EXTENSION = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
@@ -222,14 +243,38 @@ export function referencesSource(
   return false;
 }
 
-export function selectAffected(input: {
+function leftOutOfRuntimeGraph(ref: { specifier: string; typeOnly: boolean }): boolean {
+  return ref.typeOnly || DECLARATION_FILE.test(ref.specifier);
+}
+
+export function withoutTypeOnlySpecifiers(file: string, text: string): string {
+  const sites = collectImportSites(parseSource(file, text)).filter((site) =>
+    leftOutOfRuntimeGraph(site.ref),
+  );
+  if (sites.length === 0) return text;
+  let out = "";
+  let at = 0;
+  for (const site of sites) {
+    out += text.slice(at, site.start) + " ".repeat(site.end - site.start);
+    at = site.end;
+  }
+  return out + text.slice(at);
+}
+
+export type TextReferences = "every-literal" | "outside-type-imports";
+
+type SelectInput = {
   changed: readonly string[];
   testFiles: readonly string[];
   reverse: ReverseGraph;
   depth: number;
   testText?: (test: string) => string;
   exists?: (repoPath: string) => boolean;
-}): Selection {
+};
+
+export function selectAffected(
+  input: SelectInput & { textReferences?: TextReferences },
+): Selection {
   const tests = new Set(input.testFiles);
   const reasons = new Map<string, string>();
   const add = (test: string, reason: string) => {
@@ -260,12 +305,22 @@ export function selectAffected(input: {
     const sources = input.changed.filter((path) => !isTestFile(path));
     for (const test of input.testFiles) {
       if (reasons.has(test)) continue;
-      const text = input.testText(test);
-      for (const path of sources)
-        if (referencesSource(text, path, test, input.exists)) add(test, `reads ${path} as text`);
+      const raw = input.testText(test);
+      let masked: string | undefined;
+      const reads = (path: string) => {
+        if (!referencesSource(raw, path, test, input.exists)) return false;
+        if (input.textReferences !== "outside-type-imports") return true;
+        masked ??= withoutTypeOnlySpecifiers(test, raw);
+        return referencesSource(masked, path, test, input.exists);
+      };
+      for (const path of sources) if (reads(path)) add(test, `reads ${path} as text`);
     }
   }
   return { tests: [...reasons.keys()].sort(), reasons };
+}
+
+export function selectRuntimeAffected(input: SelectInput): Selection {
+  return selectAffected({ ...input, textReferences: "outside-type-imports" });
 }
 
 const DOCKER_ONLY = /\.docker\.test\.(?:ts|tsx|js|jsx)$/;
@@ -275,17 +330,32 @@ export interface SkippedTest {
   reason: string;
 }
 
+export type DockerStatus = { kind: "available" } | { kind: "unavailable"; reason: string };
+
+export function dockerStatus(
+  env: Readonly<Record<string, string | undefined>>,
+  dockerResponds: () => boolean,
+): DockerStatus {
+  if (env.SKIP_DOCKER === "1") return { kind: "unavailable", reason: "SKIP_DOCKER=1 is set" };
+  if (dockerResponds()) return { kind: "available" };
+  return {
+    kind: "unavailable",
+    reason: "`docker info` failed, so Docker is not available",
+  };
+}
+
 export function partitionRunnable(
   tests: readonly string[],
-  env: Readonly<Record<string, string | undefined>>,
+  docker: () => DockerStatus,
 ): { run: string[]; skipped: SkippedTest[] } {
-  if (env.SKIP_DOCKER !== "1") return { run: [...tests], skipped: [] };
+  if (!tests.some((file) => DOCKER_ONLY.test(file))) return { run: [...tests], skipped: [] };
+  const status = docker();
+  if (status.kind === "available") return { run: [...tests], skipped: [] };
   const run: string[] = [];
   const skipped: SkippedTest[] = [];
   for (const file of tests) {
-    if (DOCKER_ONLY.test(file)) {
-      skipped.push({ file, reason: "needs Docker and SKIP_DOCKER=1 is set" });
-    } else run.push(file);
+    if (DOCKER_ONLY.test(file)) skipped.push({ file, reason: `needs Docker and ${status.reason}` });
+    else run.push(file);
   }
   return { run, skipped };
 }

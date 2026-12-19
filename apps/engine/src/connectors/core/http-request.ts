@@ -317,7 +317,15 @@ export function probeVerdict(
       warnings: [],
     };
   }
-  if (status === 404 || status === 405) {
+  if (status === 401 || status === 403) {
+    return {
+      ok: false,
+      warning_only: false,
+      unverified_fallback: hasCredential,
+      warnings: [],
+    };
+  }
+  if (status >= 400 && status < 500) {
     return {
       ok: true,
       warning_only: true,
@@ -325,17 +333,9 @@ export function probeVerdict(
       warnings: [
         {
           code: "PROBE_AMBIGUOUS",
-          message: `Fallback probe GET / returned ${status}; connectivity likely OK but endpoint unknown.`,
+          message: `Fallback probe GET / returned ${status}: the host answers, but nothing else was verified. Set config.probe_endpoint to a cheap read.`,
         },
       ],
-    };
-  }
-  if (status === 401 || status === 403) {
-    return {
-      ok: false,
-      warning_only: false,
-      unverified_fallback: hasCredential,
-      warnings: [],
     };
   }
   return {

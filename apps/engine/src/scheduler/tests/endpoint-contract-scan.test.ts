@@ -32,7 +32,10 @@ beforeAll(async () => {
       res.end(JSON.stringify({ error: "gone" }));
       return;
     }
-    if (req.url?.startsWith("/deprecated")) {
+    if (
+      req.url?.startsWith("/deprecated") ||
+      (req.url?.startsWith("/versioned") && req.headers["x-api-version"] !== "2")
+    ) {
       res.statusCode = 200;
       res.setHeader("content-type", "application/json");
       res.setHeader("deprecation", "true");
@@ -65,6 +68,7 @@ async function seedCommittedWorkflow(
   connectorId: string,
   path: string,
   query?: Record<string, string | number | boolean>,
+  headers?: Record<string, string>,
 ): Promise<string> {
   const [w] = await db.db
     .insert(workflows)
@@ -86,6 +90,7 @@ async function seedCommittedWorkflow(
             connector_id: connectorId,
             path,
             ...(query ? { query } : {}),
+            ...(headers ? { headers } : {}),
           },
         ],
       },
@@ -153,6 +158,79 @@ describe("endpoint-contract scan", () => {
 
     expect((await connectorRow(connectorId)).health_state).toBe("ok");
     expect((await healthEvents(tenantId)).length).toBe(before);
+  });
+
+  test("a step is probed with its own API version header", async () => {
+    const connectorId = await seedConnector(tenantId, "contract-versioned");
+    await seedCommittedWorkflow(tenantId, "wf-versioned", connectorId, "/versioned", undefined, {
+      "X-Api-Version": "2",
+    });
+    await runEndpointContractScanForTenant(tenantId, NOW, db.db);
+    expect((await connectorRow(connectorId)).health_state).toBe("ok");
+  });
+
+  test("a deprecation clears once no saved workflow uses the endpoint", async () => {
+    const connectorId = await seedConnector(tenantId, "contract-moved");
+    const workflowId = await seedCommittedWorkflow(
+      tenantId,
+      "wf-moved",
+      connectorId,
+      "/deprecated-moved",
+    );
+    await runEndpointContractScanForTenant(tenantId, NOW, db.db);
+    await runEndpointContractScanForTenant(tenantId, NOW, db.db);
+    expect((await connectorRow(connectorId)).health_state).toBe("needs_update");
+
+    await db.db
+      .update(workflowVersions)
+      .set({
+        dag: {
+          name: "wf-moved",
+          steps: [
+            { kind: "request", id: "call", method: "GET", connector_id: connectorId, path: "/ok" },
+          ],
+        },
+      })
+      .where(eq(workflowVersions.workflow_id, workflowId));
+    await runEndpointContractScanForTenant(tenantId, NOW, db.db);
+    expect((await connectorRow(connectorId)).health_state).toBe("ok");
+  });
+
+  test("a deprecation clears once every workflow moved to the new API version", async () => {
+    const connectorId = await seedConnector(tenantId, "contract-version-moved");
+    const ids = [
+      await seedCommittedWorkflow(tenantId, "wf-version-a", connectorId, "/versioned-moved"),
+      await seedCommittedWorkflow(tenantId, "wf-version-b", connectorId, "/versioned-moved"),
+    ];
+    const move = (workflowId: string) =>
+      db.db
+        .update(workflowVersions)
+        .set({
+          dag: {
+            name: "wf-version",
+            steps: [
+              {
+                kind: "request",
+                id: "call",
+                method: "GET",
+                connector_id: connectorId,
+                path: "/versioned-moved",
+                headers: { "X-Api-Version": "2" },
+              },
+            ],
+          },
+        })
+        .where(eq(workflowVersions.workflow_id, workflowId));
+    await runEndpointContractScanForTenant(tenantId, NOW, db.db);
+    expect((await connectorRow(connectorId)).health_state).toBe("needs_update");
+
+    await move(ids[0] as string);
+    await runEndpointContractScanForTenant(tenantId, NOW, db.db);
+    expect((await connectorRow(connectorId)).health_state).toBe("needs_update");
+
+    await move(ids[1] as string);
+    await runEndpointContractScanForTenant(tenantId, NOW, db.db);
+    expect((await connectorRow(connectorId)).health_state).toBe("ok");
   });
 
   test("placeholdered paths are never probed", async () => {

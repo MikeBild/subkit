@@ -352,3 +352,37 @@ describe("connector-template catalog — recipes (migration 0006)", () => {
     }
   });
 });
+
+const WITHOUT_PROBE: Readonly<Record<string, string>> = {
+  "aws-apigw-iam": "the API behind the gateway is the customer's own",
+  "aws-cloudwatch-alarms": "IAM grants each action separately",
+  "aws-cloudwatch-logs": "IAM grants each action separately",
+  "aws-cloudwatch-metrics": "IAM grants each action separately",
+  "aws-cognito-user-pools": "IAM grants each action separately",
+  "aws-dynamodb": "IAM grants each action separately",
+  "aws-eventbridge": "IAM grants each action separately",
+  "aws-lambda": "IAM grants each action separately",
+  "aws-ses": "IAM grants each action separately",
+  "aws-sqs": "IAM grants each action separately",
+  browserless: "no free read that checks the token is documented",
+  dropbox: "every read is an RPC POST",
+  firebase: "every read needs a project id",
+  "google-cloud-storage": "every read needs a project or bucket",
+  "google-docs": "every read needs a document id",
+  "google-sheets": "every read needs a spreadsheet id",
+  http: "the API is unknown",
+  "jina-reader": "every read is billed",
+  "oauth2-generic": "the API is unknown",
+  supabase: "every read needs a table, and the root answers only some keys",
+  twilio: "restricted API keys are refused on the account read",
+  "web-scraper": "the site is unknown",
+};
+
+describe("connector-template probe endpoints", () => {
+  test("every HTTP template can be tested or says why not", () => {
+    const missing = loadBuiltinTemplates()
+      .filter((template) => template.driver === "http" && template.probe_endpoint === null)
+      .map((template) => template.slug);
+    expect(missing.sort()).toEqual(Object.keys(WITHOUT_PROBE).sort());
+  });
+});

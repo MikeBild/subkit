@@ -3227,7 +3227,7 @@ These rules only cover requests to external systems (connector calls, external M
 
 - **Existing resources you did not adopt.** A connector, workflow, or task created before you saved the rules keeps asking until you select it under **Apply to existing resources**.
 - **“Ask before writing”.** If this personal rule is on, a single connector call or external MCP tool asks before it writes, even when the workspace allows it without asking. A saved workflow run from chat whose writes a rule fully covers still starts without a question.
-- **Changes to SubKit itself.** Saving a task, changing a workflow, signing in to a service or changing a setting is not a request to an external system. **How often SubKit asks** below decides these. Deleting, revoking and entering credentials always ask and cannot be switched off.
+- **Changes to SubKit itself.** Saving a task, changing a workflow, signing in to a service or changing a setting is not a request to an external system. **How often SubKit asks** below decides these. Entering credentials always asks and cannot be switched off.
 
 ### Full connector responses to external clients (Egress)
 
@@ -3251,7 +3251,7 @@ As an administrator, open **Settings → Team & costs → Rules** and go to **Ho
 | --- | --- |
 | **Careful** | Asks before every kind below, also before signing in to a service. |
 | **Standard** | Asks before every kind below except signing in. New workspaces start here. |
-| **Quick** | Runs every kind below without asking. Requests to external systems and data for AI clients keep their own rules. |
+| **Quick** | Runs every kind below without asking, except **Deleting and revoking**: that row stays as you set it. Requests to external systems and data for AI clients keep their own rules. |
 
 Below the profiles, a table shows one row per kind with **Ask** or **Allow**. Change a single row and the profile reads **Custom**. The setting applies the same way in the Cockpit chat, in AI clients over MCP, in Slack, Google Chat and Telegram, in the terminal and in task runs.
 
@@ -3262,12 +3262,14 @@ Below the profiles, a table shows one row per kind with **Ask** or **Allow**. Ch
 | **Changes to connectors** | `update_connector`, `promote_connector`, `enroll_service_package_connector` |
 | **Settings, rights and proposals** | `subkit_update_setting`, `edit_role`, `update_subscription`, `approve_patch_candidate`, `approve_skill_candidate`, `reject_skill_candidate`, `approve_discovery_artifact`, `publish_skill`, `apply_package_import`, `reset_tenant_branding` |
 | **Rerunning and stopping runs** | `rerun_execution`, `abort_task_run` |
+| **Deleting and revoking** | Every `delete_*`, `discard_intake_items`, `revoke_api_key`, `revoke_portal_token` |
+
+**Deleting and revoking** asks until you set its row to **Allow**. No profile does that for you: **Careful** and **Standard** set the row back to **Ask**, **Quick** leaves it as it is. Much of what these tools remove cannot be restored. The row only covers SubKit’s own tools. A `DELETE` request to an external system follows your rules for requests.
 
 Two more rows link to the rules above, because they are set per connector: **Requests to external systems** and **Data for AI clients (Egress)**.
 
 These kinds always ask, under every profile:
 
-- **Deleting and revoking**: every `delete_*`, `discard_intake_items`, `revoke_api_key`, `revoke_portal_token`.
 - **Entering credentials**: `create_api_key`, and any call whose inputs contain a key, a token or a password.
 - **Payments, sending and new accounts on a device**: SubKit Desktop asks before these itself.
 
@@ -3277,7 +3279,7 @@ Every action that runs without asking is recorded as `approval.skipped_by_policy
 
 Inside a new workflow, a public connector without a sign-in needs no step of its own: it moves to production together with the confirmation of the workflow, and the final card names it. Only a direct `promote_connector` call outside such a confirmation follows **Changes to connectors**.
 
-Over the HTTP API, administrators read the setting with `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` takes either `{"profile": "careful" | "standard" | "quick"}` or `{"classes": {...}}` with `ask` or `allow` for each of `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights` and `runs`. Both routes need an administrator browser session.
+Over the HTTP API, administrators read the setting with `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` takes either `{"profile": "careful" | "standard" | "quick"}` or `{"classes": {...}}` with `ask` or `allow` for each of `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` and `delete_revoke`. Both routes need an administrator browser session.
 
 ### The approval link from an AI client
 
@@ -5187,7 +5189,7 @@ Both are in the Cockpit under **Settings** and apply to the whole engine, withou
 
 | Setting | Shown in the Cockpit as | Default | Effect |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.15.0`. |
+| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.17.0`. |
 | `server.desktop_dev_callback` | **Accept desktop development builds** | `false` | Also accepts `subkit-dev://callback` as a target. Outside `NODE_ENV=production` this applies without the setting. |
 
 This is how you raise the minimum version:
@@ -5204,7 +5206,7 @@ The app and the engine both enforce the minimum version. The app checks the publ
 | Confirmation page, when shown and when submitted | The same page with `426`. No code is issued. |
 | `POST /v1/identity/desktop-session` | `426` with the code `desktop_app_outdated`. The sign-in code is not consumed. The app shows “This version of the app is too old for this server. …” |
 
-A pre-release such as `14.15.0-beta.1` counts as older than `14.15.0`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
+A pre-release such as `14.17.0-beta.1` counts as older than `14.17.0`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
 
 Leave `server.desktop_dev_callback` switched off in production. Development builds are called “SubKit Dev”, use the scheme `subkit-dev://` and are meant only for developing the app.
 
@@ -5593,7 +5595,7 @@ Query parameters of `GET /v1/identity/desktop-login/start`:
 | `device_id` | A UUID the app creates once per server profile. |
 | `device_label` | 1 to 64 characters without control characters. |
 | `redirect_uri` | Optional: `subkit://callback` or, where accepted, `subkit-dev://callback`. |
-| `app_version` | The version of the app such as `14.15.0`, also with a pre-release tag such as `14.15.0-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
+| `app_version` | The version of the app such as `14.17.0`, also with a pre-release tag such as `14.17.0-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
 
 Body of `POST /v1/identity/desktop-session`: `code` (43 characters), `code_verifier` (43 to 128 characters), `app_version` and optionally `state`. The answer is `200` with `installation_id`, `cockpit_path` and `created`, and it sets the session cookie.
 
@@ -5674,7 +5676,7 @@ An action that ran in chat without a question is written as `tool_policy.confirm
 
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | Version such as `14.15.0` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
+| `server.desktop_min_version` | Version such as `14.17.0` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
 | `server.desktop_dev_callback` | `true` or `false` | `false` | Also accept `subkit-dev://callback` as a sign-in target, for development builds. |
 
 Both also appear in the generated settings reference. The thresholds for schedules, rules and notices are fixed and have no setting: backoff from 3 failures, pause at 5, history for 90 days, rules for 90 days with 20 runs a day, before an approval ends a notice in the overview 7 days before, with push also on devices, and a notification through channels and rules 3 days before.

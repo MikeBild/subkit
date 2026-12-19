@@ -6526,6 +6526,71 @@
       "cases": [
         "api-caller-reuses-budgeted-unit-after-cancellation-request"
       ]
+    },
+    "business-data-appointment-dst-fold": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/business-data/decisions.sh",
+        "appointment-select-later-dst-fold"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "spec-results.json",
+        "release-verification.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "appointment-select-later-dst-fold"
+      ]
+    },
+    "launcher-qa14474-http-audit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-audit/qa14474/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "auditor-distinguishes-failed-and-successful-execution-completions",
+        "auditor-finds-renamed-task-by-historical-unicode-name"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14475-cockpit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cockpit/qa14475/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "agent-briefing-two-repositories-retain-independent-domain-scope",
+        "anonymous-feedback-retry-after-lost-acceptance",
+        "api-caller-sees-product-health-turn-false-when-authority-is-consumed"
+      ]
     }
   },
   "journeys": [
@@ -10659,21 +10724,22 @@
     {
       "id": "agent-briefing-two-repositories-retain-independent-domain-scope",
       "surface": "cockpit",
-      "persona": "Entwickler mit zwei Repositories",
-      "goal": "Bestätigtes Wissen im passenden Repository-Briefing lesen und dessen Domänen erweitern",
-      "given": "Signierte CLI, HTTP MCP und menschliche Cockpit-Bestätigung. Vorschlag über Intake API vorbereitet; native Agent-Oberfläche und Modellgenerierung außerhalb des Versuchs.",
-      "action": "Eingerichtetes Profil in zwei Repositories nutzen, Intake-Übergabe im Cockpit bestätigen und inventory um supply erweitern.",
-      "expected": "Vor Bestätigung bleibt der Entwurf unsichtbar. Danach findet inventory die bestätigte Quelle und behält sie nach Erweiterung. Research bleibt getrennt.",
-      "readback": "Leeres HOME blieb unkonfiguriert. MCP lieferte eine gespeicherte Unterhaltung mit Cockpit-Pfad. Vor Bestätigung keine Treffer; danach zitierte MCP dieselbe Quell-ID wie HTTP und inventory enthielt titanium-checklist. Nach Hinzufügen von supply blieb die Quelle erhalten; research blieb unverändert ohne Treffer.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "persona": "Developer with two repositories",
+      "goal": "Read confirmed knowledge in the matching repository briefing and extend its domains",
+      "given": "Signed CLI, HTTP MCP and a human confirmation in the cockpit. The proposal is prepared through the Intake API; the native agent surface and model generation are outside the experiment.",
+      "action": "Use the configured profile in two repositories, confirm the intake handover in the cockpit and extend inventory with supply.",
+      "expected": "Before confirmation the draft stays invisible. After confirmation inventory finds the confirmed source and keeps it after the extension. Research stays separate.",
+      "readback": "An empty HOME stayed unconfigured. MCP returned a stored conversation with a cockpit path. Before confirmation there were no hits; afterwards MCP cited the same source ID as HTTP and inventory contained titanium-checklist. After adding supply the source was kept; research stayed unchanged without hits.",
+      "channel": "Cockpit and an independent HTTP read-back",
       "source": {
-        "path": "qa/exploratory/agent-briefing-readback/journey.mjs",
+        "path": "qa/cockpit/qa14475/cases.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Vor Bestätigung bleibt der Entwurf unsichtbar. Danach findet inventory die bestätigte Quelle und behält sie nach Erweiterung. Research bleibt getrennt."
-      ]
+        "Before confirmation the draft stays invisible. After confirmation inventory finds the confirmed source and keeps it after the extension. Research stays separate."
+      ],
+      "suite": "launcher-qa14475-cockpit"
     },
     {
       "id": "airtable-inventory-delete-only-obsolete-record",
@@ -10771,21 +10837,22 @@
     {
       "id": "anonymous-feedback-retry-after-lost-acceptance",
       "surface": "cockpit",
-      "persona": "Anonymer Melder und Support-Operator",
-      "goal": "Anonyme Meldung nach verlorener Annahme genau einmal behalten",
-      "given": "Signierte Cloud-Linux-Engine, zwei isolierte Stacks, echte Chromium-Sitzungen und synthetischer Kontakt/PNG. Der JSON-Client verwirft nur seine erste Annahmeantwort; keine Aussage über Wiederholung im HTML-Formular.",
-      "action": "Erste Serverantwort am Client verwerfen, denselben Request erneut senden, eine zweite Meldung mit neuer ID absenden.",
-      "expected": "Ein erneuter dokumentierter JSON-POST mit derselben client_request_id liefert die gespeicherte Meldung zurück. Eine neue ID erzeugt einen getrennten Eintrag.",
-      "readback": "Erster POST 201 und ein Eintrag. Retry 201 replayed=true mit identischen Feedback- und Intake-IDs und unveränderten Bildbytes. Späterer POST 201 replayed=false und insgesamt zwei verschiedene Intake-Einträge.",
-      "channel": "Cockpit und HTTP",
+      "persona": "Anonymous reporter and support operator",
+      "goal": "Keep an anonymous report exactly once after a lost acceptance",
+      "given": "Signed cloud Linux Engine, two isolated stacks, real Chromium sessions and a synthetic contact/PNG. The JSON client discards only its first acceptance response; no claim is made about retries in the HTML form.",
+      "action": "Discard the first server response on the client, send the same request again, submit a second report with a new ID.",
+      "expected": "A repeated documented JSON POST with the same client_request_id returns the stored report. A new ID creates a separate entry.",
+      "readback": "First POST 201 and one entry. Retry 201 replayed=true with identical feedback and intake IDs and unchanged image bytes. A later POST 201 replayed=false and two distinct intake entries in total.",
+      "channel": "Cockpit and HTTP",
       "source": {
-        "path": "qa/exploratory/anonymous-feedback-triage/journey.mjs",
+        "path": "qa/cockpit/qa14475/cases.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Ein erneuter dokumentierter JSON-POST mit derselben client_request_id liefert die gespeicherte Meldung zurück. Eine neue ID erzeugt einen getrennten Eintrag."
-      ]
+        "A repeated documented JSON POST with the same client_request_id returns the stored report. A new ID creates a separate entry."
+      ],
+      "suite": "launcher-qa14475-cockpit"
     },
     {
       "id": "api-caller-sees-product-health-turn-false-when-authority-is-consumed",
@@ -10798,13 +10865,14 @@
       "readback": "Health returned false before approval, true while the one-run authority was available, and false to both callers after consumption. A new approval restored health and the second caller ran successfully. The independent provider received exactly two requests.",
       "channel": "Public product health and executions HTTP API, approval through a cockpit session, independent synthetic HTTP provider",
       "source": {
-        "path": "qa/exploratory/operator-product-health-live-authority/journey.mjs",
+        "path": "qa/cockpit/qa14475/cases.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The product health endpoint is unhealthy without a live execution authority, healthy while approval is usable, unhealthy when its final run consumes it, and healthy again after a new approval."
-      ]
+      ],
+      "suite": "launcher-qa14475-cockpit"
     },
     {
       "id": "app-operator-inspects-separate-deployments",
@@ -22293,13 +22361,13 @@
     {
       "id": "workspace-monthly-spend-park-and-resume-model-work",
       "surface": "cockpit",
-      "persona": "Workspace-Administrator und Mitglied",
-      "goal": "Modellarbeit bei Workspace-Monatsgrenze parken und automatisch fortsetzen",
-      "given": "Synthetische Nutzung im aktuellen UTC-Monat. Kein realer Geldbetrag; Monatswechsel, Tasks und Chat außerhalb der Messung.",
-      "action": "Monatslimit erreichen, normale Modellarbeit starten, Nebenwirkungen kontrollieren und Limit in frischer Admin-Sitzung anheben.",
-      "expected": "Modellarbeit wartet ohne zusätzlichen Modellaufruf oder Abschlusswirkung. Anheben setzt genau denselben Lauf einmal fort.",
-      "readback": "Bei synthetisch 21 von 20 USD blieb der zweite Lauf queued mit waiting_reason: budget und null weiteren Modellcalls. Modellfreie Kontrolle lief einmal. Nach Anheben auf 50 setzte derselbe Lauf mit genau einem Modellcall und einem Abschlusseffekt fort, ohne Vorbereitung zu wiederholen. Frisches Cockpit zeigte 42 von 50.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "persona": "Workspace administrator and member",
+      "goal": "Park model work at the workspace monthly limit and resume it automatically",
+      "given": "Synthetic usage in the current UTC month. No real money; month rollover, tasks and chat are outside the measurement.",
+      "action": "Reach the monthly limit, start normal model work, check side effects per run, and raise the limit in a fresh admin session.",
+      "expected": "Model work waits without an extra model call or completion effect. Raising the limit resumes exactly the same run once.",
+      "readback": "At a synthetic 21 of 20 USD the second run stayed queued with waiting_reason: budget and no further model call. The model-free control ran once. After raising the limit to 50 the same run resumed with exactly one model call and one completion effect, without repeating its preparation. A fresh Cockpit session showed 42 of 50. Each run and the control reach the receiver on execution-specific paths (/<step>/${input.run}), so the scheduled endpoint-contract scan, which probes only static GET steps, is not counted as a run effect.",
+      "channel": "Cockpit and independent HTTP readback",
       "source": {
         "path": "qa/exploratory/monthly-spend/journey.mjs",
         "line": null
@@ -22307,7 +22375,7 @@
       "suite": "monthly-spend",
       "status": "automated",
       "criteria": [
-        "Modellarbeit wartet ohne zusätzlichen Modellaufruf oder Abschlusswirkung. Anheben setzt genau denselben Lauf einmal fort."
+        "Model work waits without an extra model call or completion effect. Raising the limit resumes exactly the same run once."
       ]
     },
     {
@@ -24202,59 +24270,62 @@
     {
       "id": "appointment-select-later-dst-fold",
       "surface": "http",
-      "persona": "Finanzprüfer und Terminoperator",
-      "goal": "Doppelte lokale Terminzeit eindeutig auflösen",
+      "persona": "Financial auditor and appointment operator",
+      "goal": "Resolve a doubled local appointment time unambiguously",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "New York 01:30 beim Herbstwechsel zunächst ohne Auswahl eingeben, dann die spätere Instanz bestätigen und Empfängeransicht prüfen.",
-      "expected": "Mehrdeutige Zeit erzeugt ohne Auswahl kein Ergebnis. Die spätere Instanz bleibt bei 01:30 mit UTC−05:00 und wird korrekt für Phoenix ausgegeben.",
-      "readback": "Bulk retest on v13.4.0 (runner suite business-data-decisions, attempt 20261127T223203Z-5b8e6156): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data-decisions, attempt 20261127T143002Z-7b9fd5af): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data-decisions, attempt 20261127T072354Z-b541c400): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data-decisions, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data-decisions, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Unqualifizierte Eingabe scheiterte ohne Ergebnis. Spätere Auswahl speicherte 06:30 UTC. Phoenix-Ausgabe zeigte 23:30 am 31. Oktober bei UTC−07:00.",
-      "channel": "Freigegebener Workflow und unabhängige Ergebnis-Rücklesung",
+      "action": "Enter New York 01:30 on the autumn daylight-saving change, first without choosing an instance, then confirm the later instance and check the recipient view.",
+      "expected": "The ambiguous time produces no result without a choice. The later instance stays at 01:30 with UTC−05:00 and is rendered correctly for Phoenix.",
+      "readback": "Bulk retest on v13.4.0 (runner suite business-data-decisions, attempt 20261127T223203Z-5b8e6156): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data-decisions, attempt 20261127T143002Z-7b9fd5af): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data-decisions, attempt 20261127T072354Z-b541c400): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data-decisions, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data-decisions, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: The unqualified input failed without a result. The later choice stored 06:30 UTC. The Phoenix output showed 23:30 on 31 October at UTC−07:00.",
+      "channel": "Approved workflow and independent result readback",
       "source": {
-        "path": "qa/business-data/journeys.mjs",
+        "path": "qa/business-data/decision-goals.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Mehrdeutige Zeit erzeugt ohne Auswahl kein Ergebnis. Die spätere Instanz bleibt bei 01:30 mit UTC−05:00 und wird korrekt für Phoenix ausgegeben."
-      ]
+        "The ambiguous time produces no result without a choice. The later instance stays at 01:30 with UTC−05:00 and is rendered correctly for Phoenix."
+      ],
+      "suite": "business-data-appointment-dst-fold"
     },
     {
       "id": "auditor-distinguishes-failed-and-successful-execution-completions",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "Fehlgeschlagene und erfolgreiche Abschlüsse im Audit trennen",
+      "goal": "Separate failed and successful completions in the audit log",
       "given": "Signed v12.1.6 Engine on Managed Cloud Linux, synthetic fixtures, independent readback, verified teardown.",
       "action": "Select actual failed workflow completions in audit while excluding a successful control and reopen the independent execution outcomes.",
       "expected": "The error audit filter selects the failed completion and excludes the successful control, and independent run details retain both terminal verdicts.",
-      "readback": "Die Fehlerabfrage enthielt nur den fehlgeschlagenen Lauf, die Erfolgsabfrage nur die Kontrolle. Die separat geöffneten Ausführungsdetails bestätigten beide Endzustände.",
+      "readback": "The error query contained only the failed run, the success query only the control. The separately opened execution details confirmed both terminal states.",
       "channel": "Published HTTP audit filters and independent HTTP execution detail",
       "source": {
-        "path": "qa/exploratory/audit-export-and-outcomes/journey.mjs",
-        "line": 121
+        "path": "qa/http-audit/qa14474/cases.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The error audit filter selects the failed completion and excludes the successful control, and independent run details retain both terminal verdicts."
-      ]
+      ],
+      "suite": "launcher-qa14474-http-audit"
     },
     {
       "id": "auditor-finds-renamed-task-by-historical-unicode-name",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "Audit-Einträge einer umbenannten Aufgabe über den früheren Namen wiederfinden",
+      "goal": "Find the audit entries of a renamed task by its former name",
       "given": "Signed v12.1.6 Engine, separate synthetic administrators, isolated PostgreSQL and object storage, verified teardown.",
       "action": "Rename a synthetic task and search the audit records as a separate administrator.",
-      "expected": "Die Suche nach dem aufgezeichneten früheren Namen mit Unicode, Prozentzeichen und Unterstrich findet weiterhin genau dieselbe Aufgabe.",
-      "readback": "Früherer Name, neuer Name und stabile ID lieferten jeweils genau dieselbe Aufgabe. Die Suche nach dem ähnlich benannten Kontrollobjekt lieferte nur dieses Objekt. Der ursprüngliche Audit-Eintrag ließ sich über seine ID öffnen.",
+      "expected": "A search for the recorded former name, containing Unicode, a percent sign and an underscore, still finds exactly the same task.",
+      "readback": "The former name, the new name and the stable ID each returned exactly the same task. The search for the similarly named control object returned only that object. The original audit entry opened by its ID.",
       "channel": "Published HTTP audit search and entry detail",
       "source": {
-        "path": "qa/exploratory/audit-historical-task-name/journey.mjs",
-        "line": 91
+        "path": "qa/http-audit/qa14474/cases.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Die Suche nach dem aufgezeichneten früheren Namen mit Unicode, Prozentzeichen und Unterstrich findet weiterhin genau dieselbe Aufgabe."
-      ]
+        "A search for the recorded former name, containing Unicode, a percent sign and an underscore, still finds exactly the same task."
+      ],
+      "suite": "launcher-qa14474-http-audit"
     },
     {
       "id": "auditor-identifies-used-api-key-after-rotation",
