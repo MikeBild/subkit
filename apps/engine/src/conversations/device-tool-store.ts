@@ -121,6 +121,25 @@ export async function loadDeviceSteps(
   );
 }
 
+export async function usedDeviceTools(
+  db: Executor,
+  tenant_id: string,
+  conversation_id: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: conversationToolCalls.id })
+    .from(conversationToolCalls)
+    .where(
+      and(
+        eq(conversationToolCalls.tenant_id, tenant_id),
+        eq(conversationToolCalls.conversation_id, conversation_id),
+        sql`${conversationToolCalls.confirmation_data} ? 'device_step'`,
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
 async function mergeData(
   db: Executor,
   tenant_id: string,

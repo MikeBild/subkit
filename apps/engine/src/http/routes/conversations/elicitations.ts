@@ -6,6 +6,7 @@ import {
   humanChatAnswer,
   serializeEvent,
   turnFailureFramePayload,
+  turnSurfaceFromClientHeader,
 } from "../../../conversations/public/authoring.ts";
 import {
   deviceConfirmationPort,
@@ -108,6 +109,7 @@ export function registerElicitationRoutes(app: OpenAPIHono<AppEnv>): void {
       actor_id: principal.id,
       principal,
     });
+    const turnSurface = turnSurfaceFromClientHeader(c.req.header("x-subkit-client"));
     const turnAbortCtrl = await registerConversationAbort(principal.tenant_id, id, db);
     let ownershipTransferred = false;
     try {
@@ -121,6 +123,7 @@ export function registerElicitationRoutes(app: OpenAPIHono<AppEnv>): void {
         locale: conversationLocale(c.req.header("cookie"), c.req.header("accept-language")),
         answer_actor: humanChatAnswer(principal),
         output: body.output,
+        ...(turnSurface ? { surface: turnSurface } : {}),
         turn_abort_ctrl: turnAbortCtrl,
         boss: c.get("boss"),
         ...(body.reason ? { reason: body.reason } : {}),
@@ -230,6 +233,7 @@ export function registerElicitationRoutes(app: OpenAPIHono<AppEnv>): void {
       actor_id: principal.id,
       principal,
     });
+    const turnSurface = turnSurfaceFromClientHeader(c.req.header("x-subkit-client"));
     const turnAbortCtrl = await registerConversationAbort(principal.tenant_id, id, db);
     let ownershipTransferred = false;
     try {
@@ -243,6 +247,7 @@ export function registerElicitationRoutes(app: OpenAPIHono<AppEnv>): void {
         locale: conversationLocale(c.req.header("cookie"), c.req.header("accept-language")),
         answer_actor: humanChatAnswer(principal),
         output: body.output,
+        ...(turnSurface ? { surface: turnSurface } : {}),
         turn_abort_ctrl: turnAbortCtrl,
         boss: c.get("boss"),
         ...(body.reason ? { reason: body.reason } : {}),
