@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { verificationRunsRoot } from "../../../scripts/lib/verification-run-lifecycle.ts";
-import { runWithVerificationLog } from "../../../scripts/run-with-verification-log.ts";
+import { runWithVerificationLogOutcome } from "../../../scripts/run-with-verification-log.ts";
 import { countDeadlineKills } from "./audit/core-tests.ts";
 import { mutationShardEnvironment } from "./audit/coverage-environment.ts";
 import {
@@ -356,9 +356,9 @@ export async function executePreparedMutationShard(options: {
     SUBKIT_MUTATION_PARENT_TICKET_PATH: prepared.ticket.path,
     SUBKIT_MUTATION_PARENT_TICKET_SHA256: prepared.ticket.sha256,
   };
-  let exitCode: number;
+  let outcome: Awaited<ReturnType<typeof runWithVerificationLogOutcome>>;
   try {
-    exitCode = await runWithVerificationLog({
+    outcome = await runWithVerificationLogOutcome({
       root: verificationRunsRoot(prepared.repo),
       owner: `mutation:${prepared.wave.wave_id}:${prepared.runId}:${shardId}`,
       sourceDigest: prepared.wave.source_freeze_sha256,
@@ -377,8 +377,27 @@ export async function executePreparedMutationShard(options: {
     writeFileSync(join(directory, "failure.json"), json({ error: String(error) }), { flag: "wx" });
     throw error;
   }
+  const { exitCode } = outcome;
   assertNoMutationInfrastructureSentinel(prepared.ticket.path);
   assertRuntimeSnapshotUnchanged(prepared);
+  if (outcome.timedOut || outcome.parentInterrupted) {
+    const reportPath = join(directory, "mutation.json");
+    writeFileSync(
+      join(directory, "failure.json"),
+      json({
+        exit_code: exitCode,
+        timed_out: outcome.timedOut,
+        parent_interrupted: outcome.parentInterrupted,
+        partial_report_sha256: existsSync(reportPath) ? hash(readFileSync(reportPath)) : null,
+      }),
+      { flag: "wx" },
+    );
+    throw new Error(
+      outcome.timedOut
+        ? `Mutation shard ${shardId} timed out after ${options.timeoutMs} ms`
+        : `Mutation shard ${shardId} was interrupted by its parent`,
+    );
+  }
   let reportText: string;
   try {
     reportText = readFileSync(join(directory, "mutation.json"), "utf8");
@@ -624,7 +643,24 @@ export async function executeMutationWave(options: {
     process.off("SIGTERM", interrupt);
   }
   if (failures.length) {
-    writeFileSync(join(prepared.root, "failed.json"), json({ failures }), { flag: "wx" });
+    const failedIds = new Set(failures.map((failure) => failure.slice(0, failure.indexOf(":"))));
+    let unionErrors: string[];
+    try {
+      unionErrors = collectMutationShardUnion({ prepared, shards: results }).filter(
+        (error) =>
+          !(
+            error.startsWith("missing shard result: ") &&
+            failedIds.has(error.slice("missing shard result: ".length))
+          ),
+      );
+    } catch (error) {
+      unionErrors = [String(error)];
+    }
+    writeFileSync(
+      join(prepared.root, "failed.json"),
+      json({ failures, union_errors: unionErrors }),
+      { flag: "wx" },
+    );
     throw new Error(
       `Mutation wave failed; retained evidence at ${prepared.root}: ${failures.join("; ")}`,
     );

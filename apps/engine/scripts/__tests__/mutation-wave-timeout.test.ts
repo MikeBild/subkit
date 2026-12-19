@@ -34,6 +34,10 @@ function campaignFixture(
     const directory = path.dirname(process.argv[3]);
     fs.appendFileSync('executed.jsonl', JSON.stringify(path.basename(directory)) + '\\n');
     if (path.basename(directory) === 'group-07' && ['multiple', 'partial-timeout'].includes(${JSON.stringify(mode)})) process.exit(1);
+    if (path.basename(directory) === 'group-05' && ${JSON.stringify(mode)} === 'partial-timeout') {
+      fs.writeFileSync(path.join(directory, 'mutation.json'), '{"files":');
+      process.exit(0);
+    }
     if (path.basename(directory) === 'group-03' && ${JSON.stringify(mode)} === 'partial-timeout')
       fs.writeFileSync(path.join(directory, 'mutation.json'), '{"files":');
     if (path.basename(directory) === 'group-03' && ${JSON.stringify(mode)} === 'infrastructure') {
@@ -113,6 +117,9 @@ test("bug #1352: a timed-out group with a partial report stays in failed.json be
   expect(failures[0]).toContain("timed out");
   expect(failures[1]).toStartWith("group-07:");
   expect(existsSync(join(runRoot, "group-03/receipt.json"))).toBe(false);
+  const unionErrors = JSON.parse(readFileSync(join(runRoot, "failed.json"), "utf8")).union_errors;
+  expect(unionErrors).toContain("shard group-05 report is invalid JSON");
+  expect(unionErrors).not.toContain("missing shard result: group-03");
   expect(JSON.parse(readFileSync(join(runRoot, "group-03/failure.json"), "utf8"))).toMatchObject({
     timed_out: true,
     parent_interrupted: false,
