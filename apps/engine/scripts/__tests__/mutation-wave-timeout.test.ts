@@ -9,7 +9,9 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-function campaignFixture(mode: "timeout" | "infrastructure" | "interrupt" | "multiple") {
+function campaignFixture(
+  mode: "timeout" | "infrastructure" | "interrupt" | "multiple" | "partial-timeout",
+) {
   const f = frozenWaveFixture();
   roots.push(f.root);
   const original = f.wave.shards[0]!;
@@ -31,7 +33,9 @@ function campaignFixture(mode: "timeout" | "infrastructure" | "interrupt" | "mul
     const path = require('node:path');
     const directory = path.dirname(process.argv[3]);
     fs.appendFileSync('executed.jsonl', JSON.stringify(path.basename(directory)) + '\\n');
-    if (path.basename(directory) === 'group-07' && ${JSON.stringify(mode)} === 'multiple') process.exit(1);
+    if (path.basename(directory) === 'group-07' && ['multiple', 'partial-timeout'].includes(${JSON.stringify(mode)})) process.exit(1);
+    if (path.basename(directory) === 'group-03' && ${JSON.stringify(mode)} === 'partial-timeout')
+      fs.writeFileSync(path.join(directory, 'mutation.json'), '{"files":');
     if (path.basename(directory) === 'group-03' && ${JSON.stringify(mode)} === 'infrastructure') {
       fs.writeFileSync(path.join(path.dirname(process.env.SUBKIT_MUTATION_PARENT_TICKET_PATH),
         'core-test-runner-infrastructure-failure.json'), JSON.stringify({status:'failed', reason:'fixture shared infrastructure failure'}));
@@ -92,6 +96,27 @@ test("bug #1352: separate failed batches retain every failure and never publish 
     const artifact = index === 3 || index === 7 ? "failure.json" : "receipt.json";
     expect(existsSync(join(runRoot, group, artifact))).toBe(true);
   }
+  expect(readFileSync(join(f.root, "executed.jsonl"), "utf8").trim().split("\n")).toHaveLength(25);
+  expect(existsSync(join(runRoot, "union.json"))).toBe(false);
+}, 30_000);
+
+test("bug #1352: a timed-out group with a partial report stays in failed.json beside another failure", async () => {
+  const f = campaignFixture("partial-timeout");
+  await expect(
+    executeMutationWave({ repo: f.root, manifestPath: f.manifestPath, timeoutMs: 500 }),
+  ).rejects.toThrow("Mutation wave failed");
+  const waveRoot = join(f.root, ".reports/mutation/runs", f.wave.wave_id);
+  const runRoot = join(waveRoot, readdirSync(waveRoot)[0]!);
+  const failures = JSON.parse(readFileSync(join(runRoot, "failed.json"), "utf8")).failures;
+  expect(failures).toHaveLength(2);
+  expect(failures[0]).toStartWith("group-03:");
+  expect(failures[0]).toContain("timed out");
+  expect(failures[1]).toStartWith("group-07:");
+  expect(existsSync(join(runRoot, "group-03/receipt.json"))).toBe(false);
+  expect(JSON.parse(readFileSync(join(runRoot, "group-03/failure.json"), "utf8"))).toMatchObject({
+    timed_out: true,
+    parent_interrupted: false,
+  });
   expect(readFileSync(join(f.root, "executed.jsonl"), "utf8").trim().split("\n")).toHaveLength(25);
   expect(existsSync(join(runRoot, "union.json"))).toBe(false);
 }, 30_000);
