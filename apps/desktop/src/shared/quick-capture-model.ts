@@ -57,6 +57,31 @@ export function canSend(text: string, phase: CapturePhase): boolean {
   return SENDABLE.includes(phase) && length > 0 && length <= NOTE_MAX_CHARS;
 }
 
+export function canSubmit(text: string, phase: CapturePhase, signedIn: boolean): boolean {
+  return signedIn && canSend(text, phase);
+}
+
+export interface Draft {
+  readonly captureId: number;
+  readonly owner: string;
+  readonly note: IntakeNote;
+}
+
+export function draftNote(
+  draft: Draft | null,
+  captureId: number,
+  owner: string,
+  text: string,
+  fresh: () => IntakeNote | null,
+): IntakeNote | null {
+  const same =
+    draft !== null &&
+    draft.captureId === captureId &&
+    draft.owner === owner &&
+    draft.note.body === text.trim();
+  return same ? draft.note : fresh();
+}
+
 export function noteTitle(text: string): string {
   const line =
     text

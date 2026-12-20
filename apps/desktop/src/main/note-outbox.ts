@@ -18,7 +18,7 @@ export interface NoteOutbox {
 export interface OutboxDelivery {
   readonly outbox: NoteOutbox;
   target(): { owner: string; createNote(note: IntakeNote): Promise<string> } | null;
-  delivered(itemId: string, note: IntakeNote): void;
+  delivered(itemId: string, note: IntakeNote, owner: string): void;
   onError(error: unknown): void;
 }
 
@@ -30,6 +30,7 @@ export function outboxSender(delivery: OutboxDelivery): () => Promise<void> {
       const next = target ? waitingFor(delivery.outbox.entries, target.owner)[0] : undefined;
       if (!target || !next) return;
       const { note } = next;
+      const { owner } = target;
       let itemId: string;
       try {
         itemId = await target.createNote(note);
@@ -38,7 +39,7 @@ export function outboxSender(delivery: OutboxDelivery): () => Promise<void> {
         return;
       }
       const saved = delivery.outbox.save((outbox) => noteDelivered(outbox, note.client_request_id));
-      delivery.delivered(itemId, note);
+      delivery.delivered(itemId, note, owner);
       if (!saved.ok) {
         delivery.onError(saved.error);
         return;

@@ -29,6 +29,7 @@ function state(
     dark: false,
     messages: dictionary(locale),
     online: true,
+    signedIn: true,
     capture: INITIAL_CAPTURE,
     drop: openDrop([file("Angebot.pdf", 240_000), file("Notizen.md", 1200)], "dock"),
     sheet: openSheet(
@@ -116,7 +117,11 @@ describe("quick capture", () => {
 
   test("bug #1621: a capture whose sign-in ended while sending cannot send", () => {
     const out = html(
-      state("capture", { signedIn: false, capture: { phase: "signedOut", itemId: null, id: 1 } }, "en"),
+      state(
+        "capture",
+        { signedIn: false, capture: { phase: "signedOut", itemId: null, id: 1 } },
+        "en",
+      ),
     );
     expect(out).toContain("Signed out. The note was not saved. Sign in again to send it.");
     expect(out).toMatch(/<button[^>]*data-testid="quick-send"[^>]*disabled=""/);

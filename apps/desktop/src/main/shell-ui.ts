@@ -30,6 +30,8 @@ import { enqueueNote, keepOwners, waitingFor } from "../shared/note-outbox.ts";
 import {
   type CaptureState,
   canSend,
+  type Draft,
+  draftNote,
   INITIAL_CAPTURE,
   type IntakeNote,
   intakeHref,
@@ -79,6 +81,7 @@ interface Pending {
 export class ShellUi {
   private readonly windows = new Map<ShellView, BrowserWindow>();
   private capture: CaptureState = INITIAL_CAPTURE;
+  private draft: Draft | null = null;
   private drop: DropSheet | null = null;
   private dropPaths: Pending[] = [];
   private sheet: BrowserSheet | null = null;
@@ -94,8 +97,8 @@ export class ShellUi {
           ? { owner, createNote: (note) => api.createNote(note) }
           : null;
       },
-      delivered: (itemId, note) => {
-        this.announceSent(itemId, note);
+      delivered: (itemId, note, owner) => {
+        this.announceSent(itemId, note, owner);
         this.hooks.render();
       },
       onError: (error) => this.hooks.onError("capture.flush", error),
@@ -189,6 +192,7 @@ export class ShellUi {
       dark: nativeTheme.shouldUseDarkColors,
       messages: dictionary(locale),
       online: this.hooks.online(),
+      signedIn: this.hooks.workspace() !== null && this.hooks.owner() !== null,
       capture: this.capture,
       drop: this.drop,
       sheet: this.sheet,
@@ -251,9 +255,16 @@ export class ShellUi {
     const api = this.hooks.workspace();
     const owner = this.hooks.owner();
     if (captureId !== this.capture.id) return;
-    if (!api || !owner || !canSend(text, this.capture.phase)) return;
-    const note = intakeNote(text, new Date(), randomUUID());
+    if (!api || !owner) {
+      this.refresh();
+      return;
+    }
+    if (!canSend(text, this.capture.phase)) return;
+    const note = draftNote(this.draft, this.capture.id, owner, text, () =>
+      intakeNote(text, new Date(), randomUUID()),
+    );
     if (!note) return;
+    this.draft = { captureId: this.capture.id, owner, note };
     this.capture = reduceCapture(this.capture, { type: "send" });
     this.refresh();
     if (!this.hooks.online()) {
@@ -263,7 +274,7 @@ export class ShellUi {
     try {
       const itemId = await api.createNote(note);
       this.capture = reduceCapture(this.capture, { type: "sent", itemId });
-      this.announceSent(itemId, note);
+      this.announceSent(itemId, note, owner);
       this.refresh();
       this.closeLater();
     } catch (error) {
@@ -304,7 +315,8 @@ export class ShellUi {
     }, SENT_CLOSE_MS);
   }
 
-  private announceSent(itemId: string, note: IntakeNote): void {
+  private announceSent(itemId: string, note: IntakeNote, owner: string): void {
+    if (this.hooks.owner() !== owner) return;
     const locale = this.hooks.locale();
     this.hooks.notify(
       {
@@ -315,7 +327,9 @@ export class ShellUi {
         urgency: "low",
         silent: true,
       },
-      () => this.hooks.openCockpit(intakeHref(itemId)),
+      () => {
+        if (this.hooks.owner() === owner) this.hooks.openCockpit(intakeHref(itemId));
+      },
     );
   }
 

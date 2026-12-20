@@ -41,6 +41,7 @@ export interface ShellState {
   dark: boolean;
   messages: Messages;
   online: boolean;
+  signedIn: boolean;
   capture: CaptureState;
   drop: DropSheet | null;
   sheet: BrowserSheet | null;

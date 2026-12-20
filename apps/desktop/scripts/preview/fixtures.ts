@@ -84,6 +84,7 @@ export function scenarioState(scenario: Scenario, locale: Locale, dark: boolean)
     dark,
     messages: dictionary(locale),
     online: true,
+    signedIn: true,
     capture: INITIAL_CAPTURE,
     drop: null,
     sheet: null,

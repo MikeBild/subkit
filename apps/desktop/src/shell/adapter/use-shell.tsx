@@ -37,6 +37,7 @@ export function useShell() {
         sheet: state.view === "sheet" ? state.sheet : null,
       },
       online: state.online,
+      signedIn: state.signedIn,
       capture: state.capture,
     },
     a: {
