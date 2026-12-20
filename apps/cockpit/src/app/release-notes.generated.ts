@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "2aaf8244bd79ed4cea56dfc20a4aeef00636ad76",
+  "source": "fda5909efee608c01f19fd3ae5d53793a18b0a44",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2997,12 +2997,24 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "**The live view keeps up.** Every new browser task in a conversation now shows its own page, steps and status, from the first message of a new chat. You can stop it or take over the page each time.",
         "**Clearer steps.** The chat says “Page opened” or “Handed over to you” instead of technical names, and a step you stopped reads as stopped, not as a problem."
       ]
+    },
+    {
+      "version": "v14.18.3",
+      "notes": [
+        "keep page addresses, paragraphs and stopped steps right in browser answers (#1617)"
+      ],
+      "highlights": [
+        "**Answers keep the right address.** When you ask SubKit to open a page such as example.com, the answer names that page.",
+        "**Easier to read while SubKit works.** The first sentence appears right away, and the answer starts in its own paragraph.",
+        "**Stopped means stopped.** A browser step you stop is no longer shown as a problem, in SubKit Desktop and in the web Cockpit.",
+        "**You hear about a waiting browser step, even during quiet hours.** When SubKit needs you to take over in the browser, it notifies you before the step expires. If you paused notifications, it stays quiet."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
     "notes": [
-      "keep page addresses, paragraphs and stopped steps right in browser answers (#1617)"
+      "announce a waiting browser step at once and ask about notifications (#1622)"
     ],
     "highlights": null
   },
@@ -3468,6 +3480,11 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "**Easier to read while SubKit works.** The first sentence appears right away, and the answer starts in its own paragraph.",
       "**Stopped means stopped.** A browser step you stop is no longer shown as a problem, in SubKit Desktop and in the web Cockpit.",
       "**You hear about a waiting browser step, even during quiet hours.** When SubKit needs you to take over in the browser, it notifies you before the step expires. If you paused notifications, it stays quiet."
+    ],
+    "14.18.4": [
+      "**You hear about a waiting browser step right away.** When SubKit needs you to take over, SubKit Desktop no longer waits for its next regular check to tell you.",
+      "**SubKit asks whether it should notify you.** SubKit Desktop asks once, and you can change your answer any time in the settings.",
+      "**The notification switch works on a new installation.** Turning it on in the Cockpit takes effect and shows an example."
     ]
   }
 };
