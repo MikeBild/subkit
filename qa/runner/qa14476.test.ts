@@ -53,7 +53,7 @@ const NOTE =
   "SubKit Desktop on the person's computer is offline. Ask them to open SubKit Desktop and keep it signed in.";
 
 async function offlineCases() {
-  return (await import("../desktop-chat-blackbox/cases.mjs")) as {
+  return (await import("../desktop-chat-blackbox/cases.mjs")) as unknown as {
     PROMPT: string;
     CONTROL_PROMPT: string;
     offlineChecks: (o: unknown) => { name: string; ok: boolean }[];
@@ -182,7 +182,7 @@ test("edge: without PostgreSQL the black-box suite exits 77 with a blocked verdi
   const { join } = await import("node:path");
   const evidence = await mkdtemp(join(tmpdir(), "qa14476-blocked-"));
   try {
-    const env = { ...process.env, PATH: `/nonexistent-docker:${process.env.PATH}` };
+    const env: Record<string, string | undefined> = { ...process.env };
     delete env.QA_EXTERNAL_DATABASE_URL;
     const result = Bun.spawnSync(["bash", "qa/desktop-chat-blackbox/local.sh", evidence], {
       env: { ...env, DOCKER_HOST: "unix:///nonexistent/docker.sock" },
