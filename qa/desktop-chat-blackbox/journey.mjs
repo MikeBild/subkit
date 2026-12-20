@@ -205,6 +205,11 @@ async function payment() {
         .map(({ kind, state }) => ({ kind, state }));
       observed.browser = browser.calls();
       observed.turn = paymentTurn(modelRecords());
+      // Diagnostics for a failed verdict: the device steps of the person's chats and every device command.
+      facts.tool_calls = (await sql`select tool, outcome, confirmation_state, left(output::text, 600) as output
+        from subkit.conversation_tool_calls where tool like 'browser%' order by created_at`).map(row => ({ ...row }));
+      facts.device_commands = (await sql`select device_id, kind, state, left(result::text, 300) as result
+        from subkit.device_commands order by created_at`).map(row => ({ ...row }));
     } finally {
       facts.runner_exit = await runner.stop();
       facts.runner_states = runner.states;
