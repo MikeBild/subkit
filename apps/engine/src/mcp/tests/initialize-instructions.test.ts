@@ -40,8 +40,6 @@ function mintKey(): { plaintext: string; prefix: string; hash: string } {
 let suite: McpTestSuite;
 
 beforeAll(async () => {
-  // Under a parallel test run the health summary can take longer than the
-  // production 400 ms wait; give the tests that assert on it enough room.
   setInstructionsTimeoutForTests(10_000);
   suite = await startMcpTestSuite("initialize-instructions");
 });
