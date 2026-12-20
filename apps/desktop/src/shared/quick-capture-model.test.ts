@@ -43,6 +43,21 @@ describe("quick capture state", () => {
     expect(reduceCapture(sending, { type: "queued" })).toEqual({ phase: "queued", itemId: null });
     expect(reduceCapture(INITIAL_CAPTURE, { type: "queued" })).toBe(INITIAL_CAPTURE);
   });
+
+  test("bug #1621: a queued or sent draft cannot be sent again until a new capture begins", () => {
+    expect(canSend("Idee", "queued")).toBe(false);
+    expect(canSend("Idee", "sent")).toBe(false);
+    expect(canSend("Idee", "failed")).toBe(true);
+    expect(canSend("Idee", reduceCapture(INITIAL_CAPTURE, { type: "reset" }).phase)).toBe(true);
+  });
+
+  test("bug #1621: a note that could not be saved keeps the draft for another try", () => {
+    const sending = reduceCapture(INITIAL_CAPTURE, { type: "send" });
+    const unsaved = reduceCapture(sending, { type: "unsaved" });
+    expect(unsaved).toEqual({ phase: "unsaved", itemId: null });
+    expect(canSend("Idee", unsaved.phase)).toBe(true);
+    expect(reduceCapture(INITIAL_CAPTURE, { type: "unsaved" })).toBe(INITIAL_CAPTURE);
+  });
 });
 
 describe("intake note", () => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EMPTY_OUTBOX, enqueueNote, type Outbox } from "../shared/note-outbox.ts";
@@ -9,11 +9,13 @@ import { NoteOutboxFile, outboxSender } from "./note-outbox.ts";
 const now = new Date("2026-12-20T10:00:00.000Z");
 const note = (text: string, id: string) => intakeNote(text, now, id) as IntakeNote;
 
-function memory(initial: Outbox) {
+function memory(initial: Outbox, broken = () => false) {
   return {
     entries: initial,
-    update(change: (outbox: Outbox) => Outbox) {
+    save(change: (outbox: Outbox) => Outbox) {
+      if (broken()) return { ok: false as const, error: new Error("disk full") };
       this.entries = change(this.entries);
+      return { ok: true as const };
     },
   };
 }
@@ -32,7 +34,7 @@ describe("bug #1621: notes captured offline are delivered once after reconnectin
     const send = outboxSender({
       outbox,
       target: () => ({
-        profileId: "p-1",
+        owner: "p-1",
         createNote: async (body) => {
           sent.push(body.client_request_id);
           return `item-${body.client_request_id}`;
@@ -58,7 +60,7 @@ describe("bug #1621: notes captured offline are delivered once after reconnectin
     const send = outboxSender({
       outbox,
       target: () => ({
-        profileId: "p-1",
+        owner: "p-1",
         createNote: async (body) => {
           sent.push(body.client_request_id);
           if (!up) throw new TypeError("fetch failed");
@@ -90,6 +92,32 @@ describe("bug #1621: notes captured offline are delivered once after reconnectin
   });
 });
 
+test("bug #1621: a delivered note that cannot be removed from disk stops the run instead of resending", async () => {
+  let broken = false;
+  const outbox = memory(
+    enqueueNote(enqueueNote(EMPTY_OUTBOX, "p-1", note("one", "r-1")), "p-1", note("two", "r-2")),
+    () => broken,
+  );
+  const sent: string[] = [];
+  const errors: unknown[] = [];
+  const send = outboxSender({
+    outbox,
+    target: () => ({
+      owner: "p-1",
+      createNote: async (body) => {
+        sent.push(body.client_request_id);
+        broken = true;
+        return "item";
+      },
+    }),
+    delivered: () => {},
+    onError: (error) => errors.push(error),
+  });
+  await send();
+  expect(sent).toEqual(["r-1"]);
+  expect(errors).toHaveLength(1);
+});
+
 describe("bug #1621: the outbox survives a restart", () => {
   const dirs: string[] = [];
   afterEach(() => {
@@ -100,15 +128,27 @@ describe("bug #1621: the outbox survives a restart", () => {
     const dir = mkdtempSync(join(tmpdir(), "outbox-"));
     dirs.push(dir);
     const path = join(dir, "quick-notes.json");
-    const first = new NoteOutboxFile(path, (error) => {
-      throw error;
-    });
+    const first = new NoteOutboxFile(path);
     first.load();
     expect(first.entries).toEqual([]);
-    first.update((outbox) => enqueueNote(outbox, "p-1", note("kept", "r-1")));
-    const second = new NoteOutboxFile(path, () => {});
+    expect(first.save((outbox) => enqueueNote(outbox, "p-1", note("kept", "r-1")))).toEqual({
+      ok: true,
+    });
+    const second = new NoteOutboxFile(path);
     second.load();
     expect(second.entries).toEqual(first.entries);
     expect(second.entries[0]?.note.body).toBe("kept");
+  });
+
+  test("a note that cannot be written is not reported as saved and stays out of the outbox", () => {
+    const dir = mkdtempSync(join(tmpdir(), "outbox-"));
+    dirs.push(dir);
+    writeFileSync(join(dir, "file"), "not a directory");
+    const path = join(dir, "file", "quick-notes.json");
+    const outbox = new NoteOutboxFile(path);
+    outbox.load();
+    const saved = outbox.save((entries) => enqueueNote(entries, "p-1", note("lost", "r-1")));
+    expect(saved.ok).toBe(false);
+    expect(outbox.entries).toEqual([]);
   });
 });

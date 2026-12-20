@@ -2,10 +2,21 @@ import { describe, expect, test } from "bun:test";
 import {
   EMPTY_OUTBOX,
   enqueueNote,
+  keepOwners,
   noteDelivered,
+  outboxOwner,
   parseOutbox,
+  signedInOwners,
   waitingFor,
 } from "./note-outbox.ts";
+import {
+  activeProfile,
+  emptyStore,
+  removeProfile,
+  type StoreData,
+  signOutProfile,
+  upsertProfile,
+} from "./profiles.ts";
 import { type IntakeNote, intakeNote } from "./quick-capture-model.ts";
 
 const now = new Date("2026-12-20T10:00:00.000Z");
@@ -54,5 +65,37 @@ describe("bug #1621: quick notes captured offline wait in an outbox", () => {
         ...outbox,
       ]),
     ).toEqual(outbox);
+  });
+});
+
+const ORIGIN = "https://test.invalid";
+
+function signedIn(data: StoreData, installationId: string, cockpitPath: string): StoreData {
+  const next = upsertProfile(data, ORIGIN, { installationId, cockpitPath });
+  return { ...next, activeProfileId: next.profiles[0]?.id ?? null };
+}
+
+describe("bug #1621: a waiting note belongs to the sign-in that captured it", () => {
+  test("another sign-in on the same server is another owner", () => {
+    const first = signedIn(emptyStore(), "installation-a", "/a");
+    const owner = outboxOwner(activeProfile(first));
+    expect(owner).not.toBeNull();
+    const signedOut = signOutProfile(first, activeProfile(first)?.id ?? "");
+    expect(outboxOwner(activeProfile(signedOut))).toBeNull();
+    const second = signedIn(signedOut, "installation-b", "/b");
+    expect(outboxOwner(activeProfile(second))).not.toBeNull();
+    expect(outboxOwner(activeProfile(second))).not.toBe(owner);
+  });
+
+  test("notes of a sign-out, revocation or removed server are discarded", () => {
+    const data = signedIn(emptyStore(), "installation-a", "/a");
+    const owner = outboxOwner(activeProfile(data)) ?? "";
+    const outbox = enqueueNote(EMPTY_OUTBOX, owner, note("one", "r-1"));
+    expect(keepOwners(outbox, signedInOwners(data))).toBe(outbox);
+    const profileId = activeProfile(data)?.id ?? "";
+    expect(keepOwners(outbox, signedInOwners(signOutProfile(data, profileId)))).toEqual([]);
+    expect(keepOwners(outbox, signedInOwners(removeProfile(data, profileId)))).toEqual([]);
+    const again = signedIn(removeProfile(data, profileId), "installation-b", "/b");
+    expect(keepOwners(outbox, signedInOwners(again))).toEqual([]);
   });
 });
