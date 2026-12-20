@@ -57,3 +57,10 @@ Deeper dependents are covered by the nightly full suite (`.github/workflows/full
 
 Docker is probed at most once, and only when the selection contains a Docker-only test. Every
 other selected test still runs.
+
+## Working directory
+
+Each selected test runs from the repository root, except tests under `apps/desktop/`: they run
+from `apps/desktop` with a path relative to it (`testInvocation` in
+`apps/engine/scripts/audit/import-graph.ts`), so the test preload in `apps/desktop/bunfig.toml`
+applies and the desktop render tests load a single copy of React.
