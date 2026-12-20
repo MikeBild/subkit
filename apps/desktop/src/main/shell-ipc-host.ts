@@ -2,6 +2,7 @@ import { desktopSettingsPatch } from "../shared/ipc.ts";
 import { findProfile } from "../shared/profiles.ts";
 import { connectShown } from "../shared/shell-session.ts";
 import { diagnosticsBundle } from "./diagnostics.ts";
+import { openNotificationSettings } from "./notification-settings.ts";
 import { checkAddress, checkInvite } from "./server-checks.ts";
 import type { ShellCore } from "./shell-core.ts";
 import type { ShellIpcHost } from "./shell-ipc.ts";
@@ -33,6 +34,7 @@ export function shellIpcHost(core: ShellCore): ShellIpcHost {
       await device.permissionsChecked();
       core.render();
     },
+    openNotificationSettings: () => openNotificationSettings(),
     restartApp: () => {
       if (device.permissions.relaunch()) core.quit();
     },

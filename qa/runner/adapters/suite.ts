@@ -34,6 +34,16 @@ async function teardownVerified(evidenceDir: string, required: boolean): Promise
   return teardownClean(teardown);
 }
 
+// A launcher that stops before its receipt names the stage and cause in runner.json `error`.
+async function launcherError(evidenceDir: string): Promise<string | undefined> {
+  const runner = await readJson(join(evidenceDir, "runner.json"));
+  const error =
+    typeof runner === "object" && runner !== null && !Array.isArray(runner)
+      ? (runner as Record<string, unknown>).error
+      : undefined;
+  return typeof error === "string" && error.trim() ? error.trim().slice(0, 500) : undefined;
+}
+
 async function requiredFilesPresent(
   evidenceDir: string,
   files: readonly string[] | undefined,
@@ -183,6 +193,7 @@ export async function executeSuite(
       receipt,
       cleanupVerified,
       evidenceComplete,
+      launcherError: result.exitCode === 0 ? undefined : await launcherError(evidenceDir),
     },
     evidenceDir,
     logPath,
