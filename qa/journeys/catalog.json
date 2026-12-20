@@ -651,6 +651,7 @@
         "chat-first-11-tray-capture-offline-queued",
         "chat-first-13-desktop-tray-report-problem",
         "desktop-allow-app",
+        "desktop-allow-app-from-ask-then-step-runs",
         "desktop-allow-folder-read-and-write",
         "desktop-allow-folder-read-only",
         "desktop-allow-website-origin",
@@ -670,6 +671,7 @@
         "desktop-connect-reports-sign-in-unsupported",
         "desktop-correct-malformed-invitation-input",
         "desktop-create-workspace-signs-in-through-browser",
+        "desktop-decline-app-ask-nothing-done",
         "desktop-device-step-refused-after-folder-removed",
         "desktop-first-start-shows-welcome-without-profile",
         "desktop-home-folder-refused",
@@ -38701,7 +38703,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2025
+        "line": 2028
       },
       "suite": "desktop-nightly"
     },
@@ -38752,35 +38754,43 @@
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "Allowing an app in the ask lets the retried chat step run",
-      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files; personal use on, the signed app given Accessibility and Screen Recording (taken back afterwards), one window of a signed third-party app with a team id (Google Chrome on the hosted image) that is not allowed, and a scripted chat model that lists the windows and reads that app's window.",
       "action": "Ask the chat to read a window of an app that is not allowed; select Allow in the ask; the chat retries.",
       "expected": "The ask names the app; after Allow the app is listed under Apps and the retried step reads the window.",
-      "readback": "local-allowances.json apps contains the bundle id with its team id; second tool result is done.",
+      "readback": "The ask's texts through Accessibility name the app; the Engine's tool results to the model: the computer_snapshot of the app's window is done after Allow; local-allowances.json apps holds the bundle id with the team id codesign reports for the app; GET /v1/devices allowance_counts.app is one more than before the chat.",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "status": "automated",
       "criteria": [
         "The ask names the app.",
         "After Allow the retried step runs.",
         "The app keeps its signed identity in the allowances."
-      ]
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2066
+      },
+      "suite": "desktop-nightly"
     },
     {
       "id": "desktop-decline-app-ask-nothing-done",
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "Declining the app ask leaves the app untouched",
-      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files; personal use on, the signed app given Accessibility and Screen Recording (taken back afterwards), one window of a signed third-party app with a team id (Google Chrome on the hosted image) that is not allowed, and a scripted chat model that lists the windows and reads that app's window.",
       "action": "Ask the chat to use an app that is not allowed; select Don’t allow.",
       "expected": "The app is not added and the chat reports that nothing was sent.",
-      "readback": "local-allowances.json apps unchanged; tool result refused.",
+      "readback": "The ask appears and is answered with Don’t allow; local-allowances.json apps has no entry for the bundle id and GET /v1/devices allowance_counts.app is unchanged; every Engine tool result for a step on the app's window is refused with nothing_changed and none read the window.",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "status": "automated",
       "criteria": [
         "The app is not added.",
         "Nothing is sent to the app."
-      ]
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2081
+      },
+      "suite": "desktop-nightly"
     },
     {
       "id": "desktop-terminal-never-asked",

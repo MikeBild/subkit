@@ -343,3 +343,58 @@ test("AC-1/AC-2/AC-5: both journeys run in the black-box launcher suite on main"
     expect(selected.map((entry) => entry.name)).toEqual(["launcher-qa14476-desktop-chat"]);
   }
 });
+
+// QA-14480 journeys 3 and 4: the app ask lives in the signed Desktop's main process, so both journeys join
+// the signed-release desktop-nightly suite (qa/desktop/nightly/app_ask.py).
+const ALLOW_ID = "desktop-allow-app-from-ask-then-step-runs";
+const DECLINE_ID = "desktop-decline-app-ask-nothing-done";
+const signedRelease = validateSubject({
+  kind: "release",
+  tag: "v14.18.3",
+  version: "14.18.3",
+  commit: "a".repeat(40),
+  engineImage: "example.invalid/subkit:14.18.3",
+  artifactSha256: "b".repeat(64),
+  assetDigests: { "subkit-desktop-mac-arm64.dmg": "b".repeat(64) },
+});
+
+test("AC-3/AC-4: both app-ask journeys are automated in desktop-nightly with their criteria", async () => {
+  const catalog = parseCatalog(await Bun.file("qa/journeys/catalog.json").json());
+  for (const [id, criteria] of [
+    [
+      ALLOW_ID,
+      [
+        "The ask names the app.",
+        "After Allow the retried step runs.",
+        "The app keeps its signed identity in the allowances.",
+      ],
+    ],
+    [DECLINE_ID, ["The app is not added.", "Nothing is sent to the app."]],
+  ] as const) {
+    const journey = catalog.journeys.find((entry) => entry.id === id);
+    expect(journey?.status).toBe("automated");
+    expect(journey?.suite).toBe("desktop-nightly");
+    expect(journey?.criteria).toEqual([...criteria]);
+    expect(catalog.suites["desktop-nightly"]?.cases).toContain(id);
+    const selected = selectSuites(catalog, { platform: "macos-arm64", subject: signedRelease, only: [id] });
+    expect(selected.map((entry) => entry.name)).toEqual(["desktop-nightly"]);
+  }
+  const listed = Bun.spawnSync(["python3", "qa/desktop/nightly/run.py", "--list", "--only", ALLOW_ID, DECLINE_ID]);
+  expect(listed.exitCode).toBe(0);
+  expect(JSON.parse(listed.stdout.toString()).ids).toEqual([ALLOW_ID, DECLINE_ID]);
+});
+
+test("AC-3/AC-4: the app-ask verdicts and the scripted model reject every violated criterion", () => {
+  const result = Bun.spawnSync(["python3", "-m", "unittest", "qa/desktop/nightly/test_app_ask.py"], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  expect(result.exitCode, result.stderr.toString()).toBe(0);
+});
+
+test("edge: off Apple Silicon macOS the app-ask journeys exit 77 (blocked), not failed", () => {
+  if (process.platform === "darwin") return;
+  const result = Bun.spawnSync(["python3", "qa/desktop/nightly/local.py", "--only", ALLOW_ID, DECLINE_ID]);
+  expect(result.exitCode).toBe(77);
+  expect(result.stderr.toString()).toContain("Apple Silicon macOS");
+});

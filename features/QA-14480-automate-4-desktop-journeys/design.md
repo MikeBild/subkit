@@ -49,3 +49,40 @@ Readback, independent of the chat answer:
 
 The expected behaviour comes from the criteria and the guide (`subkit-desktop.en.md:188`, “Reading and
 preparing run without a question. Opening a page …”).
+
+## Part 2: journeys 3 and 4 in desktop-nightly
+
+Both journeys sign in to the bundled Engine fixture (`signin_fixture=True`), switch on personal use in the
+continuation and set the new `Journey.app_ask` (`"allow"` or `"decline"`). `run.py` then hands over to
+`app_ask.run` while the signed app keeps running.
+
+| File | Role |
+|---|---|
+| `qa/desktop/nightly/app_ask.py` | Pure core: `prompt`, `ask_steps` (driver steps that wait for “Allow SubKit to use “{app}”?”, keep its texts and press **Allow** or **Don’t allow**), `decide` (scripted model: `computer_apps`, then `computer_snapshot` of the target's window marked `needs_allowance`, one retry after an “asked the person” refusal for Allow, never after a decline), `summarize`, `verdicts`, `team_of`. Shell: `serve` (OpenAI-compatible endpoint, records every request in a private temp folder), `identity` (plutil/codesign), `grant_permissions`/`revoke_permissions`, `open_target`, `run` |
+| `qa/desktop/nightly/journeys.py` | `Journey.app_ask`, the two journey entries, `check_app_ask` |
+| `qa/desktop/nightly/run.py` | Grants before the first phase (taken back with the fixtures), the app-ask hand-over after the continuation, `app-ask.json` evidence, skip without `QA_SIGNIN_READBACK_KEY` |
+| `qa/desktop/nightly/test_app_ask.py` | Unit tests of model, verdicts, codesign parsing and registration |
+| `qa/runner/qa14480.test.ts` | Catalog registration, `run.py --list`, the Python tests, exit 77 off macOS |
+
+Given (harness, not product): the signed app gets Accessibility and Screen Recording for its bundle id in the
+system TCC database (the guide's precondition for **Apps**, `subkit-desktop.en.md:171`); only rows this run
+inserted are deleted afterwards. One window of a signed third-party app with a team id that is not allowed:
+Google Chrome from the hosted image (`QA_APP_ASK_TARGET` overrides the path), started with a profile of its
+own. The Cockpit chat is opened by the fixture person in a signed-in browser session
+(`vault_native.open_chat`), because device tools need a browser session; the model points at the scripted
+endpoint through the runtime settings (`vault_native.configure_model`).
+
+Readback, independent of the Desktop window:
+
+- Journey 3: the ask's texts (Accessibility) contain the app's display name; the Engine's tool result for
+  `computer_snapshot` on the target window is `ok` with a snapshot after Allow; `local-allowances.json` apps
+  holds exactly one entry with the bundle id and the team id `codesign` reports; GET /v1/devices
+  `allowance_counts.app` is one more than before the chat.
+- Journey 4: the ask appeared and was answered with **Don’t allow**; no `local-allowances.json` entry for the
+  bundle id and `allowance_counts.app` unchanged; every Engine tool result for a step on the target window is
+  refused with `nothing_changed` and none read the window.
+
+No app tools offered, the target not listed as an app to allow, an unreadable device listing or a failed
+setup are harness gaps (inconclusive), never a pass. Off Apple Silicon macOS `local.py` exits 77 (blocked);
+`bun qa/runner/cli.ts run --target main --only <id>` lists both as `not_run` (desktop-nightly runs the signed
+release only), like `desktop-personal-on-installs-browser`.

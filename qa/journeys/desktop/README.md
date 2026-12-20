@@ -1,6 +1,6 @@
 # Desktop journeys
 
-101 journeys, 93 automated. Generated from `qa/journeys/catalog.json`.
+101 journeys, 95 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -100,8 +100,8 @@
 | [desktop-personal-on-installs-browser](desktop-personal-on-installs-browser.md) | Turning on personal use installs the browser without allowing a website | automated |
 | [desktop-chat-opens-public-website-with-no-allowed-sites](desktop-chat-opens-public-website-with-no-allowed-sites.md) | The chat opens a public website on the Mac without an allowance | automated |
 | [desktop-private-address-refused-without-ask](desktop-private-address-refused-without-ask.md) | A private address stays refused in the chat | automated |
-| [desktop-allow-app-from-ask-then-step-runs](desktop-allow-app-from-ask-then-step-runs.md) | Allowing an app in the ask lets the retried chat step run | spec only |
-| [desktop-decline-app-ask-nothing-done](desktop-decline-app-ask-nothing-done.md) | Declining the app ask leaves the app untouched | spec only |
+| [desktop-allow-app-from-ask-then-step-runs](desktop-allow-app-from-ask-then-step-runs.md) | Allowing an app in the ask lets the retried chat step run | automated |
+| [desktop-decline-app-ask-nothing-done](desktop-decline-app-ask-nothing-done.md) | Declining the app ask leaves the app untouched | automated |
 | [desktop-terminal-never-asked](desktop-terminal-never-asked.md) | Terminal is never offered in the ask | spec only |
 | [desktop-new-website-keeps-runner-running](desktop-new-website-keeps-runner-running.md) | Allowing a website keeps an open chat browser session running | spec only |
 | [desktop-allowed-app-survives-relaunch](desktop-allowed-app-survives-relaunch.md) | An app allowed from the ask is still allowed after a relaunch | spec only |

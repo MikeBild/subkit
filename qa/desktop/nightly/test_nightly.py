@@ -50,8 +50,8 @@ class CatalogTest(unittest.TestCase):
     def test_ids_unique_and_baseline_size(self):
         catalog = journeys.by_id()
         self.assertGreaterEqual(len(catalog), 40)
-        # QA-14476 adds desktop-personal-on-installs-browser.
-        self.assertLessEqual(len(catalog), 54 + 13 + 3)
+        # QA-14476 adds desktop-personal-on-installs-browser; QA-14480 the allow and decline app-ask journeys.
+        self.assertLessEqual(len(catalog), 54 + 13 + 5)
         self.assertEqual({j.vault_plan for j in catalog.values() if j.vault_plan},
                          {"sign-in", "ask-first", "ticket", "redaction", "pay", "lookalike", "no-login",
                           "binding", "pay-expiry", "pay-drop", "pay-injection", "pay-injection-model", "pay-frame"})

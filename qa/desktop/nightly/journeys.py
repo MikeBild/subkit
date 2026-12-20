@@ -80,6 +80,9 @@ class Journey:
     # Stop the fixture Engine (QA_SIGNIN_ENGINE_CONTROL stop) before phase 1, start it again after
     # phase 1 and run these steps on the same process while it reconnects.
     engine_outage: list = field(default_factory=list)
+    # QA-14480: after the continuation the person asks the chat to read a window of an app that is not
+    # allowed and answers the Desktop's ask with "allow" or "decline" (app_ask.py); HTTP readback of the device.
+    app_ask: str | None = None
 
 
 # ---------------------------------------------------------------- steps
@@ -2036,6 +2039,56 @@ journey(
     continuation=[*REGISTERED, *LOCAL, *ENABLE_LOCAL, tab("Websites"), {"op": "sleep", "seconds": 2},
                   shot("personal-on-no-website.png")],
     check=check_personal_browser)
+
+
+# ------------------------------------------------- the app ask in the chat (QA-14480)
+# Signs in to the bundled Engine fixture and switches on personal use. The runner (run.py) then opens one
+# window of a signed third-party app, lets a scripted model read it from a Cockpit chat and answers the
+# Desktop's ask through Accessibility (app_ask.py). Readback: the Engine's tool results, local-allowances.json
+# and GET /v1/devices allowance_counts.app.
+
+import app_ask  # noqa: E402
+
+APP_ASK_BASIS = [(GUIDE, 149, "| **Apps** | Reads and uses buttons and fields in an app window, types and takes "
+                              "redacted screenshots. | Apps, chosen one by one |"),
+                 (COPY, 738, "en: \"Allow SubKit to use “{app}”?\","),
+                 (COPY, 744, '"askApp.allow": { de: "Erlauben", en: "Allow" },'),
+                 (COPY, 745, '"askApp.deny": { de: "Nicht erlauben", en: "Don’t allow" },')]
+PERSONAL_ON = [*REGISTERED, *LOCAL, *ENABLE_LOCAL, {"op": "sleep", "seconds": 3}, shot("personal-on.png")]
+
+
+def check_app_ask(ctx):
+    return [signed_in(ctx), *app_ask.verdicts(ctx.journey.app_ask, ctx.app_ask or {"error": "the chat did not run"},
+                                              ctx.read_json("local-allowances.json"))]
+
+
+journey(
+    id="desktop-allow-app-from-ask-then-step-runs",
+    title="Allowing an app in the ask lets the retried chat step run",
+    persona="Desktop user who lets SubKit act on their Mac from the chat",
+    action="Sign in, switch on Let chat and tasks use this Mac, ask the chat to read a window of an app that is "
+           "not allowed, select Allow in the ask; the chat retries.",
+    expected="The ask names the app; after Allow the retried step reads the window and the app is allowed with its "
+             "bundle id and team id.",
+    basis=APP_ASK_BASIS,
+    signin_fixture=True, app_ask="allow", timeout=420,
+    phases=[SIGNED_IN],
+    continuation=PERSONAL_ON,
+    check=check_app_ask)
+
+
+journey(
+    id="desktop-decline-app-ask-nothing-done",
+    title="Declining the app ask leaves the app untouched",
+    persona="Desktop user who lets SubKit act on their Mac from the chat",
+    action="Sign in, switch on Let chat and tasks use this Mac, ask the chat to use an app that is not allowed, "
+           "select Don’t allow.",
+    expected="The app is not added and every step on its window is refused with nothing sent.",
+    basis=APP_ASK_BASIS,
+    signin_fixture=True, app_ask="decline", timeout=420,
+    phases=[SIGNED_IN],
+    continuation=PERSONAL_ON,
+    check=check_app_ask)
 
 
 def by_id():

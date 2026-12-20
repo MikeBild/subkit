@@ -46,6 +46,8 @@ from provenance import HARNESS_FILES
 import vault_native
 import tray_journeys
 import personal_browser
+import app_ask
+import vault_readback
 import vault_browser
 import receiver as receiver_module  # noqa: E402
 import signin_fixture  # noqa: E402
@@ -308,6 +310,9 @@ class Context:
         self.nonce = "qa-tray-" + os.urandom(4).hex()
         self.outage: dict = {}
         self.readback: dict | None = None
+        # QA-14480: the macOS permissions given for the app-ask journeys and their observation (app_ask.py).
+        self.app_grants: dict | None = None
+        self.app_ask: dict | None = None
 
     def engine_requests(self):
         return engine_requests_since(self.engine_log_offset)
@@ -706,6 +711,17 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             if signin_browser.get("status") != "ready":
                 stage = "browser sign-in" if journey.signin_fixture else "browser hand-off"
                 harness_error = f"{stage}: {signin_browser.get('reason', 'default browser not set')}"
+        if journey.app_ask and not blocked and not harness_error:
+            # Given (QA-14480): Apps needs Accessibility and Screen Recording for the signed app; only the grants
+            # inserted here are taken back when the journey ends.
+            try:
+                with (app / "Contents/Info.plist").open("rb") as info:
+                    signed_bundle = plistlib.load(info).get("CFBundleIdentifier") or catalog.BUNDLE_ID
+                ctx.app_grants = app_ask.grant_permissions(signed_bundle)
+                fixtures.callback(app_ask.revoke_permissions, ctx.app_grants)
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                ctx.app_grants = {"error": f"{type(error).__name__}: {str(error)[:200]}"}
+            result["app_grants"] = ctx.app_grants
         log_window = LogWindow()
         window_start = utc()
         for index, phase in enumerate(phases if not blocked and not harness_error else []):
@@ -799,6 +815,28 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                             min(time.time() + DEVICE_READBACK_SECONDS, deadline - 30), ctx.profile)
                         (work / "http-readback.json").write_text(
                             json.dumps(ctx.readback, indent=1, ensure_ascii=False) + "\n")
+                    if journey.app_ask and continued.get("status") == "completed" and not harness_error:
+                        def ask_steps(directory, steps, limit=45):
+                            directory.mkdir(parents=True, exist_ok=True)
+                            script, transcript = directory / "script.json", directory / "transcript.json"
+                            script.write_text(json.dumps(steps, ensure_ascii=False))
+                            try:
+                                subprocess.run([str(driver), str(process.pid), str(script), str(transcript),
+                                                str(directory)], timeout=max(1, min(limit, deadline - time.time())),
+                                               capture_output=True, env=driver_env(journey))
+                            except subprocess.TimeoutExpired:
+                                return {"status": "timeout"}
+                            return json.loads(transcript.read_text()) if transcript.exists() else {}
+
+                        try:
+                            ctx.app_ask = app_ask.run(ctx, journey.app_ask, ask_steps, deadline,
+                                                      engine_factory=vault_readback.FixtureEngine,
+                                                      open_chat=vault_native.open_chat,
+                                                      configure_model=vault_native.configure_model)
+                        except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
+                            ctx.app_ask = {"error": f"app ask setup or readback failed ({type(error).__name__}: "
+                                                    f"{str(error)[:200]})"}
+                        (work / "app-ask.json").write_text(json.dumps(ctx.app_ask, indent=1, ensure_ascii=False) + "\n")
                     if journey.vault_plan and continued.get("status") == "completed" and not harness_error:
                         try:
                             def desktop_steps(directory, steps, limit=45):
@@ -1362,7 +1400,7 @@ def skip_reason(journey, skips: dict, previous=None) -> str | None:
     if journey.signin_fixture and not all(os.environ.get(k) for k in (
             "QA_SIGNIN_ORIGIN", "QA_SIGNIN_IDP_ORIGIN", "QA_SIGNIN_ENGINE_LOG", "QA_SIGNIN_DRIVER")):
         return "skipped: the bundled Engine sign-in fixture did not start in this run"
-    if (journey.http_readback or journey.device_readback) and not os.environ.get("QA_SIGNIN_READBACK_KEY"):
+    if (journey.http_readback or journey.device_readback or journey.app_ask) and not os.environ.get("QA_SIGNIN_READBACK_KEY"):
         return "skipped: the sign-in fixture provided no readback key for the independent HTTP readback"
     if journey.engine_outage and not os.environ.get("QA_SIGNIN_ENGINE_CONTROL"):
         return "skipped: the sign-in fixture cannot stop and restart its Engine (QA_SIGNIN_ENGINE_CONTROL)"
