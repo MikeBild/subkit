@@ -40,10 +40,14 @@ function mintKey(): { plaintext: string; prefix: string; hash: string } {
 let suite: McpTestSuite;
 
 beforeAll(async () => {
+  // Under a parallel test run the health summary can take longer than the
+  // production 400 ms wait; give the tests that assert on it enough room.
+  setInstructionsTimeoutForTests(10_000);
   suite = await startMcpTestSuite("initialize-instructions");
 });
 
 afterAll(async () => {
+  setInstructionsTimeoutForTests();
   resetMetricsRegistryForTests();
   _resetRssHighWaterForTests();
   await suite.cleanup();
@@ -54,16 +58,11 @@ describe("mcp initialize — instructions field", () => {
     resetMetricsRegistryForTests();
     _resetRssHighWaterForTests();
 
-    setInstructionsTimeoutForTests(10_000);
-    try {
-      const client = await suite.connect();
-      const instructions = client.getInstructions();
-      expect(typeof instructions).toBe("string");
-      expect(instructions!.length).toBeGreaterThan(0);
-      expect(instructions).toContain("All clear — nothing needs your attention.");
-    } finally {
-      setInstructionsTimeoutForTests();
-    }
+    const client = await suite.connect();
+    const instructions = client.getInstructions();
+    expect(typeof instructions).toBe("string");
+    expect(instructions!.length).toBeGreaterThan(0);
+    expect(instructions).toContain("All clear — nothing needs your attention.");
   });
 
   test("tenant with pending failures gets a non-empty instructions string carrying the headline", async () => {
