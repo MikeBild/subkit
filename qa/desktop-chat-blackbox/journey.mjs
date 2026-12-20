@@ -177,18 +177,20 @@ const commandsOf = async id => (await sql`select kind, state from subkit.device_
   .map(({ kind, state }) => ({ kind, state }));
 
 /** The person answers the open confirmation cards of their chat for `tool` with a plain yes, as the
- * Cockpit does (GET /v1/conversations/{id}/cards, then the card's act route). */
+ * Cockpit does (GET /v1/conversations/{id}/cards, then the card's act route, both with the header the
+ * Cockpit sends on every request). */
 const lastSeen = {};
 async function answerCards(conversationId, tool, log) {
   const path = journey.prefix() + '/v1/conversations/' + conversationId + '/cards';
-  const cards = await journey.api(path, { session: true });
+  const cockpit = { 'x-subkit-client': 'cockpit' };
+  const cards = await journey.api(path, { session: true, headers: cockpit });
   lastSeen.cards = { status: cards.status, cards: (cards.result?.cards ?? []).map(entry => ({ kind: entry.kind, state: entry.state,
     tool_name: entry.tool_name, target: entry.input?.target?.tool ?? null })) };
   let answered = false;
   for (const card of cards.result?.cards ?? []) {
     if (card.state !== 'open' || card.input?.target?.tool !== tool) continue;
     const act = await journey.api(path + '/' + card.id + '/act',
-      { session: true, method: 'POST', body: { action: 'answer', output: { confirmed: true } } });
+      { session: true, method: 'POST', headers: cockpit, body: { action: 'answer', output: { confirmed: true } } });
     log.push({ tool, status: act.status, code: act.result?.code ?? null });
     answered = true;
   }
