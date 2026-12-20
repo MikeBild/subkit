@@ -70,6 +70,15 @@ export async function exercise(index,{request,mcp,wait=ms=>new Promise(done=>set
  const products=async()=>(await request('/v1/settings/products',{as:'writer'})).value??{};
  const setProducts=value=>request('/v1/settings/products',{method:'PUT',as:'writer',body:{value}});
  const entry=bucket=>({assistant_workflow_id:crypto.randomUUID(),execution_environment:'dev',budget_bucket:bucket});
+ // An app shows up once a workspace workflow carries its product ID (onboarding steps 2 to 5): create its assistant workflow.
+ let connector;
+ const assistant=async(product,config)=>{
+  connector??=await request('/v1/connectors',{method:'POST',as:'writer',body:{slug:'qa14478-receiver-'+index,name:'Synthetic receiver '+index,driver:'http',environment:'dev',auth_type:'none',base_url:'https://receiver.example.test'}});
+  return request('/v1/workflows',{method:'POST',as:'writer',body:{id:config.assistant_workflow_id,slug:product+'-assistant',name:product+' assistant',
+   product_id:product,required_caller_kind:'user',execution_privacy:'sensitive',
+   input_schema:{type:'object',required:['unit'],properties:{unit:{type:'string'}}},
+   steps:[{id:'meter',kind:'request',method:'GET',connector_id:connector.id,path:'/stock'},{id:'result',kind:'transform',language:'javascript',expression:'return {units:1};'}]}});
+ };
  try {
   if(index===0) {
    const east='qa14478-bucket-east',west='qa14478-bucket-west';
@@ -77,6 +86,7 @@ export async function exercise(index,{request,mcp,wait=ms=>new Promise(done=>set
    const prior=await products();
    const config={...prior,[east]:entry(actual.bucket),[west]:entry(actual.neighborBucket)};
    await setProducts(config);
+   await assistant(east,config[east]);await assistant(west,config[west]);
    // Settings activate asynchronously; wait only until both apps are configured.
    await until(()=>configured(west),view=>view?.configured===true,wait);
    await until(()=>configured(east),view=>view?.configured===true,wait);
@@ -93,7 +103,9 @@ export async function exercise(index,{request,mcp,wait=ms=>new Promise(done=>set
    Object.assign(actual,{withProvider:east,app:west});
    const {tenant_slug}=await request('/v1/identity/whoami',{as:'writer'});
    const providers=(await request('/v1/settings/auth.providers',{as:'writer'})).value??[];
-   await setProducts({...(await products()),[east]:entry('qa14478-signin-east'),[west]:entry('qa14478-signin-west')});
+   const config={[east]:entry('qa14478-signin-east'),[west]:entry('qa14478-signin-west')};
+   await setProducts({...(await products()),...config});
+   await assistant(east,config[east]);await assistant(west,config[west]);
    await request('/v1/settings/auth.providers',{method:'PUT',as:'writer',body:{value:[...providers,{
     protocol:'oidc_bearer',id:east,label:'Synthetic east sign-in',issuer_url:'https://idp.example.test/'+east,
     jwks_uri:'https://idp.example.test/'+east+'/jwks',audience:east,algorithms:['ES256'],
@@ -111,7 +123,9 @@ export async function exercise(index,{request,mcp,wait=ms=>new Promise(done=>set
    const fresh='qa14478-users-new';
    actual.app=fresh;
    actual.members=(await request('/v1/identity/users',{as})).total??null;
-   await setProducts({...(await products()),[fresh]:entry('qa14478-users')});
+   const config=entry('qa14478-users');
+   await setProducts({...(await products()),[fresh]:config});
+   await assistant(fresh,config);
    actual.configured=(await until(()=>configured(fresh),view=>view?.configured===true,wait))?.configured??null;
    const detail=await mcp('get_app',{id:fresh}),list=await mcp('list_apps',{});
    const direct=await app(fresh),httpList=await request('/v1/apps',{as});
