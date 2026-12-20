@@ -7,10 +7,10 @@ CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.  
 **When:** Create a workflow:read key, read its saved grants independently, and test both read and write with a separate HTTP caller.  
 **Read back through:** Signed Linux CLI and independent HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14477-cli`
 
 **Then (acceptance criteria):**
 
 1. A named key works for workflow reads and cannot change workflows. The key value is shown only at issuance.
 
-Harness: [`qa/cli/lifecycle/journey.mjs`](../../../qa/cli/lifecycle/journey.mjs)
+Harness: [`qa/cli/qa14477/cases.mjs`](../../../qa/cli/qa14477/cases.mjs)

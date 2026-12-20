@@ -6629,6 +6629,24 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14477-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14477/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-force-retransmission-of-known-content",
+        "cli-issue-least-privilege-key-once",
+        "cli-knowledge-restore-bundle"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14475-cockpit": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -7203,12 +7221,21 @@
       "surface": "cli",
       "persona": "CLI operator delivering a file",
       "goal": "Force a fresh transfer of a previously delivered file",
-      "channel": "CLI",
-      "status": "spec-only",
+      "given": "A disposable SubKit installation built from the subject under test: signed Linux CLI and Engine, synthetic credentials, a 6 MiB file delivered once before and independent loopback HTTP.",
+      "action": "Deliver the file, repeat the plain upload as the deduplicated control, then force a fresh transfer of the same file with files upload --no-dedup.",
+      "expected": "Uploading a previously delivered file again with --no-dedup transfers its bytes anew and creates a new file record with identical content, while the earlier record stays unchanged.",
+      "readback": "The forced upload sent its bytes once and answered a new file ID. A separately invited administrator read the earlier and the new record as ready with the delivered size and SHA-256, downloaded the new record with the same SHA-256 and found both in the file inventory.",
+      "channel": "Signed Linux CLI and independent HTTP",
+      "source": {
+        "path": "qa/cli/qa14477/cases.mjs",
+        "line": 1
+      },
+      "status": "automated",
       "criteria": [
-        "Force a fresh transfer of a previously delivered file"
+        "Uploading a previously delivered file again with --no-dedup transfers its bytes anew and creates a new file record with identical content, while the earlier record stays unchanged."
       ],
-      "issue": 586
+      "issue": 586,
+      "suite": "launcher-qa14477-cli"
     },
     {
       "id": "cli-issue-least-privilege-key-once",
@@ -7218,16 +7245,17 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Create a workflow:read key, read its saved grants independently, and test both read and write with a separate HTTP caller.",
       "expected": "A named key works for workflow reads and cannot change workflows. The key value is shown only at issuance.",
-      "readback": "The inventory showed the named key with workflow:read and no plaintext. It read workflows with HTTP 200 and its metadata write got 403. The workflow stayed unchanged until the administrator's control update persisted.",
+      "readback": "A separately invited administrator's key inventory showed the named key with only workflow:read and without the key value; apikeys list showed it without the value too. The key read the workflow list and detail with HTTP 200, its rename got 403 and the workflow stayed unchanged until the administrator's own rename persisted.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/lifecycle/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14477/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A named key works for workflow reads and cannot change workflows. The key value is shown only at issuance."
-      ]
+      ],
+      "suite": "launcher-qa14477-cli"
     },
     {
       "id": "cli-knowledge-restore-bundle",
@@ -7236,13 +7264,18 @@
       "goal": "Recover the original content from a previous knowledge bundle version",
       "given": "Synthetic knowledge in an isolated Cloud Linux tenant. Real-provider semantic search was outside scope. The bundle used topic.md because the root index is deliberately skipped.",
       "action": "Reimport the changed topic as version 2 on the same source, restore version 1 as current version 3, and independently verify the original content hash.",
-      "expected": "Nach dem erneuten Import und der Wiederherstellung bleibt die Quellen-ID gleich. Die dritte Version ist aktuell und ihr Inhalts-Hash entspricht dem der ersten Version.",
-      "readback": "Nach dem Import von v1, der Änderung auf v2 und der Wiederherstellung zeigte die Historie v3 als aktuell. v1 und v2 blieben als frühere Versionen sichtbar. Der Prüflauf verglich den Inhalts-Hash von v3 mit v1 und endete mit Exitcode 0.",
+      "expected": "After the reimport and the restore, the source ID stays the same. The third version is current and its content hash equals that of the first version.",
+      "readback": "Import, reimport and restore ran through the CLI on one slug. A separately invited administrator found one source with that slug and the history 3, 2, 1 with only version 3 current. Version 3's content hash equalled version 1's, version 2's differed, and the stored topic.md of versions 1 and 3 hashed to the original file.",
       "channel": "Released CLI and public HTTP API",
-      "status": "spec-only",
+      "source": {
+        "path": "qa/cli/qa14477/cases.mjs",
+        "line": 1
+      },
+      "status": "automated",
       "criteria": [
-        "Nach dem erneuten Import und der Wiederherstellung bleibt die Quellen-ID gleich. Die dritte Version ist aktuell und ihr Inhalts-Hash entspricht dem der ersten Version."
-      ]
+        "After the reimport and the restore, the source ID stays the same. The third version is current and its content hash equals that of the first version."
+      ],
+      "suite": "launcher-qa14477-cli"
     },
     {
       "id": "cli-knowledge-source-lifecycle",

@@ -4,9 +4,13 @@ CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 
 **Goal:** Force a fresh transfer of a previously delivered file  
 **Who:** CLI operator delivering a file  
-**Read back through:** CLI  
-**Status:** spec only, waiting for a harness · [#586](https://github.com/MikeBild/subkit/issues/586)
+**Given:** A disposable SubKit installation built from the subject under test: signed Linux CLI and Engine, synthetic credentials, a 6 MiB file delivered once before and independent loopback HTTP.  
+**When:** Deliver the file, repeat the plain upload as the deduplicated control, then force a fresh transfer of the same file with files upload --no-dedup.  
+**Read back through:** Signed Linux CLI and independent HTTP  
+**Status:** automated · suite `launcher-qa14477-cli` · [#586](https://github.com/MikeBild/subkit/issues/586)
 
 **Then (acceptance criteria):**
 
-1. Force a fresh transfer of a previously delivered file
+1. Uploading a previously delivered file again with --no-dedup transfers its bytes anew and creates a new file record with identical content, while the earlier record stays unchanged.
+
+Harness: [`qa/cli/qa14477/cases.mjs`](../../../qa/cli/qa14477/cases.mjs)
