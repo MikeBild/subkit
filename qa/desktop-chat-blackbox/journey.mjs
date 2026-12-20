@@ -115,6 +115,8 @@ function fakeBrowser() {
   const log = join(dir, 'calls.jsonl');
   writeFileSync(log, '');
   writeFileSync(state, JSON.stringify({ version: BROWSER_VERSION, log, url: 'about:blank', ...CHECKOUT }));
+  // The installed browser's folder (data_dir/browser), the working directory of every browser call.
+  mkdirSync(join(tree, 'browser', 'browser', 'tmp'), { recursive: true });
   const cli = join(dir, 'agent-browser');
   writeFileSync(cli, `#!/bin/sh\nexec node '${join(import.meta.dir, 'fake-agent-browser.mjs')}' '${state}' "$@"\n`);
   chmodSync(cli, 0o755);
