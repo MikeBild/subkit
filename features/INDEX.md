@@ -59,3 +59,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-14471 | Automate 4 desktop journeys | Spec ready | features/QA-14471-automate-4-desktop-journeys |
 | QA-14474 | Automate 3 http journeys | Spec ready | features/QA-14474-automate-3-http-journeys |
 | QA-14475 | Automate 3 cockpit journeys | Spec ready | features/QA-14475-automate-3-cockpit-journeys |
+| QA-14478 | Automate 3 mcp journeys | Spec ready | features/QA-14478-automate-3-mcp-journeys |
