@@ -45,6 +45,7 @@ import local_connectors  # noqa: E402
 from provenance import HARNESS_FILES
 import vault_native
 import tray_journeys
+import personal_browser
 import vault_browser
 import receiver as receiver_module  # noqa: E402
 import signin_fixture  # noqa: E402
@@ -52,6 +53,8 @@ import signin_fixture  # noqa: E402
 LOG_DIR = Path.home() / "Library/Logs/SubKit"
 PROFILE_FILES = ("profiles.json", "local-allowances.json")
 MIN_JOURNEY_SECONDS = 30
+# Personal use downloads Chrome for Testing on first use; the device readback waits this long at most.
+DEVICE_READBACK_SECONDS = 240
 # Same shape as the redactor in qa/evidence.py, keeping the timestamp.
 LOG_LINE = re.compile(r"^([0-9T:.Z+-]+)\s+(INFO|WARN|ERROR)\s+([a-z][a-z_.-]{0,64})(?:\s|$)")
 
@@ -790,6 +793,12 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                     continued = json.loads((cont_dir / "transcript.json").read_text()) if (cont_dir / "transcript.json").exists() else {}
                     ctx.transcripts.append(continued)
                     ctx.captures.update(continued.get("captures", {}))
+                    if journey.device_readback and continued.get("status") == "completed" and not harness_error:
+                        ctx.readback = personal_browser.await_device(
+                            ctx.signin_origin, os.environ.get("QA_SIGNIN_READBACK_KEY") or "", ctx.phase_starts[0],
+                            min(time.time() + DEVICE_READBACK_SECONDS, deadline - 30), ctx.profile)
+                        (work / "http-readback.json").write_text(
+                            json.dumps(ctx.readback, indent=1, ensure_ascii=False) + "\n")
                     if journey.vault_plan and continued.get("status") == "completed" and not harness_error:
                         try:
                             def desktop_steps(directory, steps, limit=45):
@@ -1288,7 +1297,7 @@ def skip_reason(journey, skips: dict, previous=None) -> str | None:
     if journey.signin_fixture and not all(os.environ.get(k) for k in (
             "QA_SIGNIN_ORIGIN", "QA_SIGNIN_IDP_ORIGIN", "QA_SIGNIN_ENGINE_LOG", "QA_SIGNIN_DRIVER")):
         return "skipped: the bundled Engine sign-in fixture did not start in this run"
-    if journey.http_readback and not os.environ.get("QA_SIGNIN_READBACK_KEY"):
+    if (journey.http_readback or journey.device_readback) and not os.environ.get("QA_SIGNIN_READBACK_KEY"):
         return "skipped: the sign-in fixture provided no readback key for the independent HTTP readback"
     if journey.engine_outage and not os.environ.get("QA_SIGNIN_ENGINE_CONTROL"):
         return "skipped: the sign-in fixture cannot stop and restart its Engine (QA_SIGNIN_ENGINE_CONTROL)"

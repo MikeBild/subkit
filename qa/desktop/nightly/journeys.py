@@ -74,6 +74,9 @@ class Journey:
     blocked: str | None = None
     # Read the effect back over the Engine's HTTP API with QA_SIGNIN_READBACK_KEY (tray_journeys.py).
     http_readback: bool = False
+    # Keep the app running after the continuation and read the device back over GET /v1/devices with
+    # QA_SIGNIN_READBACK_KEY until it reports browser for personal use (personal_browser.py).
+    device_readback: bool = False
     # Stop the fixture Engine (QA_SIGNIN_ENGINE_CONTROL stop) before phase 1, start it again after
     # phase 1 and run these steps on the same process while it reconnects.
     engine_outage: list = field(default_factory=list)
@@ -2003,6 +2006,36 @@ journey(
              text("Thanks, your report arrived.", timeout=25, assert_=True), shot("report-sent.png")]],
     continuation=REGISTERED,
     check=check_tray_report)
+
+
+# ------------------------------------------- personal use installs the browser (QA-14476)
+# Signs in to the bundled Engine fixture, switches on personal use and allows no website. The runner
+# (run.py) keeps the app running while personal_browser.await_device reads the device back over
+# GET /v1/devices and the app data folder until the browser is installed and reported, or a bound.
+
+import personal_browser  # noqa: E402
+
+
+def check_personal_browser(ctx):
+    return [signed_in(ctx), *personal_browser.verdicts(ctx.readback, personal_browser.installed_browser(ctx.profile),
+                                                       ctx.read_json("local-allowances.json"))]
+
+
+journey(
+    id="desktop-personal-on-installs-browser",
+    title="Turning on personal use installs the browser without allowing a website",
+    persona="Desktop user who lets SubKit act on their Mac from the chat",
+    action="Sign in, open Settings › Local capabilities › Manage in a fresh profile, switch on Let chat and tasks "
+           "use this Mac, allow no website and wait for the install.",
+    expected="The browser runtime is installed under the app data folder and the device reports browser for "
+             "personal use.",
+    basis=[(GUIDE, 148, "in a browser of its own."), (GUIDE, 154, "Switch on **Let chat and tasks use this Mac**."),
+           (COPY, 811, "Let chat and tasks use this Mac")],
+    signin_fixture=True, device_readback=True, timeout=420,
+    phases=[SIGNED_IN],
+    continuation=[*REGISTERED, *LOCAL, *ENABLE_LOCAL, tab("Websites"), {"op": "sleep", "seconds": 2},
+                  shot("personal-on-no-website.png")],
+    check=check_personal_browser)
 
 
 def by_id():

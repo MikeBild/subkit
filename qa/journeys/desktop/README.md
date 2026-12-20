@@ -1,6 +1,6 @@
 # Desktop journeys
 
-101 journeys, 88 automated. Generated from `qa/journeys/catalog.json`.
+101 journeys, 89 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -97,7 +97,7 @@
 | [desktop-chat-names-personal-use-off](desktop-chat-names-personal-use-off.md) | The chat says to turn on personal use when it is off | automated |
 | [desktop-chat-names-desktop-offline](desktop-chat-names-desktop-offline.md) | The chat says SubKit Desktop is offline | spec only |
 | [desktop-chat-payment-still-waits-for-owner](desktop-chat-payment-still-waits-for-owner.md) | A payment step in the chat still waits for the person's security code | spec only |
-| [desktop-personal-on-installs-browser](desktop-personal-on-installs-browser.md) | Turning on personal use installs the browser without allowing a website | spec only |
+| [desktop-personal-on-installs-browser](desktop-personal-on-installs-browser.md) | Turning on personal use installs the browser without allowing a website | automated |
 | [desktop-chat-opens-public-website-with-no-allowed-sites](desktop-chat-opens-public-website-with-no-allowed-sites.md) | The chat opens a public website on the Mac without an allowance | spec only |
 | [desktop-private-address-refused-without-ask](desktop-private-address-refused-without-ask.md) | A private address stays refused in the chat | spec only |
 | [desktop-allow-app-from-ask-then-step-runs](desktop-allow-app-from-ask-then-step-runs.md) | Allowing an app in the ask lets the retried chat step run | spec only |

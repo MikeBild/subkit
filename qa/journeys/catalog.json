@@ -690,6 +690,7 @@
         "desktop-off-limits-folder",
         "desktop-operator-tests-local-http-and-https-connectors",
         "desktop-pause-notifications-survives-relaunch",
+        "desktop-personal-on-installs-browser",
         "desktop-quiet-hours-switch-on-uses-presets",
         "desktop-quit-from-menu-bar-ends-app",
         "desktop-remove-folder-after-confirmation",
@@ -38638,14 +38639,18 @@
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
       "action": "In a fresh profile, turn on Personal use in Settings and allow no website; wait for the install.",
       "expected": "The browser runtime is installed under the app data folder and the device reports browser for personal use.",
-      "readback": "App data folder contains browser/; GET /v1/devices lists browser under personal for this device.",
+      "readback": "App data folder holds the installed browser runtime under browser/; local-allowances.json and GET /v1/devices (allowance_counts.site) show zero allowed websites; GET /v1/devices lists browser under capabilities.personal for the device this journey enrolled.",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "status": "automated",
       "criteria": [
         "The browser installs with zero allowed websites.",
         "The device reports browser for personal use."
-      ]
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2025
+      },
+      "suite": "desktop-nightly"
     },
     {
       "id": "desktop-chat-opens-public-website-with-no-allowed-sites",
