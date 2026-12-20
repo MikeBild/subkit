@@ -778,6 +778,10 @@ const MESSAGES = {
     en: "Launch when you log in to your computer",
   },
   "settings.notifications": { de: "Benachrichtigungen", en: "Notifications" },
+  "settings.notifications.mac": {
+    de: "Es kommt nichts an? Dann blockiert sie vielleicht macOS.",
+    en: "Nothing arrives? macOS may be blocking them.",
+  },
   "settings.diagnostics": { de: "Diagnosedaten senden", en: "Send diagnostics" },
   "settings.quiet": { de: "Ruhezeiten", en: "Quiet hours" },
   "settings.quiet.hint": {

@@ -10,12 +10,13 @@ import {
 import { createSseParser, type SseFrame } from "@shared/sse.ts";
 import { and, desc, eq } from "drizzle-orm";
 import { createConversation } from "../../conversations/service/index.ts";
-import { deviceCommands, sessions, taskRuns, tasks, users } from "../../db/schema/index.ts";
+import { deviceCommands, events, sessions, taskRuns, tasks, users } from "../../db/schema/index.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import {
   call,
+  command,
   enroll,
   harness,
   type Runner,
@@ -115,6 +116,53 @@ async function deviceStream() {
   expect(response.status).toBe(200);
   return sse(response);
 }
+
+describe("a handover that starts to wait", () => {
+  test("reaches the open Cockpit stream at once, although attention was read just before", async () => {
+    const device = await enroll("MacBook (Ben)");
+    const attention_id = `device_handover:${device.device_id}`;
+    const attention = async () => {
+      const response = await fetch(`${harness.server.baseUrl}/v1/attention`, { headers: session });
+      expect(response.status).toBe(200);
+      const { items } = (await response.json()) as { items: { id: string }[] };
+      return items.map((item) => item.id);
+    };
+    const opened = await fetch(`${harness.server.baseUrl}/v1/cockpit/events/stream`, {
+      headers: session,
+    });
+    expect(opened.status).toBe(200);
+    const stream = sse(opened);
+    await stream.next("hello");
+    const { id } = await command(device, "browser.handover");
+    expect(await attention()).not.toContain(attention_id);
+
+    const claimed = await call(device, "POST", `/v1/device-runner/commands/${id}/claim`, {});
+    expect(claimed.status).toBe(200);
+
+    expect(await stream.next("device.handover_waiting")).toMatchObject({
+      attention_id,
+      device_id: device.device_id,
+    });
+    expect(await attention()).toContain(attention_id);
+    await stream.close();
+  }, 15_000);
+
+  test("an ordinary browser step does not wake anyone", async () => {
+    const device = await enroll("MacBook (Cleo)");
+    const { id } = await command(device, "browser.open");
+    await call(device, "POST", `/v1/device-runner/commands/${id}/claim`, {});
+    const rows = await harness.server.db
+      .select({ payload: events.payload })
+      .from(events)
+      .where(
+        and(
+          eq(events.tenant_id, harness.server.tenantId),
+          eq(events.type, "device.handover_waiting"),
+        ),
+      );
+    expect(JSON.stringify(rows)).not.toContain(id);
+  });
+});
 
 describe("takeover from the web Cockpit", () => {
   test("image and input travel sealed, and handing back reaches the device", async () => {

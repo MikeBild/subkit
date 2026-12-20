@@ -48,6 +48,7 @@ const bridge: ConnectBridge = {
     addApp: () => ipcRenderer.invoke(CONNECT_CHANNELS.localAddApp),
   },
   checkPermissions: () => ipcRenderer.invoke(CONNECT_CHANNELS.checkPermissions),
+  openNotificationSettings: () => ipcRenderer.invoke(CONNECT_CHANNELS.openNotificationSettings),
   openPermissionSettings: (key) =>
     ipcRenderer.invoke(CONNECT_CHANNELS.openPermissionSettings, String(key)),
   restartApp: () => ipcRenderer.invoke(CONNECT_CHANNELS.restartApp),

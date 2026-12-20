@@ -201,6 +201,7 @@ export {
   profileStatus,
   workspaceAiStatus,
 } from "./model/settings-personal";
+export { DesktopNotificationOffer, NotificationOffer } from "./notification-offer";
 export { Notifications, NotificationsPanel } from "./notifications";
 export {
   type ApproverState,

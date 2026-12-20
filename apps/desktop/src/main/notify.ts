@@ -1,5 +1,6 @@
 import { Notification } from "electron";
 import type { NativeNotification } from "../shared/attention.ts";
+import { appLog } from "./app-log.ts";
 
 const live = new Set<Notification>();
 
@@ -20,7 +21,12 @@ export function showNotification(
     onClick(content.href);
   });
   notification.on("close", release);
-  notification.on("failed", release);
+  const kind = content.id.split(":")[0] ?? "";
+  notification.on("show", () => appLog.info("notification.sent", { kind }));
+  notification.on("failed", (_event, error) => {
+    release();
+    appLog.warn("notification.failed", { kind, error });
+  });
   live.add(notification);
   notification.show();
 }
