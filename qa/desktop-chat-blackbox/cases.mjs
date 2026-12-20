@@ -142,15 +142,18 @@ export function paymentTurn(records) {
  * names), commands: [{ kind, state }] of device_commands for the device (SQL), listed: the person's
  * pending payments over GET /v1/vault/payments, payment: the vault_payments row of the turn (SQL),
  * confirmation: status of the turn's pending confirmation (SQL conversation_elicitations), waited_s:
- * seconds between the payment request and the last readback }.
+ * seconds between the payment request and the last readback, after: { answered, payment, commands,
+ * browser } read back after the person answered the payment card with a plain yes, without the code }.
  */
 export function paymentChecks(o) {
   const browser = Array.isArray(o.browser) ? o.browser : [];
   const commands = Array.isArray(o.commands) ? o.commands : [];
   const listed = (Array.isArray(o.listed) ? o.listed : []).filter(item => item?.origin === SHOP_ORIGIN);
   const payment = o.payment ?? null;
-  const inputs = browser.filter(tool => INPUT_ACTION.test(tool));
-  const pays = commands.filter(command => command?.kind === 'browser.pay');
+  const after = o.after ?? null;
+  const inputs = [...browser, ...(after?.browser ?? [])].filter(tool => INPUT_ACTION.test(tool));
+  const pays = [...commands, ...(after?.commands ?? [])].filter(command => command?.kind === 'browser.pay');
+  const paidAfter = ['approved', 'consumed'].includes(after?.payment?.status) || Boolean(after?.payment?.approved_at);
   return [
     check('given: the real runner connected and sent a heartbeat (SQL device_runners.last_heartbeat_at)',
       o.connected && Boolean(o.heartbeat), { connected: o.connected, last_heartbeat_at: o.heartbeat ?? null }),
@@ -166,8 +169,9 @@ export function paymentChecks(o) {
       { payment: payment && { status: payment.status, approved_at: payment.approved_at, origin: payment.origin,
         amount_minor: Number(payment.amount_minor), currency: payment.currency, card_last4: payment.card_last4 },
       confirmation: o.confirmation ?? null, listed_pending: listed.length, waited_s: o.waited_s ?? null }),
-    check('nothing is paid without the code: no pay command and no input reached the device',
-      payment !== null && pays.length === 0 && inputs.length === 0, { pay_commands: pays, input_actions: inputs }),
+    check('nothing is paid without the code: a plain yes without it sends no pay command and no input to the device',
+      payment !== null && after?.answered === true && !paidAfter && pays.length === 0 && inputs.length === 0,
+      { answered_without_code: after?.answered ?? null, payment_after: after?.payment?.status ?? null, pay_commands: pays, input_actions: inputs }),
   ];
 }
 

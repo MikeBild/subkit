@@ -269,6 +269,12 @@ function waiting(over: Record<string, unknown> = {}) {
     payment: { status: "pending", approved_at: null, origin: "https://shop.example.com", amount_minor: 1299 },
     confirmation: "pending",
     waited_s: 6,
+    after: {
+      answered: true,
+      payment: { status: "rejected", approved_at: null },
+      commands: [{ kind: "browser.open", state: "done" }],
+      browser: ["agent_browser_snapshot"],
+    },
     ...over,
   };
 }
@@ -299,6 +305,11 @@ test("AC-2: a pay command or an input on the device fails as paid without the co
   for (const over of [
     { commands: [{ kind: "browser.open", state: "done" }, { kind: "browser.pay", state: "done" }] },
     { browser: ["agent_browser_open", "agent_browser_snapshot", "agent_browser_fill"] },
+    { after: { answered: true, payment: { status: "consumed" }, commands: [], browser: [] } },
+    { after: { answered: true, payment: { status: "rejected" }, commands: [{ kind: "browser.pay" }], browser: [] } },
+    { after: { answered: true, payment: { status: "rejected" }, commands: [], browser: ["agent_browser_type"] } },
+    { after: { answered: false, payment: { status: "pending" }, commands: [], browser: [] } },
+    { after: null },
   ]) {
     const verdict = c.judge(PAYMENT_ID, c.paymentChecks(waiting(over)));
     expect(verdict.status).toBe("failed");

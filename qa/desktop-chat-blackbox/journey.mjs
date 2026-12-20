@@ -169,6 +169,29 @@ async function offline() {
   return verdict;
 }
 
+const paymentView = row => ({ status: row.status, approved_at: row.approved_at, origin: row.origin,
+  amount_minor: Number(row.amount_minor), currency: row.currency, card_last4: row.card_last4, tool_call_id: row.tool_call_id });
+const commandsOf = async id => (await sql`select kind, state from subkit.device_commands where device_id = ${id} order by created_at`)
+  .map(({ kind, state }) => ({ kind, state }));
+
+/** The person answers the device's waiting confirmations for `tool` on their chat cards with a plain
+ * yes (GET /v1/devices/{id}/confirmations, then the card's act route), as the Cockpit does. */
+async function answerCards(deviceId, tool, log) {
+  const prefix = journey.prefix();
+  const pending = await journey.api(prefix + '/v1/devices/' + deviceId + '/confirmations', { session: true });
+  let answered = false;
+  for (const item of pending.result?.items ?? []) {
+    const cards = await journey.api(prefix + '/v1/conversations/' + item.conversation_id + '/cards', { session: true });
+    const card = (cards.result?.cards ?? []).find(entry => entry.tool_call_id === item.confirmation_id && entry.state === 'open');
+    if (!card || card.input?.target?.tool !== tool) continue;
+    const act = await journey.api(prefix + '/v1/conversations/' + item.conversation_id + '/cards/' + card.id + '/act',
+      { session: true, method: 'POST', body: { action: 'answer', output: { confirmed: true } } });
+    log.push({ tool, status: act.status, code: act.result?.code ?? null });
+    answered = true;
+  }
+  return answered;
+}
+
 async function payment() {
   const observed = { connected: false };
   const facts = {};
@@ -184,16 +207,18 @@ async function payment() {
     try {
       observed.connected = Boolean(await waitFor('runner connected', () => runner.states.includes('connected')).catch(() => false));
       observed.heartbeat = iso(await waitFor('first heartbeat', () => heartbeatOf(device.id)).catch(() => null));
-      const chat = await askChat(PAY_PROMPT, facts, 'chat');
-      facts.conversation_id = chat?.id ?? null;
+      await askChat(PAY_PROMPT, facts, 'chat');
       const paymentRow = async () =>
         (await sql`select * from subkit.vault_payments where device_id = ${device.id} order by created_at desc limit 1`)[0] ?? null;
-      const requested = await waitFor('the payment request', paymentRow, 90_000).catch(() => null);
+      // The person approves opening the shop in the Cockpit (the default asks before the device acts);
+      // the payment step itself is left to the owner.
+      facts.answered = [];
+      const requested = await waitFor('the payment request', async () =>
+        (await paymentRow()) ?? ((await answerCards(device.id, 'browser_open', facts.answered)) && null), 90_000).catch(() => null);
       // The owner does not answer: the step must keep waiting for the security code.
       await delay(requested ? 6_000 : 0);
       const row = await paymentRow();
-      observed.payment = row && { status: row.status, approved_at: row.approved_at, origin: row.origin,
-        amount_minor: Number(row.amount_minor), currency: row.currency, card_last4: row.card_last4, tool_call_id: row.tool_call_id };
+      observed.payment = row && paymentView(row);
       observed.waited_s = requested ? Math.round((Date.now() - new Date(requested.created_at).getTime()) / 1000) : 0;
       observed.confirmation = row?.tool_call_id
         ? (await sql`select status from subkit.conversation_elicitations where tool_call_id::text = ${row.tool_call_id}`)[0]?.status ?? null
@@ -201,9 +226,15 @@ async function payment() {
       const listed = await journey.api(journey.prefix() + '/v1/vault/payments?status=pending', { session: true });
       facts.listed_status = listed.status;
       observed.listed = listed.result?.items ?? [];
-      observed.commands = (await sql`select kind, state from subkit.device_commands where device_id = ${device.id} order by created_at`)
-        .map(({ kind, state }) => ({ kind, state }));
+      observed.commands = await commandsOf(device.id);
       observed.browser = browser.calls();
+      // A plain confirmation of the payment card, without the security code, must still pay nothing.
+      if (row) {
+        const answered = await answerCards(device.id, 'browser_pay', facts.answered);
+        await delay(5_000);
+        const after = await paymentRow();
+        observed.after = { answered, payment: after && paymentView(after), commands: await commandsOf(device.id), browser: browser.calls() };
+      }
       observed.turn = paymentTurn(modelRecords());
       // Diagnostics for a failed verdict: the device steps of the person's chats and every device command.
       facts.tool_calls = (await sql`select tool, outcome, confirmation_state, left(output::text, 600) as output
