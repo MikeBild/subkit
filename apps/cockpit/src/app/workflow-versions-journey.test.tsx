@@ -309,10 +309,13 @@ const SUMMARY_STEP = {
   expression: "({units: 7})",
 };
 
-async function firstDraftReview(personalDefault: "dev" | "prod") {
+async function firstDraftReview(
+  personalDefault: "dev" | "prod",
+  permissions: readonly string[] = ALL_PERMISSIONS,
+) {
   const app = await mount(`/workflows/${WORKFLOW}`, {
     locale: "en",
-    permissions: ALL_PERMISSIONS,
+    permissions,
     routes: {
       [`/v1/workflows/${WORKFLOW}`]: () => ({
         ...workflow,
@@ -376,3 +379,41 @@ for (const personalDefault of ["dev", "prod"] as const)
       expect(review.app.find("authority-environment")).toBeNull();
     },
   );
+
+const MEMBER_PERMISSIONS = ALL_PERMISSIONS.filter((name) => !name.startsWith("stats:read"));
+const statsRequests = (seen: readonly string[]) =>
+  seen.filter((entry) => entry.startsWith("GET /v1/stats/"));
+
+isolated(
+  "Workflow page › bug #1626: a member without stats:read reviews the first draft in production without a forbidden statistics request",
+  async () => {
+    const review = await firstDraftReview("prod", MEMBER_PERMISSIONS);
+    expect(statsRequests(review.app.seen)).toEqual([]);
+    for (const request of [...review.panelPreviews, ...review.dialogPreviews])
+      expect(request).toContain("environment=prod");
+    expect(review.dialogPreviews.length).toBeGreaterThan(0);
+    expect(review.app.find("workflow-detail")).not.toBeNull();
+  },
+);
+
+isolated(
+  "Workflow page › bug #1626: a workspace administrator still loads the run statistics of the draft",
+  async () => {
+    const review = await firstDraftReview("dev");
+    expect(statsRequests(review.app.seen).length).toBeGreaterThan(0);
+  },
+);
+
+isolated(
+  "Workflows › bug #1626: a member without stats:read lists the workflows without a forbidden statistics request",
+  async () => {
+    const member = await mount("/workflows", { locale: "en", permissions: MEMBER_PERMISSIONS });
+    expect(member.find("workflows-page")).not.toBeNull();
+    expect(
+      member.dom.window.document.querySelector('[data-slot="collection-skeleton"]'),
+    ).toBeNull();
+    expect(statsRequests(member.seen)).toEqual([]);
+    const admin = await mount("/workflows", { locale: "en", permissions: ALL_PERMISSIONS });
+    expect(statsRequests(admin.seen).length).toBeGreaterThan(0);
+  },
+);
