@@ -6458,6 +6458,24 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14478-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14478/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "mcp-app-displays-updated-budget-bucket",
+        "mcp-app-missing-sign-in-shows-next-action",
+        "mcp-app-new-app-users-start-empty"
+      ],
+      "cleanupReceipt": true
+    },
     "http-operator-caller-turn-conflict": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -34231,13 +34249,14 @@
       "readback": "{\"before\": \"stock-east\", \"after\": \"stock-east-next\", \"direct\": \"stock-east-next\", \"neighbor\": \"stock-west\"}",
       "channel": "MCP with independent HTTP readback",
       "source": {
-        "path": "qa/exploratory/mcp-app-readback-b/journey.mjs",
-        "line": 172
+        "path": "qa/mcp/qa14478/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Reopen the app after a budget bucket edit without changing a neighboring app."
-      ]
+      ],
+      "suite": "launcher-qa14478-mcp"
     },
     {
       "id": "mcp-app-missing-sign-in-shows-next-action",
@@ -34250,13 +34269,14 @@
       "readback": "{\"east\": {\"key\": \"sign_in_provider\", \"ok\": true, \"message\": \"1 sign-in provider carry product_id qa-stock-east\", \"next_action\": null}, \"west\": {\"key\": \"sign_in_provider\", \"ok\": false, \"message\": \"No sign-in provider of this workspace carries product_id qa-stock-west\", \"next_action\": \"Add an oidc_bearer provider with product_id qa-stock-west under auth.providers\"}, \"http\": {\"key\": \"sign_in_provider\", \"ok\": false, \"message\": \"No sign-in provider of this workspace carries product_id qa-stock-west\", \"next_action\": \"Add an oidc_bearer provider with product_id qa-stock-west under auth.providers\"}, \"summary\": [\"sign_in_provider\", \"execution_authority\", \"budget_guard\"], \"httpSummary\": [\"sign_in_provider\", \"execution_authority\", \"budget_guard\"]}",
       "channel": "MCP with independent HTTP readback",
       "source": {
-        "path": "qa/exploratory/mcp-app-readback-b/journey.mjs",
-        "line": 144
+        "path": "qa/mcp/qa14478/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Read the failing readiness check and next action for an app without a sign-in provider."
-      ]
+      ],
+      "suite": "launcher-qa14478-mcp"
     },
     {
       "id": "mcp-app-new-app-users-start-empty",
@@ -34269,13 +34289,14 @@
       "readback": "{\"east\": {\"count\": 0, \"last_seen_at\": null}, \"west\": {\"count\": 0, \"last_seen_at\": null}, \"inventory\": {\"count\": 0, \"last_seen_at\": null}, \"independent\": {\"count\": 0, \"last_seen_at\": null}}",
       "channel": "MCP with independent HTTP readback",
       "source": {
-        "path": "qa/exploratory/mcp-app-readback-b/journey.mjs",
-        "line": 154
+        "path": "qa/mcp/qa14478/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Read zero signed-in users and no last-seen time after creating an app."
-      ]
+      ],
+      "suite": "launcher-qa14478-mcp"
     },
     {
       "id": "mcp-app-sign-in-provider-readback-by-product",

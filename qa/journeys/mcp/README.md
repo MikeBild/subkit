@@ -1,6 +1,6 @@
 # MCP journeys
 
-184 journeys, 134 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 137 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -31,9 +31,9 @@
 | [knowledge-mcp-reader-matches-category-to-http-catalog](knowledge-mcp-reader-matches-category-to-http-catalog.md) | Find the same knowledge category through MCP and HTTP | automated |
 | [mcp-answer-retention-question](mcp-answer-retention-question.md) | Aufbewahrungsfrist anhand einer Wissensquelle ermitteln | automated |
 | [mcp-app-budget-day-follows-assistant-timezone](mcp-app-budget-day-follows-assistant-timezone.md) | Read the configured assistant budget time zone and next local midnight. | automated |
-| [mcp-app-displays-updated-budget-bucket](mcp-app-displays-updated-budget-bucket.md) | Reopen the app after a budget bucket edit without changing a neighboring app. | spec only |
-| [mcp-app-missing-sign-in-shows-next-action](mcp-app-missing-sign-in-shows-next-action.md) | Read the failing readiness check and next action for an app without a sign-in provider. | spec only |
-| [mcp-app-new-app-users-start-empty](mcp-app-new-app-users-start-empty.md) | Read zero signed-in users and no last-seen time after creating an app. | spec only |
+| [mcp-app-displays-updated-budget-bucket](mcp-app-displays-updated-budget-bucket.md) | Reopen the app after a budget bucket edit without changing a neighboring app. | automated |
+| [mcp-app-missing-sign-in-shows-next-action](mcp-app-missing-sign-in-shows-next-action.md) | Read the failing readiness check and next action for an app without a sign-in provider. | automated |
+| [mcp-app-new-app-users-start-empty](mcp-app-new-app-users-start-empty.md) | Read zero signed-in users and no last-seen time after creating an app. | automated |
 | [mcp-app-sign-in-provider-readback-by-product](mcp-app-sign-in-provider-readback-by-product.md) | Read only the sign-in provider assigned to the chosen app. | spec only |
 | [mcp-app-workflow-catalog-retains-assistant-marker](mcp-app-workflow-catalog-retains-assistant-marker.md) | Find the configured assistant among app workflows without including the neighboring app. | spec only |
 | [mcp-confirmation-report-empty-denominator-remains-null](mcp-confirmation-report-empty-denominator-remains-null.md) | An interval with no turns reports zero asks and a null per-turn rate consistently across MCP and HTTP. | automated |
