@@ -5,7 +5,11 @@
 // as one JSON line per message, so the journey reads the runner's own states independently of the
 // Engine.
 //
-//   node runner-host.mjs   (first stdin line: {"runner": <bundle>, "config": {...}, "private_key": <pem>})
+// The runner offers its browser only on Apple Silicon macOS (the Desktop app's only browser target).
+// With `"mac": true` the host reports darwin/arm64 to the bundle, like the Mac the Desktop app runs
+// on; the browser tool it then spawns is the configured `browser.cli_path` (the suite's fake).
+//
+//   node runner-host.mjs   (first stdin line: {"runner": <bundle>, "config": {...}, "private_key": <pem>, "mac"?: true})
 //   later stdin lines: {"type":"shutdown"} ends the runner like quitting the Desktop app.
 import { createPrivateKey, sign } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -33,6 +37,10 @@ process.parentPort = {
   postMessage: message => queueMicrotask(() => answer(message)),
   on: (_event, listener) => listeners.push(listener),
 };
+if (setup.mac === true) {
+  Object.defineProperty(process, 'platform', { value: 'darwin' });
+  Object.defineProperty(process, 'arch', { value: 'arm64' });
+}
 createRequire(import.meta.url)(setup.runner);
 
 for await (const line of lines) {

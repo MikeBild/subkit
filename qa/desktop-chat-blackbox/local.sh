@@ -17,8 +17,8 @@ rm -f "$evidence/cases.json"
 reservation="$evidence/reservation.json"
 jq -n --arg commit "$QA_PIN_COMMIT" --arg tag "$QA_PIN_TAG" '{producer:"desktop-chat-blackbox",release:{commit:$commit,tag:$tag}}' > "$reservation"
 qa_launcher_begin "$root/qa/desktop-chat-blackbox" "$evidence" "$reservation"
-export QA_ONLY="${QA_ONLY:-desktop-chat-names-desktop-offline}"
-sha256sum "$QA_JOURNEY_DIR"/{cases.mjs,model.mjs,runner-host.mjs} "$root/qa/mcp/qa14473/database-ready.mjs" >> "$QA_RESULTS/harness.sha256"
+export QA_ONLY="${QA_ONLY:-desktop-chat-names-desktop-offline desktop-chat-payment-still-waits-for-owner}"
+sha256sum "$QA_JOURNEY_DIR"/{cases.mjs,model.mjs,runner-host.mjs,fake-agent-browser.mjs} "$root/qa/mcp/qa14473/database-ready.mjs" >> "$QA_RESULTS/harness.sha256"
 block() {
   jq -n --arg ids "$QA_ONLY" --arg reason "$1" \
     '{cases:[($ids | split(" ")[]) | {id:.,status:"blocked",actual:$reason}]}' > "$QA_RESULTS/cases.json"

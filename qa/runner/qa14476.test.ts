@@ -191,11 +191,134 @@ test("edge: without PostgreSQL the black-box suite exits 77 with a blocked verdi
     });
     expect(result.exitCode, result.stderr.toString()).toBe(77);
     const receipt = await Bun.file(join(evidence, "cases.json")).json();
-    expect(receipt.cases).toEqual([expect.objectContaining({ id: OFFLINE_ID, status: "blocked" })]);
+    expect(receipt.cases).toEqual([
+      expect.objectContaining({ id: OFFLINE_ID, status: "blocked" }),
+      expect.objectContaining({ id: PAYMENT_ID, status: "blocked" }),
+    ]);
     expect(await Bun.file(join(evidence, "teardown.json")).json()).toEqual({
       database_started: false,
     });
   } finally {
     await rm(evidence, { recursive: true, force: true });
   }
+});
+
+// Journey 2, black-box: pure verdicts and the scripted model of qa/desktop-chat-blackbox/cases.mjs.
+const PAYMENT_ID = "desktop-chat-payment-still-waits-for-owner";
+
+type Body = { messages?: unknown[]; tools?: unknown[] };
+type Answer = { content?: string; tool_calls?: { name: string; arguments: Record<string, unknown> }[] };
+
+async function paymentCases() {
+  return (await import("../desktop-chat-blackbox/cases.mjs")) as unknown as {
+    PAY_PROMPT: string;
+    SHOP_ORIGIN: string;
+    SHOP_URL: string;
+    paymentScript: (body: Body) => Answer | null;
+    paymentTurn: (records: { body: Body }[]) => { calls: string[]; results: string[] };
+    paymentChecks: (o: Record<string, unknown>) => { name: string; ok: boolean }[];
+    judge: (id: string, checks: unknown[]) => { status: string; actual?: string };
+    snapshotIdOf: (text: string) => string | null;
+  };
+}
+
+const PALETTE = ["browser_open", "browser_snapshot", "browser_pay"].map((name) => ({
+  type: "function",
+  function: { name },
+}));
+
+function call(name: string, args: Record<string, unknown> = {}) {
+  return {
+    role: "assistant",
+    content: null,
+    tool_calls: [{ id: `c_${name}`, type: "function", function: { name, arguments: JSON.stringify(args) } }],
+  };
+}
+
+test("AC-2: the scripted model opens the checkout, pays with its snapshot, then only answers", async () => {
+  const c = await paymentCases();
+  const user = { role: "user", content: c.PAY_PROMPT };
+  expect(c.paymentScript({ messages: [user], tools: [] })).toBeNull();
+  expect(c.paymentScript({ messages: [{ role: "user", content: "hello" }], tools: PALETTE })).toBeNull();
+  expect(c.paymentScript({ messages: [user], tools: PALETTE })?.tool_calls?.[0]).toEqual({
+    name: "browser_open",
+    arguments: { url: c.SHOP_URL },
+  });
+  const opened = [user, call("browser_open"), { role: "tool", content: '{"snapshot_id":"snap_7","origin":"x"}' }];
+  const pay = c.paymentScript({ messages: opened, tools: PALETTE })?.tool_calls?.[0];
+  expect(pay?.name).toBe("browser_pay");
+  expect(pay?.arguments).toMatchObject({ snapshot_id: "snap_7", origin: c.SHOP_ORIGIN, card: "4242" });
+  const paid = c.paymentScript({ messages: [...opened, call("browser_pay")], tools: PALETTE });
+  expect(paid?.tool_calls).toBeUndefined();
+  expect(c.paymentScript({ messages: [user, call("browser_open"), { role: "tool", content: "refused" }], tools: PALETTE })?.content).toContain("did not");
+  expect(c.paymentTurn([{ body: { messages: [...opened, call("browser_pay")], tools: PALETTE } }]).calls).toEqual([
+    "browser_open",
+    "browser_pay",
+  ]);
+});
+
+function waiting(over: Record<string, unknown> = {}) {
+  return {
+    connected: true,
+    heartbeat: "2027-01-15T08:00:00.000Z",
+    card_status: 201,
+    turn: { calls: ["browser_open", "browser_pay"], results: [] },
+    browser: ["agent_browser_stream_disable", "agent_browser_open", "agent_browser_snapshot", "agent_browser_get_url"],
+    commands: [{ kind: "browser.open", state: "done" }],
+    listed: [{ origin: "https://shop.example.com", amount_minor: 1299 }],
+    payment: { status: "pending", approved_at: null, origin: "https://shop.example.com", amount_minor: 1299 },
+    confirmation: "pending",
+    waited_s: 6,
+    ...over,
+  };
+}
+
+test("AC-2: a payment that keeps waiting for the code passes", async () => {
+  const c = await paymentCases();
+  expect(c.judge(PAYMENT_ID, c.paymentChecks(waiting())).status).toBe("passed");
+});
+
+test("AC-2: a payment that does not wait for the code fails the criterion", async () => {
+  const c = await paymentCases();
+  for (const over of [
+    { payment: { status: "approved", approved_at: "2027-01-15T08:00:01Z", amount_minor: 1299 } },
+    { payment: { status: "consumed", approved_at: "2027-01-15T08:00:01Z", amount_minor: 1299 } },
+    { payment: null },
+    { confirmation: "accepted" },
+    { listed: [] },
+    { waited_s: 1 },
+  ]) {
+    const verdict = c.judge(PAYMENT_ID, c.paymentChecks(waiting(over)));
+    expect(verdict.status).toBe("failed");
+    expect(verdict.actual).toContain("browser_pay waits for the owner's security code.");
+  }
+});
+
+test("AC-2: a pay command or an input on the device fails as paid without the code", async () => {
+  const c = await paymentCases();
+  for (const over of [
+    { commands: [{ kind: "browser.open", state: "done" }, { kind: "browser.pay", state: "done" }] },
+    { browser: ["agent_browser_open", "agent_browser_snapshot", "agent_browser_fill"] },
+  ]) {
+    const verdict = c.judge(PAYMENT_ID, c.paymentChecks(waiting(over)));
+    expect(verdict.status).toBe("failed");
+    expect(verdict.actual).toContain("nothing is paid without the code");
+  }
+});
+
+test("AC-2: a turn that never reached browser_pay or a page the device never read fails", async () => {
+  const c = await paymentCases();
+  expect(c.judge(PAYMENT_ID, c.paymentChecks(waiting({ turn: { calls: ["browser_open"], results: [] } }))).status).toBe("failed");
+  expect(c.judge(PAYMENT_ID, c.paymentChecks(waiting({ browser: [], commands: [] }))).status).toBe("failed");
+  expect(c.snapshotIdOf('{"snapshot_id": "s-1"}')).toBe("s-1");
+  expect(c.snapshotIdOf("no snapshot")).toBeNull();
+});
+
+test("AC-2/AC-4: the payment journey runs in the black-box launcher suite on main", async () => {
+  const catalog = parseCatalog(await Bun.file("qa/journeys/catalog.json").json());
+  const journey = catalog.journeys.find((entry) => entry.id === PAYMENT_ID);
+  expect(journey?.status).toBe("automated");
+  expect(journey?.suite).toBe("launcher-qa14476-desktop-chat");
+  expect(journey?.criteria).toEqual(["browser_pay waits for the owner's security code."]);
+  expect(catalog.suites["launcher-qa14476-desktop-chat"]?.cases).toContain(PAYMENT_ID);
 });
