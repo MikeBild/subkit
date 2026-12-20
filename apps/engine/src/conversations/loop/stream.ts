@@ -1,4 +1,5 @@
 import type { streamText, ToolSet } from "ai";
+import { hostsOpenedInTurn } from "../../llm/index.ts";
 import { runOutputGuardStream } from "../../llm/output-guard/index.ts";
 import { createStreamScrubber } from "../../llm/output-guard/stream-scrub.ts";
 import { logger } from "../../logging/index.ts";
@@ -17,7 +18,15 @@ import type { Attempt, TurnEnv } from "./types.ts";
 
 type StreamResult = ReturnType<typeof streamText<ToolSet>>;
 
-async function forwardTextStream(env: TurnEnv, result: StreamResult): Promise<void> {
+interface ForwardEnv extends Pick<TurnEnv, "events" | "engineUrl"> {
+  readonly p: Pick<TurnEnv["p"], "runtime_context">;
+}
+
+export async function forwardTextStream(
+  env: ForwardEnv,
+  namedHosts: readonly string[],
+  result: Pick<StreamResult, "fullStream">,
+): Promise<void> {
   const { events, p } = env;
   const composingStart = now();
   let heartbeat: ReturnType<typeof setInterval> | null = setInterval(() => {
@@ -34,13 +43,31 @@ async function forwardTextStream(env: TurnEnv, result: StreamResult): Promise<vo
     }
   };
   const deltaScrubber = createStreamScrubber();
+  let sent = "";
+  let newStep = false;
+  const send = (text: string) => {
+    if (!text) return;
+    const gap = newStep && sent !== "" && !sent.endsWith("\n\n") ? "\n\n" : "";
+    newStep = false;
+    sent = text.slice(-2);
+    events.push({ type: "text_delta", text: gap + text });
+  };
   try {
     let scan: ProseScan = { tail: "", scanFrom: 0, paragraphs: 0 };
-    for await (const chunk of result.textStream) {
-      if (chunk.length === 0) continue;
+    for await (const part of result.fullStream) {
+      if (part.type === "finish-step") {
+        send(deltaScrubber.flush());
+        newStep = true;
+        continue;
+      }
+      if (part.type === "tool-call") {
+        send(deltaScrubber.flush());
+        continue;
+      }
+      if (part.type !== "text-delta" || part.text.length === 0) continue;
+      const chunk = part.text;
       stopHeartbeat();
-      const safeDelta = deltaScrubber.push(chunk);
-      if (safeDelta) events.push({ type: "text_delta", text: safeDelta });
+      send(deltaScrubber.push(chunk));
       const step = scanProseChunk(scan, chunk);
       scan = step.scan;
       if (step.progressLabel) {
@@ -49,14 +76,16 @@ async function forwardTextStream(env: TurnEnv, result: StreamResult): Promise<vo
       if (step.paragraph) {
         runOutputGuardStream(
           step.paragraph,
-          outputGuardContext(env.engineUrl, p.runtime_context?.tenant_slug),
+          outputGuardContext(env.engineUrl, p.runtime_context?.tenant_slug, [
+            ...namedHosts,
+            ...hostsOpenedInTurn(events),
+          ]),
         );
       }
     }
   } catch {
   } finally {
-    const tailDelta = deltaScrubber.flush();
-    if (tailDelta) events.push({ type: "text_delta", text: tailDelta });
+    send(deltaScrubber.flush());
     stopHeartbeat();
   }
 }
@@ -67,7 +96,7 @@ export async function consumeAttemptStream(
   result: StreamResult,
 ): Promise<void> {
   try {
-    await forwardTextStream(env, result);
+    await forwardTextStream(env, attempt.namedHosts, result);
     const finishReason = await result.finishReason;
     if (finishReason === "length") env.signals.outputCut = true;
     if (finishReason === "error" && answeredDespiteToolChoice(attempt.capturedError)) {

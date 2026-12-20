@@ -174,4 +174,5 @@ export interface Attempt {
   timeoutError: LlmTimeoutError | null;
   funded_trial: boolean;
   trial_reservation_keys: string[];
+  namedHosts: readonly string[];
 }

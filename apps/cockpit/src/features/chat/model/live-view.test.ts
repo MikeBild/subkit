@@ -117,6 +117,15 @@ test("without the desktop app the steps come from the conversation", () => {
   ]);
   expect(liveFromCalls("c", calls.slice(1, 3), [], true)).toBeNull();
   expect(liveFromCalls("c", calls.slice(0, 1), [], false)?.status).toBe("finished");
+  const stopped = call("7", "browser_handover", {
+    outcome: "error",
+    output: { status: "aborted", error_code: "cancelled", message: "The run was stopped." },
+  });
+  const ended = liveFromCalls("c", [...calls.slice(0, 1), stopped], [], false);
+  expect(ended?.status).toBe("stopped");
+  expect(ended?.steps.map((step) => step.status)).toEqual(["done", "stopped"]);
+  expect(liveFromCalls("c", [stopped, ...calls.slice(0, 1)], [], false)?.status).toBe("finished");
+  expect(liveFromCalls("c", [stopped], [], true)?.status).toBe("running");
   const asking = [
     call("5", "browser_press", { outcome: "pending", confirmation_state: "pending" }),
   ];

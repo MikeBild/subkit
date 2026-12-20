@@ -1,7 +1,7 @@
 import type { StepResult, ToolSet } from "ai";
 import { commitHostedTrialTurn } from "../../identity/index.ts";
 import { actorFields, recordUsage } from "../../llm/accounting/index.ts";
-import { costOfConnectionCalls } from "../../llm/index.ts";
+import { costOfConnectionCalls, hostsOpenedInTurn } from "../../llm/index.ts";
 import { runOutputGuard } from "../../llm/output-guard/index.ts";
 import { logger } from "../../logging/index.ts";
 import { recordLlmTokens } from "../../observability/instrumentation.ts";
@@ -104,7 +104,13 @@ async function persistAssistantStep(
 ): Promise<void> {
   const { p, signals } = env;
   const guarded = hasText
-    ? runOutputGuard(text, outputGuardContext(env.engineUrl, p.runtime_context?.tenant_slug))
+    ? runOutputGuard(
+        text,
+        outputGuardContext(env.engineUrl, p.runtime_context?.tenant_slug, [
+          ...attempt.namedHosts,
+          ...hostsOpenedInTurn(env.events),
+        ]),
+      )
     : { text: "", violations: [] };
   const assistantContent = {
     text: hasText ? guarded.text : "",

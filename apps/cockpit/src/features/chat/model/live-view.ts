@@ -6,6 +6,7 @@ import {
   type TakeoverInput,
 } from "@shared/device/takeover.ts";
 import { deviceKindOf } from "@/lib/tool-presentation";
+import { outputWasStopped } from "./stopped-output";
 
 export const DESKTOP_LIVE_PROTOCOL = 8;
 
@@ -212,6 +213,7 @@ export interface RunningCall {
 
 function callStatus(call: DeviceCall): LiveStepStatus {
   if (call.outcome === "ok") return "done";
+  if (outputWasStopped(call.output)) return "stopped";
   if (call.outcome === "error") return "failed";
   if (call.outcome === "denied" || call.outcome === "expired") return "refused";
   return call.confirmation_state === "pending" ? "waiting" : "running";
@@ -228,7 +230,8 @@ function callsStatus(steps: readonly LiveStep[], busy: boolean): LiveStatus {
   const last = steps.at(-1);
   if (last?.status === "waiting") return "asking";
   if (last?.status === "running" && last.kind.endsWith(".handover")) return "handover";
-  return busy ? "running" : "finished";
+  if (busy) return "running";
+  return last?.status === "stopped" ? "stopped" : "finished";
 }
 
 export function liveFromCalls(
