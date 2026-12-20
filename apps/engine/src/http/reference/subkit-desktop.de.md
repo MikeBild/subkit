@@ -84,7 +84,7 @@ Die Seite im Browser gilt 10 Minuten. Danach startest du die Anmeldung in der Ap
 
 ### Der erste Start nach der Anmeldung
 
-Hast du Zugriff auf mehrere Arbeitsbereiche, wählst du einen. Sonst öffnet sich SubKit direkt. Benachrichtigungen und das Teilen von Diagnosedaten stellst du später unter **Einstellungen** ein; beides hält den ersten Start nicht auf.
+Hast du Zugriff auf mehrere Arbeitsbereiche, wählst du einen. Sonst öffnet sich SubKit direkt. Oben im Fenster fragt SubKit einmal, ob es dir Bescheid geben soll, wenn es dich braucht. Wählst du **Benachrichtigungen einschalten**, kommt sofort eine Beispielbenachrichtigung, und macOS fragt beim ersten Mal nach deiner Erlaubnis. Das und das Teilen von Diagnosedaten änderst du jederzeit unter **Einstellungen**; beides hält den ersten Start nicht auf.
 
 ### Menüleiste, Benachrichtigungen und Ruhezeiten
 
@@ -339,4 +339,4 @@ Verlangt der Server eine neuere App, liest du das beim Verbinden. Aktualisiere d
 | „Ein anderes Programm war im Weg“ | Beende das andere Programm und wähle **Noch einmal starten**. |
 | „Hier kann die Datenbank nicht laufen.“ | Wähle einen Ordner auf diesem Mac, der nicht synchronisiert wird. |
 | „Lokaler Arbeitsbereich startet nicht“ | Wähle **Erneut versuchen**. Bleibt es dabei, melde den Fehler mit Diagnosedaten. |
-| Es kommen keine Benachrichtigungen | Prüfe, ob eine Pause oder Ruhezeiten aktiv sind und ob macOS Benachrichtigungen für SubKit erlaubt. |
+| Es kommen keine Benachrichtigungen | Prüfe, ob eine Pause oder Ruhezeiten aktiv sind und ob macOS Benachrichtigungen für SubKit erlaubt. SubKit kann nicht erkennen, dass macOS sie blockiert. Den Weg dorthin öffnest du im Fenster von SubKit Desktop unter **Einstellungen** → **Systemeinstellungen öffnen**. |

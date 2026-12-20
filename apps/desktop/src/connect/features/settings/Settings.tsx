@@ -85,7 +85,26 @@ export function Settings() {
             }
           />
         </SettingsRow>
-        <SettingsRow id="notifications" label={t("settings.notifications")}>
+        <SettingsRow
+          id="notifications"
+          label={t("settings.notifications")}
+          hint={
+            model.notificationHelp ? (
+              <>
+                {t("settings.notifications.mac")}{" "}
+                <Button
+                  data-testid="settings-notifications-mac"
+                  size="sm"
+                  variant="link"
+                  className="h-auto p-0"
+                  onClick={() => onCommand({ type: "OpenNotificationSettings" })}
+                >
+                  {t("permissions.open")}
+                </Button>
+              </>
+            ) : undefined
+          }
+        >
           <Switch
             data-testid="settings-notifications"
             id="notifications"

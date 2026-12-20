@@ -84,7 +84,7 @@ The page in the browser is valid for 10 minutes. After that, start the sign-in a
 
 ### The first start after the sign-in
 
-If you have access to several workspaces, the app asks you to choose one. Otherwise it opens SubKit directly. Change notifications and diagnostic sharing later in **Settings**; neither blocks your first use.
+If you have access to several workspaces, the app asks you to choose one. Otherwise it opens SubKit directly. At the top of the window SubKit asks once whether it should let you know when it needs you. If you choose **Turn on notifications**, an example notification arrives right away, and macOS asks for your permission the first time. Change this and diagnostic sharing any time in **Settings**; neither blocks your first use.
 
 ### Menu bar, notifications and quiet hours
 
@@ -339,4 +339,4 @@ When the server requires a newer app, you read it while connecting. Update SubKi
 | “Another app got in the way” | Quit the other app and select **Start again**. |
 | “The database can’t run here.” | Choose a folder on this Mac that isn’t synced. |
 | “Local workspace doesn’t start” | Select **Try again**. If it stays that way, report a problem with diagnostics. |
-| No notifications arrive | Check whether a pause or quiet hours are active and whether macOS allows notifications for SubKit. |
+| No notifications arrive | Check whether a pause or quiet hours are active and whether macOS allows notifications for SubKit. SubKit cannot detect that macOS blocks them. To get there, open **Settings** → **Open System Settings** in the SubKit Desktop window. |

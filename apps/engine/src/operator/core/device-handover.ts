@@ -1,7 +1,5 @@
 import type { AttentionItem } from "./attention.ts";
 
-export const HANDOVER_COMMAND_KINDS = ["browser.handover", "computer.handover"] as const;
-
 export interface HandoverCommandRow {
   device_id: string;
   device_label: string;
