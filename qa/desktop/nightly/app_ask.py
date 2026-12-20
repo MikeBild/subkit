@@ -20,7 +20,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import threading
@@ -414,7 +413,11 @@ def _person(engine, runtime: Path) -> tuple[str, str]:
 
 def open_target(app: Path, work: Path, nonce: str) -> subprocess.Popen:
     """One window of the target app, in a profile of its own so no other instance is touched."""
-    executable = next((app / "Contents/MacOS").iterdir())
+    name = subprocess.run(["/usr/bin/plutil", "-extract", "CFBundleExecutable", "raw", "-o", "-",
+                           str(app / "Contents/Info.plist")], capture_output=True, text=True, timeout=10).stdout.strip()
+    executable = app / "Contents/MacOS" / name
+    if not name or not executable.is_file():
+        raise RuntimeError(f"the target app {app} has no executable")
     data = work / "target-app-profile"
     data.mkdir(exist_ok=True)
     page = f"data:text/html,<title>QA app ask {nonce}</title><h1>QA app ask {nonce}</h1>"
@@ -448,8 +451,7 @@ def run(ctx, mode: str, desktop_steps, deadline: float, *, engine_factory, open_
         server = serve(record, lambda body: decide(body, wanted, mode, target["bundle_id"]))
         cleanup.callback(server.shutdown)
         window = open_target(TARGET_APP, private, ctx.nonce)
-        cleanup.callback(_stop, window)
-        cleanup.callback(shutil.rmtree, private / "target-app-profile", True)
+        cleanup.callback(_stop, window)  # before the temporary folder with its profile is removed
         engine = engine_factory(origin, key)
         person, tenant = _person(engine, runtime)
         configure_model(engine, tenant, f"http://127.0.0.1:{server.server_address[1]}",
