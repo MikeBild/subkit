@@ -7,10 +7,10 @@ MCP journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Managed Cloud with a signed Engine, synthetic app configurations and independent HTTP administrator.  
 **When:** Find the configured assistant among app workflows without including the neighboring app.  
 **Read back through:** MCP with independent HTTP readback  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14482-mcp`
 
 **Then (acceptance criteria):**
 
 1. Find the configured assistant among app workflows without including the neighboring app.
 
-Harness: [`qa/exploratory/mcp-app-readback-b/journey.mjs`](../../../qa/exploratory/mcp-app-readback-b/journey.mjs)
+Harness: [`qa/mcp/qa14482/journey.mjs`](../../../qa/mcp/qa14482/journey.mjs)

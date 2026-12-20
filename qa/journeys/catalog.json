@@ -6479,6 +6479,25 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14482-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14482/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "mcp-app-sign-in-provider-readback-by-product",
+        "mcp-app-workflow-catalog-retains-assistant-marker",
+        "mcp-connector-empty-config-has-no-config-placeholders",
+        "mcp-connector-picker-forgets-deleted-destination"
+      ],
+      "cleanupReceipt": true
+    },
     "http-operator-caller-turn-conflict": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -34386,13 +34405,14 @@
       "readback": "{\"east\": [\"qa-stock-east\"], \"west\": [], \"httpEast\": [\"qa-stock-east\"], \"httpWest\": [], \"inventory\": [1, 0]}",
       "channel": "MCP with independent HTTP readback",
       "source": {
-        "path": "qa/exploratory/mcp-app-readback-b/journey.mjs",
-        "line": 131
+        "path": "qa/mcp/qa14482/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Read only the sign-in provider assigned to the chosen app."
-      ]
+      ],
+      "suite": "launcher-qa14482-mcp"
     },
     {
       "id": "mcp-app-workflow-catalog-retains-assistant-marker",
@@ -34405,13 +34425,14 @@
       "readback": "{\"east\": [[\"8ee6c0fe-14fe-4a06-b91f-c597a398df43\", false], [\"c185bf28-05b4-45b7-a2d3-5712e308ac33\", true]], \"west\": [[\"d3461a0b-b627-4b82-bd81-28910db5a2b5\", true]], \"httpEast\": [[\"8ee6c0fe-14fe-4a06-b91f-c597a398df43\", false], [\"c185bf28-05b4-45b7-a2d3-5712e308ac33\", true]], \"httpWest\": [[\"d3461a0b-b627-4b82-bd81-28910db5a2b5\", true]], \"counts\": [2, 1]}",
       "channel": "MCP with independent HTTP readback",
       "source": {
-        "path": "qa/exploratory/mcp-app-readback-b/journey.mjs",
-        "line": 138
+        "path": "qa/mcp/qa14482/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Find the configured assistant among app workflows without including the neighboring app."
-      ]
+      ],
+      "suite": "launcher-qa14482-mcp"
     },
     {
       "id": "mcp-confirmation-report-empty-denominator-remains-null",
@@ -34644,13 +34665,14 @@
       "readback": "{\"blank\": [], \"blankHttp\": {}, \"configured\": [\"${connector.qa-timeout-config.config.timeout_ms}\"], \"configuredHttp\": {\"timeout_ms\": 4000}}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-and-report-contracts/journey.mjs",
-        "line": 107
+        "path": "qa/mcp/qa14482/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An unconfigured connector has no config tokens, while a configured control lists its timeout token."
-      ]
+      ],
+      "suite": "launcher-qa14482-mcp"
     },
     {
       "id": "mcp-connector-picker-forgets-deleted-destination",
@@ -34663,13 +34685,14 @@
       "readback": "{\"after\": [false, true], \"before\": [true, true], \"deleted\": 204, \"http\": [404, \"not_found\"]}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-index/journey.mjs",
-        "line": 165
+        "path": "qa/mcp/qa14482/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A removed integration stops appearing in the resource picker while its sibling remains discoverable."
-      ]
+      ],
+      "suite": "launcher-qa14482-mcp"
     },
     {
       "id": "mcp-connector-picker-keeps-category-with-summary",
