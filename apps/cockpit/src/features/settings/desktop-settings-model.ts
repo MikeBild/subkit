@@ -10,6 +10,7 @@ export interface DesktopSettings {
   launchAtLoginAvailable: boolean;
   shareDiagnostics: boolean;
   notifications: boolean;
+  notificationsAsked: boolean;
   update: DesktopUpdate;
 }
 
@@ -65,6 +66,7 @@ export function parseDesktopSettings(raw: unknown): DesktopSettings | null {
     launchAtLoginAvailable: item.launchAtLoginAvailable === true,
     shareDiagnostics: item.shareDiagnostics === true,
     notifications: item.notifications !== false,
+    notificationsAsked: item.notificationsAsked !== false,
     update: parseUpdate(item.update),
   };
 }

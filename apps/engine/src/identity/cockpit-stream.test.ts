@@ -156,6 +156,7 @@ describe("device and local confirmation stream families", () => {
       "device.online",
       "device.offline",
       "device.command",
+      "device.handover_waiting",
       "device.session_ended",
     ]);
   });
@@ -215,6 +216,14 @@ describe("device and local confirmation stream families", () => {
     expect(
       projectCockpitEvent({ type: "device.command", payload: { device_id: DEVICE } }).attention_id,
     ).toBeUndefined();
+  });
+
+  test("a waiting handover names its attention item and refreshes the list", () => {
+    expect(
+      projectCockpitEvent({ type: "device.handover_waiting", payload: { device_id: DEVICE } })
+        .attention_id,
+    ).toBe(`device_handover:${DEVICE}`);
+    expect(cockpitEventTouchesAttention("device.handover_waiting")).toBe(true);
   });
 
   test("command progress leaves the attention list untouched, a waiting run does not", () => {

@@ -35,6 +35,7 @@ const connect: ConnectBridge = {
   saveDiagnostics: async () => {},
   submitReport: async () => {},
   openLogs: async () => {},
+  openNotificationSettings: async () => {},
   local: {
     pickFolder: async () => ({ status: "cancelled" }),
     listAllowances: async () => ({ personal_enabled: false, items: [] }),
