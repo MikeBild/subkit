@@ -180,8 +180,23 @@ test("edge: without PostgreSQL the black-box suite exits 77 with a blocked verdi
   const { mkdtemp, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
+  const { existsSync, readFileSync, rmSync, writeFileSync } = await import("node:fs");
   const evidence = await mkdtemp(join(tmpdir(), "qa14476-blocked-"));
+  // The pin is gitignored and only a runner run writes it, so this test supplies a synthetic one
+  // and restores whatever was there before: the verdict must not depend on an earlier local run.
+  const pinPath = "qa/coverage/release-pin.json";
+  const previousPin = existsSync(pinPath) ? readFileSync(pinPath, "utf8") : null;
   try {
+    writeFileSync(
+      pinPath,
+      JSON.stringify({
+        subject: "main",
+        tag: `v1.0.0-main.${"a".repeat(12)}`,
+        commit: "a".repeat(40),
+        release_id: 1,
+        published_at: "2026-01-01T00:00:00Z",
+      }),
+    );
     const env: Record<string, string | undefined> = { ...process.env };
     delete env.QA_EXTERNAL_DATABASE_URL;
     const result = Bun.spawnSync(["bash", "qa/desktop-chat-blackbox/local.sh", evidence], {
@@ -199,6 +214,8 @@ test("edge: without PostgreSQL the black-box suite exits 77 with a blocked verdi
       database_started: false,
     });
   } finally {
+    if (previousPin !== null) writeFileSync(pinPath, previousPin);
+    else rmSync(pinPath, { force: true });
     await rm(evidence, { recursive: true, force: true });
   }
 });
