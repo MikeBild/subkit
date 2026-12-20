@@ -1224,6 +1224,10 @@ const MESSAGES = {
     de: "Nicht gespeichert. Die Notiz ist noch hier, versuch es noch einmal.",
     en: "Not saved. Your note is still here, try again.",
   },
+  "quick.signedOut": {
+    de: "Abgemeldet. Die Notiz wurde nicht gespeichert. Melde dich wieder an, um sie zu senden.",
+    en: "Signed out. The note was not saved. Sign in again to send it.",
+  },
   "quick.queued": {
     de: "Gespeichert. Die Notiz wird gesendet, sobald die Verbindung zurück ist.",
     en: "Saved. The note is sent once the connection is back.",

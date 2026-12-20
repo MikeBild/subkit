@@ -26,7 +26,7 @@ export function ShellApp({ state, actions }: { state: ShellState; actions: Shell
     >
       <TooltipProvider>
         <ShellProvider state={state} actions={actions}>
-          <QuickCapture />
+          <QuickCapture key={state.capture.id} />
           <DropSheet />
           <BrowserSheet />
         </ShellProvider>

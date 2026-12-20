@@ -80,7 +80,7 @@ describe("quick capture", () => {
 
   test("bug #1621: a note captured offline says it waits", () => {
     const out = html(
-      state("capture", { online: false, capture: { phase: "queued", itemId: null } }, "en"),
+      state("capture", { online: false, capture: { phase: "queued", itemId: null, id: 0 } }, "en"),
     );
     expect(out).toContain('role="status"');
     expect(out).toContain("Saved. The note is sent once the connection is back.");
@@ -88,7 +88,7 @@ describe("quick capture", () => {
 
   test("bug #1621: a note that could not be saved is an alert asking for another try", () => {
     const out = html(
-      state("capture", { online: false, capture: { phase: "unsaved", itemId: null } }, "en"),
+      state("capture", { online: false, capture: { phase: "unsaved", itemId: null, id: 0 } }, "en"),
     );
     expect(out).toContain('role="alert"');
     expect(out).toContain("Not saved. Your note is still here, try again.");
@@ -107,7 +107,7 @@ describe("quick capture", () => {
   });
 
   test("a failed send is an alert", () => {
-    const out = html(state("capture", { capture: { phase: "failed", itemId: null } }, "en"));
+    const out = html(state("capture", { capture: { phase: "failed", itemId: null, id: 0 } }, "en"));
     expect(out).toContain('role="alert"');
     expect(out).toContain("Not sent. Try again.");
   });

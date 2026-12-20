@@ -9,6 +9,12 @@ import { canSend } from "../../../shared/quick-capture-model.ts";
 import { useI18n, useShell } from "../../adapter/use-shell.tsx";
 import { captureHints } from "../../lib/text.ts";
 
+const CAPTURE_ALERTS = {
+  failed: "quick.failed",
+  unsaved: "quick.unsaved",
+  signedOut: "quick.signedOut",
+} as const;
+
 export function QuickCapture() {
   const { s, a } = useShell();
   const { t, platform } = useI18n();
@@ -73,9 +79,11 @@ export function QuickCapture() {
           />
         </div>
         <footer className="flex items-center justify-between gap-4 border-t px-4 py-2">
-          {s.capture.phase === "failed" || s.capture.phase === "unsaved" ? (
+          {s.capture.phase === "failed" ||
+          s.capture.phase === "unsaved" ||
+          s.capture.phase === "signedOut" ? (
             <span role="alert" className="text-xs text-destructive-ink">
-              {t(s.capture.phase === "failed" ? "quick.failed" : "quick.unsaved")}
+              {t(CAPTURE_ALERTS[s.capture.phase])}
             </span>
           ) : s.capture.phase === "queued" ? (
             <span role="status" className="text-xs text-muted-foreground">

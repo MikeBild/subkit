@@ -1,11 +1,19 @@
 export const NOTE_MAX_CHARS = 20_000;
 export const NOTE_TITLE_MAX = 60;
 
-export type CapturePhase = "editing" | "sending" | "sent" | "queued" | "failed" | "unsaved";
+export type CapturePhase =
+  | "editing"
+  | "sending"
+  | "sent"
+  | "queued"
+  | "failed"
+  | "unsaved"
+  | "signedOut";
 
 export interface CaptureState {
   phase: CapturePhase;
   itemId: string | null;
+  id: number;
 }
 
 export type CaptureEvent =
@@ -14,22 +22,29 @@ export type CaptureEvent =
   | { type: "queued" }
   | { type: "failed" }
   | { type: "unsaved" }
+  | { type: "signedOut" }
   | { type: "reset" };
 
-export const INITIAL_CAPTURE: CaptureState = { phase: "editing", itemId: null };
+export const INITIAL_CAPTURE: CaptureState = { phase: "editing", itemId: null, id: 0 };
+
+export function newCapture(state: CaptureState): CaptureState {
+  return { phase: "editing", itemId: null, id: state.id + 1 };
+}
+
+const settled = (state: CaptureState, phase: CapturePhase, itemId: string | null = null) =>
+  state.phase === "sending" ? { phase, itemId, id: state.id } : state;
 
 export function reduceCapture(state: CaptureState, event: CaptureEvent): CaptureState {
   switch (event.type) {
     case "send":
-      return state.phase === "sending" ? state : { phase: "sending", itemId: null };
+      return state.phase === "sending" ? state : { phase: "sending", itemId: null, id: state.id };
     case "sent":
-      return state.phase === "sending" ? { phase: "sent", itemId: event.itemId } : state;
+      return settled(state, "sent", event.itemId);
     case "queued":
-      return state.phase === "sending" ? { phase: "queued", itemId: null } : state;
     case "failed":
-      return state.phase === "sending" ? { phase: "failed", itemId: null } : state;
     case "unsaved":
-      return state.phase === "sending" ? { phase: "unsaved", itemId: null } : state;
+    case "signedOut":
+      return settled(state, event.type);
     case "reset":
       return INITIAL_CAPTURE;
   }

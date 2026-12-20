@@ -34,6 +34,7 @@ import {
   type IntakeNote,
   intakeHref,
   intakeNote,
+  newCapture,
   reduceCapture,
 } from "../shared/quick-capture-model.ts";
 import {
@@ -170,7 +171,8 @@ export class ShellUi {
   }
 
   private onClosed(view: ShellView): void {
-    if (view === "capture" && this.capture.phase !== "sending") this.capture = INITIAL_CAPTURE;
+    if (view === "capture" && this.capture.phase !== "sending")
+      this.capture = newCapture(this.capture);
     if (view === "drop" && this.drop?.phase !== "placing") {
       this.drop = null;
       this.dropPaths = [];
@@ -221,8 +223,8 @@ export class ShellUi {
     };
     handle(SHELL_CHANNELS.getState, (view) => this.state(view));
     handle(SHELL_CHANNELS.close, (view) => this.closeView(view));
-    handle(SHELL_CHANNELS.sendNote, (view, text) => {
-      if (view === "capture" && typeof text === "string") return this.sendNote(text);
+    handle(SHELL_CHANNELS.sendNote, (view, text, captureId) => {
+      if (view === "capture" && typeof text === "string") return this.sendNote(text, captureId);
       return undefined;
     });
     handle(SHELL_CHANNELS.place, (view, choice) => {
@@ -237,15 +239,18 @@ export class ShellUi {
   openCapture(): void {
     if (!this.hooks.workspace()) return;
     const phase = this.capture.phase;
-    if (phase !== "editing" && phase !== "sending") this.capture = INITIAL_CAPTURE;
+    if (phase === "sent" || phase === "queued") this.capture = newCapture(this.capture);
+    else if (phase !== "editing" && phase !== "sending")
+      this.capture = { ...this.capture, phase: "editing" };
     const window = this.create("capture");
     if (window.isVisible()) window.focus();
     this.refresh();
   }
 
-  private async sendNote(text: string): Promise<void> {
+  private async sendNote(text: string, captureId: unknown): Promise<void> {
     const api = this.hooks.workspace();
     const owner = this.hooks.owner();
+    if (captureId !== this.capture.id) return;
     if (!api || !owner || !canSend(text, this.capture.phase)) return;
     const note = intakeNote(text, new Date(), randomUUID());
     if (!note) return;
@@ -260,9 +265,14 @@ export class ShellUi {
       this.capture = reduceCapture(this.capture, { type: "sent", itemId });
       this.announceSent(itemId, note);
       this.refresh();
-      setTimeout(() => this.closeView("capture"), SENT_CLOSE_MS);
+      this.closeLater();
     } catch (error) {
       this.hooks.onError("capture.send", error);
+      if (this.hooks.owner() !== owner) {
+        this.capture = reduceCapture(this.capture, { type: "signedOut" });
+        this.refresh();
+        return;
+      }
       if (!this.hooks.online()) {
         this.queue(owner, note);
         return;
@@ -282,7 +292,16 @@ export class ShellUi {
     }
     this.capture = reduceCapture(this.capture, { type: "queued" });
     this.hooks.render();
-    setTimeout(() => this.closeView("capture"), SENT_CLOSE_MS);
+    this.closeLater();
+  }
+
+  private closeLater(): void {
+    const { id } = this.capture;
+    const window = this.windows.get("capture");
+    setTimeout(() => {
+      if (this.capture.id === id && this.windows.get("capture") === window)
+        this.closeView("capture");
+    }, SENT_CLOSE_MS);
   }
 
   private announceSent(itemId: string, note: IntakeNote): void {

@@ -20,6 +20,7 @@ describe("quick capture state", () => {
     expect(reduceCapture(sending, { type: "sent", itemId: "i-1" })).toEqual({
       phase: "sent",
       itemId: "i-1",
+      id: INITIAL_CAPTURE.id,
     });
     const failed = reduceCapture(sending, { type: "failed" });
     expect(failed.phase).toBe("failed");
@@ -41,7 +42,11 @@ describe("quick capture state", () => {
 
   test("bug #1621: a note captured offline is queued instead of refused", () => {
     const sending = reduceCapture(INITIAL_CAPTURE, { type: "send" });
-    expect(reduceCapture(sending, { type: "queued" })).toEqual({ phase: "queued", itemId: null });
+    expect(reduceCapture(sending, { type: "queued" })).toEqual({
+      phase: "queued",
+      itemId: null,
+      id: INITIAL_CAPTURE.id,
+    });
     expect(reduceCapture(INITIAL_CAPTURE, { type: "queued" })).toBe(INITIAL_CAPTURE);
   });
 
@@ -72,7 +77,7 @@ describe("quick capture state", () => {
   test("bug #1621: a note that could not be saved keeps the draft for another try", () => {
     const sending = reduceCapture(INITIAL_CAPTURE, { type: "send" });
     const unsaved = reduceCapture(sending, { type: "unsaved" });
-    expect(unsaved).toEqual({ phase: "unsaved", itemId: null });
+    expect(unsaved).toEqual({ phase: "unsaved", itemId: null, id: INITIAL_CAPTURE.id });
     expect(canSend("Idee", unsaved.phase)).toBe(true);
     expect(reduceCapture(INITIAL_CAPTURE, { type: "unsaved" })).toBe(INITIAL_CAPTURE);
   });

@@ -82,7 +82,7 @@ export const QuickCapture: Story = {
     await userEvent.type(note, "Rechnung Q4 weitergeben");
     await expect(canvas.getByTestId("quick-send")).toBeEnabled();
     await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
-    await expect(args.sendNote).toHaveBeenCalledWith("Rechnung Q4 weitergeben");
+    await expect(args.sendNote).toHaveBeenCalledWith("Rechnung Q4 weitergeben", 0);
     await userEvent.keyboard("{Escape}");
     await expect(args.close).toHaveBeenCalled();
   },
@@ -98,7 +98,7 @@ export const QuickCaptureOffline: Story = {
 };
 
 export const QuickCaptureQueued: Story = {
-  args: { patch: { online: false, capture: { phase: "queued", itemId: null } } },
+  args: { patch: { online: false, capture: { phase: "queued", itemId: null, id: 0 } } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(await canvas.findByRole("textbox"), "Notiz");
@@ -107,11 +107,11 @@ export const QuickCaptureQueued: Story = {
 };
 
 export const QuickCaptureUnsaved: Story = {
-  args: { patch: { online: false, capture: { phase: "unsaved", itemId: null } } },
+  args: { patch: { online: false, capture: { phase: "unsaved", itemId: null, id: 0 } } },
 };
 
 export const QuickCaptureFailed: Story = {
-  args: { patch: { capture: { phase: "failed", itemId: null } } },
+  args: { patch: { capture: { phase: "failed", itemId: null, id: 0 } } },
 };
 
 export const DropSheet: Story = {

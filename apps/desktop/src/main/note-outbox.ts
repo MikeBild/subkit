@@ -45,8 +45,19 @@ export function outboxSender(delivery: OutboxDelivery): () => Promise<void> {
       }
     }
   };
+  let again = false;
+  const loop = async () => {
+    do {
+      again = false;
+      await run();
+    } while (again);
+  };
   return () => {
-    running ??= run().finally(() => {
+    if (running) {
+      again = true;
+      return running;
+    }
+    running = loop().finally(() => {
       running = null;
     });
     return running;
