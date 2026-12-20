@@ -301,3 +301,78 @@ isolated(
     expect(app.find("authority-grant-confirm")).toBeNull();
   },
 );
+
+const SUMMARY_STEP = {
+  id: "summary",
+  kind: "transform",
+  language: "javascript",
+  expression: "({units: 7})",
+};
+
+async function firstDraftReview(personalDefault: "dev" | "prod") {
+  const app = await mount(`/workflows/${WORKFLOW}`, {
+    locale: "en",
+    permissions: ALL_PERMISSIONS,
+    routes: {
+      [`/v1/workflows/${WORKFLOW}`]: () => ({
+        ...workflow,
+        lifecycle: "draft",
+        operating_status: "approval_required",
+        current_version_id: null,
+        draft_version_id: V1,
+        current_version: null,
+        definition: { name: workflow.name, steps: [SUMMARY_STEP] },
+      }),
+      [`/v1/workflows/${WORKFLOW}/history`]: () => ({ items: [version(V1, 1, null)], total: 1 }),
+      [`/v1/workflows/${WORKFLOW}/draft`]: () => ({
+        workflow_id: WORKFLOW,
+        version_id: V1,
+        definition: { name: workflow.name, steps: [SUMMARY_STEP] },
+      }),
+      [`/v1/workflows/${WORKFLOW}/execution-authorities`]: () => ({ items: [], next_cursor: null }),
+      "/v1/schedules": () => ({ schedules: [], total: 0 }),
+      "/v1/identity/me/setup": () => ({ default_environment: personalDefault }),
+      [`/v1/workflows/${WORKFLOW}/versions/${V1}/authority-preview`]: (url: URL) => ({
+        ...grantPreview(url.searchParams.get("environment") ?? "dev", true),
+        recommended_environment: { environment: "prod", reason: "started_manually" },
+      }),
+      [`/v1/workflows/${WORKFLOW}/diagnosis`]: (url: URL) => ({
+        workflow_id: WORKFLOW,
+        workflow_version_id: V1,
+        environment: url.searchParams.get("environment") ?? "dev",
+        is_current: true,
+        diagnoses: [],
+      }),
+      [`/v1/workflows/${WORKFLOW}/automation-status`]: () => ({ schedules: [], inbound_hooks: [] }),
+    },
+  });
+  app.at(`/workflows/${WORKFLOW}`);
+  const preview = `GET /v1/workflows/${WORKFLOW}/versions/${V1}/authority-preview`;
+  const [probe, ...panelPreviews] = app.seen.filter((entry) => entry.startsWith(preview));
+  const diagnoses = app.seen.filter((entry) =>
+    entry.startsWith(`GET /v1/workflows/${WORKFLOW}/diagnosis`),
+  );
+  const before = app.seen.length;
+  await app.click("workflow-automation-action");
+  expect(app.find("authority-grant-dialog")).not.toBeNull();
+  const dialogPreviews = app.seen.slice(before).filter((entry) => entry.startsWith(preview));
+  return { app, probe, panelPreviews, diagnoses, dialogPreviews };
+}
+
+for (const personalDefault of ["dev", "prod"] as const)
+  isolated(
+    `Workflow page › bug #1626: the first approval of a draft opens in production for personal default ${personalDefault}`,
+    async () => {
+      const review = await firstDraftReview(personalDefault);
+      expect(review.probe).toContain("environment=dev");
+      expect(review.diagnoses.length).toBeGreaterThan(0);
+      for (const request of [
+        ...review.diagnoses,
+        ...review.panelPreviews,
+        ...review.dialogPreviews,
+      ])
+        expect(request).toContain("environment=prod");
+      expect(review.dialogPreviews.length).toBeGreaterThan(0);
+      expect(review.app.find("authority-environment")).toBeNull();
+    },
+  );
