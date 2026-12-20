@@ -73,17 +73,16 @@ test("automation presentation only adopts a complete repeatable activation", () 
   expect(recommendedAutomationEnvironment({})).toBeNull();
 });
 
-test("a context-free review recommendation yields to the personal default environment", () => {
+test("bug #1626: a context-free first review keeps the production recommendation", () => {
   const manual = {
-    recommended_environment: { environment: "dev", reason: "started_manually" },
+    recommended_environment: { environment: "prod", reason: "started_manually" },
   } as const;
   const scheduled = {
     recommended_environment: { environment: "dev", reason: "schedule" },
   } as const;
-  expect(recommendedAutomationEnvironment(manual, "prod")).toBe("prod");
-  expect(recommendedAutomationEnvironment(manual)).toBe("dev");
-  expect(recommendedAutomationEnvironment(scheduled, "prod")).toBe("dev");
-  expect(recommendedAutomationEnvironment(null, "prod")).toBe("prod");
+  expect(recommendedAutomationEnvironment(manual)).toBe("prod");
+  expect(recommendedAutomationEnvironment(scheduled)).toBe("dev");
+  expect(recommendedAutomationEnvironment(null)).toBeNull();
   expect(recommendedAutomationEnvironment({})).toBeNull();
 });
 

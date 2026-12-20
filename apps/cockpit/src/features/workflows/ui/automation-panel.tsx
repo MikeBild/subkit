@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
 import { listProposedPatchCandidates } from "@/api/decisions";
-import { useSetup } from "@/api/setup";
 import type { RunEnvironment } from "@/api/workflow-run";
 import {
   absolute,
@@ -200,16 +199,11 @@ export function useWorkflowAutomation(
       }),
     retry: false,
   });
-  const setup = useSetup(undecided);
   const previewAwaited = undecided && mayPreview && previewVersionId !== null;
-  const recommendationPending =
-    (previewAwaited && connectorPreview.isPending) || (undecided && setup.isPending);
+  const recommendationPending = previewAwaited && connectorPreview.isPending;
   const connectorEnvironment =
     undecided && !recommendationPending
-      ? recommendedAutomationEnvironment(
-          previewAwaited ? (connectorPreview.data ?? null) : null,
-          setup.data?.default_environment,
-        )
+      ? recommendedAutomationEnvironment(previewAwaited ? (connectorPreview.data ?? null) : null)
       : null;
   const environment =
     settled && !recommendationPending
