@@ -376,25 +376,45 @@ test("AC-3/AC-4: both app-ask journeys are automated in desktop-nightly with the
     expect(journey?.suite).toBe("desktop-nightly");
     expect(journey?.criteria).toEqual([...criteria]);
     expect(catalog.suites["desktop-nightly"]?.cases).toContain(id);
-    const selected = selectSuites(catalog, { platform: "macos-arm64", subject: signedRelease, only: [id] });
+    const selected = selectSuites(catalog, {
+      platform: "macos-arm64",
+      subject: signedRelease,
+      only: [id],
+    });
     expect(selected.map((entry) => entry.name)).toEqual(["desktop-nightly"]);
   }
-  const listed = Bun.spawnSync(["python3", "qa/desktop/nightly/run.py", "--list", "--only", ALLOW_ID, DECLINE_ID]);
+  const listed = Bun.spawnSync([
+    "python3",
+    "qa/desktop/nightly/run.py",
+    "--list",
+    "--only",
+    ALLOW_ID,
+    DECLINE_ID,
+  ]);
   expect(listed.exitCode).toBe(0);
   expect(JSON.parse(listed.stdout.toString()).ids).toEqual([ALLOW_ID, DECLINE_ID]);
 });
 
 test("AC-3/AC-4: the app-ask verdicts and the scripted model reject every violated criterion", () => {
-  const result = Bun.spawnSync(["python3", "-m", "unittest", "qa/desktop/nightly/test_app_ask.py"], {
-    stdout: "pipe",
-    stderr: "pipe",
-  });
+  const result = Bun.spawnSync(
+    ["python3", "-m", "unittest", "qa/desktop/nightly/test_app_ask.py"],
+    {
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
   expect(result.exitCode, result.stderr.toString()).toBe(0);
 });
 
 test("edge: off Apple Silicon macOS the app-ask journeys exit 77 (blocked), not failed", () => {
   if (process.platform === "darwin") return;
-  const result = Bun.spawnSync(["python3", "qa/desktop/nightly/local.py", "--only", ALLOW_ID, DECLINE_ID]);
+  const result = Bun.spawnSync([
+    "python3",
+    "qa/desktop/nightly/local.py",
+    "--only",
+    ALLOW_ID,
+    DECLINE_ID,
+  ]);
   expect(result.exitCode).toBe(77);
   expect(result.stderr.toString()).toContain("Apple Silicon macOS");
 });
