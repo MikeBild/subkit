@@ -175,3 +175,27 @@ test("AC-1/AC-4: the journey runs in the black-box launcher suite on main", asyn
   });
   expect(selected.map((entry) => entry.name)).toEqual(["launcher-qa14476-desktop-chat"]);
 });
+
+test("edge: without PostgreSQL the black-box suite exits 77 with a blocked verdict", async () => {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const evidence = await mkdtemp(join(tmpdir(), "qa14476-blocked-"));
+  try {
+    const env = { ...process.env, PATH: `/nonexistent-docker:${process.env.PATH}` };
+    delete env.QA_EXTERNAL_DATABASE_URL;
+    const result = Bun.spawnSync(["bash", "qa/desktop-chat-blackbox/local.sh", evidence], {
+      env: { ...env, DOCKER_HOST: "unix:///nonexistent/docker.sock" },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect(result.exitCode, result.stderr.toString()).toBe(77);
+    const receipt = await Bun.file(join(evidence, "cases.json")).json();
+    expect(receipt.cases).toEqual([expect.objectContaining({ id: OFFLINE_ID, status: "blocked" })]);
+    expect(await Bun.file(join(evidence, "teardown.json")).json()).toEqual({
+      database_started: false,
+    });
+  } finally {
+    await rm(evidence, { recursive: true, force: true });
+  }
+});
