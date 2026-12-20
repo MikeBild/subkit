@@ -31,12 +31,17 @@ describe("quick capture state", () => {
     expect(reduceCapture(INITIAL_CAPTURE, { type: "failed" })).toBe(INITIAL_CAPTURE);
   });
 
-  test("sends only text, online and not twice", () => {
-    expect(canSend("  ", "editing", true)).toBe(false);
-    expect(canSend("Idee", "editing", true)).toBe(true);
-    expect(canSend("Idee", "editing", false)).toBe(false);
-    expect(canSend("Idee", "sending", true)).toBe(false);
-    expect(canSend("x".repeat(NOTE_MAX_CHARS + 1), "editing", true)).toBe(false);
+  test("sends only text and not twice", () => {
+    expect(canSend("  ", "editing")).toBe(false);
+    expect(canSend("Idee", "editing")).toBe(true);
+    expect(canSend("Idee", "sending")).toBe(false);
+    expect(canSend("x".repeat(NOTE_MAX_CHARS + 1), "editing")).toBe(false);
+  });
+
+  test("bug #1621: a note captured offline is queued instead of refused", () => {
+    const sending = reduceCapture(INITIAL_CAPTURE, { type: "send" });
+    expect(reduceCapture(sending, { type: "queued" })).toEqual({ phase: "queued", itemId: null });
+    expect(reduceCapture(INITIAL_CAPTURE, { type: "queued" })).toBe(INITIAL_CAPTURE);
   });
 });
 
