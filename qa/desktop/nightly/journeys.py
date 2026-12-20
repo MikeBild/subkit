@@ -74,6 +74,9 @@ class Journey:
     blocked: str | None = None
     # Read the effect back over the Engine's HTTP API with QA_SIGNIN_READBACK_KEY (tray_journeys.py).
     http_readback: bool = False
+    # Keep the app running after the continuation and read the device back over GET /v1/devices with
+    # QA_SIGNIN_READBACK_KEY until it reports browser for personal use (personal_browser.py).
+    device_readback: bool = False
     # Stop the fixture Engine (QA_SIGNIN_ENGINE_CONTROL stop) before phase 1, start it again after
     # phase 1 and run these steps on the same process while it reconnects.
     engine_outage: list = field(default_factory=list)
@@ -111,6 +114,11 @@ def press(*labels, timeout=10, roles=None, contains=False, index=0, click=False)
 
 def shot(name, screen=False):
     return {"op": "screenshot", "name": name, "screen": screen, "optional": True}
+
+
+def update_dialog(*steps):
+    """Steps that only exist while the previous release opens its "Update ready" dialog by itself."""
+    return [{**step, "update_dialog": True} for step in steps]
 
 
 def field_(labels, value, only_field=False):
@@ -1307,8 +1315,8 @@ def check_update(ctx):
     return [ok("the installed bundle started as the previous signed release", bool(before) and before != ctx.version and before == ctx.update.get("from_version"),
                {"before": before, "expected": ctx.update.get("from_version"), "source": ctx.update.get("source")}),
             ok("app log records update.available and the downloaded update in the run window",
-               events(ctx, "update.available") and events(ctx, "update.prompt"),
-               {name: len(events(ctx, name)) for name in ("update.available", "update.prompt")}),
+               events(ctx, "update.available") and (events(ctx, "update.prompt") or events(ctx, "update.ready")),
+               {name: len(events(ctx, name)) for name in ("update.available", "update.prompt", "update.ready")}),
             ok("the same bundle path holds the newest release after the restart (Info.plist)", after == ctx.version,
                {"after": after, "expected": ctx.version}),
             ok("the updated bundle keeps a valid signature", ctx.update.get("codesign_ok") is True, ctx.update.get("codesign")),
@@ -1336,15 +1344,14 @@ journey(
     # changed with switches and the update is installed from Settings with Restart now.
     # The dialog can be the only window when the update is already downloaded (nightly run 45502041411).
     phases=[[attach(),
-             text(update_source.DIALOG,
-                  timeout=180, assert_=True),
-             shot("update-ready-dialog.png"), press("Later", roles=["AXButton"], timeout=10),
              # The main window may only appear after the dialog: attach again to enable its AX tree.
-             attach(timeout=20), WELCOME,
+             *update_dialog(text(update_source.DIALOG, timeout=180, assert_=True),
+                            shot("update-ready-dialog.png"), press("Later", roles=["AXButton"], timeout=10),
+                            attach(timeout=20)), WELCOME,
              *SETTINGS, {"op": "toggle", "any": ["Quiet hours"], "state": True},
              press("Manage"), text("Let chat and tasks use this Mac", timeout=12), *ENABLE_LOCAL,
              press("Back", timeout=5), shot("settings-before-restart.png"),
-             press("Restart now", roles=["AXButton"], timeout=20),
+             press("Restart now", roles=["AXButton"], timeout=180),
              {"op": "wait_exit", "timeout": 60, "optional": True}],
             [attach(), {**WELCOME, "op": "probe_text", "as": "welcome_after_update"},
              {"op": "probe_text", "any": ["SubKit Desktop {version}"], "contains": False,
@@ -1392,9 +1399,9 @@ journey(
            (COPY, 20, "Not signed in")],
     update_from_previous=True, signin_fixture=True,
     phases=[[attach(),
-             text("SubKit Desktop {version} is downloaded. Restart to install the update, or it is installed the "
-                  "next time you quit.", timeout=180, assert_=True),
-             press("Later", roles=["AXButton"], timeout=10), attach(timeout=20), WELCOME, *TO_CONNECT,
+             *update_dialog(text("SubKit Desktop {version} is downloaded. Restart to install the update, or it is "
+                                 "installed the next time you quit.", timeout=180, assert_=True),
+                            press("Later", roles=["AXButton"], timeout=10), attach(timeout=20)), WELCOME, *TO_CONNECT,
              *connect("{signin_origin}"), text("Connected", timeout=25, assert_=True), press("Next"),
              text("Sign in with browser", timeout=12), press("Open browser"),
              text("Waiting for confirmation in the browser", timeout=15, assert_=True), shot("signin-waiting.png")],
@@ -1999,6 +2006,36 @@ journey(
              text("Thanks, your report arrived.", timeout=25, assert_=True), shot("report-sent.png")]],
     continuation=REGISTERED,
     check=check_tray_report)
+
+
+# ------------------------------------------- personal use installs the browser (QA-14476)
+# Signs in to the bundled Engine fixture, switches on personal use and allows no website. The runner
+# (run.py) keeps the app running while personal_browser.await_device reads the device back over
+# GET /v1/devices and the app data folder until the browser is installed and reported, or a bound.
+
+import personal_browser  # noqa: E402
+
+
+def check_personal_browser(ctx):
+    return [signed_in(ctx), *personal_browser.verdicts(ctx.readback, personal_browser.installed_browser(ctx.profile),
+                                                       ctx.read_json("local-allowances.json"))]
+
+
+journey(
+    id="desktop-personal-on-installs-browser",
+    title="Turning on personal use installs the browser without allowing a website",
+    persona="Desktop user who lets SubKit act on their Mac from the chat",
+    action="Sign in, open Settings › Local capabilities › Manage in a fresh profile, switch on Let chat and tasks "
+           "use this Mac, allow no website and wait for the install.",
+    expected="The browser runtime is installed under the app data folder and the device reports browser for "
+             "personal use.",
+    basis=[(GUIDE, 148, "in a browser of its own."), (GUIDE, 154, "Switch on **Let chat and tasks use this Mac**."),
+           (COPY, 811, "Let chat and tasks use this Mac")],
+    signin_fixture=True, device_readback=True, timeout=420,
+    phases=[SIGNED_IN],
+    continuation=[*REGISTERED, *LOCAL, *ENABLE_LOCAL, tab("Websites"), {"op": "sleep", "seconds": 2},
+                  shot("personal-on-no-website.png")],
+    check=check_personal_browser)
 
 
 def by_id():

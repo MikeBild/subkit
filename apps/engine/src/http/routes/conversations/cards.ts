@@ -9,6 +9,7 @@ import {
   describeTurnFailure,
   serializeEvent,
   turnFailureFramePayload,
+  turnSurfaceFromClientHeader,
 } from "../../../conversations/public/authoring.ts";
 import {
   CARD_ACTIONS,
@@ -279,6 +280,7 @@ export function registerCardRoutes(app: OpenAPIHono<AppEnv>): void {
         principal,
         request,
         surface: "http",
+        turn_surface: turnSurfaceFromClientHeader(c.req.header("x-subkit-client")),
         locale: conversationLocale(c.req.header("cookie"), c.req.header("accept-language")),
       });
     } catch (error) {

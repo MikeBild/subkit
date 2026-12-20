@@ -1,8 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { AT, BROWSER_SCRIPT, COMPUTER_SCRIPT, SAVE_CONFIRMATION } from "./live-view.fixture.ts";
 import {
-  askExpiresAt,
-  askRows,
   decideLive,
   INITIAL_LIVE,
   isActive,
@@ -12,15 +10,12 @@ import {
   type LiveState,
   type LiveStatus,
   liveSnapshot,
-  opensWindow,
   overlayVisible,
-  pendingAsk,
   reduceLive,
   reduceLiveAll,
   stopAvailable,
 } from "./live-view-model.ts";
 
-const DEADLINE = Date.parse(SAVE_CONFIRMATION.deadline_at);
 const STATUSES: LiveStatus[] = [
   "idle",
   "running",
@@ -63,11 +58,12 @@ describe("initial state", () => {
       status: "idle",
       steps: [],
       ask: null,
-      page_changed: false,
+      app_ask: null,
       injection: false,
       screenshot: 0,
+      image_missing: null,
+      page: null,
       error: null,
-      open: false,
     });
   });
 });
@@ -105,37 +101,10 @@ describe("selectors", () => {
     ]);
     expect(overlayVisible(at("running", { capability: "browser" }))).toBe(false);
   });
-
-  test("a schedule never opens the window by itself", () => {
-    expect(opensWindow("chat")).toBe(true);
-    expect(opensWindow("task")).toBe(true);
-    expect(opensWindow("schedule")).toBe(false);
-  });
-});
-
-describe("a confirmation", () => {
-  test("is pending until it expires and only while asking", () => {
-    const state = asking();
-    expect(pendingAsk(state, AT)?.confirmation_id).toBe("k1");
-    expect(pendingAsk(state, DEADLINE - 1)?.confirmation_id).toBe("k1");
-    expect(pendingAsk(state, DEADLINE)).toBeNull();
-    expect(pendingAsk({ ...state, status: "lost" }, AT)).toBeNull();
-    expect(pendingAsk({ ...state, ask: null }, AT)).toBeNull();
-  });
-
-  test("expires at the deadline of its confirmation", () => {
-    expect(askExpiresAt(asking())).toBe(DEADLINE);
-    expect(askExpiresAt({ ...asking(), status: "running" })).toBeNull();
-    expect(askExpiresAt({ ...asking(), ask: null })).toBeNull();
-  });
-
-  test("shows the redacted target as its one row", () => {
-    expect(askRows(SAVE_CONFIRMATION, "Aktion")).toEqual([["Aktion", SAVE_CONFIRMATION.target]]);
-  });
 });
 
 describe("reduceLive", () => {
-  test("a computer-use run from chat opens the window and asks before saving", () => {
+  test("a computer-use run from chat asks before saving", () => {
     const state = asking();
     expect(state).toMatchObject({
       session_id: "s-computer",
@@ -143,7 +112,6 @@ describe("reduceLive", () => {
       source: "chat",
       target: "Numbers",
       status: "asking",
-      open: true,
       screenshot: 1,
     });
     expect(statuses(state)).toEqual(["done", "done", "waiting"]);
@@ -155,23 +123,19 @@ describe("reduceLive", () => {
     });
   });
 
-  test("a scheduled browser run hands over sign-in and stays closed", () => {
+  test("a scheduled browser run hands over sign-in", () => {
     const state = reduceLiveAll(INITIAL_LIVE, BROWSER_SCRIPT);
-    expect(state).toMatchObject({ status: "handover", open: false, capability: "browser" });
+    expect(state).toMatchObject({ status: "handover", capability: "browser" });
     expect(statuses(state)).toEqual(["waiting"]);
   });
 
   test("a new start replaces everything from the session before", () => {
-    const state = reduceLive(
-      { ...asking(), injection: true, error: "privateSuggested", page_changed: true },
-      started,
-    );
+    const state = reduceLive({ ...asking(), injection: true, error: "privateSuggested" }, started);
     expect(state).toEqual({
       ...INITIAL_LIVE,
       session_id: "s",
       target: "Numbers",
       status: "running",
-      open: true,
     });
     expect(
       reduceLive(INITIAL_LIVE, { ...started, capability: "browser", source: "task" }),
@@ -226,13 +190,11 @@ describe("reduceLive", () => {
 
   test("finishing marks queued steps as not run and clears the question", () => {
     for (const status of ["running", "lost"] as const) {
-      const state = reduceLive(
-        at(status, { steps: [step("a", "done"), step("b", "queued")], page_changed: true }),
-        { type: "finished" },
-      );
+      const state = reduceLive(at(status, { steps: [step("a", "done"), step("b", "queued")] }), {
+        type: "finished",
+      });
       expect(state.status).toBe("finished");
       expect(statuses(state)).toEqual(["done", "notRun"]);
-      expect(state.page_changed).toBe(false);
     }
     expect(reduceLive(asking(), { type: "finished" }).ask).toBeNull();
     const stopped = at("stopped");
@@ -240,17 +202,78 @@ describe("reduceLive", () => {
   });
 
   test("steps change only while the run is active", () => {
-    for (const status of ["stopped", "finished", "lost"] as const) {
+    const next = { command_id: "c", kind: "computer.press" as const, target: "OK" };
+    const lost = at("lost");
+    expect(reduceLive(lost, { type: "running", ...next })).toBe(lost);
+    for (const status of ["stopped", "finished"] as const) {
       const state = at(status);
-      expect(
-        reduceLive(state, {
-          type: "running",
-          command_id: "c",
-          kind: "computer.press",
-          target: "OK",
-        }),
-      ).toBe(state);
+      expect(reduceLive(state, { type: "queued", ...next })).toBe(state);
+      expect(reduceLive(state, { type: "handover", command_id: "a" })).toBe(state);
     }
+  });
+
+  test("a new step after a finished turn starts the same session over and can be handed over", () => {
+    const before = at("finished", {
+      steps: [step("a", "done")],
+      screenshot: 4,
+      page: { url: "https://shop.example.com/", title: "Shop" },
+    });
+    const again = reduceLive(before, {
+      type: "running",
+      command_id: "b",
+      kind: "browser.handover",
+      target: "Anmeldung",
+    });
+    expect(again).toEqual({
+      ...INITIAL_LIVE,
+      session_id: before.session_id,
+      source: before.source,
+      capability: "browser",
+      target: "Anmeldung",
+      status: "running",
+      steps: [
+        {
+          command_id: "b",
+          kind: "browser.handover",
+          target: "Anmeldung",
+          status: "running",
+        },
+      ],
+    });
+    expect(stopAvailable(again)).toBe(true);
+    const waiting = reduceLive(again, { type: "handover", command_id: "b" });
+    expect(waiting.status).toBe("handover");
+    expect(decideLive(waiting, { type: "hand_back" }).effects).toEqual([
+      { kind: "hand_back", command_id: "b" },
+    ]);
+    expect(
+      reduceLive(at("finished"), {
+        type: "running",
+        command_id: "c",
+        kind: "computer.press",
+        target: "OK",
+      }).capability,
+    ).toBe("computer");
+  });
+
+  test("a late step never revives a stopped session", () => {
+    const stopped = at("stopped", { steps: [step("a", "stopped")] });
+    expect(
+      reduceLive(stopped, {
+        type: "running",
+        command_id: "b",
+        kind: "browser.press",
+        target: "OK",
+      }),
+    ).toBe(stopped);
+  });
+
+  test("no step stays open once the turn has ended", () => {
+    const ended = reduceLive(
+      at("handover", { steps: [step("a", "done"), step("b", "running"), step("c", "waiting")] }),
+      { type: "finished" },
+    );
+    expect(statuses(ended)).toEqual(["done", "stopped", "stopped"]);
   });
 
   test("queued steps are added once and started steps keep their place", () => {
@@ -363,13 +386,13 @@ describe("reduceLive", () => {
     expect(statuses(state)).toEqual(["refused", "notRun"]);
   });
 
-  test("a stale page while asking keeps the question and flags the change", () => {
+  test("a stale page while asking keeps the question", () => {
     const stale = reduceLive(asking(), {
       type: "result",
       command_id: "c3",
       result: { status: "refused", code: "stale", detail: "" },
     });
-    expect(stale).toMatchObject({ status: "asking", page_changed: true });
+    expect(stale).toMatchObject({ status: "asking", ask: { confirmation_id: "k1" } });
     expect(statuses(stale)).toEqual(["done", "done", "waiting"]);
     const asked = reduceLive(stale, {
       type: "asked",
@@ -379,7 +402,6 @@ describe("reduceLive", () => {
       at: AT + 5,
     });
     expect(asked).toMatchObject({
-      page_changed: true,
       ask: { confirmation_id: "k2", asked_at: AT + 5 },
     });
     const elsewhere = reduceLive(asking(), {
@@ -387,14 +409,12 @@ describe("reduceLive", () => {
       command_id: "c1",
       result: { status: "refused", code: "stale", detail: "" },
     });
-    expect(elsewhere.page_changed).toBe(false);
     expect(statuses(elsewhere)).toEqual(["refused", "done", "waiting"]);
     const other = reduceLive(asking(), {
       type: "result",
       command_id: "c3",
       result: { status: "refused", code: "blocked_app", detail: "" },
     });
-    expect(other.page_changed).toBe(false);
     expect(statuses(other)).toEqual(["done", "done", "refused"]);
     const unasked = reduceLive(at("running", { steps: [step("a", "running")] }), {
       type: "result",
@@ -429,54 +449,6 @@ describe("decideLive", () => {
     expect(statuses(state)).toEqual(["done", "stopped", "stopped", "notRun"]);
   });
 
-  test("closing the window never stops the run", () => {
-    const result = decideLive(asking(), { type: "close" });
-    expect(result.effects).toEqual([]);
-    expect(result.state).toEqual({ ...asking(), open: false });
-    expect(decideLive(result.state, { type: "show" })).toEqual({ state: asking(), effects: [] });
-    expect(decideLive(INITIAL_LIVE, { type: "show" }).state.open).toBe(false);
-  });
-
-  test("allowing confirms once and runs the step", () => {
-    const result = decideLive(
-      { ...asking(), page_changed: true },
-      { type: "decide", allow: true, now: AT },
-    );
-    expect(result.effects).toEqual([
-      { kind: "confirm", confirmation_id: "k1", decision: "confirm" },
-    ]);
-    expect(result.state).toMatchObject({ status: "running", ask: null, page_changed: false });
-    expect(statuses(result.state)).toEqual(["done", "done", "running"]);
-  });
-
-  test("denying declines, refuses the step and ends the run", () => {
-    const base = reduceLive(asking(), {
-      type: "queued",
-      command_id: "c4",
-      kind: "computer.press",
-      target: "OK",
-    });
-    const result = decideLive(base, { type: "decide", allow: false, now: AT });
-    expect(result.effects).toEqual([
-      { kind: "confirm", confirmation_id: "k1", decision: "decline" },
-    ]);
-    expect(result.state).toMatchObject({ status: "finished", ask: null });
-    expect(statuses(result.state)).toEqual(["done", "done", "refused", "notRun"]);
-  });
-
-  test("an expired or missing question cannot be answered", () => {
-    const state = asking();
-    expect(decideLive(state, { type: "decide", allow: true, now: DEADLINE })).toEqual({
-      state,
-      effects: [],
-    });
-    const running = at("running");
-    expect(decideLive(running, { type: "decide", allow: true, now: AT })).toEqual({
-      state: running,
-      effects: [],
-    });
-  });
-
   test("handing back resumes the waiting step", () => {
     const handover = reduceLiveAll(INITIAL_LIVE, BROWSER_SCRIPT);
     const result = decideLive(handover, { type: "hand_back" });
@@ -497,14 +469,56 @@ describe("decideLive", () => {
   });
 });
 
-describe("liveSnapshot", () => {
-  test("hides an expired question and adds stop and overlay", () => {
-    expect(liveSnapshot(asking(), AT)).toMatchObject({
-      stoppable: true,
-      overlay: true,
-      ask: { confirmation_id: "k1" },
-    });
-    expect(liveSnapshot(asking(), DEADLINE)).toMatchObject({ ask: null });
-    expect(liveSnapshot(at("finished"), AT)).toMatchObject({ stoppable: false, overlay: false });
+test("the snapshot says whether stop is possible", () => {
+  expect(liveSnapshot(asking()).stoppable).toBe(true);
+  expect(liveSnapshot(at("finished")).stoppable).toBe(false);
+});
+
+test("once the person answered in the chat, the next step ends the question", () => {
+  const next = reduceLive(asking(), {
+    type: "running",
+    command_id: "c4",
+    kind: "computer.press",
+    target: "OK",
   });
+  expect(next).toMatchObject({ status: "running", ask: null });
+});
+
+test("an image, its absence and the page are separate facts", () => {
+  const live = reduceLiveAll(INITIAL_LIVE, [
+    ...BROWSER_SCRIPT.slice(0, 2),
+    { type: "page", url: "https://shop.example.com/a", title: "Shop" },
+    { type: "screenshot" },
+    { type: "no_image", reason: "secure_focus" },
+  ]);
+  expect(live).toMatchObject({
+    page: { url: "https://shop.example.com/a", title: "Shop" },
+    screenshot: 1,
+    image_missing: "secure_focus",
+  });
+  expect(reduceLive(live, { type: "screenshot" }).image_missing).toBeNull();
+});
+
+test("a question about an app waits, and either answer lets the session go on", () => {
+  const waiting = reduceLive(at("running", { steps: [step("a", "running")] }), {
+    type: "app_ask",
+    command_id: "a",
+    app: "Numbers",
+  });
+  expect(waiting).toMatchObject({ status: "asking", app_ask: "Numbers" });
+  expect(statuses(waiting)).toEqual(["waiting"]);
+  const denied = reduceLive(waiting, {
+    type: "result",
+    command_id: "a",
+    result: { status: "refused", code: "outside_allowance", detail: "" },
+  });
+  expect(denied).toMatchObject({ status: "running", app_ask: null });
+  expect(statuses(denied)).toEqual(["refused"]);
+  const allowed = reduceLive(waiting, {
+    type: "running",
+    command_id: "a",
+    kind: "computer.press",
+    target: "Numbers",
+  });
+  expect(allowed).toMatchObject({ status: "running", app_ask: null });
 });

@@ -17,6 +17,7 @@ import {
   protectExecutionPayload,
   recoverExecutionPayload,
 } from "../execution/sensitive-payload.ts";
+import { emitResourceChange } from "../pubsub/index.ts";
 import {
   type ClosureState,
   claimVerdict,
@@ -26,6 +27,7 @@ import {
 } from "./core/command-state.ts";
 import { nextCommandGeneration } from "./core/generation.ts";
 import { commandEffect } from "./core/offline-policy.ts";
+import { isHandover } from "./public/handover.ts";
 import type { RunnerIdentity } from "./runner-auth.ts";
 import { committedImport } from "./uploads.ts";
 
@@ -267,6 +269,20 @@ export function storedResult(row: DeviceCommandRow): DeviceResult | null {
   return parsed.success ? parsed.data : null;
 }
 
+export async function deviceCommandResult(
+  db: Executor,
+  device: Device,
+  command_id: string,
+): Promise<{ kind: DeviceCommandKind; output: unknown } | null> {
+  const [row] = await db
+    .select()
+    .from(deviceCommands)
+    .where(commandWhere(device, command_id))
+    .limit(1);
+  const result = row ? storedResult(row) : null;
+  return row && result?.status === "done" ? { kind: row.kind, output: result.output } : null;
+}
+
 async function closeRow(
   tx: Executor,
   row: DeviceCommandRow,
@@ -337,6 +353,18 @@ export async function claimDeviceCommand(
       .returning();
     if (!claimed) return { ok: false, status: 409, code: "already_claimed" };
     await emitCommandEvent(tx, claimed, "claimed");
+    if (isHandover(claimed.kind))
+      await emitResourceChange(tx, {
+        tenant_id: claimed.tenant_id,
+        type: "device.handover_waiting",
+        ids: {
+          device_id: claimed.device_id,
+          command_id: claimed.id,
+          execution_id: claimed.execution_id,
+          task_run_id: claimed.task_run_id,
+          conversation_id: claimed.conversation_id,
+        },
+      });
     return { ok: true, command: commandForRunner(claimed) };
   });
 }

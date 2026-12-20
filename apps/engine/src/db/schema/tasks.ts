@@ -129,6 +129,7 @@ export const taskRuns = pgTable(
     next_check_at: timestamp("next_check_at", { withTimezone: true }),
     sleep_reason: text("sleep_reason"),
     deadline_at: timestamp("deadline_at", { withTimezone: true }).notNull(),
+    person_wait_since: timestamp("person_wait_since", { withTimezone: true }),
     turns_used: integer("turns_used").notNull().default(0),
     no_progress_count: integer("no_progress_count").notNull().default(0),
     last_seen_turn_id: uuid("last_seen_turn_id"),

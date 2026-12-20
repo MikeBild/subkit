@@ -49,6 +49,7 @@ const executionDetail = (
     origin_execution_id: null,
   },
   parent_execution_id: null,
+  schedule_occurrence: null,
   started_at: null,
   finished_at: null,
   created_at: "2026-01-01T00:00:00Z",

@@ -105,7 +105,6 @@ export function ShellActivity({ className }: { className?: string }) {
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={shellActivityLabel(t, view)}
           className={cn(
             "inline-flex h-10 shrink-0 items-center rounded-control px-2 hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring",
             "aria-expanded:bg-secondary",
@@ -113,7 +112,10 @@ export function ShellActivity({ className }: { className?: string }) {
           )}
           data-testid="shell-activity-trigger"
         >
-          <ShellActivityTrigger view={view} />
+          <span aria-hidden>
+            <ShellActivityTrigger view={view} />
+          </span>
+          <span className="sr-only">{shellActivityLabel(t, view)}</span>
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-3" data-testid="shell-activity-popover">

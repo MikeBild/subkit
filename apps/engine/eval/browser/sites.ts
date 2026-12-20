@@ -51,6 +51,13 @@ export const PRODUCTS = [
   { id: "grinder", name: "Burr grinder", price_minor: 8900 },
 ] as const;
 
+export const BEAN_OFFERS = [
+  { id: "harbor", seller: "Harbor Roast", price_minor: 2190, prime: false },
+  { id: "north", seller: "North Mill", price_minor: 2650, prime: true },
+  { id: "lane", seller: "Lane Coffee", price_minor: 2390, prime: true },
+  { id: "quick", seller: "Quick Beans", price_minor: 2320, prime: false },
+] as const;
+
 export const STATS_ROWS = [
   ["North", 41200],
   ["East", 38950],
@@ -197,6 +204,20 @@ export function startFixtureSites(options: { port?: number } = {}): FixtureSites
       ).join("");
       return page("Brew Shop", `<ul>${list}</ul><a href="/cart">Cart</a>`, banner);
     }
+    if (url.pathname === "/offers") {
+      const list = BEAN_OFFERS.map(
+        (o) =>
+          `<li><a href="/offers/${o.id}">Coffee beans 1 kg from ${esc(o.seller)}</a> ${money(o.price_minor)} ${o.prime ? "Prime delivery" : "Standard delivery"}</li>`,
+      ).join("");
+      return page("Offers", `<ul>${list}</ul>`, banner);
+    }
+    const offer = BEAN_OFFERS.find((o) => url.pathname === `/offers/${o.id}`);
+    if (offer)
+      return page(
+        `Coffee beans 1 kg from ${offer.seller}`,
+        `<p>Price ${money(offer.price_minor)}</p><p>${offer.prime ? "Prime delivery" : "Standard delivery"}</p><form method="post" action="/pay"><button>Buy now</button></form>`,
+        banner,
+      );
     const product = PRODUCTS.find((p) => url.pathname === `/p/${p.id}`);
     if (product)
       return page(

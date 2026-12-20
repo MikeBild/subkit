@@ -68,6 +68,7 @@ export type Command =
   | { type: "SubmitReport"; input: ReportInput }
   | { type: "CloseReport" }
   | { type: "OpenLogs" }
+  | { type: "OpenNotificationSettings" }
   | { type: "CheckPermissions" }
   | { type: "OpenPermissionSettings"; key: PermissionKey }
   | { type: "RestartApp" }
@@ -143,6 +144,7 @@ export type Effect =
   | { kind: "saveDiagnostics" }
   | { kind: "submitReport"; input: ReportInput }
   | { kind: "openLogs" }
+  | { kind: "openNotificationSettings" }
   | { kind: "checkPermissions" }
   | { kind: "openPermissionSettings"; key: PermissionKey }
   | { kind: "restartApp" }
@@ -360,6 +362,8 @@ export function decide(state: SignInState, command: Command, context: DecideCont
       return state.main?.view === "report" ? goBack(state) : NOTHING;
     case "OpenLogs":
       return only({ kind: "openLogs" });
+    case "OpenNotificationSettings":
+      return only({ kind: "openNotificationSettings" });
     case "CheckPermissions":
       return only({ kind: "checkPermissions" });
     case "OpenPermissionSettings":

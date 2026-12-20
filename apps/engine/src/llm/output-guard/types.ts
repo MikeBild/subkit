@@ -9,6 +9,7 @@ export interface Violation {
 export interface ScannerContext {
   engine_url?: string;
   tenant_slug?: string;
+  named_hosts?: readonly string[];
 }
 
 export interface Scanner {

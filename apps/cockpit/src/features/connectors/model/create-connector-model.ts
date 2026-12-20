@@ -298,6 +298,27 @@ export function manualCredentialBody(p: {
   return credentialBody(header ? "header" : "bearer", p.secret, header ? p.header : "");
 }
 
+export function mcpClientCredential(
+  target: ConnectorTarget | null,
+  signIn: ConnectorSignIn | null,
+  oauth: OAuthClientFields,
+): CredentialBody | null {
+  if (target === null || signIn === null || !offersMcpClientId(target, signIn)) return null;
+  const client_id = oauth.clientId.trim();
+  const client_secret = oauth.clientSecret.trim();
+  return client_id && client_secret ? { mode: "oauth2_client", client_id, client_secret } : null;
+}
+
+export function mcpClientProblem(
+  target: ConnectorTarget,
+  signIn: ConnectorSignIn,
+  oauth: OAuthClientFields,
+): TranslationKey | null {
+  return offersMcpClientId(target, signIn) && oauth.clientSecret.trim() && !oauth.clientId.trim()
+    ? "create.connector.mcpClientIdMissing"
+    : null;
+}
+
 function oauthBlock(oauth: OAuthClientFields): Record<string, string> {
   const secret = oauth.clientSecret.trim();
   const scope = oauth.scopes
@@ -401,7 +422,7 @@ export function manualConnectorProblem(p: {
   if (needsSecret(p.signIn) && !p.secret.trim()) return "create.connector.secretMissing";
   if (p.signIn === "account" && !p.callbackUrl) return "signIn.failed.publicUrl";
   if (needsOAuthClient(p.target, p.signIn)) return oauthProblem(p.oauth);
-  return null;
+  return mcpClientProblem(p.target, p.signIn, p.oauth);
 }
 
 export function afterCreateTab(target: ConnectorTarget): "tools" | "overview" {
@@ -591,7 +612,8 @@ export function connectorEditPlan(
       patch,
       credential: replacesEveryHeader(prior)
         ? everyHeaderBody(prior, draft)
-        : credentialBody(prior.authType, draft.secret, draft.header),
+        : (mcpClientCredential(target, to, draft.oauth) ??
+          credentialBody(prior.authType, draft.secret, draft.header)),
       startSignIn: false,
     };
   }
@@ -610,7 +632,7 @@ export function connectorEditPlan(
         ? { config: editedMcpClientConfig(prior.config, draft.oauth.clientId) }
         : {}),
     },
-    credential: null,
+    credential: mcpClientCredential(target, to, draft.oauth),
     startSignIn: true,
   };
 }
@@ -631,14 +653,14 @@ export function connectorEditProblem(
     if (missingHeaderValues(prior, draft).length > 0) return "connectorEdit.headersIncomplete";
     if (draft.signIn === "account" && target && needsOAuthClient(target, "account"))
       return oauthProblem(draft.oauth);
-    return null;
+    return draft.signIn && target ? mcpClientProblem(target, draft.signIn, draft.oauth) : null;
   }
   if (draft.signIn === "key" && !draft.secret.trim()) return "create.connector.secretMissing";
   if (draft.signIn === "account") {
     if (!callbackUrl) return "signIn.failed.publicUrl";
     if (needsOAuthClient(target, "account")) return oauthProblem(draft.oauth);
   }
-  return null;
+  return mcpClientProblem(target, draft.signIn, draft.oauth);
 }
 
 function oauthProblem(oauth: OAuthClientFields): TranslationKey | null {

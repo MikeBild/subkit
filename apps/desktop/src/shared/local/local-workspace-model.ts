@@ -165,6 +165,8 @@ export function parseLowPowerMode(pmset: string): boolean {
 export interface PowerReport {
   on_battery: boolean;
   low_power_mode: boolean;
+  asleep_since?: string;
+  slept?: { from: string; until: string };
 }
 
 export interface LocalRuntimeInput {

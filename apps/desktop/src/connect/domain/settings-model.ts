@@ -16,6 +16,7 @@ export interface SettingsModel {
   launchAtLogin: boolean;
   liveActive: boolean;
   notifications: boolean;
+  notificationHelp: boolean;
   shareDiagnostics: boolean;
   quietHours: QuietHours;
   locale: LocaleSetting;
@@ -41,6 +42,7 @@ export function settingsFor(state: ConnectState): SettingsModel {
     launchAtLogin: state.settings.launchAtLogin,
     liveActive: state.liveActive === true,
     notifications: state.settings.notifications,
+    notificationHelp: state.settings.notifications && state.platform.platform === "darwin-arm64",
     shareDiagnostics: state.settings.shareDiagnostics,
     quietHours: state.settings.quietHours,
     locale: state.settings.locale,

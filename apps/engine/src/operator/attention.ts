@@ -26,6 +26,7 @@ import {
 } from "./core/attention.ts";
 import { withDeviceAttention, withDeviceFacts } from "./device-attention.ts";
 import { withPairApprovals, withPendingPairRequests } from "./pair-approval-attention.ts";
+import { withMissedSchedules } from "./schedule-missed-attention.ts";
 import { withPausedSchedules } from "./schedule-pause-attention.ts";
 import {
   readTaskAttention,
@@ -95,7 +96,11 @@ async function enrichedTenantFacts(
 ): Promise<TenantFacts> {
   const built = await buildTenantFacts(db, tenantId, now, readers);
   const paused = await withPausedSchedules(db, tenantId, built);
-  const environments = await withExecutionEnvironments(db, tenantId, paused);
+  const environments = await withExecutionEnvironments(
+    db,
+    tenantId,
+    await withMissedSchedules(db, tenantId, paused),
+  );
   const paired = await withPendingPairRequests(db, tenantId, environments, now);
   return withDeviceFacts(db, tenantId, paired, now);
 }

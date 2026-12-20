@@ -26,16 +26,21 @@ import { useI18n } from "@/lib/i18n-context";
 
 export function WorkflowsPage({ permissions }: { permissions: readonly string[] }) {
   if (!permissions.includes("workflow:read")) return <ForbiddenState />;
-  return <Workflows canReadRuns={permissions.includes("execution:read")} />;
+  return (
+    <Workflows
+      canReadRuns={permissions.includes("execution:read")}
+      canReadStats={permissions.includes("stats:read")}
+    />
+  );
 }
 
-function Workflows({ canReadRuns }: { canReadRuns: boolean }) {
+function Workflows({ canReadRuns, canReadStats }: { canReadRuns: boolean; canReadStats: boolean }) {
   const { t, dateTime, locale } = useI18n();
   const tag = LOCALE_TAGS[locale];
   const navigate = useNavigate();
   const sheets = useOpenRunSheet();
   const list = useWorkflowCollection(true);
-  const stats = useWorkflowRunStats(null, true);
+  const stats = useWorkflowRunStats(null, canReadStats);
   const config = useMemo(() => workflowCollectionConfig(t), [t]);
   const rows = useMemo(() => {
     const now = new Date();
@@ -48,7 +53,7 @@ function Workflows({ canReadRuns }: { canReadRuns: boolean }) {
   const model = useUrlCollection(rows, config, { server });
   const open = (row: WorkflowRow) => void navigate({ to: recordHref("workflows", row.id) });
   const total = list.data?.pages[0]?.total;
-  const loading = list.isPending || (canReadRuns && stats.isPending);
+  const loading = list.isPending || (canReadRuns && canReadStats && stats.isPending);
   const needsHint = (row: WorkflowRow) => {
     const reason = needsReason(row.item);
     return reason ? t(reason) : undefined;

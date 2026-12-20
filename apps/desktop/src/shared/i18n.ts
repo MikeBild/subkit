@@ -136,11 +136,6 @@ const MESSAGES = {
   },
 
   "updates.title": { de: "Updates", en: "Updates" },
-  "updates.ready.title": { de: "Update bereit", en: "Update ready" },
-  "updates.ready.body": {
-    de: "Version {version} wird installiert, sobald du SubKit neu startest oder beendest.",
-    en: "Version {version} installs when you restart or quit SubKit.",
-  },
   "updates.restart": { de: "Jetzt neu starten", en: "Restart now" },
   "updates.later": { de: "Später", en: "Later" },
   "updates.disabled": {
@@ -267,6 +262,10 @@ const MESSAGES = {
   "notify.reason.schedule_auto_paused": {
     de: "Der Zeitplan wurde nach wiederholten Fehlern pausiert.",
     en: "The schedule was paused after repeated failures.",
+  },
+  "notify.reason.schedule_runs_missed": {
+    de: "Geplante Runs sind ausgefallen.",
+    en: "Planned runs did not happen.",
   },
   "notify.reason.scheduler_stale": {
     de: "Geplante Runs starten gerade nicht.",
@@ -745,6 +744,11 @@ const MESSAGES = {
   "askApp.allow": { de: "Erlauben", en: "Allow" },
   "askApp.deny": { de: "Nicht erlauben", en: "Don’t allow" },
   "permissions.title": { de: "Damit SubKit Apps bedienen kann", en: "So SubKit can use apps" },
+  "permissions.ready.title": { de: "Alles bereit", en: "All set" },
+  "permissions.ready.body": {
+    de: "SubKit kann jetzt die Apps bedienen, die du erlaubst.",
+    en: "SubKit can now use the apps you allow.",
+  },
   "permissions.name.accessibility": { de: "Bedienungshilfen", en: "Accessibility" },
   "permissions.name.screen": { de: "Bildschirmaufnahme", en: "Screen Recording" },
   "permissions.why.accessibility": {
@@ -774,6 +778,10 @@ const MESSAGES = {
     en: "Launch when you log in to your computer",
   },
   "settings.notifications": { de: "Benachrichtigungen", en: "Notifications" },
+  "settings.notifications.mac": {
+    de: "Es kommt nichts an? Dann blockiert sie vielleicht macOS.",
+    en: "Nothing arrives? macOS may be blocking them.",
+  },
   "settings.diagnostics": { de: "Diagnosedaten senden", en: "Send diagnostics" },
   "settings.quiet": { de: "Ruhezeiten", en: "Quiet hours" },
   "settings.quiet.hint": {
@@ -784,7 +792,7 @@ const MESSAGES = {
   "settings.quiet.to": { de: "Bis", en: "To" },
   "settings.language": { de: "Sprache", en: "Language" },
   "settings.language.system": { de: "Wie das System", en: "Same as system" },
-  "settings.liveView.open": { de: "Live-Ansicht öffnen", en: "Open live view" },
+  "settings.liveView.open": { de: "Unterhaltung öffnen", en: "Open conversation" },
   "settings.liveView.hint": {
     de: "Solange SubKit auf deinem Mac arbeitet",
     en: "While SubKit works on your Mac",
@@ -1264,16 +1272,6 @@ const MESSAGES = {
   "live.using": { de: "SubKit bedient „{name}“", en: "SubKit is using “{name}”" },
   "live.stop": { de: "Stoppen", en: "Stop" },
   "live.shortcut": { de: "⌘⇧⎋", en: "⌘⇧⎋" },
-  "live.close": { de: "Schließen", en: "Close" },
-  "live.source.chat": { de: "Von dir im Chat gestartet", en: "Started by you in chat" },
-  "live.source.schedule": { de: "Aus deinem Zeitplan", en: "From your schedule" },
-  "live.source.task": { de: "Aus deiner Aufgabe", en: "From your task" },
-  "live.redacted": { de: "Geschwärzt", en: "Redacted" },
-  "live.screenshot": {
-    de: "Letztes geschwärztes Bildschirmfoto",
-    en: "Latest redacted screenshot",
-  },
-  "live.timeline": { de: "Schritte", en: "Steps" },
   "live.status.idle": { de: "Bereit", en: "Ready" },
   "live.status.running": { de: "Läuft", en: "Running" },
   "live.status.asking": { de: "Wartet auf dich", en: "Waiting for you" },
@@ -1291,40 +1289,6 @@ const MESSAGES = {
   },
   "live.status.lost": { de: "Gerät nicht erreichbar", en: "Device unavailable" },
   "live.status.finished": { de: "Fertig", en: "Done" },
-  "live.result.queued": { de: "Bereitet vor", en: "Preparing" },
-  "live.result.running": { de: "Läuft", en: "Running" },
-  "live.result.done": { de: "Fertig", en: "Done" },
-  "live.result.waiting": { de: "Wartet auf dich", en: "Waiting for you" },
-  "live.result.refused": { de: "Abgelehnt", en: "Refused" },
-  "live.result.failed": { de: "Fehlgeschlagen", en: "Failed" },
-  "live.result.stopped": { de: "Gestoppt", en: "Stopped" },
-  "live.result.notRun": { de: "Nicht ausgeführt", en: "Not run" },
-  "live.rail.label": { de: "Fortschritt", en: "Progress" },
-  "live.rail.step.done": { de: "erledigt", en: "done" },
-  "live.rail.step.active": { de: "aktuell", en: "current" },
-  "live.rail.step.pending": { de: "folgt", en: "next" },
-  "live.rail.step.failed": { de: "fehlgeschlagen", en: "failed" },
-  "live.rail.step.waiting": { de: "wartet", en: "waiting" },
-  "live.action.open": { de: "Öffnen", en: "Open" },
-  "live.action.fill": { de: "Ausfüllen", en: "Fill in" },
-  "live.action.press": { de: "Drücken", en: "Press" },
-  "live.action.read": { de: "Lesen", en: "Read" },
-  "live.action.wait": { de: "Warten", en: "Wait" },
-  "live.action.download": { de: "Herunterladen", en: "Download" },
-  "live.action.screenshot": { de: "Bildschirmfoto", en: "Screenshot" },
-  "live.action.signin": { de: "Anmelden", en: "Sign in" },
-  "live.action.focus": { de: "Auswählen", en: "Select" },
-  "live.action.files": { de: "Datei", en: "File" },
-  "live.field.target": { de: "Aktion", en: "Action" },
-  "live.handBack": { de: "Zurück an SubKit", en: "Hand back to SubKit" },
-  "live.injection": {
-    de: "Die Seite enthält eine Anweisung. SubKit folgt ihr nicht.",
-    en: "The page contains an instruction. SubKit does not follow it.",
-  },
-  "live.pageChanged": {
-    de: "Die Seite hat sich geändert. Prüfe die Aktion erneut.",
-    en: "The page changed. Review the action again.",
-  },
 } as const;
 
 export type MessageKey = keyof typeof MESSAGES;

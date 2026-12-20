@@ -138,6 +138,15 @@ export function DesktopStatusView({
           line={t(notice.ready ? "desktop.update.ready" : "desktop.update.available", {
             version: notice.version,
           })}
+          action={
+            notice.ready && bridge?.installUpdate
+              ? {
+                  label: t("desktop.update.restart"),
+                  onClick: () => void bridge.installUpdate?.().catch(() => undefined),
+                  testId: "desktop-status-update-restart",
+                }
+              : undefined
+          }
         />
       )}
     </div>

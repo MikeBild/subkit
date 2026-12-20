@@ -21,6 +21,7 @@ export interface DesktopStatusBridge {
   status(): Promise<unknown>;
   onStatus(listener: (status: unknown) => void): () => void;
   recheckServer(): Promise<void>;
+  installUpdate?: () => Promise<void>;
 }
 
 const record = (value: unknown): Record<string, unknown> | null =>
@@ -29,7 +30,7 @@ const record = (value: unknown): Record<string, unknown> | null =>
 export function desktopStatusBridgeOf(candidate: unknown): DesktopStatusBridge | null {
   const bridge = record(candidate);
   if (!bridge) return null;
-  const { protocolVersion, status, onStatus, recheckServer } = bridge;
+  const { protocolVersion, status, onStatus, recheckServer, runUpdateAction } = bridge;
   if (typeof protocolVersion !== "number" || protocolVersion < DESKTOP_STATUS_PROTOCOL) return null;
   if (typeof status !== "function" || typeof onStatus !== "function") return null;
   if (typeof recheckServer !== "function") return null;
@@ -42,6 +43,13 @@ export function desktopStatusBridgeOf(candidate: unknown): DesktopStatusBridge |
     recheckServer: async () => {
       await recheckServer.call(bridge);
     },
+    ...(typeof runUpdateAction === "function"
+      ? {
+          installUpdate: async () => {
+            await runUpdateAction.call(bridge);
+          },
+        }
+      : {}),
   };
 }
 

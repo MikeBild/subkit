@@ -1,1 +1,1 @@
-export { LiveWindow } from "./live-window.tsx";
+export { OverlayWindow } from "./overlay-window.tsx";

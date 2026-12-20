@@ -151,7 +151,7 @@ export interface Harness {
 export function harness(
   scenario: Record<string, unknown>,
   overrides: Partial<ComputerDeps> = {},
-  base = ON,
+  base: typeof ON | (() => typeof ON) = ON,
 ): Harness {
   const fake = createFakeHelper();
   fake.script({ "list-windows": windows(), "list-apps": APPS, snapshot: snap(), ...scenario });
@@ -161,7 +161,10 @@ export function harness(
   const adapter = createComputerAdapter(
     {
       device_id: DEVICE,
-      snapshot: () => ({ ...base, helper: { path: fake.path, state_root: fake.state_root } }),
+      snapshot: () => ({
+        ...(typeof base === "function" ? base() : base),
+        helper: { path: fake.path, state_root: fake.state_root },
+      }),
       idleSeconds: async () => {
         idle += 1;
         return 5;

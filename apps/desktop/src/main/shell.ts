@@ -76,6 +76,9 @@ export class Shell implements ShellCore {
         : null;
     },
     render: () => this.render(),
+    liveChanged: () => this.presenter.sendLive(),
+    takeoverFrame: (origin, session, frame) =>
+      this.presenter.sendTakeoverFrame(origin, session, frame),
     showPermissions: () => this.showConnect("permissions"),
     onError: this.onError,
   });
@@ -106,7 +109,6 @@ export class Shell implements ShellCore {
     beforeQuit: () => this.beforeQuit(),
     cancelQuit: () => this.cancelQuit(),
     onError: this.onError,
-    dialogParent: () => this.windows.all().find((window) => window.isVisible()) ?? null,
   });
   readonly settings = new SettingsFlow({
     changeHours: (hours) => this.pause.changeHours(hours),

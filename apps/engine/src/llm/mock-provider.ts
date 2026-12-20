@@ -591,3 +591,57 @@ export function cannedConnectorWorkflowPlan(baseUrl: string): ConverseMockStep[]
     { tool: "save_workflow_draft", args: {} },
   ];
 }
+
+export const MOCK_ROUTE_TASK_GOAL = "Plan the delivery route the person chooses";
+
+export function cannedRouteTaskPlan(): ConverseMockStep[] {
+  return [
+    {
+      tool: "save_task",
+      args: {
+        name: "Delivery route",
+        goal: MOCK_ROUTE_TASK_GOAL,
+        done_when: "The chosen route is in the result",
+        plan: {
+          title: "Delivery route",
+          goal: MOCK_ROUTE_TASK_GOAL,
+          steps: [
+            {
+              id: "choose-route",
+              label: "Ask which route to take",
+              criterion: {
+                kind: "assessment",
+                description: "The person chose a route",
+                result: null,
+              },
+              depends_on: [],
+              evidence_ids: [],
+              note: null,
+              progress: "open",
+              next_action: null,
+            },
+          ],
+          cancelled: false,
+          completion_step_id: null,
+        },
+      },
+    },
+    { text: "The task is saved." },
+  ];
+}
+
+export function cannedRouteTaskRunPlan(): ConverseMockStep[] {
+  return [
+    {
+      tool: "ask_user_choice",
+      args: {
+        question: "Which route should the delivery take?",
+        options: [
+          { value: "north", label: "North" },
+          { value: "south", label: "South" },
+        ],
+      },
+    },
+    { text: "The route is planned." },
+  ];
+}

@@ -106,11 +106,14 @@ describe("an account sign-in for an MCP server", () => {
     );
   }
 
-  test("offers only an optional client ID, filled with the entered value", () => {
+  test("offers an optional client ID with its optional secret", () => {
     const html = accountFields("mcp", "account", "public-app");
     expect(html).toContain('id="create-mcp-client-id"');
     expect(html).toContain('value="public-app"');
     expect(html).toContain("Client-ID (optional)");
+    expect(html).toMatch(
+      /id="create-mcp-client-secret"[^>]*type="password"|type="password"[^>]*id="create-mcp-client-secret"/,
+    );
     expect(html).not.toContain('id="create-issuer"');
     expect(html).not.toContain('id="create-client-secret"');
     expect(html).not.toContain('id="create-callback"');

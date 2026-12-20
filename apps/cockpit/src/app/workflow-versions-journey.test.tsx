@@ -301,3 +301,126 @@ isolated(
     expect(app.find("authority-grant-confirm")).toBeNull();
   },
 );
+
+const SUMMARY_STEP = {
+  id: "summary",
+  kind: "transform",
+  language: "javascript",
+  expression: "({units: 7})",
+};
+
+async function firstDraftReview(
+  personalDefault: "dev" | "prod",
+  permissions: readonly string[] = ALL_PERMISSIONS,
+) {
+  const app = await mount(`/workflows/${WORKFLOW}`, {
+    locale: "en",
+    permissions,
+    routes: {
+      [`/v1/workflows/${WORKFLOW}`]: () => ({
+        ...workflow,
+        lifecycle: "draft",
+        operating_status: "approval_required",
+        current_version_id: null,
+        draft_version_id: V1,
+        current_version: null,
+        definition: { name: workflow.name, steps: [SUMMARY_STEP] },
+      }),
+      [`/v1/workflows/${WORKFLOW}/history`]: () => ({ items: [version(V1, 1, null)], total: 1 }),
+      [`/v1/workflows/${WORKFLOW}/draft`]: () => ({
+        workflow_id: WORKFLOW,
+        version_id: V1,
+        definition: { name: workflow.name, steps: [SUMMARY_STEP] },
+      }),
+      [`/v1/workflows/${WORKFLOW}/execution-authorities`]: () => ({ items: [], next_cursor: null }),
+      "/v1/schedules": () => ({ schedules: [], total: 0 }),
+      "/v1/identity/me/setup": () => ({ default_environment: personalDefault }),
+      [`/v1/workflows/${WORKFLOW}/versions/${V1}/authority-preview`]: (url: URL) => ({
+        ...grantPreview(url.searchParams.get("environment") ?? "dev", true),
+        recommended_environment: { environment: "prod", reason: "started_manually" },
+      }),
+      [`/v1/workflows/${WORKFLOW}/diagnosis`]: (url: URL) => ({
+        workflow_id: WORKFLOW,
+        workflow_version_id: V1,
+        environment: url.searchParams.get("environment") ?? "dev",
+        is_current: true,
+        diagnoses: [],
+      }),
+      [`/v1/workflows/${WORKFLOW}/automation-status`]: () => ({ schedules: [], inbound_hooks: [] }),
+    },
+  });
+  app.at(`/workflows/${WORKFLOW}`);
+  const preview = `GET /v1/workflows/${WORKFLOW}/versions/${V1}/authority-preview`;
+  const [probe, ...panelPreviews] = app.seen.filter((entry) => entry.startsWith(preview));
+  const diagnoses = app.seen.filter((entry) =>
+    entry.startsWith(`GET /v1/workflows/${WORKFLOW}/diagnosis`),
+  );
+  const before = app.seen.length;
+  await app.click("workflow-automation-action");
+  expect(app.find("authority-grant-dialog")).not.toBeNull();
+  const dialogPreviews = app.seen.slice(before).filter((entry) => entry.startsWith(preview));
+  return { app, probe, panelPreviews, diagnoses, dialogPreviews };
+}
+
+for (const personalDefault of ["dev", "prod"] as const)
+  isolated(
+    `Workflow page › bug #1626: the first approval of a draft opens in production for personal default ${personalDefault}`,
+    async () => {
+      const review = await firstDraftReview(personalDefault);
+      expect(review.probe).toContain("environment=dev");
+      expect(review.diagnoses.length).toBeGreaterThan(0);
+      for (const request of [
+        ...review.diagnoses,
+        ...review.panelPreviews,
+        ...review.dialogPreviews,
+      ])
+        expect(request).toContain("environment=prod");
+      expect(review.dialogPreviews.length).toBeGreaterThan(0);
+      expect(review.app.find("authority-environment")).toBeNull();
+    },
+  );
+
+const MEMBER_PERMISSIONS = ALL_PERMISSIONS.filter((name) => !name.startsWith("stats:read"));
+const statsRequests = (seen: readonly string[]) =>
+  seen.filter((entry) => entry.startsWith("GET /v1/stats/"));
+
+isolated(
+  "Workflow page › bug #1626: a member without stats:read reviews the first draft in production without a forbidden statistics request",
+  async () => {
+    const review = await firstDraftReview("prod", MEMBER_PERMISSIONS);
+    expect(statsRequests(review.app.seen)).toEqual([]);
+    for (const request of [...review.panelPreviews, ...review.dialogPreviews])
+      expect(request).toContain("environment=prod");
+    expect(review.dialogPreviews.length).toBeGreaterThan(0);
+    expect(review.app.find("workflow-detail")).not.toBeNull();
+  },
+);
+
+isolated(
+  "Workflow page › bug #1626: a workspace administrator still loads the run statistics of the draft",
+  async () => {
+    const review = await firstDraftReview("dev");
+    expect(statsRequests(review.app.seen).length).toBeGreaterThan(0);
+  },
+);
+
+isolated(
+  "Workflows › bug #1626: a member without stats:read lists the workflows without a forbidden statistics request",
+  async () => {
+    const member = await mount("/workflows", { locale: "en", permissions: MEMBER_PERMISSIONS });
+    expect(member.find("workflows-page")).not.toBeNull();
+    expect(
+      member.dom.window.document.querySelector('[data-slot="collection-skeleton"]'),
+    ).toBeNull();
+    expect(statsRequests(member.seen)).toEqual([]);
+  },
+);
+
+isolated(
+  "Workflows › bug #1626: a workspace administrator still loads the run statistics of the list",
+  async () => {
+    const admin = await mount("/workflows", { locale: "en", permissions: ALL_PERMISSIONS });
+    expect(admin.find("workflows-page")).not.toBeNull();
+    expect(statsRequests(admin.seen).length).toBeGreaterThan(0);
+  },
+);

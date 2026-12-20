@@ -10,6 +10,7 @@ export { useCardState } from "./hooks/card-state";
 export { dropDraftSeed, selectionFromPath, setChatPath } from "./hooks/chat-path";
 export { useConversation, useConversationList } from "./hooks/conversation";
 export { useConversationModel } from "./hooks/conversation-model";
+export { useLiveReveal, useLiveView } from "./hooks/live-view";
 export { useChatLookups } from "./hooks/lookups";
 export { useChatEntry, useOpenConversationFor } from "./hooks/open-conversation";
 export { useChatPanels } from "./hooks/panels";
@@ -70,6 +71,7 @@ export { activeConversationId, type ConversationSelection } from "./model/select
 export { budgetPill, chatHeaderTitle, optimisticVisible } from "./model/session";
 export { startersVisible } from "./model/start-model";
 export type { SupportPrefill } from "./model/support";
+export { answerableRun } from "./model/task-needs-you";
 export { type RunMarker, runMarker, runPlaybook } from "./model/task-run";
 export { questionExcerpt } from "./model/text";
 export {
@@ -98,6 +100,7 @@ export {
 export { ConversationList } from "./ui/conversation-list";
 export { ConversationsAbout } from "./ui/conversations-about";
 export { ChatFormCard } from "./ui/form-card";
+export { ChatLivePanel } from "./ui/live-panel";
 export { ChatMessage } from "./ui/message";
 export { AttachmentPreviewSheet, FollowSubmittedTurn, ReadingColumn } from "./ui/parts";
 export { ChatPlaybookLine } from "./ui/playbook-panel";
@@ -105,6 +108,7 @@ export { QuestionDock } from "./ui/question-dock";
 export { CHAT_INDENT } from "./ui/rhythm";
 export { ChatStart } from "./ui/start";
 export { SupportCard } from "./ui/support-card";
+export { TaskNeedsYou } from "./ui/task-needs-you";
 export { TaskRunLine, useRunOfConversation } from "./ui/task-run-line";
 export { ChatTranscript } from "./ui/transcript";
 export { ComposerTrayChips, ComposerTrayNotice } from "./ui/tray-view";

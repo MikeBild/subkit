@@ -15,7 +15,12 @@ import {
   occurrenceRunFailure,
   occurrenceRunOutcomes,
 } from "./occurrence-outcome.ts";
-import { classifyRun, type DueWindow, planOccurrenceWrite } from "./occurrence-window.ts";
+import {
+  classifyRun,
+  type DueWindow,
+  planOccurrenceWrite,
+  type SleptAt,
+} from "./occurrence-window.ts";
 
 export const SCHEDULE_OCCURRENCE_SKIP_CAP = 100_000;
 export const SCHEDULE_OCCURRENCE_RETENTION_DAYS = 90;
@@ -32,6 +37,7 @@ export interface OccurrenceEntry {
   started_at?: Date;
   execution_id?: string | null;
   task_run_id?: string | null;
+  slept_at?: SleptAt | undefined;
 }
 
 export type OccurrenceWindowReader = (after: Date | null) => DueWindow | null;
@@ -85,7 +91,7 @@ async function writeOccurrence(
         last_due: fallbackDue,
         count: 1,
       };
-      const run = classifyRun(due, started_at);
+      const run = classifyRun(due, started_at, entry.slept_at);
       await tx.insert(scheduleOccurrences).values({
         ...subjectColumns(subject),
         due_at: due.first_due,
@@ -189,6 +195,107 @@ export async function listScheduleOccurrences(
       desc(scheduleOccurrences.id),
     )
     .limit(limit);
+}
+
+export interface RunOccurrence {
+  readonly state: ScheduleOccurrenceState;
+  readonly reason_code: string | null;
+  readonly skipped_count: number;
+  readonly planned_at: string;
+  readonly started_at: string | null;
+}
+
+export async function readRunOccurrences(
+  db: Db,
+  tenant_id: string,
+  runs: { execution_ids: readonly string[] } | { task_run_ids: readonly string[] },
+): Promise<Map<string, RunOccurrence>> {
+  const [column, ids] =
+    "execution_ids" in runs
+      ? [scheduleOccurrences.execution_id, runs.execution_ids]
+      : [scheduleOccurrences.task_run_id, runs.task_run_ids];
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({
+      run_id: column,
+      state: scheduleOccurrences.state,
+      reason_code: scheduleOccurrences.reason_code,
+      skipped_count: scheduleOccurrences.skipped_count,
+      due_at: scheduleOccurrences.due_at,
+      started_at: scheduleOccurrences.started_at,
+    })
+    .from(scheduleOccurrences)
+    .where(and(eq(scheduleOccurrences.tenant_id, tenant_id), inArray(column, [...ids])));
+  return new Map(
+    rows.flatMap((row) =>
+      row.run_id === null
+        ? []
+        : [
+            [
+              row.run_id,
+              {
+                state: row.state,
+                reason_code: row.reason_code,
+                skipped_count: row.skipped_count,
+                planned_at: row.due_at.toISOString(),
+                started_at: row.started_at?.toISOString() ?? null,
+              },
+            ] as const,
+          ],
+    ),
+  );
+}
+
+export const MISSED_SCHEDULE_LIMIT = 500;
+
+export interface MissedScheduleRuns {
+  readonly schedule_id: string;
+  readonly workflow_id: string;
+  readonly name: string | null;
+  readonly count: number;
+  readonly since: string;
+  readonly reasons: readonly string[];
+}
+
+export async function readMissedScheduleRuns(
+  db: Db,
+  tenant_id: string,
+): Promise<MissedScheduleRuns[]> {
+  const result = await db.execute(sql`
+    SELECT schedules.id AS schedule_id, workflows.id AS workflow_id, workflows.name,
+           SUM(missed.skipped_count)::int AS count, MIN(missed.due_at) AS since,
+           array_remove(array_agg(DISTINCT missed.reason_code), NULL) AS reasons
+      FROM subkit.schedule_occurrences AS missed
+      JOIN subkit.workflows_schedules AS schedules
+        ON schedules.id = missed.schedule_id AND schedules.tenant_id = missed.tenant_id
+      JOIN subkit.workflows AS workflows
+        ON workflows.id = schedules.workflow_id AND workflows.tenant_id = schedules.tenant_id
+     WHERE missed.tenant_id = ${tenant_id}
+       AND missed.state IN ('skipped', 'held')
+       AND missed.reason_code IS DISTINCT FROM 'calendar_weekend'
+       AND missed.reason_code IS DISTINCT FROM 'calendar_skip_date'
+       AND NOT schedules.paused
+       AND workflows.deleted_at IS NULL
+       AND workflows.lifecycle = 'active'
+       AND NOT EXISTS (
+         SELECT 1 FROM subkit.executions AS later
+          WHERE later.tenant_id = missed.tenant_id
+            AND later.workflow_id = schedules.workflow_id
+            AND later.request_source = 'scheduler'
+            AND later.status = 'succeeded'
+            AND later.created_at > missed.last_due_at)
+     GROUP BY schedules.id, workflows.id, workflows.name
+     ORDER BY MIN(missed.due_at), schedules.id
+     LIMIT ${MISSED_SCHEDULE_LIMIT}
+  `);
+  return result.rows.map((row) => ({
+    schedule_id: String(row.schedule_id),
+    workflow_id: String(row.workflow_id),
+    name: typeof row.name === "string" ? row.name : null,
+    count: Number(row.count),
+    since: new Date(String(row.since)).toISOString(),
+    reasons: Array.isArray(row.reasons) ? row.reasons.map(String) : [],
+  }));
 }
 
 export interface OccurrenceRun {

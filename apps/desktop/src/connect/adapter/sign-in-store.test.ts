@@ -127,6 +127,9 @@ function stubBridge(
     openPermissionSettings: record(
       "openPermissionSettings",
     ) as ConnectBridge["openPermissionSettings"],
+    openNotificationSettings: record(
+      "openNotificationSettings",
+    ) as ConnectBridge["openNotificationSettings"],
     restartApp: record("restartApp") as ConnectBridge["restartApp"],
     localPickDataFolder: record("localPickDataFolder") as ConnectBridge["localPickDataFolder"],
     localDiscover: record("localDiscover") as ConnectBridge["localDiscover"],
@@ -262,6 +265,7 @@ describe("sign-in store over the preload bridge", () => {
     store.dispatch({ type: "CopyDiagnostics" });
     store.dispatch({ type: "SaveDiagnostics" });
     store.dispatch({ type: "OpenLogs" });
+    store.dispatch({ type: "OpenNotificationSettings" });
     store.dispatch({ type: "CheckPermissions" });
     store.dispatch({ type: "OpenPermissionSettings", key: "accessibility" });
     store.dispatch({ type: "RestartApp" });
@@ -278,6 +282,7 @@ describe("sign-in store over the preload bridge", () => {
       ["copyDiagnostics"],
       ["saveDiagnostics"],
       ["openLogs"],
+      ["openNotificationSettings"],
       ["checkPermissions"],
       ["openPermissionSettings", "accessibility"],
       ["restartApp"],

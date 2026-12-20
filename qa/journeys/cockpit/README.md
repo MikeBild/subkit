@@ -1,17 +1,17 @@
 # Cockpit journeys
 
-680 journeys, 309 automated. Generated from `qa/journeys/catalog.json`.
+681 journeys, 313 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
-| [agent-briefing-two-repositories-retain-independent-domain-scope](agent-briefing-two-repositories-retain-independent-domain-scope.md) | Bestätigtes Wissen im passenden Repository-Briefing lesen und dessen Domänen erweitern | spec only |
+| [agent-briefing-two-repositories-retain-independent-domain-scope](agent-briefing-two-repositories-retain-independent-domain-scope.md) | Read confirmed knowledge in the matching repository briefing and extend its domains | automated |
 | [airtable-inventory-delete-only-obsolete-record](airtable-inventory-delete-only-obsolete-record.md) | Nur den ausgemusterten Airtable-Artikel löschen | automated |
 | [airtable-inventory-find-all-reorder-pages](airtable-inventory-find-all-reorder-pages.md) | Alle nachzubestellenden Artikel über mehrere Seiten finden | automated |
 | [airtable-inventory-select-destination-and-create](airtable-inventory-select-destination-and-create.md) | Bestandsartikel in der richtigen Airtable-Tabelle anlegen | automated |
 | [airtable-inventory-update-quantity-preserve-fields](airtable-inventory-update-quantity-preserve-fields.md) | Bestandsmenge ändern und übrige Artikelwerte erhalten | automated |
 | [airtable-inventory-use-unchanged-published-recipes](airtable-inventory-use-unchanged-published-recipes.md) | Veröffentlichte Airtable-Rezepte unverändert mit aktivem Connector verwenden | automated |
-| [anonymous-feedback-retry-after-lost-acceptance](anonymous-feedback-retry-after-lost-acceptance.md) | Anonyme Meldung nach verlorener Annahme genau einmal behalten | spec only |
-| [api-caller-sees-product-health-turn-false-when-authority-is-consumed](api-caller-sees-product-health-turn-false-when-authority-is-consumed.md) | Observe product health when a live authority runs out | spec only |
+| [anonymous-feedback-retry-after-lost-acceptance](anonymous-feedback-retry-after-lost-acceptance.md) | Keep an anonymous report exactly once after a lost acceptance | automated |
+| [api-caller-sees-product-health-turn-false-when-authority-is-consumed](api-caller-sees-product-health-turn-false-when-authority-is-consumed.md) | Observe product health when a live authority runs out | automated |
 | [app-operator-inspects-separate-deployments](app-operator-inspects-separate-deployments.md) | Zwei App-Deployments vor einer Änderung eindeutig zuordnen | spec only |
 | [app-operator-restores-target-deployment-with-preview-continuity](app-operator-restores-target-deployment-with-preview-continuity.md) | Ein Ziel-Deployment zurückrollen und die parallele Vorschau verfügbar halten | spec only |
 | [approval-delegate-existing-choice-gains-eligibility-after-role-change](approval-delegate-existing-choice-gains-eligibility-after-role-change.md) | Gespeicherte Vertretung nach autorisierter Rollenänderung einsetzen | spec only |
@@ -662,6 +662,7 @@
 | [chat-first-10-audit-entry-of-deleted-workflow](chat-first-10-audit-entry-of-deleted-workflow.md) | Read an audit entry whose workflow was deleted | spec only |
 | [chat-first-13-report-problem-from-failed-run](chat-first-13-report-problem-from-failed-run.md) | Report a problem from a failed run inside the chat | spec only |
 | [chat-first-13-offline-feedback-queues-and-sends](chat-first-13-offline-feedback-queues-and-sends.md) | Report a problem while SubKit is unreachable | automated |
+| [chat-first-20-task-question-answered-in-source-chat](chat-first-20-task-question-answered-in-source-chat.md) | Answer the question of a task without leaving the chat that created it | automated |
 | [chat-first-14-final-run-card-saves-turns-on-and-runs-in-one-click](chat-first-14-final-run-card-saves-turns-on-and-runs-in-one-click.md) | Finish a new workflow with exactly one click on the final-run card | spec only |
 | [chat-first-14-final-run-card-blocked-in-production-changes-nothing](chat-first-14-final-run-card-blocked-in-production-changes-nothing.md) | See why production is not possible yet, with nothing turned on or run | spec only |
 | [chat-first-14-expired-final-run-card-asks-again](chat-first-14-expired-final-run-card-asks-again.md) | Pick up an expired final-run card without losing the prepared workflow | spec only |

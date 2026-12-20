@@ -97,6 +97,7 @@ const NEED_VISUAL: Record<AttentionReason, { tone: Tone; icon: NeedIcon }> = {
   version_needs_repair: { tone: "warning", icon: "failed" },
   approval_expiring: { tone: "warning", icon: "expiry" },
   schedule_auto_paused: { tone: "danger", icon: "paused" },
+  schedule_runs_missed: { tone: "warning", icon: "paused" },
   scheduler_stale: { tone: "warning", icon: "paused" },
   failing: { tone: "danger", icon: "failed" },
   patch_proposed: { tone: "info", icon: "proposal" },

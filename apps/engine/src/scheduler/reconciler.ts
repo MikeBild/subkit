@@ -179,8 +179,12 @@ export class SchedulerReconciler {
         if (this.stopped || pending) return;
         pending = true;
         void this.track(
-          fireEverySchedule(this.opts.db, definition, (scheduleKey, payload, audit) =>
-            this.fireWorkflowSchedule(scheduleKey, payload, audit),
+          fireEverySchedule(
+            this.opts.db,
+            definition,
+            (scheduleKey, payload, audit) => this.fireWorkflowSchedule(scheduleKey, payload, audit),
+            undefined,
+            this.backgroundWork.sleptAt,
           ),
         )
           .catch((error) => {
@@ -344,16 +348,17 @@ export class SchedulerReconciler {
         },
       ),
       this.runProducerPass("task", () =>
-        retryTransient(() => runTaskSweep(this.opts.db), { label: "task_schedules" }).catch(
-          (err) => {
-            logger.error({
-              module: "scheduler",
-              action: "task_sweep_failed",
-              msg: "scheduler task pass failed",
-              ...errorFields(err),
-            });
-          },
-        ),
+        retryTransient(
+          () => runTaskSweep(this.opts.db, undefined, undefined, this.backgroundWork.sleptAt),
+          { label: "task_schedules" },
+        ).catch((err) => {
+          logger.error({
+            module: "scheduler",
+            action: "task_sweep_failed",
+            msg: "scheduler task pass failed",
+            ...errorFields(err),
+          });
+        }),
       ),
       ...(this.opts.externalMcpEventsRunner
         ? [
@@ -484,8 +489,11 @@ export class SchedulerReconciler {
   }
 
   private async reconcileWorkflowSchedulesPass(now: Date): Promise<void> {
-    await runWorkflowCronSweep(this.opts.db, now, (key, payload, audit) =>
-      this.fireWorkflowSchedule(key, payload, audit),
+    await runWorkflowCronSweep(
+      this.opts.db,
+      now,
+      (key, payload, audit) => this.fireWorkflowSchedule(key, payload, audit),
+      this.backgroundWork.sleptAt,
     );
   }
 

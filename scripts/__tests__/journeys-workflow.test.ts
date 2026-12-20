@@ -128,7 +128,7 @@ describe("journeys workflow wiring", () => {
     });
     const text = readFileSync(summary, "utf8");
     rmSync(dir, { recursive: true, force: true });
-    return { status: result.status, stdout: result.stdout, summary: text };
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr, summary: text };
   };
 
   test("report passes with a notice when prepare planned no matrix at all", () => {
@@ -162,6 +162,52 @@ describe("journeys workflow wiring", () => {
     ]);
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("::notice title=journeys-digest::");
+  });
+
+  test("bug #1601: issue retest fails when the requested journey did not pass", () => {
+    const env = {
+      RETEST: "1469:requested-case",
+      LINUX_PLANNED: "true",
+      LINUX_RESULT: "failure",
+      DESKTOP_PLANNED: "false",
+      DESKTOP_RESULT: "skipped",
+    };
+    for (const status of ["blocked", "inconclusive", "failed"]) {
+      const result = summarize(env, [
+        {
+          suite: "connector-oauth",
+          outcome: status === "failed" ? "regression" : "blocked",
+          reason: "The suite exited 1 without a receipt",
+          cases: [{ id: "requested-case", status }],
+        },
+      ]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("::error title=journeys-retest-not-passed::");
+      expect(result.stdout).toContain("::error title=journeys-summary-failed::");
+      expect(result.summary).toContain(`Retest of requested-case (#1469) did not pass: ${status}`);
+      expect(result.summary).toContain("The suite exited 1 without a receipt");
+    }
+  });
+
+  test("a non-retest run with a blocked suite keeps its report-only exit", () => {
+    const result = summarize(
+      {
+        LINUX_PLANNED: "true",
+        LINUX_RESULT: "success",
+        DESKTOP_PLANNED: "false",
+        DESKTOP_RESULT: "skipped",
+      },
+      [
+        {
+          suite: "connector-oauth",
+          outcome: "blocked",
+          reason: "blocked",
+          cases: [{ id: "requested-case", status: "blocked" }],
+        },
+      ],
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain("journeys-retest-not-passed");
   });
 
   test("report fails and names the matrix when a planned linux matrix was skipped", () => {
@@ -220,4 +266,18 @@ test("the Desktop job runs and uploads journey evidence even when the install st
   for (const excluded of ["**/*.dmg", "**/bundle.env", "**/profile/**", "**/console.raw"]) {
     expect(paths).toContain(`!${evidence}${excluded}`);
   }
+});
+
+test("bug #1611: the Desktop job installs the journey tools the sign-in driver imports before it runs the journeys", () => {
+  const steps = jobs.desktop?.steps ?? [];
+  const run = steps.findIndex((step) => step.name === "Run Desktop journeys");
+  const install = steps.findIndex((step) => /npm ci\b.*--prefix qa\b/.test(step.run ?? ""));
+  expect(install).toBeGreaterThan(-1);
+  expect(install).toBeLessThan(run);
+  const tools = steps[install];
+  expect(tools?.if).toContain("!cancelled()");
+  expect(tools?.if).toContain("steps.resolve.outcome == 'success'");
+  expect(tools?.run).toContain(
+    'echo "QA_PLAYWRIGHT_MODULE=$PWD/qa/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"',
+  );
 });

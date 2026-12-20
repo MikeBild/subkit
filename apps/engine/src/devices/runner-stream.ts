@@ -1,14 +1,17 @@
 import type { Db } from "../db/client.ts";
 import { globalEmitter } from "../pubsub/emitter.ts";
 import { pendingCommandIds } from "./channel.ts";
+import type { DeviceTakeoverEvent } from "./core/takeover-relay.ts";
 import { type RunnerIdentity, runnerStanding } from "./runner-auth.ts";
+import { takeoverRelay } from "./takeover.ts";
 
 const STREAM_PING_MS = 25_000;
 const CLOSED_FOR_RUNNER = new Set(["stopped", "cancelled", "expired", "lost", "revoked"]);
 
 export type RunnerFrame =
   | { event: "command.available" | "command.cancelled"; command_id: string }
-  | { event: "runner.revoked" | "ping" };
+  | { event: "runner.revoked" | "ping" }
+  | DeviceTakeoverEvent;
 
 export function runnerFrame(
   runner: Pick<RunnerIdentity, "tenant_id" | "device_id">,
@@ -40,6 +43,10 @@ export async function streamRunnerFrames(
     frames.push(frame);
     wake?.();
   });
+  const offTakeover = takeoverRelay.connectDevice(runner.device_id, (event) => {
+    frames.push(event);
+    wake?.();
+  });
   const onAbort = () => wake?.();
   signal.addEventListener("abort", onAbort);
   try {
@@ -68,6 +75,7 @@ export async function streamRunnerFrames(
     }
   } finally {
     off();
+    offTakeover();
     signal.removeEventListener("abort", onAbort);
   }
 }

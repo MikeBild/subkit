@@ -1,4 +1,11 @@
-import { type Catalog, type Platform, type Suite, TIERS, type Tier } from "./catalog.ts";
+import {
+  type Catalog,
+  type Journey,
+  type Platform,
+  type Suite,
+  TIERS,
+  type Tier,
+} from "./catalog.ts";
 import type { Subject } from "./subject.ts";
 
 export type TriggerKind = "nightly" | "release" | "manual";
@@ -38,6 +45,44 @@ export const selectedCases = (
     );
   });
 };
+
+export interface UnplannedJourney {
+  readonly id: string;
+  readonly status: "not_run";
+  readonly reason: string;
+}
+
+/** The platform whose run reports a journey that no suite runs, so it is reported exactly once. */
+const homePlatform = (journey: Journey): Platform =>
+  journey.surface === "desktop" ? "macos-arm64" : "linux-x64";
+
+/**
+ * Requested journey ids that no suite on any platform runs for this subject. Without a row they
+ * would vanish from the report silently (#1611), so the run on the journey's home platform lists
+ * them as not_run with the reason.
+ */
+export function unplannedJourneys(
+  catalog: Catalog,
+  platform: Platform,
+  subject: Subject,
+  only: readonly string[] | undefined,
+): readonly UnplannedJourney[] {
+  if (!only?.length) return [];
+  const journeys = new Map(catalog.journeys.map((journey) => [journey.id, journey]));
+  const runnable = new Set(
+    Object.keys(catalog.suites).flatMap((name) => selectedCases(catalog, name, subject, only)),
+  );
+  return [...new Set(only)].flatMap((id) => {
+    const journey = journeys.get(id);
+    if (!journey || catalog.suites[id] || runnable.has(id) || homePlatform(journey) !== platform)
+      return [];
+    const automated = journey.status === "automated" || journey.status === "known-failing";
+    const reason = automated
+      ? "no suite runs it for this subject"
+      : `not automated (catalog status ${journey.status})`;
+    return [{ id, status: "not_run" as const, reason }];
+  });
+}
 
 export const tierOf = (value: string): Tier => {
   if (!(TIERS as readonly string[]).includes(value))

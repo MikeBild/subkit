@@ -49,6 +49,7 @@ export const ATTENTION_REASONS = [
   "version_needs_repair",
   "approval_expiring",
   "schedule_auto_paused",
+  "schedule_runs_missed",
   "scheduler_stale",
   "failing",
   "patch_proposed",
@@ -179,6 +180,7 @@ export interface AttentionItem {
     intake_by_category?: IntakeCategoryCount[];
     intake_categories_omitted?: number;
     knowledge_reviews?: number;
+    missed_runs?: number;
   };
   since: string | null;
   deadline: string | null;

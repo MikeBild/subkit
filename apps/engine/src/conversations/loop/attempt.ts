@@ -4,6 +4,7 @@ import { refundHostedTrialTurn } from "../../identity/index.ts";
 import { actorFields } from "../../llm/accounting/index.ts";
 import {
   createToolSelection,
+  hostsNamedInHistory,
   isLocalModelServer,
   loadConnectionLanguageModel,
   type ModelRouteTarget,
@@ -342,6 +343,7 @@ async function streamAttempt(
     timeoutError: null,
     funded_trial: target.funded_trial === true,
     trial_reservation_keys: [],
+    namedHosts: hostsNamedInHistory(historyMessages),
   };
   const { thinkingDecision, turnStageReadOnly } = resolveThinking(
     env,

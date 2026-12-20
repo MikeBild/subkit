@@ -7,10 +7,10 @@ MCP journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Synthetic connectors and two isolated workspace identities.  
 **When:** Read the synthetic workspace through MCP and verify confirmation metrics and connector lists independently through Engine HTTP.  
 **Read back through:** MCP and Engine HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14482-mcp`
 
 **Then (acceptance criteria):**
 
 1. An unconfigured connector has no config tokens, while a configured control lists its timeout token.
 
-Harness: [`qa/exploratory/mcp-connector-and-report-contracts/journey.mjs`](../../../qa/exploratory/mcp-connector-and-report-contracts/journey.mjs)
+Harness: [`qa/mcp/qa14482/journey.mjs`](../../../qa/mcp/qa14482/journey.mjs)

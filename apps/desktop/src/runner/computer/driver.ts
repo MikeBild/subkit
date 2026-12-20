@@ -63,7 +63,7 @@ import { type IdlePolicy, idleStep, OWNER_IDLE } from "../../shared/local/owner-
 import type { DeviceAdapter } from "../adapter.ts";
 import { createHelperRunner, type HelperRunner } from "./helper.ts";
 import { blackOut, decodePng, downscale, encodePng } from "./png.ts";
-import { APP_ASKED_DETAIL, failed, refused, refusedWith } from "./results.ts";
+import { APP_ASKED_DETAIL, APP_DENIED_DETAIL, failed, refused, refusedWith } from "./results.ts";
 import {
   type CallContext,
   call,
@@ -97,7 +97,10 @@ export interface ComputerDeps {
   sleep(ms: number, signal: AbortSignal): Promise<void>;
   now(): number;
   progress(command: DeviceCommand, progress: LiveProgress): void;
-  askToAllowApp?(app: { readonly bundle_id: string; readonly name: string | null }): void;
+  askToAllowApp?(
+    app: { readonly bundle_id: string; readonly name: string | null },
+    signal: AbortSignal,
+  ): Promise<boolean>;
   helperFor?(spec: { path: string; state_root: string }): HelperRunner;
   idlePolicy?: IdlePolicy;
 }
@@ -105,7 +108,7 @@ export interface ComputerDeps {
 interface Context extends CallContext {
   readonly deps: ComputerDeps;
   readonly command: DeviceCommand;
-  readonly computer: ComputerSnapshot;
+  computer: ComputerSnapshot;
   readonly memory: SnapshotMemory;
 }
 
@@ -146,6 +149,32 @@ async function ownerIdle(context: Context): Promise<Step<number>> {
   }
 }
 
+const APP_ANSWER_MARGIN_MS = 5_000;
+
+async function appAllowed(
+  context: Context,
+  app: { readonly bundle_id: string; readonly name: string | null },
+): Promise<Step<null>> {
+  const ask = context.deps.askToAllowApp;
+  if (ask === undefined) return fail(refused("outside_allowance"));
+  const name = app.name ?? app.bundle_id;
+  report(context, { type: "running", target: name });
+  report(context, { type: "app_ask", app: name });
+  const late = new AbortController();
+  const wait = Math.max(0, context.deadline - context.now() - APP_ANSWER_MARGIN_MS);
+  const timer = setTimeout(() => late.abort(), wait);
+  try {
+    const allowed = await ask(app, AbortSignal.any([context.signal, late.signal]));
+    if (context.signal.aborted) return fail({ status: "stopped" });
+    if (late.signal.aborted) return fail(refusedWith("outside_allowance", APP_ASKED_DETAIL));
+    if (!allowed) return fail(refusedWith("outside_allowance", APP_DENIED_DETAIL));
+  } finally {
+    clearTimeout(timer);
+  }
+  context.computer = context.deps.snapshot();
+  return { ok: true, value: null };
+}
+
 async function checked(
   context: Context,
   windowId: string | null,
@@ -173,8 +202,8 @@ async function checked(
       context.deps.askToAllowApp !== undefined &&
       appNotListedYet(context.computer, app)
     ) {
-      context.deps.askToAllowApp({ bundle_id: app.bundle_id, name: app.name });
-      return fail(refusedWith("outside_allowance", APP_ASKED_DETAIL));
+      const answer = await appAllowed(context, { bundle_id: app.bundle_id, name: app.name });
+      return answer.ok ? await checked(context, windowId, boundary) : answer;
     }
     return fail(refused(verdict.code));
   }
@@ -252,6 +281,17 @@ async function listApps(context: Context): Promise<DeviceResult> {
   return { status: "done", output: { windows }, evidence: {} };
 }
 
+function windowState(target: Target, read: KnownSnapshot): Record<string, unknown> {
+  return {
+    snapshot_id: read.snapshot_id,
+    window: { id: target.window.id, title: target.window.title },
+    app: target.app.display,
+    state_hash: read.hash,
+    complete: read.complete,
+    tree: modelTree(read.tree),
+  };
+}
+
 async function readWindow(context: Context): Promise<DeviceResult> {
   const args = parse(ComputerWindowArgsSchema, context.command.args);
   if (!args) return BAD_ARGS;
@@ -264,12 +304,7 @@ async function readWindow(context: Context): Promise<DeviceResult> {
   return {
     status: "done",
     output: {
-      snapshot_id: read.value.snapshot_id,
-      window: { id: found.value.window.id, title: found.value.window.title },
-      app: found.value.app.display,
-      state_hash: read.value.hash,
-      complete: read.value.complete,
-      tree: modelTree(read.value.tree),
+      ...windowState(found.value, read.value),
       audit: audit(found.value.app, context.command.kind, null, context.deps.device_id),
     },
     evidence: { after_version: read.value.hash },
@@ -385,12 +420,21 @@ function done(
   };
 }
 
+const SETTLE_MS = 300;
+
 async function afterAction(
   context: Context,
   prepared: { target: Target; fresh: KnownSnapshot },
-): Promise<DeviceResult | null> {
-  const post = await snapshot(context, prepared.target.window.id, prepared.target.app.bundle_id);
-  if (!post.ok) return null;
+  result: Extract<DeviceResult, { status: "done" }>,
+): Promise<DeviceResult> {
+  const read = () => snapshot(context, prepared.target.window.id, prepared.target.app.bundle_id);
+  let post = await read();
+  if (post.ok && post.value.hash === prepared.fresh.hash) {
+    await context.deps.sleep(SETTLE_MS, context.signal);
+    const settled = await read();
+    if (settled.ok) post = settled;
+  }
+  if (!post.ok) return result;
   context.memory.remember(post.value);
   if (fileDialogIn(post.value.tree)) {
     return failed(
@@ -401,7 +445,14 @@ async function afterAction(
   if (TYPING.has(context.command.kind) && secureFocus(toAxNode(post.value.tree))) {
     return failed("secure_focus_after_input", "A password field has focus now. SubKit stops here.");
   }
-  return null;
+  return {
+    ...result,
+    output: {
+      ...(result.output as Record<string, unknown>),
+      after: windowState(prepared.target, post.value),
+      ...(post.value.hash === prepared.fresh.hash ? { unchanged: true } : {}),
+    },
+  };
 }
 
 function actionFor(context: Context): { args: string[]; stdin?: string } | null {
@@ -489,7 +540,7 @@ async function refAction(context: Context): Promise<DeviceResult> {
       )
     : await pointerFallback(context, prepared.value);
   if (result.status !== "done") return result;
-  return (await afterAction(context, prepared.value)) ?? result;
+  return await afterAction(context, prepared.value, result);
 }
 
 async function keyAction(context: Context): Promise<DeviceResult> {
@@ -510,7 +561,7 @@ async function keyAction(context: Context): Promise<DeviceResult> {
   if (!ran.value.ok) return verdictOf(ran.value);
   const result = done(context, found.value.app, null, fresh.value.hash, ran.value.data);
   if (result.status !== "done") return result;
-  return (await afterAction(context, { target: found.value, fresh: fresh.value })) ?? result;
+  return await afterAction(context, { target: found.value, fresh: fresh.value }, result);
 }
 
 function dispatch(context: Context): Promise<DeviceResult> {

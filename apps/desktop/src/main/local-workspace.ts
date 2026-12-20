@@ -109,6 +109,7 @@ export class LocalWorkspaceController {
   private backups: LocalView["backups"] = [];
   private size: number | null = null;
   private power: PowerReport | null = null;
+  private asleepSince: string | null = null;
   private modelTools: boolean | null = null;
   private modelServers: LocalView["modelServers"] = null;
   private scanning: LocalLauncher | null = null;
@@ -190,7 +191,15 @@ export class LocalWorkspaceController {
     powerMonitor.on("on-battery", report);
     powerMonitor.on("on-ac", report);
     powerMonitor.on("speed-limit-change", report);
-    powerMonitor.on("resume", () => void this.reportPower(true));
+    powerMonitor.on("suspend", () => {
+      this.asleepSince = new Date().toISOString();
+      void this.reportPower(true, { asleep_since: this.asleepSince });
+    });
+    powerMonitor.on("resume", () => {
+      const from = this.asleepSince;
+      this.asleepSince = null;
+      void this.reportPower(true, from ? { slept: { from, until: new Date().toISOString() } } : {});
+    });
     if (this.config.configured) void this.begin();
   }
 
@@ -535,7 +544,10 @@ export class LocalWorkspaceController {
     this.size = await folderSize(layout.root);
   }
 
-  private async reportPower(force: boolean): Promise<void> {
+  private async reportPower(
+    force: boolean,
+    sleep: Pick<PowerReport, "asleep_since" | "slept"> = {},
+  ): Promise<void> {
     const engine = this.engine;
     if (!engine || !this.launcher) return;
     const pmset = spawnSync("/usr/bin/pmset", ["-g"], { encoding: "utf8" });
@@ -545,6 +557,8 @@ export class LocalWorkspaceController {
     };
     if (!force && !powerChanged(this.power, next)) return;
     this.power = next;
-    await engine.reportPower(next).catch((error) => this.host.onError("local.power", error));
+    await engine
+      .reportPower({ ...next, ...sleep })
+      .catch((error) => this.host.onError("local.power", error));
   }
 }

@@ -52,6 +52,7 @@ import { remedyFor } from "@/lib/remedy";
 import { statusLabel } from "@/lib/status-label";
 import { useHeldRunAction } from "../hooks/use-held-run";
 import { useOutputTitles } from "../hooks/use-output-titles";
+import { lateRunSentence } from "../model/late-run";
 import {
   payloadEvidence,
   runDurationMs,
@@ -498,8 +499,14 @@ export function RunDetail({ run, page = false }: { run: Execution; page?: boolea
       .join(" · ") || undefined;
   const report = runResultMarkdown(detail.data);
   const summary = stepsSummary(stepItems, plannedSteps);
+  const lateSentence = lateRunSentence(current, t, locale);
   return (
     <div className={RUN_BODY} data-testid="run-detail-body">
+      {lateSentence ? (
+        <p className="text-sm text-muted-foreground" data-testid="run-detail-late">
+          {lateSentence}
+        </p>
+      ) : null}
       {(failed || held) && sentence ? (
         <ErrorNotice
           testId="run-detail-cause"

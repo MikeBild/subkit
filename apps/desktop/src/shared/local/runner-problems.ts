@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const PROBLEM_FOLD_MS = 5 * 60_000;
 
-export const RUNNER_PROBLEM_SCOPES = ["claim", "delivery", "ledger"] as const;
+export const RUNNER_PROBLEM_SCOPES = ["claim", "delivery", "ledger", "takeover"] as const;
 export const ERROR_CLASSES = ["http", "network", "invalid_answer", "unexpected"] as const;
 
 export const RunnerProblemSchema = z

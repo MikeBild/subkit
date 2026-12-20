@@ -2,9 +2,10 @@ import { IconButton } from "@ui/molecules/icon-button";
 import { ChevronLeft, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-export type DialogSize = "default" | "wide" | "document";
+export type DialogSize = "default" | "wide" | "document" | "screen";
 
 export function dialogWidthClass(size: DialogSize): string {
+  if (size === "screen") return "max-w-[min(1280px,96vw)]";
   if (size === "document") return "max-w-[960px]";
   return size === "wide" ? "sm:max-w-xl" : "sm:max-w-lg";
 }

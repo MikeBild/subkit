@@ -59,6 +59,8 @@ export const RUN_ROUTE = "/runs/$runId";
 
 export const FINAL_RUN_ROUTE = "/final-run";
 
+export const TASK_RUN_ROUTE = "/task-runs/$runId";
+
 const INSTALLATION_ROUTES = ["/incoming/files"] as const;
 
 const SKILL_CANDIDATE_ROUTES = ["/skills/candidates"] as const;
@@ -87,6 +89,7 @@ export const ALL_ROUTE_PATHS: readonly string[] = [
   ...NOTES_ROUTES,
   RUN_ROUTE,
   FINAL_RUN_ROUTE,
+  TASK_RUN_ROUTE,
   ...INSTALLATION_ROUTES,
   ...SKILL_CANDIDATE_ROUTES,
   ...DOCS_ROUTES,
