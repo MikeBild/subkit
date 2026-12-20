@@ -142,3 +142,23 @@ test("monthly exhaustion has a distinct refusal while account membership checks 
   });
   expect(membership.status).toBe(403);
 });
+
+test("a live takeover has its own budget and leaves the normal requests alone", async () => {
+  await setConfigKey("server.hosted_rate_limit.tenant_per_minute", 2);
+  await setConfigKey("server.hosted_rate_limit.principal_per_minute", 2);
+  const conversation = "018f4b4a-6d33-7b3a-9c2d-0000000000c1";
+  const type = () =>
+    fetch(`${fixture.baseUrl}/v1/conversations/${conversation}/takeover/${conversation}/input`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${fixture.apiKey}`,
+        "content-type": "application/octet-stream",
+      },
+      body: "x",
+    });
+  for (let i = 0; i < 5; i += 1) expect((await type()).status).toBe(403);
+  expect((await request()).status).toBe(200);
+  expect((await request()).status).toBe(200);
+  expect((await request()).status).toBe(429);
+  expect((await type()).status).toBe(403);
+});

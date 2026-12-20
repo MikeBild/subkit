@@ -16,6 +16,20 @@ const SNAPSHOT_ID = z
   .max(100)
   .describe("The snapshot_id of the snapshot you took right before this action.");
 
+const CONTINUE_FROM = z
+  .string()
+  .uuid()
+  .optional()
+  .describe("To read on: the continue_from value of the earlier result. Nothing is read anew.");
+
+const OFFSET = z
+  .number()
+  .int()
+  .min(0)
+  .max(10_000_000)
+  .optional()
+  .describe("To read on: the offset named in the earlier result. Only with continue_from.");
+
 const BROWSER_REF = z
   .string()
   .regex(/^@?e[0-9]{1,6}$/)
@@ -71,7 +85,7 @@ export const DEVICE_TOOL_SPECS: readonly DeviceToolSpec[] = [
     "browser",
     "browser.open",
     null,
-    "Open a web address in the separate SubKit browser on the person's device.",
+    "Open a web address in the separate SubKit browser on the person's device. Returns the page with refs, so no snapshot is needed afterwards.",
     { url: z.string().min(1).max(4096) },
   ),
   spec(
@@ -79,15 +93,15 @@ export const DEVICE_TOOL_SPECS: readonly DeviceToolSpec[] = [
     "browser",
     "browser.snapshot",
     null,
-    "Read the open page as a list of controls with refs. Take a new snapshot before every action that uses a ref: refs change with every snapshot.",
-    {},
+    "Read the open page: its text and controls with refs. Opening, clicking, typing and waiting already return the new page with a snapshot_id, so take a snapshot only when you have none or an action was refused as snapshot_used. A long page comes in parts: read on with continue_from and offset.",
+    { continue_from: CONTINUE_FROM, offset: OFFSET },
   ),
   spec(
     "browser_press",
     "browser",
     "browser.press",
     "browser",
-    "Click a control (action click, with ref and snapshot_id), press a key (action key) or scroll (action scroll)." +
+    "Click a control (action click, with ref and snapshot_id), press a key (action key) or scroll (action scroll). Returns what changed on the page and a new snapshot_id; refs of unchanged lines stay valid." +
       CHECK_BEFORE_REPEAT,
     {
       action: z.enum(["click", "key", "scroll"]),
@@ -106,7 +120,7 @@ export const DEVICE_TOOL_SPECS: readonly DeviceToolSpec[] = [
     "browser",
     "browser.fill",
     "browser",
-    "Type text into a field, or choose options in a select field. SubKit never types into password, one-time code or card fields." +
+    "Type text into a field, or choose options in a select field. Returns what changed and a new snapshot_id. SubKit never types into password, one-time code or card fields." +
       CHECK_BEFORE_REPEAT,
     {
       ref: BROWSER_REF,
@@ -134,15 +148,20 @@ export const DEVICE_TOOL_SPECS: readonly DeviceToolSpec[] = [
     "browser",
     "browser.extract",
     "browser",
-    "Read the text of the page, or of one element (ref plus snapshot_id).",
-    { ref: BROWSER_REF.optional(), snapshot_id: SNAPSHOT_ID.optional() },
+    "Read the plain text of the page, or of one element (ref plus snapshot_id). A long text comes in parts: read on with continue_from and offset.",
+    {
+      ref: BROWSER_REF.optional(),
+      snapshot_id: SNAPSHOT_ID.optional(),
+      continue_from: CONTINUE_FROM,
+      offset: OFFSET,
+    },
   ),
   spec(
     "browser_screenshot",
     "browser",
     "browser.screenshot",
     null,
-    "Take a redacted screenshot of the open page for the live view.",
+    "Take a redacted screenshot of the open page for the person's live view. You do not get the picture; read the page with a snapshot.",
     {},
   ),
   spec(
@@ -210,7 +229,7 @@ export const DEVICE_TOOL_SPECS: readonly DeviceToolSpec[] = [
     "computer",
     "computer.apps",
     null,
-    "List the windows of apps on the person's Mac. A window with needs_allowance is an app the person has not allowed yet: using it makes SubKit Desktop ask them; retry once they have.",
+    "List the windows of apps on the person's Mac. A window with needs_allowance is an app the person has not allowed yet: using it makes SubKit Desktop ask them, and the step waits for their answer.",
     {},
   ),
   spec(
@@ -218,8 +237,8 @@ export const DEVICE_TOOL_SPECS: readonly DeviceToolSpec[] = [
     "computer",
     "computer.snapshot",
     null,
-    "Read one window as a tree of controls with refs. Take a new snapshot before every action: refs belong to one snapshot.",
-    { window_id: WINDOW_ID },
+    "Read one window as a tree of controls with refs. Refs belong to one snapshot. An action returns the window as it is now with fresh refs: use those for the next action, and take a new snapshot only when an action returned no window. A long window comes in parts: read on with continue_from and offset.",
+    { window_id: WINDOW_ID, continue_from: CONTINUE_FROM, offset: OFFSET },
   ),
   spec(
     "computer_screenshot",
@@ -346,6 +365,27 @@ export function isVaultTool(name: string): boolean {
 
 export function isSnapshotTool(name: string): boolean {
   return name === "browser_snapshot" || name === "computer_snapshot";
+}
+
+const OWN_BUDGET_TOOLS: ReadonlySet<string> = new Set([
+  "browser_open",
+  "browser_snapshot",
+  "browser_press",
+  "browser_fill",
+  "browser_wait",
+  "browser_extract",
+  "computer_snapshot",
+  "computer_press",
+  "computer_focus",
+  "computer_select",
+  "computer_set_value",
+  "computer_type",
+  "computer_key",
+  "computer_scroll",
+]);
+
+export function hasOwnBudget(name: string): boolean {
+  return OWN_BUDGET_TOOLS.has(name);
 }
 
 export function browserPartition(owner: { kind: "task" | "chat"; id: string }): string {

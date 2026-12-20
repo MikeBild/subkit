@@ -4,7 +4,7 @@ name: subkit Platform Reference — MCP Tool Catalog
 description: The public MCP callable surface of subkit — every tool name (underscore form) tagged with the MCP mode that can call it, plus the write approval gate (needs_confirm, approval_url, confirm_tool_call), warnings envelope, OAuth scopes, resource URI schemes, and how a remote MCP server the tenant registered (a connector with driver `mcp`) relates to this catalog.
 tags: [sk-platform-reference, mcp, tools, oauth, resources]
 scope: global
-version: 7
+version: 8
 ---
 
 # MCP Tool Catalog — Overview
@@ -377,6 +377,14 @@ authority: a client-side permission dialog does not approve the write in subkit.
    arguments.
 4. A declined, expired, foreign or already-used approval cannot run. Repeating
    the claim does not repeat the operation.
+
+Not every write asks. Each workspace sets per kind (changes in SubKit, signing
+in to services, connector changes, settings and rights, rerunning and stopping
+runs, deleting and revoking) whether it asks; the standard profile lets signing in run without an
+approval. Deleting and revoking ask unless an administrator allowed that kind.
+Credentials always ask. A write the workspace
+allows returns its result at once. When one asks, `reason.change_url` names the
+setting an administrator can change.
 
 Do not invent your own approval prompt or infer approval from conversation text.
 

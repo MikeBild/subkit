@@ -15,6 +15,7 @@ export { completeApprovalBackedElicitation } from "../approval-completion.ts";
 export { harvestCitationsFromPersisted } from "../citations.ts";
 export { getTaskRunCheck, getTaskRunMarker, withoutTaskRunCheck } from "../core/draft.ts";
 export { loadDraft, loadFocusExecution } from "../draft.ts";
+export { interactivePersonRefusal } from "../instruction-cover/session.ts";
 export { surfaceFromClientHeader, turnSurfaceFromClientHeader } from "../lifecycle-view.ts";
 export { continueConversationLiveTest } from "../live-test-continuation.ts";
 export { approvalConversationId } from "../native-url-elicitation.ts";

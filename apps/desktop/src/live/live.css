@@ -2,10 +2,6 @@
 @import "../../../../packages/ui/src/styles/fonts.css";
 @source ".";
 
-@theme inline {
-  --shadow-live: 0 0 0 2px var(--accent), 0 0 16px var(--accent);
-}
-
 :root {
   --background: #ffffff;
   --foreground: #020817;
@@ -89,16 +85,4 @@
 
 html.overlay body {
   background-color: transparent;
-}
-
-.live-frame {
-  aspect-ratio: 16 / 10;
-}
-
-@media (min-width: 900px) {
-  .live-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 360px;
-    gap: 24px;
-  }
 }

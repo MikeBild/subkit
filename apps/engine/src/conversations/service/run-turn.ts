@@ -26,7 +26,7 @@ import { refreshConversationTitle, shouldRefreshTitle } from "../title.ts";
 import { conversationTurnId, markConversationTurnFailed } from "../turns.ts";
 import type { TaskRunMarker, TurnEvent } from "../types.ts";
 import { getConversation } from "./get.ts";
-import { applyCannedMockPlan } from "./mock-plans.ts";
+import { applyCannedMockPlan, applyCannedTaskRunPlan } from "./mock-plans.ts";
 import type { ConversationTurnOutcome } from "./shared.ts";
 import {
   assertConversationWriter,
@@ -190,6 +190,7 @@ async function driveTaskRunTurn(
 ): Promise<ConversationTurnOutcome> {
   if (p.event) throw new TaskRunLockedError("Collecting a credential");
   const principal = requireTaskRunPrincipal(p.principal, taskRun);
+  await applyCannedTaskRunPlan(exec, p);
   const askBeforeWriting = await askBeforeWritingFor(exec, {
     tenant_id: p.tenant_id,
     principal,

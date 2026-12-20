@@ -1,18 +1,20 @@
 #!/usr/bin/env bun
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import {
   type AliasScope,
-  buildReverseGraph,
+  buildAffectedGraph,
   diffArgs,
+  dockerStatus,
   isTestFile,
   parseAffectedArgs,
   parseTsconfigPaths,
+  partitionRunnable,
   type RunOutcome,
   runPool,
-  selectAffected,
+  selectRuntimeAffected,
   summarize,
 } from "../apps/engine/scripts/audit/import-graph.ts";
 
@@ -89,30 +91,46 @@ const changed = [
 const files = git(["ls-files", "--cached", "--others", "--exclude-standard"]).filter(
   (f) => SOURCE.test(f) && ROOTS.test(f) && !SKIPPED.test(f) && exists(f),
 );
-const reverse = buildReverseGraph(files, readText, aliasScopes(), exists);
-const selection = selectAffected({
+const reverse = buildAffectedGraph(files, readText, aliasScopes(), exists);
+const selection = selectRuntimeAffected({
   changed,
   testFiles: files.filter(isTestFile),
   reverse,
   depth: args.depth ?? Number.POSITIVE_INFINITY,
   testText: (test) => readText(test) ?? "",
+  exists,
 });
 
+function dockerResponds(): boolean {
+  try {
+    return spawnSync("docker", ["info"], { stdio: "ignore", timeout: 15_000 }).status === 0;
+  } catch {
+    return false;
+  }
+}
+
+const { run, skipped } = partitionRunnable(selection.tests, () =>
+  dockerStatus(process.env, dockerResponds),
+);
+for (const skip of skipped) console.error(`SKIP ${skip.file} (${skip.reason})`);
+
 if (args.list) {
-  for (const test of selection.tests) console.log(test);
+  for (const test of run) console.log(test);
   process.exit(0);
 }
-if (selection.tests.length === 0) {
-  console.log(`no affected tests for ${changed.length} changed file(s)`);
+if (run.length === 0) {
+  console.log(
+    `no affected tests to run for ${changed.length} changed file(s)${skipped.length > 0 ? `, ${skipped.length} skipped` : ""}`,
+  );
   process.exit(0);
 }
 console.log(
-  `${selection.tests.length} affected test file(s) for ${changed.length} changed file(s), ${args.workers} worker(s), ${args.depth === null ? "full dependency graph" : `depth ${args.depth}`}`,
+  `${run.length} affected test file(s) for ${changed.length} changed file(s), ${args.workers} worker(s), ${args.depth === null ? "full dependency graph" : `depth ${args.depth}`}`,
 );
-const outcomes = await runPool(selection.tests, args.workers, runTest);
+const outcomes = await runPool(run, args.workers, runTest);
 const summary = summarize(outcomes);
 for (const outcome of outcomes.filter((o) => o.exitCode !== 0)) {
   console.log(`\n--- ${outcome.file} ---\n${outcome.output.split("\n").slice(-40).join("\n")}`);
 }
-console.log(`\n${summary.text}`);
+console.log(`\n${summary.text}${skipped.length > 0 ? `, ${skipped.length} skipped` : ""}`);
 process.exit(summary.failed === 0 ? 0 : 1);

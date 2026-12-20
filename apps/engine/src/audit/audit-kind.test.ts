@@ -18,6 +18,8 @@ describe("audit kinds", () => {
 
   test.each([
     ["approval.approved", "approval"],
+    ["workspace.approval_classes_changed", "approval"],
+    ["workspace.mcp_change_approvals_changed", "approval"],
     ["workflow.authority_granted", "approval"],
     ["skill_candidate.rejected", "approval"],
     ["execution.completed", "run"],

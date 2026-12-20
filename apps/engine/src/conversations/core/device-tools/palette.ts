@@ -58,6 +58,9 @@ export function deviceGapNote(gaps: readonly DeviceGap[]): string | null {
   ].join("\n");
 }
 
+export const DEVICE_TOOLS_PAUSED_NOTE =
+  "DEVICE STATUS: earlier in this conversation you used the person's own computer, but this turn cannot reach it, because device steps run only while the person writes in the Cockpit or in SubKit Desktop. Say so in the person's language, report what you already found, and ask them to continue there. Do not claim to have acted on their computer.";
+
 export interface TaskTurn {
   readonly owner_id: string;
   readonly started_by: string | null;

@@ -1,6 +1,6 @@
 # MCP journeys
 
-184 journeys, 130 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 137 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -23,17 +23,17 @@
 | [integration-connector-search-by-url-path](integration-connector-search-by-url-path.md) | A keyword present only in a connector URL selects that connector, whose URL can be independently read in MCP. | automated |
 | [integration-connector-search-rejects-overlong-query-and-recovers](integration-connector-search-rejects-overlong-query-and-recovers.md) | Connector search refuses a query beyond 200 characters and a corrected query returns the expected integration. | automated |
 | [integration-description-source-human-filters-authored-connector](integration-description-source-human-filters-authored-connector.md) | An authored description is discoverable under human provenance and can be read in MCP detail. | automated |
-| [integration-disabled-connectors-excluded-from-unhealthy-inventory](integration-disabled-connectors-excluded-from-unhealthy-inventory.md) | The combined disabled and operational-health filters return an empty list while preserving the connector in inventory. | spec only |
-| [integration-environment-filter-selects-independent-mcp-detail](integration-environment-filter-selects-independent-mcp-detail.md) | The production filter selects only the production integration, and MCP detail reports the same environment. | spec only |
+| [integration-disabled-connectors-excluded-from-unhealthy-inventory](integration-disabled-connectors-excluded-from-unhealthy-inventory.md) | The combined disabled and operational-health filters return an empty list while preserving the connector in inventory. | automated |
+| [integration-environment-filter-selects-independent-mcp-detail](integration-environment-filter-selects-independent-mcp-detail.md) | The production filter selects only the production integration, and MCP detail reports the same environment. | automated |
 | [integration-http-pages-filtered-connector-catalog](integration-http-pages-filtered-connector-catalog.md) | Page a connector category without mixing in other categories | automated |
 | [integration-inventory-enabled-filters-partition-mcp-catalog](integration-inventory-enabled-filters-partition-mcp-catalog.md) | The HTTP active and inactive views isolate the expected connector, while the unfiltered MCP catalog retains both. | automated |
 | [integration-mcp-driver-precedes-key-classification](integration-mcp-driver-precedes-key-classification.md) | A header-authenticated MCP integration is classified under MCP. Only the header-authenticated HTTP integration appears under keys. | automated |
-| [knowledge-mcp-reader-matches-category-to-http-catalog](knowledge-mcp-reader-matches-category-to-http-catalog.md) | Find the same knowledge category through MCP and HTTP | spec only |
+| [knowledge-mcp-reader-matches-category-to-http-catalog](knowledge-mcp-reader-matches-category-to-http-catalog.md) | Find the same knowledge category through MCP and HTTP | automated |
 | [mcp-answer-retention-question](mcp-answer-retention-question.md) | Aufbewahrungsfrist anhand einer Wissensquelle ermitteln | automated |
-| [mcp-app-budget-day-follows-assistant-timezone](mcp-app-budget-day-follows-assistant-timezone.md) | Read the configured assistant budget time zone and next local midnight. | spec only |
-| [mcp-app-displays-updated-budget-bucket](mcp-app-displays-updated-budget-bucket.md) | Reopen the app after a budget bucket edit without changing a neighboring app. | spec only |
-| [mcp-app-missing-sign-in-shows-next-action](mcp-app-missing-sign-in-shows-next-action.md) | Read the failing readiness check and next action for an app without a sign-in provider. | spec only |
-| [mcp-app-new-app-users-start-empty](mcp-app-new-app-users-start-empty.md) | Read zero signed-in users and no last-seen time after creating an app. | spec only |
+| [mcp-app-budget-day-follows-assistant-timezone](mcp-app-budget-day-follows-assistant-timezone.md) | Read the configured assistant budget time zone and next local midnight. | automated |
+| [mcp-app-displays-updated-budget-bucket](mcp-app-displays-updated-budget-bucket.md) | Reopen the app after a budget bucket edit without changing a neighboring app. | automated |
+| [mcp-app-missing-sign-in-shows-next-action](mcp-app-missing-sign-in-shows-next-action.md) | Read the failing readiness check and next action for an app without a sign-in provider. | automated |
+| [mcp-app-new-app-users-start-empty](mcp-app-new-app-users-start-empty.md) | Read zero signed-in users and no last-seen time after creating an app. | automated |
 | [mcp-app-sign-in-provider-readback-by-product](mcp-app-sign-in-provider-readback-by-product.md) | Read only the sign-in provider assigned to the chosen app. | spec only |
 | [mcp-app-workflow-catalog-retains-assistant-marker](mcp-app-workflow-catalog-retains-assistant-marker.md) | Find the configured assistant among app workflows without including the neighboring app. | spec only |
 | [mcp-confirmation-report-empty-denominator-remains-null](mcp-confirmation-report-empty-denominator-remains-null.md) | An interval with no turns reports zero asks and a null per-turn rate consistently across MCP and HTTP. | automated |

@@ -87,6 +87,57 @@ collision, foreign-window and no-focused-window guards for the welcome mouse
 fallback. It is mechanical evidence only; it does not claim a native macOS
 outcome.
 
+## Bundled Engine sign-in fixture in desktop-nightly (#1566)
+
+Journeys with `signin_fixture=True` need `QA_SIGNIN_ORIGIN`, `QA_SIGNIN_IDP_ORIGIN`,
+`QA_SIGNIN_ENGINE_LOG` and `QA_SIGNIN_DRIVER`. When a selected journey needs them and they are not set,
+`qa/desktop/nightly/run.py` starts the fixture itself through `qa/desktop/nightly/signin_fixture.py`:
+it compiles the native sign-in driver (`normal-desktop-signin.swift`), downloads the signed
+`subkit-darwin-arm64` CLI (unless `QA_CLI` is set), fetches the pinned SeaweedFS binary (unless
+`QA_S3_BINARY` is set), copies the signed app below `QA_RUNTIME` when it lives on the read-only release
+mount, and runs `bundled-server-oidc-fixture.sh` (signed local Engine in server mode plus the synthetic
+OIDC provider). Once the fixture is ready it exports the four values; after the last journey it stops the
+fixture and records `evidence/signin-fixture.json`. Values set by the caller still win.
+
+If the fixture cannot start, every sign-in journey reports `blocked` with the start error
+(`the bundled Engine sign-in fixture could not start: <step>: <error>`), not `skipped`.
+
+The fixture also provides what the signed-in tray journeys need (#1581):
+
+- `QA_SIGNIN_READBACK_KEY`: `configure-runtime-oidc.sh` writes the bootstrap workspace API key of
+  `desktop-fixture@example.test` (the user the synthetic OIDC identity is linked to) to the 0600 file
+  `bundled-server-oidc/config/readback-key` when `QA_READBACK_KEY_FILE` names it. The fixture's cleanup
+  removes it; the key never appears in the fixture log, the run log or uploaded evidence (`run.py` prints
+  only the names of the handed-over values).
+- `QA_SIGNIN_ENGINE_CONTROL`: `bundled-server-oidc/engine-control stop|start`. The fixture runs its Engine
+  under `fixture-engine-supervisor.sh` instead of a bare `wait`; the control script hands a request to the
+  supervisor and returns once the Engine is down, or answers `/ready` again on the same origin with the same
+  PostgreSQL, object store and secrets. An Engine that exits without a stop request still ends the fixture.
+
+A readback key or Engine control set by the caller wins over the fixture's.
+
+## Leftover Desktop processes and the browser hand-off (#1589)
+
+A Desktop process that was just stopped can still be exiting when the next journey or phase starts.
+`run.py` therefore waits for it, bounded by `EXIT_WAIT_SECONDS` (20 s) and the run's deadline, before the
+journey's preflight, before every phase and after teardown. It never signals a process it did not start.
+The preflight wait stops early enough that the minimum journey time (`MIN_JOURNEY_SECONDS`, 30 s) is left
+before the hard deadline, also when that deadline is the hosted auto-update journey's own (predecessor
+discovery caps it at the journey timeout).
+Each wait that saw a PID is recorded in the journey's `result.json`: `exit_waits` (boundary `preflight` or
+`phase-<n>`) and `teardown.exit_wait`, each with `pids`, `remaining`, `waited_seconds` and `bound_seconds`.
+A process that outlives the bound still blocks the journey (“Desktop is already running” or “Desktop
+process outside this phase is running”) with its PID. A wait before a phase counts against the journey's
+time: the driver gets only the time left after it, and a phase with less than 10 s left ends as
+`journey timeout before phase <n>`. Private vault receipts keep `exit_waits` and `existing_pids` (PIDs and
+seconds only); a blocked vault journey still publishes its blocked receipt.
+
+Every `needs_browser` journey gets the same default-browser setup as the sign-in journeys before the app
+starts: the native driver makes Chrome (or the recorded Safari fallback) the default browser and a harmless
+probe must reach the journey's receiver (`signin_browser` in `result.json`). The fixture is therefore also
+started for `needs_browser` journeys. When the browser is not ready the journey is `inconclusive` with
+`browser hand-off: <reason>`, never a product verdict.
+
 ## Signed-in tray journeys (QA-11)
 
 `chat-first-11-tray-capture-offline-queued` and `chat-first-13-desktop-tray-report-problem` run in

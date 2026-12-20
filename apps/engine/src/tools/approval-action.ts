@@ -1,3 +1,8 @@
+import {
+  type ApprovalClass,
+  FIXED_APPROVAL_CLASSES,
+  SWITCHABLE_APPROVAL_CLASSES,
+} from "@shared/approval-classes.ts";
 import { z } from "zod";
 import type { Executor } from "../db/index.ts";
 import { scrubString } from "../logging/index.ts";
@@ -68,8 +73,7 @@ export const ApprovalActionSchema = z
       })
       .strict()
       .optional(),
-    always_asks: z.boolean(),
-    mcp_change_setting: z.boolean().optional(),
+    approval_class: z.enum([...SWITCHABLE_APPROVAL_CLASSES, ...FIXED_APPROVAL_CLASSES]).nullable(),
     environment_bound: z.boolean(),
     target: ActionTargetSchema.nullable(),
     inputs: z
@@ -183,16 +187,14 @@ export async function captureApprovalAction(input: {
   readonly reason: ConfirmReason;
   readonly confirmation_reason?: ApprovalAction["confirmation_reason"];
   readonly egress_target?: ApprovalAction["egress_target"];
-  readonly always_asks: boolean;
-  readonly mcp_change_setting?: boolean;
+  readonly approval_class: ApprovalClass | null;
 }): Promise<ApprovalAction> {
   const { db, tenant_id, tool, args, reason } = input;
   return {
     reason,
     ...(input.confirmation_reason ? { confirmation_reason: input.confirmation_reason } : {}),
     ...(input.egress_target ? { egress_target: input.egress_target } : {}),
-    always_asks: input.always_asks,
-    ...(input.mcp_change_setting ? { mcp_change_setting: true } : {}),
+    approval_class: input.approval_class,
     environment_bound: isEnvironmentBoundTool(tool),
     target: await captureTarget(db, tenant_id, tool, args),
     ...approvalInputs(args),

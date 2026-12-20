@@ -44,6 +44,7 @@ export class SettingsFlow {
       launchAtLoginAvailable: app.isPackaged,
       shareDiagnostics: settings.shareDiagnostics,
       notifications: notificationsOn(settings),
+      notificationsAsked: settings.notificationsAsked,
       update: desktopUpdateView(this.options.updateState(), app.getVersion(), (key, vars) =>
         t(locale, key, vars),
       ),
@@ -55,7 +56,10 @@ export class SettingsFlow {
     if (input.quietHours !== undefined && this.options.changeHours(merged.quietHours))
       merged.quietHours = this.settings().quietHours;
     const launch = merged.launchAtLogin !== this.settings().launchAtLogin;
+    const announced = notificationsOn(this.settings());
+    if (typeof input.notifications === "boolean") merged.notificationsAsked = true;
     this.patch({ ...merged, pauseUntil: this.settings().pauseUntil });
+    if (!announced && notificationsOn(merged)) this.showExample();
     if (launch) this.setLaunch(merged.launchAtLogin);
     else this.options.render();
   }
@@ -77,21 +81,23 @@ export class SettingsFlow {
 
   answerNotifications(allow: boolean): void {
     this.patch({ notifications: allow, notificationsAsked: true });
-    if (allow) {
-      const locale = this.options.locale();
-      showNotification(
-        {
-          id: "notifications-on",
-          title: t(locale, "perm.test.title"),
-          body: t(locale, "perm.test.body"),
-          silent: false,
-          urgency: "normal",
-          href: null,
-        },
-        () => this.options.open(),
-      );
-    }
+    if (allow) this.showExample();
     this.answered("notifications");
+  }
+
+  private showExample(): void {
+    const locale = this.options.locale();
+    showNotification(
+      {
+        id: "notifications-on",
+        title: t(locale, "perm.test.title"),
+        body: t(locale, "perm.test.body"),
+        silent: false,
+        urgency: "normal",
+        href: null,
+      },
+      () => this.options.open(),
+    );
   }
 
   answerDiagnostics(share: boolean): void {

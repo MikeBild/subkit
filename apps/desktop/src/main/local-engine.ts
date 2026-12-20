@@ -65,6 +65,8 @@ export interface LocalEngineOptions {
 export interface PowerState {
   on_battery: boolean;
   low_power_mode: boolean;
+  asleep_since?: string;
+  slept?: { from: string; until: string };
 }
 
 export interface LocalEngineSession {
@@ -538,11 +540,12 @@ export class LocalEngine {
   }
 
   async reportPower(power: PowerState): Promise<void> {
-    this.power = power;
-    await this.sendPower();
+    const { asleep_since: _since, slept: _slept, ...lasting } = power;
+    this.power = lasting;
+    await this.sendPower(power);
   }
 
-  private async sendPower(): Promise<void> {
+  private async sendPower(report: PowerState = this.power): Promise<void> {
     const session = this.session;
     if (!session) return;
     const response = await fetch(`http://127.0.0.1:${session.port}${LOCAL_WORKSPACE_PATHS.power}`, {
@@ -552,7 +555,7 @@ export class LocalEngine {
         "content-type": "application/json",
         [LAUNCH_SECRET_HEADER]: session.launchSecret,
       },
-      body: JSON.stringify(this.power),
+      body: JSON.stringify(report),
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) throw new Error(`the engine refused the power state (${response.status})`);

@@ -74,16 +74,61 @@ export const shellEn = {
   "workspace.approvals.covers.usedOnce": "Used once",
   "workspace.approvals.covers.usedTimes": "Used {count} times",
   "workspace.approvals.covers.unused": "Not used yet",
-  "workspace.mcpChanges.label": "Allow changes to SubKit from AI clients without asking",
-  "workspace.mcpChanges.covers":
-    "Covers reversible changes an AI client such as Claude or ChatGPT makes directly, such as saving a task or changing a workflow. The audit records every skipped approval.",
-  "workspace.mcpChanges.alwaysAsks":
-    "Always asks for: deleting, revoking, accepting or publishing proposals, inputs with credentials, a connector’s full response, changes to connectors, access rights and settings – and for anyone who turned on “Ask before writing”.",
-  "workspace.mcpChanges.on": "These changes run without an approval link.",
-  "workspace.mcpChanges.off": "Every change asks for an approval link first.",
-  "workspace.mcpChanges.loadFailed": "Could not load the setting for changes from AI clients.",
-  "workspace.mcpChanges.failed": "Setting not saved",
-  "workspace.mcpChanges.failedBody": "Your change was not saved. Try again.",
+  "workspace.approvalClasses.title": "How often SubKit asks",
+  "workspace.approvalClasses.intro":
+    "Choose when SubKit asks before it changes something, the same way everywhere from chat and AI clients to task runs.",
+  "workspace.approvalClasses.profileLabel": "Profile",
+  "workspace.approvalClasses.profile.careful": "Careful",
+  "workspace.approvalClasses.profile.standard": "Standard",
+  "workspace.approvalClasses.profile.quick": "Quick",
+  "workspace.approvalClasses.profile.custom": "Custom",
+  "workspace.approvalClasses.profileHint.careful":
+    "Asks before every kind below, also before signing in to a service.",
+  "workspace.approvalClasses.profileHint.standard":
+    "Asks before every kind below except signing in. Your own sign-in in the browser is the confirmation.",
+  "workspace.approvalClasses.profileHint.quick":
+    "Runs the kinds below without asking. You decide about deleting and revoking in their own row.",
+  "workspace.approvalClasses.profileHint.custom":
+    "You changed single rows. Pick a profile to start from its settings again.",
+  "workspace.approvalClasses.column.kind": "Kind",
+  "workspace.approvalClasses.column.mode": "Before it runs",
+  "workspace.approvalClasses.mode.ask": "Ask",
+  "workspace.approvalClasses.mode.allow": "Allow",
+  "workspace.approvalClasses.kind.subkit_changes": "Changes in SubKit",
+  "workspace.approvalClasses.kind.sign_in": "Signing in to services",
+  "workspace.approvalClasses.kind.connector_changes": "Changes to connectors",
+  "workspace.approvalClasses.kind.settings_rights": "Settings, rights and proposals",
+  "workspace.approvalClasses.kind.runs": "Rerunning and stopping runs",
+  "workspace.approvalClasses.kind.delete_revoke": "Deleting and revoking",
+  "workspace.approvalClasses.kind.credentials": "Entering credentials",
+  "workspace.approvalClasses.kind.device_sensitive":
+    "Payments, sending and new accounts on a device",
+  "workspace.approvalClasses.examples.subkit_changes":
+    "Save a task, change a workflow, restore a version",
+  "workspace.approvalClasses.examples.sign_in": "Get a sign-in link for a connector",
+  "workspace.approvalClasses.examples.connector_changes":
+    "Change a connector, move it to production",
+  "workspace.approvalClasses.examples.settings_rights":
+    "Change a setting or a role, accept or publish a proposal",
+  "workspace.approvalClasses.examples.runs": "Rerun a run, stop a task run",
+  "workspace.approvalClasses.examples.delete_revoke": "Delete a workflow, revoke a key",
+  "workspace.approvalClasses.examples.credentials":
+    "Create an API key, inputs with a password or key",
+  "workspace.approvalClasses.examples.device_sensitive": "SubKit Desktop asks for these itself",
+  "workspace.approvalClasses.linked.external": "Requests to external systems",
+  "workspace.approvalClasses.linked.externalExamples": "Connector calls and workflow steps",
+  "workspace.approvalClasses.linked.egress": "Data for AI clients",
+  "workspace.approvalClasses.linked.egressExamples":
+    "Full connector responses for AI clients and API keys",
+  "workspace.approvalClasses.linked.perConnector": "Set per connector in your rules",
+  "workspace.approvalClasses.deleteWarning":
+    "SubKit deletes and revokes without asking. Much of it cannot be undone.",
+  "workspace.approvalClasses.alwaysAsks": "Always asks",
+  "workspace.approvalClasses.askFirstNote":
+    "Anyone who turned on “Ask before writing” is still asked.",
+  "workspace.approvalClasses.loadFailed": "Could not load how often SubKit asks.",
+  "workspace.approvalClasses.failed": "Setting not saved",
+  "workspace.approvalClasses.failedBody": "Your change was not saved. Try again.",
   "common.datePlaceholder": "MM/DD/YYYY",
   "common.dateTimePlaceholder": "MM/DD/YYYY, hh:mm",
   "common.pickDate": "Open calendar",
@@ -116,6 +161,10 @@ export const shellEn = {
   "common.moreRelations.other": "{count} more relations",
   "desktop.update.available": "Version {version} of the desktop app is available.",
   "desktop.update.ready": "Version {version} is ready. It installs when you restart the app.",
+  "desktop.update.restart": "Restart now",
+  "desktop.notify.question": "Should SubKit let you know when it needs you?",
+  "desktop.notify.on": "Turn on notifications",
+  "desktop.notify.later": "Not now",
   "desktop.asked": "Message for your administrator copied",
   "error.cause": "Cause",
   "error.code": "Code",
@@ -340,17 +389,61 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.reload": "Neu laden",
   "workspace.approvals.computer": "Desktop · Computer",
   "workspace.approvals.task": "Aufgabe",
-  "workspace.mcpChanges.label": "Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben",
-  "workspace.mcpChanges.covers":
-    "Gilt für umkehrbare Änderungen, die ein KI-Client wie Claude oder ChatGPT direkt auslöst, etwa eine Aufgabe speichern oder einen Workflow ändern. Jede übersprungene Freigabe steht im Audit.",
-  "workspace.mcpChanges.alwaysAsks":
-    "Immer gefragt wird bei: Löschen, Widerrufen, Vorschläge übernehmen oder veröffentlichen, Eingaben mit Zugangsdaten, der vollständigen Antwort eines Konnektors, Änderungen an Konnektoren, Rechten und Einstellungen – und bei allen, die „Vor dem Schreiben fragen“ eingeschaltet haben.",
-  "workspace.mcpChanges.on": "Diese Änderungen laufen ohne Freigabe-Link.",
-  "workspace.mcpChanges.off": "Jede Änderung fragt vorher über einen Freigabe-Link.",
-  "workspace.mcpChanges.loadFailed":
-    "Die Einstellung für Änderungen über KI-Clients konnte nicht geladen werden.",
-  "workspace.mcpChanges.failed": "Einstellung nicht gespeichert",
-  "workspace.mcpChanges.failedBody":
+  "workspace.approvalClasses.title": "Wie oft SubKit fragt",
+  "workspace.approvalClasses.intro":
+    "Lege fest, wann SubKit fragt, bevor es etwas ändert, überall gleich vom Chat über KI-Clients bis zu Aufgaben-Runs.",
+  "workspace.approvalClasses.profileLabel": "Profil",
+  "workspace.approvalClasses.profile.careful": "Vorsichtig",
+  "workspace.approvalClasses.profile.standard": "Standard",
+  "workspace.approvalClasses.profile.quick": "Zügig",
+  "workspace.approvalClasses.profile.custom": "Eigene",
+  "workspace.approvalClasses.profileHint.careful":
+    "Fragt bei jeder Art unten, auch beim Anmelden bei einem Dienst.",
+  "workspace.approvalClasses.profileHint.standard":
+    "Fragt bei jeder Art unten außer beim Anmelden. Deine eigene Anmeldung im Browser ist die Bestätigung.",
+  "workspace.approvalClasses.profileHint.quick":
+    "Führt die Arten unten ohne Rückfrage aus. Über Löschen und Widerrufen entscheidest du in der eigenen Zeile.",
+  "workspace.approvalClasses.profileHint.custom":
+    "Du hast einzelne Zeilen geändert. Wähle ein Profil, um wieder mit seinen Einstellungen zu starten.",
+  "workspace.approvalClasses.column.kind": "Art",
+  "workspace.approvalClasses.column.mode": "Vor dem Ausführen",
+  "workspace.approvalClasses.mode.ask": "Fragen",
+  "workspace.approvalClasses.mode.allow": "Erlauben",
+  "workspace.approvalClasses.kind.subkit_changes": "Änderungen in SubKit",
+  "workspace.approvalClasses.kind.sign_in": "Anmelden bei Diensten",
+  "workspace.approvalClasses.kind.connector_changes": "Änderungen an Konnektoren",
+  "workspace.approvalClasses.kind.settings_rights": "Einstellungen, Rechte und Vorschläge",
+  "workspace.approvalClasses.kind.runs": "Runs erneut starten und abbrechen",
+  "workspace.approvalClasses.kind.delete_revoke": "Löschen und Widerrufen",
+  "workspace.approvalClasses.kind.credentials": "Zugangsdaten eingeben",
+  "workspace.approvalClasses.kind.device_sensitive":
+    "Zahlungen, Senden und neue Konten auf einem Gerät",
+  "workspace.approvalClasses.examples.subkit_changes":
+    "Aufgabe speichern, Workflow ändern, Version wiederherstellen",
+  "workspace.approvalClasses.examples.sign_in": "Anmelde-Link für einen Konnektor holen",
+  "workspace.approvalClasses.examples.connector_changes":
+    "Konnektor ändern, in die Produktion übernehmen",
+  "workspace.approvalClasses.examples.settings_rights":
+    "Einstellung oder Rolle ändern, Vorschlag übernehmen oder veröffentlichen",
+  "workspace.approvalClasses.examples.runs": "Run erneut starten, Aufgaben-Run abbrechen",
+  "workspace.approvalClasses.examples.delete_revoke": "Workflow löschen, Schlüssel widerrufen",
+  "workspace.approvalClasses.examples.credentials":
+    "API-Key anlegen, Eingaben mit Passwort oder Schlüssel",
+  "workspace.approvalClasses.examples.device_sensitive": "Hier fragt SubKit Desktop selbst nach",
+  "workspace.approvalClasses.linked.external": "Anfragen an externe Systeme",
+  "workspace.approvalClasses.linked.externalExamples": "Konnektor-Aufrufe und Workflow-Schritte",
+  "workspace.approvalClasses.linked.egress": "Daten für KI-Clients",
+  "workspace.approvalClasses.linked.egressExamples":
+    "Vollständige Konnektor-Antworten für KI-Clients und API-Keys",
+  "workspace.approvalClasses.linked.perConnector": "Pro Konnektor in deinen Regeln festlegen",
+  "workspace.approvalClasses.deleteWarning":
+    "SubKit löscht und widerruft ohne Rückfrage. Vieles davon lässt sich nicht rückgängig machen.",
+  "workspace.approvalClasses.alwaysAsks": "Fragt immer",
+  "workspace.approvalClasses.askFirstNote":
+    "Wer „Vor dem Schreiben fragen“ eingeschaltet hat, wird weiter gefragt.",
+  "workspace.approvalClasses.loadFailed": "Wie oft SubKit fragt, konnte nicht geladen werden.",
+  "workspace.approvalClasses.failed": "Einstellung nicht gespeichert",
+  "workspace.approvalClasses.failedBody":
     "Deine Änderung wurde nicht gespeichert. Versuch es noch einmal.",
   "common.datePlaceholder": "TT.MM.JJJJ",
   "common.dateTimePlaceholder": "TT.MM.JJJJ, hh:mm",
@@ -383,8 +476,12 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "common.moreRelations.one": "1 weitere Verknüpfung",
   "common.moreRelations.other": "{count} weitere Verknüpfungen",
   "desktop.update.available": "Version {version} der Desktop-App ist verfügbar.",
+  "desktop.update.restart": "Jetzt neu starten",
   "desktop.update.ready":
     "Version {version} ist bereit. Sie wird beim Neustart der App installiert.",
+  "desktop.notify.question": "Soll SubKit dir Bescheid geben, wenn es dich braucht?",
+  "desktop.notify.on": "Benachrichtigungen einschalten",
+  "desktop.notify.later": "Jetzt nicht",
   "desktop.asked": "Nachricht für deinen Administrator kopiert",
   "error.cause": "Ursache",
   "error.code": "Code",

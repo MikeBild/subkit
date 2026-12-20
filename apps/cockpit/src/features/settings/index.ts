@@ -18,6 +18,7 @@ export {
   settleSettings,
 } from "@/features/settings/api/settings-save";
 export { useSettingsDrafts } from "@/features/settings/hooks/settings-drafts";
+export { APPROVAL_CLASSES_ANCHOR, ApprovalClasses, ApprovalClassesPanel } from "./approval-classes";
 export { ApprovalPolicyPanel, ApprovalPolicyRow } from "./approval-policy";
 export {
   nextPolicy,
@@ -46,7 +47,6 @@ export { ExternalApprovals } from "./external-approvals";
 export { useAiSelectionCheck } from "./hooks/use-ai-setup";
 export { useModelCatalog } from "./hooks/use-model-catalog";
 export { useTelegramChannelStatus } from "./hooks/use-telegram-channel";
-export { McpChangeApprovals, McpChangeApprovalsPanel } from "./mcp-change-approvals";
 export {
   AI_ACCESS_REFUSAL_KEY,
   aiAccessRefusal,
@@ -201,6 +201,7 @@ export {
   profileStatus,
   workspaceAiStatus,
 } from "./model/settings-personal";
+export { DesktopNotificationOffer, NotificationOffer } from "./notification-offer";
 export { Notifications, NotificationsPanel } from "./notifications";
 export {
   type ApproverState,

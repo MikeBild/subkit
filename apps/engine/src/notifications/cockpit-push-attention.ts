@@ -31,7 +31,12 @@ import {
   logCockpitPushDispatchFailure,
 } from "./cockpit-push.ts";
 import { claimDigest, releaseDigest } from "./digest-claim.ts";
-import { deliverableNow, personalDelivery } from "./personal-schedule.ts";
+import {
+  deliverableNow,
+  HANDOVER_REASON,
+  holdsEverything,
+  personalDelivery,
+} from "./personal-schedule.ts";
 import { delegatedApprovalItems, itemsKeptByRequester, pushPrincipal } from "./push-delegation.ts";
 import {
   buildPushSummary,
@@ -68,7 +73,10 @@ const OPAQUE_ATTENTION_ID = /^[a-z][a-z_-]{0,31}(?::[A-Za-z0-9_.-]{1,64})?$/;
 const COCKPIT_HREF = /^\/cockpit[A-Za-z0-9/_.~?=&%:#-]{0,500}$/;
 
 function attentionKey(item: AttentionItems[number]): string {
-  return createHash("sha256").update(`${item.id}|${item.class}|${item.reason}`).digest("hex");
+  const occurrence = item.reason === HANDOVER_REASON ? `|${item.since}` : "";
+  return createHash("sha256")
+    .update(`${item.id}|${item.class}|${item.reason}${occurrence}`)
+    .digest("hex");
 }
 
 function cockpitPushAttentionKeys(items: AttentionItems): string[] {
@@ -265,7 +273,7 @@ export async function dispatchCockpitPushAttention(
       const owner = { tenant_id: tenantId, user_id: principal.id };
       const delivery = await personalDelivery(db, owner, at);
       const held = delivery.held;
-      if (held && !delivery.critical_breakthrough) continue;
+      if (holdsEverything(delivery)) continue;
       const attentionOf = (viewer: ResolvedPrincipal) =>
         opts.attention
           ? opts.attention(viewer)
@@ -300,6 +308,7 @@ export async function dispatchCockpitPushAttention(
         at,
       );
       const items = deliverableNow(delivery, due).filter((item) => !(capped && isAutoPause(item)));
+      if (held && !delivery.critical_breakthrough && items.length === 0) continue;
       const keys = cockpitPushAttentionKeys(items);
       const partial = held || capped || Object.values(attention.sources ?? {}).includes("failed");
       const digest = delivery.digest;

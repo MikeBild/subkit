@@ -31,9 +31,11 @@ import { ActionButton, DataState, RecordSheet, SummaryLine } from "@/components/
 import { Page } from "@/components/cockpit/patterns/page";
 import { useUrlCollection } from "@/components/cockpit/use-url-collection";
 import { ForbiddenState } from "@/components/failure-state";
+import { TaskNeedsYou } from "@/features/chat";
 import type { DecisionItem } from "@/features/decisions";
 import { DecisionCard, DecisionCardSkeleton, InboundHookReviewCard } from "@/features/decisions";
 import {
+  answerConversation,
   attentionInboxItem,
   attentionKey,
   clipInboxItems,
@@ -103,6 +105,9 @@ function Inbox({
   });
   const [later, setLater] = useState<ReadonlySet<string>>(new Set());
   const [archive, setArchive] = useState(false);
+  const [answering, setAnswering] = useState<{ conversationId: string; title: string } | null>(
+    null,
+  );
   const archived = useQuery({
     queryKey: [...INBOX_CLIPS_KEY, "archive"],
     enabled: canClips && archive,
@@ -174,6 +179,11 @@ function Inbox({
   };
   const go = (href: string) => void navigate(routerTarget(href));
   const act = (item: InboxItem) => {
+    const asked = item.source.type === "attention" ? answerConversation(item.source.item) : null;
+    if (asked) {
+      setAnswering({ conversationId: asked, title: item.title });
+      return;
+    }
     const review = item.source.type === "attention" ? reviewOf(item.source.item) : null;
     if (review) onReview(review);
     else go(item.action?.href ?? "");
@@ -252,6 +262,22 @@ function Inbox({
           />
         )}
       </CollectionPage>
+      <RecordSheet
+        open={answering !== null}
+        onOpenChange={(open) => !open && setAnswering(null)}
+        title={answering?.title ?? t("ibx.kind.question")}
+        titleTestId="inbox-answer-title"
+        testId="inbox-answer"
+        closeTestId="inbox-answer-close"
+      >
+        {answering ? (
+          <TaskNeedsYou
+            key={answering.conversationId}
+            conversationId={answering.conversationId}
+            onAnswered={() => setAnswering(null)}
+          />
+        ) : null}
+      </RecordSheet>
     </Page>
   );
 }

@@ -7,7 +7,7 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Managed Cloud, signed Linux Engine, synthetic OIDC user and an independent HTTP provider with a gated original request.  
 **When:** Keep the original provider response withheld, verify a second key receives 409, request cancellation, and submit a fresh key for the same unit while the old receipt is still withheld.  
 **Read back through:** Public execution HTTP API and independent gated HTTP provider  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `http-operator-caller-unit-after-cancel`
 
 **Then (acceptance criteria):**
 

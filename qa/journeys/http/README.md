@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 209 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 217 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -12,7 +12,7 @@
 | [api-caller-keeps-active-turn-after-second-key-conflict](api-caller-keeps-active-turn-after-second-key-conflict.md) | Keep an active budgeted turn when a second idempotency key conflicts | automated |
 | [api-caller-keeps-unicode-idempotency-key-at-openapi-length-limit](api-caller-keeps-unicode-idempotency-key-at-openapi-length-limit.md) | Submit and replay a Unicode idempotency key at the OpenAPI length limit | automated |
 | [api-caller-replays-accepted-execution-after-lost-response-and-engine-crash](api-caller-replays-accepted-execution-after-lost-response-and-engine-crash.md) | Recover an accepted execution after a lost response and an Engine crash | automated |
-| [api-caller-reuses-budgeted-unit-after-cancellation-request](api-caller-reuses-budgeted-unit-after-cancellation-request.md) | Reuse a budgeted unit immediately after cancellation | spec only |
+| [api-caller-reuses-budgeted-unit-after-cancellation-request](api-caller-reuses-budgeted-unit-after-cancellation-request.md) | Reuse a budgeted unit immediately after cancellation | automated |
 | [app-retries-live-after-held-preparation-is-refused](app-retries-live-after-held-preparation-is-refused.md) | The app recovers when it asked for a held preview: the preview is refused and the same request without hold_writes runs live. | automated |
 | [app-token-failing-a-verification-rule-is-refused](app-token-failing-a-verification-rule-is-refused.md) | Make sure SubKit refuses an app token that fails any documented verification rule, so a forged, stale or foreign sign-in never runs the product workflow. | automated |
 | [app-user-account-stays-limited-to-its-product](app-user-account-stays-limited-to-its-product.md) | The account SubKit creates for an app user can only run the product's own saved workflow: no other product's workflow, no new workflow, no API key. | automated |
@@ -23,13 +23,13 @@
 | [app-user-runs-product-workflow-with-own-sign-in](app-user-runs-product-workflow-with-own-sign-in.md) | Start the app's assistant workflow with the app's own sign-in, without a SubKit key. | automated |
 | [app-user-signs-in-again-after-expired-token](app-user-signs-in-again-after-expired-token.md) | Keep using the app after its sign-in has gone stale: a refused expired token must not lock the user out or split their account. | automated |
 | [app-user-with-a-workspace-email-gets-a-separate-member-account](app-user-with-a-workspace-email-gets-a-separate-member-account.md) | Signing in to the app with the same email as a workspace admin gives the app user their own limited account, never the admin's. | automated |
-| [appointment-rebook-dst-gap](appointment-rebook-dst-gap.md) | Nicht existente lokale Terminzeit korrigieren | spec only |
-| [appointment-select-later-dst-fold](appointment-select-later-dst-fold.md) | Doppelte lokale Terminzeit eindeutig auflösen | spec only |
-| [auditor-distinguishes-failed-and-successful-execution-completions](auditor-distinguishes-failed-and-successful-execution-completions.md) | Fehlgeschlagene und erfolgreiche Abschlüsse im Audit trennen | spec only |
-| [auditor-finds-renamed-task-by-historical-unicode-name](auditor-finds-renamed-task-by-historical-unicode-name.md) | Audit-Einträge einer umbenannten Aufgabe über den früheren Namen wiederfinden | spec only |
-| [auditor-identifies-used-api-key-after-rotation](auditor-identifies-used-api-key-after-rotation.md) | Verwendeten API-Schlüssel nach der Rotation im Audit zuordnen | spec only |
-| [auditor-partitions-events-at-exact-utc-cutoff](auditor-partitions-events-at-exact-utc-cutoff.md) | Audit-Fenster am exakten UTC-Zeitpunkt teilen | spec only |
-| [auditor-reopens-original-execution-caller-after-member-deactivation](auditor-reopens-original-execution-caller-after-member-deactivation.md) | After deactivating an active member, reopen an existing workflow execution as an administrator and retain its stored caller identity. | spec only |
+| [appointment-rebook-dst-gap](appointment-rebook-dst-gap.md) | Correct a nonexistent local appointment time | automated |
+| [appointment-select-later-dst-fold](appointment-select-later-dst-fold.md) | Resolve a doubled local appointment time unambiguously | automated |
+| [auditor-distinguishes-failed-and-successful-execution-completions](auditor-distinguishes-failed-and-successful-execution-completions.md) | Separate failed and successful completions in the audit log | automated |
+| [auditor-finds-renamed-task-by-historical-unicode-name](auditor-finds-renamed-task-by-historical-unicode-name.md) | Find the audit entries of a renamed task by its former name | automated |
+| [auditor-identifies-used-api-key-after-rotation](auditor-identifies-used-api-key-after-rotation.md) | Attribute audit events to the API key actually used after a rotation | automated |
+| [auditor-partitions-events-at-exact-utc-cutoff](auditor-partitions-events-at-exact-utc-cutoff.md) | Split an audit window at the exact UTC instant | automated |
+| [auditor-reopens-original-execution-caller-after-member-deactivation](auditor-reopens-original-execution-caller-after-member-deactivation.md) | After deactivating an active member, reopen an existing workflow execution as an administrator and retain its stored caller identity. | automated |
 | [auditor-scopes-mixed-resource-category-to-selected-types](auditor-scopes-mixed-resource-category-to-selected-types.md) | Audit-Einträge aus zwei Ressourcentypen gemeinsam auswählen | spec only |
 | [auditor-traces-api-origin-through-queue-execution](auditor-traces-api-origin-through-queue-execution.md) | API-Ursprung eines durch die Queue ausgeführten Laufs nachvollziehen | spec only |
 | [berlin-booking-cutoff](berlin-booking-cutoff.md) | Buchungsgrenze in der Berliner Zeitumstellung auflösen | spec only |

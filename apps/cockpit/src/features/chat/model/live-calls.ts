@@ -38,6 +38,10 @@ export function reduceLiveCall(
   return null;
 }
 
+export function closeParagraph(text: string): string {
+  return text.trim() === "" || text.endsWith("\n\n") ? text : `${text.trimEnd()}\n\n`;
+}
+
 export function applyLiveCall(calls: readonly LiveCall[], event: LiveCallEvent): LiveCall[] {
   const index = calls.findIndex((call) => call.callId === event.callId);
   if (event.kind === "start") {

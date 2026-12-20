@@ -101,6 +101,8 @@ export const connectors = pgTable(
     health_changed_at: timestamp("health_changed_at", { withTimezone: true }),
     sunset_at: timestamp("sunset_at", { withTimezone: true }),
     successor_uri: text("successor_uri"),
+    health_endpoint_key: text("health_endpoint_key"),
+    authority_probe_baseline: jsonb("authority_probe_baseline").$type<Record<string, unknown>>(),
     deleted_at: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },

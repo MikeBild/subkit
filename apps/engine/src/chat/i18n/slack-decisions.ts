@@ -8,6 +8,7 @@ export interface SlackDecisionCopy {
   heldRunTitle: (task: string | null) => string;
   heldRunDetail: (tool: string) => string;
   resultReadyTitle: (task: string | null) => string;
+  ranLate: (late: string, asleep: boolean, merged: number) => string;
   workflowApprovalTitle: (workflow: string | null) => string;
   decideInSubkit: string;
   approvedBy: (who: string, when: string) => string;
@@ -51,6 +52,16 @@ export const SLACK_DECISION_COPY: Record<SlackDecisionLocale, SlackDecisionCopy>
       task
         ? `The result of “${task}” is waiting for you to confirm it`
         : "A result is waiting for you to confirm it",
+    ranLate: (late, asleep, merged) =>
+      [
+        asleep
+          ? `Ran ${late} later than planned because the computer was asleep.`
+          : `Ran ${late} later than planned.`,
+        merged === 1 ? "One earlier planned run was merged into this one." : null,
+        merged > 1 ? `${merged} earlier planned runs were merged into this one.` : null,
+      ]
+        .filter(Boolean)
+        .join(" "),
     workflowApprovalTitle: (workflow) =>
       workflow ? `The approval for “${workflow}” expires soon` : "A workflow approval expires soon",
     decideInSubkit: "You make this decision in SubKit.",
@@ -97,6 +108,16 @@ export const SLACK_DECISION_COPY: Record<SlackDecisionLocale, SlackDecisionCopy>
       task
         ? `Das Ergebnis von „${task}“ wartet auf deine Bestätigung`
         : "Ein Ergebnis wartet auf deine Bestätigung",
+    ranLate: (late, asleep, merged) =>
+      [
+        asleep
+          ? `${late} später als geplant gelaufen, weil der Computer im Ruhezustand war.`
+          : `${late} später als geplant gelaufen.`,
+        merged === 1 ? "Ein früherer geplanter Run ist darin zusammengefasst." : null,
+        merged > 1 ? `${merged} frühere geplante Runs sind darin zusammengefasst.` : null,
+      ]
+        .filter(Boolean)
+        .join(" "),
     workflowApprovalTitle: (workflow) =>
       workflow
         ? `Die Freigabe für „${workflow}“ läuft bald ab`

@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { deviceToolSpec } from "./catalog.ts";
 import {
+  attemptKey,
   type DeviceStepRecord,
   filledBy,
+  isStuck,
   resolveRef,
   sameElement,
   stepRecord,
@@ -70,7 +72,7 @@ describe("refs resolve against the snapshot taken right before", () => {
     });
     expect(
       resolveRef(spec("browser_press"), { action: "click", ref: "e2", snapshot_id: "s1" }, [
-        record({ tool: "browser_fill" }),
+        record({ tool: "browser_fill", snapshot_id: null }),
         record(),
       ]),
     ).toMatchObject({ error_code: "snapshot_used" });
@@ -84,6 +86,51 @@ describe("refs resolve against the snapshot taken right before", () => {
     ).toMatchObject({
       ref: "e2",
     });
+  });
+
+  test("the page an action returned counts as the latest snapshot", () => {
+    const output = {
+      snapshot: { snapshot: '- button "Filter" [ref=e7]' },
+      step: { origin: "https://a.example" },
+    };
+    const acted = stepRecord(
+      { tool: "browser_press", device_id: "d", filled: [] },
+      output,
+      "call-2",
+    );
+    expect(acted).toMatchObject({ snapshot_id: "call-2", refs: { e7: { name: "Filter" } } });
+    expect(
+      resolveRef(spec("browser_press"), { action: "click", ref: "e7", snapshot_id: "call-2" }, [
+        record({ tool: "browser_extract", snapshot_id: null }),
+        acted,
+        record(),
+      ]),
+    ).toMatchObject({ ref: "e7" });
+    for (const [tool, result] of [
+      ["browser_press", { step: output.step }],
+      ["browser_sign_in", output],
+    ] as const)
+      expect(
+        stepRecord({ tool, device_id: "d", filled: [] }, result, "call-3").snapshot_id,
+      ).toBeNull();
+  });
+
+  test("three equal steps without an effect are stuck, anything else is not", () => {
+    const press = spec("browser_press");
+    const element = { role: "button", name: "More", href: null };
+    const key = attemptKey(press, { action: "click", ref: "e1" }, element);
+    const stalled = record({ tool: "browser_press", attempt: key ?? "", stalled: true });
+    expect(isStuck([stalled, record(), stalled, stalled], key)).toBe(true);
+    expect(isStuck([stalled, stalled], key)).toBe(false);
+    const handed = record({ tool: "browser_handover", snapshot_id: null });
+    expect(isStuck([handed, stalled, stalled, stalled], key)).toBe(false);
+    expect(isStuck([stalled, stalled, stalled, handed], key)).toBe(true);
+    expect(isStuck([stalled, { ...stalled, stalled: false }, stalled], key)).toBe(false);
+    expect(isStuck([stalled, { ...stalled, attempt: "other" }, stalled], key)).toBe(false);
+    expect(isStuck([stalled, stalled, stalled], null)).toBe(false);
+    expect(attemptKey(spec("browser_snapshot"), {}, null)).toBeNull();
+    expect(attemptKey(press, { action: "click", ref: "e9" }, element)).toBe(key);
+    expect(attemptKey(press, { action: "click", ref: "e1", key: "Escape" }, element)).toBe(key);
   });
 
   test("browser actions without a ref only take the page origin", () => {
@@ -142,7 +189,7 @@ describe("refs resolve against the snapshot taken right before", () => {
     });
     expect(
       resolveRef(spec("computer_press"), { ref: "@s1a:e3" }, [
-        record({ ...window, tool: "computer_press" }),
+        record({ ...window, tool: "computer_press", snapshot_id: null }),
       ]),
     ).toMatchObject({ error_code: "snapshot_used" });
   });
@@ -168,7 +215,9 @@ describe("refs resolve against the snapshot taken right before", () => {
       error_code: "no_snapshot",
     });
     expect(
-      resolveRef(spec("computer_key"), { window_id: "w1" }, [{ ...window, tool: "computer_type" }]),
+      resolveRef(spec("computer_key"), { window_id: "w1" }, [
+        { ...window, tool: "computer_type", snapshot_id: null },
+      ]),
     ).toMatchObject({
       error_code: "snapshot_used",
     });
@@ -280,6 +329,20 @@ describe("what a dispatched step leaves behind", () => {
         "c",
       ),
     ).toMatchObject({ snapshot_id: null, window_id: null });
+    expect(
+      stepRecord(
+        { ...base, tool: "computer_press" },
+        {
+          delivery: "delivered",
+          after: {
+            snapshot_id: "2b",
+            window: { id: "w1" },
+            tree: { role: "button", name: "Next", ref: "@s2b:e1" },
+          },
+        },
+        "c",
+      ),
+    ).toMatchObject({ snapshot_id: "2b", refs: { "@s2b:e1": { name: "Next" } } });
     expect(stepRecord({ ...base, tool: "computer_snapshot" }, {}, "c")).toMatchObject({
       snapshot_id: null,
       refs: null,
@@ -296,6 +359,12 @@ describe("what a dispatched step leaves behind", () => {
     expect(sameElement({ role: "button", name: "Kaufen" }, { role: "button", name: "Abo" })).toBe(
       false,
     );
+    expect(
+      sameElement(
+        { role: "link", name: "Offer", href: "/offer" },
+        { role: "link", name: "Offer", href: "/pay" },
+      ),
+    ).toBe(false);
     expect(sameElement(null, { role: "button", name: "Kaufen" })).toBe(false);
     expect(sameElement({ role: "button", name: "Kaufen" }, undefined)).toBe(false);
   });

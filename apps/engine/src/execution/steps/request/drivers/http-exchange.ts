@@ -1,10 +1,12 @@
 import { parseDeprecation } from "../../../../connectors/health.ts";
 import {
   clearConnectorHealthOnSuccess,
+  clearEndpointDeprecation,
   flagConnectorContractFailure,
 } from "../../../../connectors/health-state.ts";
 import {
   connectorLocalScope,
+  endpointKey,
   ownTargetScope,
   resolveEgressGuardMode,
 } from "../../../../connectors/index.ts";
@@ -143,7 +145,8 @@ export async function settleConnectorHealth(
     });
     await flagConnectorContractFailure(d.p.ctx.db, activeConnector, {
       error_code: "endpoint_deprecated",
-      reason: `vendor announced deprecation of an endpoint this connector uses${deprecation.sunset ? ` (sunset: ${deprecation.sunset})` : ""}`,
+      endpoint_key: endpointKey(d.p.step),
+      reason: `vendor announced deprecation of ${endpointKey(d.p.step)}${deprecation.sunset ? ` (sunset: ${deprecation.sunset})` : ""}`,
       deprecation,
       workflow_id: d.p.ctx.workflow_id ?? null,
     });
@@ -152,6 +155,8 @@ export async function settleConnectorHealth(
     (activeConnector.health_state === "degraded" || activeConnector.health_state === "needs_reauth")
   ) {
     await clearConnectorHealthOnSuccess(d.p.ctx.db, activeConnector);
+  } else if (!deprecation && activeConnector.health_error_code === "endpoint_deprecated") {
+    await clearEndpointDeprecation(d.p.ctx.db, activeConnector, endpointKey(d.p.step));
   }
 }
 

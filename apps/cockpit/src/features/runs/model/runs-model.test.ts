@@ -121,6 +121,7 @@ function run(patch: Partial<RunFixture> = {}): RunFixture {
       origin_execution_id: null,
     },
     parent_execution_id: null,
+    schedule_occurrence: null,
     started_at: "2026-08-10T08:00:00.000Z",
     finished_at: "2026-08-10T08:00:05.000Z",
     created_at: "2026-08-10T08:00:00.000Z",

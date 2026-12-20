@@ -10,6 +10,7 @@ import {
   DEVICE_TOOL_NAMES,
   DEVICE_TOOL_SPECS,
   deviceToolSpec,
+  hasOwnBudget,
   isSnapshotTool,
 } from "./catalog.ts";
 
@@ -76,6 +77,13 @@ describe("device tool catalog", () => {
     expect(isSnapshotTool("browser_snapshot")).toBe(true);
     expect(isSnapshotTool("computer_snapshot")).toBe(true);
     expect(isSnapshotTool("browser_extract")).toBe(false);
+  });
+
+  test("page readers bring their own budget instead of the general cut", () => {
+    for (const name of ["browser_open", "browser_snapshot", "browser_press", "browser_extract"])
+      expect(hasOwnBudget(name)).toBe(true);
+    for (const name of ["files_read", "browser_pay", "call_connector"])
+      expect(hasOwnBudget(name)).toBe(false);
   });
 
   test("every action that commits takes the person's quote", () => {

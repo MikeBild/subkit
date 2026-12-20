@@ -144,7 +144,7 @@ export function projectCockpitPayload(payload: unknown): Record<string, string> 
 }
 
 type AttentionSubject = {
-  subject: "connector" | "workflow" | "task" | "device";
+  subject: "connector" | "workflow" | "task" | "device" | "device_handover";
   key: CockpitStreamIdKey;
 };
 
@@ -152,6 +152,7 @@ const CONNECTOR_SUBJECT: AttentionSubject = { subject: "connector", key: "connec
 const WORKFLOW_SUBJECT: AttentionSubject = { subject: "workflow", key: "workflow_id" };
 const TASK_SUBJECT: AttentionSubject = { subject: "task", key: "task_id" };
 const DEVICE_SUBJECT: AttentionSubject = { subject: "device", key: "device_id" };
+const HANDOVER_SUBJECT: AttentionSubject = { subject: "device_handover", key: "device_id" };
 
 const WORKFLOW_ATTENTION_EVENTS = new Set(["workflow.automation_changed", "execution.failed"]);
 
@@ -160,6 +161,7 @@ export function cockpitAttentionSubject(type: string): AttentionSubject | null {
   if (WORKFLOW_ATTENTION_EVENTS.has(type) || type.startsWith("patch.")) return WORKFLOW_SUBJECT;
   if (type.startsWith("task.") || type.startsWith("task_run.")) return TASK_SUBJECT;
   if (type === "device.online" || type === "device.offline") return DEVICE_SUBJECT;
+  if (type === "device.handover_waiting") return HANDOVER_SUBJECT;
   return null;
 }
 

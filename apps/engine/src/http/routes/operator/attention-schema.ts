@@ -114,6 +114,14 @@ const AttentionItem = z
         .positive()
         .optional()
         .describe("Knowledge sources whose review date has passed."),
+      missed_runs: z
+        .number()
+        .int()
+        .nonnegative()
+        .optional()
+        .describe(
+          "Planned runs of one schedule that were skipped or held since its last successful run. Days the schedule excludes do not count.",
+        ),
     }),
     since: z.string().nullable(),
     deadline: z.string().nullable(),

@@ -28,6 +28,7 @@ import {
   tierOf,
 } from "./core/plan.ts";
 import { markerOf, verifiedComment } from "./core/publication.ts";
+import { retestVerdict, suitesNotRun } from "./core/retest.ts";
 import { renderSpecs } from "./core/specs.ts";
 import { occurrenceOf, type Subject, subjectLabel, validateSubject } from "./core/subject.ts";
 
@@ -301,9 +302,7 @@ async function commandRun(args: string[]) {
     );
   const trigger = (values.trigger ?? "manual") as TriggerKind;
   const runId = process.env.GITHUB_RUN_ID ?? `local-${Date.now()}`;
-  const retest = values.retest
-    ? { number: Number(values.retest.split(":")[0]), journey: values.retest.split(":")[1]! }
-    : undefined;
+  const retest = retestOf(values.retest);
   const reports = await runSuites(
     {
       repo: REPO,
@@ -339,7 +338,31 @@ async function commandRun(args: string[]) {
     JSON.stringify({ cases: reports.flatMap((report) => report.cases) }, null, 2),
   );
   process.stdout.write(summarize(reports, subject));
-  if (retest && process.env.QA_PUBLISH === "1") await reportRetest(retest, reports, subject);
+  failIfSuitesNotRun(reports);
+  if (!retest) return;
+  failUnlessRetestPassed(retest, reports);
+  if (process.env.QA_PUBLISH === "1") await reportRetest(retest, reports, subject);
+}
+
+/** A suite the runner could not start fails the shard instead of ending green. */
+function failIfSuitesNotRun(reports: readonly SuiteReport[]) {
+  const notRun = suitesNotRun(reports);
+  for (const line of notRun)
+    process.stderr.write(`::error title=journeys-suite-not-run::${line.replace(/\r?\n/g, " ")}\n`);
+  if (notRun.length) process.exitCode = 1;
+}
+
+/** A retest decides whether an issue is verified, so a journey that did not pass fails the command. */
+function failUnlessRetestPassed(
+  retest: { number: number; journey: string },
+  reports: readonly SuiteReport[],
+) {
+  const verdict = retestVerdict(reports, retest.journey);
+  if (verdict.kind !== "not-passed") return;
+  const message = `Retest of ${retest.journey} (#${retest.number}) did not pass: ${verdict.statuses.join(", ")}. ${verdict.reasons.join("; ")}`;
+  process.stdout.write(`\n${message}\n`);
+  process.stderr.write(`::error title=journeys-retest-not-passed::${message}\n`);
+  process.exitCode = 1;
 }
 
 async function reportRetest(
@@ -412,16 +435,23 @@ function digestOf(reports: readonly SuiteReport[]) {
   };
 }
 
+function retestOf(value: string | undefined) {
+  return value ? { number: Number(value.split(":")[0]), journey: value.split(":")[1]! } : undefined;
+}
+
 async function commandSummary(args: string[]) {
   const { positionals, values } = parseArgs({
     args,
     allowPositionals: true,
-    options: { digest: { type: "string" } },
+    options: { digest: { type: "string" }, retest: { type: "string" } },
   });
   const reports = await readReports(positionals);
   process.stdout.write(summarize(reports, null));
   if (values.digest) await writeFile(values.digest, `${JSON.stringify(digestOf(reports))}\n`);
   if (reports.some((report) => report.error)) process.exitCode = 1;
+  // The journeys workflow's Summarize step passes the issue retest as RETEST in its environment.
+  const retest = retestOf(values.retest ?? (process.env.RETEST || undefined));
+  if (retest) failUnlessRetestPassed(retest, reports);
 }
 
 async function commandSpecs(args: string[]) {

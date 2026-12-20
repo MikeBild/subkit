@@ -17,7 +17,12 @@ import {
   PwaRuntime,
 } from "@/features/pwa";
 import { RunOverlays } from "@/features/runs";
-import { BrandingAppearance, BrandingWordmark, WorkspaceSwitcher } from "@/features/settings";
+import {
+  BrandingAppearance,
+  BrandingWordmark,
+  DesktopNotificationOffer,
+  WorkspaceSwitcher,
+} from "@/features/settings";
 import { clearFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
 import { inboxCount } from "./attention-model";
@@ -148,6 +153,7 @@ export function AppShell() {
             banner={
               <>
                 <DesktopStatusBanner />
+                <DesktopNotificationOffer />
                 {session.ai_access?.test_responses && (
                   <div className="shrink-0 border-b border-border/70 px-4 py-2 sm:px-8">
                     <StatusStrip

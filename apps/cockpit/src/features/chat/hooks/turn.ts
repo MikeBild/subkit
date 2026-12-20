@@ -35,7 +35,7 @@ import type { ChatApprovalOptions } from "../model/approval";
 import type { ServerCard } from "../model/card-flow";
 import type { ChoiceAnswer } from "../model/choice";
 import { asStreamedDiff, type RestoreComposer, type StreamedDiff } from "../model/labels";
-import { applyLiveCall, type LiveCall, reduceLiveCall } from "../model/live-calls";
+import { applyLiveCall, closeParagraph, type LiveCall, reduceLiveCall } from "../model/live-calls";
 import { nextSuggestionOf } from "../model/next-suggestion";
 import { openQuestionOf } from "../model/open-question";
 import { LIVE_POLICY_KEY, livePolicy } from "../model/policy";
@@ -109,6 +109,7 @@ export function useChatTurn({
   const [sessionKey, setSessionKey] = useState(0);
   const [startedHere, setStartedHere] = useState(() => selection.kind === "new");
   const [optimistic, setOptimistic] = useState<OptimisticMessage | null>(null);
+  const [startedId, setStartedId] = useState<string | null>(null);
   const sessionRef = useRef(0);
   const operationRef = useRef<object | null>(null);
   const ownsOperation = (operation: ClaimedChatOperation) =>
@@ -116,6 +117,7 @@ export function useChatTurn({
   const beginOperation = (): ClaimedChatOperation => {
     const operation = { session: sessionRef.current, startedId: null as string | null };
     operationRef.current = operation;
+    setStartedId(null);
     return operation;
   };
   const navigate = (navigation: ChatNavigation, beginsHere: boolean) => {
@@ -123,6 +125,7 @@ export function useChatTurn({
     setSessionKey(sessionRef.current);
     clearStream();
     setSecrets([]);
+    setStartedId(null);
     setStartedHere(beginsHere);
     setOptimistic(null);
   };
@@ -136,6 +139,7 @@ export function useChatTurn({
       clearStream();
       setSecrets([]);
       setSuggestion(null);
+      setStartedId(null);
       setStartedHere(next.kind === "new");
       setOptimistic(null);
     };
@@ -191,6 +195,7 @@ export function useChatTurn({
     }
     const live = reduceLiveCall(event);
     if (live) {
+      if (live.kind === "start") setStreamedText(closeParagraph);
       setLiveCalls((calls) => applyLiveCall(calls, live));
       return;
     }
@@ -240,7 +245,10 @@ export function useChatTurn({
       let text = message;
       const rememberConversation = (id: string) => {
         operation.startedId = id;
-        if (ownsOperation(operation)) setChatPath(id, true);
+        if (ownsOperation(operation)) {
+          setStartedId(id);
+          setChatPath(id, true);
+        }
         if (operation.stopRequested) cancel.mutate(id);
       };
       if (attachments.length > 0 || trayIds.length > 0) {
@@ -600,6 +608,7 @@ export function useChatTurn({
     anyLive,
     sessionKey,
     startedHere,
+    startedId,
     optimistic,
     beginOperation,
     navigate,

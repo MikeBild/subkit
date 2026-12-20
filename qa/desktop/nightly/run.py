@@ -45,12 +45,16 @@ import local_connectors  # noqa: E402
 from provenance import HARNESS_FILES
 import vault_native
 import tray_journeys
+import personal_browser
 import vault_browser
 import receiver as receiver_module  # noqa: E402
+import signin_fixture  # noqa: E402
 
 LOG_DIR = Path.home() / "Library/Logs/SubKit"
 PROFILE_FILES = ("profiles.json", "local-allowances.json")
 MIN_JOURNEY_SECONDS = 30
+# Personal use downloads Chrome for Testing on first use; the device readback waits this long at most.
+DEVICE_READBACK_SECONDS = 240
 # Same shape as the redactor in qa/evidence.py, keeping the timestamp.
 LOG_LINE = re.compile(r"^([0-9T:.Z+-]+)\s+(INFO|WARN|ERROR)\s+([a-z][a-z_.-]{0,64})(?:\s|$)")
 
@@ -333,6 +337,34 @@ def running(executable: str) -> list[int]:
     return [int(pid) for pid in result.stdout.split()]
 
 
+# bug #1589: a Desktop process that was just stopped can still be exiting when the next journey or
+# phase checks for leftovers. Wait for it (bounded) instead of blocking at the first look.
+EXIT_WAIT_SECONDS = 20.0
+EXIT_POLL_SECONDS = 0.25
+
+
+def wait_for_exit(executable: str, seconds: float, probe=None, poll: float | None = None) -> dict:
+    """Poll until no `executable` process runs or `seconds` passed. Never signals a process.
+
+    Returns {"pids": every PID seen, "remaining": PIDs still running, "waited_seconds", "bound_seconds"}."""
+    probe = probe or running
+    poll = EXIT_POLL_SECONDS if poll is None else poll
+    began = time.monotonic()
+    remaining = probe(executable)
+    seen = list(remaining)
+    while remaining and time.monotonic() - began < seconds:
+        time.sleep(min(poll, max(0.0, seconds - (time.monotonic() - began))))
+        remaining = probe(executable)
+        seen += [pid for pid in remaining if pid not in seen]
+    waited = round(time.monotonic() - began, 2) if seen else 0.0
+    return {"pids": seen, "remaining": remaining, "waited_seconds": waited, "bound_seconds": seconds}
+
+
+def exit_bound(deadline: float, reserve: float = 0) -> float:
+    """The exit wait never runs into the time a journey or the whole run still needs."""
+    return max(0.0, min(EXIT_WAIT_SECONDS, deadline - time.time() - reserve))
+
+
 def stop(process: subprocess.Popen | None, grace: float = 8) -> bool:
     """Ask the app to quit, then force it. Returns True when it had already exited."""
     if process is None:
@@ -567,16 +599,26 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
     if work.exists():
         shutil.rmtree(work)
     (work / "profile").mkdir(parents=True)
+    # The previous journey's Desktop may still be exiting. The wait ends before the hard deadline leaves
+    # less than the minimum journey time main() launches with; a hard deadline that is already the
+    # journey's own (hosted predecessor discovery) would otherwise leave no wait at all (bug #1589).
+    preflight = {"boundary": "preflight",
+                 **wait_for_exit(executable, exit_bound(hard_deadline or float("inf"),
+                                                        reserve=min(journey.timeout, MIN_JOURNEY_SECONDS)))}
     started = time.time()
     # A journey never runs past the global deadline, so the job keeps time for upload and commit.
     deadline = min(started + journey.timeout, hard_deadline or float("inf"))
     precision = "microseconds" if journey.vault_plan else "milliseconds"
     result = {"id": journey.id, "title": journey.title, "started": utc(started, timespec=precision), "phases": []}
-    leftovers = running(executable)
+    if preflight["pids"]:
+        result["exit_waits"] = [preflight]
+    leftovers = preflight["remaining"]
     if leftovers:
         result.update(status="blocked", reason="Desktop is already running; close it before retrying",
                       assertions=[], expected=journey.expected, action=journey.action, persona=journey.persona,
-                      existing_pids=leftovers)
+                      existing_pids=leftovers, finished=utc(timespec=precision),
+                      seconds=round(time.time() - started, 1),
+                      basis=[{"file": f, "line": line, "quote": quote} for f, line, quote in journey.basis])
         shutil.rmtree(work / "profile")
         (work / "result.json").write_text(json.dumps(result, indent=2) + "\n")
         return result
@@ -593,6 +635,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
     console = None
     bound_identity = None
     bound_path = app.resolve()
+    phases = update_source.steps_for(journey.phases, (previous or {}).get("update_prompt", "dialog"))
     try:
         if journey.update_from_previous:
             update_root = Path(os.environ["QA_RUNTIME"]) / "update-journey"
@@ -650,22 +693,36 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             ctx.folder_real = os.path.realpath(folder)
             mapping.update(folder=ctx.folder_real, folder_name=folder.name,
                            folder_display="~/" + os.path.relpath(ctx.folder_real, os.path.realpath(Path.home())))
-        if journey.signin_fixture and not blocked:
+        if (journey.signin_fixture or journey.needs_browser) and not blocked:
             # Desktop hands the sign-in to the default browser; make that a browser that keeps the
             # fixture's Secure session cookie on http://localhost before the app starts (issue #13).
-            signin_browser = prepare_signin_browser(work, ctx.signin_origin, owned_processes)
+            # bug #1589: every needs_browser journey needs the same hand-off; its probe reaches the receiver.
+            if journey.signin_fixture:
+                signin_browser = prepare_signin_browser(work, ctx.signin_origin, owned_processes)
+            else:
+                signin_browser = prepare_signin_browser(work, f"http://{host}", owned_processes,
+                                                        requests=journal_requests(work / "receiver-journal.jsonl"))
             result["signin_browser"] = signin_browser
             if signin_browser.get("status") != "ready":
-                harness_error = f"browser sign-in: {signin_browser.get('reason', 'default browser not set')}"
+                stage = "browser sign-in" if journey.signin_fixture else "browser hand-off"
+                harness_error = f"{stage}: {signin_browser.get('reason', 'default browser not set')}"
         log_window = LogWindow()
         window_start = utc()
-        for index, phase in enumerate(journey.phases if not blocked and not harness_error else []):
+        for index, phase in enumerate(phases if not blocked and not harness_error else []):
             remaining = deadline - time.time()
             if remaining < 10:
                 harness_error = f"journey timeout before phase {index}"
                 break
-            if running(executable):
+            leftover = wait_for_exit(executable, exit_bound(deadline, reserve=10))
+            if leftover["pids"]:
+                result.setdefault("exit_waits", []).append({"boundary": f"phase-{index}", **leftover})
+            if leftover["remaining"]:
                 blocked = "Desktop process outside this phase is running; close it before retrying"
+                break
+            # bug #1589: the wait used part of the journey's time; the driver gets only what is left.
+            remaining = deadline - time.time()
+            if remaining < 10:
+                harness_error = f"journey timeout before phase {index}"
                 break
             if journey.id in {"desktop-language-persists", "desktop-correct-malformed-invitation-input"}:
                 identity, valid = bundle_identity(app, executable, version)
@@ -695,7 +752,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
             transcript_path = phase_dir / "transcript.json"
             try:
                 subprocess.run([str(driver), str(process.pid), str(script), str(transcript_path), str(phase_dir)],
-                               timeout=max(5, remaining - 8), capture_output=True, env={**driver_env(journey), "QA_TESTED_APP_BUNDLE": str(app.resolve())})
+                               timeout=max(5, deadline - time.time() - 8), capture_output=True, env={**driver_env(journey), "QA_TESTED_APP_BUNDLE": str(app.resolve())})
             except subprocess.TimeoutExpired:
                 harness_error = f"driver timed out in phase {index}"
             transcript = {}
@@ -736,6 +793,12 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                     continued = json.loads((cont_dir / "transcript.json").read_text()) if (cont_dir / "transcript.json").exists() else {}
                     ctx.transcripts.append(continued)
                     ctx.captures.update(continued.get("captures", {}))
+                    if journey.device_readback and continued.get("status") == "completed" and not harness_error:
+                        ctx.readback = personal_browser.await_device(
+                            ctx.signin_origin, os.environ.get("QA_SIGNIN_READBACK_KEY") or "", ctx.phase_starts[0],
+                            min(time.time() + DEVICE_READBACK_SECONDS, deadline - 30), ctx.profile)
+                        (work / "http-readback.json").write_text(
+                            json.dumps(ctx.readback, indent=1, ensure_ascii=False) + "\n")
                     if journey.vault_plan and continued.get("status") == "completed" and not harness_error:
                         try:
                             def desktop_steps(directory, steps, limit=45):
@@ -850,12 +913,12 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         if journey.local_stdio and not assertions and any(t.get("status") == "assertion_failed" for t in ctx.transcripts):
             harness_error = harness_error or "Desktop command assertion has no matching Engine or fixture readback"
         status, reason = classify(ctx.transcripts, assertions, blocked, harness_error)
-        assertions = driver_assertions(ctx.transcripts, journey.phases) + assertions
+        assertions = driver_assertions(ctx.transcripts, phases) + assertions
     except Exception as error:  # noqa: BLE001
         # A launcher/setup failure is harness evidence, not a product verdict. Keep it
         # inside the case boundary so cleanup, redaction and the on-disk receipt run.
         status, reason = "inconclusive", f"journey execution raised {type(error).__name__}: {error}"
-        assertions = driver_assertions(ctx.transcripts, journey.phases)
+        assertions = driver_assertions(ctx.transcripts, phases)
     finally:
         fixtures.close()
         if ctx.outage.get("stopped") and not ctx.outage.get("started"):
@@ -897,6 +960,8 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         if dumps:
             (work / "accessibility-dump.json").write_text(json.dumps(dumps, indent=1, ensure_ascii=False) + "\n")
     downscale(work, keep_png=status != "passed" or bool(journey.vault_plan))
+    # bug #1589: the stopped Desktop may still be exiting; record its PID and the wait in this receipt.
+    exit_wait = wait_for_exit(executable, exit_bound(hard_deadline or float("inf")))
     if status == "passed" and ((work / "profile").exists() or (folder_root and folder_root.exists())):
         status, reason = "inconclusive", "harness: owned files remain after teardown"
     result.update(
@@ -906,8 +971,8 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         signin=ctx.signin or None,
         harness_actions=[action for t in ctx.transcripts for action in t.get("harness_actions", [])] or None,
         min_server=ctx.min_server,
-        teardown={"profile_removed": not (work / "profile").exists(), "remaining_pids": running(executable),
-                  "folder_removed": not folder_root or not folder_root.exists()},
+        teardown={"profile_removed": not (work / "profile").exists(), "remaining_pids": exit_wait["remaining"],
+                  "exit_wait": exit_wait, "folder_removed": not folder_root or not folder_root.exists()},
         expected=journey.expected, action=journey.action, persona=journey.persona,
         basis=[{"file": f, "line": line, "quote": quote} for f, line, quote in journey.basis])
     if journey.id == "desktop-language-persists":
@@ -927,7 +992,9 @@ def run_private_vault(journey, app, executable, driver, out, version, lan, hard_
         result = run_journey(journey, app, executable, driver, Path(tmp), version, lan, hard_deadline)
         source = Path(tmp) / journey.id
         safe = {k: result[k] for k in ("id", "title", "started", "finished", "seconds", "status", "reason",
-                                       "persona", "action", "expected", "basis", "assertions", "teardown", "phases")}
+                                       "persona", "action", "expected", "basis", "assertions", "phases")}
+        # A blocked journey launched nothing, so it has no teardown; the waits hold PIDs and seconds only (bug #1589).
+        safe.update({k: result[k] for k in ("teardown", "exit_waits", "existing_pids") if k in result})
         safe["source"] = "signed_release"
         safe["desktop_version"] = version
         safe["fixture_sources"] = {"model": "scripted recording model", "website": "loopback vault fixtures"}
@@ -938,8 +1005,10 @@ def run_private_vault(journey, app, executable, driver, out, version, lan, hard_
             picture = source / (name + "-review.png")
             if picture.exists():
                 shutil.copyfile(picture, target / picture.name)
-        safe["diagnosis"] = dict(result["diagnosis"])
-        if "artifacts" in safe["diagnosis"]:
+        # A blocked receipt carries no diagnosis, so the ledger does not count it as a harness gap.
+        if "diagnosis" in result:
+            safe["diagnosis"] = dict(result["diagnosis"])
+        if "artifacts" in safe.get("diagnosis", {}):
             safe["diagnosis"]["artifacts"] = diagnosis_module.artifacts(target)
         (target / "result.json").write_text(json.dumps(safe, indent=2) + "\n")
         return safe
@@ -1058,12 +1127,20 @@ def installed_browsers() -> set[str]:
             if bundle == SAFARI[0] or any((folder / f"{name}.app").is_dir() for folder in folders)}
 
 
-def browser_readiness_probe(work: Path, origin: str, bundle: str, owned_processes: list) -> dict:
+def journal_requests(path: Path) -> tuple:
+    """(size, rows_since) over a receiver journal, the request log of a needs_browser journey (bug #1589)."""
+    return (lambda: len(receiver_module.read_journal(path)),
+            lambda offset: receiver_module.read_journal(path)[offset:])
+
+
+def browser_readiness_probe(work: Path, origin: str, bundle: str, owned_processes: list, requests=None) -> dict:
     """Verify LaunchServices reaches a harmless, unique fixture URL before Desktop starts.
 
     The probe intentionally uses no login route, credentials, or callback. Its only
-    success signal is a new 404 request for its unique path in the fixture log.
+    success signal is a new 404 request for its unique path in the fixture log
+    (`requests`: (size, rows_since); the fixture Engine log by default).
     """
+    log_size, requests_since = requests or (engine_log_size, engine_requests_since)
     suffix = os.urandom(12).hex()
     path = f"/qa-browser-preflight-{suffix}"
     out = work / "browser-preflight.json"
@@ -1086,14 +1163,14 @@ def browser_readiness_probe(work: Path, origin: str, bundle: str, owned_processe
             record["browserPrelaunched"] = True
             record["cdpEndpoint"] = "http://127.0.0.1:9222"
             time.sleep(2)
-        control_offset = engine_log_size()
+        control_offset = log_size()
         direct = subprocess.run(["/usr/bin/curl", "--silent", "--show-error", "--output", "/dev/null",
                                  "--write-out", "%{http_code}", f"{origin}{control_path}"],
                                 check=False, timeout=15, capture_output=True, text=True)
         control_rows = []
         control_deadline = time.time() + 5
         while time.time() < control_deadline:
-            control_rows = engine_requests_since(control_offset)
+            control_rows = requests_since(control_offset)
             if any(row.get("method") == "GET" and row.get("path") == control_path for row in control_rows):
                 break
             time.sleep(0.1)
@@ -1104,14 +1181,14 @@ def browser_readiness_probe(work: Path, origin: str, bundle: str, owned_processe
             record["reason"] = "fixture request log did not record the direct control"
             out.write_text(json.dumps(record, indent=1) + "\n")
             return record
-        browser_offset = engine_log_size()
+        browser_offset = log_size()
         subprocess.run(["/usr/bin/open", f"{origin}{path}"], check=True, timeout=15,
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         record["launchRequested"] = True
         deadline = time.time() + 30
         browser_rows = []
         while time.time() < deadline:
-            browser_rows = engine_requests_since(browser_offset)
+            browser_rows = requests_since(browser_offset)
             request = next((row for row in browser_rows if row.get("method") == "GET" and row.get("path") == path), None)
             if request is not None:
                 record.update(status="ready", fixtureRequestObserved=True, browserRequest=request,
@@ -1128,7 +1205,7 @@ def browser_readiness_probe(work: Path, origin: str, bundle: str, owned_processe
     return record
 
 
-def prepare_signin_browser(work: Path, origin: str, owned_processes: list) -> dict:
+def prepare_signin_browser(work: Path, origin: str, owned_processes: list, requests=None) -> dict:
     """Make the chosen browser the default http(s) handler and record the choice in
     signin-browser.json. Chrome is required when installed; Safari only as the recorded fallback."""
     choice = choose_signin_browser(installed_browsers())
@@ -1151,7 +1228,7 @@ def prepare_signin_browser(work: Path, origin: str, owned_processes: list) -> di
         record["reason"] = f"could not make {choice['bundle']} the default browser"
     record = {**choice, **record}
     if record.get("status") == "ready":
-        probe = browser_readiness_probe(work, origin, str(choice["bundle"]), owned_processes)
+        probe = browser_readiness_probe(work, origin, str(choice["bundle"]), owned_processes, requests)
         record["preflight"] = probe
         if probe.get("status") != "ready":
             record["status"] = "inconclusive"
@@ -1220,12 +1297,19 @@ def skip_reason(journey, skips: dict, previous=None) -> str | None:
     if journey.signin_fixture and not all(os.environ.get(k) for k in (
             "QA_SIGNIN_ORIGIN", "QA_SIGNIN_IDP_ORIGIN", "QA_SIGNIN_ENGINE_LOG", "QA_SIGNIN_DRIVER")):
         return "skipped: the bundled Engine sign-in fixture did not start in this run"
-    if journey.http_readback and not os.environ.get("QA_SIGNIN_READBACK_KEY"):
+    if (journey.http_readback or journey.device_readback) and not os.environ.get("QA_SIGNIN_READBACK_KEY"):
         return "skipped: the sign-in fixture provided no readback key for the independent HTTP readback"
     if journey.engine_outage and not os.environ.get("QA_SIGNIN_ENGINE_CONTROL"):
         return "skipped: the sign-in fixture cannot stop and restart its Engine (QA_SIGNIN_ENGINE_CONTROL)"
     if journey.update_from_previous and not os.environ.get("QA_UPDATE_FROM_RELEASE") and previous is None:
         return "skipped: no newer release than the catalog release to update to"
+    return None
+
+
+def signin_gate(journey, fixture: dict) -> dict | None:
+    """bug #1566: a sign-in journey whose fixture could not start is blocked with the start error, never skipped."""
+    if journey.signin_fixture and fixture.get("status") == "failed":
+        return {"status": "blocked", "reason": fixture["reason"], "source": "signin_fixture"}
     return None
 
 
@@ -1297,67 +1381,82 @@ def main():
         if expected.get("min_server"):
             os.environ["QA_MIN_SERVER_VERSION"] = expected["min_server"]
         skips = expected.get("skip") or {}
-    for journey_id in ids:
-        journey = journeys[journey_id]
-        gate = {"status": "blocked", "reason": journey.blocked, "source": "journey_blocked"} if journey.blocked else None
-        if journey.vault_plan and not gate:
-            pin = json.loads((ROOT / "qa/coverage/release-pin.json").read_text())
-            gate = vault_browser.precheck(journey_id, pin, version)
-        if gate:
-            blocked = blocked_receipt(journey, gate)
-            (out / journey_id).mkdir(exist_ok=True)
-            (out / journey_id / "result.json").write_text(json.dumps(blocked, indent=1) + "\n")
-            results.append(blocked)
-            continue
-        previous = None
-        deadline = started + args.budget_seconds
-        if (journey_id == update_source.CASE and journey_id not in skips and not os.environ.get("QA_UPDATE_FROM_RELEASE")
-                and update_source.hosted_update()):
-            deadline = min(deadline, time.time() + journey.timeout)
-            try:
-                previous = update_source.prepare(deadline)
-            except (OSError, ValueError, subprocess.SubprocessError) as error:
-                results.append({"id": journey_id, "title": journey.title, "status": "inconclusive",
-                                "reason": f"predecessor verification failed ({type(error).__name__})",
-                                "action": journey.action, "expected": journey.expected, "assertions": []})
-                folder = out / journey_id
-                if folder.exists():
-                    shutil.rmtree(folder)
-                folder.mkdir()
-                (folder / "result.json").write_text(json.dumps(results[-1], indent=1) + "\n")
-                record_result(results[-1])
-                continue
-            if previous is None:
-                skips[journey_id] = "skipped: no matching signed predecessor or update prompt for this target"
-        reason = skip_reason(journey, skips, previous)
-        if reason:
-            skipped = {"id": journey_id, "title": journey.title, "status": "skipped", "reason": reason}
-            skipped["diagnosis"] = diagnosis_module.diagnose(skipped, [])
-            results.append(skipped)
-            print(json.dumps({"id": journey_id, "status": "skipped", "reason": reason}), flush=True)
-            continue
-        remaining = args.budget_seconds - (time.time() - started)
-        if remaining < MIN_JOURNEY_SECONDS:
-            results.append({"id": journey_id, "title": journey.title, "status": "not_run",
-                            "reason": "global deadline: not enough time left for a full journey"})
-            continue
-        print(f"::group::{journey_id} (journey timeout {journey.timeout} s, {int(remaining)} s left in the run budget)",
-              flush=True)
-        try:
-            execute = run_private_vault if journey.vault_plan else run_journey
-            result = execute(journey, app, executable, driver, out, version, lan,
-                             hard_deadline=deadline, **({"previous": previous} if previous else {}))
-        except Exception as error:  # noqa: BLE001 - isolate one journey's harness crash from the rest
-            reason = (f"vault setup or readback failed ({type(error).__name__})" if journey.vault_plan
-                      else f"harness crash: {type(error).__name__}: {error}")
-            result = {"id": journey_id, "title": journey.title, "status": "inconclusive",
-                      "reason": reason, "action": journey.action,
-                      "expected": journey.expected, "assertions": []}
-        print(json.dumps({k: result.get(k) for k in ("id", "status", "reason", "seconds")}), flush=True)
+    fixture = signin_fixture.not_started()
+    if signin_fixture.needed([journeys[i] for i in ids if i not in skips], os.environ):
+        print("::group::Start the bundled Engine sign-in fixture", flush=True)
+        fixture = signin_fixture.start(runtime, app, version,
+                                       timeout=min(480, max(60, args.budget_seconds - MIN_JOURNEY_SECONDS)))
+        if fixture["status"] == "ready":
+            os.environ.update(signin_fixture.exported(fixture["env"], os.environ))
+        print(json.dumps(signin_fixture.summary(fixture)), flush=True)
         print("::endgroup::", flush=True)
-        results.append(result)
-        if result["status"] not in ("not_run", "skipped"):
-            record_result(result)
+    try:
+        for journey_id in ids:
+            journey = journeys[journey_id]
+            gate = {"status": "blocked", "reason": journey.blocked, "source": "journey_blocked"} if journey.blocked else None
+            gate = gate or (signin_gate(journey, fixture) if journey_id not in skips else None)
+            if journey.vault_plan and not gate:
+                pin = json.loads((ROOT / "qa/coverage/release-pin.json").read_text())
+                gate = vault_browser.precheck(journey_id, pin, version)
+            if gate:
+                blocked = blocked_receipt(journey, gate)
+                (out / journey_id).mkdir(exist_ok=True)
+                (out / journey_id / "result.json").write_text(json.dumps(blocked, indent=1) + "\n")
+                results.append(blocked)
+                continue
+            previous = None
+            deadline = started + args.budget_seconds
+            if (journey_id == update_source.CASE and journey_id not in skips and not os.environ.get("QA_UPDATE_FROM_RELEASE")
+                    and update_source.hosted_update()):
+                deadline = min(deadline, time.time() + journey.timeout)
+                try:
+                    previous = update_source.prepare(deadline)
+                except (OSError, ValueError, subprocess.SubprocessError) as error:
+                    results.append({"id": journey_id, "title": journey.title, "status": "inconclusive",
+                                    "reason": f"predecessor verification failed ({type(error).__name__})",
+                                    "action": journey.action, "expected": journey.expected, "assertions": []})
+                    folder = out / journey_id
+                    if folder.exists():
+                        shutil.rmtree(folder)
+                    folder.mkdir()
+                    (folder / "result.json").write_text(json.dumps(results[-1], indent=1) + "\n")
+                    record_result(results[-1])
+                    continue
+                if previous is None:
+                    skips[journey_id] = "skipped: no matching signed predecessor or update prompt for this target"
+            reason = skip_reason(journey, skips, previous)
+            if reason:
+                skipped = {"id": journey_id, "title": journey.title, "status": "skipped", "reason": reason}
+                skipped["diagnosis"] = diagnosis_module.diagnose(skipped, [])
+                results.append(skipped)
+                print(json.dumps({"id": journey_id, "status": "skipped", "reason": reason}), flush=True)
+                continue
+            remaining = args.budget_seconds - (time.time() - started)
+            if remaining < MIN_JOURNEY_SECONDS:
+                results.append({"id": journey_id, "title": journey.title, "status": "not_run",
+                                "reason": "global deadline: not enough time left for a full journey"})
+                continue
+            print(f"::group::{journey_id} (journey timeout {journey.timeout} s, {int(remaining)} s left in the run budget)",
+                  flush=True)
+            try:
+                execute = run_private_vault if journey.vault_plan else run_journey
+                result = execute(journey, app, executable, driver, out, version, lan,
+                                 hard_deadline=deadline, **({"previous": previous} if previous else {}))
+            except Exception as error:  # noqa: BLE001 - isolate one journey's harness crash from the rest
+                reason = (f"vault setup or readback failed ({type(error).__name__})" if journey.vault_plan
+                          else f"harness crash: {type(error).__name__}: {error}")
+                result = {"id": journey_id, "title": journey.title, "status": "inconclusive",
+                          "reason": reason, "action": journey.action,
+                          "expected": journey.expected, "assertions": []}
+            print(json.dumps({k: result.get(k) for k in ("id", "status", "reason", "seconds")}), flush=True)
+            print("::endgroup::", flush=True)
+            results.append(result)
+            if result["status"] not in ("not_run", "skipped"):
+                record_result(result)
+    finally:
+        teardown = signin_fixture.stop(fixture)
+        (runtime / "evidence" / "signin-fixture.json").write_text(json.dumps(
+            {"status": fixture["status"], "reason": fixture.get("reason"), "teardown": teardown}, indent=1) + "\n")
     summary = {"schema_version": 1, "shard": args.shard, "started": utc(started), "finished": utc(),
                "seconds": round(time.time() - started, 1), "qa_commit": commit,
                "counts": {s: sum(r["status"] == s for r in results)

@@ -9,7 +9,7 @@ const source = readFileSync(
   new URL("../exploratory/cockpit-skills-inventory-b/journey.mjs", import.meta.url),
   "utf8",
 );
-const start = source.indexOf("  const names=");
+const start = source.indexOf("  const shot=");
 const end = source.indexOf("  await goal('cockpit-skills-category", start);
 const goalSource = source.slice(
   source.indexOf("async function goal("),

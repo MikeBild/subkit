@@ -86,6 +86,11 @@ export const ConnectorSchema = z
     health_state: ConnectorHealthStateEnum,
     health_reason: z.string().nullable(),
     health_error_code: z.string().nullable(),
+    sunset_at: z
+      .string()
+      .datetime()
+      .nullable()
+      .describe("When the vendor switches off the endpoint named in health_reason, if announced."),
     circuit_state: z.enum(["closed", "open", "half-open"]),
     circuit_opened_at: z.string().datetime().nullable(),
     circuit_failure_count: z.number().int().nonnegative(),
@@ -157,6 +162,7 @@ export function serialize(view: ConnectorView) {
     health_state: effectiveConnectorHealth(c),
     health_reason: c.health_reason,
     health_error_code: c.health_error_code,
+    sunset_at: c.sunset_at?.toISOString() ?? null,
     circuit_state: c.circuit_state,
     circuit_opened_at: c.circuit_opened_at?.toISOString() ?? null,
     circuit_failure_count: c.circuit_failure_count,

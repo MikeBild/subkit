@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { verificationRunsRoot } from "../../../scripts/lib/verification-run-lifecycle.ts";
-import { runWithVerificationLog } from "../../../scripts/run-with-verification-log.ts";
+import { runWithVerificationLogOutcome } from "../../../scripts/run-with-verification-log.ts";
 import { countDeadlineKills } from "./audit/core-tests.ts";
 import { mutationShardEnvironment } from "./audit/coverage-environment.ts";
 import {
@@ -21,6 +21,7 @@ import {
   createMutationRuntimeSnapshot,
   sealMutationRuntimeSnapshot,
   validateMutationRuntimeSnapshot,
+  verifyRetainedMutationRuntimeSnapshot,
 } from "./audit/mutation-runtime-snapshot.ts";
 import { planMutationBatches } from "./audit/mutation-scheduler.ts";
 import { buildMutationShardConfig } from "./audit/mutation-shard-config.ts";
@@ -34,6 +35,7 @@ import {
 } from "./audit/mutation-union.ts";
 import {
   createMutationValidationTicket,
+  verifyRetainedMutationValidationTicket,
   writeMutationValidationTicket,
 } from "./audit/mutation-validation-ticket.ts";
 import {
@@ -356,9 +358,9 @@ export async function executePreparedMutationShard(options: {
     SUBKIT_MUTATION_PARENT_TICKET_PATH: prepared.ticket.path,
     SUBKIT_MUTATION_PARENT_TICKET_SHA256: prepared.ticket.sha256,
   };
-  let exitCode: number;
+  let outcome: Awaited<ReturnType<typeof runWithVerificationLogOutcome>>;
   try {
-    exitCode = await runWithVerificationLog({
+    outcome = await runWithVerificationLogOutcome({
       root: verificationRunsRoot(prepared.repo),
       owner: `mutation:${prepared.wave.wave_id}:${prepared.runId}:${shardId}`,
       sourceDigest: prepared.wave.source_freeze_sha256,
@@ -377,8 +379,27 @@ export async function executePreparedMutationShard(options: {
     writeFileSync(join(directory, "failure.json"), json({ error: String(error) }), { flag: "wx" });
     throw error;
   }
+  const { exitCode } = outcome;
   assertNoMutationInfrastructureSentinel(prepared.ticket.path);
   assertRuntimeSnapshotUnchanged(prepared);
+  if (outcome.timedOut || outcome.parentInterrupted) {
+    const reportPath = join(directory, "mutation.json");
+    writeFileSync(
+      join(directory, "failure.json"),
+      json({
+        exit_code: exitCode,
+        timed_out: outcome.timedOut,
+        parent_interrupted: outcome.parentInterrupted,
+        partial_report_sha256: existsSync(reportPath) ? hash(readFileSync(reportPath)) : null,
+      }),
+      { flag: "wx" },
+    );
+    throw new Error(
+      outcome.timedOut
+        ? `Mutation shard ${shardId} timed out after ${options.timeoutMs} ms`
+        : `Mutation shard ${shardId} was interrupted by its parent`,
+    );
+  }
   let reportText: string;
   try {
     reportText = readFileSync(join(directory, "mutation.json"), "utf8");
@@ -514,19 +535,10 @@ export function collectMutationShardUnion(options: {
   });
 }
 
-export function publishMutationShardUnion(options: {
-  prepared: PreparedMutationShardExecution;
-  shards: readonly MutationShardUnionInput["shards"][number][];
-  distributed?: {
-    ticket: DistributedQualityTicket;
-    ticketSha256: string;
-    commit: string;
-    githubRunId: string;
-  };
-}): string {
-  const errors = collectMutationShardUnion(options);
-  if (errors.length) throw new Error(`Mutation union rejected: ${errors.join("; ")}`);
-  const { prepared, shards } = options;
+function mutationUnionScoreSummary(
+  prepared: Pick<PreparedMutationShardExecution, "wave" | "runtimeScope" | "equivalents" | "repo">,
+  shards: readonly MutationShardUnionInput["shards"][number][],
+) {
   const scores = shards.flatMap((result) => {
     if (!result.reportText) return [];
     const targets = prepared.wave.shards
@@ -547,6 +559,172 @@ export function publishMutationShardUnion(options: {
     }).scores;
   });
   const scoreSummary = summarizeMutationScores(scores);
+  return scoreSummary;
+}
+
+export function verifyPublishedMutationUnion(repo: string, unionPath: string): string[] {
+  const runRoot = dirname(join(repo, unionPath));
+  const runId = runRoot.split("/").at(-1)!;
+  const manifestPath = join(runRoot, "wave.json");
+  if (!existsSync(manifestPath)) return ["release mutation run has no frozen wave manifest"];
+  let loaded: ReturnType<typeof loadMutationWave>;
+  try {
+    loaded = loadMutationWave(repo, manifestPath);
+  } catch (error) {
+    return [`release mutation wave does not match this checkout: ${String(error)}`];
+  }
+  const manifestSha256 = hash(loaded.manifestText);
+  const union = JSON.parse(readFileSync(join(repo, unionPath), "utf8")) as {
+    wave_id?: unknown;
+    run_id?: unknown;
+    manifest_sha256?: unknown;
+    target_count?: unknown;
+    shards?: unknown;
+    raw_mutation_score?: unknown;
+    adjusted_mutation_score?: unknown;
+    score_summary?: unknown;
+  };
+  const errors: string[] = [];
+  if (union.wave_id !== loaded.wave.wave_id || runRoot.split("/").at(-2) !== loaded.wave.wave_id)
+    errors.push("union wave_id differs from its frozen wave");
+  if (union.run_id !== runId) errors.push("union run_id differs from its run directory");
+  if (union.manifest_sha256 !== manifestSha256)
+    errors.push("union manifest_sha256 differs from its frozen wave");
+  if (union.target_count !== loaded.entries.length)
+    errors.push("union target_count differs from the target inventory");
+  const ticketPath = join(runRoot, "mutation-validation-ticket.json");
+  const ticketText = existsSync(ticketPath) ? readFileSync(ticketPath, "utf8") : null;
+  if (ticketText === null) return [...errors, "release mutation run has no validation ticket"];
+  const ticketSha256 = hash(ticketText);
+  const retained = verifyRetainedMutationValidationTicket({
+    repo,
+    runRoot,
+    runId,
+    wave: loaded.wave,
+    manifestText: loaded.manifestText,
+    ticketText,
+    entries: loaded.entries,
+  });
+  errors.push(...retained.errors);
+  const { ticket } = retained;
+  if (retained.errors.length === 0) {
+    try {
+      verifyRetainedMutationRuntimeSnapshot({
+        path: join(repo, ticket.runtime_snapshot_path),
+        sha256: ticket.runtime_snapshot_sha256,
+        sealSha256: ticket.runtime_snapshot_seal_sha256,
+        expected: {
+          wave_id: loaded.wave.wave_id,
+          run_id: runId,
+          source_freeze_sha256: loaded.wave.source_freeze_sha256,
+          manifest_sha256: manifestSha256,
+          artifact_digest_sha256: ticket.runtime_artifact_digest_sha256,
+        },
+      });
+    } catch (error) {
+      errors.push(
+        `release runtime snapshot does not verify: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+  const references = Array.isArray(union.shards)
+    ? (union.shards as { id?: unknown; receipt_sha256?: unknown }[])
+    : [];
+  const referenced = new Set(references.map((shard) => shard.id));
+  for (const shard of loaded.wave.shards)
+    if (!referenced.has(shard.id)) errors.push(`union omits shard ${shard.id}`);
+  const shards: MutationShardUnionInput["shards"][number][] = [];
+  for (const reference of references) {
+    const id = reference.id;
+    if (typeof id !== "string" || !loaded.wave.shards.some((shard) => shard.id === id)) {
+      errors.push(`union references unknown shard ${String(id)}`);
+      continue;
+    }
+    const read = (file: string) => {
+      const path = join(runRoot, id, file);
+      return existsSync(path) ? readFileSync(path, "utf8") : null;
+    };
+    const receiptText = read("receipt.json");
+    if (receiptText === null || hash(receiptText) !== reference.receipt_sha256) {
+      errors.push(`shard ${id} receipt is missing or differs from the union`);
+      continue;
+    }
+    const receipt = JSON.parse(receiptText) as {
+      exit_code?: unknown;
+      not_applicable?: unknown;
+      parent_validation_ticket_path?: unknown;
+      parent_validation_ticket_sha256?: unknown;
+      runtime_snapshot_sha256?: unknown;
+      runtime_artifact_digest_sha256?: unknown;
+    };
+    if (
+      receipt.parent_validation_ticket_path !== relative(repo, ticketPath) ||
+      receipt.parent_validation_ticket_sha256 !== ticketSha256
+    )
+      errors.push(`shard ${id} receipt is not bound to this run's validation ticket`);
+    for (const field of ["runtime_snapshot_sha256", "runtime_artifact_digest_sha256"] as const)
+      if (receipt[field] !== ticket[field])
+        errors.push(`shard ${id} receipt ${field} differs from its run's validation ticket`);
+    const applicable = receipt.not_applicable === undefined;
+    shards.push({
+      id,
+      receiptText,
+      configText: applicable ? (read("stryker.json") ?? "") : "",
+      reportText: applicable ? (read("mutation.json") ?? "") : "",
+      exitCode: typeof receipt.exit_code === "number" ? receipt.exit_code : -1,
+    });
+  }
+  const runtimeScope = runtimePureTargetPaths(loaded.entries);
+  const batches = planMutationBatches(loaded.wave.shards, loaded.wave.worker_budget);
+  errors.push(
+    ...validateMutationShardUnion({
+      wave: loaded.wave,
+      runId,
+      manifestPath,
+      baseConfig: loaded.baseConfig,
+      canonicalScope: loaded.entries.map((entry) => entry.path),
+      runtimeScope,
+      sourceSha256: loaded.wave.source_freeze_sha256,
+      testSha256: loaded.wave.test_freeze_sha256,
+      workersByShard: Object.fromEntries(batches.flat().map(({ id, workers }) => [id, workers])),
+      shards,
+      manifestSha256,
+      equivalenceManifest: loaded.equivalents,
+      repo,
+      sourceSha256ForFile: (file) => {
+        const path = join(repo, file);
+        return existsSync(path) ? hash(readFileSync(path)) : null;
+      },
+    }),
+  );
+  if (errors.length > 0) return errors;
+  const summary = mutationUnionScoreSummary(
+    { wave: loaded.wave, runtimeScope, equivalents: loaded.equivalents, repo },
+    shards,
+  );
+  if (
+    JSON.stringify(union.score_summary) !== JSON.stringify(summary) ||
+    union.adjusted_mutation_score !== summary.adjusted_score ||
+    union.raw_mutation_score !== summary.raw_score
+  )
+    errors.push("union score differs from its shard reports");
+  return errors;
+}
+
+export function publishMutationShardUnion(options: {
+  prepared: PreparedMutationShardExecution;
+  shards: readonly MutationShardUnionInput["shards"][number][];
+  distributed?: {
+    ticket: DistributedQualityTicket;
+    ticketSha256: string;
+    commit: string;
+    githubRunId: string;
+  };
+}): string {
+  const errors = collectMutationShardUnion(options);
+  if (errors.length) throw new Error(`Mutation union rejected: ${errors.join("; ")}`);
+  const { prepared, shards } = options;
+  const scoreSummary = mutationUnionScoreSummary(prepared, shards);
   const unionPath = join(prepared.root, "union.json");
   writeFileSync(
     unionPath,
@@ -581,25 +759,70 @@ export async function executeMutationWave(options: {
     runId,
   });
   const results: MutationShardUnionInput["shards"][number][] = [];
+  const failures: string[] = [];
   const batches = planMutationBatches(loaded.wave.shards, loaded.wave.worker_budget);
-  for (const batch of batches) {
-    const outcomes = await Promise.allSettled(
-      batch.map(({ id }) =>
-        executePreparedMutationShard({ prepared, shardId: id, timeoutMs: options.timeoutMs }),
-      ),
-    );
-    const failures = outcomes.flatMap((outcome) =>
-      outcome.status === "rejected" ? [String(outcome.reason)] : [],
-    );
-    results.push(
-      ...outcomes.flatMap((outcome) => (outcome.status === "fulfilled" ? [outcome.value] : [])),
-    );
-    if (failures.length) {
-      writeFileSync(join(prepared.root, "failed.json"), json({ failures }), { flag: "wx" });
-      throw new Error(
-        `Mutation wave failed; retained evidence at ${prepared.root}: ${failures.join("; ")}`,
+  let interrupted = false;
+  const interrupt = () => {
+    interrupted = true;
+  };
+  process.once("SIGINT", interrupt);
+  process.once("SIGTERM", interrupt);
+  try {
+    for (const batch of batches) {
+      const outcomes = await Promise.allSettled(
+        batch.map(({ id }) =>
+          executePreparedMutationShard({ prepared, shardId: id, timeoutMs: options.timeoutMs }),
+        ),
       );
+      failures.push(
+        ...outcomes.flatMap((outcome, index) =>
+          outcome.status === "rejected" ? [`${batch[index]!.id}: ${String(outcome.reason)}`] : [],
+        ),
+      );
+      results.push(
+        ...outcomes.flatMap((outcome) => (outcome.status === "fulfilled" ? [outcome.value] : [])),
+      );
+      try {
+        if (interrupted) throw new Error("Mutation wave interrupted by parent signal");
+        assertNoMutationInfrastructureSentinel(prepared.ticket.path);
+        assertRuntimeSnapshotUnchanged(prepared);
+      } catch (error) {
+        writeFileSync(
+          join(prepared.root, "failed.json"),
+          json({ failures, error: String(error) }),
+          {
+            flag: "wx",
+          },
+        );
+        throw error;
+      }
     }
+  } finally {
+    process.off("SIGINT", interrupt);
+    process.off("SIGTERM", interrupt);
+  }
+  if (failures.length) {
+    const failedIds = new Set(failures.map((failure) => failure.slice(0, failure.indexOf(":"))));
+    let unionErrors: string[];
+    try {
+      unionErrors = collectMutationShardUnion({ prepared, shards: results }).filter(
+        (error) =>
+          !(
+            error.startsWith("missing shard result: ") &&
+            failedIds.has(error.slice("missing shard result: ".length))
+          ),
+      );
+    } catch (error) {
+      unionErrors = [String(error)];
+    }
+    writeFileSync(
+      join(prepared.root, "failed.json"),
+      json({ failures, union_errors: unionErrors }),
+      { flag: "wx" },
+    );
+    throw new Error(
+      `Mutation wave failed; retained evidence at ${prepared.root}: ${failures.join("; ")}`,
+    );
   }
   let unionPath: string;
   try {

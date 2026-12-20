@@ -270,4 +270,5 @@ export interface ConnectorView {
   health_error_code: string | null;
   sunset_at: Date | null;
   successor_uri: string | null;
+  authority_probe_baseline?: Record<string, unknown> | null;
 }

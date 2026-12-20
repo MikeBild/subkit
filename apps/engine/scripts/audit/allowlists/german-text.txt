@@ -210,7 +210,6 @@ apps/engine/src/conversations/approval-rules/tests/store.int.test.ts            
 apps/engine/src/conversations/authoring-pipeline.ts                                                                    1
 apps/engine/src/conversations/conversation-run-admission.authority.integration.test.ts                                 1
 apps/engine/src/conversations/core/device-tools/confirm.test.ts                                                        2
-apps/engine/src/conversations/core/device-tools/confirm.ts                                                             2
 apps/engine/src/conversations/core/device-tools/result.test.ts                                                         1
 apps/engine/src/conversations/core/device-tools/step.test.ts                                                           7
 apps/engine/src/conversations/core/device-tools/step.ts                                                                1
@@ -442,7 +441,6 @@ qa/cli/package27/journey.mjs                                                    
 qa/cli/package27/round2.mjs                                                                                            2
 qa/cli/package27/round4.mjs                                                                                            1
 qa/cli/package27/round5.mjs                                                                                            1
-qa/cli/workflow-operations/resume-and-names.mjs                                                                        2
 qa/clipper-managed/journey.mjs                                                                                         2
 qa/coverage/persona-role-map.v1.json                                                                                   44
 qa/desktop/native-label-normalization.json                                                                             1
@@ -601,12 +599,11 @@ qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/fixtu
 qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/journey.mjs                                 1
 qa/files-results/package.mjs                                                                                           2
 qa/interop.mjs                                                                                                         1
-qa/journeys/catalog.json                                                                                               2383
+qa/journeys/catalog.json                                                                                               2274
 qa/journeys/cli/category-curator-merge-preserving-target.md                                                            5
 qa/journeys/cli/category-curator-reject-invalid-or-stale-edit.md                                                       5
 qa/journeys/cli/category-curator-rename-preserving-objects.md                                                          5
 qa/journeys/cli/cli-add-profile-preserves-active-selection-until-use.md                                                2
-qa/journeys/cli/cli-knowledge-restore-bundle.md                                                                        1
 qa/journeys/cli/cli-knowledge-source-lifecycle.md                                                                      1
 qa/journeys/cli/cli-package-transfer-and-reconcile-local-changes.md                                                    5
 qa/journeys/cli/cli-result-download-list-distinguishes-uploaded-input.md                                               2
@@ -634,13 +631,11 @@ qa/journeys/cli/recipe-sendgrid-deliver-one-transactional-email.md              
 qa/journeys/cli/recipe-slack-post-digest-to-selected-room.md                                                           4
 qa/journeys/cli/recipe-slack-react-without-altering-message.md                                                         4
 qa/journeys/cli/recipe-slack-revise-same-announcement.md                                                               3
-qa/journeys/cockpit/agent-briefing-two-repositories-retain-independent-domain-scope.md                                 5
 qa/journeys/cockpit/airtable-inventory-delete-only-obsolete-record.md                                                  4
 qa/journeys/cockpit/airtable-inventory-find-all-reorder-pages.md                                                       3
 qa/journeys/cockpit/airtable-inventory-select-destination-and-create.md                                                3
 qa/journeys/cockpit/airtable-inventory-update-quantity-preserve-fields.md                                              4
 qa/journeys/cockpit/airtable-inventory-use-unchanged-published-recipes.md                                              2
-qa/journeys/cockpit/anonymous-feedback-retry-after-lost-acceptance.md                                                  4
 qa/journeys/cockpit/app-operator-inspects-separate-deployments.md                                                      5
 qa/journeys/cockpit/app-operator-restores-target-deployment-with-preview-continuity.md                                 5
 qa/journeys/cockpit/approval-delegate-existing-choice-gains-eligibility-after-role-change.md                           6
@@ -860,7 +855,7 @@ qa/journeys/cockpit/postgres-export-ordered-ledger.md                           
 qa/journeys/cockpit/postgres-select-latest-sales-event-identities.md                                                   2
 qa/journeys/cockpit/prepare-escaped-html-customer-notification.md                                                      4
 qa/journeys/cockpit/preview-repeating-local-time-across-dst.md                                                         5
-qa/journeys/cockpit/README.md                                                                                          295
+qa/journeys/cockpit/README.md                                                                                          284
 qa/journeys/cockpit/recover-unsupported-attachment-without-changing-drafts.md                                          5
 qa/journeys/cockpit/recovered-member-run-approved-parent-with-restored-document.md                                     5
 qa/journeys/cockpit/recovered-paused-schedule-stays-inert-across-real-due-minute.md                                    6
@@ -989,15 +984,9 @@ qa/journeys/cockpit/workflow-review-ignores-personal-production-default.md      
 qa/journeys/cockpit/workflow-review-retain-approval-after-effect-narrowing.md                                          1
 qa/journeys/cockpit/workflow-schedule-history-coalesces-same-held-reason.md                                            2
 qa/journeys/cockpit/workspace-monthly-spend-member-task-continues-this-month.md                                        6
-qa/journeys/cockpit/workspace-monthly-spend-park-and-resume-model-work.md                                              6
 qa/journeys/cockpit/workspace-zone-preserves-existing-personal-override.md                                             5
 qa/journeys/desktop/desktop-language-switch-localizes-menu-bar.md                                                      1
 qa/journeys/desktop/README.md                                                                                          1
-qa/journeys/http/appointment-rebook-dst-gap.md                                                                         4
-qa/journeys/http/appointment-select-later-dst-fold.md                                                                  5
-qa/journeys/http/auditor-distinguishes-failed-and-successful-execution-completions.md                                  1
-qa/journeys/http/auditor-finds-renamed-task-by-historical-unicode-name.md                                              2
-qa/journeys/http/auditor-identifies-used-api-key-after-rotation.md                                                     1
 qa/journeys/http/auditor-scopes-mixed-resource-category-to-selected-types.md                                           1
 qa/journeys/http/auditor-traces-api-origin-through-queue-execution.md                                                  1
 qa/journeys/http/berlin-booking-cutoff.md                                                                              4
@@ -1028,7 +1017,7 @@ qa/journeys/http/operator-queries-schedule-history-with-iso-8601-offset.md      
 qa/journeys/http/operator-retains-valid-cadence-after-invalid-interval-edit.md                                         2
 qa/journeys/http/partner-roster-csv-roundtrip.md                                                                       3
 qa/journeys/http/product-customer-save-reopen-own-delivery-preference.md                                               5
-qa/journeys/http/README.md                                                                                             43
+qa/journeys/http/README.md                                                                                             39
 qa/journeys/http/recipe-github-install-triage-digest.md                                                                2
 qa/journeys/http/recipe-github-retrieve-open-issues.md                                                                 4
 qa/journeys/http/recipe-jira-retrieve-my-open-issues.md                                                                5

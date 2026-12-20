@@ -40,7 +40,7 @@ export function checkedUsage(rows, phase, gatewayId, model) {
   const [probe, ...work] = rows.filter(row => row.result === 'success');
   const expected = ['success'];
   if (phase !== 'setup') expected.push('success');
-  if (phase === 'parked' || phase === 'resumed') expected.push('quota_exhausted');
+  if (['parked', 'control', 'resumed'].includes(phase)) expected.push('quota_exhausted');
   if (phase === 'resumed') expected.push('success');
   assert.deepEqual(rows.map(row => row.result), expected, phase + ' ledger sequence');
   if (expected.includes('quota_exhausted')) {

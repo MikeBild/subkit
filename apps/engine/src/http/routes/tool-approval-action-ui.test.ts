@@ -2,10 +2,10 @@ import { expect, test } from "bun:test";
 import type { ApprovalAction, ApprovalPortalView } from "../../tools/index.ts";
 import { approvalCopy } from "./tool-approval-copy.ts";
 import {
+  APPROVAL_CLASSES_HREF,
   ASK_FIRST_HREF,
   approvalReason,
   buildApprovalDecisionHtml,
-  MCP_CHANGES_HREF,
   WORKSPACE_APPROVALS_HREF,
 } from "./tool-approval-ui.ts";
 
@@ -13,7 +13,7 @@ const CONNECTOR_ID = "00000000-0000-4000-8000-000000000011";
 
 const deleteConnector: ApprovalAction = {
   reason: "write_gate",
-  always_asks: true,
+  approval_class: "delete_revoke",
   environment_bound: false,
   target: {
     kind: "connector",
@@ -62,17 +62,19 @@ const visible = (html: string) =>
     .trim();
 
 for (const locale of ["de", "en"] as const) {
-  test(`${locale} a gated delete names the tool, the connector, its environment and the fixed rail`, () => {
+  test(`${locale} a gated delete names the tool, the connector, its environment and the setting`, () => {
     const copy = approvalCopy(locale);
     const html = render(view("delete_connector", deleteConnector), locale);
     const text = visible(html);
     expect(text).toContain("delete_connector");
     expect(text).toContain("GitHub QA Dispatch (github-qa-dispatch)");
     expect(text).toContain(copy.prod);
-    expect(html).toContain(copy.reasonAlwaysAsks);
+    expect(html).toContain(
+      copy.reasonClassAsk.replace("{kind}", copy.approvalClasses.delete_revoke),
+    );
+    expect(html).toContain(`href="${APPROVAL_CLASSES_HREF}"`);
     expect(text).not.toContain(copy.unknownEffect);
     expect(text).not.toContain(copy.unspecified);
-    expect(html).not.toContain(WORKSPACE_APPROVALS_HREF);
     expect(text.split(" ").length).toBeLessThanOrEqual(120);
   });
 
@@ -81,8 +83,7 @@ for (const locale of ["de", "en"] as const) {
     const html = render(
       view("save_task", {
         reason: "write_gate",
-        always_asks: false,
-        mcp_change_setting: true,
+        approval_class: "subkit_changes",
         environment_bound: false,
         target: null,
         inputs: [{ key: "name", value: "Morning digest" }],
@@ -94,15 +95,17 @@ for (const locale of ["de", "en"] as const) {
     expect(text).toContain(copy.workspaceWide);
     expect(text).toContain("Morning digest");
     expect(html).toContain(copy.inputsOmitted.replace("{count}", "2"));
-    expect(html).toContain(`href="${MCP_CHANGES_HREF}"`);
-    expect(html).toContain(copy.reasonChangeOptOut);
+    expect(html).toContain(`href="${APPROVAL_CLASSES_HREF}"`);
+    expect(html).toContain(
+      copy.reasonClassAsk.replace("{kind}", copy.approvalClasses.subkit_changes),
+    );
     expect(html).toContain(copy.titleForTool.replace("{tool}", "save_task"));
   });
 }
 
 test("each recorded reason explains itself and links only the setting that controls it", () => {
   const copy = approvalCopy("en");
-  const base: ApprovalAction = { ...deleteConnector, always_asks: false, target: null };
+  const base: ApprovalAction = { ...deleteConnector, approval_class: null, target: null };
   expect(approvalReason("call_connector", { ...base, reason: "ask_before_writing" }, copy)).toEqual(
     {
       text: copy.reasonAskFirst,
@@ -120,37 +123,55 @@ test("each recorded reason explains itself and links only the setting that contr
       ?.href,
   ).toBe(WORKSPACE_APPROVALS_HREF);
   expect(WORKSPACE_APPROVALS_HREF).toBe("/cockpit/settings?area=rules");
-  expect(MCP_CHANGES_HREF).toBe("/cockpit/settings?area=rules#mcp-change-approvals");
+  expect(APPROVAL_CLASSES_HREF).toBe("/cockpit/settings?area=rules#approval-classes");
   expect(approvalReason("call_connector", { ...base, reason: "inline_credential" }, copy)).toEqual({
     text: copy.reasonCredential,
     link: null,
   });
-  expect(approvalReason("delete_workflow", { ...base, always_asks: true }, copy)).toEqual({
-    text: copy.reasonAlwaysAsks,
+  expect(
+    approvalReason("create_api_key", { ...base, approval_class: "credentials" }, copy),
+  ).toEqual({
+    text: copy.reasonClassFixed.replace("{kind}", copy.approvalClasses.credentials),
     link: null,
   });
 });
 
-test("a change the AI client setting would cover links that setting, nothing else does", () => {
-  const copy = approvalCopy("en");
-  const gate: ApprovalAction = { ...deleteConnector, always_asks: false, reason: "write_gate" };
-  const covered = { ...gate, mcp_change_setting: true };
-  expect(approvalReason("save_task", covered, copy)).toEqual({
-    text: copy.reasonChangeOptOut,
-    link: { href: MCP_CHANGES_HREF, label: copy.openChangeOptOut },
-  });
-  expect(
-    approvalReason("save_task", { ...covered, reason: "ask_before_writing" }, copy).link,
-  ).toEqual({
-    href: MCP_CHANGES_HREF,
-    label: copy.openChangeOptOut,
-  });
-  expect(approvalReason("save_task", gate, copy).text).toBe(copy.reasonWriteGate);
-  expect(approvalReason("update_connector", { ...covered, always_asks: true }, copy)).toEqual({
-    text: copy.reasonAlwaysAsks,
-    link: null,
-  });
-  expect(MCP_CHANGES_HREF.endsWith("#mcp-change-approvals")).toBe(true);
+test("a switchable kind names itself and links the approval settings; a fixed kind links nothing", () => {
+  for (const locale of ["de", "en"] as const) {
+    const copy = approvalCopy(locale);
+    const gate: ApprovalAction = { ...deleteConnector, approval_class: null, reason: "write_gate" };
+    for (const kind of [
+      "subkit_changes",
+      "sign_in",
+      "connector_changes",
+      "settings_rights",
+      "runs",
+      "delete_revoke",
+    ] as const)
+      expect(approvalReason("any_tool", { ...gate, approval_class: kind }, copy)).toEqual({
+        text: copy.reasonClassAsk.replace("{kind}", copy.approvalClasses[kind]),
+        link: { href: APPROVAL_CLASSES_HREF, label: copy.openClassSetting },
+      });
+    for (const kind of ["credentials", "device_sensitive"] as const)
+      for (const reason of ["write_gate", "ask_before_writing", "inline_credential"] as const)
+        expect(approvalReason("any_tool", { ...gate, reason, approval_class: kind }, copy)).toEqual(
+          {
+            text: copy.reasonClassFixed.replace("{kind}", copy.approvalClasses[kind]),
+            link: null,
+          },
+        );
+    expect(approvalReason("save_task", gate, copy)).toEqual({
+      text: copy.reasonWriteGate,
+      link: null,
+    });
+    expect(
+      approvalReason(
+        "save_task",
+        { ...gate, approval_class: "subkit_changes", reason: "ask_before_writing" },
+        copy,
+      ).link?.href,
+    ).toBe(ASK_FIRST_HREF);
+  }
 });
 
 test("an external MCP tool explains the missing allow rule, never the fixed rail", () => {
@@ -159,7 +180,7 @@ test("an external MCP tool explains the missing allow rule, never the fixed rail
     const html = render(
       view("mcp_finanz-mail__send_mail", {
         reason: "write_gate",
-        always_asks: false,
+        approval_class: null,
         environment_bound: true,
         target: {
           kind: "connector",
@@ -174,7 +195,7 @@ test("an external MCP tool explains the missing allow rule, never the fixed rail
       locale,
     );
     expect(html).toContain(copy.reasonExternalDefault);
-    expect(html).not.toContain(copy.reasonAlwaysAsks);
+    expect(html).not.toContain(copy.reasonClassFixed.split("{kind}")[1] ?? "");
     expect(html).not.toContain(copy.workspaceWide);
     expect(visible(html)).toContain(copy.prod);
     expect(html).toContain(`href="${WORKSPACE_APPROVALS_HREF}"`);
@@ -198,7 +219,7 @@ test("input values are escaped and never executed", () => {
   const html = render(
     view("update_connector", {
       ...deleteConnector,
-      always_asks: false,
+      approval_class: null,
       inputs: [{ key: "name", value: "<script>alert(1)</script>" }],
     }),
     "en",
@@ -212,7 +233,7 @@ test("Egress approval explains disclosure and links to the deciding rule", () =>
     "call_connector",
     {
       reason: "workspace_external_rule",
-      always_asks: false,
+      approval_class: null,
       environment_bound: true,
       target: null,
       inputs: [],

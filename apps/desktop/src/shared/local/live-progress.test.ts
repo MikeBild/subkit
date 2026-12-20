@@ -91,6 +91,34 @@ describe("liveWires", () => {
     expect(quietResult(refusal)).toBe(refusal);
   });
 
+  test("a task after a stopped handover starts the same session over", () => {
+    const handover = { ...TASK, kind: "browser.handover" as const };
+    const next = { ...TASK, command_id: "c2", kind: "browser.open" as const };
+    const steps = [
+      [handover, { type: "running", target: "Sign in" }],
+      [handover, { type: "handover" }],
+      [handover, { type: "result", result: { status: "stopped" } }],
+      [next, { type: "running", target: "https://example.com/" }],
+    ] as const;
+    let session: string | null = null;
+    let state = INITIAL_LIVE;
+    const seen: string[] = [];
+    for (const [command, progress] of steps) {
+      const step = liveWires(session, command, progress);
+      session = step.session;
+      state = reduceLiveAll(
+        state,
+        step.wires.flatMap((wire) => liveEventOf(wire)?.event ?? []),
+      );
+      seen.push(state.status);
+    }
+    expect(seen).toEqual(["running", "handover", "stopped", "running"]);
+    expect(state.session_id).toBe("run-1");
+    expect(state.steps.map((step) => step.command_id)).toEqual(["c2"]);
+    const refused = { status: "refused" as const, code: "stopped" as const, detail: "d" };
+    expect(liveWires("run-1", TASK, { type: "result", result: refused }).session).toBeNull();
+  });
+
   test("maps the other progress kinds", () => {
     expect(liveWires(null, TASK, { type: "owner_typing" }).wires).toEqual([
       { type: "owner_typing" },

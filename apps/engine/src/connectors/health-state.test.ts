@@ -5,6 +5,7 @@ import { createTestDb, type TestDb } from "../db/tests/setup.ts";
 import { seedConnector, seedTenant } from "../test-helpers/seed.ts";
 import {
   clearConnectorHealthOnSuccess,
+  clearEndpointDeprecation,
   effectiveConnectorHealth,
   flagConnectorContractFailure,
   setConnectorHealth,
@@ -100,6 +101,7 @@ describe("flagConnectorContractFailure", () => {
     const before = (await healthChangedEvents()).length;
 
     const r = await flagConnectorContractFailure(db.db, c, {
+      endpoint_key: "GET /v1/old",
       error_code: "endpoint_removed",
       reason: "GET /rest/api/3/search returned 410 Gone",
       deprecation: {
@@ -124,6 +126,7 @@ describe("flagConnectorContractFailure", () => {
     expect(payload.successor_uri).toBe("https://example.test/rest/api/3/search/jql");
 
     const r2 = await flagConnectorContractFailure(db.db, c, {
+      endpoint_key: "GET /v1/old",
       error_code: "endpoint_removed",
       reason: "GET /rest/api/3/search returned 410 Gone",
     });
@@ -143,6 +146,7 @@ describe("clearConnectorHealthOnSuccess", () => {
   test("does NOT clear needs_update — a removed endpoint stays broken", async () => {
     const c = await seedHealthConnector("hs-clear-update");
     await flagConnectorContractFailure(db.db, c, {
+      endpoint_key: "GET /v1/old",
       error_code: "endpoint_removed",
       reason: "410",
     });
@@ -210,5 +214,48 @@ describe("effectiveConnectorHealth", () => {
         circuit_state: "open",
       }),
     ).toBe("needs_update");
+  });
+});
+
+describe("clearEndpointDeprecation", () => {
+  async function flagged(slug: string, error_code: "endpoint_deprecated" | "endpoint_removed") {
+    const c = await seedHealthConnector(slug);
+    await flagConnectorContractFailure(db.db, c, {
+      error_code,
+      endpoint_key: "GET /v1/old",
+      reason: "announced",
+      deprecation: {
+        deprecated: "true",
+        sunset: "Fri, 10 Mar 2028 00:00:00 GMT",
+        successor_uri: null,
+      },
+    });
+    return c;
+  }
+
+  test("clears the notice and its sunset for the same endpoint", async () => {
+    const c = await flagged("dep-same", "endpoint_deprecated");
+    expect((await connectorRow(c.id)).health_endpoint_key).toBe("GET /v1/old");
+    expect(await clearEndpointDeprecation(db.db, c, "GET /v1/old")).toEqual({ transitioned: true });
+    const row = await connectorRow(c.id);
+    expect(row.health_state).toBe("ok");
+    expect(row.sunset_at).toBeNull();
+    expect(row.health_endpoint_key).toBeNull();
+  });
+
+  test("keeps the notice for another endpoint", async () => {
+    const c = await flagged("dep-other", "endpoint_deprecated");
+    expect(await clearEndpointDeprecation(db.db, c, "GET /v1/new")).toEqual({
+      transitioned: false,
+    });
+    expect((await connectorRow(c.id)).health_state).toBe("needs_update");
+  });
+
+  test("never clears a removed endpoint", async () => {
+    const c = await flagged("dep-removed", "endpoint_removed");
+    expect(await clearEndpointDeprecation(db.db, c, "GET /v1/old")).toEqual({
+      transitioned: false,
+    });
+    expect((await connectorRow(c.id)).health_state).toBe("needs_update");
   });
 });
