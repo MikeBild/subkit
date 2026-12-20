@@ -332,7 +332,7 @@ async function commandRun(args: string[]) {
   if (process.env.QA_PUBLISH === "1") await reportRetest(retest, reports, subject);
 }
 
-/** A suite the runner could not start or finish fails the shard instead of ending green. */
+/** A suite the runner could not start fails the shard instead of ending green. */
 function failIfSuitesNotRun(reports: readonly SuiteReport[]) {
   const notRun = suitesNotRun(reports);
   for (const line of notRun)

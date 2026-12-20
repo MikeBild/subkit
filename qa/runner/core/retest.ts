@@ -29,11 +29,20 @@ export function retestVerdict(reports: readonly RetestReport[], journey: string)
   };
 }
 
-/** Suites the runner could not complete (for example a refused verification ticket), as log lines. */
+/**
+ * Suites the runner could not start (for example a refused verification ticket), as log lines.
+ * A suite that evaluated its cases but lost its receipt is not listed: its cases still decide.
+ */
 export function suitesNotRun(
-  reports: readonly { readonly suite: string; readonly error?: string }[],
+  reports: readonly {
+    readonly suite: string;
+    readonly cases: readonly unknown[];
+    readonly error?: string;
+  }[],
 ): readonly string[] {
   return reports.flatMap((report) =>
-    report.error === undefined ? [] : [`${report.suite}: ${report.error}`],
+    report.error === undefined || report.cases.length > 0
+      ? []
+      : [`${report.suite}: ${report.error}`],
   );
 }
