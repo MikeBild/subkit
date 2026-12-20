@@ -62,7 +62,7 @@ A suite of `kind: "playwright"` runs `@playwright/test` specs. It gets the evide
 | `blocked` | Environment, timeout or cleanup failed | Receipt with the last redacted log lines |
 | `inconclusive` | No decisive observation | Receipt only |
 
-Issues are deduplicated by journey and failure signature. A repeated failure comments on the open issue; a failure after a fix reopens it. Closing a `found-by-qa` issue as completed retests its journey.
+Issues are deduplicated by journey and failure signature. A repeated failure comments on the open issue; a failure after a fix reopens it. Closing a `found-by-qa` issue as completed retests its journey. The retest is bound to the issue's factory task; when SoFaKit has no task for the issue (`task_not_found`), the runner opens an unbound verification ticket instead, so the journey still runs and leaves a receipt. A suite the runner cannot start or finish (for example a refused ticket) fails `run` with `journeys-suite-not-run` instead of ending green.
 
 ## Native input and preference journeys
 

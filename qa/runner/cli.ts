@@ -21,7 +21,7 @@ import {
   tierOf,
 } from "./core/plan.ts";
 import { markerOf, verifiedComment } from "./core/publication.ts";
-import { retestVerdict } from "./core/retest.ts";
+import { retestVerdict, suitesNotRun } from "./core/retest.ts";
 import { renderSpecs } from "./core/specs.ts";
 import { occurrenceOf, type Subject, subjectLabel, validateSubject } from "./core/subject.ts";
 
@@ -326,9 +326,18 @@ async function commandRun(args: string[]) {
     JSON.stringify({ cases: reports.flatMap((report) => report.cases) }, null, 2),
   );
   process.stdout.write(summarize(reports, subject));
+  failIfSuitesNotRun(reports);
   if (!retest) return;
   failUnlessRetestPassed(retest, reports);
   if (process.env.QA_PUBLISH === "1") await reportRetest(retest, reports, subject);
+}
+
+/** A suite the runner could not start or finish fails the shard instead of ending green. */
+function failIfSuitesNotRun(reports: readonly SuiteReport[]) {
+  const notRun = suitesNotRun(reports);
+  for (const line of notRun)
+    process.stderr.write(`::error title=journeys-suite-not-run::${line.replace(/\r?\n/g, " ")}\n`);
+  if (notRun.length) process.exitCode = 1;
 }
 
 /** A retest decides whether an issue is verified, so a journey that did not pass fails the command. */

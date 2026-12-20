@@ -28,3 +28,12 @@ export function retestVerdict(reports: readonly RetestReport[], journey: string)
     reasons: reporting.map((report) => `${report.suite}: ${report.outcome}, ${report.reason}`),
   };
 }
+
+/** Suites the runner could not complete (for example a refused verification ticket), as log lines. */
+export function suitesNotRun(
+  reports: readonly { readonly suite: string; readonly error?: string }[],
+): readonly string[] {
+  return reports.flatMap((report) =>
+    report.error === undefined ? [] : [`${report.suite}: ${report.error}`],
+  );
+}
