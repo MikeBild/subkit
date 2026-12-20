@@ -56,6 +56,7 @@ export class FeedFlow {
         return isSignedIn(live) && core.store.data.activeProfileId === id ? live : null;
       },
       muted: () => core.pause.muted(),
+      paused: () => core.pause.paused(),
       saveProgress: (patch) =>
         core.store.update((data) => upsertProfile(data, profile.serverOrigin, patch), false),
       onItems: (items, notify, summary) => this.onItems(id, items, notify, summary),

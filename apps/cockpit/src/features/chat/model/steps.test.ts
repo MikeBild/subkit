@@ -202,15 +202,11 @@ describe("summarizeSteps", () => {
   test("a device step stopped by the person is stopped, a device failure stays a problem", () => {
     const tools = groupMessageParts([
       call("d1", "browser_handover"),
-      result("d1", { ok: false, error_code: "cancelled", data: { status: "aborted" } }, "error"),
+      result("d1", { ok: false, error_code: "cancelled", status: "aborted" }, "error"),
       call("d2", "browser_press"),
-      result(
-        "d2",
-        { ok: false, error_code: "device_stopped", data: { status: "aborted" } },
-        "error",
-      ),
+      result("d2", { ok: false, error_code: "device_stopped", status: "aborted" }, "error"),
       call("d3", "browser_open"),
-      result("d3", { ok: false, error_code: "cancelled", data: { status: "failed" } }, "error"),
+      result("d3", { ok: false, error_code: "cancelled", status: "failed" }, "error"),
     ]).flatMap((group) =>
       group.kind === "tool" ? [group.tool] : group.kind === "background" ? group.tools : [],
     ) as ToolPart[];

@@ -599,12 +599,11 @@ qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/fixtu
 qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/journey.mjs                                 1
 qa/files-results/package.mjs                                                                                           2
 qa/interop.mjs                                                                                                         1
-qa/journeys/catalog.json                                                                                               2277
+qa/journeys/catalog.json                                                                                               2274
 qa/journeys/cli/category-curator-merge-preserving-target.md                                                            5
 qa/journeys/cli/category-curator-reject-invalid-or-stale-edit.md                                                       5
 qa/journeys/cli/category-curator-rename-preserving-objects.md                                                          5
 qa/journeys/cli/cli-add-profile-preserves-active-selection-until-use.md                                                2
-qa/journeys/cli/cli-knowledge-restore-bundle.md                                                                        1
 qa/journeys/cli/cli-knowledge-source-lifecycle.md                                                                      1
 qa/journeys/cli/cli-package-transfer-and-reconcile-local-changes.md                                                    5
 qa/journeys/cli/cli-result-download-list-distinguishes-uploaded-input.md                                               2

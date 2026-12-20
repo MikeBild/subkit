@@ -13,6 +13,7 @@ import { didNotRun } from "./labels";
 import { chatJudgeFindings, chatPreviewOutput, chatSensitivePreview } from "./preview-cards";
 import { chatReauth } from "./reauth";
 import { abstained } from "./run-approval";
+import { outputWasStopped } from "./stopped-output";
 import { chatSensitiveTestRun } from "./test-run";
 import { toolNameOf, toolPartVerdict } from "./tool-parts";
 import type { TranscriptGroup } from "./transcript";
@@ -63,19 +64,8 @@ export function hasVisibleResult(tool: ToolPart): boolean {
   return workflowRunKind(tool.output) === "live" && liveRunExecutionId(tool.output) !== null;
 }
 
-const STOPPED: ReadonlySet<unknown> = new Set(["conversation_cancelled", "device_stopped"]);
-const RUN_STOPPED = "cancelled";
-
 export function stepWasStopped(tool: ToolPart): boolean {
-  const output = tool.output;
-  if (!output || typeof output !== "object") return false;
-  const { error, error_code, data } = output as {
-    error?: unknown;
-    error_code?: unknown;
-    data?: unknown;
-  };
-  if (STOPPED.has(error_code) || STOPPED.has(error)) return true;
-  return error_code === RUN_STOPPED && recordOf(data)?.status === "aborted";
+  return outputWasStopped(tool.output);
 }
 
 export function stepHasProblem(tool: ToolPart): boolean {

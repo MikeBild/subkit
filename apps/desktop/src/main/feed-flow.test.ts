@@ -83,7 +83,7 @@ test("a status notice is delivered only after someone opted in to notifications"
   const settings = { notifications: true, notificationsAsked: false };
   const core = {
     store: { data: { activeProfileId: "workspace-a", settings } },
-    pause: { muted: () => false },
+    pause: { muted: () => false, paused: () => false },
   } as unknown as Core;
   const flow = new FeedFlow(core);
   const notice = {

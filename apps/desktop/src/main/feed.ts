@@ -30,6 +30,7 @@ export interface FeedHooks {
   session: Session;
   profile(): (Profile & { cockpitPath: string }) | null;
   muted(): boolean;
+  paused(): boolean;
   saveProgress(patch: Partial<Pick<Profile, "lastEventId" | "notifiedIds" | "baselineDone">>): void;
   onItems(items: AttentionItem[], notify: AttentionItem[], summary: boolean): void;
   onStatus(status: StreamStatus): void;
@@ -180,6 +181,7 @@ export class AttentionFeed {
       announce,
       hintId,
       muted: this.hooks.muted(),
+      paused: this.hooks.paused(),
       delivery,
       released: this.lastDelivery !== null && delivery === null,
     });

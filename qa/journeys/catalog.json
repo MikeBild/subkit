@@ -690,6 +690,7 @@
         "desktop-off-limits-folder",
         "desktop-operator-tests-local-http-and-https-connectors",
         "desktop-pause-notifications-survives-relaunch",
+        "desktop-personal-on-installs-browser",
         "desktop-quiet-hours-switch-on-uses-presets",
         "desktop-quit-from-menu-bar-ends-app",
         "desktop-remove-folder-after-confirmation",
@@ -6628,6 +6629,24 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14477-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14477/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-force-retransmission-of-known-content",
+        "cli-issue-least-privilege-key-once",
+        "cli-knowledge-restore-bundle"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14475-cockpit": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -6652,6 +6671,23 @@
         "anonymous-feedback-retry-after-lost-acceptance",
         "api-caller-sees-product-health-turn-false-when-authority-is-consumed"
       ]
+    },
+    "launcher-qa14476-desktop-chat": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/desktop-chat-blackbox/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "desktop-chat-names-desktop-offline",
+        "desktop-chat-payment-still-waits-for-owner"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -7185,12 +7221,22 @@
       "surface": "cli",
       "persona": "CLI operator delivering a file",
       "goal": "Force a fresh transfer of a previously delivered file",
-      "channel": "CLI",
-      "status": "spec-only",
+      "given": "A disposable SubKit installation built from the subject under test: signed Linux CLI and Engine, synthetic credentials, a 6 MiB file delivered once before and independent loopback HTTP.",
+      "action": "Deliver the file, repeat the plain upload as the deduplicated control, then force a fresh transfer of the same file with files upload --no-dedup.",
+      "expected": "Uploading a previously delivered file again with --no-dedup transfers its bytes anew and creates a new file record with identical content, while the earlier record stays unchanged.",
+      "readback": "The forced upload sent its bytes once and answered a new file ID. A separately invited administrator read the earlier and the new record as ready with the delivered size and SHA-256, downloaded the new record with the same SHA-256 and found both in the file inventory.",
+      "channel": "Signed Linux CLI and independent HTTP",
+      "source": {
+        "path": "qa/cli/qa14477/cases.mjs",
+        "line": 1
+      },
+      "status": "known-failing",
+      "reason": "files upload --no-dedup does not deliver a fresh file. The CLI skips the sha256 dedup probe and sends the 6 MiB file's bytes to a new upload (PUT /v1/files/<new>/upload 200), but POST /v1/files/<new>/finalize answers the earlier record with the same content: finalize looks up a sibling by content hash, deletes the new upload and returns the sibling (apps/engine/src/files/service/intake.ts, finalizeFile). The CLI then reports the earlier file ID, the independent reader gets HTTP 404 for the new upload and the inventory holds only the earlier record, so the documented \"--no-dedup forces an upload\" still reuses the existing file. Observed on main@d99ffbbf0 with the signed Linux CLI and Engine.",
       "criteria": [
-        "Force a fresh transfer of a previously delivered file"
+        "Uploading a previously delivered file again with --no-dedup transfers its bytes anew and creates a new file record with identical content, while the earlier record stays unchanged."
       ],
-      "issue": 586
+      "issue": 586,
+      "suite": "launcher-qa14477-cli"
     },
     {
       "id": "cli-issue-least-privilege-key-once",
@@ -7200,16 +7246,17 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Create a workflow:read key, read its saved grants independently, and test both read and write with a separate HTTP caller.",
       "expected": "A named key works for workflow reads and cannot change workflows. The key value is shown only at issuance.",
-      "readback": "The inventory showed the named key with workflow:read and no plaintext. It read workflows with HTTP 200 and its metadata write got 403. The workflow stayed unchanged until the administrator's control update persisted.",
+      "readback": "A separately invited administrator's key inventory showed the named key with only workflow:read and without the key value; apikeys list showed it without the value too. The key read the workflow list and detail with HTTP 200, its rename got 403 and the workflow stayed unchanged until the administrator's own rename persisted.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/lifecycle/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14477/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A named key works for workflow reads and cannot change workflows. The key value is shown only at issuance."
-      ]
+      ],
+      "suite": "launcher-qa14477-cli"
     },
     {
       "id": "cli-knowledge-restore-bundle",
@@ -7218,13 +7265,18 @@
       "goal": "Recover the original content from a previous knowledge bundle version",
       "given": "Synthetic knowledge in an isolated Cloud Linux tenant. Real-provider semantic search was outside scope. The bundle used topic.md because the root index is deliberately skipped.",
       "action": "Reimport the changed topic as version 2 on the same source, restore version 1 as current version 3, and independently verify the original content hash.",
-      "expected": "Nach dem erneuten Import und der Wiederherstellung bleibt die Quellen-ID gleich. Die dritte Version ist aktuell und ihr Inhalts-Hash entspricht dem der ersten Version.",
-      "readback": "Nach dem Import von v1, der Änderung auf v2 und der Wiederherstellung zeigte die Historie v3 als aktuell. v1 und v2 blieben als frühere Versionen sichtbar. Der Prüflauf verglich den Inhalts-Hash von v3 mit v1 und endete mit Exitcode 0.",
+      "expected": "After the reimport and the restore, the source ID stays the same. The third version is current and its content hash equals that of the first version.",
+      "readback": "Import, reimport and restore ran through the CLI on one slug. A separately invited administrator found one source with that slug and the history 3, 2, 1 with only version 3 current. Version 3's content hash equalled version 1's, version 2's differed, and the stored topic.md of versions 1 and 3 hashed to the original file.",
       "channel": "Released CLI and public HTTP API",
-      "status": "spec-only",
+      "source": {
+        "path": "qa/cli/qa14477/cases.mjs",
+        "line": 1
+      },
+      "status": "automated",
       "criteria": [
-        "Nach dem erneuten Import und der Wiederherstellung bleibt die Quellen-ID gleich. Die dritte Version ist aktuell und ihr Inhalts-Hash entspricht dem der ersten Version."
-      ]
+        "After the reimport and the restore, the source ID stays the same. The third version is current and its content hash equals that of the first version."
+      ],
+      "suite": "launcher-qa14477-cli"
     },
     {
       "id": "cli-knowledge-source-lifecycle",
@@ -38594,41 +38646,41 @@
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "The chat says SubKit Desktop is offline",
-      "given": "Engine journey test with a disposable PostgreSQL; the real SubKit Desktop runner (runRunner) runs in-process against the Engine, signed in as a desktop device of the person; the agent-desktop helper is the fake helper fixture.",
+      "given": "The Engine of the release pin runs from the subject's assets on its own PostgreSQL with a scripted OpenAI-compatible model endpoint; the real SubKit Desktop runner bundle from the subject's assets (subkit-desktop-runner.cjs) runs as a desktop device of the person, enrolled through the person's session.",
       "action": "The runner stops and its last heartbeat is a day old; the person asks the chat to open amazon.de.",
       "expected": "The turn offers no browser tools and the device status note says SubKit Desktop is offline and to open it.",
-      "readback": "Device row last_heartbeat_at; the device status note of the turn.",
-      "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "readback": "SQL device_runners.last_heartbeat_at before and after the runner stops; the tool palette and the device status note of the chat turn's model request; the runner's own states.",
+      "channel": "Black-box launcher suite: Engine HTTP API, the scripted model endpoint's recorded requests and SQL on the Engine database",
+      "status": "automated",
       "criteria": [
         "No device tool is offered.",
         "The note names the offline device and the fix."
       ],
       "source": {
-        "path": "apps/engine/src/tests/journeys/device-browser-and-apps-out-of-the-box.journey.test.ts",
+        "path": "qa/desktop-chat-blackbox/cases.mjs",
         "line": null
-      }
+      },
+      "suite": "launcher-qa14476-desktop-chat"
     },
     {
       "id": "desktop-chat-payment-still-waits-for-owner",
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "A payment step in the chat still waits for the person's security code",
-      "given": "Engine journey test with a disposable PostgreSQL; the real SubKit Desktop runner (runRunner) runs in-process against the Engine, signed in as a desktop device of the person; the agent-desktop helper is the fake helper fixture.",
+      "given": "The Engine of the release pin runs from the subject's assets on its own PostgreSQL with a scripted OpenAI-compatible model endpoint; the real SubKit Desktop runner bundle from the subject's assets (subkit-desktop-runner.cjs) runs as a desktop device of the person with personal use on, the shop allowed and a fake agent-browser tool that shows a synthetic checkout page; the person's card is in their vault.",
       "action": "The chat reaches the payment step of a shop with browser_pay.",
       "expected": "The step waits for the owner's security code; nothing is paid without it.",
-      "readback": "Integration test apps/engine/src/conversations/tools/device-tools/vault-tools.integration.test.ts (browser_pay waits for the owner's security code).",
-      "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "readback": "The fake browser's call log and device_commands (the device read the checkout page; no pay command and no input reached it); the person's pending payments over GET /v1/vault/payments; SQL vault_payments status and approved_at and the turn's pending confirmation in conversation_elicitations while the owner does not answer, and the payment after the owner answers its card with a plain yes without the code.",
+      "channel": "Black-box launcher suite: Engine HTTP API, the scripted model endpoint's recorded requests, the fake browser tool's call log and SQL on the Engine database",
+      "status": "automated",
       "criteria": [
         "browser_pay waits for the owner's security code."
       ],
       "source": {
-        "path": "apps/engine/src/conversations/tools/device-tools/vault-tools.integration.test.ts",
+        "path": "qa/desktop-chat-blackbox/cases.mjs",
         "line": null
-      }
+      },
+      "suite": "launcher-qa14476-desktop-chat"
     },
     {
       "id": "desktop-personal-on-installs-browser",
@@ -38638,14 +38690,18 @@
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
       "action": "In a fresh profile, turn on Personal use in Settings and allow no website; wait for the install.",
       "expected": "The browser runtime is installed under the app data folder and the device reports browser for personal use.",
-      "readback": "App data folder contains browser/; GET /v1/devices lists browser under personal for this device.",
+      "readback": "App data folder holds the installed browser runtime under browser/; local-allowances.json and GET /v1/devices (allowance_counts.site) show zero allowed websites; GET /v1/devices lists browser under capabilities.personal for the device this journey enrolled.",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "status": "automated",
       "criteria": [
         "The browser installs with zero allowed websites.",
         "The device reports browser for personal use."
-      ]
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2025
+      },
+      "suite": "desktop-nightly"
     },
     {
       "id": "desktop-chat-opens-public-website-with-no-allowed-sites",

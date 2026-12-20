@@ -77,3 +77,22 @@ test("Desktop edits the person's server schedule and ignores outstanding results
   expect(flow.quietHours().enabled).toBe(false);
   expect(errors).toEqual([]);
 });
+
+test("a pause is told apart from quiet hours", () => {
+  const flow = new PauseFlow({
+    settings: () => ({
+      quietHours: { enabled: false, start: "22:00", end: "07:00" },
+      pauseUntil: null,
+    }),
+    setLocalPause: () => {},
+    api: () => null,
+    render: () => {},
+    onError: () => {},
+  });
+  expect(flow.paused()).toBe(false);
+  flow.onStreamEvent("ping", '{"delivery":"held","held_by":"schedule"}');
+  expect(flow.paused()).toBe(false);
+  flow.onStreamEvent("ping", '{"delivery":"held","held_by":"pause"}');
+  expect(flow.paused()).toBe(true);
+  flow.reset();
+});

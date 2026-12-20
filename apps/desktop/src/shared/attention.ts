@@ -360,6 +360,7 @@ export interface NotificationPlanInput {
   announce: boolean;
   hintId: string | null;
   muted: boolean;
+  paused?: boolean;
   delivery?: "held" | "critical_only" | null;
   released?: boolean;
 }
@@ -374,28 +375,45 @@ export interface NotificationPlan {
 export const NOTIFICATION_BURST_LIMIT = 3;
 export const DIGEST_SUMMARY_MIN_ITEMS = 2;
 
+function notifiedKey(item: AttentionItem): string {
+  return item.reason === HANDOVER_REASON && item.since ? `${item.id}@${item.since}` : item.id;
+}
+
 export function planNotifications(input: NotificationPlanInput): NotificationPlan {
-  const open = new Set(input.items.map((item) => item.id));
+  const open = new Set(input.items.map(notifiedKey));
   const kept = input.notifiedIds.filter((id) => open.has(id));
   if (!input.baselineDone) {
     return { notify: [], notifiedIds: [...open], baselineDone: true, summary: false };
   }
   if (!input.announce) return { notify: [], notifiedIds: kept, baselineDone: true, summary: false };
   const known = new Set(kept);
-  const fresh = input.items.filter((item) => !known.has(item.id));
+  const fresh = input.items.filter((item) => !known.has(notifiedKey(item)));
   const hinted = input.hintId ? fresh.filter((item) => item.id === input.hintId) : [];
-  if (input.delivery === "held")
-    return { notify: [], notifiedIds: kept, baselineDone: true, summary: false };
+  const passesQuietHours = (item: AttentionItem) =>
+    input.paused !== true && item.reason === HANDOVER_REASON;
+  if (input.delivery === "held") {
+    const waiting = fresh.filter(passesQuietHours);
+    return {
+      notify: waiting,
+      notifiedIds: [...kept, ...waiting.map(notifiedKey)],
+      baselineDone: true,
+      summary: false,
+    };
+  }
   const summary =
     input.released === true && !input.delivery && fresh.length >= DIGEST_SUMMARY_MIN_ITEMS;
   const candidates = summary || hinted.length === 0 ? fresh : hinted;
   const due =
     input.delivery === "critical_only"
-      ? candidates.filter((item) => item.severity === "critical")
+      ? candidates.filter((item) => item.severity === "critical" || passesQuietHours(item))
       : candidates;
-  const notifiedIds = [...kept, ...due.map((item) => item.id)];
+  const notifiedIds = [...kept, ...due.map(notifiedKey)];
   return {
-    notify: input.muted ? [] : summary ? due : due.slice(0, NOTIFICATION_BURST_LIMIT),
+    notify: input.muted
+      ? due.filter(passesQuietHours)
+      : summary
+        ? due
+        : due.slice(0, NOTIFICATION_BURST_LIMIT),
     notifiedIds,
     baselineDone: true,
     summary,
