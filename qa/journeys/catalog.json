@@ -6653,6 +6653,22 @@
         "anonymous-feedback-retry-after-lost-acceptance",
         "api-caller-sees-product-health-turn-false-when-authority-is-consumed"
       ]
+    },
+    "launcher-qa14476-desktop-chat": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/desktop-chat-blackbox/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "desktop-chat-names-desktop-offline"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -38595,21 +38611,21 @@
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "The chat says SubKit Desktop is offline",
-      "given": "Engine journey test with a disposable PostgreSQL; the real SubKit Desktop runner (runRunner) runs in-process against the Engine, signed in as a desktop device of the person; the agent-desktop helper is the fake helper fixture.",
+      "given": "The Engine of the release pin runs from the subject's assets on its own PostgreSQL with a scripted OpenAI-compatible model endpoint; the real SubKit Desktop runner bundle from the subject's assets (subkit-desktop-runner.cjs) runs as a desktop device of the person, enrolled through the person's session.",
       "action": "The runner stops and its last heartbeat is a day old; the person asks the chat to open amazon.de.",
       "expected": "The turn offers no browser tools and the device status note says SubKit Desktop is offline and to open it.",
-      "readback": "Device row last_heartbeat_at; the device status note of the turn.",
-      "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "readback": "SQL device_runners.last_heartbeat_at before and after the runner stops; the tool palette and the device status note of the chat turn's model request; the runner's own states.",
+      "channel": "Black-box launcher suite: Engine HTTP API, the scripted model endpoint's recorded requests and SQL on the Engine database",
+      "status": "automated",
       "criteria": [
         "No device tool is offered.",
         "The note names the offline device and the fix."
       ],
       "source": {
-        "path": "apps/engine/src/tests/journeys/device-browser-and-apps-out-of-the-box.journey.test.ts",
+        "path": "qa/desktop-chat-blackbox/cases.mjs",
         "line": null
-      }
+      },
+      "suite": "launcher-qa14476-desktop-chat"
     },
     {
       "id": "desktop-chat-payment-still-waits-for-owner",

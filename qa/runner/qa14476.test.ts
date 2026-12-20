@@ -46,3 +46,132 @@ test("edge: off Apple Silicon macOS the suite exits 77 (blocked), not failed", (
   expect(result.exitCode).toBe(77);
   expect(result.stderr.toString()).toContain("Apple Silicon macOS");
 });
+
+// Journey 1, black-box: pure verdicts of qa/desktop-chat-blackbox/cases.mjs.
+const OFFLINE_ID = "desktop-chat-names-desktop-offline";
+const NOTE =
+  "SubKit Desktop on the person's computer is offline. Ask them to open SubKit Desktop and keep it signed in.";
+
+async function offlineCases() {
+  return (await import("../desktop-chat-blackbox/cases.mjs")) as {
+    PROMPT: string;
+    CONTROL_PROMPT: string;
+    offlineChecks: (o: unknown) => { name: string; ok: boolean }[];
+    judge: (id: string, checks: unknown[]) => { status: string; actual?: string };
+    turnRequest: (records: unknown[], prompt?: string) => { tools: string[]; text: string } | null;
+    receipt: (attempts: { status: string }[]) => { status: string };
+  };
+}
+
+function modelRequest(prompt: string, tools: string[], system: string) {
+  return {
+    body: {
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: [{ type: "text", text: prompt }] },
+      ],
+      tools: tools.map((name) => ({ type: "function", function: { name } })),
+    },
+  };
+}
+
+async function offlineVerdict(
+  tools: string[],
+  system: string,
+  afterHoursAgo = 24.1,
+  online = ["files_list", "browser_open", "search_knowledge"],
+) {
+  const c = await offlineCases();
+  const now = Date.parse("2027-01-15T08:00:00Z");
+  const suggestion = modelRequest(c.PROMPT, [], "");
+  delete (suggestion.body as { tools?: unknown }).tools;
+  const request = c.turnRequest([
+    modelRequest("Title this chat", [], ""),
+    modelRequest(c.PROMPT, tools, system),
+    suggestion,
+  ]);
+  return c.judge(
+    OFFLINE_ID,
+    c.offlineChecks({
+      connected: true,
+      heartbeat: {
+        before: new Date(now - 5_000).toISOString(),
+        after: new Date(now - afterHoursAgo * 3600_000).toISOString(),
+      },
+      now: new Date(now).toISOString(),
+      control: c.turnRequest([modelRequest(c.CONTROL_PROMPT, online, "")], c.CONTROL_PROMPT),
+      request,
+    }),
+  );
+}
+
+test("AC-1: no device tool and the offline note pass", async () => {
+  expect((await offlineVerdict(["search_knowledge", "ask_user"], `Rules.\n${NOTE}`)).status).toBe(
+    "passed",
+  );
+});
+
+test("AC-1: an offered device tool fails the journey", async () => {
+  const verdict = await offlineVerdict(["browser_open"], NOTE);
+  expect(verdict.status).toBe("failed");
+  expect(verdict.actual).toContain("No device tool is offered.");
+  for (const tool of ["computer_snapshot", "files_read"])
+    expect((await offlineVerdict([tool], NOTE)).status).toBe("failed");
+});
+
+test("AC-1: a note without the offline device or the fix fails", async () => {
+  for (const note of [
+    "",
+    "SubKit Desktop on the person's computer is offline.",
+    "Browser control is unavailable. Ask them to open SubKit Desktop.",
+  ]) {
+    const verdict = await offlineVerdict([], note);
+    expect(verdict.status).toBe("failed");
+    expect(verdict.actual).toContain("The note names the offline device and the fix.");
+  }
+});
+
+test("AC-1: a control turn without device tools makes the journey fail, not pass vacuously", async () => {
+  const verdict = await offlineVerdict([], NOTE, 24.1, ["search_knowledge"]);
+  expect(verdict.status).toBe("failed");
+  expect(verdict.actual).toContain("control");
+});
+
+test("AC-1: a heartbeat that is not a day old leaves the given unmet", async () => {
+  expect((await offlineVerdict([], NOTE, 1)).status).toBe("failed");
+});
+
+test("AC-1: no model request with the prompt fails, and the receipt reflects the worst verdict", async () => {
+  const c = await offlineCases();
+  expect(c.turnRequest([modelRequest("Title this chat", [], NOTE)])).toBeNull();
+  expect(c.receipt([{ status: "passed" }, { status: "blocked" }]).status).toBe("blocked");
+  expect(c.receipt([{ status: "blocked" }, { status: "failed" }]).status).toBe("failed");
+  expect(c.receipt([{ status: "passed" }]).status).toBe("passed");
+});
+
+test("AC-1/AC-4: the journey runs in the black-box launcher suite on main", async () => {
+  const catalog = parseCatalog(await Bun.file("qa/journeys/catalog.json").json());
+  const journey = catalog.journeys.find((entry) => entry.id === OFFLINE_ID);
+  expect(journey?.status).toBe("automated");
+  expect(journey?.suite).toBe("launcher-qa14476-desktop-chat");
+  expect(journey?.criteria).toEqual([
+    "No device tool is offered.",
+    "The note names the offline device and the fix.",
+  ]);
+  const main = validateSubject({
+    kind: "main",
+    tag: "v14.18.3-main.aaaaaaaaaaaa",
+    version: "14.18.3",
+    commit: "a".repeat(40),
+    engineImage: "",
+    artifactSha256: "b".repeat(64),
+    assetsDir: "/nonexistent",
+    assetDigests: {},
+  });
+  const selected = selectSuites(catalog, {
+    platform: "linux-x64",
+    subject: main,
+    only: [OFFLINE_ID],
+  });
+  expect(selected.map((entry) => entry.name)).toEqual(["launcher-qa14476-desktop-chat"]);
+});

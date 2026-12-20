@@ -1,6 +1,6 @@
 # Desktop journeys
 
-101 journeys, 89 automated. Generated from `qa/journeys/catalog.json`.
+101 journeys, 90 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -95,7 +95,7 @@
 | [desktop-chat-names-missing-macos-permissions](desktop-chat-names-missing-macos-permissions.md) | The chat names the missing macOS permissions instead of saying app use is unavailable | automated |
 | [desktop-chat-asks-to-allow-app-not-allowed-yet](desktop-chat-asks-to-allow-app-not-allowed-yet.md) | A chat step on an app that is not allowed yet makes SubKit Desktop ask the person | automated |
 | [desktop-chat-names-personal-use-off](desktop-chat-names-personal-use-off.md) | The chat says to turn on personal use when it is off | automated |
-| [desktop-chat-names-desktop-offline](desktop-chat-names-desktop-offline.md) | The chat says SubKit Desktop is offline | spec only |
+| [desktop-chat-names-desktop-offline](desktop-chat-names-desktop-offline.md) | The chat says SubKit Desktop is offline | automated |
 | [desktop-chat-payment-still-waits-for-owner](desktop-chat-payment-still-waits-for-owner.md) | A payment step in the chat still waits for the person's security code | spec only |
 | [desktop-personal-on-installs-browser](desktop-personal-on-installs-browser.md) | Turning on personal use installs the browser without allowing a website | automated |
 | [desktop-chat-opens-public-website-with-no-allowed-sites](desktop-chat-opens-public-website-with-no-allowed-sites.md) | The chat opens a public website on the Mac without an allowance | spec only |
