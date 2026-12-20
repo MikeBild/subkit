@@ -18,7 +18,10 @@ const catalog: Catalog = parseCatalog({
   product: "MikeBild/subkit",
   suites: {
     "http-a": suite(["a-one", "d-linux"]),
-    "desktop-nightly": suite(["d-signin", "d-pinned"], { kind: "desktop", platform: "macos-arm64" }),
+    "desktop-nightly": suite(["d-signin", "d-pinned"], {
+      kind: "desktop",
+      platform: "macos-arm64",
+    }),
   },
   journeys: [
     { id: "a-one", surface: "http", status: "automated", suite: "http-a" },
@@ -49,11 +52,15 @@ const subject: Subject = validateSubject({
 
 describe("bug #1611: every requested journey appears in the report", () => {
   test("a requested spec-only desktop journey gets a not_run row on the macOS run", () => {
-    expect(
-      unplannedJourneys(catalog, "macos-arm64", subject, ["d-signin", "d-tray-chat"]),
-    ).toEqual([
-      { id: "d-tray-chat", status: "not_run", reason: "not automated (catalog status spec-only)" },
-    ]);
+    expect(unplannedJourneys(catalog, "macos-arm64", subject, ["d-signin", "d-tray-chat"])).toEqual(
+      [
+        {
+          id: "d-tray-chat",
+          status: "not_run",
+          reason: "not automated (catalog status spec-only)",
+        },
+      ],
+    );
   });
 
   test("a requested journey no suite runs for this subject gets a not_run row", () => {
@@ -67,9 +74,9 @@ describe("bug #1611: every requested journey appears in the report", () => {
     expect(unplannedJourneys(catalog, "linux-x64", subject, only).map((row) => row.id)).toEqual([
       "h-spec",
     ]);
-    expect(unplannedJourneys(catalog, "macos-arm64", subject, only).map((row) => row.id)).toEqual(
-      ["d-tray-chat"],
-    );
+    expect(unplannedJourneys(catalog, "macos-arm64", subject, only).map((row) => row.id)).toEqual([
+      "d-tray-chat",
+    ]);
   });
 
   test("journeys a suite runs, suite names and an empty selection add no row", () => {
