@@ -140,7 +140,9 @@ describe("bug #1616: stripe-recipes runs against the main subject", () => {
   }, 30_000);
 
   test("an engine that reports another version fails at compose with a readable reason", async () => {
-    const { exitCode, runner } = await launchAgainstMain({ engineVersion: "subkit-engine 14.18.1" });
+    const { exitCode, runner } = await launchAgainstMain({
+      engineVersion: "subkit-engine 14.18.1",
+    });
     expect(exitCode).toBe(1);
     expect(runner.stage).toBe("compose");
     expect(runner.error).toContain("does not report the subject version 14.18.2");
