@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { EMPTY_OUTBOX, enqueueNote, noteDelivered, parseOutbox, waitingFor } from "./note-outbox.ts";
+import {
+  EMPTY_OUTBOX,
+  enqueueNote,
+  noteDelivered,
+  parseOutbox,
+  waitingFor,
+} from "./note-outbox.ts";
 import { type IntakeNote, intakeNote } from "./quick-capture-model.ts";
 
 const now = new Date("2026-12-20T10:00:00.000Z");

@@ -10,7 +10,6 @@ export interface TrayModel {
   connection: Connection;
   mute: Mute | null;
   quickCapture: string | null;
-  /** Quick notes captured offline that wait to be sent. */
   waiting: number;
 }
 

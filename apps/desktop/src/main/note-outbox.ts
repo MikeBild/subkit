@@ -15,18 +15,11 @@ export interface NoteOutbox {
 
 export interface OutboxDelivery {
   readonly outbox: NoteOutbox;
-  /** The active workspace and its API while it is reachable, otherwise null. */
   target(): { profileId: string; createNote(note: IntakeNote): Promise<string> } | null;
   delivered(itemId: string, note: IntakeNote): void;
   onError(error: unknown): void;
 }
 
-/**
- * Sends the waiting notes of the active workspace one after another with their original
- * client_request_id, so the server files each exactly once even when an earlier try reached
- * it. A failure keeps that note and the rest for the next reconnect. Concurrent calls share
- * one run.
- */
 export function outboxSender(delivery: OutboxDelivery): () => Promise<void> {
   let running: Promise<void> | null = null;
   const run = async () => {
@@ -54,7 +47,6 @@ export function outboxSender(delivery: OutboxDelivery): () => Promise<void> {
   };
 }
 
-/** Quick notes that wait for the server, kept on disk so a restart does not lose them. */
 export class NoteOutboxFile implements NoteOutbox {
   private current: Outbox = EMPTY_OUTBOX;
 

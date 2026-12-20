@@ -144,9 +144,7 @@ describe("tray menu", () => {
       "3 notes waiting to be sent",
     );
     expect(labels(trayMenu({ ...base, waiting: 1 }))).toContain("1 Notiz wartet auf das Senden");
-    expect(labels(trayMenu({ ...base, waiting: 2 }))).toContain(
-      "2 Notizen warten auf das Senden",
-    );
+    expect(labels(trayMenu({ ...base, waiting: 2 }))).toContain("2 Notizen warten auf das Senden");
   });
 
   test("the inbox opens only while connected and shows the connection state otherwise", () => {

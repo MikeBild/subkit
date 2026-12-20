@@ -295,12 +295,10 @@ export class ShellUi {
     );
   }
 
-  /** Quick notes of the active workspace that wait for the server. */
   waiting(): number {
     return waitingFor(this.hooks.outbox.entries, this.hooks.profileId()).length;
   }
 
-  /** Delivers the notes that waited for the connection; called when it is back. */
   flushQueued(): Promise<void> {
     return this.sendWaiting();
   }

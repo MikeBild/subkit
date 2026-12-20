@@ -1,6 +1,5 @@
 import type { IntakeNote } from "./quick-capture-model.ts";
 
-/** A quick note captured while the server was unreachable, kept until it is delivered. */
 export interface QueuedNote {
   readonly profileId: string;
   readonly note: IntakeNote;
