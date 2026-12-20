@@ -172,7 +172,7 @@ Diese Funktionen brauchen SubKit Desktop auf einem Mac mit Apple Silicon. Auf de
 | Funktion | Was du bekommst | Gilt | Mehr |
 | --- | --- | --- | --- |
 | Push-Benachrichtigungen | Eine Benachrichtigung pro Eintrag, der dich braucht, im Browser, in der installierten App oder in SubKit Desktop. | Überall | [Benachrichtigungen und Ruhezeiten](setup.md#benachrichtigungen-und-ruhezeiten) |
-| Ruhezeiten | Leg fest, wann SubKit dich benachrichtigen darf. | Überall | [Benachrichtigungen und Ruhezeiten](setup.md#benachrichtigungen-und-ruhezeiten) |
+| Ruhezeiten | Leg fest, wann SubKit dich benachrichtigen darf. Nur ein Browser-Schritt, der auf deine Übernahme wartet, kommt trotzdem durch. | Überall | [Benachrichtigungen und Ruhezeiten](setup.md#benachrichtigungen-und-ruhezeiten) |
 | Benachrichtigungen pausieren | Halte Benachrichtigungen eine Zeit lang zurück oder bis du sie fortsetzt. | Überall | [Benachrichtigungen und Ruhezeiten](setup.md#benachrichtigungen-und-ruhezeiten) |
 | Dringendes trotz Ruhezeit | Kritische Einträge kommen auch in Ruhezeiten und Pausen durch. | Optional | [Benachrichtigungen und Ruhezeiten](setup.md#benachrichtigungen-und-ruhezeiten) |
 | Freigaben weiterleiten | Schick Benachrichtigungen zu Freigaben an eine andere Person im Team. | Überall | [Benachrichtigungen und Ruhezeiten](setup.md#benachrichtigungen-und-ruhezeiten) |

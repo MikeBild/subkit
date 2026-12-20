@@ -114,7 +114,7 @@ You set quiet hours in the app:
 2. Switch on **Quiet hours** and enter **From** and **To**. The presets are 22:00 and 07:00.
 3. If you like, switch on **Launch when you log in to your computer** and choose German, English or **Same as system** under **Language**.
 
-During quiet hours and during a pause SubKit keeps counting but shows no notifications. The menu then reads, for example, “Quiet hours until 07:00”. Times follow your personal time zone in the workspace. If you have not set one, SubKit uses the workspace time zone.
+During quiet hours and during a pause SubKit keeps counting but shows no notifications. The one exception: when a browser step waits for you to take over, SubKit notifies you during quiet hours too, because the handover expires after a few minutes. During a pause it stays quiet. The menu then reads, for example, “Quiet hours until 07:00”. Times follow your personal time zone in the workspace. If you have not set one, SubKit uses the workspace time zone.
 
 ### Quick note
 

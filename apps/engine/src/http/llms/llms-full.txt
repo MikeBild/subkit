@@ -4070,7 +4070,7 @@ You set quiet hours in the app:
 2. Switch on **Quiet hours** and enter **From** and **To**. The presets are 22:00 and 07:00.
 3. If you like, switch on **Launch when you log in to your computer** and choose German, English or **Same as system** under **Language**.
 
-During quiet hours and during a pause SubKit keeps counting but shows no notifications. The menu then reads, for example, “Quiet hours until 07:00”. Times follow your personal time zone in the workspace. If you have not set one, SubKit uses the workspace time zone.
+During quiet hours and during a pause SubKit keeps counting but shows no notifications. The one exception: when a browser step waits for you to take over, SubKit notifies you during quiet hours too, because the handover expires after a few minutes. During a pause it stays quiet. The menu then reads, for example, “Quiet hours until 07:00”. Times follow your personal time zone in the workspace. If you have not set one, SubKit uses the workspace time zone.
 
 ### Quick note
 
@@ -5752,7 +5752,7 @@ The engine has no mail transport yet, so the answer is `copy_link` with `no_mail
 
 Body of `PUT`: `{"mode": "for", "minutes": 60}`, `{"mode": "until", "until": "…"}` or `{"mode": "until_resumed"}`. For `for` and `until`, the end has to lie in the future and at most 30 days ahead, otherwise `422 pause_in_past` or `422 pause_too_long`; `until_resumed` has no end (`until: null`) and no limit. The answer is `{paused, mode, paused_at, until}`. A pause that has ended reads as `paused: false`.
 
-During the pause, push notifications and desktop banners are held back. The attention list and the counters keep counting. If you opted into critical items despite quiet hours, they still reach you. On the Cockpit event stream, announcements carry `delivery: held` (or `critical_only`), `held_by: pause` and, for a pause with an end, `held_until`. Quiet hours show up there with `held_by: schedule`. An open stream picks up a change within 30 seconds.
+During the pause, push notifications and desktop banners are held back. The attention list and the counters keep counting. If you opted into critical items despite quiet hours, they still reach you. On the Cockpit event stream, announcements carry `delivery: held` (or `critical_only`), `held_by: pause` and, for a pause with an end, `held_until`. Quiet hours show up there with `held_by: schedule`; a waiting browser handover (`device_handover_waiting`) is still announced during quiet hours, but not during a pause. An open stream picks up a change within 30 seconds.
 
 ### Audit actions
 
@@ -6062,7 +6062,7 @@ These features need SubKit Desktop on a Mac with Apple Silicon. Nothing runs on 
 | Feature | What you get | Where | More |
 | --- | --- | --- | --- |
 | Push notifications | One notification per item that needs you, in the browser, the installed app or SubKit Desktop. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
-| Quiet hours | Decide when SubKit may notify you. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
+| Quiet hours | Decide when SubKit may notify you. Only a browser step that waits for you to take over still gets through. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
 | Pause notifications | Hold notifications back for a while or until you resume them. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
 | Urgent despite quiet hours | Let critical items through quiet hours and pauses. | Optional | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
 | Route approvals | Send approval notifications to another person on the team. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |

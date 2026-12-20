@@ -172,7 +172,7 @@ These features need SubKit Desktop on a Mac with Apple Silicon. Nothing runs on 
 | Feature | What you get | Where | More |
 | --- | --- | --- | --- |
 | Push notifications | One notification per item that needs you, in the browser, the installed app or SubKit Desktop. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
-| Quiet hours | Decide when SubKit may notify you. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
+| Quiet hours | Decide when SubKit may notify you. Only a browser step that waits for you to take over still gets through. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
 | Pause notifications | Hold notifications back for a while or until you resume them. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
 | Urgent despite quiet hours | Let critical items through quiet hours and pauses. | Optional | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
 | Route approvals | Send approval notifications to another person on the team. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |

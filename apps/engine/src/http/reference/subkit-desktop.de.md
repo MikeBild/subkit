@@ -114,7 +114,7 @@ Ruhezeiten stellst du in der App ein:
 2. Schalte **Ruhezeiten** ein und gib **Von** und **Bis** an. Vorbelegt sind 22:00 und 07:00 Uhr.
 3. Schalte bei Bedarf **Beim Anmelden am Computer starten** ein und wähle unter **Sprache** Deutsch, Englisch oder **Wie das System**.
 
-In den Ruhezeiten und während einer Pause zählt SubKit weiter, zeigt aber keine Benachrichtigungen. Im Menü steht dann zum Beispiel „Ruhezeit bis 07:00 Uhr“. Die Zeiten richten sich nach deiner persönlichen Zeitzone im Arbeitsbereich. Fehlt sie, verwendet SubKit die Zeitzone des Arbeitsbereichs.
+In den Ruhezeiten und während einer Pause zählt SubKit weiter, zeigt aber keine Benachrichtigungen. Die einzige Ausnahme: Wartet ein Browser-Schritt darauf, dass du übernimmst, meldet sich SubKit auch in der Ruhezeit, denn die Übergabe läuft nach wenigen Minuten ab. Während einer Pause bleibt es still. Im Menü steht dann zum Beispiel „Ruhezeit bis 07:00 Uhr“. Die Zeiten richten sich nach deiner persönlichen Zeitzone im Arbeitsbereich. Fehlt sie, verwendet SubKit die Zeitzone des Arbeitsbereichs.
 
 ### Schnellnotiz
 
