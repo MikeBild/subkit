@@ -7,7 +7,12 @@ import type { ResolvedPrincipal } from "../auth/types.ts";
 import { lockCatalogVocabulary } from "../db/catalog-vocabulary.ts";
 import type { Db, Executor } from "../db/client.ts";
 import type { ListResult } from "../db/list-result.ts";
-import { workflows, workflowsSchedules, workflowVersions } from "../db/schema/index.ts";
+import {
+  conversations,
+  workflows,
+  workflowsSchedules,
+  workflowVersions,
+} from "../db/schema/index.ts";
 import { validateAgainstJsonSchema } from "../execution/engine/envelope.ts";
 import { chooseEnvironment } from "../identity/core/default-environment.ts";
 import { personalDefaultEnvironment } from "../identity/setup-preferences.ts";
@@ -63,6 +68,7 @@ export interface ScheduleRow {
   paused_failure_class: string | null;
   paused_failure_count: number | null;
   failures_reset_at: Date | null;
+  draft_conversation_id: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -82,6 +88,7 @@ interface CreateScheduleInput {
   input?: unknown;
   paused?: boolean;
   creator: ScheduleCreator | null;
+  draft_conversation_id?: string | null;
 }
 
 type CreateScheduleOutcome = {
@@ -224,9 +231,119 @@ export async function createSchedule(
   input: CreateScheduleInput,
 ): Promise<CreateScheduleOutcome> {
   return db.transaction(async (tx) => {
+    const draft_conversation_id = input.draft_conversation_id
+      ? await lockOpenDraftConversation(tx, input.tenant_id, input.draft_conversation_id)
+      : null;
     await lockCatalogVocabulary(tx, input.tenant_id);
-    return createScheduleLocked(tx, input);
+    return createScheduleLocked(tx, { ...input, draft_conversation_id });
   });
+}
+
+async function lockOpenDraftConversation(
+  tx: Executor,
+  tenant_id: string,
+  conversation_id: string,
+): Promise<string | null> {
+  const [conversation] = await tx
+    .select({ status: conversations.status })
+    .from(conversations)
+    .where(and(eq(conversations.tenant_id, tenant_id), eq(conversations.id, conversation_id)))
+    .for("update")
+    .limit(1);
+  if (conversation?.status === "abandoned")
+    throw Object.assign(new Error("the conversation that prepares this schedule was abandoned"), {
+      code: "conversation_abandoned",
+    });
+  return conversation ? conversation_id : null;
+}
+
+export async function discardDraftSchedules(
+  tx: Executor,
+  p: {
+    tenant_id: string;
+    conversation_id: string;
+    actor_id: string | null;
+    actor_type?: AuditActorType;
+  },
+): Promise<number> {
+  await tx
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(and(eq(conversations.tenant_id, p.tenant_id), eq(conversations.id, p.conversation_id)))
+    .for("update");
+  const prepared = and(
+    eq(workflowsSchedules.draft_conversation_id, p.conversation_id),
+    eq(workflowsSchedules.paused, true),
+  );
+  const candidates = await tx
+    .select({ id: workflowsSchedules.id, workflow_id: workflowsSchedules.workflow_id })
+    .from(workflowsSchedules)
+    .where(and(eq(workflowsSchedules.tenant_id, p.tenant_id), prepared))
+    .orderBy(asc(workflowsSchedules.workflow_id));
+  let discarded = 0;
+  for (const candidate of candidates) {
+    const [workflow] = await tx
+      .select({ current_version_id: workflows.current_version_id })
+      .from(workflows)
+      .where(and(eq(workflows.tenant_id, p.tenant_id), eq(workflows.id, candidate.workflow_id)))
+      .for("update")
+      .limit(1);
+    if (workflow?.current_version_id) continue;
+    const [removed] = await tx
+      .delete(workflowsSchedules)
+      .where(
+        and(
+          eq(workflowsSchedules.tenant_id, p.tenant_id),
+          prepared,
+          eq(workflowsSchedules.id, candidate.id),
+        ),
+      )
+      .returning({
+        id: workflowsSchedules.id,
+        tenant_id: workflowsSchedules.tenant_id,
+        workflow_id: workflowsSchedules.workflow_id,
+      });
+    if (!removed) continue;
+    discarded += 1;
+    await scheduleChanged(tx, removed);
+    await auditAwait(
+      {
+        tenant_id: p.tenant_id,
+        ...resolveActor({
+          tenant_id: p.tenant_id,
+          actor_id: p.actor_id,
+          ...(p.actor_type !== undefined ? { actor_type: p.actor_type } : {}),
+        }),
+        action: AuditAction.SCHEDULE_DELETED,
+        resource_type: "schedule",
+        resource_id: removed.id,
+        result: "success",
+        metadata: {
+          workflow_id: removed.workflow_id,
+          conversation_id: p.conversation_id,
+          reason: "draft_abandoned",
+        },
+      },
+      tx,
+    );
+  }
+  return discarded;
+}
+
+export async function releaseDraftSchedules(
+  tx: Executor,
+  tenant_id: string,
+  conversation_id: string,
+): Promise<void> {
+  await tx
+    .update(workflowsSchedules)
+    .set({ draft_conversation_id: null })
+    .where(
+      and(
+        eq(workflowsSchedules.tenant_id, tenant_id),
+        eq(workflowsSchedules.draft_conversation_id, conversation_id),
+      ),
+    );
 }
 
 export async function createScheduleLocked(
@@ -266,6 +383,7 @@ export async function createScheduleLocked(
       id: workflowsSchedules.id,
       input: workflowsSchedules.input,
       execution_mode: workflowsSchedules.execution_mode,
+      draft_conversation_id: workflowsSchedules.draft_conversation_id,
     })
     .from(workflowsSchedules)
     .where(
@@ -276,7 +394,12 @@ export async function createScheduleLocked(
     )
     .limit(1);
   const prior = existing[0] as
-    | { id: string; input: unknown; execution_mode: "dev" | "prod" }
+    | {
+        id: string;
+        input: unknown;
+        execution_mode: "dev" | "prod";
+        draft_conversation_id: string | null;
+      }
     | undefined;
   const scheduleInput = input.input === undefined ? (prior?.input ?? null) : input.input;
   const input_error = await validateScheduleInput(
@@ -313,6 +436,10 @@ export async function createScheduleLocked(
         input: scheduleInput as never,
         input_error: null,
         created_by: input.creator ? creatorUserId(input.creator) : null,
+        draft_conversation_id: keptDraftOwner(
+          prior.draft_conversation_id,
+          input.draft_conversation_id,
+        ),
         updated_at: new Date(),
       })
       .where(
@@ -337,10 +464,15 @@ export async function createScheduleLocked(
       input: scheduleInput as never,
       input_error: null,
       created_by: input.creator ? creatorUserId(input.creator) : null,
+      draft_conversation_id: input.draft_conversation_id ?? null,
     })
     .returning();
   await scheduleChanged(db, rows[0] as ScheduleRow | undefined);
   return { status: "created", row: rows[0] as ScheduleRow };
+}
+
+function keptDraftOwner(owner: string | null, writer: string | null | undefined): string | null {
+  return owner !== null && owner === writer ? owner : null;
 }
 
 async function scheduleChanged(
@@ -390,6 +522,7 @@ interface UpdateScheduleInput {
   paused?: boolean;
   input?: unknown;
   created_by?: string | null;
+  draft_conversation_id?: string | null;
 }
 
 export async function updateSchedule(
@@ -460,6 +593,10 @@ async function updateScheduleLocked(
   }
   if (patch.input !== undefined) set.input = patch.input;
   if (patch.created_by !== undefined) set.created_by = patch.created_by;
+  set.draft_conversation_id =
+    patch.paused === false
+      ? null
+      : keptDraftOwner(existing.draft_conversation_id, patch.draft_conversation_id);
   const rows = await db
     .update(workflowsSchedules)
     .set(set)
