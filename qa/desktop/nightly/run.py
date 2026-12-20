@@ -1124,6 +1124,61 @@ def journal_requests(path: Path) -> tuple:
             lambda offset: receiver_module.read_journal(path)[offset:])
 
 
+CDP_ENDPOINT = "http://127.0.0.1:9222"
+CDP_READY_SECONDS = 30
+# The first `open` after the default http(s) handler changed can fail while LaunchServices settles
+# (#1611); later opens in the same run get through. Retry within a bounded number of attempts.
+OPEN_ATTEMPTS = 4
+OPEN_BACKOFF_SECONDS = (1, 2, 4)
+
+
+def cdp_version(endpoint: str) -> dict:
+    with urllib.request.urlopen(f"{endpoint}/json/version", timeout=2) as response:
+        answer = json.loads(response.read())
+    if not isinstance(answer, dict) or not answer.get("webSocketDebuggerUrl"):
+        raise ValueError("CDP version answer has no webSocketDebuggerUrl")
+    return answer
+
+
+def wait_for_cdp(browser, endpoint: str, timeout: float = CDP_READY_SECONDS) -> dict:
+    """Poll the CDP endpoint the sign-in driver attaches to until it answers, the browser exits or time runs out."""
+    started = time.time()
+    attempts = 0
+    while True:
+        exit_code = browser.poll()
+        if exit_code is not None:
+            return {"ready": False, "attempts": attempts,
+                    "reason": f"prelaunched Chrome exited ({exit_code}) before its CDP endpoint answered"}
+        attempts += 1
+        try:
+            answer = cdp_version(endpoint)
+            return {"ready": True, "attempts": attempts, "seconds": round(time.time() - started, 1),
+                    "browser": str(answer.get("Browser", ""))[:80]}
+        except (OSError, ValueError):
+            pass
+        if time.time() - started >= timeout:
+            return {"ready": False, "attempts": attempts,
+                    "reason": f"Chrome CDP endpoint did not answer within {timeout} s"}
+        time.sleep(0.25)
+
+
+def open_in_default_browser(url: str, origin: str) -> list[dict]:
+    """Hand `url` to the default http(s) handler via LaunchServices, as Desktop does; retry a failing open.
+
+    Each attempt records the exit status and a bounded stderr excerpt with the local origin redacted.
+    """
+    attempts: list[dict] = []
+    for index in range(OPEN_ATTEMPTS):
+        result = subprocess.run(["/usr/bin/open", url], check=False, timeout=15,
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        stderr = " ".join((result.stderr or "").replace(origin, "<local engine>").split())[:300]
+        attempts.append({"exit": result.returncode, "stderr": stderr})
+        if result.returncode == 0 or index == OPEN_ATTEMPTS - 1:
+            break
+        time.sleep(OPEN_BACKOFF_SECONDS[min(index, len(OPEN_BACKOFF_SECONDS) - 1)])
+    return attempts
+
+
 def browser_readiness_probe(work: Path, origin: str, bundle: str, owned_processes: list, requests=None) -> dict:
     """Verify LaunchServices reaches a harmless, unique fixture URL before Desktop starts.
 
@@ -1152,8 +1207,12 @@ def browser_readiness_probe(work: Path, origin: str, bundle: str, owned_processe
                              start_new_session=True)
             owned_processes.append(browser)
             record["browserPrelaunched"] = True
-            record["cdpEndpoint"] = "http://127.0.0.1:9222"
-            time.sleep(2)
+            record["cdpEndpoint"] = CDP_ENDPOINT
+            record["cdp"] = wait_for_cdp(browser, CDP_ENDPOINT)
+            if not record["cdp"]["ready"]:
+                record["reason"] = record["cdp"]["reason"]
+                out.write_text(json.dumps(record, indent=1) + "\n")
+                return record
         control_offset = log_size()
         direct = subprocess.run(["/usr/bin/curl", "--silent", "--show-error", "--output", "/dev/null",
                                  "--write-out", "%{http_code}", f"{origin}{control_path}"],
@@ -1173,8 +1232,14 @@ def browser_readiness_probe(work: Path, origin: str, bundle: str, owned_processe
             out.write_text(json.dumps(record, indent=1) + "\n")
             return record
         browser_offset = log_size()
-        subprocess.run(["/usr/bin/open", f"{origin}{path}"], check=True, timeout=15,
-                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        attempts = open_in_default_browser(f"{origin}{path}", origin)
+        record["openAttempts"] = attempts
+        if attempts[-1]["exit"] != 0:
+            record["reason"] = (f"default browser readiness launch unavailable: /usr/bin/open exited "
+                                f"{attempts[-1]['exit']} on {len(attempts)} attempts: "
+                                f"{attempts[-1]['stderr'] or 'no stderr'}")
+            out.write_text(json.dumps(record, indent=1) + "\n")
+            return record
         record["launchRequested"] = True
         deadline = time.time() + 30
         browser_rows = []
