@@ -27,6 +27,10 @@ function TrayMenu(model: TrayModel) {
           {trayMenu(model).map((item, index) =>
             item.kind === "separator" ? (
               <DropdownMenuSeparator key={`separator-${index}`} />
+            ) : item.kind === "info" ? (
+              <DropdownMenuItem key="waiting" disabled data-testid="tray-waiting">
+                {item.label}
+              </DropdownMenuItem>
             ) : (
               <DropdownMenuItem
                 key={item.action}
@@ -64,6 +68,7 @@ const meta = {
     connection: "online",
     mute: null,
     quickCapture: "Alt+Space",
+    waiting: 0,
   },
   render: (args, context) => (
     <TrayMenu {...args} locale={context.globals.locale === "en" ? "en" : "de"} />
@@ -96,6 +101,15 @@ export const Offline: Story = {
     const menu = within(await within(document.body).findByTestId("tray-menu"));
     await expect(menu.getByTestId("tray-inbox")).toHaveAttribute("aria-disabled", "true");
     await expect(menu.getByTestId("tray-reportProblem")).not.toHaveAttribute("aria-disabled");
+  },
+};
+
+export const OfflineWithWaitingNote: Story = {
+  args: { connection: "offline", waiting: 1 },
+  play: async () => {
+    const menu = within(await within(document.body).findByTestId("tray-menu"));
+    await expect(menu.getByTestId("tray-quickCapture")).not.toHaveAttribute("aria-disabled");
+    await expect(menu.getByTestId("tray-waiting")).toHaveAttribute("aria-disabled", "true");
   },
 };
 

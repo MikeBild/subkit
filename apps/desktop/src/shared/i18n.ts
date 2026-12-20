@@ -1174,6 +1174,11 @@ const MESSAGES = {
   "tray.paused": { de: "Pausiert bis zum Fortsetzen", en: "Paused until resumed" },
   "tray.quiet": { de: "Ruhezeit", en: "Quiet hours" },
   "tray.quickCapture": { de: "Schnellnotiz …", en: "Quick note …" },
+  "tray.waiting.one": { de: "1 Notiz wartet auf das Senden", en: "1 note waiting to be sent" },
+  "tray.waiting.many": {
+    de: "{count} Notizen warten auf das Senden",
+    en: "{count} notes waiting to be sent",
+  },
 
   "status.offline.title": { de: "Server offline", en: "Server offline" },
   "status.offline.body": {
@@ -1215,6 +1220,10 @@ const MESSAGES = {
   "quick.keys": { de: "{mod} ↩ sendet · Esc schließt", en: "{mod} ↩ sends · Esc closes" },
   "quick.sent": { de: "Notiz im Eingang", en: "Note in the inbox" },
   "quick.failed": { de: "Nicht gesendet. Versuch es noch einmal.", en: "Not sent. Try again." },
+  "quick.queued": {
+    de: "Gespeichert. Die Notiz wird gesendet, sobald die Verbindung zurück ist.",
+    en: "Saved. The note is sent once the connection is back.",
+  },
 
   "drop.title": { de: "Wohin damit?", en: "Where should this go?" },
   "drop.lead.one": { de: "Eine Datei ist angekommen.", en: "One file has arrived." },

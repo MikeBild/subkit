@@ -26,10 +26,12 @@ import {
   sourceName,
 } from "../shared/drop-model.ts";
 import { dictionary, type Locale, t } from "../shared/i18n.ts";
+import { enqueueNote, waitingFor } from "../shared/note-outbox.ts";
 import {
   type CaptureState,
   canSend,
   INITIAL_CAPTURE,
+  type IntakeNote,
   intakeHref,
   intakeNote,
   reduceCapture,
@@ -45,6 +47,7 @@ import {
 import { captureBounds, overlayBounds } from "../shared/window-frame.ts";
 import { contentTypeOf } from "../shared/workspace-requests.ts";
 import { guardWebContents, securePreferences } from "./hardening.ts";
+import { type NoteOutbox, outboxSender } from "./note-outbox.ts";
 import { PATHS } from "./windows.ts";
 import type { WorkspaceApi } from "./workspace-api.ts";
 
@@ -56,6 +59,9 @@ export interface ShellUiHooks {
   locale(): Locale;
   online(): boolean;
   workspace(): WorkspaceApi | null;
+  profileId(): string | null;
+  outbox: NoteOutbox;
+  render(): void;
   cockpitWindow(): BrowserWindow | null;
   openCockpit(href: string): void;
   reloadCockpit(): void;
@@ -75,8 +81,25 @@ export class ShellUi {
   private drop: DropSheet | null = null;
   private dropPaths: Pending[] = [];
   private sheet: BrowserSheet | null = null;
+  private readonly sendWaiting: () => Promise<void>;
 
-  constructor(private readonly hooks: ShellUiHooks) {}
+  constructor(private readonly hooks: ShellUiHooks) {
+    this.sendWaiting = outboxSender({
+      outbox: this.hooks.outbox,
+      target: () => {
+        const api = this.hooks.workspace();
+        const profileId = this.hooks.profileId();
+        return api && profileId && this.hooks.online()
+          ? { profileId, createNote: (note) => api.createNote(note) }
+          : null;
+      },
+      delivered: (itemId, note) => {
+        this.announceSent(itemId, note);
+        this.hooks.render();
+      },
+      onError: (error) => this.hooks.onError("capture.flush", error),
+    });
+  }
 
   private create(view: ShellView): BrowserWindow {
     const existing = this.windows.get(view);
@@ -213,7 +236,8 @@ export class ShellUi {
 
   openCapture(): void {
     if (!this.hooks.workspace()) return;
-    if (this.capture.phase === "sent" || this.capture.phase === "failed")
+    const phase = this.capture.phase;
+    if (phase === "sent" || phase === "queued" || phase === "failed")
       this.capture = INITIAL_CAPTURE;
     const window = this.create("capture");
     if (window.isVisible()) window.focus();
@@ -222,33 +246,63 @@ export class ShellUi {
 
   private async sendNote(text: string): Promise<void> {
     const api = this.hooks.workspace();
-    if (!api || !canSend(text, this.capture.phase, this.hooks.online())) return;
+    const profileId = this.hooks.profileId();
+    if (!api || !profileId || !canSend(text, this.capture.phase)) return;
     const note = intakeNote(text, new Date(), randomUUID());
     if (!note) return;
     this.capture = reduceCapture(this.capture, { type: "send" });
     this.refresh();
+    if (!this.hooks.online()) {
+      this.queue(profileId, note);
+      return;
+    }
     try {
       const itemId = await api.createNote(note);
       this.capture = reduceCapture(this.capture, { type: "sent", itemId });
-      const locale = this.hooks.locale();
-      this.hooks.notify(
-        {
-          id: `capture:${itemId}`,
-          title: t(locale, "quick.sent"),
-          body: note.title,
-          href: intakeHref(itemId),
-          urgency: "low",
-          silent: true,
-        },
-        () => this.hooks.openCockpit(intakeHref(itemId)),
-      );
+      this.announceSent(itemId, note);
       this.refresh();
       setTimeout(() => this.closeView("capture"), SENT_CLOSE_MS);
     } catch (error) {
       this.hooks.onError("capture.send", error);
+      if (!this.hooks.online()) {
+        this.queue(profileId, note);
+        return;
+      }
       this.capture = reduceCapture(this.capture, { type: "failed" });
       this.refresh();
     }
+  }
+
+  private queue(profileId: string, note: IntakeNote): void {
+    this.hooks.outbox.update((outbox) => enqueueNote(outbox, profileId, note));
+    this.capture = reduceCapture(this.capture, { type: "queued" });
+    this.hooks.render();
+    setTimeout(() => this.closeView("capture"), SENT_CLOSE_MS);
+  }
+
+  private announceSent(itemId: string, note: IntakeNote): void {
+    const locale = this.hooks.locale();
+    this.hooks.notify(
+      {
+        id: `capture:${itemId}`,
+        title: t(locale, "quick.sent"),
+        body: note.title,
+        href: intakeHref(itemId),
+        urgency: "low",
+        silent: true,
+      },
+      () => this.hooks.openCockpit(intakeHref(itemId)),
+    );
+  }
+
+  /** Quick notes of the active workspace that wait for the server. */
+  waiting(): number {
+    return waitingFor(this.hooks.outbox.entries, this.hooks.profileId()).length;
+  }
+
+  /** Delivers the notes that waited for the connection; called when it is back. */
+  flushQueued(): Promise<void> {
+    return this.sendWaiting();
   }
 
   async openDrop(paths: readonly string[], via: DropVia): Promise<void> {

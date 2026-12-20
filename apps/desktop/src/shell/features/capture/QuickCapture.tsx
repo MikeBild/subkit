@@ -23,7 +23,7 @@ export function QuickCapture() {
   }, [s.ui.quick]);
   if (!s.ui.quick) return null;
   const close = () => a.setUi({ quick: false });
-  const ready = canSend(text, s.capture.phase, s.online);
+  const ready = canSend(text, s.capture.phase);
   const send = () => {
     if (ready) a.quickNote(text);
   };
@@ -76,6 +76,10 @@ export function QuickCapture() {
           {s.capture.phase === "failed" ? (
             <span role="alert" className="text-xs text-destructive-ink">
               {t("quick.failed")}
+            </span>
+          ) : s.capture.phase === "queued" ? (
+            <span role="status" className="text-xs text-muted-foreground">
+              {t("quick.queued")}
             </span>
           ) : (
             <span className="text-xs text-muted-foreground">

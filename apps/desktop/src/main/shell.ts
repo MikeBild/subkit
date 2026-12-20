@@ -23,6 +23,7 @@ import { FeedFlow } from "./feed-flow.ts";
 import { confineToAppScheme, hardenSession, openExternal } from "./hardening.ts";
 import { LocalWorkspaceShell } from "./local-workspace-shell.ts";
 import { LoginController } from "./login.ts";
+import { NoteOutboxFile } from "./note-outbox.ts";
 import { showNotification } from "./notify.ts";
 import { PauseFlow } from "./pause-flow.ts";
 import { ProfileFlow } from "./profile-flow.ts";
@@ -51,6 +52,9 @@ export class Shell implements ShellCore {
     this.record("store", error),
   );
   private readonly vault = new SecretVault(join(USER_DATA, "device-vault.json"));
+  private readonly outbox = new NoteOutboxFile(join(USER_DATA, "quick-notes.json"), (error) =>
+    this.record("outbox", error),
+  );
   private readonly onError = (scope: string, error: unknown) => this.record(scope, error);
   readonly sessions = new ProfileSessions({ data: () => this.store.data, onError: this.onError });
   readonly presenter: ShellPresenter = new ShellPresenter(this);
@@ -127,6 +131,12 @@ export class Shell implements ShellCore {
     locale: () => this.locale(),
     online: () => this.state.connection === "online",
     workspace: () => this.sessions.workspaceApi(),
+    profileId: () => {
+      const profile = activeProfile(this.store.data);
+      return isSignedIn(profile) ? profile.id : null;
+    },
+    outbox: this.outbox,
+    render: () => this.render(),
     cockpitWindow: () => this.windows.cockpitWindow(),
     openCockpit: (href) => this.open(href),
     reloadCockpit: () => void this.windows.reloadCockpit(),
@@ -169,6 +179,7 @@ export class Shell implements ShellCore {
 
   start(initialLink: string | null, hidden: boolean): void {
     this.store.load();
+    this.outbox.load();
     this.device.load();
     this.store.update(dropPendingProfiles);
     const roots = [

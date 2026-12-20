@@ -10,6 +10,8 @@ export interface TrayModel {
   connection: Connection;
   mute: Mute | null;
   quickCapture: string | null;
+  /** Quick notes captured offline that wait to be sent. */
+  waiting: number;
 }
 
 export interface MenuUpdateItem {
@@ -32,6 +34,7 @@ export type TrayAction = (typeof TRAY_ACTIONS)[number];
 
 export type TrayMenuItem =
   | { kind: "separator" }
+  | { kind: "info"; label: string }
   | {
       kind: "item";
       action: TrayAction;
@@ -49,6 +52,14 @@ export function inboxHref(approval: VaultApproval | null | undefined): string {
 
 function connected(connection: Connection): boolean {
   return connection === "online" || connection === "connecting";
+}
+
+function canCapture(connection: Connection): boolean {
+  return connection !== "expired" && connection !== "revoked" && connection !== "signed-out";
+}
+
+export function waitingLabel(locale: Locale, count: number): string {
+  return count === 1 ? t(locale, "tray.waiting.one") : t(locale, "tray.waiting.many", { count });
 }
 
 export function trayStatus(model: Pick<TrayModel, "locale" | "connection" | "count">): string {
@@ -91,10 +102,13 @@ export function trayMenu(model: TrayModel): TrayMenuItem[] {
             kind: "item" as const,
             action: "quickCapture" as const,
             label: t(locale, "tray.quickCapture"),
-            enabled: live,
+            enabled: canCapture(model.connection),
             accelerator: model.quickCapture,
           },
         ]
+      : []),
+    ...(model.waiting > 0
+      ? [{ kind: "info" as const, label: waitingLabel(locale, model.waiting) }]
       : []),
     { kind: "separator" },
     {

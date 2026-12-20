@@ -1,7 +1,7 @@
 export const NOTE_MAX_CHARS = 20_000;
 export const NOTE_TITLE_MAX = 60;
 
-export type CapturePhase = "editing" | "sending" | "sent" | "failed";
+export type CapturePhase = "editing" | "sending" | "sent" | "queued" | "failed";
 
 export interface CaptureState {
   phase: CapturePhase;
@@ -11,6 +11,7 @@ export interface CaptureState {
 export type CaptureEvent =
   | { type: "send" }
   | { type: "sent"; itemId: string }
+  | { type: "queued" }
   | { type: "failed" }
   | { type: "reset" };
 
@@ -22,6 +23,8 @@ export function reduceCapture(state: CaptureState, event: CaptureEvent): Capture
       return state.phase === "sending" ? state : { phase: "sending", itemId: null };
     case "sent":
       return state.phase === "sending" ? { phase: "sent", itemId: event.itemId } : state;
+    case "queued":
+      return state.phase === "sending" ? { phase: "queued", itemId: null } : state;
     case "failed":
       return state.phase === "sending" ? { phase: "failed", itemId: null } : state;
     case "reset":
@@ -29,9 +32,9 @@ export function reduceCapture(state: CaptureState, event: CaptureEvent): Capture
   }
 }
 
-export function canSend(text: string, phase: CapturePhase, online: boolean): boolean {
+export function canSend(text: string, phase: CapturePhase): boolean {
   const length = text.trim().length;
-  return online && phase !== "sending" && length > 0 && length <= NOTE_MAX_CHARS;
+  return phase !== "sending" && length > 0 && length <= NOTE_MAX_CHARS;
 }
 
 export function noteTitle(text: string): string {

@@ -78,6 +78,14 @@ describe("quick capture", () => {
     expect(out).not.toContain(">⌘ ↩ sendet");
   });
 
+  test("bug #1621: a note captured offline says it waits", () => {
+    const out = html(
+      state("capture", { online: false, capture: { phase: "queued", itemId: null } }, "en"),
+    );
+    expect(out).toContain('role="status"');
+    expect(out).toContain("Saved. The note is sent once the connection is back.");
+  });
+
   test("a failed send is an alert", () => {
     const out = html(state("capture", { capture: { phase: "failed", itemId: null } }, "en"));
     expect(out).toContain('role="alert"');
