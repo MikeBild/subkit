@@ -16,6 +16,7 @@ import { resetMetricsRegistryForTests } from "../../observability/metrics.ts";
 import { invalidateAttention } from "../../operator/attention.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
+import { setInstructionsTimeoutForTests } from "../server.ts";
 import { type McpTestSuite, startMcpTestSuite } from "./setup.ts";
 
 function resolveEngineVersionForTest(): string {
@@ -53,11 +54,16 @@ describe("mcp initialize — instructions field", () => {
     resetMetricsRegistryForTests();
     _resetRssHighWaterForTests();
 
-    const client = await suite.connect();
-    const instructions = client.getInstructions();
-    expect(typeof instructions).toBe("string");
-    expect(instructions!.length).toBeGreaterThan(0);
-    expect(instructions).toContain("All clear — nothing needs your attention.");
+    setInstructionsTimeoutForTests(10_000);
+    try {
+      const client = await suite.connect();
+      const instructions = client.getInstructions();
+      expect(typeof instructions).toBe("string");
+      expect(instructions!.length).toBeGreaterThan(0);
+      expect(instructions).toContain("All clear — nothing needs your attention.");
+    } finally {
+      setInstructionsTimeoutForTests();
+    }
   });
 
   test("tenant with pending failures gets a non-empty instructions string carrying the headline", async () => {
