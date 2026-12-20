@@ -8,7 +8,6 @@ const root = resolve(import.meta.dir, "../..");
 const modulePath = (path: string) => JSON.stringify(join(root, "qa/runner", path));
 const refused = '/verification/trigger answered 404: {"error":"task_not_found"}';
 
-/** Runs `cli.ts run` with the runner replaced by one that returns the given reports. */
 async function runCli(reports: unknown[], retest: boolean) {
   const dir = await mkdtemp(join(tmpdir(), "qa-shard-not-run-"));
   try {
