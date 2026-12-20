@@ -8,6 +8,7 @@ import { buildAttention } from "../operator/attention.ts";
 import type { Candidate } from "../operator/attention-readers.ts";
 import type { AttentionItem } from "../operator/core/attention.ts";
 import { createDeterministicUuidFactory } from "../test-helpers/determinism/ids.ts";
+import { usePushTestDns } from "../test-helpers/push-dns.ts";
 import {
   type CockpitPushFixture,
   createCockpitPushFixtures,
@@ -17,6 +18,8 @@ import { dispatchCockpitPushAttention } from "./cockpit-push-attention.ts";
 
 const SUBJECT = "https://subkit.example";
 const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
+usePushTestDns();
+
 let ctx: HttpTestServer;
 let at: Date;
 let fixtures: ReturnType<typeof createCockpitPushFixtures>;

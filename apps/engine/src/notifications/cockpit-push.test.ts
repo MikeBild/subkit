@@ -3,8 +3,11 @@ import { createHttpTestServer, type HttpTestServer } from "../http/tests/setup.t
 import { logger } from "../logging/index.ts";
 import { getTestNow } from "../test-helpers/determinism/clock.ts";
 import { createDeterministicUuidFactory } from "../test-helpers/determinism/ids.ts";
+import { usePushTestDns } from "../test-helpers/push-dns.ts";
 import { createCockpitPushFixtures } from "../tests/cockpit-push-fixture.ts";
 import { cockpitPushSubject, deliverCockpitPush } from "./cockpit-push.ts";
+
+usePushTestDns();
 
 let ctx: HttpTestServer;
 let at: Date;

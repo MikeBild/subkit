@@ -1,8 +1,15 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createServer, type Server, type Socket } from "node:net";
 import pg from "pg";
 import { localDatabaseUrl } from "../../../../../scripts/lib/local-database-url.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
-import { createTestDb, TEST_DB_HOOK_TIMEOUT, type TestDb } from "./setup.ts";
+import {
+  createTestDb,
+  TEST_DB_CONNECT_TIMEOUT_MS,
+  TEST_DB_HOOK_TIMEOUT,
+  type TestDb,
+  testDbClientOptions,
+} from "./setup.ts";
 
 let ctx: TestDb;
 
@@ -61,6 +68,33 @@ test(
     }
     expect(performance.now() - startedAt).toBeLessThan(TEST_DB_HOOK_TIMEOUT / 3);
     expect(await databaseExists(tmp.dbName)).toBe(false);
+  },
+  TEST_DB_HOOK_TIMEOUT / 2,
+);
+
+test(
+  "bug #1613: test DB clients give up on a server that accepts but never answers",
+  async () => {
+    const sockets: Socket[] = [];
+    const silent: Server = createServer((socket) => {
+      sockets.push(socket);
+    });
+    await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
+    const address = silent.address();
+    if (!address || typeof address === "string") throw new Error("silent server has no port");
+    const client = new pg.Client(
+      testDbClientOptions(`postgres://user:secret@127.0.0.1:${address.port}/stalled`),
+    );
+    client.on("error", () => {});
+    const startedAt = performance.now();
+    try {
+      await expect(client.connect()).rejects.toThrow(/timeout/i);
+    } finally {
+      await client.end().catch(() => {});
+      for (const socket of sockets) socket.destroy();
+      await new Promise<void>((resolve) => silent.close(() => resolve()));
+    }
+    expect(performance.now() - startedAt).toBeLessThan(TEST_DB_CONNECT_TIMEOUT_MS + 5_000);
   },
   TEST_DB_HOOK_TIMEOUT / 2,
 );
