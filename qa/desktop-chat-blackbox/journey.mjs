@@ -176,12 +176,17 @@ const commandsOf = async id => (await sql`select kind, state from subkit.device_
 
 /** The person answers the device's waiting confirmations for `tool` on their chat cards with a plain
  * yes (GET /v1/devices/{id}/confirmations, then the card's act route), as the Cockpit does. */
+const lastSeen = {};
 async function answerCards(deviceId, tool, log) {
   const prefix = journey.prefix();
   const pending = await journey.api(prefix + '/v1/devices/' + deviceId + '/confirmations', { session: true });
   let answered = false;
+  lastSeen.confirmations = { status: pending.status, code: pending.result?.code ?? null, items: pending.result?.items?.length ?? null };
   for (const item of pending.result?.items ?? []) {
     const cards = await journey.api(prefix + '/v1/conversations/' + item.conversation_id + '/cards', { session: true });
+    lastSeen.cards = (cards.result?.cards ?? []).map(entry => ({ kind: entry.kind, state: entry.state, tool_name: entry.tool_name,
+      tool_call_id: entry.tool_call_id, target: entry.input?.target?.tool ?? null, input_keys: Object.keys(entry.input ?? {}) }));
+    lastSeen.confirmation_id = item.confirmation_id;
     const card = (cards.result?.cards ?? []).find(entry => entry.tool_call_id === item.confirmation_id && entry.state === 'open');
     if (!card || card.input?.target?.tool !== tool) continue;
     const act = await journey.api(prefix + '/v1/conversations/' + item.conversation_id + '/cards/' + card.id + '/act',
@@ -245,6 +250,7 @@ async function payment() {
       facts.runner_exit = await runner.stop();
       facts.runner_states = runner.states;
       facts.runner_problems = runner.messages.filter(message => message.type === 'problem');
+      facts.last_seen = lastSeen;
     }
   } catch (error) {
     facts.error = String(error?.message ?? error).slice(0, 500);
