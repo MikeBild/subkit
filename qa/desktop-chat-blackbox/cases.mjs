@@ -1,6 +1,8 @@
 // Pure verdicts of the desktop-chat-blackbox suite (QA-14476). Expected values come from the catalog
 // criteria and the journey's expected text, never from the implementation.
 
+import { BROWSER_EXPECTED } from './browser-cases.mjs';
+
 export const OFFLINE = 'desktop-chat-names-desktop-offline';
 export const PAYMENT = 'desktop-chat-payment-still-waits-for-owner';
 export const IDS = [OFFLINE, PAYMENT];
@@ -178,12 +180,13 @@ export function paymentChecks(o) {
 /** passed when every check holds, otherwise failed with the first failing check as the observed behaviour. */
 export function judge(id, checks) {
   const failing = checks.filter(entry => !entry.ok);
-  if (failing.length === 0) return { id, status: 'passed', expected: EXPECTED[id], checks };
-  return { id, status: 'failed', expected: EXPECTED[id],
+  const expected = EXPECTED[id] ?? BROWSER_EXPECTED[id] ?? null;
+  if (failing.length === 0) return { id, status: 'passed', expected, checks };
+  return { id, status: 'failed', expected,
     actual: failing.map(entry => entry.name + ': ' + JSON.stringify(entry.observed)).join('; ').slice(0, 1500), checks };
 }
 
-export const blocked = (ids, reason) => ids.map(id => ({ id, status: 'blocked', expected: EXPECTED[id] ?? null, reason }));
+export const blocked = (ids, reason) => ids.map(id => ({ id, status: 'blocked', expected: EXPECTED[id] ?? BROWSER_EXPECTED[id] ?? null, reason }));
 
 /** The suite receipt (result.json) over the selected journeys. */
 export function receipt(attempts) {

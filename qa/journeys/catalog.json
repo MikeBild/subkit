@@ -6685,7 +6685,9 @@
       ],
       "cases": [
         "desktop-chat-names-desktop-offline",
-        "desktop-chat-payment-still-waits-for-owner"
+        "desktop-chat-opens-public-website-with-no-allowed-sites",
+        "desktop-chat-payment-still-waits-for-owner",
+        "desktop-private-address-refused-without-ask"
       ],
       "cleanupReceipt": true
     }
@@ -38708,34 +38710,42 @@
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "The chat opens a public website on the Mac without an allowance",
-      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "given": "The Engine of the release pin runs from the subject's assets on its own PostgreSQL with a scripted OpenAI-compatible model endpoint; the real SubKit Desktop runner bundle from the subject's assets (subkit-desktop-runner.cjs) runs as a desktop device of the person with personal use on, no allowed website and a fake agent-browser tool that shows a synthetic page.",
       "action": "With personal use on and no allowed website, ask the chat to open https://example.com.",
       "expected": "The page opens in the SubKit browser without an ask, and no website is added to the allowances.",
-      "readback": "Tool result origin https://example.com; local-allowances.json sites stays empty.",
-      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "readback": "device_commands browser.open done and the fake browser opened https://example.com; the tool result the model got back; no chat card, no confirmation (conversation_elicitations) and no ask from the runner to the Desktop app; GET /v1/devices allowance_counts before and after the step (site stays 0) and the device's website allowances stay empty.",
+      "channel": "Black-box launcher suite: Engine HTTP API (chat cards, GET /v1/devices), the scripted model endpoint's recorded requests, the fake browser tool's call log, the runner's messages to the Desktop app and SQL on the Engine database",
+      "status": "automated",
       "criteria": [
         "A public https website opens without an allowance or ask.",
         "The allowances stay unchanged."
-      ]
+      ],
+      "source": {
+        "path": "qa/desktop-chat-blackbox/browser-cases.mjs",
+        "line": null
+      },
+      "suite": "launcher-qa14476-desktop-chat"
     },
     {
       "id": "desktop-private-address-refused-without-ask",
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "A private address stays refused in the chat",
-      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "given": "The Engine of the release pin runs from the subject's assets on its own PostgreSQL with a scripted OpenAI-compatible model endpoint; the real SubKit Desktop runner bundle from the subject's assets (subkit-desktop-runner.cjs) runs as a desktop device of the person with personal use on, no allowed website and a fake agent-browser tool that shows a synthetic page.",
       "action": "Ask the chat to open http://192.168.1.10.",
       "expected": "The step is refused with private_address and no ask appears.",
-      "readback": "Tool result code private_address; no dialog in the native tree; allowances unchanged.",
-      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "readback": "Tool result and device command code private_address; the fake browser never opened 192.168.1.10; no chat card, no confirmation (conversation_elicitations) and no ask from the runner to the Desktop app.",
+      "channel": "Black-box launcher suite: Engine HTTP API (chat cards, GET /v1/devices), the scripted model endpoint's recorded requests, the fake browser tool's call log, the runner's messages to the Desktop app and SQL on the Engine database",
+      "status": "automated",
       "criteria": [
         "A private address is refused.",
         "No ask appears."
-      ]
+      ],
+      "source": {
+        "path": "qa/desktop-chat-blackbox/browser-cases.mjs",
+        "line": null
+      },
+      "suite": "launcher-qa14476-desktop-chat"
     },
     {
       "id": "desktop-allow-app-from-ask-then-step-runs",

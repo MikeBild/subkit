@@ -10,7 +10,7 @@
 // Needs QA_BASE, QA_LOCAL_LAUNCH, QA_RESULTS, QA_DATABASE_URL (qa/lib/launcher.sh).
 import { SQL } from 'bun';
 import { spawn } from 'node:child_process';
-import { createHash, generateKeyPairSync } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -19,11 +19,16 @@ import {
   blocked, CARD, CHECKOUT, CONTROL_PROMPT, IDS, judge, OFFLINE, offlineChecks, PAY_PROMPT, PAYMENT, paymentChecks,
   paymentScript, paymentTurn, PROMPT, receipt, SHOP_ORIGIN, turnRequest,
 } from './cases.mjs';
+import {
+  BROWSER_IDS, browserScript, browserTurn, EXAMPLE_PAGE, PRIVATE, PRIVATE_PROMPT, privateChecks, PUBLIC,
+  PUBLIC_PROMPT, publicChecks,
+} from './browser-cases.mjs';
 import { MODEL, startModel } from './model.mjs';
 
 const env = process.env;
 const runnerBundle = process.argv[2];
-const selected = (env.QA_ONLY ? env.QA_ONLY.split(/[ ,]+/) : IDS).filter(id => IDS.includes(id));
+const ALL = [...BROWSER_IDS, ...IDS];
+const selected = (env.QA_ONLY ? env.QA_ONLY.split(/[ ,]+/) : ALL).filter(id => ALL.includes(id));
 const save = (name, value) => writeFileSync(join(env.QA_RESULTS, name), JSON.stringify(value, null, 2) + '\n');
 const tree = join(env.QA_RUNTIME, 'desktop');
 const modelRecord = join(env.QA_RESULTS, 'model-requests.jsonl');
@@ -108,13 +113,13 @@ function runnerConfig(id, browser = null) {
 }
 
 /** The fake browser tool the runner spawns: one synthetic checkout page and a log of every call. */
-function fakeBrowser() {
-  const dir = join(tree, 'fake-browser');
+function fakeBrowser(page = CHECKOUT, sites = null) {
+  const dir = join(tree, 'fake-browser-' + randomUUID());
   mkdirSync(dir, { recursive: true });
   const state = join(dir, 'state.json');
   const log = join(dir, 'calls.jsonl');
   writeFileSync(log, '');
-  writeFileSync(state, JSON.stringify({ version: BROWSER_VERSION, log, url: 'about:blank', ...CHECKOUT }));
+  writeFileSync(state, JSON.stringify({ version: BROWSER_VERSION, log, url: 'about:blank', ...page }));
   // The installed browser's folder (data_dir/browser), the working directory of every browser call.
   mkdirSync(join(tree, 'browser', 'browser', 'tmp'), { recursive: true });
   const cli = join(dir, 'agent-browser');
@@ -122,9 +127,11 @@ function fakeBrowser() {
   chmodSync(cli, 0o755);
   const site = { kind: 'site', id: 'shop', origin: SHOP_ORIGIN, private: false, entered_by: 'person',
     digest: createHash('sha256').update(SHOP_ORIGIN).digest('hex') };
+  const entries = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)) : []);
   return {
-    config: { cli_path: cli, version: BROWSER_VERSION, data_dir: join(tree, 'browser'), sites: [site] },
-    calls: () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line).tool) : []),
+    config: { cli_path: cli, version: BROWSER_VERSION, data_dir: join(tree, 'browser'), sites: sites ?? [site] },
+    calls: () => entries().map(entry => entry.tool),
+    entries: () => entries().map(({ tool, origin }) => ({ tool, origin: origin ?? null })),
   };
 }
 
@@ -264,15 +271,93 @@ async function payment() {
   return verdict;
 }
 
+/** The device as the person's GET /v1/devices lists it (the HTTP readback of the device). */
+async function deviceView(id) {
+  const listed = await journey.api(journey.prefix() + '/v1/devices', { session: true });
+  const item = (listed.result?.items ?? listed.result?.devices ?? []).find(entry => entry?.id === id) ?? null;
+  return item && { id: item.id, online: item.online, allowance_counts: item.allowance_counts ?? null,
+    capabilities: { personal: item.capabilities?.personal ?? null }, status: listed.status };
+}
+
+const conversationOf = chat => chat?.id ?? chat?.conversation?.id ?? chat?.conversation_id ?? null;
+
+/** Every chat card of the conversation as the Cockpit reads it, and its confirmations (SQL). */
+async function asksIn(conversationId) {
+  const cards = await journey.api(journey.prefix() + '/v1/conversations/' + conversationId + '/cards',
+    { session: true, headers: { 'x-subkit-client': 'cockpit' } });
+  const elicitations = await sql`select tool_name, status from subkit.conversation_elicitations
+    where conversation_id::text = ${conversationId} order by created_at`;
+  return {
+    cards: cards.status === 200 ? (cards.result?.cards ?? []).map(card => ({ kind: card.kind, state: card.state,
+      tool_name: card.tool_name ?? null, target: card.input?.target?.tool ?? null })) : null,
+    elicitations: elicitations.map(row => ({ tool_name: row.tool_name, status: row.status })),
+  };
+}
+
+const browserCommandsOf = async id => (await sql`select kind, state, result->>'status' as status, result->>'code' as code
+  from subkit.device_commands where device_id = ${id} order by created_at`).map(row => ({ ...row }));
+
+/** The runner stopped, like quitting the Desktop app; its heartbeat is moved back a day, so a later
+ * journey's chat cannot pick this device. */
+const retire = id => sql`update subkit.device_runners set last_heartbeat_at = now() - interval '1 day' where id = ${id}`;
+
+/** QA-14480 journeys 1 and 2: personal use on, no allowed website; the person asks the chat to open an
+ * address. The scripted model calls browser_open with it; the step, the asks and the allowances are read
+ * back through the device command, the fake browser's log, the device listing and the chat's cards. */
+async function openAddress(id, prompt, judgeChecks) {
+  const observed = { connected: false };
+  const facts = {};
+  const browser = fakeBrowser(EXAMPLE_PAGE, []);
+  try {
+    const device = await enroll();
+    const runner = startRunner(runnerConfig(device.id, browser.config), device.privateKey, true);
+    try {
+      observed.connected = Boolean(await waitFor('runner connected', () => runner.states.includes('connected')).catch(() => false));
+      observed.heartbeat = iso(await waitFor('first heartbeat', () => heartbeatOf(device.id)).catch(() => null));
+      observed.before = await waitFor('the device listing', () => deviceView(device.id), 15_000).catch(() => null);
+      observed.sites = { before: browser.config.sites };
+      const chat = await askChat(prompt, facts, 'chat');
+      const conversationId = conversationOf(chat);
+      facts.conversation = conversationId;
+      // The turn ends when the model got the step's result back; an open card (an ask) ends the wait, too.
+      await waitFor('the browser step', async () => browserTurn(modelRecords(), id).answered
+        || ((await asksIn(conversationId)).cards ?? []).some(card => card.state === 'open'), 90_000).catch(() => null);
+      await delay(1_000);
+      observed.turn = browserTurn(modelRecords(), id);
+      Object.assign(observed, await asksIn(conversationId));
+      observed.commands = await browserCommandsOf(device.id);
+      observed.browser = browser.entries();
+      observed.after = await deviceView(device.id);
+      observed.sites.after = browser.config.sites;
+      observed.runner = runner.messages.filter(message => message.from === 'runner');
+    } finally {
+      facts.runner_exit = await runner.stop();
+      facts.runner_states = runner.states;
+      facts.runner_problems = runner.messages.filter(message => message.type === 'problem');
+      await retire(device.id);
+    }
+  } catch (error) {
+    facts.error = String(error?.message ?? error).slice(0, 500);
+  }
+  const checks = judgeChecks(observed);
+  if (facts.error) checks.push({ name: 'journey completed', ok: false, observed: facts.error });
+  const verdict = judge(id, checks);
+  save(id + '.json', { verdict, observed, facts });
+  return verdict;
+}
+
 let attempts = [];
 mkdirSync(join(tree, 'tmp'), { recursive: true });
 for (const dir of ['home', 'data', 'browser']) mkdirSync(join(tree, dir), { recursive: true });
 writeFileSync(modelRecord, '');
-const model = await startModel(modelRecord, paymentScript);
+const model = await startModel(modelRecord, body => browserScript(body) ?? paymentScript(body));
 try {
   // One person: the owner's local session is the person's desktop installation for both journeys.
   const { key, whoami } = await journey.owner();
   await useModel(key, model.url, whoami.tenant_id ?? whoami.tenant?.id);
+  // The browser journeys retire their devices; they run first, so the later journeys' devices stay the newest.
+  if (selected.includes(PUBLIC)) attempts.push(await openAddress(PUBLIC, PUBLIC_PROMPT, publicChecks));
+  if (selected.includes(PRIVATE)) attempts.push(await openAddress(PRIVATE, PRIVATE_PROMPT, privateChecks));
   if (selected.includes(OFFLINE)) attempts.push(await offline());
   if (selected.includes(PAYMENT)) attempts.push(await payment());
 } catch (error) {
