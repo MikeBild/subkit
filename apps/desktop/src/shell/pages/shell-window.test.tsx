@@ -94,6 +94,18 @@ describe("quick capture", () => {
     expect(out).toContain("Not saved. Your note is still here, try again.");
   });
 
+  test("bug #1621: a send that ended with the sign-in says the note was not saved", () => {
+    const out = html(
+      state(
+        "capture",
+        { online: false, capture: { phase: "signedOut", itemId: null, id: 1 } },
+        "en",
+      ),
+    );
+    expect(out).toContain('role="alert"');
+    expect(out).toContain("Signed out. The note was not saved. Sign in again to send it.");
+  });
+
   test("a failed send is an alert", () => {
     const out = html(state("capture", { capture: { phase: "failed", itemId: null } }, "en"));
     expect(out).toContain('role="alert"');

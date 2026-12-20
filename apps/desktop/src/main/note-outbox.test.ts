@@ -152,3 +152,33 @@ describe("bug #1621: the outbox survives a restart", () => {
     expect(outbox.entries).toEqual([]);
   });
 });
+
+test("bug #1621: a reconnect during a delivery retries the note once the attempt settles", async () => {
+  const outbox = memory(enqueueNote(EMPTY_OUTBOX, "p-1", note("one", "r-1")));
+  const sent: string[] = [];
+  let failFirst: (error: Error) => void = () => {};
+  const send = outboxSender({
+    outbox,
+    target: () => ({
+      owner: "p-1",
+      createNote: (body) => {
+        sent.push(body.client_request_id);
+        if (sent.length === 1)
+          return new Promise<string>((_, reject) => {
+            failFirst = reject;
+          });
+        return Promise.resolve("item");
+      },
+    }),
+    delivered: () => {},
+    onError: () => {},
+  });
+  const first = send();
+  const second = send();
+  failFirst(new TypeError("fetch failed"));
+  await Promise.all([first, second]);
+  expect(sent).toEqual(["r-1", "r-1"]);
+  expect(outbox.entries).toEqual([]);
+  await send();
+  expect(sent).toEqual(["r-1", "r-1"]);
+});

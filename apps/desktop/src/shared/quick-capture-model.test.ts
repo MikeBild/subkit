@@ -6,6 +6,7 @@ import {
   intakeNote,
   modifierLabel,
   NOTE_MAX_CHARS,
+  newCapture,
   noteTitle,
   reduceCapture,
   shortcutLabel,
@@ -49,6 +50,23 @@ describe("quick capture state", () => {
     expect(canSend("Idee", "sent")).toBe(false);
     expect(canSend("Idee", "failed")).toBe(true);
     expect(canSend("Idee", reduceCapture(INITIAL_CAPTURE, { type: "reset" }).phase)).toBe(true);
+  });
+
+  test("bug #1621: every capture has its own id and keeps it while it is sent", () => {
+    const sending = reduceCapture(INITIAL_CAPTURE, { type: "send" });
+    const queued = reduceCapture(sending, { type: "queued" });
+    expect(queued.id).toBe(INITIAL_CAPTURE.id);
+    const next = newCapture(queued);
+    expect(next).toEqual({ phase: "editing", itemId: null, id: INITIAL_CAPTURE.id + 1 });
+    expect(newCapture(next).id).toBe(next.id + 1);
+  });
+
+  test("bug #1621: a send that ended with the sign-in is not saved and cannot be sent again", () => {
+    const sending = reduceCapture(INITIAL_CAPTURE, { type: "send" });
+    const out = reduceCapture(sending, { type: "signedOut" });
+    expect(out.phase).toBe("signedOut");
+    expect(canSend("Idee", out.phase)).toBe(false);
+    expect(reduceCapture(INITIAL_CAPTURE, { type: "signedOut" })).toBe(INITIAL_CAPTURE);
   });
 
   test("bug #1621: a note that could not be saved keeps the draft for another try", () => {
