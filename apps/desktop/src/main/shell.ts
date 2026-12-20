@@ -6,6 +6,7 @@ import { parseDeepLink } from "../shared/deep-link.ts";
 import type { DropVia } from "../shared/drop-model.ts";
 import { type Locale, resolveLocale } from "../shared/i18n.ts";
 import type { ConnectView } from "../shared/ipc.ts";
+import { outboxOwner, signedInOwners } from "../shared/note-outbox.ts";
 import { completeStep } from "../shared/onboarding.ts";
 import {
   activeProfile,
@@ -48,13 +49,13 @@ export class Shell implements ShellCore {
   state: model.ShellSession = model.INITIAL_SESSION;
   private quitting = false;
   readonly errors = new ErrorLog(join(USER_DATA, "errors.json"));
-  readonly store = new ProfileStore(join(USER_DATA, "profiles.json"), (error) =>
-    this.record("store", error),
+  readonly store = new ProfileStore(
+    join(USER_DATA, "profiles.json"),
+    (error) => this.record("store", error),
+    (data) => this.shellUi.keepNotesOf(signedInOwners(data)),
   );
   private readonly vault = new SecretVault(join(USER_DATA, "device-vault.json"));
-  private readonly outbox = new NoteOutboxFile(join(USER_DATA, "quick-notes.json"), (error) =>
-    this.record("outbox", error),
-  );
+  private readonly outbox = new NoteOutboxFile(join(USER_DATA, "quick-notes.json"));
   private readonly onError = (scope: string, error: unknown) => this.record(scope, error);
   readonly sessions = new ProfileSessions({ data: () => this.store.data, onError: this.onError });
   readonly presenter: ShellPresenter = new ShellPresenter(this);
@@ -131,10 +132,7 @@ export class Shell implements ShellCore {
     locale: () => this.locale(),
     online: () => this.state.connection === "online",
     workspace: () => this.sessions.workspaceApi(),
-    profileId: () => {
-      const profile = activeProfile(this.store.data);
-      return isSignedIn(profile) ? profile.id : null;
-    },
+    owner: () => outboxOwner(activeProfile(this.store.data)),
     outbox: this.outbox,
     render: () => this.render(),
     cockpitWindow: () => this.windows.cockpitWindow(),
@@ -180,6 +178,7 @@ export class Shell implements ShellCore {
   start(initialLink: string | null, hidden: boolean): void {
     this.store.load();
     this.outbox.load();
+    this.shellUi.keepNotesOf(signedInOwners(this.store.data));
     this.device.load();
     this.store.update(dropPendingProfiles);
     const roots = [

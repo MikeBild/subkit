@@ -8,14 +8,16 @@ import {
 import type { IntakeNote } from "../shared/quick-capture-model.ts";
 import { readJson, writeJsonAtomic } from "./store.ts";
 
+export type SaveResult = { readonly ok: true } | { readonly ok: false; readonly error: unknown };
+
 export interface NoteOutbox {
   readonly entries: Outbox;
-  update(change: (outbox: Outbox) => Outbox): void;
+  save(change: (outbox: Outbox) => Outbox): SaveResult;
 }
 
 export interface OutboxDelivery {
   readonly outbox: NoteOutbox;
-  target(): { profileId: string; createNote(note: IntakeNote): Promise<string> } | null;
+  target(): { owner: string; createNote(note: IntakeNote): Promise<string> } | null;
   delivered(itemId: string, note: IntakeNote): void;
   onError(error: unknown): void;
 }
@@ -25,7 +27,7 @@ export function outboxSender(delivery: OutboxDelivery): () => Promise<void> {
   const run = async () => {
     for (;;) {
       const target = delivery.target();
-      const next = target ? waitingFor(delivery.outbox.entries, target.profileId)[0] : undefined;
+      const next = target ? waitingFor(delivery.outbox.entries, target.owner)[0] : undefined;
       if (!target || !next) return;
       const { note } = next;
       let itemId: string;
@@ -35,8 +37,12 @@ export function outboxSender(delivery: OutboxDelivery): () => Promise<void> {
         delivery.onError(error);
         return;
       }
-      delivery.outbox.update((outbox) => noteDelivered(outbox, note.client_request_id));
+      const saved = delivery.outbox.save((outbox) => noteDelivered(outbox, note.client_request_id));
       delivery.delivered(itemId, note);
+      if (!saved.ok) {
+        delivery.onError(saved.error);
+        return;
+      }
     }
   };
   return () => {
@@ -50,10 +56,7 @@ export function outboxSender(delivery: OutboxDelivery): () => Promise<void> {
 export class NoteOutboxFile implements NoteOutbox {
   private current: Outbox = EMPTY_OUTBOX;
 
-  constructor(
-    private readonly path: string,
-    private readonly onError: (error: unknown) => void,
-  ) {}
+  constructor(private readonly path: string) {}
 
   load(): void {
     this.current = parseOutbox(readJson(this.path));
@@ -63,14 +66,15 @@ export class NoteOutboxFile implements NoteOutbox {
     return this.current;
   }
 
-  update(change: (outbox: Outbox) => Outbox): void {
+  save(change: (outbox: Outbox) => Outbox): SaveResult {
     const next = change(this.current);
-    if (next === this.current) return;
-    this.current = next;
+    if (next === this.current) return { ok: true };
     try {
       writeJsonAtomic(this.path, next);
     } catch (error) {
-      this.onError(error);
+      return { ok: false, error };
     }
+    this.current = next;
+    return { ok: true };
   }
 }

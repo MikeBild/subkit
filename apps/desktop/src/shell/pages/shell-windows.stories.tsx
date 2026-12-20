@@ -93,8 +93,21 @@ export const QuickCaptureOffline: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(await canvas.findByRole("textbox"), "Notiz");
+    await expect(canvas.getByTestId("quick-send")).toBeEnabled();
+  },
+};
+
+export const QuickCaptureQueued: Story = {
+  args: { patch: { online: false, capture: { phase: "queued", itemId: null } } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByRole("textbox"), "Notiz");
     await expect(canvas.getByTestId("quick-send")).toBeDisabled();
   },
+};
+
+export const QuickCaptureUnsaved: Story = {
+  args: { patch: { online: false, capture: { phase: "unsaved", itemId: null } } },
 };
 
 export const QuickCaptureFailed: Story = {

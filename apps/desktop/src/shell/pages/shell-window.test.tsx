@@ -86,6 +86,14 @@ describe("quick capture", () => {
     expect(out).toContain("Saved. The note is sent once the connection is back.");
   });
 
+  test("bug #1621: a note that could not be saved is an alert asking for another try", () => {
+    const out = html(
+      state("capture", { online: false, capture: { phase: "unsaved", itemId: null } }, "en"),
+    );
+    expect(out).toContain('role="alert"');
+    expect(out).toContain("Not saved. Your note is still here, try again.");
+  });
+
   test("a failed send is an alert", () => {
     const out = html(state("capture", { capture: { phase: "failed", itemId: null } }, "en"));
     expect(out).toContain('role="alert"');

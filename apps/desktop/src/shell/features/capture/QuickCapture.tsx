@@ -73,9 +73,9 @@ export function QuickCapture() {
           />
         </div>
         <footer className="flex items-center justify-between gap-4 border-t px-4 py-2">
-          {s.capture.phase === "failed" ? (
+          {s.capture.phase === "failed" || s.capture.phase === "unsaved" ? (
             <span role="alert" className="text-xs text-destructive-ink">
-              {t("quick.failed")}
+              {t(s.capture.phase === "failed" ? "quick.failed" : "quick.unsaved")}
             </span>
           ) : s.capture.phase === "queued" ? (
             <span role="status" className="text-xs text-muted-foreground">

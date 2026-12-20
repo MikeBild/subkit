@@ -26,7 +26,7 @@ import {
   sourceName,
 } from "../shared/drop-model.ts";
 import { dictionary, type Locale, t } from "../shared/i18n.ts";
-import { enqueueNote, waitingFor } from "../shared/note-outbox.ts";
+import { enqueueNote, keepOwners, waitingFor } from "../shared/note-outbox.ts";
 import {
   type CaptureState,
   canSend,
@@ -59,7 +59,7 @@ export interface ShellUiHooks {
   locale(): Locale;
   online(): boolean;
   workspace(): WorkspaceApi | null;
-  profileId(): string | null;
+  owner(): string | null;
   outbox: NoteOutbox;
   render(): void;
   cockpitWindow(): BrowserWindow | null;
@@ -88,9 +88,9 @@ export class ShellUi {
       outbox: this.hooks.outbox,
       target: () => {
         const api = this.hooks.workspace();
-        const profileId = this.hooks.profileId();
-        return api && profileId && this.hooks.online()
-          ? { profileId, createNote: (note) => api.createNote(note) }
+        const owner = this.hooks.owner();
+        return api && owner && this.hooks.online()
+          ? { owner, createNote: (note) => api.createNote(note) }
           : null;
       },
       delivered: (itemId, note) => {
@@ -237,8 +237,7 @@ export class ShellUi {
   openCapture(): void {
     if (!this.hooks.workspace()) return;
     const phase = this.capture.phase;
-    if (phase === "sent" || phase === "queued" || phase === "failed")
-      this.capture = INITIAL_CAPTURE;
+    if (phase !== "editing" && phase !== "sending") this.capture = INITIAL_CAPTURE;
     const window = this.create("capture");
     if (window.isVisible()) window.focus();
     this.refresh();
@@ -246,14 +245,14 @@ export class ShellUi {
 
   private async sendNote(text: string): Promise<void> {
     const api = this.hooks.workspace();
-    const profileId = this.hooks.profileId();
-    if (!api || !profileId || !canSend(text, this.capture.phase)) return;
+    const owner = this.hooks.owner();
+    if (!api || !owner || !canSend(text, this.capture.phase)) return;
     const note = intakeNote(text, new Date(), randomUUID());
     if (!note) return;
     this.capture = reduceCapture(this.capture, { type: "send" });
     this.refresh();
     if (!this.hooks.online()) {
-      this.queue(profileId, note);
+      this.queue(owner, note);
       return;
     }
     try {
@@ -265,7 +264,7 @@ export class ShellUi {
     } catch (error) {
       this.hooks.onError("capture.send", error);
       if (!this.hooks.online()) {
-        this.queue(profileId, note);
+        this.queue(owner, note);
         return;
       }
       this.capture = reduceCapture(this.capture, { type: "failed" });
@@ -273,8 +272,14 @@ export class ShellUi {
     }
   }
 
-  private queue(profileId: string, note: IntakeNote): void {
-    this.hooks.outbox.update((outbox) => enqueueNote(outbox, profileId, note));
+  private queue(owner: string, note: IntakeNote): void {
+    const saved = this.hooks.outbox.save((outbox) => enqueueNote(outbox, owner, note));
+    if (!saved.ok) {
+      this.hooks.onError("capture.queue", saved.error);
+      this.capture = reduceCapture(this.capture, { type: "unsaved" });
+      this.refresh();
+      return;
+    }
     this.capture = reduceCapture(this.capture, { type: "queued" });
     this.hooks.render();
     setTimeout(() => this.closeView("capture"), SENT_CLOSE_MS);
@@ -296,7 +301,12 @@ export class ShellUi {
   }
 
   waiting(): number {
-    return waitingFor(this.hooks.outbox.entries, this.hooks.profileId()).length;
+    return waitingFor(this.hooks.outbox.entries, this.hooks.owner()).length;
+  }
+
+  keepNotesOf(owners: readonly string[]): void {
+    const saved = this.hooks.outbox.save((outbox) => keepOwners(outbox, owners));
+    if (!saved.ok) this.hooks.onError("capture.discard", saved.error);
   }
 
   flushQueued(): Promise<void> {

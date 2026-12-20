@@ -1220,6 +1220,10 @@ const MESSAGES = {
   "quick.keys": { de: "{mod} ↩ sendet · Esc schließt", en: "{mod} ↩ sends · Esc closes" },
   "quick.sent": { de: "Notiz im Eingang", en: "Note in the inbox" },
   "quick.failed": { de: "Nicht gesendet. Versuch es noch einmal.", en: "Not sent. Try again." },
+  "quick.unsaved": {
+    de: "Nicht gespeichert. Die Notiz ist noch hier, versuch es noch einmal.",
+    en: "Not saved. Your note is still here, try again.",
+  },
   "quick.queued": {
     de: "Gespeichert. Die Notiz wird gesendet, sobald die Verbindung zurück ist.",
     en: "Saved. The note is sent once the connection is back.",

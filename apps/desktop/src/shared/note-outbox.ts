@@ -1,7 +1,8 @@
+import { isSignedIn, type Profile, type StoreData } from "./profiles.ts";
 import type { IntakeNote } from "./quick-capture-model.ts";
 
 export interface QueuedNote {
-  readonly profileId: string;
+  readonly owner: string;
   readonly note: IntakeNote;
 }
 
@@ -9,10 +10,23 @@ export type Outbox = readonly QueuedNote[];
 
 export const EMPTY_OUTBOX: Outbox = [];
 
-export function enqueueNote(outbox: Outbox, profileId: string, note: IntakeNote): Outbox {
+export function outboxOwner(profile: Profile | null): string | null {
+  return isSignedIn(profile) ? `${profile.id}/${profile.installationId}` : null;
+}
+
+export function signedInOwners(data: StoreData): string[] {
+  return data.profiles.flatMap((profile) => outboxOwner(profile) ?? []);
+}
+
+export function keepOwners(outbox: Outbox, owners: readonly string[]): Outbox {
+  const kept = outbox.filter((entry) => owners.includes(entry.owner));
+  return kept.length === outbox.length ? outbox : kept;
+}
+
+export function enqueueNote(outbox: Outbox, owner: string, note: IntakeNote): Outbox {
   if (outbox.some((entry) => entry.note.client_request_id === note.client_request_id))
     return outbox;
-  return [...outbox, { profileId, note }];
+  return [...outbox, { owner, note }];
 }
 
 export function noteDelivered(outbox: Outbox, requestId: string): Outbox {
@@ -20,8 +34,8 @@ export function noteDelivered(outbox: Outbox, requestId: string): Outbox {
   return left.length === outbox.length ? outbox : left;
 }
 
-export function waitingFor(outbox: Outbox, profileId: string | null): QueuedNote[] {
-  return profileId === null ? [] : outbox.filter((entry) => entry.profileId === profileId);
+export function waitingFor(outbox: Outbox, owner: string | null): QueuedNote[] {
+  return owner === null ? [] : outbox.filter((entry) => entry.owner === owner);
 }
 
 const isText = (value: unknown): value is string => typeof value === "string" && value.length > 0;
@@ -46,9 +60,9 @@ export function parseOutbox(raw: unknown): Outbox {
   let outbox = EMPTY_OUTBOX;
   for (const entry of raw) {
     if (!entry || typeof entry !== "object") continue;
-    const { profileId, note } = entry as Record<string, unknown>;
+    const { owner, note } = entry as Record<string, unknown>;
     const parsed = parseNote(note);
-    if (isText(profileId) && parsed) outbox = enqueueNote(outbox, profileId, parsed);
+    if (isText(owner) && parsed) outbox = enqueueNote(outbox, owner, parsed);
   }
   return outbox;
 }
