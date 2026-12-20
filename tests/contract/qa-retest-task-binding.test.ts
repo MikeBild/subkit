@@ -76,7 +76,7 @@ test("bug #1602: a retest of an issue with a factory task stays bound to the tas
   expect(await client().openRetest(profile, "manual", "retest-1", release, task)).toEqual(ticket);
   expect(requests).toHaveLength(1);
   expect(requests[0]?.path).toBe("/verification/trigger");
-  expect((requests[0]?.body.trigger as { task?: unknown }).task).toEqual(task);
+  expect(requests[0]?.body.trigger).toMatchObject({ task });
 });
 
 for (const [status, body] of [
