@@ -413,7 +413,14 @@ isolated(
       member.dom.window.document.querySelector('[data-slot="collection-skeleton"]'),
     ).toBeNull();
     expect(statsRequests(member.seen)).toEqual([]);
+  },
+);
+
+isolated(
+  "Workflows › bug #1626: a workspace administrator still loads the run statistics of the list",
+  async () => {
     const admin = await mount("/workflows", { locale: "en", permissions: ALL_PERMISSIONS });
+    expect(admin.find("workflows-page")).not.toBeNull();
     expect(statsRequests(admin.seen).length).toBeGreaterThan(0);
   },
 );
