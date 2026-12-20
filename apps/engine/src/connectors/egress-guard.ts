@@ -95,8 +95,6 @@ export function _withEgressLookupForTests<T>(
   return lookupOverrides.run(lookupImpl, run);
 }
 
-// Process-wide fallback for tests whose egress runs outside the caller's async
-// context (an in-process HTTP server). Returns a restore function.
 let processLookupOverride: EgressLookup | null = null;
 export function _installEgressLookupForTests(lookupImpl: EgressLookup): () => void {
   const previous = processLookupOverride;

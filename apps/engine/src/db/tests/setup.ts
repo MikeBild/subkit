@@ -17,9 +17,6 @@ const { Client, Pool } = pg;
 export const TEST_DB_HOOK_TIMEOUT = 120_000;
 setDefaultTimeout(TEST_DB_HOOK_TIMEOUT);
 
-// Test-only deadlines: a stalled connect or statement must fail with a pg error
-// well before the hook timeout instead of hanging silently. Production
-// defaults (config/schema.ts database.*) stay untouched.
 export const TEST_DB_CONNECT_TIMEOUT_MS = 10_000;
 export const TEST_DB_STATEMENT_TIMEOUT_MS = 30_000;
 export const TEST_DB_QUERY_TIMEOUT_MS = 45_000;
@@ -50,8 +47,6 @@ function testMigrationPool(url: string): pg.Pool {
   return pool;
 }
 
-// Per-step deadlines for createTestDb's cleanup. Each is longer than the pg
-// deadline of the call it wraps, so a pg error surfaces with the step name.
 const CLEANUP_STEP_DEADLINE_MS = {
   "list fixture tenants": 10_000,
   "wait for tenant background work": 30_000,
@@ -220,8 +215,6 @@ export async function createTestDb(
     const scope = `createTestDb cleanup of ${dbName}`;
     const step = <T>(name: CleanupStep, run: () => Promise<T>) =>
       boundedStep(scope, name, CLEANUP_STEP_DEADLINE_MS[name], run);
-    // A stalled tenant listing must not keep the database alive: remember the
-    // error, still tear down, then report it.
     let stalled: Error | null = null;
     const tenantRows = await step("list fixture tenants", () =>
       db
