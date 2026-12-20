@@ -117,7 +117,7 @@ describe("tenantRolePermissions", () => {
     ])
       await grantPermissionToRole(world.db, world.tenantA, role.id, permission);
     const linguistic = await world.db.execute<{ collname: string }>(
-      sql`select collname from pg_collation where collname = 'und-x-icu'`,
+      sql`select collname from pg_collation where collname = 'en-x-icu'`,
     );
     const collations = ["C", ...linguistic.rows.map((row) => row.collname)];
     try {
