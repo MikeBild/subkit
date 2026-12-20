@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   canSend,
+  canSubmit,
   INITIAL_CAPTURE,
   intakeHref,
   intakeNote,
@@ -127,5 +128,15 @@ describe("shortcut label", () => {
   test("the send modifier follows the platform", () => {
     expect(modifierLabel("darwin", de)).toBe("⌘");
     expect(modifierLabel("win32", de)).toBe("Strg");
+  });
+});
+
+describe("bug #1621: a capture without a sign-in cannot be submitted", () => {
+  test("a draft is submittable only while signed in", () => {
+    expect(canSubmit("Idee", "editing", true)).toBe(true);
+    expect(canSubmit("Idee", "editing", false)).toBe(false);
+    expect(canSubmit("Idee", "failed", false)).toBe(false);
+    expect(canSubmit("Idee", "signedOut", true)).toBe(false);
+    expect(canSubmit("  ", "editing", true)).toBe(false);
   });
 });

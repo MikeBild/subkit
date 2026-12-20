@@ -106,6 +106,22 @@ describe("quick capture", () => {
     expect(out).toContain("Signed out. The note was not saved. Sign in again to send it.");
   });
 
+  test("bug #1621: a capture whose sign-in ended before sending explains it and cannot send", () => {
+    const out = html(state("capture", { online: false, signedIn: false }, "en"));
+    expect(out).toContain('role="alert"');
+    expect(out).toContain("Signed out. The note was not saved. Sign in again to send it.");
+    expect(out).not.toContain(">Offline<");
+    expect(out).toMatch(/<button[^>]*data-testid="quick-send"[^>]*disabled=""/);
+  });
+
+  test("bug #1621: a capture whose sign-in ended while sending cannot send", () => {
+    const out = html(
+      state("capture", { signedIn: false, capture: { phase: "signedOut", itemId: null, id: 1 } }, "en"),
+    );
+    expect(out).toContain("Signed out. The note was not saved. Sign in again to send it.");
+    expect(out).toMatch(/<button[^>]*data-testid="quick-send"[^>]*disabled=""/);
+  });
+
   test("a failed send is an alert", () => {
     const out = html(state("capture", { capture: { phase: "failed", itemId: null, id: 0 } }, "en"));
     expect(out).toContain('role="alert"');

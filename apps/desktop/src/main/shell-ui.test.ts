@@ -300,3 +300,192 @@ describe("bug #1621: a send that fails after the sign-in ended saves nothing", (
     expect(ui.waiting()).toBe(1);
   });
 });
+
+interface Notified {
+  body: string;
+  href: string | undefined;
+  click: () => void;
+}
+
+function observedShellUi() {
+  const notified: Notified[] = [];
+  const opened: string[] = [];
+  const ui = new ShellUi({
+    locale: () => "en",
+    online: () => online,
+    workspace: () => (owner ? { createNote: (note: IntakeNote) => createNote(note) } : null),
+    owner: () => owner,
+    outbox,
+    render: () => {},
+    cockpitWindow: () => null,
+    openCockpit: (href: string) => opened.push(href),
+    reloadCockpit: () => {},
+    notify: (content: { body?: string; href?: string }, click: () => void) =>
+      notified.push({ body: content.body ?? "", href: content.href, click }),
+    openExternal: () => {},
+    onError: (scope: string) => errors.push(scope),
+  } as unknown as Hooks);
+  const probe = ui as unknown as Probe & {
+    state(view: string): { signedIn: boolean; capture: { phase: string } };
+  };
+  return { ui, probe, notified, opened };
+}
+
+function idempotentServer() {
+  const items = new Map<string, string>();
+  const store = (note: IntakeNote) => {
+    posted.push(note);
+    const known = items.get(note.client_request_id);
+    if (known) return known;
+    const id = `item-${items.size + 1}`;
+    items.set(note.client_request_id, id);
+    return id;
+  };
+  return { items, store };
+}
+
+describe("bug #1621: a retried draft keeps its request", () => {
+  test("a lost response retried offline from the same draft leaves one Inbox item", async () => {
+    online = true;
+    const server = idempotentServer();
+    let lose = true;
+    createNote = async (note) => {
+      const id = server.store(note);
+      if (lose) {
+        lose = false;
+        throw new TypeError("fetch failed");
+      }
+      return id;
+    };
+    const { ui, probe } = shellUi();
+    ui.openCapture();
+    await send(probe, "lost response");
+    expect(probe.capture.phase).toBe("failed");
+    online = false;
+    await send(probe, "lost response");
+    expect(probe.capture.phase).toBe("queued");
+    online = true;
+    await ui.flushQueued();
+    await ui.flushQueued();
+    expect(ui.waiting()).toBe(0);
+    expect(server.items.size).toBe(1);
+    expect(new Set(posted.map((note) => note.client_request_id)).size).toBe(1);
+    expect(new Set(posted.map((note) => note.captured_at)).size).toBe(1);
+  });
+
+  test("a failed draft retried online reuses its request", async () => {
+    online = true;
+    const server = idempotentServer();
+    let fail = true;
+    createNote = async (note) => {
+      const id = server.store(note);
+      if (fail) {
+        fail = false;
+        throw new Error("502");
+      }
+      return id;
+    };
+    const { ui, probe } = shellUi();
+    ui.openCapture();
+    await send(probe, "retry me");
+    await send(probe, "retry me");
+    expect(probe.capture.phase).toBe("sent");
+    expect(server.items.size).toBe(1);
+  });
+
+  test("a changed draft after a failure is a new note", async () => {
+    online = true;
+    const server = idempotentServer();
+    let lose = true;
+    createNote = async (note) => {
+      const id = server.store(note);
+      if (lose) {
+        lose = false;
+        throw new TypeError("fetch failed");
+      }
+      return id;
+    };
+    const { ui, probe } = shellUi();
+    ui.openCapture();
+    await send(probe, "first");
+    await send(probe, "first, edited");
+    expect(server.items.size).toBe(2);
+  });
+
+  test("the same text in a new capture is a new note", async () => {
+    online = true;
+    const server = idempotentServer();
+    createNote = async (note) => server.store(note);
+    const { ui, probe } = shellUi();
+    ui.openCapture();
+    await send(probe, "again");
+    FakeWindow.all[0]?.close();
+    ui.openCapture();
+    await send(probe, "again");
+    expect(server.items.size).toBe(2);
+  });
+});
+
+describe("bug #1621: a late completion stays with its sign-in", () => {
+  const held = () => {
+    let resolve: (id: string) => void = () => {};
+    createNote = () =>
+      new Promise<string>((done) => {
+        resolve = done;
+      });
+    return (id: string) => resolve(id);
+  };
+
+  test("a queued note of A delivered after B signed in shows B no title and opens nothing", async () => {
+    const { ui, probe, notified, opened } = observedShellUi();
+    await send(probe, "private title from A");
+    online = true;
+    const resolve = held();
+    const flushing = ui.flushQueued();
+    ui.keepNotesOf([]);
+    owner = "owner-b";
+    resolve("A-item");
+    await flushing;
+    expect(notified).toEqual([]);
+    for (const entry of notified) entry.click();
+    expect(opened).toEqual([]);
+  });
+
+  test("an online send of A completed after B signed in shows B no title", async () => {
+    online = true;
+    const resolve = held();
+    const { ui, probe, notified } = observedShellUi();
+    ui.openCapture();
+    const pending = send(probe, "private title from A");
+    owner = "owner-b";
+    resolve("A-item");
+    await pending;
+    expect(notified).toEqual([]);
+  });
+
+  test("a notification click after the sign-in changed opens nothing", async () => {
+    online = true;
+    const { ui, probe, notified, opened } = observedShellUi();
+    ui.openCapture();
+    await send(probe, "note of A");
+    expect(notified.map((entry) => entry.body)).toEqual(["note of A"]);
+    owner = "owner-b";
+    notified[0]?.click();
+    expect(opened).toEqual([]);
+    owner = "owner-a";
+    notified[0]?.click();
+    expect(opened).toEqual(["/intake/item-1"]);
+  });
+});
+
+describe("bug #1621: a capture without a sign-in says so", () => {
+  test("revocation before submission marks the capture signed out", async () => {
+    const { ui, probe } = observedShellUi();
+    ui.openCapture();
+    expect(probe.state("capture").signedIn).toBe(true);
+    owner = null;
+    expect(probe.state("capture").signedIn).toBe(false);
+    await send(probe, "too late");
+    expect(outbox.entries).toEqual([]);
+  });
+});
