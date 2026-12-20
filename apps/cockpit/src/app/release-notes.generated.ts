@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "6823e92059d6647ca65de4d9d0b7b5730b0f94f4",
+  "source": "2aaf8244bd79ed4cea56dfc20a4aeef00636ad76",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2987,12 +2987,22 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Connection tests no longer cost you approvals. When you add, change or remove the path that SubKit uses to test a connection, your approved workflows stay approved and their schedules keep running.",
         "Real changes still ask. If a connector gets a new address or other settings that affect a workflow, SubKit still asks for your approval again."
       ]
+    },
+    {
+      "version": "v14.18.2",
+      "notes": [
+        "keep the live view in step with every browser task (#1614)"
+      ],
+      "highlights": [
+        "**The live view keeps up.** Every new browser task in a conversation now shows its own page, steps and status, from the first message of a new chat. You can stop it or take over the page each time.",
+        "**Clearer steps.** The chat says “Page opened” or “Handed over to you” instead of technical names, and a step you stopped reads as stopped, not as a problem."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
     "notes": [
-      "keep the live view in step with every browser task (#1614)"
+      "keep page addresses, paragraphs and stopped steps right in browser answers (#1617)"
     ],
     "highlights": null
   },
@@ -3452,6 +3462,12 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     "14.18.2": [
       "**The live view keeps up.** Every new browser task in a conversation now shows its own page, steps and status, from the first message of a new chat. You can stop it or take over the page each time.",
       "**Clearer steps.** The chat says “Page opened” or “Handed over to you” instead of technical names, and a step you stopped reads as stopped, not as a problem."
+    ],
+    "14.18.3": [
+      "**Answers keep the right address.** When you ask SubKit to open a page such as example.com, the answer names that page.",
+      "**Easier to read while SubKit works.** The first sentence appears right away, and the answer starts in its own paragraph.",
+      "**Stopped means stopped.** A browser step you stop is no longer shown as a problem, in SubKit Desktop and in the web Cockpit.",
+      "**You hear about a waiting browser step, even during quiet hours.** When SubKit needs you to take over in the browser, it notifies you before the step expires. If you paused notifications, it stays quiet."
     ]
   }
 };
