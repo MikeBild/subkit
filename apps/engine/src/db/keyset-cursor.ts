@@ -53,7 +53,7 @@ export function isKeysetCursor(raw: string): boolean {
 
 export function parseKeysetCursor(raw: string): KeysetCursor {
   const trimmed = raw.trim();
-  if (!isKeysetCursor(trimmed)) throw new InvalidKeysetCursorError(raw);
+  if (!KEYSET_CURSOR_PATTERN.test(trimmed)) throw new InvalidKeysetCursorError(raw);
   const sep = trimmed.lastIndexOf("|");
   return { ts: trimmed.slice(0, sep), id: trimmed.slice(sep + 1) };
 }

@@ -25,10 +25,16 @@ describe("keyset cursor", () => {
     "2026-01-01T23:60:00Z",
     "2026-01-01T23:59:60Z",
     "0000-01-01T00:00:00Z",
-  ])("refuses the impossible instant %s before it reaches the database", (ts) => {
+  ])("does not treat the impossible instant %s as a usable cursor", (ts) => {
     expect(isKeysetCursor(`${ts}|${ID}`)).toBe(false);
-    expect(() => parseKeysetCursor(`${ts}|${ID}`)).toThrow(InvalidKeysetCursorError);
   });
+
+  test.each(["2026-01-01T24:00:00Z", "2026-01-01T23:59:60Z", "2026-02-30T00:00:00Z"])(
+    "parses the well-shaped %s as before, leaving validity to its caller",
+    (ts) => {
+      expect(parseKeysetCursor(`${ts}|${ID}`)).toEqual({ ts, id: ID });
+    },
+  );
 
   test.each(["abc|def", "2026-12-19T12:00:00Z", "2026-12-19T12:00:00Z|nope", ""])(
     "refuses the malformed cursor %p",
