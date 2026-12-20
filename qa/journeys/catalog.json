@@ -38636,7 +38636,7 @@
       "given": "The Engine of the release pin runs from the subject's assets on its own PostgreSQL with a scripted OpenAI-compatible model endpoint; the real SubKit Desktop runner bundle from the subject's assets (subkit-desktop-runner.cjs) runs as a desktop device of the person with personal use on, the shop allowed and a fake agent-browser tool that shows a synthetic checkout page; the person's card is in their vault.",
       "action": "The chat reaches the payment step of a shop with browser_pay.",
       "expected": "The step waits for the owner's security code; nothing is paid without it.",
-      "readback": "The fake browser's call log and device_commands (the device read the checkout page; no pay command and no input reached it); the person's pending payments over GET /v1/vault/payments; SQL vault_payments status and approved_at and the turn's pending confirmation in conversation_elicitations after the owner did not answer.",
+      "readback": "The fake browser's call log and device_commands (the device read the checkout page; no pay command and no input reached it); the person's pending payments over GET /v1/vault/payments; SQL vault_payments status and approved_at and the turn's pending confirmation in conversation_elicitations while the owner does not answer, and the payment after the owner answers its card with a plain yes without the code.",
       "channel": "Black-box launcher suite: Engine HTTP API, the scripted model endpoint's recorded requests, the fake browser tool's call log and SQL on the Engine database",
       "status": "automated",
       "criteria": [

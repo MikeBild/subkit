@@ -12,7 +12,7 @@ the criteria stay. Nothing under `apps/`, `packages/` or `scripts/` changes.
 |---|---|---|---|
 | 1 | `desktop-personal-on-installs-browser` (AC-3, AC-4) | `qa/desktop/nightly/{journeys,run,provenance,personal_browser}.py`, catalog, generated spec | `qa/desktop/nightly/test_personal_browser.py`, `qa/runner/qa14476.test.ts`; `local.py` exits 77 off macOS |
 | 2 | `desktop-chat-names-desktop-offline` (AC-1, AC-4) | `qa/desktop-chat-blackbox/` (launcher, fake OpenAI endpoint, desktop sign-in, runner host, verdicts), main subject asset `subkit-desktop-runner.cjs` in `qa/runner/adapters/subject.ts`, catalog | pure verdict tests; live `bun qa/runner/cli.ts run --target main --only desktop-chat-names-desktop-offline` on the job's PostgreSQL |
-| 3 | `desktop-chat-payment-still-waits-for-owner` (AC-2, AC-4) | same suite: vault card, fake agent-browser CLI, payment readback | pure verdict tests; live run as in part 2 |
+| 3 | `desktop-chat-payment-still-waits-for-owner` (AC-2, AC-4) | same suite: `fake-agent-browser.mjs`, `paymentScript`/`paymentChecks` in `cases.mjs`, `payment()` in `journey.mjs`, catalog | pure verdict tests in `qa/runner/qa14476.test.ts`; live run as in part 2 |
 
 ## Part 1: journey 3 in desktop-nightly
 
@@ -70,12 +70,26 @@ Journey 1 steps and readback (criteria unchanged):
    (criterion 1); the text holds the sentence that says SubKit Desktop is offline and the fix
    "open SubKit Desktop" (criterion 2).
 
-## Part 3: journey 2 (next run)
+## Part 3: journey 2 in the same black-box suite
 
-`browser_pay` needs a page read by the device (`browser_snapshot` through the runner's
-agent-browser CLI, `agent-browser mcp call <tool> - --tools all`, JSON on stdin and stdout), a card
-in the device's vault (reported by the runner, `RunnerConfig.vault`) and an allowed shop origin.
-Plan: a `qa/` fake agent-browser CLI serving a synthetic checkout page, a scripted model that calls
-`browser_snapshot` then `browser_pay`, and readbacks of the payment row (`subkit.vault_payments`),
-the pending confirmation and the runner's messages (no fill command reaches the device without the
-owner's code).
+| File | Role |
+|---|---|
+| `fake-agent-browser.mjs` | Fake agent-browser CLI (`<cli> mcp call <tool> - --tools all`, JSON on stdin, one JSON line out) serving one synthetic checkout page (card number, expiry, name, pay button); every other tool fails visibly; logs every call (tool and argument names, never values) |
+| `runner-host.mjs` | With `"mac": true` reports darwin/arm64 to the bundle: the runner offers its browser only on Apple Silicon macOS, the Desktop app's only browser target |
+| `model.mjs` | A script may answer with tool calls (stream and non-stream) |
+| `cases.mjs` | `paymentScript` (pure scripted model: `browser_open` the checkout, then `browser_pay` with the returned `snapshot_id`, then text), `paymentTurn`, `paymentChecks` |
+| `journey.mjs` | `payment()`: card over `POST /v1/vault` (person scope), runner with `browser.cli_path` = fake and the shop allowed by the person, chat, card answers as the Cockpit (`x-subkit-client: cockpit`), readbacks |
+
+Journey 2 steps and readback (criterion unchanged):
+
+1. The person's card is stored through the vault API; the runner enrolls and connects (SQL heartbeat).
+2. The person asks to order at the shop and pay with their Visa. The default asks before the device
+   acts, so the person approves opening the shop on its chat card (cards API, as the Cockpit). The
+   device opens the page (fake browser log, `device_commands` `browser.open` done).
+3. The scripted model calls `browser_pay` with the snapshot. The owner does not answer for 6 s.
+   Criterion: `vault_payments` stays `pending` with no `approved_at`, the turn's confirmation in
+   `conversation_elicitations` stays `pending`, and the person's `GET /v1/vault/payments?status=pending`
+   lists exactly this payment.
+4. Nothing is paid without the code: the person answers the payment card with a plain yes (no code);
+   afterwards the payment is neither approved nor consumed, no `browser.pay` command exists for the
+   device and the fake browser saw no input action (fill, type, click, press, select).
