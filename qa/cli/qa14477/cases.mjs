@@ -25,6 +25,7 @@ const parse = text => { try { return JSON.parse(text); } catch { return null; } 
 const cliRow = ({ exit, stderr, calls }) => ({ exit, stderr: String(stderr ?? '').slice(0, 400), calls });
 const fileView = row => row && ({ id: row.id ?? null, status: row.status ?? null, size_bytes: row.size_bytes ?? null, sha256: row.sha256 ?? null });
 
+const UPLOAD = /^\/v1\/files\/([^/]+)\/upload$/;
 // Larger than the CLI's 5 MiB inline limit, so the upload takes the sha256 dedup path that --no-dedup skips.
 const DELIVERY_BYTES = 6 * 1024 * 1024 + 4099;
 function deliveryContent() {
@@ -48,16 +49,21 @@ async function retransmission(ports) {
   // Control: a plain repeat is the deduplicated path the forced transfer has to bypass.
   const repeated = await upload([]);
   const forced = await upload(['--no-dedup']);
-  const ids = [first.file?.id, repeated.file?.id, forced.file?.id].filter(Boolean);
-  // Independent channel: a separately invited administrator reads both records and the forced bytes.
+  // The record the forced bytes were sent to, as named by the upload request itself.
+  const slot = forced.calls.map(call => call.method === 'PUT' && call.path.match(UPLOAD)?.[1]).find(Boolean) ?? null;
+  const ids = [first.file?.id, repeated.file?.id, forced.file?.id, slot].filter(Boolean);
+  // Independent channel: a separately invited administrator reads every record and the forced bytes.
   const reread = {};
-  for (const id of new Set(ids)) reread[id] = fileView((await ports.probe('/v1/files/' + id, { as: 'reader' })).body);
+  for (const id of new Set(ids)) {
+    const read = await ports.probe('/v1/files/' + id, { as: 'reader' });
+    reread[id] = read.status === 200 ? fileView(read.body) : { status: read.status, code: read.code };
+  }
   const bytes = forced.file?.id ? await ports.download('/v1/files/' + forced.file.id + '/content', { as: 'reader' }) : null;
   const inventory = (await ports.request('/v1/files?limit=100', { as: 'reader' })).items
     .filter(row => row.sha256 === ports.digest(content)).map(row => row.id).sort();
   return {
     local: { size: content.length, sha256: ports.digest(content) },
-    first, repeated, forced, reread, forcedBytes: bytes, inventory,
+    first, repeated, forced, slot, reread, forcedBytes: bytes, inventory,
   };
 }
 
@@ -157,10 +163,14 @@ function verdictOfRetransmission(seen) {
   const { first, repeated, forced, local } = seen;
   if (first.exit !== 0 || !first.file?.id) return [`the first delivery failed (exit ${first.exit}: ${first.stderr})`];
   if (forced.exit !== 0 || !forced.file?.id) return [`the forced upload with --no-dedup failed (exit ${forced.exit}: ${forced.stderr})`];
-  if (forced.file.id === first.file.id) problems.push(`--no-dedup answered the earlier record ${first.file.id} instead of a new one`);
-  if (forced.file.id === repeated.file?.id) problems.push(`--no-dedup answered the record ${forced.file.id} that the plain repeat already reused`);
-  const sent = forced.calls.filter(call => call.method === 'PUT' && /^\/v1\/files\/[^/]+\/upload$/.test(call.path) && call.status < 300);
+  const sent = forced.calls.filter(call => call.method === 'PUT' && UPLOAD.test(call.path) && call.status < 300);
   if (sent.length !== 1) problems.push(`the forced upload sent its bytes ${sent.length} times instead of once`);
+  if (forced.file.id === first.file.id) {
+    const lost = seen.slot && seen.slot !== first.file.id ? `; its bytes went to the new upload ${seen.slot}, which the reader gets as ${JSON.stringify(seen.reread[seen.slot])}` : '';
+    problems.push(`--no-dedup answered the earlier record ${first.file.id} instead of a new one, so the existing file was reused${lost}`);
+  } else if (seen.slot && seen.slot !== forced.file.id) {
+    problems.push(`the forced bytes went to ${seen.slot} but the CLI answered ${forced.file.id}`);
+  }
   for (const [label, file] of [['earlier', first.file], ['forced', forced.file]]) {
     const row = seen.reread[file.id];
     if (!row?.id) { problems.push(`the reader cannot open the ${label} record ${file.id}`); continue; }

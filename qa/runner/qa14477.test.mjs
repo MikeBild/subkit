@@ -11,7 +11,7 @@ const digest = (content) => createHash("sha256").update(content).digest("hex");
 
 for (const [index, id] of ids.entries()) {
   test(`AC-${index + 1}/AC-4: ${id} is automated in the launcher suite that --only selects`, () => {
-    expect(journey(id)?.status).toBe("automated");
+    expect(journey(id)?.status).toBe(index === 0 ? "known-failing" : "automated");
     expect(journey(id).suite).toBe(suiteName);
     expect(journey(id).criteria).toEqual([expected[index]]);
     expect(journey(id).expected).toBe(expected[index]);
@@ -33,6 +33,11 @@ test("AC-1..AC-3: the launcher suite runs local.sh and lists exactly the three j
   expect(suite.command).toEqual(["bash", "qa/cli/qa14477/local.sh"]);
   expect(suite.cases).toEqual(ids);
   expect(suite.cleanupReceipt).toBe(true);
+});
+
+test("AC-1: the forced retransmission stays as known-failing with its observed defect", () => {
+  expect(journey(ids[0]).reason).toContain("--no-dedup");
+  expect(journey(ids[0]).reason).toContain("finalize");
 });
 
 test("AC-3: the approved English criterion replaces the German one", () => {
@@ -65,6 +70,15 @@ function engine(faults = {}) {
     const existing = [...files.values()].find((row) => row.sha256 === sha256);
     if (dedup && existing) return run(json(existing), [{ method: "POST", path: "/v1/files/batch-create", status: 201 }]);
     const id = next("fid");
+    if (faults.foldAtFinalize && existing) {
+      // The bytes reach a new upload, which finalize drops in favour of the existing record.
+      const { bytes: _, ...view } = existing;
+      return run(json(view), [
+        { method: "POST", path: "/v1/files/batch-create", status: 201 },
+        { method: "PUT", path: `/v1/files/${id}/upload`, status: 200 },
+        { method: "POST", path: `/v1/files/${id}/finalize`, status: 200 },
+      ]);
+    }
     const row = { id, status: "ready", size_bytes: bytes.length, sha256, bytes };
     files.set(id, row);
     const sent = faults.noBytesSent ? [] : [{ method: "PUT", path: `/v1/files/${id}/upload`, status: 200 }];
@@ -208,6 +222,14 @@ test("AC-1: --no-dedup that answers the earlier record fails", async () => {
   const row = await verdict(0, { noDedupIgnored: true });
   expect(row.status).toBe("failed");
   expect(row.actual).toContain("--no-dedup answered the earlier record");
+});
+
+test("AC-1: a forced upload whose bytes finalize folds into the earlier record fails and names the dropped upload", async () => {
+  const row = await verdict(0, { foldAtFinalize: true });
+  expect(row.status).toBe("failed");
+  expect(row.actual).toContain("the existing file was reused");
+  expect(row.actual).toContain(`its bytes went to the new upload ${row.observation.slot}`);
+  expect(row.observation.reread[row.observation.slot]).toEqual({ status: 404, code: "not_found" });
 });
 
 test("AC-1: a new record without a byte transfer fails", async () => {
