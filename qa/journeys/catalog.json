@@ -6610,6 +6610,24 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14479-http-audit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-audit/qa14479/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "auditor-identifies-used-api-key-after-rotation",
+        "auditor-partitions-events-at-exact-utc-cutoff",
+        "auditor-reopens-original-execution-caller-after-member-deactivation"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14475-cockpit": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -24374,39 +24392,41 @@
       "id": "auditor-identifies-used-api-key-after-rotation",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "Verwendeten API-Schlüssel nach der Rotation im Audit zuordnen",
+      "goal": "Attribute audit events to the API key actually used after a rotation",
       "given": "Signed v12.1.6 Engine on Managed Cloud Linux, synthetic fixtures, independent readback, verified teardown.",
       "action": "Use a replacement key for the same person, revoke the original, and independently distinguish the existing events by the verified key that performed each action.",
       "expected": "After rotation, filters by the original and replacement key distinguish the two events and entry details identify the verified key and same user.",
-      "readback": "Nach Widerruf des alten Schlüssels lieferte jeder Schlüsselfilter genau seinen Eintrag. Die Details zeigten dieselbe Person mit jeweils der tatsächlich verwendeten Schlüssel-ID.",
+      "readback": "After the original key was revoked, each key filter returned exactly its own entry. The entry details showed the same person with the key ID that was actually used.",
       "channel": "Published HTTP audit list and independent entry detail",
       "source": {
-        "path": "qa/exploratory/audit-filter-contract/journey.mjs",
-        "line": 98
+        "path": "qa/http-audit/qa14479/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "After rotation, filters by the original and replacement key distinguish the two events and entry details identify the verified key and same user."
-      ]
+      ],
+      "suite": "launcher-qa14479-http-audit"
     },
     {
       "id": "auditor-partitions-events-at-exact-utc-cutoff",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "Audit-Fenster am exakten UTC-Zeitpunkt teilen",
+      "goal": "Split an audit window at the exact UTC instant",
       "given": "Signed v12.1.6 Engine on Managed Cloud Linux, synthetic fixtures, independent readback, verified teardown.",
       "action": "Split a persisted audit window at the exact event timestamp and assign the boundary entry to the later window exactly once.",
       "expected": "An audit row at the exposed timestamp is excluded by ts_to at that exact UTC instant and appears only in the following window.",
-      "readback": "Die erste Abfrage enthielt nur den früheren Eintrag. Der Grenzfall erschien genau einmal im Folgefenster. Nach Anheben der Obergrenze um eine Millisekunde lieferte die erste Abfrage beide Einträge.",
+      "readback": "The first query held only the earlier entry. The boundary entry appeared exactly once in the following window. Raising the upper bound by one millisecond returned both entries in the first query.",
       "channel": "Published HTTP audit list and independent entry detail",
       "source": {
-        "path": "qa/exploratory/audit-filter-contract/journey.mjs",
-        "line": 83
+        "path": "qa/http-audit/qa14479/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An audit row at the exposed timestamp is excluded by ts_to at that exact UTC instant and appears only in the following window."
-      ]
+      ],
+      "suite": "launcher-qa14479-http-audit"
     },
     {
       "id": "auditor-reopens-original-execution-caller-after-member-deactivation",
@@ -24419,13 +24439,14 @@
       "readback": "The former member’s key no longer authenticated. A separate administrator reopened the same successful execution and read the unchanged caller ID and caller kind.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/people-delivery-and-history/journey.mjs",
-        "line": 92
+        "path": "qa/http-audit/qa14479/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Deactivating an active member preserves the successful execution and its stored caller when a different administrator reopens it."
-      ]
+      ],
+      "suite": "launcher-qa14479-http-audit"
     },
     {
       "id": "auditor-scopes-mixed-resource-category-to-selected-types",

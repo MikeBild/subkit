@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 214 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 217 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -27,9 +27,9 @@
 | [appointment-select-later-dst-fold](appointment-select-later-dst-fold.md) | Resolve a doubled local appointment time unambiguously | automated |
 | [auditor-distinguishes-failed-and-successful-execution-completions](auditor-distinguishes-failed-and-successful-execution-completions.md) | Separate failed and successful completions in the audit log | automated |
 | [auditor-finds-renamed-task-by-historical-unicode-name](auditor-finds-renamed-task-by-historical-unicode-name.md) | Find the audit entries of a renamed task by its former name | automated |
-| [auditor-identifies-used-api-key-after-rotation](auditor-identifies-used-api-key-after-rotation.md) | Verwendeten API-Schlüssel nach der Rotation im Audit zuordnen | spec only |
-| [auditor-partitions-events-at-exact-utc-cutoff](auditor-partitions-events-at-exact-utc-cutoff.md) | Audit-Fenster am exakten UTC-Zeitpunkt teilen | spec only |
-| [auditor-reopens-original-execution-caller-after-member-deactivation](auditor-reopens-original-execution-caller-after-member-deactivation.md) | After deactivating an active member, reopen an existing workflow execution as an administrator and retain its stored caller identity. | spec only |
+| [auditor-identifies-used-api-key-after-rotation](auditor-identifies-used-api-key-after-rotation.md) | Attribute audit events to the API key actually used after a rotation | automated |
+| [auditor-partitions-events-at-exact-utc-cutoff](auditor-partitions-events-at-exact-utc-cutoff.md) | Split an audit window at the exact UTC instant | automated |
+| [auditor-reopens-original-execution-caller-after-member-deactivation](auditor-reopens-original-execution-caller-after-member-deactivation.md) | After deactivating an active member, reopen an existing workflow execution as an administrator and retain its stored caller identity. | automated |
 | [auditor-scopes-mixed-resource-category-to-selected-types](auditor-scopes-mixed-resource-category-to-selected-types.md) | Audit-Einträge aus zwei Ressourcentypen gemeinsam auswählen | spec only |
 | [auditor-traces-api-origin-through-queue-execution](auditor-traces-api-origin-through-queue-execution.md) | API-Ursprung eines durch die Queue ausgeführten Laufs nachvollziehen | spec only |
 | [berlin-booking-cutoff](berlin-booking-cutoff.md) | Buchungsgrenze in der Berliner Zeitumstellung auflösen | spec only |
