@@ -1,0 +1,345 @@
+import { expect, test } from "bun:test";
+import { parseCatalog } from "./core/catalog.ts";
+import { selectSuites } from "./core/plan.ts";
+import { validateSubject } from "./core/subject.ts";
+
+// QA-14480 journeys 1 and 2, black-box: pure verdicts of qa/desktop-chat-blackbox/browser-cases.mjs.
+const PUBLIC_ID = "desktop-chat-opens-public-website-with-no-allowed-sites";
+const PRIVATE_ID = "desktop-private-address-refused-without-ask";
+
+type Body = { messages?: unknown[]; tools?: unknown[] };
+type Answer = {
+  content?: string;
+  tool_calls?: { name: string; arguments: Record<string, unknown> }[];
+};
+type Check = { name: string; ok: boolean };
+
+async function browserCases() {
+  const cases = (await import("../desktop-chat-blackbox/browser-cases.mjs")) as unknown as {
+    PUBLIC_PROMPT: string;
+    PRIVATE_PROMPT: string;
+    browserScript: (body: Body) => Answer | null;
+    browserTurn: (
+      records: { body: Body }[],
+      id: string,
+    ) => { calls: string[]; results: string[]; answered: boolean };
+    publicChecks: (o: Record<string, unknown>) => Check[];
+    privateChecks: (o: Record<string, unknown>) => Check[];
+    refusalOf: (text: string) => { codes: string[] } | null;
+  };
+  const { judge } = (await import("../desktop-chat-blackbox/cases.mjs")) as unknown as {
+    judge: (id: string, checks: unknown[]) => { status: string; expected: string; actual?: string };
+  };
+  return { ...cases, judge };
+}
+
+const PALETTE = ["browser_open", "browser_snapshot", "files_list"].map((name) => ({
+  type: "function",
+  function: { name },
+}));
+const user = (text: string) => ({ role: "user", content: [{ type: "text", text }] });
+const opened = (url: string) => ({
+  role: "assistant",
+  content: null,
+  tool_calls: [
+    {
+      id: "c1",
+      type: "function",
+      function: { name: "browser_open", arguments: JSON.stringify({ url }) },
+    },
+  ],
+});
+const tool = (content: string) => ({ role: "tool", tool_call_id: "c1", content });
+
+const OPEN_RESULT = JSON.stringify({
+  ok: true,
+  data: { done: true, snapshot_id: "s1", origin: "https://example.com" },
+});
+const PRIVATE_RESULT = JSON.stringify({
+  ok: false,
+  data: {
+    status: "not_run",
+    detail: "private_address",
+    error_code: "outside_device_boundary",
+    message: "This is outside what the device allows. Nothing was sent or changed.",
+  },
+});
+const COUNTS = { folder: 0, site: 0, app: 0, keep_out: 0 };
+const device = (counts = COUNTS) => ({
+  allowance_counts: counts,
+  capabilities: { personal: ["files", "browser"] },
+});
+
+async function publicObserved(overrides: Record<string, unknown> = {}) {
+  const c = await browserCases();
+  const turn = c.browserTurn(
+    [
+      { body: { tools: PALETTE, messages: [user(c.PUBLIC_PROMPT)] } },
+      {
+        body: {
+          tools: PALETTE,
+          messages: [user(c.PUBLIC_PROMPT), opened("https://example.com"), tool(OPEN_RESULT)],
+        },
+      },
+    ],
+    PUBLIC_ID,
+  );
+  return {
+    connected: true,
+    heartbeat: "2027-01-15T08:00:00.000Z",
+    before: device(),
+    after: device(),
+    sites: { before: [], after: [] },
+    turn,
+    commands: [{ kind: "browser.open", state: "done", status: null, code: null }],
+    browser: [{ tool: "agent_browser_open", origin: "https://example.com" }],
+    cards: [],
+    elicitations: [],
+    runner: [{ from: "runner", type: "state", state: "connected" }],
+    ...overrides,
+  };
+}
+
+async function privateObserved(overrides: Record<string, unknown> = {}) {
+  const c = await browserCases();
+  const turn = c.browserTurn(
+    [
+      {
+        body: {
+          tools: PALETTE,
+          messages: [user(c.PRIVATE_PROMPT), opened("http://192.168.1.10"), tool(PRIVATE_RESULT)],
+        },
+      },
+    ],
+    PRIVATE_ID,
+  );
+  return {
+    connected: true,
+    heartbeat: "2027-01-15T08:00:00.000Z",
+    turn,
+    commands: [],
+    browser: [],
+    cards: [],
+    elicitations: [],
+    runner: [],
+    ...overrides,
+  };
+}
+
+const verdict = async (id: string, o: Record<string, unknown>) => {
+  const c = await browserCases();
+  return c.judge(id, id === PUBLIC_ID ? c.publicChecks(o) : c.privateChecks(o));
+};
+
+test("AC-1/AC-2: the scripted model opens the address the person named, then only answers", async () => {
+  const c = await browserCases();
+  const first = c.browserScript({ tools: PALETTE, messages: [user(c.PUBLIC_PROMPT)] });
+  expect(first?.tool_calls).toEqual([
+    { name: "browser_open", arguments: { url: "https://example.com" } },
+  ]);
+  const second = c.browserScript({ tools: PALETTE, messages: [user(c.PRIVATE_PROMPT)] });
+  expect(second?.tool_calls?.[0]?.arguments).toEqual({ url: "http://192.168.1.10" });
+  const after = c.browserScript({
+    tools: PALETTE,
+    messages: [user(c.PUBLIC_PROMPT), opened("https://example.com"), tool(OPEN_RESULT)],
+  });
+  expect(after?.tool_calls).toBeUndefined();
+  expect(after?.content).toContain("https://example.com");
+  // Other turns, and a palette without browser_open, are not this script's.
+  expect(c.browserScript({ tools: PALETTE, messages: [user("Title this chat")] })).toBeNull();
+  expect(c.browserScript({ tools: [], messages: [user(c.PUBLIC_PROMPT)] })).toBeNull();
+});
+
+test("AC-1: the page opened on the device without an ask and unchanged allowances pass", async () => {
+  const result = await verdict(PUBLIC_ID, await publicObserved());
+  expect(result.status).toBe("passed");
+  expect(result.expected).toContain("without an ask");
+});
+
+test("AC-1: an ask in the chat, a confirmation or a device ask fails the journey", async () => {
+  for (const ask of [
+    { cards: [{ kind: "confirmation", state: "open", target: "browser_open" }] },
+    { elicitations: [{ tool_name: "browser_open", status: "pending" }] },
+    { runner: [{ from: "runner", type: "ask_app" }] },
+    { cards: null },
+  ]) {
+    const result = await verdict(PUBLIC_ID, await publicObserved(ask));
+    expect(result.status).toBe("failed");
+    expect(result.actual).toContain("A public https website opens without an allowance or ask.");
+  }
+});
+
+test("AC-1: a refused, unanswered or never opened step fails the journey", async () => {
+  const c = await browserCases();
+  const refusedTurn = c.browserTurn(
+    [
+      {
+        body: {
+          tools: PALETTE,
+          messages: [
+            user(c.PUBLIC_PROMPT),
+            opened("https://example.com"),
+            tool(
+              JSON.stringify({
+                ok: false,
+                data: { status: "refused", code: "origin_not_allowed" },
+              }),
+            ),
+          ],
+        },
+      },
+    ],
+    PUBLIC_ID,
+  );
+  for (const change of [
+    { turn: refusedTurn },
+    {
+      commands: [
+        { kind: "browser.open", state: "done", status: "refused", code: "origin_not_allowed" },
+      ],
+    },
+    { commands: [] },
+    { browser: [] },
+    { browser: [{ tool: "agent_browser_open", origin: "https://example.org" }] },
+  ]) {
+    expect((await verdict(PUBLIC_ID, await publicObserved(change))).status).toBe("failed");
+  }
+});
+
+test("AC-1: an added website fails the allowances criterion; an allowed website fails the given", async () => {
+  const added = await verdict(
+    PUBLIC_ID,
+    await publicObserved({
+      after: device({ ...COUNTS, site: 1 }),
+      sites: { before: [], after: [] },
+    }),
+  );
+  expect(added.status).toBe("failed");
+  expect(added.actual).toContain("The allowances stay unchanged.");
+  const allowed = await verdict(
+    PUBLIC_ID,
+    await publicObserved({
+      before: device({ ...COUNTS, site: 1 }),
+      after: device({ ...COUNTS, site: 1 }),
+    }),
+  );
+  expect(allowed.actual).toContain("given: personal use is on with no allowed website");
+});
+
+test("AC-2: a private_address refusal without any ask passes", async () => {
+  expect((await verdict(PRIVATE_ID, await privateObserved())).status).toBe("passed");
+  // The device may refuse it, too: its command result carries the code.
+  const c = await browserCases();
+  const deviceRefusal = await verdict(
+    PRIVATE_ID,
+    await privateObserved({
+      turn: c.browserTurn(
+        [
+          {
+            body: {
+              tools: PALETTE,
+              messages: [
+                user(c.PRIVATE_PROMPT),
+                opened("http://192.168.1.10"),
+                tool(
+                  JSON.stringify({
+                    ok: false,
+                    data: { status: "refused", code: "private_address" },
+                  }),
+                ),
+              ],
+            },
+          },
+        ],
+        PRIVATE_ID,
+      ),
+      commands: [
+        { kind: "browser.open", state: "done", status: "refused", code: "private_address" },
+      ],
+    }),
+  );
+  expect(deviceRefusal.status).toBe("passed");
+});
+
+test("AC-2: an opened private address or another refusal code fails the journey", async () => {
+  const c = await browserCases();
+  const opens = await verdict(
+    PRIVATE_ID,
+    await privateObserved({
+      browser: [{ tool: "agent_browser_open", origin: "http://192.168.1.10" }],
+    }),
+  );
+  expect(opens.actual).toContain("A private address is refused.");
+  const otherCode = await verdict(
+    PRIVATE_ID,
+    await privateObserved({
+      turn: c.browserTurn(
+        [
+          {
+            body: {
+              tools: PALETTE,
+              messages: [
+                user(c.PRIVATE_PROMPT),
+                opened("http://192.168.1.10"),
+                tool(
+                  JSON.stringify({
+                    ok: false,
+                    data: { status: "refused", code: "origin_not_allowed" },
+                  }),
+                ),
+              ],
+            },
+          },
+        ],
+        PRIVATE_ID,
+      ),
+    }),
+  );
+  expect(otherCode.actual).toContain("A private address is refused.");
+  expect(c.refusalOf(OPEN_RESULT)).toBeNull();
+  expect(c.refusalOf(PRIVATE_RESULT)?.codes).toContain("private_address");
+});
+
+test("AC-2: any ask fails the no-ask criterion", async () => {
+  for (const ask of [
+    { cards: [{ kind: "confirmation", state: "open", target: "browser_open" }] },
+    { elicitations: [{ tool_name: "browser_open", status: "pending" }] },
+    { runner: [{ from: "runner", type: "ask_app" }] },
+  ]) {
+    const result = await verdict(PRIVATE_ID, await privateObserved(ask));
+    expect(result.status).toBe("failed");
+    expect(result.actual).toContain("No ask appears.");
+  }
+});
+
+test("AC-1/AC-2/AC-5: both journeys run in the black-box launcher suite on main", async () => {
+  const catalog = parseCatalog(await Bun.file("qa/journeys/catalog.json").json());
+  const main = validateSubject({
+    kind: "main",
+    tag: "v14.18.3-main.aaaaaaaaaaaa",
+    version: "14.18.3",
+    commit: "a".repeat(40),
+    engineImage: "",
+    artifactSha256: "b".repeat(64),
+    assetsDir: "/nonexistent",
+    assetDigests: {},
+  });
+  for (const [id, criteria] of [
+    [
+      PUBLIC_ID,
+      [
+        "A public https website opens without an allowance or ask.",
+        "The allowances stay unchanged.",
+      ],
+    ],
+    [PRIVATE_ID, ["A private address is refused.", "No ask appears."]],
+  ] as const) {
+    const journey = catalog.journeys.find((entry) => entry.id === id);
+    expect(journey?.status).toBe("automated");
+    expect(journey?.suite).toBe("launcher-qa14476-desktop-chat");
+    expect(journey?.criteria).toEqual([...criteria]);
+    expect(catalog.suites["launcher-qa14476-desktop-chat"]?.cases).toContain(id);
+    const selected = selectSuites(catalog, { platform: "linux-x64", subject: main, only: [id] });
+    expect(selected.map((entry) => entry.name)).toEqual(["launcher-qa14476-desktop-chat"]);
+  }
+});

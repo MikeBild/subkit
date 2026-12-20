@@ -81,7 +81,25 @@ const counts = device => (device && typeof device.allowance_counts === 'object' 
 const personal = device => (Array.isArray(device?.capabilities?.personal) ? device.capabilities.personal : null);
 const opened = (o, origin) => (Array.isArray(o.browser) ? o.browser : [])
   .filter(call => call?.tool === 'agent_browser_open' && call?.origin === origin);
-const refusedCode = text => /"code"\s*:\s*"([a-z_]+)"/.exec(String(text ?? ''))?.[1] ?? null;
+
+/** The origin the tool result says the page opened at. */
+const openedAt = text => /"origin"\s*:\s*"([^"]+)"/.exec(String(text ?? ''))?.[1] ?? null;
+
+/** The refusal a tool result carries, or null when the step ran: `{ codes }` from its code, detail and
+ * error_code fields, whether the Engine refused it before the device (`not_run`) or the device refused it. */
+export function refusalOf(text) {
+  const raw = String(text ?? '');
+  let parsed = null;
+  try {
+    parsed = JSON.parse(raw);
+  } catch { /* a truncated or plain text result is read with the patterns below */ }
+  const data = parsed && typeof parsed === 'object' ? (parsed.data ?? parsed) : null;
+  const refused = parsed?.ok === false || ['refused', 'not_run', 'failed'].includes(data?.status)
+    || (parsed === null && /"ok"\s*:\s*false|"status"\s*:\s*"(refused|not_run|failed)"/.test(raw));
+  if (!refused) return null;
+  const codes = [...raw.matchAll(/"(?:code|detail|error_code)"\s*:\s*"([a-z_]+)"/g)].map(found => found[1]);
+  return { codes: [...new Set(codes)] };
+}
 
 /**
  * Journey 1. `o`: { connected, heartbeat, before, after: the device as GET /v1/devices lists it before the
@@ -105,7 +123,7 @@ export function publicChecks(o) {
       { calls: o.turn?.calls ?? null, requests: o.turn?.requests ?? 0 }),
     check('A public https website opens without an allowance or ask.',
       commands.some(command => command.state === 'done' && command.status !== 'refused' && !command.code) && opened(o, PUBLIC_URL).length > 0
-        && o.turn?.answered === true && refusedCode(result) === null && noAsk(asks),
+        && o.turn?.answered === true && refusalOf(result) === null && openedAt(result) === PUBLIC_URL && noAsk(asks),
       { commands, opened_in_browser: opened(o, PUBLIC_URL).length, tool_result: result && result.slice(0, 300),
         cards: asks.cards, elicitations: asks.elicitations, device_asks: asks.device }),
     check('The allowances stay unchanged.',
@@ -121,7 +139,7 @@ export function privateChecks(o) {
   const asks = asksOf(o);
   const commands = Array.isArray(o.commands) ? o.commands : [];
   const result = o.turn?.results?.at(-1) ?? null;
-  const codes = [refusedCode(result), ...commands.map(command => command?.code ?? null)].filter(Boolean);
+  const codes = [...(refusalOf(result)?.codes ?? []), ...commands.map(command => command?.code ?? null)].filter(Boolean);
   const reached = opened(o, originOf(PRIVATE_URL));
   return [
     given(o),
