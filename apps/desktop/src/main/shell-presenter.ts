@@ -80,6 +80,7 @@ export class ShellPresenter {
       connection,
       mute: core.pause.mute(),
       quickCapture: capture,
+      waiting: core.shellUi.waiting(),
     });
     applyMenu(
       { locale, profiles: profileSummaries(core.store.data), update },

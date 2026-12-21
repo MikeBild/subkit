@@ -123,7 +123,7 @@ Drück irgendwo ⌥ Leertaste oder wähle **Schnellnotiz …** in der Menüleist
 1. Schreib deine Notiz.
 2. Drück ⌘ ↩ oder wähle **In den Eingang**. Esc schließt das Fenster, ohne zu senden.
 
-Du liest „Notiz im Eingang“. Dort wartet die Notiz auf deine Prüfung, wie in „Ideen sammeln und in Wissen oder Skills verwandeln“ beschrieben.
+Du liest „Notiz im Eingang“. Dort wartet die Notiz auf deine Prüfung, wie in „Ideen sammeln und in Wissen oder Skills verwandeln“ beschrieben. Ohne Verbindung zum Server liest du „Gespeichert. Die Notiz wird gesendet, sobald die Verbindung zurück ist.“ und die Menüleiste zeigt „1 Notiz wartet auf das Senden“, bis SubKit sie nach der Rückkehr der Verbindung einmal zugestellt hat.
 
 ### Dateien ablegen: „Wohin damit?“
 

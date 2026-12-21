@@ -26,6 +26,7 @@ export class ProfileStore {
   constructor(
     private readonly path: string,
     private readonly onError: (error: unknown) => void,
+    private readonly onChange: (data: StoreData) => void = () => {},
   ) {}
 
   load(): void {
@@ -38,6 +39,7 @@ export class ProfileStore {
 
   update(change: (data: StoreData) => StoreData, urgent = true): void {
     this.current = change(this.current);
+    this.onChange(this.current);
     if (urgent) {
       this.flush();
       return;

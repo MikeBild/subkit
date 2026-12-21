@@ -37,13 +37,14 @@ export function useShell() {
         sheet: state.view === "sheet" ? state.sheet : null,
       },
       online: state.online,
+      signedIn: state.signedIn,
       capture: state.capture,
     },
     a: {
       setUi: (patch: { quick?: boolean }) => {
         if (patch.quick === false) void actions.close();
       },
-      quickNote: (text: string) => void actions.sendNote(text),
+      quickNote: (text: string) => void actions.sendNote(text, state.capture.id),
       closeDrop: () => void actions.close(),
       placeDrop: (choice: DropChoice) => void actions.place(choice),
       confirmSheet: () => void actions.reopenBrowser(),

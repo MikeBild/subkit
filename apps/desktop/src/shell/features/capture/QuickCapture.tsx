@@ -5,9 +5,15 @@ import { Textarea } from "@ui/atoms/textarea";
 import { IconButton } from "@ui/molecules/icon-button";
 import { Inbox, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { canSend } from "../../../shared/quick-capture-model.ts";
+import { canSubmit } from "../../../shared/quick-capture-model.ts";
 import { useI18n, useShell } from "../../adapter/use-shell.tsx";
 import { captureHints } from "../../lib/text.ts";
+
+const CAPTURE_ALERTS = {
+  failed: "quick.failed",
+  unsaved: "quick.unsaved",
+  signedOut: "quick.signedOut",
+} as const;
 
 export function QuickCapture() {
   const { s, a } = useShell();
@@ -23,7 +29,8 @@ export function QuickCapture() {
   }, [s.ui.quick]);
   if (!s.ui.quick) return null;
   const close = () => a.setUi({ quick: false });
-  const ready = canSend(text, s.capture.phase, s.online);
+  const ready = canSubmit(text, s.capture.phase, s.signedIn);
+  const alert = s.signedIn ? s.capture.phase : "signedOut";
   const send = () => {
     if (ready) a.quickNote(text);
   };
@@ -73,9 +80,13 @@ export function QuickCapture() {
           />
         </div>
         <footer className="flex items-center justify-between gap-4 border-t px-4 py-2">
-          {s.capture.phase === "failed" ? (
+          {alert === "failed" || alert === "unsaved" || alert === "signedOut" ? (
             <span role="alert" className="text-xs text-destructive-ink">
-              {t("quick.failed")}
+              {t(CAPTURE_ALERTS[alert])}
+            </span>
+          ) : s.capture.phase === "queued" ? (
+            <span role="status" className="text-xs text-muted-foreground">
+              {t("quick.queued")}
             </span>
           ) : (
             <span className="text-xs text-muted-foreground">

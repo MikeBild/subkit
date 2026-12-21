@@ -26,6 +26,7 @@ export function trayIcon(assets: string) {
 export function trayTemplate(model: TrayModel, actions: TrayActions): MenuItemConstructorOptions[] {
   return trayMenu(model).map((item): MenuItemConstructorOptions => {
     if (item.kind === "separator") return { type: "separator" };
+    if (item.kind === "info") return { label: item.label, enabled: false };
     return {
       label: item.label,
       enabled: item.enabled,

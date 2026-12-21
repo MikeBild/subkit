@@ -123,7 +123,7 @@ Press ⌥ Space anywhere, or select **Quick note …** in the menu bar. A small 
 1. Type your note.
 2. Press ⌘ ↩ or select **Into the inbox**. Esc closes the window without sending.
 
-You read “Note in the inbox”. The note waits there for your review, as described in “Collect ideas and turn them into knowledge or skills”.
+You read “Note in the inbox”. The note waits there for your review, as described in “Collect ideas and turn them into knowledge or skills”. Without a connection to the server you read “Saved. The note is sent once the connection is back.” and the menu bar shows “1 note waiting to be sent” until SubKit has delivered it, once, after the connection is back.
 
 ### Drop files: “Where should this go?”
 

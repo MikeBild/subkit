@@ -30,4 +30,9 @@ describe("bug #1582: the factory affected check fits a build budget", () => {
     expect(script).toContain("selectRuntimeAffected({");
     expect(script).not.toContain("selectAffected({");
   });
+
+  test("bug #1621: each test runs from the working directory testInvocation picks", () => {
+    const script = read("scripts/affected-tests.ts");
+    expect(script).toContain("testInvocation(file)");
+  });
 });

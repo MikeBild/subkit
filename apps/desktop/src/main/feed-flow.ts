@@ -124,6 +124,7 @@ export class FeedFlow {
       void this.checkCompatibility();
     }
     this.core.state = change.session;
+    if (change.cameOnline) void this.core.shellUi.flushQueued();
     if (change.notice) this.announce(statusNotification(change.notice, this.core.locale()));
   }
 
