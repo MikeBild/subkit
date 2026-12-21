@@ -166,6 +166,12 @@ READER_KEY_ID = "44444444-2222-4333-8444-555555555555"
 SIGNIN_KEY = "sk_signin_bootstrap_secret"
 VAULT_KEY = "sk_vault_setup_secret"
 READER_KEY = "sk_minted_reader_secret"
+SYSTEM_ACCOUNT = "55555555-2222-4333-8444-555555555555"
+# The bootstrap admin key the sign-in fixture hands over belongs to the workspace's system account
+# (apps/engine/src/onboarding/bootstrap.ts consume), so its whoami is not the signed-in person.
+BOOTSTRAP_WHOAMI = {"id": SYSTEM_ACCOUNT, "kind": "system_account"}
+USERS = [{"id": "66666666-2222-4333-8444-555555555555", "email": "someone@example.test"},
+         {"id": PERSON, "email": "desktop-fixture@example.test"}]
 SIGNIN_ENV = {"QA_SIGNIN_ORIGIN": "http://localhost:1", "QA_SIGNIN_IDP_ORIGIN": "http://localhost:2",
               "QA_SIGNIN_ENGINE_LOG": "/tmp/engine.log", "QA_SIGNIN_DRIVER": "/tmp/driver"}
 
@@ -173,8 +179,9 @@ SIGNIN_ENV = {"QA_SIGNIN_ORIGIN": "http://localhost:1", "QA_SIGNIN_IDP_ORIGIN": 
 class FakeEngine:
     """The fixture Engine over HTTP: the operator mints and deletes, the minted key reads."""
 
-    def __init__(self, log, whoami=None):
-        self.log, self.whoami = log, {"id": PERSON, "kind": "user"} if whoami is None else whoami
+    def __init__(self, log, whoami=None, users=None):
+        self.log, self.whoami = log, BOOTSTRAP_WHOAMI if whoami is None else whoami
+        self.users = USERS if users is None else users
 
     def __call__(self, origin, key):
         engine = self
@@ -187,6 +194,8 @@ class FakeEngine:
                 engine.log.append((key, method, path.split("?")[0], body))
                 if path == "/v1/identity/whoami":
                     return engine.whoami if key != READER_KEY else {"id": PERSON, "kind": "user"}
+                if path.split("?")[0] == "/v1/identity/users" and key != READER_KEY:
+                    return {"items": engine.users}
                 if method == "POST" and path == "/v1/identity/api-keys":
                     return {"id": READER_KEY_ID, "plaintext_key": READER_KEY}
                 if method == "DELETE":
@@ -204,18 +213,19 @@ class OperatorKeyTest(unittest.TestCase):
         path.parent.mkdir(parents=True)
         path.write_text(json.dumps({"api_key": VAULT_KEY, "user_id": PERSON, "tenant_id": "t"}))
 
-    def collect(self, environ, whoami=None):
+    def collect(self, environ, whoami=None, users=None):
         log = []
         context = SimpleNamespace(signin_origin="http://localhost:4100", capture_text=TEXT,
                                   captures={"chat_at": "2026-12-18T02:00:20.000Z"})
-        with patch.object(tc, "_engine", FakeEngine(log, whoami)):
+        with patch.object(tc, "_engine", FakeEngine(log, whoami, users)):
             found = tc.collect(context, {**environ, "QA_RUNTIME": str(self.runtime)})
         return found, log
 
-    def test_signin_readback_key_is_the_operator_and_whoami_names_the_person(self):
+    def test_signin_readback_key_is_the_operator_and_the_fixture_email_names_the_person(self):
         self.vault_setup()  # the handed-over key wins over the fallback
         found, log = self.collect({"QA_SIGNIN_READBACK_KEY": SIGNIN_KEY})
         self.assertEqual(log[0], (SIGNIN_KEY, "GET", "/v1/identity/whoami", None))
+        self.assertIn((SIGNIN_KEY, "GET", "/v1/identity/users", None), log)
         minted = [row for row in log if row[1] == "POST"]
         self.assertEqual(len(minted), 1)
         self.assertEqual(minted[0][0], SIGNIN_KEY)
@@ -246,11 +256,32 @@ class OperatorKeyTest(unittest.TestCase):
                 for secret in (SIGNIN_KEY, VAULT_KEY, READER_KEY):
                     self.assertNotIn(secret, json.dumps(found))
 
-    def test_a_readback_key_that_is_not_a_person_does_not_mint(self):
-        for whoami in ({"id": PERSON, "kind": "system_account"}, {"id": "not-a-uuid", "kind": "user"}, {}):
+    def test_a_readback_key_of_a_person_is_that_person(self):
+        found, log = self.collect({"QA_SIGNIN_READBACK_KEY": SIGNIN_KEY}, {"id": PERSON, "kind": "user"}, [])
+        minted = [row for row in log if row[1] == "POST"]
+        self.assertEqual(minted[0][3]["owner_id"], PERSON)
+        self.assertNotIn((SIGNIN_KEY, "GET", "/v1/identity/users", None), log)
+        self.assertEqual(found["operator"], "sign-in fixture readback key")
+
+    def test_no_or_several_fixture_users_does_not_mint(self):
+        twice = USERS + [{"id": OTHER, "email": tc.FIXTURE_EMAIL.upper()}]
+        for users in ([], USERS[:1], twice):
+            with self.subTest(users=len(users)):
+                log = []
+                with self.assertRaisesRegex(RuntimeError, "fixture person"):
+                    log = self.collect({"QA_SIGNIN_READBACK_KEY": SIGNIN_KEY}, None, users)[1]
+                self.assertNotIn("POST", [row[1] for row in log])
+
+    def test_a_malformed_whoami_does_not_mint(self):
+        for whoami in ({"id": "not-a-uuid", "kind": "user"}, {}):
             with self.subTest(whoami):
                 with self.assertRaises((RuntimeError, ValueError)):
-                    self.collect({"QA_SIGNIN_READBACK_KEY": SIGNIN_KEY}, whoami)
+                    self.collect({"QA_SIGNIN_READBACK_KEY": SIGNIN_KEY}, whoami, [])
+
+    def test_fixture_email_is_the_one_the_fixtures_sign_in_and_bootstrap_with(self):
+        desktop = HERE.parent
+        self.assertIn(f'EMAIL="{tc.FIXTURE_EMAIL}"', (desktop / "oidc-server-fixture/run.sh").read_text())
+        self.assertIn(f"--arg email '{tc.FIXTURE_EMAIL}'", (desktop / "configure-runtime-oidc.sh").read_text())
 
     def test_no_operator_key_at_all_is_an_error_not_a_silent_pass(self):
         with self.assertRaises(RuntimeError):

@@ -24,8 +24,12 @@
   signs the Desktop in through the browser (as in `desktop-signin-keeps-session-not-password`);
 - has an operator API key for that fixture and mints person-owned, short-lived reader keys (as
   `vault_native.run_chat` does), which gives the independent HTTP channel. The operator key is the bootstrap
-  workspace key the sign-in fixture hands over as `QA_SIGNIN_READBACK_KEY` (bug #1581); the person is the
-  `GET /v1/identity/whoami` answer for that key (`kind: user`). `bundled-server-oidc/config/vault-setup.json`
+  workspace key the sign-in fixture hands over as `QA_SIGNIN_READBACK_KEY` (bug #1581). That key belongs to the
+  workspace's system account (`apps/engine/src/onboarding/bootstrap.ts` consume), so its `whoami` is not the
+  person (hosted run 50800257285): the person is the workspace user with the OIDC fixture's email
+  `desktop-fixture@example.test` (`GET /v1/identity/users`, exactly one match), or the `whoami` itself when a
+  key ever answers `kind: user`. Admins may issue keys for any user (`identity.api_key.issue`, adminOrSelf).
+  `bundled-server-oidc/config/vault-setup.json`
   (written only with `QA_VAULT_NIGHTLY=1`) remains the fallback with its recorded `user_id`.
 
 ### Steps (native, Swift driver ops that exist today)

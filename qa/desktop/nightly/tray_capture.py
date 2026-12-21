@@ -3,7 +3,8 @@
 The verdict (`check_tray_capture`) is pure: it reads the tray titles the native driver captured, the
 driver's timestamps and an independent HTTP readback. `collect` is the imperative edge: it mints a
 short-lived reader key owned by the signed-in person through the fixture's operator key (the sign-in
-fixture's QA_SIGNIN_READBACK_KEY, else vault-setup.json) and reads the intake item and the new
+fixture's QA_SIGNIN_READBACK_KEY, else vault-setup.json; the person is the fixture's user, never the
+system account that owns the bootstrap key) and reads the intake item and the new
 conversations over the bundled Engine's HTTP API, never through the Desktop. No key is ever logged.
 """
 from __future__ import annotations
@@ -22,6 +23,9 @@ CAPTURE_PREFIX = "QA-9 capture"
 WITHIN_SECONDS = 10
 REVIEW_IN_CHAT = "Review in chat"
 SETUP = Path("bundled-server-oidc/config/vault-setup.json")
+# The person the OIDC fixture signs in as (qa/desktop/oidc-server-fixture/run.sh EMAIL), who is also the
+# workspace's first admin (qa/desktop/configure-runtime-oidc.sh admin_email).
+FIXTURE_EMAIL = "desktop-fixture@example.test"
 
 TRAY = "the tray shows connection state, Inbox count, open, capture, pause, settings and quit"
 CAPTURE = f"the capture appears in the Inbox within {WITHIN_SECONDS} seconds (HTTP readback)"
@@ -141,7 +145,8 @@ def _engine(origin, key):
 
 def operator_key(environ, runtime) -> dict | None:
     """Where the fixture operator key comes from: the sign-in fixture's readback key (bug #1581), else the
-    vault fixture's `vault-setup.json`. The person is only known up front from the latter."""
+    vault fixture's `vault-setup.json`. The person is only known up front from the latter; for the former
+    `person_of` finds it."""
     if environ.get("QA_SIGNIN_READBACK_KEY"):
         return {"source": "sign-in fixture readback key", "api_key": environ["QA_SIGNIN_READBACK_KEY"],
                 "user_id": None}
@@ -152,11 +157,20 @@ def operator_key(environ, runtime) -> dict | None:
     return None
 
 
-def person_of(whoami: dict) -> str:
-    """The bootstrap key belongs to the workspace's first user; anything else cannot own a reader key."""
-    if whoami.get("kind") != "user":
-        raise RuntimeError("the fixture readback key does not belong to a person")
-    return str(UUID(str(whoami.get("id"))))
+def person_of(operator) -> str:
+    """The signed-in person, whose reader key reads the capture.
+
+    The sign-in fixture's readback key is the bootstrap admin key, which the Engine issues to the workspace's
+    system account (apps/engine/src/onboarding/bootstrap.ts consume), so its whoami is not that person. The
+    person is the workspace user with the email the OIDC fixture signs in and bootstraps with."""
+    whoami = operator.get("/v1/identity/whoami")
+    if whoami.get("kind") == "user":
+        return str(UUID(str(whoami.get("id"))))
+    users = (operator.get("/v1/identity/users?" + urlencode({"limit": 200})) or {}).get("items") or []
+    matches = [u for u in users if str(u.get("email") or "").casefold() == FIXTURE_EMAIL]
+    if len(matches) != 1:
+        raise RuntimeError(f"the workspace has {len(matches)} users for the fixture person, expected exactly one")
+    return str(UUID(str(matches[0].get("id"))))
 
 
 def collect(ctx, environ=None) -> dict:
@@ -167,7 +181,7 @@ def collect(ctx, environ=None) -> dict:
         raise RuntimeError("the sign-in fixture provided no readback key for the independent HTTP readback")
     operator = _engine(ctx.signin_origin, operator_cfg["api_key"])
     person = (str(UUID(operator_cfg["user_id"])) if operator_cfg["user_id"]
-              else person_of(operator.get("/v1/identity/whoami")))
+              else person_of(operator))
     with ExitStack() as cleanup:
         expires = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat(timespec="seconds")
         data = operator.request("POST", "/v1/identity/api-keys", {
