@@ -84,6 +84,62 @@ export function unplannedJourneys(
   });
 }
 
+export interface BlockedSuite {
+  readonly suite: string;
+  readonly reason: string;
+  readonly cases: readonly string[];
+}
+
+const runsHere = (suite: Suite, platform: Platform, subject: Subject) =>
+  suite.platform === platform && suite.subjects.includes(subject.kind);
+
+/**
+ * Requested automated journeys whose suite cannot start in this run: it runs on another platform or
+ * for another subject kind. A run that plans its own suites (a local `run --only <id>`) reports them
+ * as blocked with the missing environment instead of dropping them silently (QA-14485 AC-4). Runs
+ * that name their suites (the sharded workflow) never call this: the shard of the journey's own
+ * platform reports it there.
+ */
+export function blockedByEnvironment(
+  catalog: Catalog,
+  platform: Platform,
+  subject: Subject,
+  only: readonly string[] | undefined,
+): readonly BlockedSuite[] {
+  if (!only?.length) return [];
+  const journeys = new Map(catalog.journeys.map((journey) => [journey.id, journey]));
+  const runnable = new Set(
+    Object.entries(catalog.suites)
+      .filter(([, suite]) => runsHere(suite, platform, subject))
+      .flatMap(([name]) => selectedCases(catalog, name, subject, only)),
+  );
+  const blocked = new Map<string, string[]>();
+  for (const id of new Set(only)) {
+    const journey = journeys.get(id);
+    if (!journey || runnable.has(id)) continue;
+    if (journey.status !== "automated" && journey.status !== "known-failing") continue;
+    const name = Object.keys(catalog.suites).find((key) => catalog.suites[key]!.cases.includes(id));
+    if (!name || runsHere(catalog.suites[name]!, platform, subject)) continue;
+    blocked.set(name, [...(blocked.get(name) ?? []), id]);
+  }
+  return [...blocked].map(([name, cases]) => {
+    const suite = catalog.suites[name]!;
+    return {
+      suite: name,
+      reason: `${name} runs on ${suite.platform} for a ${suite.subjects.join(" or ")} subject; this run is ${platform} with a ${subject.kind} subject`,
+      cases,
+    };
+  });
+}
+
+/** The receipt of a suite this run could not start: one blocked verdict per requested journey. */
+export const blockedReport = (entry: BlockedSuite) => ({
+  suite: entry.suite,
+  outcome: "blocked" as const,
+  reason: entry.reason,
+  cases: entry.cases.map((id) => ({ id, status: "blocked" as const, actual: entry.reason })),
+});
+
 export const tierOf = (value: string): Tier => {
   if (!(TIERS as readonly string[]).includes(value))
     throw new Error(`Unknown tier ${value}; use one of ${TIERS.join(", ")}`);

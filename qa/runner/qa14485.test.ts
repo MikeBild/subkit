@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { parseCatalog } from "./core/catalog.ts";
-import { selectSuites } from "./core/plan.ts";
-import { validateSubject } from "./core/subject.ts";
+import { blockedByEnvironment, selectSuites } from "./core/plan.ts";
+import { mainTag, validateSubject } from "./core/subject.ts";
 
 // QA-14485: three desktop journeys whose criteria the signed app's main process decides (the ask, the
 // allowance file, restarting the runner, a relaunch), so they join the signed-release desktop-nightly suite
@@ -85,4 +85,29 @@ test("edge: off Apple Silicon macOS the three journeys exit 77 (blocked), not fa
   const result = Bun.spawnSync(["python3", "qa/desktop/nightly/local.py", "--only", ...IDS]);
   expect(result.exitCode).toBe(77);
   expect(result.stderr.toString()).toContain("Apple Silicon macOS");
+});
+
+test("AC-4/edge: a local run on main reports each journey as blocked with the missing environment", async () => {
+  const catalog = parseCatalog(await Bun.file("qa/journeys/catalog.json").json());
+  const main = validateSubject({
+    kind: "main",
+    tag: mainTag("14.18.7", "a".repeat(40)),
+    version: "14.18.7",
+    commit: "a".repeat(40),
+    engineImage: "subkit-qa-subject:main",
+    artifactSha256: "b".repeat(64),
+    assetsDir: "/tmp/subject",
+    assetDigests: {},
+  });
+  for (const id of IDS) {
+    for (const platform of ["linux-x64", "macos-arm64"] as const) {
+      expect(blockedByEnvironment(catalog, platform, main, [id])).toEqual([
+        {
+          suite: "desktop-nightly",
+          reason: `desktop-nightly runs on macos-arm64 for a release subject; this run is ${platform} with a main subject`,
+          cases: [id],
+        },
+      ]);
+    }
+  }
 });

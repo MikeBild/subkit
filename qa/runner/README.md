@@ -137,6 +137,11 @@ cases. The workflow passes `plan --subject <prepared-directory>` so planning rea
 validated tag and commit metadata from `subject-meta.json`. Nightly Desktop planning
 resolves its separate release target instead of borrowing the main subject identity.
 `run --suites` assigns suites to a shard; `--only` independently narrows their cases.
+A run without `--suites` plans its own suites: a requested journey whose suite runs on another
+platform or for another subject kind (for example a `desktop-nightly` journey in a Linux
+`run --target main --only <id>`) gets a `blocked` verdict in the receipt with that environment as
+reason, and the run exits `77` when nothing else ran. Sharded runs name their suites and leave
+such a journey to the shard of its own platform.
 With both historical IDs, the Skills suite executes exactly those two cases; without
 `--only`, the whole suite executes its six eligible cases on v14.9.2 (four on main).
 

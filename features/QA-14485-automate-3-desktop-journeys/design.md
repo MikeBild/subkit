@@ -109,6 +109,13 @@ the second chat, the target not listed at all, an unreadable device listing.
 
 ## Local run
 
-`bun qa/runner/cli.ts run --target main --only <id>` lists each journey as `not_run` (desktop-nightly runs
-the signed release on macOS arm64 only); `qa/desktop/nightly/local.py` exits 77 off Apple Silicon macOS, so
-the runner reports `blocked`, never `failed`.
+`bun qa/runner/cli.ts run --target main --only <id>` cannot start desktop-nightly: the suite runs the
+signed release on macOS arm64 only. A run that plans its own suites (no `--suites`) therefore writes a
+`blocked` verdict for each such journey into its receipt (`reports.json`, `spec-results.json` and
+`desktop-nightly/evidence/spec-results.json`), with the missing environment as reason
+(`desktop-nightly runs on macos-arm64 for a release subject; this run is linux-x64 with a main
+subject`), and exits 77 when nothing else ran. The pure decision is `blockedByEnvironment` in
+`qa/runner/core/plan.ts`. Sharded workflow runs name their suites and keep the journey on the macOS
+shard, so a nightly run reports it once. On Apple Silicon macOS with a release subject the suite
+itself runs; `qa/desktop/nightly/local.py` exits 77 without Accessibility access, which the runner
+reports as `blocked`, never `failed`.
