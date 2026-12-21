@@ -6666,6 +6666,25 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14481-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14481/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-knowledge-source-lifecycle",
+        "cli-package-transfer-and-reconcile-local-changes",
+        "cli-recover-from-wrong-workflow-input-type",
+        "cli-rename-file-at-openapi-unicode-length-limit"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14475-cockpit": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -7302,19 +7321,20 @@
       "surface": "cli",
       "persona": "Knowledge curator",
       "goal": "Create, rename and retire a knowledge source while preserving its identity",
-      "given": "Synthetic knowledge in an isolated Cloud Linux tenant. Real-provider semantic search was outside scope. The bundle used topic.md because the root index is deliberately skipped.",
-      "action": "CLI create and rename; HTTP readback confirms identity and the new name; supported HTTP delete returns deleted:true and the next GET returns 404.",
-      "expected": "Nach dem Umbenennen liefert der Einzelabruf die ursprüngliche Quellen-ID mit dem neuen Namen. Nach bestätigtem Löschen liefert derselbe Abruf HTTP 404.",
-      "readback": "Die unabhängige Abfrage fand die umbenannte Quelle „qa-knowledge-00fa7cde75c2 updated“ unter derselben ID (HTTP 200). Nach der Löschbestätigung (HTTP 200, deleted=true) lieferte ein weiterer Abruf HTTP 404 (not_found).",
-      "channel": "Released CLI and public HTTP API",
+      "given": "Signed Linux CLI and Engine from the subject under test, synthetic knowledge in an isolated server workspace and a separately invited administrator as the independent HTTP reader. The bundle uses topic.md because the root index is deliberately skipped.",
+      "action": "Create a knowledge source with knowledge-sources create and rename it with knowledge-sources patch; read it back over HTTP, delete it through the supported HTTP delete and read it again.",
+      "expected": "After the rename, the single-item read returns the original source ID with the new name. After a confirmed delete, the same read returns HTTP 404.",
+      "readback": "A separately invited administrator read the renamed source under its original ID with the new name (HTTP 200). After the delete answered HTTP 200 with deleted:true, the same read answered HTTP 404 and the source inventory no longer listed it.",
+      "channel": "Signed Linux CLI and public HTTP API",
       "source": {
-        "path": "qa/cli/knowledge-lifecycle.py",
-        "line": null
+        "path": "qa/cli/qa14481/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Nach dem Umbenennen liefert der Einzelabruf die ursprüngliche Quellen-ID mit dem neuen Namen. Nach bestätigtem Löschen liefert derselbe Abruf HTTP 404."
-      ]
+        "After the rename, the single-item read returns the original source ID with the new name. After a confirmed delete, the same read returns HTTP 404."
+      ],
+      "suite": "launcher-qa14481-cli"
     },
     {
       "id": "cli-operator-recover-mistyped-profile",
@@ -7339,59 +7359,62 @@
     {
       "id": "cli-package-transfer-and-reconcile-local-changes",
       "surface": "cli",
-      "persona": "Workspace-Betreiber",
-      "goal": "Workspace-Paket übertragen und lokale Änderung bewahren",
-      "given": "Zwei isolierte Workspaces, synthetischer Connector und unveröffentlichter Workflow. Export, Abbruch, Installation und Wiederabgleich gehören zu einem Ziel.",
-      "action": "Selektives ZIP exportieren, Vorschau abbrechen, anschließend installieren und nach lokalem Edit wieder importieren.",
-      "expected": "Nur gewählte Artefakte und erforderliche Abhängigkeit werden importiert. Abbruch installiert nichts; Wiederholung und Konflikt überschreiben keine lokalen Änderungen.",
-      "readback": "Drei Items und ein Installationsdatensatz. Abbruch ließ Zielbestand gleich. Identischer Import änderte nichts. local_changes bewahrte Version 2; nach manueller Angleichung blieb Version 3 bei einem Installationsdatensatz.",
-      "channel": "CLI und HTTP",
+      "persona": "Workspace operator",
+      "goal": "Transfer a workspace package and preserve a local change",
+      "given": "Two isolated workspaces on two Engines of the subject under test, a synthetic connector and an unpublished workflow. Export, cancellation, installation and reconciliation belong to one goal.",
+      "action": "Export a selective ZIP, cancel the preview, then install it and, after a local edit, import it again.",
+      "expected": "Only the selected artifacts and their required dependency are imported. Cancelling installs nothing; a repeated import and a conflict do not overwrite local changes.",
+      "readback": "The import created the selected workflow and skill plus the required connector, with one install record, and the workflow stayed unpublished and called the target's connector. Cancelling at the terminal prompt left the target inventory unchanged. An identical import planned three unchanged items and changed nothing; after a local edit the workflow was planned as a conflict and kept the local draft; after aligning the draft by hand the import again planned three unchanged items with one install record.",
+      "channel": "Signed Linux CLI and HTTP",
       "source": {
-        "path": "qa/packages/journey.py",
-        "line": null
+        "path": "qa/cli/qa14481/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Nur gewählte Artefakte und erforderliche Abhängigkeit werden importiert. Abbruch installiert nichts; Wiederholung und Konflikt überschreiben keine lokalen Änderungen."
-      ]
+        "Only the selected artifacts and their required dependency are imported. Cancelling installs nothing; a repeated import and a conflict do not overwrite local changes."
+      ],
+      "suite": "launcher-qa14481-cli"
     },
     {
       "id": "cli-recover-from-wrong-workflow-input-type",
       "surface": "cli",
       "persona": "Workflow operator",
       "goal": "Correct a wrong workflow input type after a refusal",
-      "given": "Signed v12.1.6 Linux CLI and Engine with isolated signed Compose services and synthetic data.",
+      "given": "Signed Linux CLI and Engine from the subject under test, a saved workflow whose input schema requires text, synthetic data and a separately invited administrator as the independent HTTP reader.",
       "action": "Start a saved workflow by CLI with a number where its schema requires text. Retry with the correct Unicode string and read both execution histories separately.",
       "expected": "An invalid input type returns HTTP 400 input_schema_violation and leaves no new execution. The corrected input succeeds and leaves exactly one execution.",
-      "readback": "HTTP 400 input_schema_violation left history empty. The valid retry produced one successful execution and preserved the original Unicode string in the output.",
+      "readback": "The number input was refused with HTTP 400 input_schema_violation and the reader's execution history stayed empty. The corrected Unicode input succeeded, the reader read the execution as succeeded and the history listed exactly that one execution with the original Unicode string in its output.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round4.mjs",
-        "line": 224
+        "path": "qa/cli/qa14481/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An invalid input type returns HTTP 400 input_schema_violation and leaves no new execution. The corrected input succeeds and leaves exactly one execution."
-      ]
+      ],
+      "suite": "launcher-qa14481-cli"
     },
     {
       "id": "cli-rename-file-at-openapi-unicode-length-limit",
       "surface": "cli",
       "persona": "File curator",
       "goal": "Recover a valid Unicode file name at the exact character limit",
-      "given": "Signed v12.1.6 Linux CLI and Engine with isolated signed Compose services and synthetic data.",
+      "given": "Signed Linux CLI and Engine from the subject under test, a stored synthetic file and a separately invited administrator as the independent HTTP reader.",
       "action": "Rename a stored file to 255 characters through the CLI, then attempt 256. Read the name, ID and downloaded bytes independently after both requests.",
       "expected": "A filename of exactly 255 characters is saved, including multibyte characters. A 256-character attempt receives HTTP 400 bad_request and preserves the accepted name and bytes.",
-      "readback": "The 255-character name saved on the same file. The oversized attempt returned HTTP 400 bad_request. A separate HTTP identity read the accepted name and unchanged SHA-256 after the refusal.",
+      "readback": "The 255-character name with multibyte characters was saved on the same file ID. The 256-character attempt was refused with HTTP 400 bad_request. After both requests a separate HTTP identity read the accepted name, the same ID and the unchanged SHA-256 of the downloaded bytes.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round2.mjs",
-        "line": 90
+        "path": "qa/cli/qa14481/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A filename of exactly 255 characters is saved, including multibyte characters. A 256-character attempt receives HTTP 400 bad_request and preserves the accepted name and bytes."
-      ]
+      ],
+      "suite": "launcher-qa14481-cli"
     },
     {
       "id": "cli-reopen-observation-after-disconnected-workflow-follow",
