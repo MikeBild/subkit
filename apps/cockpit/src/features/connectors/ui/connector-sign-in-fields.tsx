@@ -170,6 +170,21 @@ export function ConnectorSignInFields({
           mono
         />
       ) : null}
+      {signIn !== null && offersMcpClientId(target, signIn) ? (
+        <TextField
+          id={`${idPrefix}-mcp-client-secret`}
+          type="password"
+          label={t("create.connector.mcpClientSecret")}
+          placeholder={t(
+            keepsClientSecret && oauth.clientId
+              ? "connectorEdit.secretPlaceholder"
+              : "create.connector.secretPlaceholder",
+          )}
+          help={t("create.connector.mcpClientSecretHelp")}
+          value={oauth.clientSecret}
+          onChange={field("clientSecret")}
+        />
+      ) : null}
     </>
   );
 }

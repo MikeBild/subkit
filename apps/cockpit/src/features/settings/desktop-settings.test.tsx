@@ -6,6 +6,7 @@ import {
   parseDesktopSettings,
 } from "./desktop-settings-model";
 import { render } from "./model/settings-fixtures";
+import { appNotificationSwitch, NotificationOffer } from "./notification-offer";
 
 const settings: DesktopSettings = {
   appVersion: "11.2.0",
@@ -13,6 +14,7 @@ const settings: DesktopSettings = {
   launchAtLoginAvailable: true,
   shareDiagnostics: false,
   notifications: true,
+  notificationsAsked: true,
   update: {
     line: "SubKit Desktop 11.2.0 ist aktuell.",
     progress: null,
@@ -48,6 +50,23 @@ describe("desktop settings from the bridge", () => {
   });
 });
 
+describe("the question about notifications", () => {
+  const unanswered = { ...settings, notifications: false, notificationsAsked: false };
+
+  test("appears once in a new installation and offers both answers", () => {
+    const html = render(<NotificationOffer control={{ ...control, settings: unanswered }} />);
+    expect(html).toContain('data-testid="notification-offer-on"');
+    expect(html).toContain('data-testid="notification-offer-later"');
+  });
+
+  test("stays away after an answer, in a browser and with an older desktop app", () => {
+    expect(render(<NotificationOffer control={control} />)).toBe("");
+    expect(render(<NotificationOffer control={null} />)).toBe("");
+    expect(parseDesktopSettings({ notifications: false })?.notificationsAsked).toBe(true);
+    expect(parseDesktopSettings({ notificationsAsked: false })?.notificationsAsked).toBe(false);
+  });
+});
+
 describe("desktop rows and areas", () => {
   test("open at login shows only where the system can do it", () => {
     expect(render(<LaunchAtLoginRow control={control} />)).toContain("Beim Anmelden öffnen");
@@ -74,5 +93,19 @@ describe("desktop rows and areas", () => {
     expect(html).toMatch(
       /data-state="unchecked"[^>]*data-testid="settings-desktop-diagnostics-switch"/,
     );
+  });
+});
+
+describe("the switch for the app notifications", () => {
+  test("shows the app setting and changes it through the bridge", () => {
+    const changes: unknown[] = [];
+    const app = appNotificationSwitch({ ...control, change: (patch) => changes.push(patch) });
+    expect(app?.checked).toBe(true);
+    app?.toggle(false);
+    expect(changes).toEqual([{ notifications: false }]);
+  });
+
+  test("a web browser keeps the push switch", () => {
+    expect(appNotificationSwitch(null)).toBeNull();
   });
 });

@@ -13,6 +13,7 @@ import type { Config } from "../config/schema.ts";
 import type { CloudBrokerProviders } from "../connectors/index.ts";
 import type { Db } from "../db/client.ts";
 import { createDeviceRunnerProvider } from "../devices/index.ts";
+import { registerDeviceSessionListener } from "../devices/public/session-listener.ts";
 import type { LocalWorkspace } from "../identity/local-workspace.ts";
 import { applyWorkspaceContentSeeds } from "../identity/workspace-seeds.ts";
 import { logger } from "../logging/index.ts";
@@ -354,6 +355,7 @@ export function createApp(opts: CreateAppOptions): OpenAPIHono<AppEnv> {
   registerCockpitInstallationRoutes(app);
   registerDeviceRoutes(app);
   registerDeviceRunnerRoutes(app);
+  registerDeviceSessionListener();
   registerCockpitPushRoutes(app, resolveCockpitPushContext);
   registerTenantBrandingRoutes(app);
   registerMcpOAuthRoutes(app);

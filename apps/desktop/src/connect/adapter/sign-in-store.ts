@@ -91,6 +91,9 @@ export function createSignInStore(bridge: ConnectBridge, options: StoreOptions =
       case "openLogs":
         void bridge.openLogs();
         return;
+      case "openNotificationSettings":
+        void bridge.openNotificationSettings();
+        return;
       case "checkPermissions":
         void bridge.checkPermissions();
         return;

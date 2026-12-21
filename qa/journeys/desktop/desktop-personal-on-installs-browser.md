@@ -7,9 +7,11 @@ Desktop journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Given:** Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.  
 **When:** In a fresh profile, turn on Personal use in Settings and allow no website; wait for the install.  
 **Read back through:** Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device  
-**Status:** spec only, waiting for a harness · PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.
+**Status:** automated · suite `desktop-nightly`
 
 **Then (acceptance criteria):**
 
 1. The browser installs with zero allowed websites.
 2. The device reports browser for personal use.
+
+Harness: [`qa/desktop/nightly/journeys.py`](../../../qa/desktop/nightly/journeys.py)

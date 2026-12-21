@@ -2,7 +2,7 @@ import type { components } from "@cli-core/engine-api/openapi";
 import { reviewFromUrl, workflowAutomationHref, workflowHref } from "@/app/links";
 import { growthLine } from "@/features/grants/model";
 import { cardLabel, formatMinor } from "@/features/vault";
-import { autoPauseRemedy } from "@/features/workflows/model";
+import { autoPauseRemedy, occurrenceReasonKey } from "@/features/workflows/model";
 import { causeClassKey } from "@/lib/cause-class";
 import { type EngineSentence, engineSentence } from "@/lib/engine-sentence";
 import type { Locale, Translate } from "@/lib/i18n";
@@ -41,6 +41,7 @@ const REASON_KEYS = {
   version_needs_repair: "overview.reason.version_needs_repair",
   approval_expiring: "overview.reason.approval_expiring",
   schedule_auto_paused: "overview.reason.schedule_auto_paused",
+  schedule_runs_missed: "overview.reason.schedule_runs_missed",
   scheduler_stale: "overview.reason.scheduler_stale",
   failing: "overview.reason.failing",
   patch_proposed: "overview.reason.patch_proposed",
@@ -348,6 +349,21 @@ export function attentionSentence(
         machine: null,
         since,
       };
+    case "schedule_runs_missed": {
+      const count = item.counts.missed_runs ?? 1;
+      const reasons = (item.detail ?? "")
+        .split(", ")
+        .flatMap((code) => {
+          const key = occurrenceReasonKey(code);
+          return key ? [t(key)] : [];
+        })
+        .join(" ");
+      const lead = t(count > 1 ? "overview.reason.schedule_runs_missedCount" : reasonKey, {
+        subject,
+        count,
+      });
+      return { lead: reasons ? `${lead}. ${reasons}` : lead, machine: null, since };
+    }
     case "skills_proposed":
       return {
         lead: t(
@@ -478,6 +494,7 @@ export function actionLabelKey(action: AttentionAction, item: AttentionItem): Tr
         return autoPauseRemedy({ failure_class: item.detail ?? "" }) === "renew_approval"
           ? "scheduleAutoPause.renew"
           : "scheduleAutoPause.resume";
+      if (item.reason === "schedule_runs_missed") return "overview.action.openSchedule";
       if (item.reason === "secret_prepared") return "overview.action.openSettings";
       if (item.reason === "spend_warning") return "overview.action.openUsage";
       if (item.reason === "spend_limit_reached" && action.href.includes("spend="))
@@ -604,6 +621,7 @@ const SHORT_REASON_KEYS = {
   version_awaiting_approval: "overview.short.version_awaiting_approval",
   approval_expiring: "overview.short.approval_expiring",
   schedule_auto_paused: "overview.short.schedule_auto_paused",
+  schedule_runs_missed: "overview.short.schedule_runs_missed",
   scheduler_stale: "overview.short.scheduler_stale",
   needs_reauth: "overview.short.needs_reauth",
   needs_update: "overview.short.needs_update",
@@ -658,6 +676,7 @@ const STATE_OF_REASON: Record<AttentionItem["reason"], { state: string; label: T
   version_needs_repair: { state: "needs_attention", label: "automation.state.repair" },
   approval_expiring: { state: "expiring", label: "workflowStrip.state.expiring" },
   schedule_auto_paused: { state: "needs_attention", label: "overview.state.autoPaused" },
+  schedule_runs_missed: { state: "needs_attention", label: "overview.state.missed" },
   scheduler_stale: { state: "degraded", label: "overview.state.stale" },
   failing: { state: "failed", label: "workflowStrip.state.failing" },
   patch_proposed: { state: "proposed", label: "workflowStrip.state.repairPrepared" },

@@ -1,12 +1,23 @@
 import { describe, expect, test } from "bun:test";
-import { command, harness, NUMBERS, ON } from "./driver.fixture.ts";
-import { APP_ASKED_DETAIL } from "./results.ts";
+import { command, harness, NOW, NUMBERS, ON } from "./driver.fixture.ts";
+import { APP_ASKED_DETAIL, APP_DENIED_DETAIL } from "./results.ts";
 
 const SAFARI_ONLY = { ...ON, apps: ON.apps.filter((app) => app.bundle_id !== NUMBERS) };
 
-function askingHarness(base = SAFARI_ONLY) {
+function askingHarness(base = SAFARI_ONLY, allow = false) {
   const asked: { bundle_id: string; name: string | null }[] = [];
-  const h = harness({}, { askToAllowApp: (app) => asked.push(app) }, base);
+  let allowed = false;
+  const h = harness(
+    {},
+    {
+      askToAllowApp: async (app) => {
+        asked.push(app);
+        allowed = allow;
+        return allow;
+      },
+    },
+    () => (allowed ? { ...base, apps: ON.apps } : base),
+  );
   return { h, asked };
 }
 
@@ -35,15 +46,50 @@ describe("an app that is not allowed yet", () => {
     expect(listed.some((window) => window.bundle_id === NUMBERS)).toBe(false);
   });
 
-  test("a chat step asks the person to allow it and is refused with a retry hint", async () => {
+  test("a chat step asks the person, and a no ends the step for good", async () => {
     const { h, asked } = askingHarness();
     const result = await h.run(command("computer.snapshot", { window_id: "w-1" }));
     expect(result).toEqual({
       status: "refused",
       code: "outside_allowance",
-      detail: APP_ASKED_DETAIL,
+      detail: APP_DENIED_DETAIL,
     });
     expect(asked.map((app) => app.bundle_id)).toEqual([NUMBERS]);
+  });
+
+  test("a yes lets the same step go on, and the live view shows the wait", async () => {
+    const { h, asked } = askingHarness(SAFARI_ONLY, true);
+    const result = await h.run(command("computer.snapshot", { window_id: "w-1" }));
+    expect(result.status).toBe("done");
+    expect(asked).toHaveLength(1);
+    expect(h.progress.map((item) => item.progress.type)).toEqual([
+      "running",
+      "app_ask",
+      "running",
+      "result",
+    ]);
+  });
+
+  test("without an answer in time the step ends and says to retry later", async () => {
+    const h = harness(
+      {},
+      {
+        askToAllowApp: (_app, signal) =>
+          new Promise((resolve) => {
+            signal.addEventListener("abort", () => resolve(false), { once: true });
+          }),
+      },
+      SAFARI_ONLY,
+    );
+    const result = await h.run({
+      ...command("computer.snapshot", { window_id: "w-1" }),
+      deadline_at: new Date(NOW + 5_000).toISOString(),
+    });
+    expect(result).toEqual({
+      status: "refused",
+      code: "outside_allowance",
+      detail: APP_ASKED_DETAIL,
+    });
   });
 
   test("a workflow step never asks and keeps the plain refusal", async () => {

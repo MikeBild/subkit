@@ -92,6 +92,7 @@ export function serializePlain(value: CredentialPlaintext): string {
         issuer: value.issuer,
         client_id: value.client_id,
         ...(value.client_secret ? { client_secret: value.client_secret } : {}),
+        ...(value.entered_by ? { entered_by: value.entered_by } : {}),
       });
     case "oauth2_private_key":
       return JSON.stringify({
@@ -188,6 +189,7 @@ export function deserializePlain(mode: CredentialMode, raw: string): DecryptedCr
         ...(typeof parsed.client_secret === "string"
           ? { client_secret: parsed.client_secret }
           : {}),
+        ...(parsed.entered_by === "operator" ? { entered_by: "operator" as const } : {}),
       };
     case "oauth2_private_key":
       return {

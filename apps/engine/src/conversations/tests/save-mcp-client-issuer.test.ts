@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { auth as authorize } from "@modelcontextprotocol/client";
 import { and, eq } from "drizzle-orm";
-import { getOAuth2ClientCredential } from "../../credentials/service.ts";
 import { connectors, conversations } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { EngineClient } from "../../engine-client/index.ts";
@@ -13,6 +12,7 @@ import { validateConnectorDraft } from "../connector-draft.ts";
 import { appendSnapshot } from "../draft.ts";
 import {
   _resetDraftCredentialCacheForTests,
+  getDraftCredential,
   setDraftCredential,
 } from "../persistence/draft-credential-cache.ts";
 import { preRegisteredClientNeedsIssuer, withMcpIssuer } from "../persistence/mcp-client-issuer.ts";
@@ -185,7 +185,7 @@ describe("saveConnectorAtomic — pre-registered MCP client without issuer", () 
     expect(server.registrations).toHaveLength(0);
   });
 
-  test("a client secret from the form is bound to the discovered issuer", async () => {
+  test("a client secret from the chat never goes to another address without the person", async () => {
     const { conversation_id, tool } = await seed(
       draftFor("mcp-secret-discover", { kind: "oauth2" }),
     );
@@ -200,11 +200,13 @@ describe("saveConnectorAtomic — pre-registered MCP client without issuer", () 
       saveConnectorAtomic({ ctx: tool, environment: "prod" }),
     );
 
-    expect(result.ok).toBe(true);
-    const row = await savedRow("mcp-secret-discover");
-    const stored = await getOAuth2ClientCredential(tenant_id, row!.id, "prod", ctx.db);
-    expect(stored?.client_id).toBe("confidential-1");
-    expect(new URL(stored?.issuer ?? "").origin).toBe(issuer);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error_code).toBe("mcp_oauth_issuer_unconfirmed");
+      expect(JSON.stringify(result)).not.toContain("pre-registered-secret");
+    }
+    expect(await savedRow("mcp-secret-discover")).toBeUndefined();
+    expect(getDraftCredential(conversation_id)).toBeNull();
   });
 
   test("a failed discovery refuses the save and stores nothing", async () => {

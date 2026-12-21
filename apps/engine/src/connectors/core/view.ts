@@ -42,6 +42,7 @@ export interface ConnectorViewFacts {
   readonly health_error_code: string | null;
   readonly sunset_at: Date | null;
   readonly successor_uri: string | null;
+  readonly authority_probe_baseline: Record<string, unknown> | null;
 }
 
 export function toConnectorView(row: ConnectorViewFacts): ConnectorView {
@@ -82,6 +83,7 @@ export function toConnectorView(row: ConnectorViewFacts): ConnectorView {
     health_error_code: row.health_error_code ?? null,
     sunset_at: row.sunset_at ?? null,
     successor_uri: row.successor_uri ?? null,
+    authority_probe_baseline: row.authority_probe_baseline ?? null,
   };
 }
 

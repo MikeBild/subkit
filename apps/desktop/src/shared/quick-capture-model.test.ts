@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import {
   canSend,
+  canSubmit,
   INITIAL_CAPTURE,
   intakeHref,
   intakeNote,
   modifierLabel,
   NOTE_MAX_CHARS,
+  newCapture,
   noteTitle,
   reduceCapture,
   shortcutLabel,
@@ -19,6 +21,7 @@ describe("quick capture state", () => {
     expect(reduceCapture(sending, { type: "sent", itemId: "i-1" })).toEqual({
       phase: "sent",
       itemId: "i-1",
+      id: INITIAL_CAPTURE.id,
     });
     const failed = reduceCapture(sending, { type: "failed" });
     expect(failed.phase).toBe("failed");
@@ -31,12 +34,53 @@ describe("quick capture state", () => {
     expect(reduceCapture(INITIAL_CAPTURE, { type: "failed" })).toBe(INITIAL_CAPTURE);
   });
 
-  test("sends only text, online and not twice", () => {
-    expect(canSend("  ", "editing", true)).toBe(false);
-    expect(canSend("Idee", "editing", true)).toBe(true);
-    expect(canSend("Idee", "editing", false)).toBe(false);
-    expect(canSend("Idee", "sending", true)).toBe(false);
-    expect(canSend("x".repeat(NOTE_MAX_CHARS + 1), "editing", true)).toBe(false);
+  test("sends only text and not twice", () => {
+    expect(canSend("  ", "editing")).toBe(false);
+    expect(canSend("Idee", "editing")).toBe(true);
+    expect(canSend("Idee", "sending")).toBe(false);
+    expect(canSend("x".repeat(NOTE_MAX_CHARS + 1), "editing")).toBe(false);
+  });
+
+  test("bug #1621: a note captured offline is queued instead of refused", () => {
+    const sending = reduceCapture(INITIAL_CAPTURE, { type: "send" });
+    expect(reduceCapture(sending, { type: "queued" })).toEqual({
+      phase: "queued",
+      itemId: null,
+      id: INITIAL_CAPTURE.id,
+    });
+    expect(reduceCapture(INITIAL_CAPTURE, { type: "queued" })).toBe(INITIAL_CAPTURE);
+  });
+
+  test("bug #1621: a queued or sent draft cannot be sent again until a new capture begins", () => {
+    expect(canSend("Idee", "queued")).toBe(false);
+    expect(canSend("Idee", "sent")).toBe(false);
+    expect(canSend("Idee", "failed")).toBe(true);
+    expect(canSend("Idee", reduceCapture(INITIAL_CAPTURE, { type: "reset" }).phase)).toBe(true);
+  });
+
+  test("bug #1621: every capture has its own id and keeps it while it is sent", () => {
+    const sending = reduceCapture(INITIAL_CAPTURE, { type: "send" });
+    const queued = reduceCapture(sending, { type: "queued" });
+    expect(queued.id).toBe(INITIAL_CAPTURE.id);
+    const next = newCapture(queued);
+    expect(next).toEqual({ phase: "editing", itemId: null, id: INITIAL_CAPTURE.id + 1 });
+    expect(newCapture(next).id).toBe(next.id + 1);
+  });
+
+  test("bug #1621: a send that ended with the sign-in is not saved and cannot be sent again", () => {
+    const sending = reduceCapture(INITIAL_CAPTURE, { type: "send" });
+    const out = reduceCapture(sending, { type: "signedOut" });
+    expect(out.phase).toBe("signedOut");
+    expect(canSend("Idee", out.phase)).toBe(false);
+    expect(reduceCapture(INITIAL_CAPTURE, { type: "signedOut" })).toBe(INITIAL_CAPTURE);
+  });
+
+  test("bug #1621: a note that could not be saved keeps the draft for another try", () => {
+    const sending = reduceCapture(INITIAL_CAPTURE, { type: "send" });
+    const unsaved = reduceCapture(sending, { type: "unsaved" });
+    expect(unsaved).toEqual({ phase: "unsaved", itemId: null, id: INITIAL_CAPTURE.id });
+    expect(canSend("Idee", unsaved.phase)).toBe(true);
+    expect(reduceCapture(INITIAL_CAPTURE, { type: "unsaved" })).toBe(INITIAL_CAPTURE);
   });
 });
 
@@ -84,5 +128,15 @@ describe("shortcut label", () => {
   test("the send modifier follows the platform", () => {
     expect(modifierLabel("darwin", de)).toBe("⌘");
     expect(modifierLabel("win32", de)).toBe("Strg");
+  });
+});
+
+describe("bug #1621: a capture without a sign-in cannot be submitted", () => {
+  test("a draft is submittable only while signed in", () => {
+    expect(canSubmit("Idee", "editing", true)).toBe(true);
+    expect(canSubmit("Idee", "editing", false)).toBe(false);
+    expect(canSubmit("Idee", "failed", false)).toBe(false);
+    expect(canSubmit("Idee", "signedOut", true)).toBe(false);
+    expect(canSubmit("  ", "editing", true)).toBe(false);
   });
 });

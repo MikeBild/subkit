@@ -5,19 +5,21 @@ import { logger } from "../../../logging/index.ts";
 import type { ToolPolicies } from "../../../tools/types.ts";
 import { DEVICE_TOOL_SPECS, type DeviceToolSpec } from "../../core/device-tools/catalog.ts";
 import {
+  DEVICE_TOOLS_PAUSED_NOTE,
   deviceGapNote,
   deviceGaps,
   eligibleDevices,
   paletteTools,
   turnPerson,
 } from "../../core/device-tools/palette.ts";
-import { loadPersonDevices } from "../../device-tool-store.ts";
+import { loadPersonDevices, usedDeviceTools } from "../../device-tool-store.ts";
 import { loadTaskRunFacts } from "../../instruction-cover/evidence.ts";
 import { interactivePersonRefusal } from "../../instruction-cover/session.ts";
 import type { TaskRunMarker, TurnEvent } from "../../types.ts";
 import type { ConversationTool, ToolContext } from "../index.ts";
 import { wrapOne } from "../sdk-wrap/invoke.ts";
 import type { TurnSignals, WrappedToolOutput } from "../sdk-wrap/state.ts";
+import { taskRunMarkerOf } from "../sdk-wrap/task-run-guard.ts";
 import { deviceToolInput, executeDeviceTool } from "./run.ts";
 
 const NOTES = [
@@ -85,7 +87,11 @@ export async function deviceGapNoteFor(
   if (has("browser") && has("computer")) return null;
   try {
     const person = await personOf(db, ctx, principal, null);
-    if (person === null) return null;
+    if (person === null)
+      return !taskRunMarkerOf(ctx) &&
+        (await usedDeviceTools(db, ctx.tenant_id, ctx.conversation_id))
+        ? DEVICE_TOOLS_PAUSED_NOTE
+        : null;
     const devices = await loadPersonDevices(db, ctx.tenant_id, person);
     const gaps = deviceGaps(devices).filter(
       (gap) =>

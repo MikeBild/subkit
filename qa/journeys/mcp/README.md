@@ -1,6 +1,6 @@
 # MCP journeys
 
-184 journeys, 134 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 141 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -31,11 +31,11 @@
 | [knowledge-mcp-reader-matches-category-to-http-catalog](knowledge-mcp-reader-matches-category-to-http-catalog.md) | Find the same knowledge category through MCP and HTTP | automated |
 | [mcp-answer-retention-question](mcp-answer-retention-question.md) | Aufbewahrungsfrist anhand einer Wissensquelle ermitteln | automated |
 | [mcp-app-budget-day-follows-assistant-timezone](mcp-app-budget-day-follows-assistant-timezone.md) | Read the configured assistant budget time zone and next local midnight. | automated |
-| [mcp-app-displays-updated-budget-bucket](mcp-app-displays-updated-budget-bucket.md) | Reopen the app after a budget bucket edit without changing a neighboring app. | spec only |
-| [mcp-app-missing-sign-in-shows-next-action](mcp-app-missing-sign-in-shows-next-action.md) | Read the failing readiness check and next action for an app without a sign-in provider. | spec only |
-| [mcp-app-new-app-users-start-empty](mcp-app-new-app-users-start-empty.md) | Read zero signed-in users and no last-seen time after creating an app. | spec only |
-| [mcp-app-sign-in-provider-readback-by-product](mcp-app-sign-in-provider-readback-by-product.md) | Read only the sign-in provider assigned to the chosen app. | spec only |
-| [mcp-app-workflow-catalog-retains-assistant-marker](mcp-app-workflow-catalog-retains-assistant-marker.md) | Find the configured assistant among app workflows without including the neighboring app. | spec only |
+| [mcp-app-displays-updated-budget-bucket](mcp-app-displays-updated-budget-bucket.md) | Reopen the app after a budget bucket edit without changing a neighboring app. | automated |
+| [mcp-app-missing-sign-in-shows-next-action](mcp-app-missing-sign-in-shows-next-action.md) | Read the failing readiness check and next action for an app without a sign-in provider. | automated |
+| [mcp-app-new-app-users-start-empty](mcp-app-new-app-users-start-empty.md) | Read zero signed-in users and no last-seen time after creating an app. | automated |
+| [mcp-app-sign-in-provider-readback-by-product](mcp-app-sign-in-provider-readback-by-product.md) | Read only the sign-in provider assigned to the chosen app. | automated |
+| [mcp-app-workflow-catalog-retains-assistant-marker](mcp-app-workflow-catalog-retains-assistant-marker.md) | Find the configured assistant among app workflows without including the neighboring app. | automated |
 | [mcp-confirmation-report-empty-denominator-remains-null](mcp-confirmation-report-empty-denominator-remains-null.md) | An interval with no turns reports zero asks and a null per-turn rate consistently across MCP and HTTP. | automated |
 | [mcp-connector-address-edit-retains-placeholder-name](mcp-connector-address-edit-retains-placeholder-name.md) | Editing a base URL exposes the new address in an existing MCP session and retains the same connector placeholder. | automated |
 | [mcp-connector-category-move-refreshes-existing-session](mcp-connector-category-move-refreshes-existing-session.md) | Find a relocated connector in an open MCP session | automated |
@@ -47,8 +47,8 @@
 | [mcp-connector-detail-retires-deleted-integration](mcp-connector-detail-retires-deleted-integration.md) | Deleting a connector makes its detail unavailable in the same MCP session and leaves its sibling readable. | automated |
 | [mcp-connector-detail-unknown-id-recovery](mcp-connector-detail-unknown-id-recovery.md) | An unknown connector ID returns connector_not_found, and a subsequent valid ID succeeds in the same session. | automated |
 | [mcp-connector-doc-search-requires-connector-context](mcp-connector-doc-search-requires-connector-context.md) | An unbound connector-doc search asks for a connector, while an explicit product-doc search still works without a connector. | automated |
-| [mcp-connector-empty-config-has-no-config-placeholders](mcp-connector-empty-config-has-no-config-placeholders.md) | An unconfigured connector has no config tokens, while a configured control lists its timeout token. | spec only |
-| [mcp-connector-picker-forgets-deleted-destination](mcp-connector-picker-forgets-deleted-destination.md) | A removed integration stops appearing in the resource picker while its sibling remains discoverable. | spec only |
+| [mcp-connector-empty-config-has-no-config-placeholders](mcp-connector-empty-config-has-no-config-placeholders.md) | An unconfigured connector has no config tokens, while a configured control lists its timeout token. | automated |
+| [mcp-connector-picker-forgets-deleted-destination](mcp-connector-picker-forgets-deleted-destination.md) | A removed integration stops appearing in the resource picker while its sibling remains discoverable. | automated |
 | [mcp-connector-picker-keeps-category-with-summary](mcp-connector-picker-keeps-category-with-summary.md) | Connector picker entries label the category without replacing the integration’s saved summary. | spec only |
 | [mcp-connector-picker-reflects-display-name-change](mcp-connector-picker-reflects-display-name-change.md) | Changing an integration display name updates its MCP picker title at the same URI. | spec only |
 | [mcp-workflow-declared-schedule-is-unbound](mcp-workflow-declared-schedule-is-unbound.md) | A declared schedule without a binding is reported as declared_unbound while an ordinary workflow has a request trigger. | automated |

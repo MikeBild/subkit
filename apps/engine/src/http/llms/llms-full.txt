@@ -4040,7 +4040,7 @@ The page in the browser is valid for 10 minutes. After that, start the sign-in a
 
 ### The first start after the sign-in
 
-If you have access to several workspaces, the app asks you to choose one. Otherwise it opens SubKit directly. Change notifications and diagnostic sharing later in **Settings**; neither blocks your first use.
+If you have access to several workspaces, the app asks you to choose one. Otherwise it opens SubKit directly. At the top of the window SubKit asks once whether it should let you know when it needs you. If you choose **Turn on notifications**, an example notification arrives right away, and macOS asks for your permission the first time. Change this and diagnostic sharing any time in **Settings**; neither blocks your first use.
 
 ### Menu bar, notifications and quiet hours
 
@@ -4070,7 +4070,7 @@ You set quiet hours in the app:
 2. Switch on **Quiet hours** and enter **From** and **To**. The presets are 22:00 and 07:00.
 3. If you like, switch on **Launch when you log in to your computer** and choose German, English or **Same as system** under **Language**.
 
-During quiet hours and during a pause SubKit keeps counting but shows no notifications. The menu then reads, for example, “Quiet hours until 07:00”. Times follow your personal time zone in the workspace. If you have not set one, SubKit uses the workspace time zone.
+During quiet hours and during a pause SubKit keeps counting but shows no notifications. The one exception: when a browser step waits for you to take over, SubKit notifies you during quiet hours too, because the handover expires after a few minutes. During a pause it stays quiet. The menu then reads, for example, “Quiet hours until 07:00”. Times follow your personal time zone in the workspace. If you have not set one, SubKit uses the workspace time zone.
 
 ### Quick note
 
@@ -4079,7 +4079,7 @@ Press ⌥ Space anywhere, or select **Quick note …** in the menu bar. A small 
 1. Type your note.
 2. Press ⌘ ↩ or select **Into the inbox**. Esc closes the window without sending.
 
-You read “Note in the inbox”. The note waits there for your review, as described in “Collect ideas and turn them into knowledge or skills”.
+You read “Note in the inbox”. The note waits there for your review, as described in “Collect ideas and turn them into knowledge or skills”. Without a connection to the server you read “Saved. The note is sent once the connection is back.” and the menu bar shows “1 note waiting to be sent” until SubKit has delivered it, once, after the connection is back.
 
 ### Drop files: “Where should this go?”
 
@@ -4295,7 +4295,7 @@ When the server requires a newer app, you read it while connecting. Update SubKi
 | “Another app got in the way” | Quit the other app and select **Start again**. |
 | “The database can’t run here.” | Choose a folder on this Mac that isn’t synced. |
 | “Local workspace doesn’t start” | Select **Try again**. If it stays that way, report a problem with diagnostics. |
-| No notifications arrive | Check whether a pause or quiet hours are active and whether macOS allows notifications for SubKit. |
+| No notifications arrive | Check whether a pause or quiet hours are active and whether macOS allows notifications for SubKit. SubKit cannot detect that macOS blocks them. To get there, open **Settings** → **Open System Settings** in the SubKit Desktop window. |
 ## Report a bug
 
 This chapter is for anyone who notices something in the Cockpit or in SubKit Desktop.
@@ -4965,7 +4965,7 @@ With interactive MCP OAuth, SubKit stores the authorization-server issuer togeth
 You can save such a connector before anyone has signed in, also from a chat. It then waits in the state “needs sign-in”, and a 401 from the server before the sign-in does not stop the save. The sign-in link from the connector or the chat starts the browser sign-in with PKCE:
 
 - **Dynamic client registration:** you enter no client. On the first sign-in SubKit registers a client at the authorization server and stores it with the issuer. If the server allows public clients (`none` in `token_endpoint_auth_methods_supported`), SubKit registers as a public client with PKCE and stores no secret. Otherwise it registers a confidential client. A repeated or interrupted sign-in reuses this client and does not register a new one.
-- **Pre-registered client:** a client ID without a secret is configuration, not a secret. Set `config.mcp.auth.client_id`, optionally `token_endpoint_auth_method: "none"`. A client secret always goes through the secure form. Without `config.mcp.auth.issuer`, SubKit discovers the authorization server from the server's metadata when you save and binds the client to it. If that fails, SubKit refuses the save with `mcp_oauth_issuer_unresolved`. Then set `config.mcp.auth.issuer` to the authorization server URL yourself.
+- **Pre-registered client:** a client ID without a secret is configuration, not a secret. Set `config.mcp.auth.client_id`, optionally `token_endpoint_auth_method: "none"`. A client secret always goes through the secure form: in the Cockpit it is the field **Client secret (optional)** of the connector, in the API the credential mode `oauth2_client`. SubKit stores it encrypted and never in the configuration. Without `config.mcp.auth.issuer`, SubKit discovers the authorization server from the server's metadata when you save and binds the client to it. If that server has a different address than the MCP server, also when `config.mcp.auth.issuer` already names it, SubKit first asks whether the secret may go there: the Cockpit shows the address to confirm, the API answers with `mcp_oauth_issuer_unconfirmed` and names it in `details.issuer`. Send the same request again with `issuer` set to that address once you have checked it. A chat cannot confirm the address: it saves the connector without the secret and sends you to the connector in the Cockpit. If discovery fails, SubKit refuses the save with `mcp_oauth_issuer_unresolved`. Then set `config.mcp.auth.issuer` to the authorization server URL yourself.
 
 ### Older credentials without dynamic registration
 
@@ -5189,7 +5189,7 @@ Both are in the Cockpit under **Settings** and apply to the whole engine, withou
 
 | Setting | Shown in the Cockpit as | Default | Effect |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.17.0`. |
+| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.18.5`. |
 | `server.desktop_dev_callback` | **Accept desktop development builds** | `false` | Also accepts `subkit-dev://callback` as a target. Outside `NODE_ENV=production` this applies without the setting. |
 
 This is how you raise the minimum version:
@@ -5206,7 +5206,7 @@ The app and the engine both enforce the minimum version. The app checks the publ
 | Confirmation page, when shown and when submitted | The same page with `426`. No code is issued. |
 | `POST /v1/identity/desktop-session` | `426` with the code `desktop_app_outdated`. The sign-in code is not consumed. The app shows “This version of the app is too old for this server. …” |
 
-A pre-release such as `14.17.0-beta.1` counts as older than `14.17.0`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
+A pre-release such as `14.18.5-beta.1` counts as older than `14.18.5`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
 
 Leave `server.desktop_dev_callback` switched off in production. Development builds are called “SubKit Dev”, use the scheme `subkit-dev://` and are meant only for developing the app.
 
@@ -5595,7 +5595,7 @@ Query parameters of `GET /v1/identity/desktop-login/start`:
 | `device_id` | A UUID the app creates once per server profile. |
 | `device_label` | 1 to 64 characters without control characters. |
 | `redirect_uri` | Optional: `subkit://callback` or, where accepted, `subkit-dev://callback`. |
-| `app_version` | The version of the app such as `14.17.0`, also with a pre-release tag such as `14.17.0-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
+| `app_version` | The version of the app such as `14.18.5`, also with a pre-release tag such as `14.18.5-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
 
 Body of `POST /v1/identity/desktop-session`: `code` (43 characters), `code_verifier` (43 to 128 characters), `app_version` and optionally `state`. The answer is `200` with `installation_id`, `cockpit_path` and `created`, and it sets the session cookie.
 
@@ -5676,7 +5676,7 @@ An action that ran in chat without a question is written as `tool_policy.confirm
 
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | Version such as `14.17.0` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
+| `server.desktop_min_version` | Version such as `14.18.5` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
 | `server.desktop_dev_callback` | `true` or `false` | `false` | Also accept `subkit-dev://callback` as a sign-in target, for development builds. |
 
 Both also appear in the generated settings reference. The thresholds for schedules, rules and notices are fixed and have no setting: backoff from 3 failures, pause at 5, history for 90 days, rules for 90 days with 20 runs a day, before an approval ends a notice in the overview 7 days before, with push also on devices, and a notification through channels and rules 3 days before.
@@ -5752,7 +5752,7 @@ The engine has no mail transport yet, so the answer is `copy_link` with `no_mail
 
 Body of `PUT`: `{"mode": "for", "minutes": 60}`, `{"mode": "until", "until": "…"}` or `{"mode": "until_resumed"}`. For `for` and `until`, the end has to lie in the future and at most 30 days ahead, otherwise `422 pause_in_past` or `422 pause_too_long`; `until_resumed` has no end (`until: null`) and no limit. The answer is `{paused, mode, paused_at, until}`. A pause that has ended reads as `paused: false`.
 
-During the pause, push notifications and desktop banners are held back. The attention list and the counters keep counting. If you opted into critical items despite quiet hours, they still reach you. On the Cockpit event stream, announcements carry `delivery: held` (or `critical_only`), `held_by: pause` and, for a pause with an end, `held_until`. Quiet hours show up there with `held_by: schedule`. An open stream picks up a change within 30 seconds.
+During the pause, push notifications and desktop banners are held back. The attention list and the counters keep counting. If you opted into critical items despite quiet hours, they still reach you. On the Cockpit event stream, announcements carry `delivery: held` (or `critical_only`), `held_by: pause` and, for a pause with an end, `held_until`. Quiet hours show up there with `held_by: schedule`; a waiting browser handover (`device_handover_waiting`) is still announced during quiet hours, but not during a pause. An open stream picks up a change within 30 seconds.
 
 ### Audit actions
 
@@ -6062,7 +6062,7 @@ These features need SubKit Desktop on a Mac with Apple Silicon. Nothing runs on 
 | Feature | What you get | Where | More |
 | --- | --- | --- | --- |
 | Push notifications | One notification per item that needs you, in the browser, the installed app or SubKit Desktop. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
-| Quiet hours | Decide when SubKit may notify you. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
+| Quiet hours | Decide when SubKit may notify you. Only a browser step that waits for you to take over still gets through. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
 | Pause notifications | Hold notifications back for a while or until you resume them. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
 | Urgent despite quiet hours | Let critical items through quiet hours and pauses. | Optional | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
 | Route approvals | Send approval notifications to another person on the team. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
@@ -6298,7 +6298,7 @@ A run's result, error message, log and audit trail do not contain the value. Sub
 ### Rotation
 
 **Replace value** in the vault or `subkit vault rotate` stores a new value and raises the version. The next run uses it. The workflow's approval stays valid, because it binds the handle, not the value.
-You rotate the engine's master key (`MASTER_KEY`) with the rewrap maintenance, as before.
+You cannot rotate the engine's master key (`MASTER_KEY`) once the vault holds an item. The offline command `--rewrap-master-key` covers only the stored settings secrets and refuses as soon as other encrypted data exists. In that case, keep the original `MASTER_KEY`.
 
 ### Reveal and activity
 
@@ -7215,7 +7215,7 @@ Create a connector from a template slug (--template) or a definition file (--fil
 
 - `--template` (string) — Template slug
 - `--file` (string) — Path to a connector definition JSON file
-- `--credential` (string) — Path to a credential JSON file used to sign the pre-save probe. Never stored — attach the credential with `subkit vault attach` after create. JSON object with a `mode` and the fields it needs: none→no fields, header→headers, query→query, bearer→token, basic→username+password, aws_sigv4→access_key_id+secret_access_key[+session_token], signed_jwt→private_key, enterprise_idp→issuer+id_token+client_id+client_secret. Example: {"mode":"bearer","token":"…"}
+- `--credential` (string) — Path to a credential JSON file used to sign the pre-save probe. Never stored — attach the credential with `subkit vault attach` after create. JSON object with a `mode` and the fields it needs: none→no fields, header→headers, query→query, bearer→token, basic→username+password, aws_sigv4→access_key_id+secret_access_key[+session_token], signed_jwt→private_key, enterprise_idp→issuer+id_token+client_id+client_secret, oauth2_client→client_id+client_secret[+issuer]. Example: {"mode":"bearer","token":"…"}
 - `--name` (string) — Override connector name (--template only)
 - `--skip-checks` — Skip the checks (NOT recommended).
 - `--json` — JSON-only output (suppresses narration)
@@ -7335,7 +7335,7 @@ Probe a connector's upstream boundary. With an id, probes the saved connector (a
 
 - `<id>` (positional) — Connector id
 - `--file` (string) — Path to a connector definition JSON file — probes it without saving it
-- `--credential` (string) — Path to a credential JSON file. Signs this probe only; never stored. Required when the definition's auth_type is not 'none'. JSON object with a `mode` and the fields it needs: none→no fields, header→headers, query→query, bearer→token, basic→username+password, aws_sigv4→access_key_id+secret_access_key[+session_token], signed_jwt→private_key, enterprise_idp→issuer+id_token+client_id+client_secret. Example: {"mode":"bearer","token":"…"}
+- `--credential` (string) — Path to a credential JSON file. Signs this probe only; never stored. Required when the definition's auth_type is not 'none'. JSON object with a `mode` and the fields it needs: none→no fields, header→headers, query→query, bearer→token, basic→username+password, aws_sigv4→access_key_id+secret_access_key[+session_token], signed_jwt→private_key, enterprise_idp→issuer+id_token+client_id+client_secret, oauth2_client→client_id+client_secret[+issuer]. Example: {"mode":"bearer","token":"…"}
 - `--json` — JSON-only output
 
 #### `subkit connectors promote`

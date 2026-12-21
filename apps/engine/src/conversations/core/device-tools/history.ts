@@ -1,13 +1,15 @@
-import type { DeviceToolSpec } from "./catalog.ts";
+import { type DeviceToolSpec, hasOwnBudget } from "./catalog.ts";
 import { type DeviceToolFailure, stoppedOutput } from "./result.ts";
 import {
   bag,
   browserRefKey,
+  carriesPage,
   computerRefSnapshot,
   type ElementFacts,
   parseBrowserSnapshot,
   parseWindowSnapshot,
   refFreshness,
+  windowAfter,
 } from "./snapshot.ts";
 import type { FilledValue } from "./step.ts";
 
@@ -23,6 +25,55 @@ export interface DeviceStepRecord {
   readonly filled: readonly FilledValue[];
   readonly signature?: string | null;
   readonly uncertain?: boolean;
+  readonly attempt?: string;
+  readonly stalled?: boolean;
+}
+
+const LOOKING: ReadonlySet<string> = new Set([
+  "browser_extract",
+  "browser_screenshot",
+  "computer_screenshot",
+]);
+
+export function latestPageStep(steps: readonly DeviceStepRecord[]): DeviceStepRecord | null {
+  return steps.find((step) => !LOOKING.has(step.tool)) ?? null;
+}
+
+const REPEATABLE: ReadonlySet<string> = new Set(["browser_open", "browser_press", "browser_fill"]);
+export const STALLED_LIMIT = 3;
+
+function pressed(input: Record<string, unknown>): unknown {
+  if (input.action === "key") return input.key ?? null;
+  return input.action === "scroll" ? (input.direction ?? null) : null;
+}
+
+export function attemptKey(
+  spec: Pick<DeviceToolSpec, "name">,
+  input: Record<string, unknown>,
+  element: ElementFacts | null,
+): string | null {
+  if (!REPEATABLE.has(spec.name)) return null;
+  return JSON.stringify([
+    spec.name,
+    input.url ?? null,
+    input.action ?? input.mode ?? null,
+    spec.name === "browser_press" ? pressed(input) : (input.text ?? input.values ?? null),
+    element?.role ?? null,
+    element?.name ?? null,
+    element?.href ?? null,
+  ]);
+}
+
+export function isStuck(steps: readonly DeviceStepRecord[], attempt: string | null): boolean {
+  if (attempt === null) return false;
+  const handed = steps.findIndex((step) => step.tool === "browser_handover");
+  const acting = (handed === -1 ? steps : steps.slice(0, handed))
+    .filter((step) => step.attempt !== undefined)
+    .slice(0, STALLED_LIMIT);
+  return (
+    acting.length === STALLED_LIMIT &&
+    acting.every((step) => step.stalled === true && step.attempt === attempt)
+  );
 }
 
 export interface Resolved {
@@ -49,10 +100,9 @@ function needsBrowserRef(spec: DeviceToolSpec, input: Input): boolean {
 
 function snapshotOf(
   latest: DeviceStepRecord | null,
-  tool: "browser_snapshot" | "computer_snapshot",
   requested: string | null,
 ): DeviceStepRecord | DeviceToolFailure {
-  const freshness = refFreshness(latest, tool, requested);
+  const freshness = refFreshness(latest, requested);
   return freshness.fresh ? freshness.snapshot : stoppedOutput(freshness.reason);
 }
 
@@ -61,7 +111,7 @@ export function resolveRef(
   input: Input,
   steps: readonly DeviceStepRecord[],
 ): Resolved | DeviceToolFailure {
-  const latest = steps[0] ?? null;
+  const latest = latestPageStep(steps);
   const empty: Resolved = {
     element: null,
     page_origin: latest?.origin ?? null,
@@ -72,7 +122,7 @@ export function resolveRef(
   };
   if (spec.capability === "browser") {
     if (!needsBrowserRef(spec, input)) return empty;
-    const page = snapshotOf(latest, "browser_snapshot", text(input, "snapshot_id"));
+    const page = snapshotOf(latest, text(input, "snapshot_id"));
     if ("ok" in page) return page;
     const ref = browserRefKey(String(input.ref));
     const element = page.refs?.[ref];
@@ -80,13 +130,13 @@ export function resolveRef(
   }
   if (spec.ref === null) return empty;
   if (spec.name === "computer_key") {
-    const window = snapshotOf(latest, "computer_snapshot", latest?.snapshot_id ?? null);
+    const window = snapshotOf(latest, latest?.snapshot_id ?? null);
     if ("ok" in window) return window;
     if (window.window_id !== input.window_id) return stoppedOutput("other_snapshot");
     return { ...empty, state_hash: window.state_hash };
   }
   const ref = String(input.ref);
-  const window = snapshotOf(latest, "computer_snapshot", computerRefSnapshot(ref));
+  const window = snapshotOf(latest, computerRefSnapshot(ref));
   if ("ok" in window) return window;
   const element = window.refs?.[ref];
   return element
@@ -120,6 +170,8 @@ export function stepRecord(
     readonly device_id: string;
     readonly filled: readonly FilledValue[];
     readonly step_signature?: string | null;
+    readonly attempt?: string;
+    readonly stalled?: boolean;
   },
   output: unknown,
   call_id: string,
@@ -137,13 +189,17 @@ export function stepRecord(
     refs: null,
     filled: p.filled,
     ...(p.step_signature ? { signature: p.step_signature, uncertain } : {}),
+    ...(p.attempt ? { attempt: p.attempt, stalled: p.stalled === true } : {}),
   };
-  if (p.tool === "browser_snapshot") {
+  if (
+    p.tool === "browser_snapshot" ||
+    (p.tool.startsWith("browser_") && hasOwnBudget(p.tool) && carriesPage(output))
+  ) {
     const page = parseBrowserSnapshot(output);
     return { ...base, origin: page.origin, snapshot_id: call_id, refs: page.refs };
   }
-  if (p.tool !== "computer_snapshot") return base;
-  const window = parseWindowSnapshot(output);
+  if (!p.tool.startsWith("computer_") || !hasOwnBudget(p.tool)) return base;
+  const window = p.tool === "computer_snapshot" ? parseWindowSnapshot(output) : windowAfter(output);
   return window
     ? {
         ...base,
@@ -165,5 +221,11 @@ export function uncertainSignatures(steps: readonly DeviceStepRecord[]): Readonl
 }
 
 export function sameElement(a: ElementFacts | null, b: ElementFacts | undefined): boolean {
-  return a !== null && b !== undefined && a.role === b.role && a.name === b.name;
+  return (
+    a !== null &&
+    b !== undefined &&
+    a.role === b.role &&
+    a.name === b.name &&
+    (a.href ?? null) === (b.href ?? null)
+  );
 }

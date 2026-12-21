@@ -12,19 +12,29 @@ import {
   BrowserPinSchema,
   browserLayout,
   browserTargetFor,
+  DEFAULT_PARTITION,
 } from "../../shared/local/browser-runtime.ts";
 import type { RunnerBrowserConfig } from "../../shared/local/runner-port.ts";
-import type { DeviceAdapter } from "../adapter.ts";
-import { type BrowserFiles, createBrowserAdapter, type DownloadSink } from "./actions.ts";
+import {
+  type BrowserAdapter,
+  type BrowserFiles,
+  createBrowserAdapter,
+  type DownloadSink,
+} from "./actions.ts";
 import { type AgentBrowserClient, createAgentBrowserProcess } from "./agent-browser.ts";
+import { type ClosedStreamClient, createClosedStreamClient } from "./closed-stream.ts";
 import { type FilteringProxy, type ProxyDecisionEvent, startFilteringProxy } from "./proxy.ts";
 import { createSessionLimit } from "./session-limit.ts";
+import { connectStream } from "./stream-socket.ts";
+import { createTakeover, type Takeover } from "./takeover.ts";
+import type { TakeoverEvents } from "./takeover-handover.ts";
 import { closeBrowser } from "./teardown.ts";
 import type { SecretTickets } from "./vault-actions.ts";
 
 export interface BrowserCapability {
-  readonly adapter: DeviceAdapter;
+  readonly adapter: BrowserAdapter;
   setSites(sites: RunnerBrowserConfig["sites"]): void;
+  takeover(partition: string | undefined, events: TakeoverEvents): Takeover;
   stop(): Promise<void>;
   close(): Promise<void>;
 }
@@ -69,7 +79,7 @@ export function createBrowserCapability(
   let rules: ProxySiteRules = CLOSED_RULES;
   let lastRefusal: string | null = null;
   let proxy: Promise<FilteringProxy> | null = null;
-  const clients = new Map<string, AgentBrowserClient>();
+  const clients = new Map<string, ClosedStreamClient>();
   const secret = randomBytes(24).toString("hex");
 
   const proxyReady = () => {
@@ -84,16 +94,19 @@ export function createBrowserCapability(
     return proxy;
   };
 
-  const clientFor = (partition: string, url: string): AgentBrowserClient => {
+  const clientFor = (partition: string, url: string): ClosedStreamClient => {
     const known = clients.get(partition);
     if (known) return known;
-    const client = createAgentBrowserProcess({
-      command: [options.config.cli_path],
-      env: agentBrowserEnv({ layout, partition, proxy: url, path: process.env.PATH }),
-      cwd: layout.root,
-      version: options.config.version,
-      timeoutMs: CALL_TIMEOUT_MS,
-    });
+    const client = createClosedStreamClient(
+      createAgentBrowserProcess({
+        command: [options.config.cli_path],
+        env: agentBrowserEnv({ layout, partition, proxy: url, path: process.env.PATH }),
+        cwd: layout.root,
+        version: options.config.version,
+        timeoutMs: CALL_TIMEOUT_MS,
+      }),
+      Date.now,
+    );
     clients.set(partition, client);
     return client;
   };
@@ -158,6 +171,21 @@ export function createBrowserCapability(
     adapter,
     setSites(sites) {
       allowances = { sites };
+    },
+    takeover(partition = DEFAULT_PARTITION, events) {
+      const stream = async () => clientFor(partition, (await proxyReady()).url).stream;
+      return createTakeover({
+        stream: {
+          open: async (signal) => (await stream()).open(signal),
+          close: async () => (await stream()).close(),
+          navigate: async (tool, signal) => (await stream()).navigate(tool, signal),
+          focusedField: async (signal) => (await stream()).focusedField(signal),
+        },
+        connect: connectStream,
+        frame: events.frame,
+        lost: events.lost,
+        now: Date.now,
+      });
     },
     stop,
     async close() {

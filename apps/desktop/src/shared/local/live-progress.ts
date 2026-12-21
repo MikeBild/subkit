@@ -8,6 +8,8 @@ import {
 } from "@shared/device/protocol.ts";
 import { z } from "zod";
 import {
+  IMAGE_MISSING,
+  type ImageMissing,
   LIVE_CAPABILITIES,
   type LiveCapability,
   type LiveEvent,
@@ -22,8 +24,11 @@ export type LiveProgress =
   | { readonly type: "owner_typing" }
   | { readonly type: "owner_idle" }
   | { readonly type: "handover" }
+  | { readonly type: "app_ask"; readonly app: string }
   | { readonly type: "injection" }
   | { readonly type: "screenshot"; readonly png: Uint8Array; readonly sha256: string }
+  | { readonly type: "no_image"; readonly reason: ImageMissing }
+  | { readonly type: "page"; readonly url: string; readonly title: string | null }
   | { readonly type: "result"; readonly result: DeviceResult };
 
 const target = z.string().max(200);
@@ -44,9 +49,18 @@ export const LiveWireSchema = z.discriminatedUnion("type", [
     .strict(),
   z.object({ type: z.literal("result"), command_id: id, result: DeviceResultSchema }).strict(),
   z.object({ type: z.literal("handover"), command_id: id }).strict(),
+  z.object({ type: z.literal("app_ask"), command_id: id, app: target }).strict(),
   z.object({ type: z.literal("owner_typing") }).strict(),
   z.object({ type: z.literal("owner_idle") }).strict(),
   z.object({ type: z.literal("injection") }).strict(),
+  z.object({ type: z.literal("no_image"), reason: z.enum(IMAGE_MISSING) }).strict(),
+  z
+    .object({
+      type: z.literal("page"),
+      url: z.string().max(2000),
+      title: z.string().max(300).nullable(),
+    })
+    .strict(),
   z
     .object({
       type: z.literal("screenshot"),
@@ -90,12 +104,30 @@ export function browserScreenshot(result: DeviceResult): LiveProgress | null {
   const output = (result as { output?: unknown }).output;
   const base64 = (Object(output) as { image?: { base64?: unknown } }).image?.base64;
   if (typeof base64 !== "string") return null;
-  const png = new Uint8Array(Buffer.from(base64, "base64"));
+  return imageProgress(new Uint8Array(Buffer.from(base64, "base64")));
+}
+
+export function imageProgress(png: Uint8Array): LiveProgress {
   return { type: "screenshot", png, sha256: createHash("sha256").update(png).digest("hex") };
+}
+
+export function browserPage(result: DeviceResult): LiveProgress | null {
+  if (result.status !== "done") return null;
+  const { url, title } = Object(result.output) as { url?: unknown; title?: unknown };
+  if (typeof url !== "string" || !URL.canParse(url)) return null;
+  return {
+    type: "page",
+    url: url.slice(0, 2000),
+    title: typeof title === "string" && title.trim() !== "" ? title.trim().slice(0, 300) : null,
+  };
 }
 
 export function quietResult(result: DeviceResult): DeviceResult {
   return result.status === "done" ? { status: "done", output: null, evidence: {} } : result;
+}
+
+function endsByStop(result: DeviceResult): boolean {
+  return result.status === "stopped" || (result.status === "refused" && result.code === "stopped");
 }
 
 export function liveWires(
@@ -132,16 +164,24 @@ export function liveWires(
     }
     case "result":
       return {
-        session: current,
+        session: endsByStop(progress.result) ? null : current,
         wires: [{ type: "result", command_id, result: quietResult(progress.result) }],
       };
     case "handover":
       return { session: current, wires: [{ type: "handover", command_id }] };
+    case "app_ask":
+      return {
+        session: current,
+        wires: [{ type: "app_ask", command_id, app: progress.app.slice(0, 200) }],
+      };
     case "screenshot":
       return {
         session: current,
         wires: [{ type: "screenshot", png: progress.png, sha256: progress.sha256 }],
       };
+    case "no_image":
+    case "page":
+      return { session: current, wires: [progress] };
     default:
       return { session: current, wires: [{ type: progress.type }] };
   }

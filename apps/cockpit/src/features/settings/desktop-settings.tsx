@@ -40,7 +40,11 @@ export function useDesktopSettings(
   return {
     settings,
     change: (patch) => {
-      setSettings({ ...settings, ...patch });
+      setSettings({
+        ...settings,
+        ...patch,
+        notificationsAsked: settings.notificationsAsked || patch.notifications !== undefined,
+      });
       bridge.change(patch).catch((error) => reportFailure(t("common.actionFailed"), error));
     },
     runUpdate: () => {

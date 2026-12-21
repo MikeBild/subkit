@@ -66,6 +66,20 @@ export function PermissionSetup() {
   const finish = () => dispatch({ type: "FinishPermissions" });
   const back = () => dispatch({ type: "GoBack" });
   const nav = view.nav ?? { back: "common.back" as const, later: false };
+  if (setup.supported && setup.done && !setup.lost)
+    return (
+      <div className="flex flex-col gap-4" data-testid="permissions-ready">
+        <h1 className="text-2xl font-semibold">{t("permissions.ready.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("permissions.ready.body")}</p>
+        <StepFooter
+          testId="permissions"
+          label={t("permissions.done")}
+          backLabel={t("common.back")}
+          next={finish}
+          nextLabel={t("permissions.done")}
+        />
+      </div>
+    );
   const firstMissing: PermissionKey =
     setup.cards.find((card) => !card.granted)?.key ?? "accessibility";
   return (

@@ -1,11 +1,12 @@
 import { hostname } from "node:os";
-import { app, globalShortcut } from "electron";
+import type { TakeoverFrame } from "@shared/device/takeover.ts";
+import { app, globalShortcut, type WebContents } from "electron";
 import { DEFAULT_SERVER } from "../shared/app-identity.ts";
 import { badgeLabel } from "../shared/attention.ts";
 import { dictionary, t } from "../shared/i18n.ts";
 import { COCKPIT_CHANNELS, CONNECT_CHANNELS, type ConnectState } from "../shared/ipc.ts";
 import { platformCapabilities } from "../shared/platform-capabilities.ts";
-import { activeProfile, isSignedIn, notificationsOn } from "../shared/profiles.ts";
+import { activeProfile, findProfile, isSignedIn, notificationsOn } from "../shared/profiles.ts";
 import { deviceLabel } from "../shared/server-contract.ts";
 import { profileSummaries } from "../shared/shell-session.ts";
 import { type ShellStatus, shellStatus } from "../shared/status-model.ts";
@@ -79,6 +80,7 @@ export class ShellPresenter {
       connection,
       mute: core.pause.mute(),
       quickCapture: capture,
+      waiting: core.shellUi.waiting(),
     });
     applyMenu(
       { locale, profiles: profileSummaries(core.store.data), update },
@@ -102,6 +104,30 @@ export class ShellPresenter {
     }
     core.shellUi.refresh();
     core.device.live.refresh();
+  }
+
+  sendLive(): void {
+    const cockpit = this.liveCockpit();
+    cockpit?.contents.send(
+      COCKPIT_CHANNELS.liveChanged,
+      this.core.device.live.cockpit(cockpit.origin),
+    );
+  }
+
+  sendTakeoverFrame(origin: string, session: string, frame: TakeoverFrame): void {
+    const cockpit = this.liveCockpit();
+    if (cockpit?.origin === origin)
+      cockpit.contents.send(COCKPIT_CHANNELS.liveFrame, session, frame);
+  }
+
+  private liveCockpit(): { contents: WebContents; origin: string } | null {
+    const { core } = this;
+    const window = core.windows.cockpitWindow();
+    const id = core.windows.cockpitProfileId();
+    const profile = id === null ? null : findProfile(core.store.data, id);
+    return window && !window.isDestroyed() && profile
+      ? { contents: window.webContents, origin: profile.serverOrigin }
+      : null;
   }
 
   stop(): void {

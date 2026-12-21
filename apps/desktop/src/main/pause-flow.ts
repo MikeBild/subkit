@@ -1,5 +1,6 @@
 import type { NotificationPauseBody } from "@shared/notification-pause.ts";
 import {
+  freshHeld,
   type Held,
   heldHint,
   PAUSE_PATH,
@@ -131,6 +132,10 @@ export class PauseFlow {
 
   muted(): boolean {
     return this.mute() !== null;
+  }
+
+  paused(): boolean {
+    return this.mute()?.reason === "paused" || freshHeld(this.held, Date.now())?.by === "pause";
   }
 
   async load(): Promise<void> {

@@ -58,6 +58,7 @@ export const placeholderScanner: Scanner = {
     const engineHost = engineHostFromCtx(ctx);
     for (const p of PATTERNS) {
       for (const m of text.matchAll(p.re)) {
+        if (ctx.named_hosts?.includes(m[0].toLowerCase())) continue;
         const violation: Violation = {
           kind: p.kind,
           message: p.message,

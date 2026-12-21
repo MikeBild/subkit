@@ -46,6 +46,7 @@ from provenance import HARNESS_FILES
 import tray_capture
 import vault_native
 import tray_journeys
+import personal_browser
 import vault_browser
 import receiver as receiver_module  # noqa: E402
 import signin_fixture  # noqa: E402
@@ -53,6 +54,8 @@ import signin_fixture  # noqa: E402
 LOG_DIR = Path.home() / "Library/Logs/SubKit"
 PROFILE_FILES = ("profiles.json", "local-allowances.json")
 MIN_JOURNEY_SECONDS = 30
+# Personal use downloads Chrome for Testing on first use; the device readback waits this long at most.
+DEVICE_READBACK_SECONDS = 240
 # Same shape as the redactor in qa/evidence.py, keeping the timestamp.
 LOG_LINE = re.compile(r"^([0-9T:.Z+-]+)\s+(INFO|WARN|ERROR)\s+([a-z][a-z_.-]{0,64})(?:\s|$)")
 
@@ -636,6 +639,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
     console = None
     bound_identity = None
     bound_path = app.resolve()
+    phases = update_source.steps_for(journey.phases, (previous or {}).get("update_prompt", "dialog"))
     try:
         if journey.update_from_previous:
             update_root = Path(os.environ["QA_RUNTIME"]) / "update-journey"
@@ -708,7 +712,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                 harness_error = f"{stage}: {signin_browser.get('reason', 'default browser not set')}"
         log_window = LogWindow()
         window_start = utc()
-        for index, phase in enumerate(journey.phases if not blocked and not harness_error else []):
+        for index, phase in enumerate(phases if not blocked and not harness_error else []):
             remaining = deadline - time.time()
             if remaining < 10:
                 harness_error = f"journey timeout before phase {index}"
@@ -793,6 +797,12 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                     continued = json.loads((cont_dir / "transcript.json").read_text()) if (cont_dir / "transcript.json").exists() else {}
                     ctx.transcripts.append(continued)
                     ctx.captures.update(continued.get("captures", {}))
+                    if journey.device_readback and continued.get("status") == "completed" and not harness_error:
+                        ctx.readback = personal_browser.await_device(
+                            ctx.signin_origin, os.environ.get("QA_SIGNIN_READBACK_KEY") or "", ctx.phase_starts[0],
+                            min(time.time() + DEVICE_READBACK_SECONDS, deadline - 30), ctx.profile)
+                        (work / "http-readback.json").write_text(
+                            json.dumps(ctx.readback, indent=1, ensure_ascii=False) + "\n")
                     if journey.vault_plan and continued.get("status") == "completed" and not harness_error:
                         try:
                             def desktop_steps(directory, steps, limit=45):
@@ -912,12 +922,12 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         if journey.local_stdio and not assertions and any(t.get("status") == "assertion_failed" for t in ctx.transcripts):
             harness_error = harness_error or "Desktop command assertion has no matching Engine or fixture readback"
         status, reason = classify(ctx.transcripts, assertions, blocked, harness_error)
-        assertions = driver_assertions(ctx.transcripts, journey.phases) + assertions
+        assertions = driver_assertions(ctx.transcripts, phases) + assertions
     except Exception as error:  # noqa: BLE001
         # A launcher/setup failure is harness evidence, not a product verdict. Keep it
         # inside the case boundary so cleanup, redaction and the on-disk receipt run.
         status, reason = "inconclusive", f"journey execution raised {type(error).__name__}: {error}"
-        assertions = driver_assertions(ctx.transcripts, journey.phases)
+        assertions = driver_assertions(ctx.transcripts, phases)
     finally:
         fixtures.close()
         if ctx.outage.get("stopped") and not ctx.outage.get("started"):
@@ -1132,6 +1142,61 @@ def journal_requests(path: Path) -> tuple:
             lambda offset: receiver_module.read_journal(path)[offset:])
 
 
+CDP_ENDPOINT = "http://127.0.0.1:9222"
+CDP_READY_SECONDS = 30
+# The first `open` after the default http(s) handler changed can fail while LaunchServices settles
+# (#1611); later opens in the same run get through. Retry within a bounded number of attempts.
+OPEN_ATTEMPTS = 4
+OPEN_BACKOFF_SECONDS = (1, 2, 4)
+
+
+def cdp_version(endpoint: str) -> dict:
+    with urllib.request.urlopen(f"{endpoint}/json/version", timeout=2) as response:
+        answer = json.loads(response.read())
+    if not isinstance(answer, dict) or not answer.get("webSocketDebuggerUrl"):
+        raise ValueError("CDP version answer has no webSocketDebuggerUrl")
+    return answer
+
+
+def wait_for_cdp(browser, endpoint: str, timeout: float = CDP_READY_SECONDS) -> dict:
+    """Poll the CDP endpoint the sign-in driver attaches to until it answers, the browser exits or time runs out."""
+    started = time.time()
+    attempts = 0
+    while True:
+        exit_code = browser.poll()
+        if exit_code is not None:
+            return {"ready": False, "attempts": attempts,
+                    "reason": f"prelaunched Chrome exited ({exit_code}) before its CDP endpoint answered"}
+        attempts += 1
+        try:
+            answer = cdp_version(endpoint)
+            return {"ready": True, "attempts": attempts, "seconds": round(time.time() - started, 1),
+                    "browser": str(answer.get("Browser", ""))[:80]}
+        except (OSError, ValueError):
+            pass
+        if time.time() - started >= timeout:
+            return {"ready": False, "attempts": attempts,
+                    "reason": f"Chrome CDP endpoint did not answer within {timeout} s"}
+        time.sleep(0.25)
+
+
+def open_in_default_browser(url: str, origin: str) -> list[dict]:
+    """Hand `url` to the default http(s) handler via LaunchServices, as Desktop does; retry a failing open.
+
+    Each attempt records the exit status and a bounded stderr excerpt with the local origin redacted.
+    """
+    attempts: list[dict] = []
+    for index in range(OPEN_ATTEMPTS):
+        result = subprocess.run(["/usr/bin/open", url], check=False, timeout=15,
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        stderr = " ".join((result.stderr or "").replace(origin, "<local engine>").split())[:300]
+        attempts.append({"exit": result.returncode, "stderr": stderr})
+        if result.returncode == 0 or index == OPEN_ATTEMPTS - 1:
+            break
+        time.sleep(OPEN_BACKOFF_SECONDS[min(index, len(OPEN_BACKOFF_SECONDS) - 1)])
+    return attempts
+
+
 def browser_readiness_probe(work: Path, origin: str, bundle: str, owned_processes: list, requests=None) -> dict:
     """Verify LaunchServices reaches a harmless, unique fixture URL before Desktop starts.
 
@@ -1160,8 +1225,12 @@ def browser_readiness_probe(work: Path, origin: str, bundle: str, owned_processe
                              start_new_session=True)
             owned_processes.append(browser)
             record["browserPrelaunched"] = True
-            record["cdpEndpoint"] = "http://127.0.0.1:9222"
-            time.sleep(2)
+            record["cdpEndpoint"] = CDP_ENDPOINT
+            record["cdp"] = wait_for_cdp(browser, CDP_ENDPOINT)
+            if not record["cdp"]["ready"]:
+                record["reason"] = record["cdp"]["reason"]
+                out.write_text(json.dumps(record, indent=1) + "\n")
+                return record
         control_offset = log_size()
         direct = subprocess.run(["/usr/bin/curl", "--silent", "--show-error", "--output", "/dev/null",
                                  "--write-out", "%{http_code}", f"{origin}{control_path}"],
@@ -1181,8 +1250,14 @@ def browser_readiness_probe(work: Path, origin: str, bundle: str, owned_processe
             out.write_text(json.dumps(record, indent=1) + "\n")
             return record
         browser_offset = log_size()
-        subprocess.run(["/usr/bin/open", f"{origin}{path}"], check=True, timeout=15,
-                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        attempts = open_in_default_browser(f"{origin}{path}", origin)
+        record["openAttempts"] = attempts
+        if attempts[-1]["exit"] != 0:
+            record["reason"] = (f"default browser readiness launch unavailable: /usr/bin/open exited "
+                                f"{attempts[-1]['exit']} on {len(attempts)} attempts: "
+                                f"{attempts[-1]['stderr'] or 'no stderr'}")
+            out.write_text(json.dumps(record, indent=1) + "\n")
+            return record
         record["launchRequested"] = True
         deadline = time.time() + 30
         browser_rows = []
@@ -1296,7 +1371,7 @@ def skip_reason(journey, skips: dict, previous=None) -> str | None:
     if journey.signin_fixture and not all(os.environ.get(k) for k in (
             "QA_SIGNIN_ORIGIN", "QA_SIGNIN_IDP_ORIGIN", "QA_SIGNIN_ENGINE_LOG", "QA_SIGNIN_DRIVER")):
         return "skipped: the bundled Engine sign-in fixture did not start in this run"
-    if ((journey.http_readback and not os.environ.get("QA_SIGNIN_READBACK_KEY")) or (
+    if (((journey.http_readback or journey.device_readback) and not os.environ.get("QA_SIGNIN_READBACK_KEY")) or (
             journey.readback and not tray_capture.readback_available(os.environ, os.environ.get("QA_RUNTIME")))):
         return "skipped: the sign-in fixture provided no readback key for the independent HTTP readback"
     if journey.engine_outage and not os.environ.get("QA_SIGNIN_ENGINE_CONTROL"):

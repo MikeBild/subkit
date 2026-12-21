@@ -1,4 +1,3 @@
-import { type BrowserWindow, dialog } from "electron";
 import { type Locale, t } from "../shared/i18n.ts";
 import {
   type StatusNotification,
@@ -19,12 +18,11 @@ export interface UpdateHost {
   beforeQuit(): void;
   cancelQuit(): void;
   onError(scope: string, error: unknown): void;
-  dialogParent?(): BrowserWindow | null;
 }
 
 export class UpdateFlow {
   private readonly controller: UpdateController;
-  private offered: string | null = null;
+  private ready: string | null = null;
   private restarting = false;
   private last: UpdateState = { phase: "idle" };
 
@@ -73,10 +71,9 @@ export class UpdateFlow {
     if (installAborted) this.host.cancelQuit();
     if (version) this.host.announce(updateNotification(version, this.host.locale()));
     this.host.render();
-    if (state.phase !== "ready" || this.offered === state.version) return;
-    this.offered = state.version;
-    const readyVersion = state.version;
-    setImmediate(() => void this.offerRestart(readyVersion));
+    if (state.phase !== "ready" || this.ready === state.version) return;
+    this.ready = state.version;
+    appLog.info("update.ready", { version: state.version });
   }
 
   private restart(): void {
@@ -92,23 +89,5 @@ export class UpdateFlow {
       .finally(() => {
         this.restarting = false;
       });
-  }
-
-  private async offerRestart(version: string): Promise<void> {
-    const locale = this.host.locale();
-    const options = {
-      type: "info" as const,
-      message: t(locale, "updates.ready.title"),
-      detail: t(locale, "updates.ready.body", { version }),
-      buttons: [t(locale, "updates.restart"), t(locale, "updates.later")],
-      defaultId: 0,
-      cancelId: 1,
-    };
-    const parent = this.host.dialogParent?.() ?? null;
-    appLog.info("update.prompt", { version, attached: parent !== null });
-    const choice = parent
-      ? await dialog.showMessageBox(parent, options)
-      : await dialog.showMessageBox(options);
-    if (choice.response === 0) this.restart();
   }
 }

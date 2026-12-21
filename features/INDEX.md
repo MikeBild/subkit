@@ -43,6 +43,7 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | PROJ-1 | Distinguish non-write chat holds from external writes | Built | features/PROJ-1-distinguish-non-write-chat-holds |
 | PROJ-2 | Use glossary terms in engine chat replies | Spec ready | features/PROJ-2-engine-chat-glossary |
 | PROJ-3 | Browser and app use in SubKit Desktop work out of the box | Built | features/PROJ-3-device-browser-and-apps-out-of-the-box |
+| PROJ-4 | Take over the browser from the chat | Spec ready | features/PROJ-4-take-over-the-browser-in-the-chat |
 | QA-10 | Automate 2 cli journeys | Spec ready | features/QA-10-automate-2-cli-journeys |
 | QA-12 | Automate 2 cli journeys | Spec ready | features/QA-12-automate-2-cli-journeys |
 | QA-13 | Automate 3 cli journeys | Spec ready | features/QA-13-automate-3-cli-journeys |
@@ -56,5 +57,11 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-14470 | Verify Skills status groups through the rendered inventory table | Spec ready | features/QA-14470-verify-skills-status-groups-through-the-rendered |
 | QA-14473 | Automate 4 mcp journeys | Spec ready | features/QA-14473-automate-4-mcp-journeys |
 | QA-14472 | Automate 4 cli journeys | Spec ready | features/QA-14472-automate-4-cli-journeys |
+| QA-14471 | Automate 4 desktop journeys | Spec ready | features/QA-14471-automate-4-desktop-journeys |
 | QA-14474 | Automate 3 http journeys | Spec ready | features/QA-14474-automate-3-http-journeys |
 | QA-14475 | Automate 3 cockpit journeys | Spec ready | features/QA-14475-automate-3-cockpit-journeys |
+| QA-14478 | Automate 3 mcp journeys | Spec ready | features/QA-14478-automate-3-mcp-journeys |
+| QA-14479 | Automate 3 http journeys | Spec ready | features/QA-14479-automate-3-http-journeys |
+| QA-14476 | Automate 3 desktop journeys | Spec ready | features/QA-14476-automate-3-desktop-journeys |
+| QA-14477 | Automate 3 cli journeys | Spec ready | features/QA-14477-automate-3-cli-journeys |
+| QA-14482 | Automate 4 mcp journeys | Spec ready | features/QA-14482-automate-4-mcp-journeys |

@@ -108,6 +108,17 @@ describe("credential field scan", () => {
     });
   });
 
+  test("after a takeover every field a person can type into is masked", () => {
+    const scan = {
+      dpr: 1,
+      fields: [...fields, { ...fields[0], type: "checkbox", autocomplete: "" }],
+    };
+    const shown = parseFieldScan(scan);
+    const masked = parseFieldScan(scan, "every_field");
+    expect(shown.ok && shown.rects).toHaveLength(2);
+    expect(masked.ok && masked.rects).toHaveLength(3);
+  });
+
   test("reports a focused credential field and accepts several result shapes", () => {
     const focused = [{ ...fields[0], focused: true }];
     expect(parseFieldScan({ dpr: 1, fields: focused })).toMatchObject({

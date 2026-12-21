@@ -355,6 +355,7 @@ REPORTS = {
 
 def receipt(suite, folder, tag):
     name, source = REPORTS[suite]
+    missing = []
     path = folder / name
     release = json.loads((folder / "release.json").read_text())
     if release["tag"] != tag:
@@ -376,11 +377,21 @@ def receipt(suite, folder, tag):
             if not isinstance(raw_cases, list):
                 raise ValueError("connector OAuth receipt is missing cases")
             by_decision = {row.get("decision"): row for row in raw_cases if isinstance(row, dict)}
-            if len(by_decision) != len(raw_cases) or set(by_decision) != {"Allow", "Deny"}:
+            if len(by_decision) != len(raw_cases) or not set(by_decision) <= {"Allow", "Deny"}:
                 raise ValueError("connector OAuth receipt needs one Allow and one Deny case")
+            # The journey records a case before running it, so a missing decision means it stopped early.
+            missing = [decision for decision in ("Allow", "Deny") if decision not in by_decision]
+            if missing:
+                stopped = f"The journey stopped before it recorded its {' and '.join(missing)} case"
+                blocker = report.get("blocker")
+                stopped_reason = f"{stopped}: {blocker}" if isinstance(blocker, str) and blocker else stopped
             rows = []
             for decision, label in (("Allow", "allow-cockpit"), ("Deny", "deny-cockpit")):
-                row = by_decision[decision]
+                row = by_decision.get(decision)
+                if row is None:
+                    rows.append({"id": label, "status": "inconclusive",
+                                 "actual": {"decision": decision, "blocker": stopped_reason}})
+                    continue
                 rows.append({
                     "id": label,
                     "status": row.get("cockpit_verdict"),
@@ -414,7 +425,7 @@ def receipt(suite, folder, tag):
                 "expected": "The exact active sign-in subscription delivers one matching outcome for each completed OAuth decision.",
                 "actual": {
                     "per_decision_verdicts": {
-                        decision: by_decision[decision].get("subscription_verdict")
+                        decision: by_decision.get(decision, {}).get("subscription_verdict")
                         for decision in ("Allow", "Deny")
                     },
                     "subscription": subscription,
@@ -573,7 +584,10 @@ def receipt(suite, folder, tag):
                           "evidence": name, "assertion_source": source})
         statuses = {step["status"] for step in steps}
         status = "failed" if "failed" in statuses else "passed" if statuses == {"passed"} else "inconclusive"
-        result.append({"id": id_, "status": status, "steps": steps})
+        case = {"id": id_, "status": status, "steps": steps}
+        if suite == "connector-oauth" and missing and status == "inconclusive":
+            case["actual"] = stopped_reason
+        result.append(case)
     receipt_data = {"release": tag, "cases": result}
     if suite == "feedback-offline" and not rows and report.get("setupStage") in (
         "workspace-bootstrap", "member-provisioning", "browser-launch",

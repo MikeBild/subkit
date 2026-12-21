@@ -272,10 +272,16 @@ export const workflowsSchedules = pgTable(
     paused_failure_count: integer("paused_failure_count"),
     failures_reset_at: timestamp("failures_reset_at", { withTimezone: true }),
     created_by: uuid("created_by"),
+    draft_conversation_id: uuid("draft_conversation_id").references(() => conversations.id, {
+      onDelete: "set null",
+    }),
     ...timestamps,
   },
   (t) => [
     uniqueIndex("workflows_schedules_tenant_workflow_uidx").on(t.tenant_id, t.workflow_id),
+    index("workflows_schedules_draft_conversation_idx")
+      .on(t.draft_conversation_id)
+      .where(sql`${t.draft_conversation_id} IS NOT NULL`),
     check(
       "workflows_schedules_auto_pause_check",
       sql`(${t.paused_reason} IS NULL AND ${t.paused_at} IS NULL AND ${t.paused_failure_class} IS NULL AND ${t.paused_failure_count} IS NULL) OR (${t.paused} AND ${t.paused_at} IS NOT NULL AND ${t.paused_reason} = 'repeated_failures' AND char_length(${t.paused_failure_class}) BETWEEN 1 AND 200 AND ${t.paused_failure_count} >= 1)`,

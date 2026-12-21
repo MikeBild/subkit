@@ -1,5 +1,7 @@
 import type { FolderAccess } from "@shared/device/boundary.ts";
+import type { TakeoverFrame, TakeoverInput } from "@shared/device/takeover.ts";
 import type { DiscoveredModelServer } from "@shared/local-model-server.ts";
+import type { CockpitImage, CockpitLive } from "./cockpit-live.ts";
 import type { DesktopDiagnostics } from "./diagnostics.ts";
 import type { Locale, LocaleSetting, MessageKey } from "./i18n.ts";
 import type { InviteCheck } from "./invite-link.ts";
@@ -42,6 +44,7 @@ export const CONNECT_CHANNELS = {
   openLogs: "connect:open-logs",
   checkPermissions: "connect:check-permissions",
   openPermissionSettings: "connect:open-permission-settings",
+  openNotificationSettings: "connect:open-notification-settings",
   restartApp: "connect:restart-app",
   localPickDataFolder: "connect:local-pick-data-folder",
   localBegin: "connect:local-begin",
@@ -83,9 +86,16 @@ export const COCKPIT_CHANNELS = {
   recheckServer: "cockpit:recheck-server",
   desktopSettingsChanged: "cockpit:desktop-settings-changed",
   openLocalCapabilities: "cockpit:open-local-capabilities",
+  live: "cockpit:live",
+  liveChanged: "cockpit:live-changed",
+  liveImage: "cockpit:live-image",
+  liveStop: "cockpit:live-stop",
+  liveHandBack: "cockpit:live-hand-back",
+  liveFrame: "cockpit:live-frame",
+  liveInput: "cockpit:live-input",
 } as const;
 
-export const BRIDGE_PROTOCOL_VERSION = 7;
+export const BRIDGE_PROTOCOL_VERSION = 8;
 
 export interface BridgeCapabilities {
   screenshot: { optIn: boolean; masksSecretFields: boolean; masksVisibleText: boolean };
@@ -287,6 +297,7 @@ export interface ConnectBridge {
   openLogs(): Promise<void>;
   checkPermissions(): Promise<void>;
   openPermissionSettings(key: PermissionKey): Promise<void>;
+  openNotificationSettings(): Promise<void>;
   restartApp(): Promise<void>;
   localPickDataFolder(): Promise<void>;
   localBegin(): Promise<void>;
@@ -312,6 +323,7 @@ export interface DesktopSettingsView {
   launchAtLoginAvailable: boolean;
   shareDiagnostics: boolean;
   notifications: boolean;
+  notificationsAsked: boolean;
   update: DesktopUpdateView;
 }
 
@@ -377,4 +389,15 @@ export interface CockpitBridge {
   recheckServer(): Promise<void>;
   onDesktopSettings(listener: (settings: DesktopSettingsView) => void): () => void;
   openLocalCapabilities(): Promise<void>;
+  live: CockpitLiveBridge;
+}
+
+export interface CockpitLiveBridge {
+  state(): Promise<CockpitLive | null>;
+  onState(listener: (live: CockpitLive | null) => void): () => void;
+  image(): Promise<CockpitImage | null>;
+  stop(sessionId: string): Promise<void>;
+  handBack(sessionId: string): Promise<void>;
+  onFrame(listener: (sessionId: string, frame: TakeoverFrame) => void): () => void;
+  input(sessionId: string, input: TakeoverInput): Promise<void>;
 }

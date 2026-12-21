@@ -91,6 +91,7 @@ export const OAuth2ClientCredentialValue = z.object({
   issuer: z.string().url().optional(),
   client_id: z.string(),
   client_secret: z.string().optional(),
+  entered_by: z.literal("operator").optional(),
 });
 export type OAuth2ClientCredentialValue = z.infer<typeof OAuth2ClientCredentialValue>;
 

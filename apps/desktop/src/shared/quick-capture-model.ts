@@ -1,37 +1,85 @@
 export const NOTE_MAX_CHARS = 20_000;
 export const NOTE_TITLE_MAX = 60;
 
-export type CapturePhase = "editing" | "sending" | "sent" | "failed";
+export type CapturePhase =
+  | "editing"
+  | "sending"
+  | "sent"
+  | "queued"
+  | "failed"
+  | "unsaved"
+  | "signedOut";
 
 export interface CaptureState {
   phase: CapturePhase;
   itemId: string | null;
+  id: number;
 }
 
 export type CaptureEvent =
   | { type: "send" }
   | { type: "sent"; itemId: string }
+  | { type: "queued" }
   | { type: "failed" }
+  | { type: "unsaved" }
+  | { type: "signedOut" }
   | { type: "reset" };
 
-export const INITIAL_CAPTURE: CaptureState = { phase: "editing", itemId: null };
+export const INITIAL_CAPTURE: CaptureState = { phase: "editing", itemId: null, id: 0 };
+
+export function newCapture(state: CaptureState): CaptureState {
+  return { phase: "editing", itemId: null, id: state.id + 1 };
+}
+
+const settled = (state: CaptureState, phase: CapturePhase, itemId: string | null = null) =>
+  state.phase === "sending" ? { phase, itemId, id: state.id } : state;
 
 export function reduceCapture(state: CaptureState, event: CaptureEvent): CaptureState {
   switch (event.type) {
     case "send":
-      return state.phase === "sending" ? state : { phase: "sending", itemId: null };
+      return state.phase === "sending" ? state : { phase: "sending", itemId: null, id: state.id };
     case "sent":
-      return state.phase === "sending" ? { phase: "sent", itemId: event.itemId } : state;
+      return settled(state, "sent", event.itemId);
+    case "queued":
     case "failed":
-      return state.phase === "sending" ? { phase: "failed", itemId: null } : state;
+    case "unsaved":
+    case "signedOut":
+      return settled(state, event.type);
     case "reset":
       return INITIAL_CAPTURE;
   }
 }
 
-export function canSend(text: string, phase: CapturePhase, online: boolean): boolean {
+const SENDABLE: readonly CapturePhase[] = ["editing", "failed", "unsaved"];
+
+export function canSend(text: string, phase: CapturePhase): boolean {
   const length = text.trim().length;
-  return online && phase !== "sending" && length > 0 && length <= NOTE_MAX_CHARS;
+  return SENDABLE.includes(phase) && length > 0 && length <= NOTE_MAX_CHARS;
+}
+
+export function canSubmit(text: string, phase: CapturePhase, signedIn: boolean): boolean {
+  return signedIn && canSend(text, phase);
+}
+
+export interface Draft {
+  readonly captureId: number;
+  readonly owner: string;
+  readonly note: IntakeNote;
+}
+
+export function draftNote(
+  draft: Draft | null,
+  captureId: number,
+  owner: string,
+  text: string,
+  fresh: () => IntakeNote | null,
+): IntakeNote | null {
+  const same =
+    draft !== null &&
+    draft.captureId === captureId &&
+    draft.owner === owner &&
+    draft.note.body === text.trim();
+  return same ? draft.note : fresh();
 }
 
 export function noteTitle(text: string): string {

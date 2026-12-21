@@ -17,6 +17,8 @@ export interface SuiteRun {
   readonly receipt: unknown;
   readonly cleanupVerified: boolean;
   readonly evidenceComplete?: boolean;
+  /** The reason a launcher recorded for an early exit (runner.json `error`). */
+  readonly launcherError?: string | undefined;
 }
 
 export interface SuiteResult {
@@ -156,9 +158,10 @@ export function assessSuite(suite: Suite, run: SuiteRun): SuiteResult {
       outcome: "blocked",
       cases: filled,
       reason:
-        run.exitCode === 0
+        (run.exitCode === 0
           ? "The suite wrote no usable receipt"
-          : `The suite exited ${run.exitCode} without a receipt`,
+          : `The suite exited ${run.exitCode} without a receipt`) +
+        (run.launcherError ? `: ${run.launcherError}` : ""),
     };
   if (run.exitCode === 77 && relevant.some((row) => row.status === "blocked"))
     return {

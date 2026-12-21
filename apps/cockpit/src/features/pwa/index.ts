@@ -5,6 +5,7 @@ export { openInstall } from "./install-store";
 export { announceLaunch } from "./launch";
 export { PwaRuntime } from "./pwa-runtime";
 export {
+  type AppNotificationSwitch,
   InstallationDialog,
   InstallationFollowupPrompt,
   InstallationNotificationControl,
