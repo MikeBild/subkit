@@ -11,7 +11,8 @@ const bridge: ShellBridge = {
   onState: (listener) => {
     ipcRenderer.on(SHELL_CHANNELS.state, (_event, state: ShellState) => listener(state));
   },
-  sendNote: (text) => ipcRenderer.invoke(SHELL_CHANNELS.sendNote, String(text)),
+  sendNote: (text, captureId) =>
+    ipcRenderer.invoke(SHELL_CHANNELS.sendNote, String(text), Number(captureId)),
   place: (choice) => ipcRenderer.invoke(SHELL_CHANNELS.place, String(choice)),
   close: () => ipcRenderer.invoke(SHELL_CHANNELS.close),
   reopenBrowser: () => ipcRenderer.invoke(SHELL_CHANNELS.reopenBrowser),

@@ -6,6 +6,7 @@ import { parseDeepLink } from "../shared/deep-link.ts";
 import type { DropVia } from "../shared/drop-model.ts";
 import { type Locale, resolveLocale } from "../shared/i18n.ts";
 import type { ConnectView } from "../shared/ipc.ts";
+import { outboxOwner, signedInOwners } from "../shared/note-outbox.ts";
 import { completeStep } from "../shared/onboarding.ts";
 import {
   activeProfile,
@@ -23,6 +24,7 @@ import { FeedFlow } from "./feed-flow.ts";
 import { confineToAppScheme, hardenSession, openExternal } from "./hardening.ts";
 import { LocalWorkspaceShell } from "./local-workspace-shell.ts";
 import { LoginController } from "./login.ts";
+import { NoteOutboxFile } from "./note-outbox.ts";
 import { showNotification } from "./notify.ts";
 import { PauseFlow } from "./pause-flow.ts";
 import { ProfileFlow } from "./profile-flow.ts";
@@ -47,10 +49,13 @@ export class Shell implements ShellCore {
   state: model.ShellSession = model.INITIAL_SESSION;
   private quitting = false;
   readonly errors = new ErrorLog(join(USER_DATA, "errors.json"));
-  readonly store = new ProfileStore(join(USER_DATA, "profiles.json"), (error) =>
-    this.record("store", error),
+  readonly store = new ProfileStore(
+    join(USER_DATA, "profiles.json"),
+    (error) => this.record("store", error),
+    (data) => this.shellUi.keepNotesOf(signedInOwners(data)),
   );
   private readonly vault = new SecretVault(join(USER_DATA, "device-vault.json"));
+  private readonly outbox = new NoteOutboxFile(join(USER_DATA, "quick-notes.json"));
   private readonly onError = (scope: string, error: unknown) => this.record(scope, error);
   readonly sessions = new ProfileSessions({ data: () => this.store.data, onError: this.onError });
   readonly presenter: ShellPresenter = new ShellPresenter(this);
@@ -127,6 +132,9 @@ export class Shell implements ShellCore {
     locale: () => this.locale(),
     online: () => this.state.connection === "online",
     workspace: () => this.sessions.workspaceApi(),
+    owner: () => outboxOwner(activeProfile(this.store.data)),
+    outbox: this.outbox,
+    render: () => this.render(),
     cockpitWindow: () => this.windows.cockpitWindow(),
     openCockpit: (href) => this.open(href),
     reloadCockpit: () => void this.windows.reloadCockpit(),
@@ -169,6 +177,8 @@ export class Shell implements ShellCore {
 
   start(initialLink: string | null, hidden: boolean): void {
     this.store.load();
+    this.outbox.load();
+    this.shellUi.keepNotesOf(signedInOwners(this.store.data));
     this.device.load();
     this.store.update(dropPendingProfiles);
     const roots = [
