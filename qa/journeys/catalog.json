@@ -6517,6 +6517,25 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14488-http-catalog": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-catalog/qa14488/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "branding-administrator-rejects-over-limit-pixel-count",
+        "catalog-category-open-intake-counters-track-review-transition",
+        "category-alias-normalization-collapses-equivalent-labels",
+        "category-last-member-removal-invalidates-edit"
+      ],
+      "cleanupReceipt": true
+    },
     "http-operator-caller-turn-conflict": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -24704,13 +24723,14 @@
       "readback": "4,000,000 pixels returned HTTP 200. 4,002,000 pixels returned HTTP 400 branding_image_invalid. Revision, subtitle and logo hash were unchanged.",
       "channel": "HTTP using separate administrator credentials",
       "source": {
-        "path": "qa/exploratory/settings-round2/journey.mjs",
-        "line": 288
+        "path": "qa/http-catalog/qa14488/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 4,000,000-pixel PNG is accepted. A 4,002,000-pixel PNG is rejected with HTTP 400 branding_image_invalid and the previous logo and revision remain unchanged."
-      ]
+      ],
+      "suite": "launcher-qa14488-http-catalog"
     },
     {
       "id": "catalog-category-open-intake-counters-track-review-transition",
@@ -24723,13 +24743,14 @@
       "readback": "The category reported 1 collected and 1 reviewing instead of 2 collected, with both items still counted.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/category-counters/journey.mjs",
-        "line": 126
+        "path": "qa/http-catalog/qa14488/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Advancing one of two inbox items into review changes the category counters from two collected to one collected and one reviewing without changing total inventory."
-      ]
+      ],
+      "suite": "launcher-qa14488-http-catalog"
     },
     {
       "id": "category-alias-normalization-collapses-equivalent-labels",
@@ -24742,13 +24763,14 @@
       "readback": "Exactly Route, Nörd and express remained, preserving category membership.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/category-edit-recovery/journey.mjs",
-        "line": 194
+        "path": "qa/http-catalog/qa14488/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Equivalent Unicode and case spellings remain a single saved alias while a distinct label remains separate."
-      ]
+      ],
+      "suite": "launcher-qa14488-http-catalog"
     },
     {
       "id": "category-last-member-removal-invalidates-edit",
@@ -24761,13 +24783,14 @@
       "readback": "The engine returned 409 conflict for the empty category. The item remained in the new category and the old one was not recreated.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/category-edit-recovery/journey.mjs",
-        "line": 211
+        "path": "qa/http-catalog/qa14488/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An edit for a category whose last object moved out is refused with 409 conflict and does not recreate the empty category."
-      ]
+      ],
+      "suite": "launcher-qa14488-http-catalog"
     },
     {
       "id": "category-purpose-preservation-survives-rename",

@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 220 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 224 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -33,10 +33,10 @@
 | [auditor-scopes-mixed-resource-category-to-selected-types](auditor-scopes-mixed-resource-category-to-selected-types.md) | Select audit entries of two resource types together | automated |
 | [auditor-traces-api-origin-through-queue-execution](auditor-traces-api-origin-through-queue-execution.md) | Trace the API origin of a run the queue executed | automated |
 | [berlin-booking-cutoff](berlin-booking-cutoff.md) | Resolve a booking cutoff across the Berlin daylight-saving change | automated |
-| [branding-administrator-rejects-over-limit-pixel-count](branding-administrator-rejects-over-limit-pixel-count.md) | Protect the published logo at the four-megapixel limit | spec only |
-| [catalog-category-open-intake-counters-track-review-transition](catalog-category-open-intake-counters-track-review-transition.md) | Track collected and reviewing counters after moving one inbox item into review. | spec only |
-| [category-alias-normalization-collapses-equivalent-labels](category-alias-normalization-collapses-equivalent-labels.md) | Avoid duplicate aliases for equivalent Unicode spellings and letter case. | spec only |
-| [category-last-member-removal-invalidates-edit](category-last-member-removal-invalidates-edit.md) | Reject a category edit after its last object has been removed. | spec only |
+| [branding-administrator-rejects-over-limit-pixel-count](branding-administrator-rejects-over-limit-pixel-count.md) | Protect the published logo at the four-megapixel limit | automated |
+| [catalog-category-open-intake-counters-track-review-transition](catalog-category-open-intake-counters-track-review-transition.md) | Track collected and reviewing counters after moving one inbox item into review. | automated |
+| [category-alias-normalization-collapses-equivalent-labels](category-alias-normalization-collapses-equivalent-labels.md) | Avoid duplicate aliases for equivalent Unicode spellings and letter case. | automated |
+| [category-last-member-removal-invalidates-edit](category-last-member-removal-invalidates-edit.md) | Reject a category edit after its last object has been removed. | automated |
 | [category-purpose-preservation-survives-rename](category-purpose-preservation-survives-rename.md) | Keep the manual purpose and its provenance on an explicit preserve-purpose rename. | spec only |
 | [category-reverse-rename-restores-original-name](category-reverse-rename-restores-original-name.md) | Undo a rename into its former name without duplicating a member. | spec only |
 | [chat-composer-claim-entire-tray-without-selection](chat-composer-claim-entire-tray-without-selection.md) | Alle wartenden Anhänge ohne Einzelauswahl in einen Chat übernehmen | spec only |
