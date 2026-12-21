@@ -272,7 +272,7 @@ class HostedRunTest(unittest.TestCase):
             thread.join(15)
 
         def desktop_steps(directory, steps, limit=45):
-            time.sleep(0.5)
+            time.sleep(0.1)
             answered.set()
             return {"status": "completed", "captures": {"ask_texts": [f"Allow SubKit to use “{DISPLAY}”?"]}}
 
@@ -284,7 +284,10 @@ class HostedRunTest(unittest.TestCase):
             env = {"QA_SIGNIN_READBACK_KEY": "key", "QA_RUNTIME": work, "QA_SIGNIN_ENGINE_LOG": f"{work}/engine.log"}
             engine_api = type("Engine", (), {"get": staticmethod(
                 lambda path: {"kind": "user", "id": str(uuid.uuid4()), "tenant_id": str(uuid.uuid4())})})()
-            with mock.patch.dict(os.environ, env), \
+            # The harness's own waits (window settle, polling) are cut short; the order of events stays real.
+            quick = type("Clock", (), {"time": staticmethod(time.time),
+                                       "sleep": staticmethod(lambda seconds: time.sleep(min(seconds, 0.02)))})()
+            with mock.patch.dict(os.environ, env), mock.patch.object(aa, "time", quick), \
                     mock.patch.object(aa, "identity", return_value={"bundle_id": BUNDLE, "display": DISPLAY,
                                                                     "team_id": TEAM}), \
                     mock.patch.object(aa, "open_target", return_value=mock.Mock(poll=lambda: 0)), \

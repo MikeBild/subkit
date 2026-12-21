@@ -514,6 +514,7 @@ def run(ctx, mode: str, desktop_steps, deadline: float, *, engine_factory, open_
         device_id = (before or {}).get("device_id")
         obs["device_id"] = device_id
         server = serve(record, lambda body: decide(body, wanted, mode, target["bundle_id"], device_id))
+        cleanup.callback(server.server_close)
         cleanup.callback(server.shutdown)
         window = open_target(TARGET_APP, private, ctx.nonce)
         cleanup.callback(_stop, window)  # before the temporary folder with its profile is removed
