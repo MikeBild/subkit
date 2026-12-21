@@ -136,6 +136,7 @@ describe("inventoryOf", () => {
         title: "Budget",
         bounds: { height: 600, width: 800, x: 10, y: 20 },
         focused: true,
+        readable: true,
       },
       {
         id: "w-2",
@@ -143,8 +144,14 @@ describe("inventoryOf", () => {
         title: "",
         bounds: null,
         focused: false,
+        readable: true,
       },
     ]);
+  });
+
+  test("bug #1640: a window the app does not show to Accessibility is not readable", () => {
+    const hidden = { ...WINDOWS[0], id: "w-3", accessible: false };
+    expect(inventoryOf([hidden], APPS)?.[0]?.readable).toBe(false);
   });
 
   test("an app without bundle id keeps its name", () => {

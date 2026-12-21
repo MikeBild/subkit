@@ -35,3 +35,6 @@ export const APP_DENIED_DETAIL =
 export function refusedWith(code: DeviceRefusal, detail: string): DeviceResult {
   return { status: "refused", code, detail };
 }
+
+export const WINDOW_NOT_READABLE_DETAIL =
+  "This window cannot be read: the app does not show it to Accessibility. Pick another window of the app from the window list. Nothing was sent.";
