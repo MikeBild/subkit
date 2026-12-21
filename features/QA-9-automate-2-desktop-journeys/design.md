@@ -37,7 +37,12 @@
 1. Phase 0: sign in through the browser (continuation as in the sign-in case until "Device registered").
 2. Phase 1 (relaunched, signed in): `tray_open` → capture the menu titles (`menu_signed_in`).
 3. `tray_press` the documented capture entry **Quick note …**, wait for “What do you want to capture?”,
-   `type` a unique synthetic note `QA-9 capture <run id>`, `key` ⌘↩, wait for “Note in the inbox”.
+   `type` a unique synthetic note `QA-9 capture <run id>`, `key` ⌘↩, then assert that the quick note window
+   has closed (`absent_text` “What do you want to capture?” after 4 s). “Note in the inbox” is only the title
+   of a silent macOS notification (`shell-ui.ts` `announceSent`), never text in a SubKit window, and this
+   journey declines notifications during sign-in, so the driver cannot read it (hosted run 50821659479 failed
+   there although the note was stored). A sent note closes the window after `SENT_CLOSE_MS` (900 ms); a failed
+   send keeps it open with an alert. Steps 4 and the HTTP readback prove that the note arrived.
 4. `tray_press` **Inbox (n)**, wait for the note title in the window (within seconds; timestamped).
 5. Open the item, press the chat action from the item, wait for the conversation with the `@` reference.
 

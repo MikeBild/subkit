@@ -1676,7 +1676,8 @@ journey(
     basis=[(GUIDE, 96, "| **Inbox (3)** | Opens your inbox."),
            (GUIDE, 97, "| **Quick note …** | Opens a note for your inbox (⌥ Space). |"),
            (GUIDE, 121, "A small window asks “What do you want to capture?”."),
-           (GUIDE, 126, "You read “Note in the inbox”."),
+           (GUIDE, 124, "Press ⌘ ↩ or select **Into the inbox**."),
+           (GUIDE, 126, "The note waits there for your review"),
            (COLLECT, 85, "Select **Review in chat**. The chat shows the item as an `@` reference.")],
     signin_fixture=True, timeout=360, readback=tray_capture.collect,
     phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{signin_origin}"), text("Connected", timeout=25, assert_=True),
@@ -1688,7 +1689,11 @@ journey(
              text("What do you want to capture?", timeout=10, assert_=True, label="quick note window"),
              {"op": "type", "text": "{capture_text}"}, {"op": "mark", "as": "capture_at"},
              {"op": "key", "key": "return", "modifiers": ["cmd"]},
-             text("Note in the inbox", timeout=10, assert_=True, label="note sent"), shot("note-sent.png", screen=True),
+             # "Note in the inbox" is only the title of a silent macOS notification (shell-ui.ts announceSent),
+             # never text in a SubKit window. A sent note closes the window (SENT_CLOSE_MS); a failed send keeps it
+             # open with an alert. The Inbox step and the HTTP readback then prove the note arrived.
+             {**absent("What do you want to capture?", settle=4), "label": "note sent, quick note window closed"},
+             shot("note-sent.png", screen=True),
              {"op": "tray_press", "any": ["Inbox"], "contains": True},
              text("{capture_text}", timeout=tray_capture.WITHIN_SECONDS, assert_=True, label="capture in the Inbox"),
              shot("inbox-capture.png"), press("{capture_text}", contains=True, click=True),

@@ -161,6 +161,46 @@ class RegistrationTest(unittest.TestCase):
         self.assertIn("menu_signed_in", [s.get("as") for s in steps])
 
 
+# Titles SubKit shows only as macOS system notifications (apps/desktop/src/main/shell-ui.ts announceSent,
+# settings-flow.ts showExample), never as text in one of its windows, which is all the driver reads.
+NOTIFICATION_TITLES = ("Note in the inbox", "Notiz im Eingang", "Notifications are on",
+                       "Benachrichtigungen sind an")
+
+
+class NoteSentStepTest(unittest.TestCase):
+    """Hosted run 50821659479: the journey waited for “Note in the inbox” in the app and failed at step 10."""
+
+    def steps(self):
+        return [step for phase in journeys.by_id()[tc.CASE_ID].phases for step in phase]
+
+    def test_no_journey_asserts_a_system_notification_title_inside_the_app(self):
+        for journey in journeys.JOURNEYS:
+            for step in [s for phase in journey.phases for s in phase] + list(journey.continuation or []):
+                if step["op"] in {"wait_text", "assert_text"} and not step.get("optional"):
+                    labels = step.get("any", []) + step.get("all", [])
+                    with self.subTest(journey=journey.id, step=step.get("label")):
+                        self.assertFalse([t for t in NOTIFICATION_TITLES if t in labels], step)
+
+    def test_the_sent_note_is_seen_by_its_window_closing_before_the_inbox(self):
+        steps = self.steps()
+        send = steps.index({"op": "key", "key": "return", "modifiers": ["cmd"]})
+        inbox = steps.index({"op": "tray_press", "any": ["Inbox"], "contains": True})
+        between = steps[send + 1:inbox]
+        closed = [s for s in between if s["op"] == "absent_text"]
+        self.assertEqual(len(closed), 1, between)
+        self.assertEqual(closed[0]["any"], ["What do you want to capture?"])
+        self.assertTrue(closed[0]["assert"])
+        # The window closes 900 ms after the send (shell-ui.ts SENT_CLOSE_MS); leave the request time to it.
+        self.assertGreaterEqual(closed[0]["settle"], 3)
+        self.assertFalse([s for s in between if s["op"] == "wait_text" and not s.get("optional")], between)
+
+    def test_the_journey_still_reaches_inbox_and_review_in_chat(self):
+        ops = [(s["op"], s.get("any")) for s in self.steps()]
+        inbox = ops.index(("tray_press", ["Inbox"]))
+        review = ops.index(("press", [tc.REVIEW_IN_CHAT]))
+        self.assertLess(inbox, review)
+
+
 PERSON = "33333333-2222-4333-8444-555555555555"
 READER_KEY_ID = "44444444-2222-4333-8444-555555555555"
 SIGNIN_KEY = "sk_signin_bootstrap_secret"
