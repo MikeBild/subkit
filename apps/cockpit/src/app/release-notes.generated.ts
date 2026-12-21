@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "a340371f2ec120a9b877257c3a068dd0f9f730d3",
+  "source": "bbf8a33fdaaa5d5c249b4ebb8b5a8c4720498f55",
   "releases": [
     {
       "version": "v1.0.0",
@@ -3029,6 +3029,14 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "highlights": [
         "**The notification bell has a working switch in SubKit Desktop.** You turn the app’s notifications on or off right there, and the settings and your profile show the same state."
       ]
+    },
+    {
+      "version": "v14.18.6",
+      "notes": [],
+      "highlights": [
+        "**You confirm a task’s result once.** After you confirm the first result of a task, later runs of the same task finish on their own and no longer wait for you. They show that they finished because of your earlier confirmation.",
+        "**SubKit asks again only when something changed.** A change to the task or a result you sent back with “Needs more work” makes the next result wait for you again."
+      ]
     }
   ],
   "unpublished": {
@@ -3510,6 +3518,9 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     "14.18.6": [
       "**You confirm a task’s result once.** After you confirm the first result of a task, later runs of the same task finish on their own and no longer wait for you. They show that they finished because of your earlier confirmation.",
       "**SubKit asks again only when something changed.** A change to the task or a result you sent back with “Needs more work” makes the next result wait for you again."
+    ],
+    "14.18.7": [
+      "**An answer SubKit cannot give appears once in the chat.** When SubKit says it cannot help, the reason and its suggestion now show in the reply only, and the step keeps its details."
     ]
   }
 };
