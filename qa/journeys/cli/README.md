@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 103 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 107 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -34,11 +34,11 @@
 | [cli-force-retransmission-of-known-content](cli-force-retransmission-of-known-content.md) | Force a fresh transfer of a previously delivered file | known failing |
 | [cli-issue-least-privilege-key-once](cli-issue-least-privilege-key-once.md) | Issue a read-only inventory key without recoverable plaintext | automated |
 | [cli-knowledge-restore-bundle](cli-knowledge-restore-bundle.md) | Recover the original content from a previous knowledge bundle version | automated |
-| [cli-knowledge-source-lifecycle](cli-knowledge-source-lifecycle.md) | Create, rename and retire a knowledge source while preserving its identity | spec only |
+| [cli-knowledge-source-lifecycle](cli-knowledge-source-lifecycle.md) | Create, rename and retire a knowledge source while preserving its identity | automated |
 | [cli-operator-recover-mistyped-profile](cli-operator-recover-mistyped-profile.md) | Recover from a mistyped environment switch without losing the active environment | automated |
-| [cli-package-transfer-and-reconcile-local-changes](cli-package-transfer-and-reconcile-local-changes.md) | Workspace-Paket übertragen und lokale Änderung bewahren | spec only |
-| [cli-recover-from-wrong-workflow-input-type](cli-recover-from-wrong-workflow-input-type.md) | Correct a wrong workflow input type after a refusal | spec only |
-| [cli-rename-file-at-openapi-unicode-length-limit](cli-rename-file-at-openapi-unicode-length-limit.md) | Recover a valid Unicode file name at the exact character limit | spec only |
+| [cli-package-transfer-and-reconcile-local-changes](cli-package-transfer-and-reconcile-local-changes.md) | Transfer a workspace package and preserve a local change | automated |
+| [cli-recover-from-wrong-workflow-input-type](cli-recover-from-wrong-workflow-input-type.md) | Correct a wrong workflow input type after a refusal | automated |
+| [cli-rename-file-at-openapi-unicode-length-limit](cli-rename-file-at-openapi-unicode-length-limit.md) | Recover a valid Unicode file name at the exact character limit | automated |
 | [cli-reopen-observation-after-disconnected-workflow-follow](cli-reopen-observation-after-disconnected-workflow-follow.md) | Recover live workflow observation after a stream interruption | spec only |
 | [cli-reopen-transformed-business-output](cli-reopen-transformed-business-output.md) | Reopen the final transformed dispatch report in a fresh CLI process | spec only |
 | [cli-replace-file-at-inline-byte-cap-preserving-history](cli-replace-file-at-inline-byte-cap-preserving-history.md) | Replace a file at the exact inline byte cap and retain its earlier content | spec only |
