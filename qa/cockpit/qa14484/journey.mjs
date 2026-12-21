@@ -32,7 +32,9 @@ async function api(path, { key, method = 'GET', body, expect } = {}) {
   return { status: res.status, data };
 }
 
-let browser;
+let browser, stage = '';
+// The last step a journey reached, named in its verdict when a step throws.
+const step = name => { stage = name; };
 const rateLimitedSignIns = [];
 async function cockpit(key, label) {
   const { chromium } = await import(env.QA_PLAYWRIGHT_MODULE ?? 'playwright');
@@ -128,6 +130,7 @@ async function deployApps() {
     return token;
   };
   const admin = await issueKey(owner.user_id, 'QA14484 app operator');
+  step('deploy: operator sign-in');
   // The operator signs in to the Cockpit before any product bearer provider is configured.
   const { page, csrf } = await cockpit(admin, 'operator');
   const setting = async (name, value) => (await api('/v1/settings/' + name, { key: admin, method: value === undefined ? 'GET' : 'PUT',
@@ -162,6 +165,7 @@ async function deployApps() {
   await setting('egress.mode', 'permissive');
   const priorProviders = await setting('auth.providers');
   const priorProducts = await setting('products');
+  step('deploy: app settings');
   // The preview was deployed first; production joins it, so the removal can return to this state.
   const previewProviders = [...priorProviders, providerDefinition(apps.B)];
   const previewProducts = { ...priorProducts, [apps.B.id]: productDefinition(apps.B) };
@@ -231,8 +235,16 @@ async function deployApps() {
       throw new Error('CLI ' + args.slice(0, 2).join(' ') + ' exited ' + (error.status ?? error.code) + ': ' + String(error.stderr ?? '').split('\n')[0]);
     }
   };
-  const ledger = () => JSON.parse(execFileSync('bun', [env.QA_JOURNEY_DIR + '/ledger.mjs', apps.A.id, apps.B.id],
-    { encoding: 'utf8', timeout: 20000, env: { PATH: env.PATH, QA_DATABASE_URL: env.QA_DATABASE_URL } }));
+  const ledger = () => {
+    try {
+      return JSON.parse(execFileSync('bun', [env.QA_JOURNEY_DIR + '/ledger.mjs', apps.A.id, apps.B.id],
+        { encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: env.PATH, QA_DATABASE_URL: env.QA_DATABASE_URL } }));
+    } catch (error) {
+      // The query's errors may echo the connection; keep only the database's own message.
+      const message = /^(?:\s*(?:error|PostgresError):?\s*)(.+)$/im.exec(String(error.stderr ?? ''))?.[1] ?? 'exit ' + error.status;
+      throw new Error('the read-only ledger query failed: ' + message.replaceAll(env.QA_DATABASE_URL ?? '\0', '[database]').slice(0, 200));
+    }
+  };
   fail(env.QA_CLI, 'QA_CLI (the signed release CLI) is not set');
   mkdirSync(runtime + '/qa14484-home', { recursive: true });
   const configuredAfterMs = {};
@@ -243,6 +255,7 @@ async function deployApps() {
     app.v1 = created.current_version_id;
     app.authority = await grant(app, app.v1);
   }
+  step('deploy: initial runs');
   const initial = { A: await run(apps.A, 'cedar-initial'), B: await run(apps.B, 'preview-initial') };
   fail(initial.A.completed && initial.B.completed, 'the initial runs did not complete: ' + JSON.stringify(initial));
   deployment = { admin, page, receiver, receipts, origin, setting, waitSettings, waitCaller, definition, workflowPath, grant, launch, run, cli, ledger,
@@ -258,6 +271,7 @@ async function inspectionJourney() {
   const ledger = d.ledger();
   const listed = (await api('/v1/apps', { key: d.admin, expect: 200 })).data;
   const cliList = json(d.cli('apps', 'list', '--json'));
+  step('inspect: Cockpit apps table');
   // The Cockpit's own apps table (People, Apps) as the human sees it.
   await d.page.goto(base + '/cockpit/settings?area=people&section=apps');
   await testId(d.page, 'apps-section').waitFor();
@@ -268,6 +282,7 @@ async function inspectionJourney() {
     return { id: node.textContent.trim(), users: cells[2] ?? null, readiness: cells[3] ?? null };
   }));
   await d.page.screenshot({ path: out + '/' + ids[0] + '.png' });
+  step('inspect: CLI and HTTP read-back');
   const observation = { listedByCli: same(cliList, listed.items), apps: [], cockpitRows };
   for (const app of [apps.A, apps.B]) {
     const { app_users: showUsers, ...show } = json(d.cli('apps', 'show', app.id, '--json'));
@@ -295,11 +310,13 @@ async function inspectionJourney() {
 async function restoreJourney() {
   const d = await deployApps();
   const initialCallers = ids0(json(d.cli('users', 'list', '--app', apps.A.id, '--json')));
+  step('restore: updated version');
   // A newer production policy, approved and used once: the deployment that is rolled back.
   const current = (await api(d.workflowPath(apps.A), { key: d.admin, method: 'PUT', expect: 200, body: d.definition(apps.A, 'updated') })).data.current_version_id;
   const authority = await d.grant(apps.A, current);
   const o = { versions: { original: apps.A.v1, current, preview: apps.B.v1 }, preview: {} };
   o.updated = await d.run(apps.A, 'cedar-updated');
+  step('restore: Cockpit revocation');
   // The human revokes the current production approval in the workflow's Approvals section.
   const page = d.page;
   await page.goto(base + '/cockpit/workflows/' + apps.A.workflow);
@@ -319,6 +336,7 @@ async function restoreJourney() {
   o.readinessAfterRevoke = { ready: health.ready, failing: (health.checks ?? []).filter(check => !check.ok).map(check => check.key) };
   o.afterRevoke = await d.launch(apps.A, 'cedar-after-revoke');
   o.preview.duringRevoke = await d.run(apps.B, 'preview-during-revoke');
+  step('restore: configuration removal');
   // Remove only the production configuration: back to the preview-only settings.
   await d.setting('auth.providers', d.installed.providers);
   await d.setting('products', d.installed.products);
@@ -327,6 +345,7 @@ async function restoreJourney() {
   const removed = await api('/v1/budget', { key: apps.A.token });
   o.afterRemoval = { http: removed.status, code: removed.data?.code ?? null, receipt: false };
   o.preview.duringRemoval = await d.run(apps.B, 'preview-during-removal');
+  step('restore: CLI history and restore');
   // Restore the original definition from the CLI history, then deploy the configuration again.
   const history = json(d.cli('workflows', 'history', apps.A.workflow, '--json'));
   const original = (Array.isArray(history) ? history : history.items ?? []).find(row => row.id === apps.A.v1 || row.version_id === apps.A.v1);
@@ -336,6 +355,7 @@ async function restoreJourney() {
   await d.setting('products', d.rollout.products);
   await d.waitSettings(d.rollout.providers, d.rollout.products);
   o.redeployedAfterMs = (await d.waitCaller(apps.A, true)).afterMs;
+  step('restore: renewed approval');
   o.beforeApproval = await d.launch(apps.A, 'cedar-restored-pending');
   await d.grant(apps.A, o.versions.restored);
   o.final = await d.run(apps.A, 'cedar-restored');
@@ -379,6 +399,7 @@ async function delegateJourney() {
       .find(item => item.subject?.id === workflowId && item.reason === 'version_awaiting_approval');
     return row ? { id: row.id, reason: row.reason, waiting_on: row.waiting_on ?? null } : null;
   };
+  step('delegate: workflow and schedule');
   // A real approval: a scheduled workflow whose version waits for an execution authority.
   const workflow = (await api('/v1/workflows', { key: requester.key, method: 'POST', expect: 201, body: {
     name: 'Synthetic inventory approval', slug: 'qa14484-inventory-approval',
@@ -388,6 +409,7 @@ async function delegateJourney() {
     workflow_id: workflow.id, cron: '0 8 1 1 *', timezone: 'UTC', execution_mode: 'dev', input: {},
   } })).data;
   try {
+    step('delegate: requester saves the delegate');
     const signedIn = await cockpit(requester.key, 'requester');
     fail(signedIn.principal === requester.id, 'the Cockpit signed in ' + signedIn.principal + ' instead of the requester');
     const page = signedIn.page;
@@ -404,6 +426,7 @@ async function delegateJourney() {
     const o = { delegate: delegate.id, saveHttp: saved.status() };
     o.before = { settings: await facts(), warningVisible: await warning.isVisible(), attention: await approval(requester, workflow.id) };
     await page.screenshot({ path: out + '/' + ids[2] + '-before.png' });
+    step('delegate: administrator role change');
     // A separate administrator promotes the delegate to Member in People.
     const adminSession = await cockpit(admin.key, 'admin');
     const adminPage = adminSession.page;
@@ -418,6 +441,7 @@ async function delegateJourney() {
     o.roleHttp = changed.status();
     o.delegateRole = (await api('/v1/identity/whoami', { key: delegate.key, expect: 200 })).data.role_name;
     await adminPage.screenshot({ path: out + '/' + ids[2] + '-role.png' });
+    step('delegate: read-back');
     // Read the same open approval again; the routing may take a moment to reach the attention list.
     await page.reload();
     await testId(page, 'settings-setup-approver-status').waitFor().catch(() => {});
@@ -446,9 +470,10 @@ try {
   secrets.push(owner.api_key, env.QA_BOOTSTRAP_KEY);
   for (const [index, id] of ids.entries()) {
     if (!selected.includes(id)) continue;
+    step('');
     let row;
     try { row = await journeys[index](); }
-    catch (error) { row = { status: 'failed', expected: expected[index], actual: String(error.message).split('\n')[0] }; }
+    catch (error) { row = { status: 'failed', expected: expected[index], actual: (stage ? stage + ': ' : '') + String(error.message).split('\n')[0] }; }
     attempts.push({ id, ...row, evidence: [id + '.observation.json', id + '.png'] });
   }
 } catch (error) {
