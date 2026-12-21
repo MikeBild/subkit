@@ -6501,6 +6501,25 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14487-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14487/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "mcp-connector-picker-keeps-category-with-summary",
+        "mcp-connector-picker-reflects-display-name-change",
+        "mcp-connector-template-resolves-inventory-uri",
+        "mcp-connector-unknown-category-returns-empty-inventory"
+      ],
+      "cleanupReceipt": true
+    },
     "http-operator-caller-turn-conflict": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -34802,13 +34821,14 @@
       "readback": "{\"after\": \"[regional-tools] Replenishment reports for Z\\u00fcrich.\", \"before\": \"http (dev)\", \"category\": \"regional-tools\", \"description\": \"Replenishment reports for Z\\u00fcrich.\"}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-index/journey.mjs",
-        "line": 121
+        "path": "qa/mcp/qa14487/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Connector picker entries label the category without replacing the integration’s saved summary."
-      ]
+      ],
+      "suite": "launcher-qa14487-mcp"
     },
     {
       "id": "mcp-connector-picker-reflects-display-name-change",
@@ -34821,13 +34841,14 @@
       "readback": "{\"after\": \"Service Z\\u00fcrich \\u6771\\u4eac\", \"before\": \"Synthetic rename-picker\", \"stored\": \"Service Z\\u00fcrich \\u6771\\u4eac\", \"uri\": \"connector://f0eae270-1e86-4f4e-82c9-d447610b2a6d\"}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-picker/journey.mjs",
-        "line": 120
+        "path": "qa/mcp/qa14487/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Changing an integration display name updates its MCP picker title at the same URI."
-      ]
+      ],
+      "suite": "launcher-qa14487-mcp"
     },
     {
       "id": "mcp-workflow-declared-schedule-is-unbound",
@@ -34920,13 +34941,14 @@
       "readback": "{\"id\": \"c798d791-2d00-4538-9007-0dfb9ccde8f8\", \"media\": \"application/json\", \"stored\": \"c798d791-2d00-4538-9007-0dfb9ccde8f8\", \"template\": \"connector://{id}\", \"uri\": \"connector://c798d791-2d00-4538-9007-0dfb9ccde8f8\"}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-picker/journey.mjs",
-        "line": 130
+        "path": "qa/mcp/qa14487/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The advertised Connector template resolves a saved integration and exposes its existing identifier."
-      ]
+      ],
+      "suite": "launcher-qa14487-mcp"
     },
     {
       "id": "mcp-connector-uncategorized-block-discovery",
@@ -34959,13 +34981,14 @@
       "readback": "{\"control\": [\"03ff10dd-119c-4d6c-904d-3317e596f154\"], \"http\": {\"items\": [], \"total\": 0}, \"mcp\": {\"items\": [], \"total\": 0}}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-and-report-contracts/journey.mjs",
-        "line": 148
+        "path": "qa/mcp/qa14487/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An empty category returns no connectors and a populated control category still returns its connector."
-      ]
+      ],
+      "suite": "launcher-qa14487-mcp"
     },
     {
       "id": "mcp-enumerates-inbound-hooks-with-independent-active-states",
