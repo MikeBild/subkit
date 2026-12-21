@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "fda5909efee608c01f19fd3ae5d53793a18b0a44",
+  "source": "ef8a8387421fc81ec65f58cf9f08e67cc336a14b",
   "releases": [
     {
       "version": "v1.0.0",
@@ -3009,12 +3009,23 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "**Stopped means stopped.** A browser step you stop is no longer shown as a problem, in SubKit Desktop and in the web Cockpit.",
         "**You hear about a waiting browser step, even during quiet hours.** When SubKit needs you to take over in the browser, it notifies you before the step expires. If you paused notifications, it stays quiet."
       ]
+    },
+    {
+      "version": "v14.18.4",
+      "notes": [
+        "announce a waiting browser step at once and ask about notifications (#1622)"
+      ],
+      "highlights": [
+        "**You hear about a waiting browser step right away.** When SubKit needs you to take over, SubKit Desktop no longer waits for its next regular check to tell you.",
+        "**SubKit asks whether it should notify you.** SubKit Desktop asks once, and you can change your answer any time in the settings.",
+        "**The notification switch works on a new installation.** Turning it on in the Cockpit takes effect and shows an example."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
     "notes": [
-      "announce a waiting browser step at once and ask about notifications (#1622)"
+      "give the notification bell a working switch in the desktop app (#1634)"
     ],
     "highlights": null
   },
@@ -3485,6 +3496,9 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "**You hear about a waiting browser step right away.** When SubKit needs you to take over, SubKit Desktop no longer waits for its next regular check to tell you.",
       "**SubKit asks whether it should notify you.** SubKit Desktop asks once, and you can change your answer any time in the settings.",
       "**The notification switch works on a new installation.** Turning it on in the Cockpit takes effect and shows an example."
+    ],
+    "14.18.5": [
+      "**The notification bell has a working switch in SubKit Desktop.** You turn the app’s notifications on or off right there, and the settings and your profile show the same state."
     ]
   }
 };
