@@ -730,7 +730,8 @@ journey(
     basis=[(GUIDE, 60, "**Join and sign in** opens the invitation in your browser, and the app waits for the confirmation.")],
     receiver=VALID_INVITE, needs_browser=True, await_path="/cockpit/invite",
     phases=[[attach(), WELCOME, *open_invite(invite_link()), text("Join and sign in", timeout=20), press("Join and sign in"),
-             text("Waiting for confirmation in the browser", "Join in your browser", timeout=15, assert_=True),
+             # The browser covers the app before it draws the waiting page (#1555).
+             {**text("Waiting for confirmation in the browser", "Join in your browser", timeout=15, assert_=True), "foreground": True},
              shot("invitation-join.png"), {"op": "sleep", "seconds": 4}]],
     check=check_join, timeout=90)
 
