@@ -65,6 +65,8 @@ function engine(fault) {
    return json(200,{from:name,to:body.to,total:members(name).length,metadata:saved});
   }
   if(url.pathname==='/v1/intake/items'&&method==='POST') {
+   // OpenAPI: client_request_id is a UUID.
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(body.client_request_id)) return error(400,'bad_request');
    const item={id:'i'+(++next),title:body.title,category:body.category,state:'collected',version:1};
    items.set(item.id,item);return json(201,{...item});
   }

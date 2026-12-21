@@ -5,6 +5,7 @@
 // Principals: "writer" (the bootstrap owner's own key, writes every fixture), "admin" (a separately invited
 // administrator, the branding readback) and "reader" (a separately invited member, the category readback).
 import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
 import {deflateSync} from 'node:zlib';
 
 export const ids = [
@@ -56,7 +57,6 @@ export const aliasKey = alias => alias.normalize('NFKC').trim().toLocaleLowerCas
 
 const status = reply => ({http: reply.status, code: reply.body?.code ?? null});
 const now = () => new Date().toISOString();
-const unique = () => Math.random().toString(36).slice(2, 10);
 
 // Pure verdict over the recorded observations.
 export function judge(index, a) {
@@ -118,12 +118,12 @@ export async function exercise(index, {call, asset}) {
   // A fixture step or a readback that must answer 2xx; judged writes use `call` directly.
   const ok = async (path, options = {}) => {
     const reply = await call(path, options);
-    if (reply.status < 200 || reply.status > 299) throw new Error(`${options.method ?? 'GET'} ${path.split('?')[0]} HTTP ${reply.status} ${reply.body?.code ?? ''}`.trim());
+    if (reply.status < 200 || reply.status > 299) throw new Error(`${options.method ?? 'GET'} ${path.split('?')[0]} HTTP ${reply.status} ${reply.body?.code ?? ''} ${reply.body?.message ?? ''}`.trim());
     return reply.body;
   };
   const items = '/v1/intake/items';
   const collect = (title, category) => ok(items, {as: 'writer', method: 'POST', body: {
-    title, body: 'Synthetic inbox content.', captured_at: now(), client_request_id: 'qa14488-' + unique(), category,
+    title, body: 'Synthetic inbox content.', captured_at: now(), client_request_id: randomUUID(), category,
   }});
   const summary = async category => (await ok('/v1/categories', {as})).categories.find(row => row.category === category) ?? null;
   const reopen = async id => ok(items + '/' + id, {as});
