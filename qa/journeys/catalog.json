@@ -38726,7 +38726,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2028
+        "line": 2029
       },
       "suite": "desktop-nightly"
     },
@@ -38790,7 +38790,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2066
+        "line": 2067
       },
       "suite": "desktop-nightly"
     },
@@ -38811,7 +38811,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2081
+        "line": 2082
       },
       "suite": "desktop-nightly"
     },
