@@ -152,6 +152,8 @@ describe("inventoryOf", () => {
   test("bug #1640: a window the app does not show to Accessibility is not readable", () => {
     const hidden = { ...WINDOWS[0], id: "w-3", accessible: false };
     expect(inventoryOf([hidden], APPS)?.[0]?.readable).toBe(false);
+    const odd = { ...WINDOWS[0], accessible: "unknown" };
+    expect(inventoryOf([odd], APPS)?.[0]?.readable).toBe(true);
   });
 
   test("an app without bundle id keeps its name", () => {

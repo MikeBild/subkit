@@ -84,7 +84,7 @@ const WindowSchema = z.looseObject({
   title: z.string().nullable().optional(),
   bounds: RectSchema.nullable().optional(),
   is_focused: z.boolean().optional(),
-  accessible: z.boolean().optional(),
+  accessible: z.unknown().optional(),
 });
 
 const AppSchema = z.looseObject({
