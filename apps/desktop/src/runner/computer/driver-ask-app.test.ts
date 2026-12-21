@@ -1,5 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { command, harness, NOW, NUMBERS, ON } from "./driver.fixture.ts";
+import {
+  APPS,
+  command,
+  error,
+  harness,
+  NOW,
+  NUMBERS,
+  ON,
+  ok,
+  snap,
+  WINDOW,
+  windows,
+} from "./driver.fixture.ts";
 import { APP_ASKED_DETAIL, APP_DENIED_DETAIL } from "./results.ts";
 
 const SAFARI_ONLY = { ...ON, apps: ON.apps.filter((app) => app.bundle_id !== NUMBERS) };
@@ -120,5 +132,78 @@ describe("an app that is not allowed yet", () => {
     const result = await h.run(command("computer.snapshot", { window_id: "w-1" }));
     expect(result.status).toBe("done");
     expect(asked).toEqual([]);
+  });
+});
+
+const HIDDEN_WINDOW = {
+  id: "w-9",
+  app_name: "Numbers",
+  pid: 10,
+  title: "",
+  bounds: WINDOW,
+  is_focused: false,
+  accessible: false,
+};
+
+function withHiddenWindow() {
+  const listed = windows().data as Record<string, unknown>[];
+  return ok("list-windows", [...listed, HIDDEN_WINDOW]);
+}
+
+describe("bug #1640: a window the app does not show to Accessibility", () => {
+  test("a chat listing never offers it, for an app not allowed yet or an allowed one", async () => {
+    for (const base of [SAFARI_ONLY, ON]) {
+      const h = harness(
+        { "list-windows": withHiddenWindow() },
+        { askToAllowApp: async () => true },
+        base,
+      );
+      const result = await h.run(command("computer.apps", {}));
+      if (result.status !== "done") throw new Error(JSON.stringify(result));
+      const listed = (result.output as { windows: Record<string, unknown>[] }).windows;
+      expect(listed.map((window) => window.window_id)).not.toContain("w-9");
+      expect(listed.map((window) => window.window_id)).toContain("w-1");
+    }
+  });
+
+  test("a read of it after Allow says the window cannot be read, without the helper's refusal", async () => {
+    const { h } = askingHarness(SAFARI_ONLY, true);
+    h.fake.script({
+      "list-windows": withHiddenWindow(),
+      "list-apps": APPS,
+      snapshot: error("snapshot", "ACTION_NOT_SUPPORTED"),
+    });
+    const result = await h.run(command("computer.snapshot", { window_id: "w-9" }));
+    expect(result).toMatchObject({ status: "failed", code: "window_not_readable" });
+    expect((result as { detail: string }).detail).toContain("Nothing was sent.");
+    expect(h.fake.commands()).not.toContain("snapshot");
+  });
+
+  test("it never brings up the ask, since Allow could not make it readable", async () => {
+    const { h, asked } = askingHarness(SAFARI_ONLY, true);
+    h.fake.script({ "list-windows": withHiddenWindow(), "list-apps": APPS, snapshot: snap() });
+    const result = await h.run(command("computer.snapshot", { window_id: "w-9" }));
+    expect(result).toMatchObject({ status: "refused", code: "outside_allowance" });
+    expect(asked).toEqual([]);
+  });
+
+  test("after Allow every window the listing offered for the app is read", async () => {
+    const { h, asked } = askingHarness(SAFARI_ONLY, true);
+    h.fake.script({
+      "list-windows": withHiddenWindow(),
+      "list-apps": APPS,
+      snapshot: [snap(), error("snapshot", "ACTION_NOT_SUPPORTED")],
+    });
+    const listing = await h.run(command("computer.apps", {}));
+    if (listing.status !== "done") throw new Error(JSON.stringify(listing));
+    const offered = (listing.output as { windows: Record<string, unknown>[] }).windows.filter(
+      (window) => window.bundle_id === NUMBERS,
+    );
+    expect(offered.length).toBeGreaterThan(0);
+    for (const window of offered) {
+      const read = await h.run(command("computer.snapshot", { window_id: window.window_id }));
+      expect(read.status).toBe("done");
+    }
+    expect(asked).toHaveLength(1);
   });
 });
