@@ -63,7 +63,14 @@ import { type IdlePolicy, idleStep, OWNER_IDLE } from "../../shared/local/owner-
 import type { DeviceAdapter } from "../adapter.ts";
 import { createHelperRunner, type HelperRunner } from "./helper.ts";
 import { blackOut, decodePng, downscale, encodePng } from "./png.ts";
-import { APP_ASKED_DETAIL, APP_DENIED_DETAIL, failed, refused, refusedWith } from "./results.ts";
+import {
+  APP_ASKED_DETAIL,
+  APP_DENIED_DETAIL,
+  failed,
+  refused,
+  refusedWith,
+  WINDOW_NOT_READABLE_DETAIL,
+} from "./results.ts";
 import {
   type CallContext,
   call,
@@ -197,6 +204,7 @@ async function checked(
     const app = window.app;
     if (
       verdict.code === "outside_allowance" &&
+      window.readable &&
       modeOf(context.command) === "personal" &&
       app.bundle_id !== null &&
       context.deps.askToAllowApp !== undefined &&
@@ -207,6 +215,7 @@ async function checked(
     }
     return fail(refused(verdict.code));
   }
+  if (!window.readable) return fail(failed("window_not_readable", WINDOW_NOT_READABLE_DETAIL));
   return { ok: true, value: { window, app: verdict.app, windows } };
 }
 
@@ -254,6 +263,7 @@ async function listApps(context: Context): Promise<DeviceResult> {
   if (!listed.ok) return listed.result;
   const personal = modeOf(context.command) === "personal";
   const windows = listed.value.flatMap((window): Record<string, unknown>[] => {
+    if (!window.readable) return [];
     const verdict = appAccess(context.computer, window.app);
     if (!verdict.ok) {
       if (!personal || !appNotListedYet(context.computer, window.app)) return [];
