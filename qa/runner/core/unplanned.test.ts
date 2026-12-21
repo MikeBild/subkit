@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { type Catalog, parseCatalog } from "./catalog.ts";
-import { unplannedJourneys } from "./plan.ts";
+import { blockedByEnvironment, blockedReport, unplannedJourneys } from "./plan.ts";
 import { mainTag, type Subject, validateSubject } from "./subject.ts";
 
 const suite = (cases: string[], extra: Partial<Catalog["suites"][string]> = {}) => ({
@@ -86,5 +86,75 @@ describe("bug #1611: every requested journey appears in the report", () => {
     expect(unplannedJourneys(catalog, "linux-x64", subject, ["a-one", "d-linux"])).toEqual([]);
     expect(unplannedJourneys(catalog, "macos-arm64", subject, undefined)).toEqual([]);
     expect(unplannedJourneys(catalog, "macos-arm64", subject, [])).toEqual([]);
+  });
+});
+
+describe("QA-14485 AC-4: a run that plans its own suites reports journeys it cannot start as blocked", () => {
+  const release: Subject = validateSubject({ ...subject, kind: "release", tag: "v1.0.0" });
+
+  test("a desktop-nightly journey requested on linux-x64 is blocked with the missing environment", () => {
+    expect(blockedByEnvironment(catalog, "linux-x64", subject, ["d-signin"])).toEqual([
+      {
+        suite: "desktop-nightly",
+        reason:
+          "desktop-nightly runs on macos-arm64 for a main or release subject; this run is linux-x64 with a main subject",
+        cases: ["d-signin"],
+      },
+    ]);
+  });
+
+  test("a suite for another subject kind is blocked on its own platform too", () => {
+    const releaseOnly = parseCatalog({
+      ...catalog,
+      suites: {
+        ...catalog.suites,
+        "desktop-nightly": { ...catalog.suites["desktop-nightly"]!, subjects: ["release"] },
+      },
+    });
+    expect(blockedByEnvironment(releaseOnly, "macos-arm64", subject, ["d-signin"])).toEqual([
+      {
+        suite: "desktop-nightly",
+        reason:
+          "desktop-nightly runs on macos-arm64 for a release subject; this run is macos-arm64 with a main subject",
+        cases: ["d-signin"],
+      },
+    ]);
+  });
+
+  test("requested journeys of one suite share one blocked report, each id once", () => {
+    const blocked = blockedByEnvironment(catalog, "linux-x64", release, [
+      "d-signin",
+      "d-pinned",
+      "d-signin",
+    ]);
+    expect(blocked.map((entry) => [entry.suite, entry.cases])).toEqual([
+      ["desktop-nightly", ["d-signin", "d-pinned"]],
+    ]);
+  });
+
+  test("runnable, spec-only, unknown ids, suite names and an empty selection are never blocked", () => {
+    expect(
+      blockedByEnvironment(catalog, "linux-x64", subject, [
+        "a-one",
+        "d-linux",
+        "d-tray-chat",
+        "h-spec",
+        "nope",
+        "http-a",
+      ]),
+    ).toEqual([]);
+    expect(blockedByEnvironment(catalog, "macos-arm64", subject, ["d-signin"])).toEqual([]);
+    expect(blockedByEnvironment(catalog, "linux-x64", subject, undefined)).toEqual([]);
+    expect(blockedByEnvironment(catalog, "linux-x64", subject, [])).toEqual([]);
+  });
+
+  test("the blocked report carries one blocked verdict per journey with the reason", () => {
+    const [entry] = blockedByEnvironment(catalog, "linux-x64", subject, ["d-signin"]);
+    expect(blockedReport(entry!)).toEqual({
+      suite: "desktop-nightly",
+      outcome: "blocked",
+      reason: entry!.reason,
+      cases: [{ id: "d-signin", status: "blocked", actual: entry!.reason }],
+    });
   });
 });

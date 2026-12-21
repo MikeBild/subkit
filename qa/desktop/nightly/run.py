@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 from contextlib import ExitStack
+from functools import partial
 import hashlib
 import json
 import os
@@ -47,6 +48,9 @@ import vault_native
 import tray_journeys
 import personal_browser
 import app_ask
+import relaunch_ask
+import terminal_ask
+import website_runner
 import vault_readback
 import vault_browser
 import receiver as receiver_module  # noqa: E402
@@ -313,6 +317,11 @@ class Context:
         # QA-14480: the macOS permissions given for the app-ask journeys and their observation (app_ask.py).
         self.app_grants: dict | None = None
         self.app_ask: dict | None = None
+        # QA-14485: the chat after the relaunch (relaunch_ask.py), the website journey (website_runner.py) and the
+        # Mac's local-network address its page server listens on.
+        self.app_ask_again: dict | None = None
+        self.website: dict | None = None
+        self.lan: str | None = None
 
     def engine_requests(self):
         return engine_requests_since(self.engine_log_offset)
@@ -598,6 +607,20 @@ def bundle_identity(app, executable, version):
     return identity, valid
 
 
+def steps_on(driver: Path, pid: int, deadline: float, env: dict, directory: Path, steps: list[dict],
+             limit: float = 45) -> dict:
+    """Runs driver steps on the already running app (app ask, website and relaunch journeys) within the deadline."""
+    directory.mkdir(parents=True, exist_ok=True)
+    script, transcript = directory / "script.json", directory / "transcript.json"
+    script.write_text(json.dumps(steps, ensure_ascii=False))
+    try:
+        subprocess.run([str(driver), str(pid), str(script), str(transcript), str(directory)],
+                       timeout=max(1, min(limit, deadline - time.time())), capture_output=True, env=env)
+    except subprocess.TimeoutExpired:
+        return {"status": "timeout"}
+    return json.loads(transcript.read_text()) if transcript.exists() else {}
+
+
 def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, version: str, lan: str,
                 hard_deadline: float | None = None, previous=None) -> dict:
     work = out / journey.id
@@ -633,6 +656,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
     server = thread = None
     host = "localhost:0"
     ctx = Context(journey, work, version, host)
+    ctx.lan = lan
     blocked = harness_error = None
     folder_root = None
     update_root = None
@@ -815,28 +839,28 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                             min(time.time() + DEVICE_READBACK_SECONDS, deadline - 30), ctx.profile)
                         (work / "http-readback.json").write_text(
                             json.dumps(ctx.readback, indent=1, ensure_ascii=False) + "\n")
+                    ask_steps = partial(steps_on, driver, process.pid, deadline, driver_env(journey))
+                    chat_ports = {"engine_factory": vault_readback.FixtureEngine, "open_chat": vault_native.open_chat,
+                                  "configure_model": vault_native.configure_model}
                     if journey.app_ask and continued.get("status") == "completed" and not harness_error:
-                        def ask_steps(directory, steps, limit=45):
-                            directory.mkdir(parents=True, exist_ok=True)
-                            script, transcript = directory / "script.json", directory / "transcript.json"
-                            script.write_text(json.dumps(steps, ensure_ascii=False))
-                            try:
-                                subprocess.run([str(driver), str(process.pid), str(script), str(transcript),
-                                                str(directory)], timeout=max(1, min(limit, deadline - time.time())),
-                                               capture_output=True, env=driver_env(journey))
-                            except subprocess.TimeoutExpired:
-                                return {"status": "timeout"}
-                            return json.loads(transcript.read_text()) if transcript.exists() else {}
-
                         try:
-                            ctx.app_ask = app_ask.run(ctx, journey.app_ask, ask_steps, deadline,
-                                                      engine_factory=vault_readback.FixtureEngine,
-                                                      open_chat=vault_native.open_chat,
-                                                      configure_model=vault_native.configure_model)
+                            if journey.app_ask == "terminal":
+                                ctx.app_ask = terminal_ask.run(ctx, ask_steps, deadline, **chat_ports)
+                            else:
+                                # QA-14485: the relaunch journey's first leg is the allow journey's.
+                                mode = "allow" if journey.app_ask == "relaunch" else journey.app_ask
+                                ctx.app_ask = app_ask.run(ctx, mode, ask_steps, deadline, **chat_ports)
                         except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
                             ctx.app_ask = {"error": f"app ask setup or readback failed ({type(error).__name__}: "
                                                     f"{str(error)[:200]})"}
                         (work / "app-ask.json").write_text(json.dumps(ctx.app_ask, indent=1, ensure_ascii=False) + "\n")
+                    if journey.website_runner and continued.get("status") == "completed" and not harness_error:
+                        try:
+                            ctx.website = website_runner.run(ctx, ctx.lan, ask_steps, deadline, **chat_ports)
+                        except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
+                            ctx.website = {"error": f"website journey setup or readback failed "
+                                                    f"({type(error).__name__}: {str(error)[:200]})"}
+                        (work / "website.json").write_text(json.dumps(ctx.website, indent=1, ensure_ascii=False) + "\n")
                     if journey.vault_plan and continued.get("status") == "completed" and not harness_error:
                         try:
                             def desktop_steps(directory, steps, limit=45):
@@ -888,6 +912,19 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                                 f"vault chat setup or readback: {type(error).__name__}")
                 elif ctx.signin.get("status") != "observed_pending_relaunch":
                     harness_error = harness_error or diagnosis_module.signin_reason(ctx.signin, engine_requests_since(0))
+            if journey.app_ask == "relaunch" and index == 1 and transcript.get("status") == "completed" \
+                    and not harness_error:
+                # QA-14485: the relaunched app on the same profile; the person asks the chat to use the app again.
+                try:
+                    ctx.app_ask_again = relaunch_ask.again(
+                        ctx, partial(steps_on, driver, process.pid, deadline, driver_env(journey)), deadline,
+                        engine_factory=vault_readback.FixtureEngine, open_chat=vault_native.open_chat,
+                        configure_model=vault_native.configure_model)
+                except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
+                    ctx.app_ask_again = {"error": f"relaunch chat setup or readback failed ({type(error).__name__}: "
+                                                  f"{str(error)[:200]})"}
+                (work / "relaunch-ask.json").write_text(
+                    json.dumps(ctx.app_ask_again, indent=1, ensure_ascii=False) + "\n")
             if journey.engine_outage and index == 1 and ctx.outage.get("stopped"):
                 ctx.outage["started"] = engine_control("start", ctx.outage)
                 if not ctx.outage["started"]:
@@ -1400,7 +1437,8 @@ def skip_reason(journey, skips: dict, previous=None) -> str | None:
     if journey.signin_fixture and not all(os.environ.get(k) for k in (
             "QA_SIGNIN_ORIGIN", "QA_SIGNIN_IDP_ORIGIN", "QA_SIGNIN_ENGINE_LOG", "QA_SIGNIN_DRIVER")):
         return "skipped: the bundled Engine sign-in fixture did not start in this run"
-    if (journey.http_readback or journey.device_readback or journey.app_ask) and not os.environ.get("QA_SIGNIN_READBACK_KEY"):
+    if (journey.http_readback or journey.device_readback or journey.app_ask or journey.website_runner) \
+            and not os.environ.get("QA_SIGNIN_READBACK_KEY"):
         return "skipped: the sign-in fixture provided no readback key for the independent HTTP readback"
     if journey.engine_outage and not os.environ.get("QA_SIGNIN_ENGINE_CONTROL"):
         return "skipped: the sign-in fixture cannot stop and restart its Engine (QA_SIGNIN_ENGINE_CONTROL)"

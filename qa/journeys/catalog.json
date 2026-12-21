@@ -719,7 +719,10 @@
         "desktop-vault-sign-in-lookalike-origin-refused",
         "desktop-vault-sign-in-totp-values-never-reach-model",
         "desktop-vault-ticket-single-use-not-in-command-or-log",
-        "desktop-website-with-path-refused"
+        "desktop-website-with-path-refused",
+        "desktop-terminal-never-asked",
+        "desktop-new-website-keeps-runner-running",
+        "desktop-allowed-app-survives-relaunch"
       ]
     },
     "direct-skill-library": {
@@ -22751,7 +22754,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1158
+        "line": 1162
       },
       "status": "automated",
       "criteria": [
@@ -22771,7 +22774,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1078
+        "line": 1082
       },
       "status": "automated",
       "criteria": [
@@ -22791,7 +22794,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1056
+        "line": 1060
       },
       "status": "automated",
       "criteria": [
@@ -22811,7 +22814,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 981
+        "line": 985
       },
       "status": "automated",
       "criteria": [
@@ -22831,7 +22834,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1196
+        "line": 1200
       },
       "status": "automated",
       "criteria": [
@@ -22851,7 +22854,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 814
+        "line": 818
       },
       "status": "automated",
       "criteria": [
@@ -22871,7 +22874,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 875
+        "line": 879
       },
       "status": "automated",
       "criteria": [
@@ -22891,7 +22894,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 424
+        "line": 428
       },
       "status": "automated",
       "criteria": [
@@ -22911,7 +22914,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 497
+        "line": 501
       },
       "status": "automated",
       "criteria": [
@@ -22931,7 +22934,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 324
+        "line": 328
       },
       "status": "automated",
       "criteria": [
@@ -22951,7 +22954,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 472
+        "line": 476
       },
       "status": "automated",
       "criteria": [
@@ -22972,7 +22975,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 328
+        "line": 332
       },
       "status": "automated",
       "criteria": [
@@ -22992,7 +22995,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 328
+        "line": 332
       },
       "status": "automated",
       "criteria": [
@@ -23012,7 +23015,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 327
+        "line": 331
       },
       "status": "automated",
       "criteria": [
@@ -23032,7 +23035,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 406
+        "line": 410
       },
       "status": "automated",
       "criteria": [
@@ -23053,7 +23056,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 406
+        "line": 410
       },
       "status": "automated",
       "criteria": [
@@ -23074,7 +23077,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 386
+        "line": 390
       },
       "status": "automated",
       "criteria": [
@@ -23095,7 +23098,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 406
+        "line": 410
       },
       "status": "automated",
       "criteria": [
@@ -23136,7 +23139,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 566
+        "line": 570
       },
       "status": "automated",
       "criteria": [
@@ -23163,7 +23166,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 221
+        "line": 225
       },
       "status": "automated",
       "criteria": [
@@ -23183,7 +23186,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1124
+        "line": 1128
       },
       "status": "automated",
       "criteria": [
@@ -23543,7 +23546,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 618
+        "line": 622
       },
       "status": "automated",
       "criteria": [
@@ -23564,7 +23567,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 618
+        "line": 622
       },
       "status": "automated",
       "criteria": [
@@ -23585,7 +23588,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 692
+        "line": 696
       },
       "status": "automated",
       "criteria": [
@@ -23605,7 +23608,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 589
+        "line": 593
       },
       "status": "automated",
       "criteria": [
@@ -23625,7 +23628,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 687
+        "line": 691
       },
       "status": "automated",
       "criteria": [
@@ -23646,7 +23649,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 661
+        "line": 665
       },
       "status": "automated",
       "criteria": [
@@ -23666,7 +23669,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 618
+        "line": 622
       },
       "status": "automated",
       "criteria": [
@@ -23706,7 +23709,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 919
+        "line": 923
       },
       "status": "automated",
       "criteria": [
@@ -23727,7 +23730,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 789
+        "line": 793
       },
       "status": "automated",
       "criteria": [
@@ -23747,7 +23750,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 941
+        "line": 945
       },
       "status": "automated",
       "criteria": [
@@ -23767,7 +23770,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 961
+        "line": 965
       },
       "status": "automated",
       "criteria": [
@@ -23787,7 +23790,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1425
+        "line": 1429
       },
       "status": "automated",
       "criteria": [
@@ -23807,7 +23810,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 724
+        "line": 728
       },
       "status": "automated",
       "criteria": [
@@ -23827,7 +23830,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1137
+        "line": 1141
       },
       "status": "automated",
       "criteria": [
@@ -23847,7 +23850,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1324
+        "line": 1328
       },
       "status": "automated",
       "criteria": [
@@ -23867,7 +23870,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 745
+        "line": 749
       },
       "status": "automated",
       "criteria": [
@@ -23887,7 +23890,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 899
+        "line": 903
       },
       "status": "automated",
       "criteria": [
@@ -23907,7 +23910,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 859
+        "line": 863
       },
       "status": "automated",
       "criteria": [
@@ -23927,7 +23930,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1117
+        "line": 1121
       },
       "status": "automated",
       "criteria": [
@@ -23947,7 +23950,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1019
+        "line": 1023
       },
       "status": "automated",
       "criteria": [
@@ -23967,7 +23970,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 835
+        "line": 839
       },
       "status": "automated",
       "criteria": [
@@ -23987,7 +23990,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 768
+        "line": 772
       },
       "status": "automated",
       "criteria": [
@@ -24007,7 +24010,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 571
+        "line": 575
       },
       "status": "automated",
       "criteria": [
@@ -24027,7 +24030,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1497
+        "line": 1501
       },
       "status": "automated",
       "criteria": [
@@ -24047,7 +24050,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 524
+        "line": 528
       },
       "status": "automated",
       "criteria": [
@@ -24074,7 +24077,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1175
+        "line": 1179
       },
       "status": "automated",
       "criteria": [
@@ -24184,7 +24187,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1027
+        "line": 1031
       },
       "status": "automated",
       "criteria": [
@@ -38866,7 +38869,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2029
+        "line": 2033
       },
       "suite": "desktop-nightly"
     },
@@ -38931,7 +38934,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2067
+        "line": 2071
       },
       "suite": "desktop-nightly"
     },
@@ -38952,7 +38955,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2082
+        "line": 2086
       },
       "suite": "desktop-nightly"
     },
@@ -38961,51 +38964,63 @@
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "Terminal is never offered in the ask",
-      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files; personal use on, the signed app given Accessibility and Screen Recording (taken back afterwards), Terminal running with a window, one window of a signed third-party app that is not allowed (Google Chrome on the hosted image) as the control the listing offers, and a scripted chat model that lists the windows and reads a Terminal window only when one is offered.",
       "action": "Ask the chat to type into Terminal.",
       "expected": "The step is refused as a blocked app and no ask appears.",
-      "readback": "Tool result code blocked_app; no dialog; allowances unchanged.",
+      "readback": "The Engine's tool results to the model: computer_apps offers no com.apple.Terminal window while it offers the control app to allow, and any step on a Terminal window is refused with blocked_app and reads nothing; an Accessibility probe of the Desktop sees no “Allow SubKit to use …” ask and no tool result says SubKit asked; local-allowances.json apps has no Terminal entry and GET /v1/devices allowance_counts.app is unchanged.",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "status": "automated",
       "criteria": [
         "Terminal is refused.",
         "No ask appears."
-      ]
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2137
+      },
+      "suite": "desktop-nightly"
     },
     {
       "id": "desktop-new-website-keeps-runner-running",
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "Allowing a website keeps an open chat browser session running",
-      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files; personal use on with no website and the Websites tab open, the browser runtime installed (the device reports browser for personal use), a page server of the harness on the Mac's local-network address, and a scripted chat model that opens https://example.com, tries the local address, waits until the website was added and opens it again.",
       "action": "While a chat browser step has a page open, add a website under Websites.",
       "expected": "The runner keeps running and the open page stays open; the new website applies to the next step.",
-      "readback": "App log shows no runner.exit or runner.start between the two steps; the second step uses the open page.",
+      "readback": "The Desktop app log has no runner.start or runner.exit between the result of the open page and the result of the step after the website was added; that step opens the local address that was refused before, the page server receives its request after the add; local-allowances.json sites holds the origin and GET /v1/devices allowance_counts.site is one more.",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "status": "automated",
       "criteria": [
         "The runner does not restart.",
         "The new website applies at once."
-      ]
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2151
+      },
+      "suite": "desktop-nightly"
     },
     {
       "id": "desktop-allowed-app-survives-relaunch",
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "An app allowed from the ask is still allowed after a relaunch",
-      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files; personal use on, the signed app given Accessibility and Screen Recording (taken back afterwards), one window of a signed third-party app with a team id (Google Chrome on the hosted image) that is not allowed, and a scripted chat model that lists the windows and reads that app's window.",
       "action": "Allow an app from the ask, quit and relaunch SubKit Desktop, ask the chat to use the app again.",
       "expected": "The app is listed under Apps after the relaunch and the step runs without a new ask.",
-      "readback": "local-allowances.json in the fresh process lists the app; no dialog appears.",
+      "readback": "Before the quit local-allowances.json holds the app allowed from the ask; after SubKit Desktop is quit and relaunched on the same profile, the relaunched process's local-allowances.json still holds its bundle id and team id, the second chat's computer_apps offers its window without needs_allowance, GET /v1/devices allowance_counts.app equals the count after Allow, an Accessibility probe sees no new ask and no tool result says SubKit asked.",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "status": "automated",
       "criteria": [
         "The app stays allowed after a relaunch.",
         "No new ask appears."
-      ]
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2165
+      },
+      "suite": "desktop-nightly"
     }
   ]
 }
