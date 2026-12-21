@@ -35,13 +35,21 @@ TEXTEDIT = {"window_id": "w-7", "bundle_id": "com.apple.TextEdit", "app": "TextE
             "focused": False, "view_only": False}
 WINDOWS = windows_result([TEXTEDIT, {"window_id": "w-9", "bundle_id": BUNDLE, "app": DISPLAY, "focused": True,
                                      "needs_allowance": True}])
-ASKED = {"ok": False, "error_code": "outside_allowance",
-         "message": "This app is not allowed on this device yet. SubKit Desktop asked the person to allow it. "
-                    "Retry this step once they have. Nothing was sent.",
-         "data": {"status": "refused", "nothing_changed": {"en": "Nothing was changed."}}}
-DENIED = {"ok": False, "error_code": "outside_allowance",
-          "message": "The person did not allow this app. Do not ask for it again; go on without it. Nothing was sent.",
-          "data": {"status": "refused", "nothing_changed": {"en": "Nothing was changed."}}}
+
+
+def refusal(status, error_code, message):
+    """A refused or failed step as the model receives it (journeys.yml run 50792458198,
+    app-ask-model-requests.jsonl): error_code and message sit under data, next to status and nothing_changed."""
+    return {"ok": False, "data": {"status": status, "nothing_changed": {"en": "Nothing was changed."},
+                                  "error_code": error_code, "message": message, "next_best_actions": []}}
+
+
+ASKED = refusal("refused", "outside_allowance",
+                "This app is not allowed on this device yet. SubKit Desktop asked the person to allow it. "
+                "Retry this step once they have. Nothing was sent.")
+DENIED = refusal("refused", "outside_allowance",
+                 "The person did not allow this app. Do not ask for it again; go on without it. Nothing was sent.")
+HELPER_REFUSED = refusal("failed", "helper_action_not_supported", "The app refused the action. Nothing was sent.")
 READ = {"ok": True, "data": {"snapshot_id": "s-1", "window": {"id": "w-9", "title": "QA"}, "app": DISPLAY,
                              "tree": "- window \"QA\""}}
 
@@ -184,9 +192,8 @@ class ToolTurnTest(unittest.TestCase):
                          {aa.ASK_NAMES: True, aa.STEP_RUNS: True, aa.IDENTITY: True})
 
     def test_a_refused_listing_shows_why_in_the_steps(self):
-        refused = {"ok": False, "error_code": "choose_device",
-                   "message": "Several devices can do this. Name one with device_id. Nothing was changed.",
-                   "data": {"status": "not_run", "nothing_changed": {"en": "Nothing was changed."}}}
+        refused = refusal("not_run", "choose_device",
+                          "Several devices can do this. Name one with device_id. Nothing was changed.")
         records = [record(body(), "computer_apps"),
                    record(body(("computer_apps", {}, refused)), stop="target_not_listed"),
                    record(PLAIN, stop="computer_apps_not_offered")]
@@ -332,6 +339,36 @@ DECLINE_CALLS = (("computer_apps", {}, WINDOWS), ("computer_snapshot", {"window_
 
 def verdicts(mode, obs, allowances):
     return {a["name"]: a.get("passed") for a in aa.verdicts(mode, obs, allowances)}
+
+
+class ResultShapeTest(unittest.TestCase):
+    """Finding 1 of the acceptance of c26386fbb: the model receives error_code and message under data."""
+
+    def test_the_refusal_is_read_where_the_model_receives_it(self):
+        view = aa.result_view(json.dumps(HELPER_REFUSED))
+        self.assertEqual((view["ok"], view["status"], view["error_code"], view["message"]),
+                         (False, "failed", "helper_action_not_supported",
+                          "The app refused the action. Nothing was sent."))
+        self.assertTrue(view["nothing_changed"])
+        self.assertFalse(view["read"])
+
+    def test_a_top_level_refusal_is_still_read(self):
+        flat = {"ok": False, "error_code": "outside_allowance", "message": "Nothing was sent.",
+                "data": {"status": "refused", "nothing_changed": {"en": "Nothing was changed."}}}
+        view = aa.result_view(json.dumps(flat))
+        self.assertEqual((view["error_code"], view["message"]), ("outside_allowance", "Nothing was sent."))
+
+    def test_the_chat_retries_after_the_asked_refusal_in_the_hosted_shape(self):
+        request = body(("computer_apps", {}, WINDOWS), ("computer_snapshot", {"window_id": "w-9"}, ASKED))
+        self.assertEqual(decide(request), {"name": "computer_snapshot", "args": {"window_id": "w-9"}})
+
+    def test_a_failed_read_after_allow_records_the_observed_refusal(self):
+        calls = (("computer_apps", {}, WINDOWS), ("computer_snapshot", {"window_id": "w-9"}, HELPER_REFUSED))
+        assertion = next(a for a in aa.verdicts("allow", observation("allow", calls, after=1), allowed(CHROME))
+                         if a["name"] == aa.STEP_RUNS)
+        self.assertFalse(assertion["passed"])
+        self.assertIn("helper_action_not_supported", json.dumps(assertion))
+        self.assertIn("The app refused the action.", json.dumps(assertion))
 
 
 class AllowVerdictTest(unittest.TestCase):

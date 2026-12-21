@@ -146,7 +146,10 @@ def _objects(text: str):
 
 
 def result_view(text: str | None) -> dict:
-    """What the Engine told the model about one step: done, refused and why, and whether it read a window."""
+    """What the Engine told the model about one step: done, refused and why, and whether it read a window.
+
+    The model receives a refusal's error_code and message under `data` (journeys.yml run 50792458198,
+    app-ask-model-requests.jsonl); the top level is the fallback (acceptance of c26386fbb, finding 1)."""
     if text is None:
         return {"ok": None}
     try:
@@ -156,9 +159,11 @@ def result_view(text: str | None) -> dict:
     if not isinstance(data, dict):
         return {"ok": None, "unparsed": True}
     inner = data.get("data") if isinstance(data.get("data"), dict) else {}
+    error_code = inner.get("error_code") or data.get("error_code")
+    message = inner.get("message") or data.get("message")
     return {"ok": data.get("ok") if isinstance(data.get("ok"), bool) else None,
-            "error_code": data.get("error_code"), "status": inner.get("status"),
-            "message": str(data.get("message") or "")[:300] or None,
+            "error_code": error_code if isinstance(error_code, str) else None, "status": inner.get("status"),
+            "message": str(message or "")[:300] or None,
             "nothing_changed": "nothing_changed" in inner,
             "read": bool(inner.get("snapshot_id") or inner.get("tree"))}
 
