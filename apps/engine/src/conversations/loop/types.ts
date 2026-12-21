@@ -88,6 +88,7 @@ export interface TurnState {
   paletteSkills: string[];
   paletteIntakeItems: boolean;
   cancelled: boolean;
+  modelUnchecked: boolean;
 }
 
 export interface TurnBase {

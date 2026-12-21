@@ -1,6 +1,6 @@
 {
-  "id": "eff4be95-1543-44b8-bffd-9e62b5e89dbe",
-  "prevId": "9e3a07e9-8171-48b3-8339-9dd5c67de660",
+  "id": "a658351b-898e-4c53-bd81-1dbd4d9e4c40",
+  "prevId": "eff4be95-1543-44b8-bffd-9e62b5e89dbe",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -27818,6 +27818,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "draft_conversation_id": {
+          "name": "draft_conversation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -27854,6 +27860,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "workflows_schedules_draft_conversation_idx": {
+          "name": "workflows_schedules_draft_conversation_idx",
+          "columns": [
+            {
+              "expression": "draft_conversation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"workflows_schedules\".\"draft_conversation_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -27873,6 +27895,15 @@
           "columnsFrom": ["workflow_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "workflows_schedules_draft_conversation_id_conversations_id_fk": {
+          "name": "workflows_schedules_draft_conversation_id_conversations_id_fk",
+          "tableFrom": "workflows_schedules",
+          "tableTo": "conversations",
+          "columnsFrom": ["draft_conversation_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
