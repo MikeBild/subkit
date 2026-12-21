@@ -2,15 +2,15 @@
 
 Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
 
-**Goal:** Gespeicherte Vertretung nach autorisierter Rollenänderung einsetzen  
-**Who:** Mitglied und Administrator  
-**Given:** Isolierter Workspace und reale Freigabe. Push und Zustellzeitpunkt unverifiziert.  
-**When:** Nicht berechtigte Vertretung speichern, durch einen Administrator zum Mitglied machen und dieselbe offene Freigabe erneut lesen.  
-**Read back through:** Cockpit und unabhängige HTTP-Rücklesung  
-**Status:** spec only, waiting for a harness
+**Goal:** Use a saved delegate after an authorized role change  
+**Who:** Member and administrator  
+**Given:** An isolated workspace and a real approval. Push delivery and delivery time are not verified.  
+**When:** Save a delegate who is not eligible, have an administrator make that person a member, and read the same open approval again.  
+**Read back through:** Cockpit and an independent HTTP read-back  
+**Status:** automated · suite `launcher-qa14484-cockpit`
 
 **Then (acceptance criteria):**
 
-1. Die Freigabe bleibt zunächst beim Anfragenden und nennt nach Rollenänderung die gespeicherte Vertretung ohne erneutes Speichern.
+1. The approval first stays with the requester and, after the role change, names the saved delegate without the delegate being saved again.
 
-Harness: [`qa/notification-delegate/journey.mjs`](../../../qa/notification-delegate/journey.mjs)
+Harness: [`qa/cockpit/qa14484/journey.mjs`](../../../qa/cockpit/qa14484/journey.mjs)

@@ -94,3 +94,12 @@ paths = [
   '''qa/exploratory/product-bearer-tokens/fixtures/.*\.json''',
   '''qa/desktop/nightly/test_vault_native\.py''',
 ]
+
+[[allowlists]]
+description = "QA-14476 black-box journey: synthetic model key in one historical commit (rewritten later)"
+condition = "AND"
+targetRules = ["generic-api-key"]
+commits = ["e434035960b0d657cc70f30119f1a0381dc786fe"]
+paths = [
+  '''qa/desktop-chat-blackbox/journey\.mjs''',
+]
