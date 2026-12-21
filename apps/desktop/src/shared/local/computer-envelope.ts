@@ -101,7 +101,6 @@ export interface InventoryWindow {
   readonly title: string;
   readonly bounds: Rect | null;
   readonly focused: boolean;
-  /** False when the app does not show the window to Accessibility: the helper cannot read it. */
   readonly readable: boolean;
 }
 
