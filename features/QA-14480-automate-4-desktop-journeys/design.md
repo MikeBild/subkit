@@ -88,6 +88,10 @@ Both journeys share one fixture Engine and fixture person, so the allow journey'
 allowed) is still enrolled when the decline journey runs. The scripted model therefore names this journey's
 device (`device_id` from GET /v1/devices before the chat, recorded in `app-ask.json`) in every step, and the
 Engine runs the step on that device only.
+A tool result reaches the model with its `error_code` and `message` under `data`, next to `status` and
+`nothing_changed` (`{"ok":false,"data":{"status":"failed",…,"error_code":…,"message":…}}`); `app_ask.result_view`
+reads them there and falls back to the top level. Reading only the top level lost the observed refusal in the
+evidence and kept the retry after an asked refusal from ever firing (acceptance of c26386fbb, finding 1).
 
 Readback, independent of the Desktop window:
 
@@ -103,3 +107,9 @@ No app tools offered, the target not listed as an app to allow, an unreadable de
 setup are harness gaps (inconclusive), never a pass. Off Apple Silicon macOS `local.py` exits 77 (blocked);
 `bun qa/runner/cli.ts run --target main --only <id>` lists both as `not_run` (desktop-nightly runs the signed
 release only), like `desktop-personal-on-installs-browser`.
+
+Hosted run 50792458198 (signed v14.18.6) gave the first real verdicts: journey 4 passed; journey 3 failed
+"After Allow the retried step runs": the ask named Google Chrome, Allow recorded com.google.Chrome with team id
+EQHXZ8M8AV (`allowance_counts.app` 0 → 1), but the snapshot of the Chrome window the ask had held returned
+`failed` with `helper_action_not_supported`. Journey 3 therefore stays in desktop-nightly as `known-failing`
+with that defect in `reason`; its criteria are unchanged.
