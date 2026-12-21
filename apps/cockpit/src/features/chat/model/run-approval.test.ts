@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import type { ToolPart } from "@/components/ai-elements/tool";
-import { abstained, asksRunApproval, runApprovalAnchors, runRefOf } from "./run-approval";
+import {
+  abstained,
+  asksRunApproval,
+  repeatedAbstentions,
+  runApprovalAnchors,
+  runRefOf,
+} from "./run-approval";
 import { toolRole } from "./steps";
 
 const TASK = "5f47b19e-e8ec-42c7-b757-6dd4f1121ac1";
@@ -108,5 +114,56 @@ describe("runApprovalAnchors", () => {
       runApprovals: new Set(["c-run"]),
     };
     expect(toolRole(started, ctx)).toBe("step-with-result");
+  });
+});
+
+describe("repeatedAbstentions", () => {
+  const abstention = tool(
+    "c-abstain",
+    "cannot_help",
+    { reason: "I cannot read the page.", suggest_alternative: "Send a screenshot of the offer." },
+    {
+      abstained: true,
+      reason: "I cannot read the page.",
+      suggest_alternative: "Send a screenshot of the offer.",
+    },
+  );
+  const asked = { role: "user", parts: [{ type: "text", text: "Find the offer." }] };
+  const steps = { role: "assistant", parts: [abstention] };
+  const said = (text: string) => ({ role: "assistant", parts: [{ type: "text", text }] });
+
+  test("marks reason and suggestion that the answer after the step repeats", () => {
+    const repeats = repeatedAbstentions([
+      asked,
+      steps,
+      said("I cannot read  the page.\n\nSend a screenshot of the offer."),
+    ]);
+    expect(repeats.get("c-abstain")).toEqual({ reason: true, suggestion: true });
+  });
+
+  test("marks only the part the answer repeats", () => {
+    const repeats = repeatedAbstentions([asked, steps, said("I cannot read the page.")]);
+    expect(repeats.get("c-abstain")).toEqual({ reason: true, suggestion: false });
+  });
+
+  test("reads text in the same message", () => {
+    const repeats = repeatedAbstentions([
+      asked,
+      { role: "assistant", parts: [abstention, "I cannot read the page."] },
+    ]);
+    expect(repeats.get("c-abstain")).toEqual({ reason: true, suggestion: false });
+  });
+
+  test("ignores answers after the next request and steps without abstention", () => {
+    expect(
+      repeatedAbstentions([
+        steps,
+        asked,
+        said("I cannot read the page."),
+        { role: "assistant", parts: [started] },
+      ]).size,
+    ).toBe(0);
+    expect(repeatedAbstentions([asked, steps]).size).toBe(0);
+    expect(repeatedAbstentions([asked, steps, said("Something else.")]).size).toBe(0);
   });
 });
