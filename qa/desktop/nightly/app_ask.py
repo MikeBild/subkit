@@ -449,6 +449,13 @@ def _stop(process: subprocess.Popen) -> None:
             process.wait()
 
 
+def chat_options(work: Path) -> dict:
+    """How the app-ask chat is opened. Its first turn waits on the Desktop's native ask, which this harness answers
+    only after the chat is reported, so the driver reports the chat without waiting for the turn to end
+    (journeys.yml run 50748592633). The driver's stderr stays in the journey's evidence."""
+    return {"await_turn": False, "stderr_path": work / "app-ask-chat-driver.log"}
+
+
 def run(ctx, mode: str, desktop_steps, deadline: float, *, engine_factory, open_chat, configure_model) -> dict:
     """Drives one app-ask journey after sign-in and personal use; returns the observation for `verdicts`."""
     origin, key = ctx.signin_origin, os.environ.get("QA_SIGNIN_READBACK_KEY") or ""
@@ -472,7 +479,7 @@ def run(ctx, mode: str, desktop_steps, deadline: float, *, engine_factory, open_
         time.sleep(3)  # the target window settles before the chat lists windows
         before = app_counts(origin, key, ctx.phase_starts[0])
         obs["allowances_before"] = _apps(ctx.read_json("local-allowances.json"), target["bundle_id"])
-        with open_chat(origin, person, wanted, deadline) as chat:
+        with open_chat(origin, person, wanted, deadline, **chat_options(ctx.work)) as chat:
             obs["chat_id"] = chat.id
             transcript = desktop_steps(ctx.work / f"app-ask-{mode}", ask_steps(mode, target["display"]),
                                        limit=ASK_SECONDS + 40)

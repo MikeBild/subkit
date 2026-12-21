@@ -418,3 +418,47 @@ test("edge: off Apple Silicon macOS the app-ask journeys exit 77 (blocked), not 
   expect(result.exitCode).toBe(77);
   expect(result.stderr.toString()).toContain("Apple Silicon macOS");
 });
+
+// journeys.yml run 50748592633: the first turn of an app-ask chat waits on the Desktop's native ask, which the
+// harness answers only after the driver reports the chat. Reading the whole creation stream first deadlocked.
+test("AC-3/AC-4: the chat driver reports the opened chat without waiting for the first turn to end", async () => {
+  const { openedReport } = (await import("../desktop/nightly/vault_creation.mjs")) as unknown as {
+    openedReport: (input: {
+      chat: string;
+      creation: unknown;
+      awaitTurn: boolean;
+    }) => Promise<{ chat: string; create_trace: string | null; status: number | null }>;
+  };
+  const chat = "11111111-1111-4111-8111-111111111111";
+  const streaming = {
+    ok: () => true,
+    status: () => 200,
+    headerValue: async (name: string) =>
+      name === "content-type" ? "text/event-stream" : "trace-1",
+    text: () => new Promise<string>(() => {}),
+  };
+  const early = await Promise.race([
+    openedReport({ chat, creation: streaming, awaitTurn: false }),
+    new Promise((resolve) => setTimeout(() => resolve("still waiting"), 500)),
+  ]);
+  expect(early).toEqual({ chat, create_trace: null, status: 200 });
+
+  const frame = (event: string, data: unknown) =>
+    `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  const finished = {
+    ...streaming,
+    text: async () =>
+      frame("conversation_started", { conversation_id: chat }) +
+      frame("outcome", { conversation: { id: chat } }),
+  };
+  expect(await openedReport({ chat, creation: finished, awaitTurn: true })).toEqual({
+    chat,
+    create_trace: "trace-1",
+    status: 200,
+  });
+  expect(await openedReport({ chat, creation: undefined, awaitTurn: false })).toEqual({
+    chat,
+    create_trace: null,
+    status: null,
+  });
+});

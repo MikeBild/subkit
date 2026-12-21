@@ -260,6 +260,43 @@ class FixturePersonTest(unittest.TestCase):
         self.assertIn(f'EMAIL="{aa.FIXTURE_EMAIL}"', provider)
 
 
+class ChatDriverTest(unittest.TestCase):
+    """journeys.yml run 50748592633: the chat driver never reported the chat, and its stderr was lost."""
+
+    def test_the_app_ask_chat_is_reported_before_its_first_turn_ends(self):
+        # The first turn waits on the Desktop's native ask, which the harness answers only after the chat is
+        # reported. Waiting for the whole creation stream would deadlock until the 60 s chat timeout.
+        with tempfile.TemporaryDirectory() as work:
+            options = aa.chat_options(Path(work))
+            self.assertIs(options["await_turn"], False)
+            self.assertEqual(options["stderr_path"], Path(work) / "app-ask-chat-driver.log")
+
+    def test_a_failing_driver_leaves_its_error_in_the_evidence_and_the_message(self):
+        import os
+        import time
+        import vault_native
+        with tempfile.TemporaryDirectory() as work:
+            log = Path(work) / "app-ask-chat-driver.log"
+            previous = os.environ.get("QA_SIGNIN_IDP_ORIGIN")
+            os.environ["QA_SIGNIN_IDP_ORIGIN"] = "http://127.0.0.1:9"
+            try:
+                with self.assertRaises(RuntimeError) as raised:
+                    with vault_native.open_chat("https://not-a-fixture.example", "person", "prompt",
+                                                time.time() + 60, await_turn=False, stderr_path=log):
+                        self.fail("the driver must refuse a non-fixture origin")
+            finally:
+                if previous is None:
+                    os.environ.pop("QA_SIGNIN_IDP_ORIGIN", None)
+                else:
+                    os.environ["QA_SIGNIN_IDP_ORIGIN"] = previous
+            message = str(raised.exception)
+            self.assertTrue(message.startswith("Cockpit did not open a chat for the fixture person"), message)
+            self.assertIn("fixture origin required", message)
+            self.assertIn("app-ask-chat-driver.log", message)
+            self.assertLessEqual(len(message), 200)
+            self.assertIn("fixture origin required", log.read_text())
+
+
 class JourneyTest(unittest.TestCase):
     def test_both_journeys_are_registered_with_the_signin_fixture(self):
         catalog = journeys.by_id()
