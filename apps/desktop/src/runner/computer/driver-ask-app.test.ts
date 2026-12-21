@@ -166,8 +166,8 @@ describe("bug #1640: a window the app does not show to Accessibility", () => {
     }
   });
 
-  test("a read of it after Allow says the window cannot be read, without the helper's refusal", async () => {
-    const { h } = askingHarness(SAFARI_ONLY, true);
+  test("a read of it once the app is allowed says the window cannot be read, without the helper's refusal", async () => {
+    const { h } = askingHarness(ON, true);
     h.fake.script({
       "list-windows": withHiddenWindow(),
       "list-apps": APPS,
