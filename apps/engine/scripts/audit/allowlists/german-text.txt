@@ -599,7 +599,7 @@ qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/fixtu
 qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/journey.mjs                                 1
 qa/files-results/package.mjs                                                                                           2
 qa/interop.mjs                                                                                                         1
-qa/journeys/catalog.json                                                                                               2274
+qa/journeys/catalog.json                                                                                               2264
 qa/journeys/cli/category-curator-merge-preserving-target.md                                                            5
 qa/journeys/cli/category-curator-reject-invalid-or-stale-edit.md                                                       5
 qa/journeys/cli/category-curator-rename-preserving-objects.md                                                          5
@@ -987,9 +987,6 @@ qa/journeys/cockpit/workspace-monthly-spend-member-task-continues-this-month.md 
 qa/journeys/cockpit/workspace-zone-preserves-existing-personal-override.md                                             5
 qa/journeys/desktop/desktop-language-switch-localizes-menu-bar.md                                                      1
 qa/journeys/desktop/README.md                                                                                          1
-qa/journeys/http/auditor-scopes-mixed-resource-category-to-selected-types.md                                           1
-qa/journeys/http/auditor-traces-api-origin-through-queue-execution.md                                                  1
-qa/journeys/http/berlin-booking-cutoff.md                                                                              4
 qa/journeys/http/chat-composer-claim-entire-tray-without-selection.md                                                  2
 qa/journeys/http/chat-composer-concurrent-claim-keeps-single-destination.md                                            2
 qa/journeys/http/chat-composer-member-can-stage-while-system-principal-cannot.md                                       1
