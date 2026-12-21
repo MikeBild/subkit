@@ -25,7 +25,7 @@ Expectations come from the catalog criteria and the MCP resource contract (picke
 `category` filter:
 
 1. Category with summary: a connector without category is listed in the picker. After the
-   writer saves category `regional-tools` and summary `Replenishment reports for Zürich.`, the
+   writer saves category `regional-tools` and summary `Replenishment reports for Montréal.`, the
    open and a freshly opened member session list a description that names the category and
    still contains the summary verbatim (the label must not replace it); the reader sees the
    category and summary over HTTP. The exact label format is not judged, only that both parts

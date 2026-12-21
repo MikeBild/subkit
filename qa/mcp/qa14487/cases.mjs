@@ -5,7 +5,7 @@ export const ids=[
  'mcp-connector-template-resolves-inventory-uri',
  'mcp-connector-unknown-category-returns-empty-inventory',
 ];
-export const category='regional-tools',summary='Replenishment reports for Zürich.',renamed='Service Zürich 東京';
+export const category='regional-tools',summary='Replenishment reports for Montréal.',renamed='Service Montréal 東京';
 export const expected=[
  'After a category and a summary are saved on a connector, its MCP resources/list entry in the open and in a freshly opened member session names the category and still carries the saved summary verbatim; the independent member reader sees the same category and summary over HTTP.',
  'After a connector display name changes, the member\'s MCP resources/list in the open and in a freshly opened session shows the new title at the same connector:// URI with no second entry; the independent member reader sees the new display name over HTTP.',
