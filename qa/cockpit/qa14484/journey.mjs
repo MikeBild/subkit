@@ -277,7 +277,7 @@ async function inspectionJourney() {
   await d.page.goto(base + '/cockpit/settings?area=people&section=apps');
   await testId(d.page, 'apps-section').waitFor();
   await d.page.getByTestId('apps-list-1-name').waitFor().catch(() => {});
-  const cockpitRows = await d.page.locator('[data-testid^="apps-list-"][data-testid$="-name"]').evaluateAll(nodes => nodes.map(node => {
+  const cockpitRows = await d.page.locator('[data-testid^="apps-list-"][data-testid$="-name"]').evaluateAll(nodes => nodes.filter(node => node.checkVisibility()).map(node => {
     const row = node.closest('tr, [role=row]');
     const cells = row ? [...row.querySelectorAll('td, [role=cell]')].map(cell => cell.textContent.trim()) : [];
     return { id: node.textContent.trim(), users: cells[2] ?? null, readiness: cells[3] ?? null };

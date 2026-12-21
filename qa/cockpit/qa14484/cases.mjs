@@ -45,7 +45,7 @@ export function judgeInspection(o) {
     const rows = app.ledger ?? [];
     if (rows.length !== 1 || rows[0].bucket !== f.bucket || rows[0].state !== 'committed' || rows[0].principal_id !== f.caller)
       faults.push(name + ': the ledger holds ' + JSON.stringify(rows.map(row => [row.bucket, row.state, row.principal_id === f.caller])) + ', expected one committed unit in ' + f.bucket);
-    if (!app.cockpit || app.cockpit.users !== '1') faults.push(name + ': the Cockpit apps table shows ' + JSON.stringify(app.cockpit));
+    if (!app.cockpit || app.cockpit.users !== '1' || app.cockpit.readiness !== 'Ready') faults.push(name + ': the Cockpit apps table shows ' + JSON.stringify(app.cockpit));
   }
   const [a, b] = o.apps;
   if (a?.fixture.id === b?.fixture.id) faults.push('both deployments have the same app ID');
