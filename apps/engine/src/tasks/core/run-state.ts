@@ -32,6 +32,7 @@ export interface TaskRunObservation {
   progress_marks: readonly string[];
   result_confirmed_by: string | null;
   result_rejected: boolean;
+  result_basis_run_id?: string | null;
 }
 
 export interface TaskRunProgress {
@@ -52,6 +53,7 @@ export interface TaskRunDecision {
   sleep_reason: TaskSleepReason | null;
   enqueue: boolean;
   failure_code: TaskRunFailureCode | null;
+  result_basis_run_id: string | null;
   turns_used: number;
   no_progress_count: number;
   last_playbook_revision: number;
@@ -157,7 +159,10 @@ export function decideTaskRunState(
   const settle = (
     state: TaskRunState,
     extra: Partial<
-      Pick<TaskRunDecision, "waiting_reason" | "next_check_at" | "sleep_reason" | "failure_code">
+      Pick<
+        TaskRunDecision,
+        "waiting_reason" | "next_check_at" | "sleep_reason" | "failure_code" | "result_basis_run_id"
+      >
     > = {},
   ): TaskRunDecision => ({
     state,
@@ -165,6 +170,7 @@ export function decideTaskRunState(
     next_check_at: null,
     sleep_reason: null,
     failure_code: null,
+    result_basis_run_id: null,
     ...extra,
     enqueue: state === "running",
     ...counters,
@@ -191,8 +197,10 @@ export function decideTaskRunState(
     return settle(observation.result_confirmed_by ? "completed" : "result_ready");
   if (playbook.status === "cancelled")
     return settle("failed", { failure_code: "playbook_cancelled" });
-  if ((playbook.status === "prepared" || playbook.awaiting_result_confirmation) && !rejected)
-    return settle("result_ready");
+  if ((playbook.status === "prepared" || playbook.awaiting_result_confirmation) && !rejected) {
+    const basis = observation.result_basis_run_id ?? null;
+    return basis ? settle("completed", { result_basis_run_id: basis }) : settle("result_ready");
+  }
   if (observation.pending_elicitation === "question_expired")
     return settle("failed", { failure_code: "question_expired" });
   const limit = taskRunLimitCode({ ...run, turns_used }, limits, now);

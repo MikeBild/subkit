@@ -134,6 +134,7 @@ for (const [original, control, changes] of [
           progress_marks: ["ready:1"],
           last_seen_turn_seq: 4,
           turn_seen: true,
+          result_basis_run_id: null,
         });
         expect(decide(exact, kind, offset)).toEqual(baseline);
         if (

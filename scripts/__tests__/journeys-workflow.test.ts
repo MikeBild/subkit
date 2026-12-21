@@ -99,6 +99,9 @@ describe("journeys workflow wiring", () => {
       LINUX_RESULT: `\${{ needs.linux.result }}`,
       DESKTOP_PLANNED: `\${{ fromJSON(needs.prepare.outputs.desktop).include[0] != null }}`,
       DESKTOP_RESULT: `\${{ needs.desktop.result }}`,
+      DESKTOP_COMMIT: `\${{ needs.prepare.outputs.desktop_commit }}`,
+      DESKTOP_MISSING: `\${{ needs.prepare.outputs.desktop_missing }}`,
+      DRIVER: `\${{ needs.prepare.outputs.driver }}`,
     });
   });
 
@@ -123,6 +126,9 @@ describe("journeys workflow wiring", () => {
         TARGET: "v14.11.0",
         TRIGGER: "release",
         DESKTOP_TARGET: "v14.11.0",
+        DESKTOP_COMMIT: "",
+        DESKTOP_MISSING: "",
+        DRIVER: "",
         ...env,
       },
     });

@@ -460,6 +460,7 @@ export function rowToTaskRun(row: TaskRunRow): TaskRun {
     result_ready_at: iso(row.result_ready_at),
     completed_at: iso(row.completed_at),
     completed_by: row.completed_by,
+    result_basis_run_id: row.result_basis_run_id,
     ended_at: iso(row.ended_at),
     created_at: row.created_at.toISOString(),
     updated_at: row.updated_at.toISOString(),
