@@ -73,6 +73,7 @@ export function run(change: Partial<TaskRun> = {}): TaskRun {
     result_ready_at: null,
     completed_at: null,
     completed_by: null,
+    result_basis_run_id: null,
     ended_at: null,
     created_at: "2026-11-19T09:00:00.000Z",
     updated_at: "2026-11-19T09:30:00.000Z",

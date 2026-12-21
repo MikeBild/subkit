@@ -138,6 +138,15 @@ export function TaskRunSheet({
     ...(failure
       ? [{ label: t("tasks.run.fact.failure"), value: t(failure), testId: "task-run-failure" }]
       : []),
+    ...(run.state === "completed" && run.result_basis_run_id
+      ? [
+          {
+            label: t("tasks.run.fact.result"),
+            value: t("tasks.run.result.bySetup"),
+            testId: "task-run-result-basis",
+          },
+        ]
+      : []),
   ];
   const canContinue = run.state === "completed" && permissions.includes("conversation:write");
   return (

@@ -470,6 +470,13 @@
       "when": 1797746558923,
       "tag": "0066_schedule_draft_conversation",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797834182001,
+      "tag": "0067_task_run_setup_confirmation",
+      "breakpoints": true
     }
   ]
 }

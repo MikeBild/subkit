@@ -115,6 +115,7 @@ describe("decideTaskRunState", () => {
       sleep_reason: null,
       enqueue: true,
       failure_code: null,
+      result_basis_run_id: null,
       turns_used: 5,
       no_progress_count: 0,
       last_playbook_revision: 3,

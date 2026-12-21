@@ -21042,10 +21042,10 @@
       "id": "task-confirm-newer-scheduled-result-preserves-older-review",
       "surface": "cockpit",
       "persona": "Neues Workspace-Mitglied und Administrator",
-      "goal": "Neueres geplantes Ergebnis bestätigen und ältere Prüfung erhalten",
+      "goal": "Neueres geplantes Ergebnis bestätigen und ältere offene Prüfung derselben Einrichtung mitschließen",
       "given": "Signierte v12.1.6, Managed Cloud Linux und Chromium. Deterministischer Loopback-Modellanbieter; SKU-Prüfung ist lesend. Der geplante Fall beobachtet echte UTC-Fälligkeit. Keine Produktionsdaten.",
       "action": "Ungeprüften manuellen Lauf stehen lassen, reale Fälligkeit abwarten und die aktuelle Prüfung bestätigen.",
-      "expected": "Die Bestätigung des aktuellen Ergebnisses ändert nur den geplanten Lauf; die ältere offene Prüfung bleibt erhalten.",
+      "expected": "Die Bestätigung des aktuellen Ergebnisses schließt den geplanten Run als bestätigt ab; der ältere offene Run derselben Einrichtung schließt beim nächsten Scheduler-Durchlauf von selbst ab und verweist auf den bestätigten Run.",
       "readback": "Echte tägliche Fälligkeit erzeugte einen eigenen Lauf. Looks good adressierte nur den Cron-Lauf und schloss ihn ab. Der ältere Lauf blieb result_ready mit identischer gespeicherter Evidenz; Audit zeigte nur den neueren Abschluss.",
       "channel": "Cockpit und HTTP",
       "source": {
@@ -21054,7 +21054,7 @@
       },
       "status": "spec-only",
       "criteria": [
-        "Die Bestätigung des aktuellen Ergebnisses ändert nur den geplanten Lauf; die ältere offene Prüfung bleibt erhalten."
+        "Die Bestätigung des aktuellen Ergebnisses schließt den geplanten Run als bestätigt ab; der ältere offene Run derselben Einrichtung schließt beim nächsten Scheduler-Durchlauf von selbst ab und verweist auf den bestätigten Run."
       ]
     },
     {
