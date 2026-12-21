@@ -167,13 +167,17 @@ def windows_in(text: str | None) -> list[dict]:
     return [obj for obj in _objects(text or "") if "window_id" in obj and "bundle_id" in obj]
 
 
-def decide(body: dict, wanted: str, mode: str, bundle_id: str) -> dict | None:
-    """The scripted model: list windows, read the target's window, retry once after an ask (Allow only)."""
+def decide(body: dict, wanted: str, mode: str, bundle_id: str, device_id: str | None = None) -> dict | None:
+    """The scripted model: list windows, read the target's window, retry once after an ask (Allow only).
+
+    With `device_id` every step names this journey's device, so a device an earlier journey enrolled for the same
+    fixture person (with the app already allowed) never answers it (journeys.yml run 50774024665)."""
     calls = turn_calls(body, wanted)
     if calls is None:
         return None
+    on_device = {"device_id": device_id} if device_id else {}
     if not calls:
-        return {"name": "computer_apps", "args": {}} if "computer_apps" in tool_names(body) \
+        return {"name": "computer_apps", "args": on_device} if "computer_apps" in tool_names(body) \
             else {"stop": "computer_apps_not_offered"}
     last = calls[-1]
     if last["name"] == "computer_apps":
@@ -181,7 +185,7 @@ def decide(body: dict, wanted: str, mode: str, bundle_id: str) -> dict | None:
                        if w.get("bundle_id") == bundle_id and w.get("needs_allowance") is True), None)
         if target is None:
             return {"stop": "target_not_listed"}
-        return {"name": "computer_snapshot", "args": {"window_id": target["window_id"]}}
+        return {"name": "computer_snapshot", "args": {"window_id": target["window_id"], **on_device}}
     if last["name"] == "computer_snapshot":
         view = result_view(last["result"])
         reads = [c for c in calls if c["name"] == "computer_snapshot"]
@@ -255,10 +259,45 @@ def read_records(path: Path) -> list[dict]:
     return rows
 
 
+EVIDENCE_RESULT_CHARS = 4000
+
+
+def write_model_evidence(records: list[dict], wanted: str, path: Path) -> None:
+    """Keeps every model request of this chat in the evidence (acceptance of dee5b0ed4, finding 2): the tools it
+    offered, what the scripted model did, and each tool round with its result, capped; no message texts."""
+    rows = []
+    for row in records:
+        calls = turn_calls(row.get("body") or {}, wanted)
+        if calls is None:
+            continue
+        kept = []
+        for call in calls:
+            result = call["result"]
+            long = isinstance(result, str) and len(result) > EVIDENCE_RESULT_CHARS
+            kept.append({"tool": call["name"], "args": call["args"],
+                         "result": result[:EVIDENCE_RESULT_CHARS] if long else result, "truncated": long})
+        rows.append({"at": row.get("at"), "action": row.get("action"), "stop": row.get("stop"),
+                     "tools": sorted(name for name in tool_names(row.get("body") or {}) if name), "calls": kept})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows))
+
+
+def tool_turn(mine: list[dict], wanted: str) -> dict | None:
+    """The request that carries the chat's tool turn: the one offering the app tools with the most tool rounds, the
+    latest of equals. The Engine also sends requests with the person's message that offer no tools and carry no
+    rounds; they neither change the steps nor end the turn (acceptance of dee5b0ed4, finding 1)."""
+    offering = [r for r in mine if "computer_apps" in tool_names(r.get("body") or {})] or mine
+    best = None
+    for row in offering:
+        if best is None or len(turn_calls(row["body"], wanted) or []) >= len(turn_calls(best["body"], wanted) or []):
+            best = row
+    return best
+
+
 def summarize(records: list[dict], wanted: str, bundle_id: str) -> dict:
     """Evidence-safe view of the chat turn: the tools offered and every step with its result, no window tree."""
     mine = [r for r in records if turn_calls(r.get("body") or {}, wanted) is not None]
-    last = mine[-1] if mine else None
+    last = tool_turn(mine, wanted)
     calls = turn_calls(last["body"], wanted) if last else []
     steps, target_windows = [], set()
     for call in calls:
@@ -468,7 +507,13 @@ def run(ctx, mode: str, desktop_steps, deadline: float, *, engine_factory, open_
     with ExitStack() as cleanup:
         private = Path(cleanup.enter_context(tempfile.TemporaryDirectory(prefix="app-ask-")))
         record = private / "model-requests.jsonl"
-        server = serve(record, lambda body: decide(body, wanted, mode, target["bundle_id"]))
+        # Runs last, before the temporary folder is removed, also when a step below fails.
+        cleanup.callback(lambda: write_model_evidence(read_records(record), wanted,
+                                                      ctx.work / "app-ask-model-requests.jsonl"))
+        before = app_counts(origin, key, ctx.phase_starts[0])
+        device_id = (before or {}).get("device_id")
+        obs["device_id"] = device_id
+        server = serve(record, lambda body: decide(body, wanted, mode, target["bundle_id"], device_id))
         cleanup.callback(server.shutdown)
         window = open_target(TARGET_APP, private, ctx.nonce)
         cleanup.callback(_stop, window)  # before the temporary folder with its profile is removed
@@ -477,7 +522,6 @@ def run(ctx, mode: str, desktop_steps, deadline: float, *, engine_factory, open_
         configure_model(engine, tenant, f"http://127.0.0.1:{server.server_address[1]}",
                         Path(os.environ["QA_SIGNIN_ENGINE_LOG"]), deadline)
         time.sleep(3)  # the target window settles before the chat lists windows
-        before = app_counts(origin, key, ctx.phase_starts[0])
         obs["allowances_before"] = _apps(ctx.read_json("local-allowances.json"), target["bundle_id"])
         with open_chat(origin, person, wanted, deadline, **chat_options(ctx.work)) as chat:
             obs["chat_id"] = chat.id

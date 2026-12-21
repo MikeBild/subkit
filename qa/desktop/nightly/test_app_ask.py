@@ -112,6 +112,197 @@ class ScriptedModelTest(unittest.TestCase):
             self.assertEqual([row["action"] for row in aa.read_records(record)], ["computer_apps"])
 
 
+DEVICE = "78e71118-1626-4130-833a-10bf7ab3aad4"
+
+
+class OwnDeviceTest(unittest.TestCase):
+    """journeys.yml run 50774024665: the decline chat claimed no device command while the allow journey's device
+    (Chrome already allowed) was still enrolled for the same person; every step names this journey's device."""
+
+    def decide(self, request, mode="allow"):
+        return aa.decide(request, aa.prompt(mode, DISPLAY), mode, BUNDLE, DEVICE)
+
+    def test_the_window_listing_names_this_journeys_device(self):
+        self.assertEqual(self.decide(body()), {"name": "computer_apps", "args": {"device_id": DEVICE}})
+
+    def test_the_read_and_its_retry_name_this_journeys_device(self):
+        listed = body(("computer_apps", {"device_id": DEVICE}, WINDOWS))
+        self.assertEqual(self.decide(listed),
+                         {"name": "computer_snapshot", "args": {"window_id": "w-9", "device_id": DEVICE}})
+        asked = body(("computer_apps", {"device_id": DEVICE}, WINDOWS),
+                     ("computer_snapshot", {"window_id": "w-9", "device_id": DEVICE}, ASKED))
+        self.assertEqual(self.decide(asked),
+                         {"name": "computer_snapshot", "args": {"window_id": "w-9", "device_id": DEVICE}})
+
+
+def record(request, action=None, stop=None):
+    return {"at": 0, "action": action, "stop": stop, "body": request}
+
+
+# The Engine also sends requests with the person's message that offer no tools and carry no tool rounds
+# (`computer_apps_not_offered` in the hosted evidence).
+PLAIN = body(tools=[])
+
+
+class ToolTurnTest(unittest.TestCase):
+    """Finding 1 of the acceptance of dee5b0ed4: the summary must come from the request that carries the tool turn."""
+
+    def allow_turn(self):
+        return [record(body(), "computer_apps"),
+                record(body(("computer_apps", {}, WINDOWS)), "computer_snapshot"),
+                record(body(("computer_apps", {}, WINDOWS), ("computer_snapshot", {"window_id": "w-9"}, ASKED)),
+                       "computer_snapshot")]
+
+    def test_a_request_without_tools_after_the_turn_keeps_its_steps(self):
+        records = [*self.allow_turn(), record(PLAIN, stop="computer_apps_not_offered")]
+        summary = aa.summarize(records, PROMPT, BUNDLE)
+        self.assertTrue(summary["target_listed_needs_allowance"])
+        self.assertEqual(summary["target_windows"], ["w-9"])
+        self.assertEqual([s["tool"] for s in summary["steps"]], ["computer_apps", "computer_snapshot"])
+        self.assertEqual(summary["requests"], 4)
+
+    def test_a_request_without_tools_does_not_end_the_turn(self):
+        records = [record(PLAIN, stop="computer_apps_not_offered"), *self.allow_turn(),
+                   record(PLAIN, stop="computer_apps_not_offered")]
+        self.assertFalse(aa.summarize(records, PROMPT, BUNDLE)["finished"])
+
+    def test_the_turn_ends_when_the_tool_request_gets_no_further_step(self):
+        done = record(body(*ALLOW_CALLS))
+        summary = aa.summarize([*self.allow_turn(), done, record(PLAIN, stop="computer_apps_not_offered")],
+                               PROMPT, BUNDLE)
+        self.assertTrue(summary["finished"])
+        self.assertEqual([s["tool"] for s in summary["steps"]],
+                         ["computer_apps", "computer_snapshot", "computer_snapshot"])
+        self.assertEqual(verdicts("allow", {**observation("allow", ALLOW_CALLS), "model": summary}, allowed(CHROME)),
+                         {aa.ASK_NAMES: True, aa.STEP_RUNS: True, aa.IDENTITY: False})
+
+    def test_hosted_allow_run_gets_a_verdict_not_a_gap(self):
+        records = [*self.allow_turn(), record(body(*ALLOW_CALLS)), record(PLAIN, stop="computer_apps_not_offered"),
+                   record(PLAIN, stop="computer_apps_not_offered")]
+        obs = {**observation("allow", ALLOW_CALLS, after=1), "model": aa.summarize(records, PROMPT, BUNDLE)}
+        self.assertEqual(verdicts("allow", obs, allowed(CHROME)),
+                         {aa.ASK_NAMES: True, aa.STEP_RUNS: True, aa.IDENTITY: True})
+
+    def test_a_refused_listing_shows_why_in_the_steps(self):
+        refused = {"ok": False, "error_code": "choose_device",
+                   "message": "Several devices can do this. Name one with device_id. Nothing was changed.",
+                   "data": {"status": "not_run", "nothing_changed": {"en": "Nothing was changed."}}}
+        records = [record(body(), "computer_apps"),
+                   record(body(("computer_apps", {}, refused)), stop="target_not_listed"),
+                   record(PLAIN, stop="computer_apps_not_offered")]
+        summary = aa.summarize(records, PROMPT, BUNDLE)
+        self.assertTrue(summary["finished"])
+        self.assertEqual([(s["tool"], s["error_code"]) for s in summary["steps"]], [("computer_apps", "choose_device")])
+
+
+class ModelEvidenceTest(unittest.TestCase):
+    """Finding 2 of the acceptance of dee5b0ed4: the model requests stay in the journey's evidence."""
+
+    def test_each_request_keeps_its_tools_decision_and_tool_results(self):
+        records = [record(body(), "computer_apps"),
+                   record(body(("computer_apps", {"device_id": DEVICE}, WINDOWS)), stop="target_not_listed"),
+                   record(PLAIN, stop="computer_apps_not_offered"),
+                   record(body(prompt="Name this chat"), stop="computer_apps_not_offered")]
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "app-ask-model-requests.jsonl"
+            aa.write_model_evidence(records, PROMPT, path)
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0]["tools"], sorted(t["function"]["name"] for t in COMPUTER_TOOLS))
+        self.assertEqual(rows[0]["action"], "computer_apps")
+        self.assertEqual(rows[1]["stop"], "target_not_listed")
+        self.assertEqual(rows[1]["calls"][0]["tool"], "computer_apps")
+        self.assertEqual(rows[1]["calls"][0]["args"], {"device_id": DEVICE})
+        self.assertIn("w-9", rows[1]["calls"][0]["result"])
+        self.assertEqual(rows[2]["tools"], [])
+        self.assertNotIn("messages", json.dumps(rows))
+
+    def test_long_tool_results_are_capped(self):
+        long = {"ok": True, "data": {"snapshot_id": "s-1", "tree": "x" * 50_000}}
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "model.jsonl"
+            aa.write_model_evidence([record(body(("computer_snapshot", {"window_id": "w-9"}, long)))], PROMPT, path)
+            row = json.loads(path.read_text())
+        self.assertLessEqual(len(row["calls"][0]["result"]), aa.EVIDENCE_RESULT_CHARS + 40)
+        self.assertTrue(row["calls"][0]["truncated"])
+
+
+class HostedRunTest(unittest.TestCase):
+    """`run` against a simulated Engine that sends the requests of the hosted allow run 50774024665: requests without
+    tools between the tool rounds, and the retried read only after the ask is answered."""
+
+    def test_run_waits_for_the_tool_turn_names_its_device_and_keeps_the_requests(self):
+        import contextlib
+        import os
+        import threading
+        import time
+        import uuid
+        from unittest import mock
+
+        def post(url, request):
+            data = json.dumps(request).encode()
+            with urllib.request.urlopen(urllib.request.Request(url, data, {"content-type": "application/json"})) as r:
+                message = json.loads(r.read())["choices"][0]["message"]
+            call = (message.get("tool_calls") or [{}])[0].get("function")
+            return (call["name"], json.loads(call["arguments"])) if call else None
+
+        answered = threading.Event()
+        named = []
+
+        def engine(url):
+            # The Engine's view of the turn: each tool call gets the device's answer for it.
+            results = [WINDOWS, ASKED, READ]
+            rounds = []
+            post(url, PLAIN)
+            while True:
+                step = post(url, body(*rounds))
+                if step is None:
+                    return
+                named.append(step[1].get("device_id"))
+                if len(rounds) == 2:
+                    post(url, PLAIN)  # the request that ended the old wait early
+                    answered.wait(10)  # the retried read waits on the person's answer
+                rounds.append((step[0], step[1], results[len(rounds)]))
+
+        @contextlib.contextmanager
+        def open_chat(origin, person, wanted, deadline, **options):
+            thread = threading.Thread(target=engine, args=(seen["url"] + "/v1/chat/completions",), daemon=True)
+            thread.start()
+            yield type("Chat", (), {"id": "chat-1"})()
+            thread.join(15)
+
+        def desktop_steps(directory, steps, limit=45):
+            time.sleep(0.5)
+            answered.set()
+            return {"status": "completed", "captures": {"ask_texts": [f"Allow SubKit to use “{DISPLAY}”?"]}}
+
+        seen = {}
+        counts = iter([{"device_id": DEVICE, "app": 0}] + [{"device_id": DEVICE, "app": 1}] * 5)
+        with tempfile.TemporaryDirectory() as work:
+            ctx = type("Ctx", (), {"signin_origin": "http://127.0.0.1:1", "nonce": "n", "work": Path(work),
+                                   "phase_starts": [0.0], "read_json": staticmethod(lambda name: {"apps": []})})()
+            env = {"QA_SIGNIN_READBACK_KEY": "key", "QA_RUNTIME": work, "QA_SIGNIN_ENGINE_LOG": f"{work}/engine.log"}
+            engine_api = type("Engine", (), {"get": staticmethod(
+                lambda path: {"kind": "user", "id": str(uuid.uuid4()), "tenant_id": str(uuid.uuid4())})})()
+            with mock.patch.dict(os.environ, env), \
+                    mock.patch.object(aa, "identity", return_value={"bundle_id": BUNDLE, "display": DISPLAY,
+                                                                    "team_id": TEAM}), \
+                    mock.patch.object(aa, "open_target", return_value=mock.Mock(poll=lambda: 0)), \
+                    mock.patch.object(aa, "app_counts", side_effect=lambda *args: next(counts)):
+                obs = aa.run(ctx, "allow", desktop_steps, time.time() + 45,
+                             engine_factory=lambda origin, key: engine_api, open_chat=open_chat,
+                             configure_model=lambda engine, tenant, url, log, deadline: seen.update(url=url))
+            evidence = [json.loads(line) for line in (Path(work) / "app-ask-model-requests.jsonl").read_text().splitlines()]
+        self.assertEqual(named, [DEVICE, DEVICE, DEVICE])
+        self.assertEqual(obs["device_id"], DEVICE)
+        self.assertEqual([s["tool"] for s in obs["model"]["steps"]],
+                         ["computer_apps", "computer_snapshot", "computer_snapshot"])
+        self.assertTrue(obs["model"]["finished"])
+        self.assertEqual(len(evidence), 6)
+        self.assertEqual(verdicts("allow", obs, allowed(CHROME)),
+                         {aa.ASK_NAMES: True, aa.STEP_RUNS: True, aa.IDENTITY: True})
+
+
 def summary(*calls, mode="allow"):
     return aa.summarize([{"body": body(*calls, prompt=aa.prompt(mode, DISPLAY)), "action": None, "stop": None}],
                         aa.prompt(mode, DISPLAY), BUNDLE)

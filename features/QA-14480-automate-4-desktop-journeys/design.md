@@ -58,7 +58,7 @@ continuation and set the new `Journey.app_ask` (`"allow"` or `"decline"`). `run.
 
 | File | Role |
 |---|---|
-| `qa/desktop/nightly/app_ask.py` | Pure core: `prompt`, `ask_steps` (driver steps that wait for “Allow SubKit to use “{app}”?”, keep its texts and press **Allow** or **Don’t allow**), `decide` (scripted model: `computer_apps`, then `computer_snapshot` of the target's window marked `needs_allowance`, one retry after an “asked the person” refusal for Allow, never after a decline), `summarize`, `verdicts`, `team_of`. Shell: `serve` (OpenAI-compatible endpoint, records every request in a private temp folder), `identity` (plutil/codesign), `grant_permissions`/`revoke_permissions`, `open_target`, `run` |
+| `qa/desktop/nightly/app_ask.py` | Pure core: `prompt`, `ask_steps` (driver steps that wait for “Allow SubKit to use “{app}”?”, keep its texts and press **Allow** or **Don’t allow**), `decide` (scripted model: `computer_apps`, then `computer_snapshot` of the target's window marked `needs_allowance`, one retry after an “asked the person” refusal for Allow, never after a decline; every step names this journey's device with `device_id`), `tool_turn` (the request that carries the tool turn), `summarize`, `write_model_evidence`, `verdicts`, `team_of`. Shell: `serve` (OpenAI-compatible endpoint, records every request in a private temp folder; a capped copy goes to the evidence as `app-ask-model-requests.jsonl`), `identity` (plutil/codesign), `grant_permissions`/`revoke_permissions`, `open_target`, `run` |
 | `qa/desktop/nightly/journeys.py` | `Journey.app_ask`, the two journey entries, `check_app_ask` |
 | `qa/desktop/nightly/run.py` | Grants before the first phase (taken back with the fixtures), the app-ask hand-over after the continuation, `app-ask.json` evidence, skip without `QA_SIGNIN_READBACK_KEY` |
 | `qa/desktop/nightly/test_app_ask.py` | Unit tests of model, verdicts, codesign parsing and registration |
@@ -77,6 +77,17 @@ the Cockpit names it, without waiting for the first turn to end (`app_ask.chat_o
 turn waits on the Desktop's native ask, which the harness answers only after the report, so waiting for the whole
 creation stream deadlocked until the 60 s chat timeout (journeys.yml run 50748592633). The driver's stderr is kept
 in the journey's evidence as `app-ask-chat-driver.log`, and its first error line is part of the harness-gap message.
+
+The turn is read from the request that carries it (`app_ask.tool_turn`): of the requests with the person's
+message, the one that offers `computer_apps` with the most tool rounds, the latest of equals. The Engine also
+sends requests with that message that offer no tools; they neither change the steps nor end the wait for the
+turn (acceptance of dee5b0ed4, finding 1: such a request came last on the hosted run and hid the steps). Every
+request of the chat stays in the evidence as `app-ask-model-requests.jsonl`: tools offered, the scripted model's
+action or stop, each tool round with its arguments and its result capped at 4000 characters, no message texts.
+Both journeys share one fixture Engine and fixture person, so the allow journey's device (with the app already
+allowed) is still enrolled when the decline journey runs. The scripted model therefore names this journey's
+device (`device_id` from GET /v1/devices before the chat, recorded in `app-ask.json`) in every step, and the
+Engine runs the step on that device only.
 
 Readback, independent of the Desktop window:
 
