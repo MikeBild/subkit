@@ -97,6 +97,16 @@ describe("notification dialog states", () => {
     });
   });
 
+  test("the desktop app shows its own setting as a switch that works", () => {
+    for (const app of [true, false])
+      expect(
+        notificationDialogState({ ...base, supported: false, handledByApp: true, app }),
+      ).toEqual({ bell: true, checked: app, disabled: false, note: "hint" });
+    expect(notificationDialogState({ ...base, handledByApp: true, app: null }).note).toBe(
+      "handledByApp",
+    );
+  });
+
   test("the bell shows in the browser tab only when push is supported", () => {
     expect(notificationDialogState({ ...base, supported: true }).bell).toBeTrue();
     expect(notificationDialogState({ ...base, supported: false }).bell).toBeFalse();
