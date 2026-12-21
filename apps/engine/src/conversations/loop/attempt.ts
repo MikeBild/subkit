@@ -49,7 +49,7 @@ import { now } from "../../utils/clock.ts";
 import { resolveWorkflowByIdOrSlug } from "../../workflows/index.ts";
 import { abortTimeout, isLateStage, repairAttribution, turnBudgetMs } from "../core/loop.ts";
 import { turnToolChoice } from "../intent-detector.ts";
-import { withNamedConnectionTrust } from "../model-trust.ts";
+import { modelUnchecked, withNamedConnectionTrust } from "../model-trust.ts";
 import { type ConversationTool, listTools } from "../tools/index.ts";
 import { taskRunAllowsWebSearch, taskRunMarkerOf } from "../tools/sdk-wrap/task-run-guard.ts";
 import { LlmTimeoutError, timeoutPhaseOf } from "../turn-failure.ts";
@@ -225,8 +225,8 @@ export async function runAttempt(
       target.connection_id,
       target.model,
     );
-    return withNamedConnectionTrust(p.tenant_id, connection.kind, connection.baseUrl, () =>
-      streamAttempt(
+    return withNamedConnectionTrust(p.tenant_id, connection.kind, connection.baseUrl, async () => {
+      await streamAttempt(
         env,
         state,
         target,
@@ -235,8 +235,9 @@ export async function runAttempt(
         !connection.baseUrl && connection.kind === "anthropic",
         isLocalModelServer(connection.kind, connection.baseUrl),
         connection.quote,
-      ),
-    );
+      );
+      recordModelTrust(state, p.tenant_id);
+    });
   }
   const model = await resolveLanguageModel(
     target.provider,
@@ -245,7 +246,7 @@ export async function runAttempt(
     p.db,
     target.funded_trial ? { funded_trial: env.trial } : {},
   );
-  return streamAttempt(
+  await streamAttempt(
     env,
     state,
     target,
@@ -254,6 +255,11 @@ export async function runAttempt(
     true,
     !target.funded_trial && isLocalModelServer(null, providerBaseUrl(p.tenant_id, target.provider)),
   );
+  recordModelTrust(state, p.tenant_id);
+}
+
+function recordModelTrust(state: TurnState, tenant_id: string): void {
+  state.modelUnchecked = state.modelUnchecked || modelUnchecked(tenant_id);
 }
 
 function providerBaseUrl(tenantId: string, provider: string): string | null {
