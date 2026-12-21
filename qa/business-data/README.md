@@ -51,10 +51,11 @@ reopens the execution in Cockpit, reads the stored result independently, and che
 exact loopback receiver payloads. A duplicate inventory key must fail before the dispatch
 step. The payroll policy selections are two inputs for one workflow-owner goal.
 
-## Nightly appointment DST suites
+## Nightly single-journey suites
 
-The suites `business-data-appointment-dst-gap` and `business-data-appointment-dst-fold` run
-only `appointment-rebook-dst-gap` and `appointment-select-later-dst-fold`, each
+The suites `business-data-appointment-dst-gap`, `business-data-appointment-dst-fold` and
+`business-data-berlin-booking-cutoff` run only `appointment-rebook-dst-gap`,
+`appointment-select-later-dst-fold` and `berlin-booking-cutoff`, each
 through `qa/business-data/decisions.sh <journey-id> <evidence-directory>`:
 
 ```sh
@@ -63,8 +64,8 @@ bun qa/runner/cli.ts run --target main --only appointment-rebook-dst-gap
 
 The wrapper checks Docker with Compose, Chromium and Playwright before provisioning
 and writes a blocked receipt with exit 77 when one is missing. It selects the journey
-through `QA_BUSINESS_ONLY` (an unknown id is an error), runs `run.sh decisions` in a
-fresh child directory and copies `spec-results.json`, `result.json`,
+through `QA_BUSINESS_ONLY` (an unknown id is an error), runs `run.sh decisions` (the Berlin
+cutoff: `run.sh` in its default baseline mode) in a fresh child directory and copies `spec-results.json`, `result.json`,
 `release-verification.json` and `teardown.json` to the evidence directory.
 `run.sh` honours the runner's `QA_PROJECT`, `SUBKIT_HOST_PORT` and `SUBKIT_DB_PORT`.
 Next to the Python zoneinfo oracle, the independent consumer requires the literal
@@ -72,3 +73,7 @@ criterion values: 03:30 Chicago (UTC−05:00), 04:30 New York (UTC−04:00) and 
 instant, 08:30 UTC.
 For the fold journey it requires the later instance of 01:30 New York on 2026-11-01:
 01:30 at UTC−05:00, 06:30 UTC, and 23:30 Phoenix (UTC−07:00) on 31 October.
+For the Berlin cutoff the independent consumer (`berlin-cutoff.mjs`) requires the literal
+criterion, 2024-10-27T00:30:00Z, in the execution result and the step output, and checks with the
+runtime's own Europe/Berlin time-zone data that this instant is 02:30 at UTC+02:00 while one hour
+later is 02:30 again, at UTC+01:00: the earlier of the two occurrences.

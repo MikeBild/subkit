@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Runs one statement or appointment decision journey as a receipt suite:
+# Runs one statement or appointment decision journey, or the baseline Berlin booking cutoff, as a
+# receipt suite:
 #   bash qa/business-data/decisions.sh <journey-id> <evidence-directory>
 set -euo pipefail
 root=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
 export QA_BUSINESS_ONLY=${1:?journey id required}
 output=$(realpath -m "${2:?evidence directory required}")
+# The decision journeys run in run.sh's decisions mode; the Berlin cutoff is a baseline goal of its default mode.
 case "$QA_BUSINESS_ONLY" in
-  appointment-rebook-dst-gap|appointment-select-later-dst-fold) ;;
+  appointment-rebook-dst-gap|appointment-select-later-dst-fold) mode=(decisions) ;;
+  berlin-booking-cutoff) mode=(); export QA_BUSINESS_DECISIONS=0 QA_BUSINESS_BATCH=0 QA_BUSINESS_DELIVERY=0 ;;
   *) exit 2 ;;
 esac
 mkdir -p "$output"
@@ -36,7 +39,7 @@ export QA_RELEASE
 # Each invocation has a fresh child evidence directory; old receipts cannot prove this run.
 child=$(mktemp -d "$output/$QA_BUSINESS_ONLY.XXXXXX")
 status=0
-bash "$root/qa/business-data/run.sh" decisions "$child" || status=$?
+bash "$root/qa/business-data/run.sh" "${mode[@]}" "$child" || status=$?
 for file in spec-results.json result.json release.json release-verification.json teardown.json; do
   if [[ -f "$child/$file" ]]; then cp "$child/$file" "$output/$file"; fi
 done
