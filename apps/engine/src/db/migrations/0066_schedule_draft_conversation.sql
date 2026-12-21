@@ -1,0 +1,3 @@
+ALTER TABLE "workflows_schedules" ADD COLUMN "draft_conversation_id" uuid;--> statement-breakpoint
+ALTER TABLE "workflows_schedules" ADD CONSTRAINT "workflows_schedules_draft_conversation_id_conversations_id_fk" FOREIGN KEY ("draft_conversation_id") REFERENCES "subkit"."conversations"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "workflows_schedules_draft_conversation_idx" ON "workflows_schedules" USING btree ("draft_conversation_id") WHERE "workflows_schedules"."draft_conversation_id" IS NOT NULL;

@@ -42,6 +42,12 @@ interface NotificationDialogInput {
   subscribed: boolean | null;
   pending: boolean;
   handledByApp: boolean;
+  app?: boolean | null;
+}
+
+export interface AppNotificationSwitch {
+  checked: boolean;
+  toggle(checked: boolean): void;
 }
 
 export interface NotificationDialogState {
@@ -54,6 +60,8 @@ export interface NotificationDialogState {
 
 export function notificationDialogState(input: NotificationDialogInput): NotificationDialogState {
   const bell = input.installed || input.supported || input.handledByApp;
+  if (typeof input.app === "boolean")
+    return { bell: true, checked: input.app, disabled: false, note: "hint" };
   if (input.handledByApp && input.subscribed !== true)
     return { bell, checked: false, disabled: true, note: "handledByApp" };
   if (!input.supported) return { bell, checked: false, disabled: true, note: "hint" };
@@ -181,7 +189,7 @@ export function InstallationDialog({
   );
 }
 
-export function useDeviceNotifications(active: boolean) {
+export function useDeviceNotifications(active: boolean, app: AppNotificationSwitch | null = null) {
   const { t } = useI18n();
   const {
     available,
@@ -208,8 +216,13 @@ export function useDeviceNotifications(active: boolean) {
     subscribed: pushSubscribed,
     pending,
     handledByApp,
+    app: app?.checked ?? null,
   });
   const toggle = async (checked: boolean) => {
+    if (app) {
+      app.toggle(checked);
+      return;
+    }
     if (state.disabled) return;
     setPending(true);
     setError(null);
@@ -293,12 +306,14 @@ export function DeviceNotificationSwitch({
 function InstallationNotificationsDialog({
   open,
   onOpenChange,
+  app,
 }: {
   open: boolean;
   onOpenChange(open: boolean): void;
+  app: AppNotificationSwitch | null;
 }) {
   const { t } = useI18n();
-  const { state, toggle } = useDeviceNotifications(open);
+  const { state, toggle } = useDeviceNotifications(open, app);
   return (
     <FormDialog
       open={open}
@@ -330,7 +345,11 @@ export function NotificationBellIcon({ fresh }: { fresh: AttentionFresh | null }
   );
 }
 
-export function InstallationNotificationControl() {
+export function InstallationNotificationControl({
+  app = null,
+}: {
+  app?: AppNotificationSwitch | null;
+}) {
   const { t } = useI18n();
   const session = useSession();
   const { available, capabilities, handledByApp } = useInstallation();
@@ -350,7 +369,7 @@ export function InstallationNotificationControl() {
       >
         <NotificationBellIcon fresh={fresh} />
       </IconButton>
-      <InstallationNotificationsDialog open={open} onOpenChange={setOpen} />
+      <InstallationNotificationsDialog open={open} onOpenChange={setOpen} app={app} />
     </>
   );
 }

@@ -6,7 +6,7 @@ import {
   parseDesktopSettings,
 } from "./desktop-settings-model";
 import { render } from "./model/settings-fixtures";
-import { NotificationOffer } from "./notification-offer";
+import { appNotificationSwitch, NotificationOffer } from "./notification-offer";
 
 const settings: DesktopSettings = {
   appVersion: "11.2.0",
@@ -93,5 +93,19 @@ describe("desktop rows and areas", () => {
     expect(html).toMatch(
       /data-state="unchecked"[^>]*data-testid="settings-desktop-diagnostics-switch"/,
     );
+  });
+});
+
+describe("the switch for the app notifications", () => {
+  test("shows the app setting and changes it through the bridge", () => {
+    const changes: unknown[] = [];
+    const app = appNotificationSwitch({ ...control, change: (patch) => changes.push(patch) });
+    expect(app?.checked).toBe(true);
+    app?.toggle(false);
+    expect(changes).toEqual([{ notifications: false }]);
+  });
+
+  test("a web browser keeps the push switch", () => {
+    expect(appNotificationSwitch(null)).toBeNull();
   });
 });

@@ -1,10 +1,25 @@
 import { Button } from "@/components/cockpit/patterns";
 import { StatusStrip } from "@/components/cockpit/patterns/status-strip";
+import type { AppNotificationSwitch } from "@/features/pwa";
 import { useI18n } from "@/lib/i18n-context";
 import { type DesktopSettingsControl, useDesktopSettings } from "./desktop-settings";
 
 export function DesktopNotificationOffer() {
   return <NotificationOffer control={useDesktopSettings()} />;
+}
+
+export function appNotificationSwitch(
+  control: DesktopSettingsControl | null,
+): AppNotificationSwitch | null {
+  if (!control) return null;
+  return {
+    checked: control.settings.notifications,
+    toggle: (checked) => control.change({ notifications: checked }),
+  };
+}
+
+export function useDesktopNotificationSwitch(): AppNotificationSwitch | null {
+  return appNotificationSwitch(useDesktopSettings());
 }
 
 export function NotificationOffer({ control }: { control: DesktopSettingsControl | null }) {
