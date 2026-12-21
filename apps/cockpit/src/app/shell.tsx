@@ -21,6 +21,7 @@ import {
   BrandingAppearance,
   BrandingWordmark,
   DesktopNotificationOffer,
+  useDesktopNotificationSwitch,
   WorkspaceSwitcher,
 } from "@/features/settings";
 import { clearFailure } from "@/lib/action-failure";
@@ -119,6 +120,7 @@ function SettingsButton({ active }: { active: boolean }) {
 
 export function AppShell() {
   const session = useSession();
+  const appNotifications = useDesktopNotificationSwitch();
   const { t } = useI18n();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const search = useRouterState({ select: (state) => state.location.searchStr });
@@ -145,7 +147,7 @@ export function AppShell() {
             actions={
               <>
                 <ShellActivity />
-                <InstallationNotificationControl />
+                <InstallationNotificationControl app={appNotifications} />
               </>
             }
             settings={<SettingsButton active={settingsActive(active)} />}
