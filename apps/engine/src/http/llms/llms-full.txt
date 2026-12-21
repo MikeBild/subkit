@@ -2900,7 +2900,7 @@ The task page shows the state of the latest run and one recommended action.
 | **waiting for you** | The run has a question, needs your approval, was interrupted or made no progress. | **Answer** |
 | **sleeping until …** | The run set a time to look again, for example when a reply is expected. | Nothing. It continues on its own. |
 | **result ready** | The work is done and waits for your confirmation. | **Review result** |
-| **done** | You confirmed the result. | Nothing. |
+| **done** | You confirmed the result, or the run finished on its own because you confirmed a result of the same setup before. | Nothing. |
 | **aborted** | You or an admin stopped the run, or the task changed. | Start a new run if you need one. |
 | **failed** | Something broke that the run could not recover from, or the run reached its round limit or its time limit without a result. | Open the run, read the reason, start a new run. After a reached limit: **Start again**. |
 
@@ -2934,7 +2934,19 @@ When all steps are done, the state reads **result ready** and you get a notice. 
 3. Select **Looks good** to confirm. The state changes to **done**.
 4. Or select **Needs more work**. The run is told that the result is not enough yet and keeps working. Write into its conversation what is missing. It does not present the same result again unchanged.
 
-Only a person confirms or sends back a result, signed in to the Cockpit in the browser. It does not work with an API key, in the `subkit` command line or from an AI client, and SubKit cannot confirm its own work.
+Only a person confirms or sends back a result, signed in to the Cockpit in the browser. It does not work with an API key, in the `subkit` command line or from an AI client.
+
+### Confirm once per setup
+
+You confirm a task’s result once, after you set the task up. Every later run of the same setup then finishes on its own: the state goes straight to **done** without a new notice, and the run shows that it finished because of your earlier confirmation. The audit trail records the run that carries the confirmation.
+
+SubKit asks you again only when something you decided has changed:
+
+- **You change the task.** A new goal, criterion, plan, binding, environment, schedule, limit or owner is a new setup. Its first result waits for you again.
+- **You send a result back.** After **Needs more work**, the reworked result waits for you, and so does every later result until you confirm one again.
+- **The first run is still open.** As long as you have not confirmed any result of the setup, every run waits for you. Once you confirm one, SubKit also finishes the other open results of the same setup.
+
+A result that SubKit finished on its own never counts as a confirmation for later runs. Every chain leads back to a result a person confirmed.
 
 A result you have not confirmed does not stop the schedule. The next run of a daily task starts tomorrow even if yesterday’s result is still open. **Needs more work** is only possible while no newer run is open and the task has not been changed or paused since.
 

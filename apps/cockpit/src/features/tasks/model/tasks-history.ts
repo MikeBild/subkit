@@ -32,6 +32,11 @@ function sleeps(entry: HistoryEntry): boolean {
 
 export function historyLabelKey(entry: HistoryEntry): TranslationKey {
   if (sleeps(entry)) return "tasks.history.run.sleeping";
+  if (
+    entry.action === "task_run.completed" &&
+    typeof entry.details?.result_basis_run_id === "string"
+  )
+    return "tasks.history.run.completedBySetup";
   return Object.hasOwn(RUN_KEYS, entry.action)
     ? (RUN_KEYS[entry.action] as TranslationKey)
     : historyKey(entry.action);

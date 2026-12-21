@@ -38,6 +38,7 @@ import {
   taskRunLimitReached,
 } from "./core/run-state.ts";
 import { nextTaskStart, taskScheduleClock } from "./core/schedule.ts";
+import { confirmedSetupRun, hasConfirmedSetup } from "./persistence/setup-confirmation.ts";
 import type { TaskRunSource } from "./service/run-rows.ts";
 import {
   type RunObservationResult,
@@ -374,6 +375,7 @@ export async function buildTaskRunObservation(
       : null,
     result_confirmed_by: decision.confirmed_by,
     result_rejected: decision.rejected,
+    result_basis_run_id: decision.rejected ? null : await confirmedSetupRun(db, run),
   };
 }
 
@@ -494,6 +496,15 @@ function taskRunTakesPersonTurns(state: TaskRunRow["state"]): boolean {
   return taskRunIsOpen(state) || state === "result_ready";
 }
 
+async function resultCoveredBySetup(db: Db, run: TaskRunRow): Promise<boolean> {
+  const [covered] = await db
+    .select({ id: taskRuns.id })
+    .from(taskRuns)
+    .where(and(eq(taskRuns.tenant_id, run.tenant_id), eq(taskRuns.id, run.id), hasConfirmedSetup()))
+    .limit(1);
+  return covered !== undefined;
+}
+
 export type TaskRunAdvance = "idle" | "observed" | "resumed" | "enqueued";
 
 export async function advanceTaskRun(
@@ -538,7 +549,19 @@ export async function advanceTaskRun(
     if (result?.enqueue && !p.dead_letter) await enqueueNext(db, ref, overrides);
     return "observed";
   }
-  if (run.state === "result_ready") return "idle";
+  if (run.state === "result_ready") {
+    if (!(await resultCoveredBySetup(db, run))) return "idle";
+    await observeTaskRun(
+      db,
+      {
+        ...p,
+        turn: { id: null, driver: "task", failure: null, interrupted: false },
+        source: "scheduler",
+      },
+      overrides,
+    );
+    return "observed";
+  }
   if (run.state === "running") {
     if (p.dead_letter) {
       await db
