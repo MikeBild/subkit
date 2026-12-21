@@ -65,6 +65,27 @@ A suite of `kind: "playwright"` runs `@playwright/test` specs. It gets the evide
 
 Issues are deduplicated by journey and failure signature. A repeated failure comments on the open issue; a failure after a fix reopens it. Closing a `found-by-qa` issue as completed retests its journey. The retest is bound to the issue's factory task; when SoFaKit has no task for the issue (`task_not_found`), the runner opens an unbound verification ticket instead, so the journey still runs and leaves a receipt. A suite the runner cannot start (for example a refused ticket) fails `run` with `journeys-suite-not-run` instead of ending green.
 
+### Desktop retests on issue closure
+
+A closed issue retests on main with the integration commit (the workflow's checkout) as the
+journey driver. Linux cases run against the main build as before. A Desktop (macOS-only) case
+cannot run on main, so Plan shards calls `bun qa/runner/cli.ts desktop-retest --issue N --journey
+ID --driver SHA` to choose the signed product:
+
+- By default the issue's closer (the merged pull request's merge commit or the closing commit) is
+  the fix. The newest published release with the signed macOS build whose commit contains that fix
+  is selected. An older signed release never stands in for an unreleased product fix.
+- Only an issue labelled `retest:driver-only` (the closure corrected the journey driver alone)
+  retests on the latest signed release.
+- Otherwise the run names the missing prerequisite in a `desktop-signed-subject-missing` error:
+  `fix-identity`, `signed-release` or `signed-release-with-fix`. Summarize repeats it and still
+  fails with `journeys-retest-missing`, because no receipt exists for the requested case.
+
+The selected tag and product commit appear in the `desktop-retest-subject` notice and, with the
+driver commit, in the journeys digest (`desktopTarget`, `desktopCommit`, `commit`). The Desktop job
+refuses to run when its checkout or the resolved release differs from the plan, and passes the
+retest to the run so a passing case confirms the issue with its receipt.
+
 ## Native input and preference journeys
 
 On Apple Silicon macOS with Accessibility access, use the exact signed release tag
