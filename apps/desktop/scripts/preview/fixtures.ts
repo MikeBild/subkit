@@ -36,13 +36,13 @@ export const SCENARIOS: Scenario[] = [
     name: "capture-sent",
     view: "capture",
 
-    patch: { capture: { phase: "sent", itemId: "x" } },
+    patch: { capture: { phase: "sent", itemId: "x", id: 0 } },
   },
   {
     name: "capture-failed",
     view: "capture",
 
-    patch: { capture: { phase: "failed", itemId: null } },
+    patch: { capture: { phase: "failed", itemId: null, id: 0 } },
   },
   { name: "drop", view: "drop", patch: { drop } },
   {
@@ -84,6 +84,7 @@ export function scenarioState(scenario: Scenario, locale: Locale, dark: boolean)
     dark,
     messages: dictionary(locale),
     online: true,
+    signedIn: true,
     capture: INITIAL_CAPTURE,
     drop: null,
     sheet: null,

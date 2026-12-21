@@ -19,12 +19,13 @@ const base: TrayModel = {
   connection: "online",
   mute: null,
   quickCapture: "Alt+Space",
+  waiting: 0,
 };
 
 const at = (hour: number, minute: number) => new Date(2026, 10, 21, hour, minute, 0, 0);
 
 const actions = (items: TrayMenuItem[]) =>
-  items.map((item) => (item.kind === "separator" ? "-" : item.action));
+  items.map((item) => (item.kind === "item" ? item.action : item.kind === "info" ? "i" : "-"));
 const labels = (items: TrayMenuItem[]) =>
   items.map((item) => (item.kind === "separator" ? "-" : item.label));
 const item = (items: TrayMenuItem[], action: string) =>
@@ -108,13 +109,42 @@ describe("tray menu", () => {
     ]);
   });
 
-  test("quick note carries its shortcut and is disabled while offline", () => {
+  test("quick note carries its shortcut", () => {
     expect(item(trayMenu(base), "quickCapture")).toMatchObject({
       label: "Schnellnotiz …",
       accelerator: "Alt+Space",
       enabled: true,
     });
-    expect(item(trayMenu({ ...base, connection: "offline" }), "quickCapture").enabled).toBe(false);
+  });
+
+  test("bug #1621: quick note stays available offline so the capture can wait", () => {
+    for (const connection of ["online", "connecting", "offline"] as const)
+      expect(item(trayMenu({ ...base, connection }), "quickCapture").enabled).toBe(true);
+    for (const connection of ["expired", "revoked"] as const)
+      expect(item(trayMenu({ ...base, connection }), "quickCapture").enabled).toBe(false);
+  });
+
+  test("bug #1621: the menu bar names notes that wait to be sent", () => {
+    expect(actions(trayMenu(base))).not.toContain("i");
+    const offline = trayMenu({ ...base, locale: "en", connection: "offline", waiting: 1 });
+    expect(actions(offline)).toEqual([
+      "open",
+      "inbox",
+      "quickCapture",
+      "i",
+      "-",
+      "reportProblem",
+      "pause",
+      "settings",
+      "-",
+      "quit",
+    ]);
+    expect(offline[3]).toEqual({ kind: "info", label: "1 note waiting to be sent" });
+    expect(labels(trayMenu({ ...base, locale: "en", waiting: 3 }))).toContain(
+      "3 notes waiting to be sent",
+    );
+    expect(labels(trayMenu({ ...base, waiting: 1 }))).toContain("1 Notiz wartet auf das Senden");
+    expect(labels(trayMenu({ ...base, waiting: 2 }))).toContain("2 Notizen warten auf das Senden");
   });
 
   test("the inbox opens only while connected and shows the connection state otherwise", () => {
