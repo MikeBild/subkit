@@ -7,10 +7,10 @@ MCP journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Synthetic connectors and two isolated workspace identities.  
 **When:** Read the synthetic workspace through MCP and verify confirmation metrics and connector lists independently through Engine HTTP.  
 **Read back through:** MCP and Engine HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14487-mcp`
 
 **Then (acceptance criteria):**
 
 1. An empty category returns no connectors and a populated control category still returns its connector.
 
-Harness: [`qa/exploratory/mcp-connector-and-report-contracts/journey.mjs`](../../../qa/exploratory/mcp-connector-and-report-contracts/journey.mjs)
+Harness: [`qa/mcp/qa14487/journey.mjs`](../../../qa/mcp/qa14487/journey.mjs)
