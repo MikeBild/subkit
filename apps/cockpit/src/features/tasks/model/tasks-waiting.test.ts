@@ -393,6 +393,21 @@ describe("history on the task page", () => {
       de("audit.action.taskCreated"),
       "Weiteres Ereignis",
     ]);
+  });
+
+  test("a run that finished on an earlier confirmation of its setup says so, a confirmed one keeps its label", () => {
+    const en = t("en");
+    const bySetup = {
+      action: "task_run.completed",
+      details: { result_basis_run_id: "7f9c4b1e-2d3a-4c5b-8e6f-0a1b2c3d4e5f" },
+    };
+    const byPerson = { action: "task_run.completed", details: { result_basis_run_id: null } };
+    expect(historyLabelKey(bySetup)).toBe("tasks.history.run.completedBySetup");
+    expect(historyLabelKey(byPerson)).toBe("tasks.history.run.completed");
+    expect(historyLabelKey({ action: "task_run.completed" })).toBe("tasks.history.run.completed");
+    expect(historyTitle(bySetup, de)).toBe(de("tasks.history.run.completedBySetup"));
+    expect(historyTitle(bySetup, en)).toBe("Finished on its own, as confirmed for this setup");
+    expect(historyTitle(byPerson, de)).toBe(de("tasks.history.run.completed"));
     expect(
       historyTitle({ action: "task_run.waiting", details: { waiting_reason: "budget" } }, en),
     ).toBe("Run waiting · AI allowance");

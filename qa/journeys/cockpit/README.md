@@ -553,7 +553,7 @@
 | [task-cockpit-does-not-silently-change-nonexistent-local-start-time](task-cockpit-does-not-silently-change-nonexistent-local-start-time.md) | Einen nicht existierenden Termin beim Berliner Sommerzeitwechsel sicher behandeln | spec only |
 | [task-cockpit-run-history-access-beyond-first-page](task-cockpit-run-history-access-beyond-first-page.md) | Den ältesten Aufgabenlauf über die erste Historienseite hinaus öffnen | spec only |
 | [task-composer-stop-keeps-run-resumable](task-composer-stop-keeps-run-resumable.md) | Lauf nach Unterbrechen der Modellrunde fortsetzen | spec only |
-| [task-confirm-newer-scheduled-result-preserves-older-review](task-confirm-newer-scheduled-result-preserves-older-review.md) | Neueres geplantes Ergebnis bestätigen und ältere Prüfung erhalten | spec only |
+| [task-confirm-newer-scheduled-result-preserves-older-review](task-confirm-newer-scheduled-result-preserves-older-review.md) | Neueres geplantes Ergebnis bestätigen und ältere offene Prüfung derselben Einrichtung mitschließen | spec only |
 | [task-criterion-openapi-length-counts-unicode-characters](task-criterion-openapi-length-counts-unicode-characters.md) | Task-Datei am Zeichengrenzwert in CLI und HTTP speichern | spec only |
 | [task-daily-due-run-proceeds-with-previous-result-unresolved](task-daily-due-run-proceeds-with-previous-result-unresolved.md) | Täglichen Aufgabenlauf trotz offener früherer Prüfung ausführen | automated |
 | [task-due-start-waits-for-open-run-and-catches-up-after-stop](task-due-start-waits-for-open-run-and-catches-up-after-stop.md) | Fälligen Aufgabentermin hinter einem offenen Lauf halten und einmal nachholen | spec only |

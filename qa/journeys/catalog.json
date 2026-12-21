@@ -6613,6 +6613,29 @@
         "appointment-select-later-dst-fold"
       ]
     },
+    "business-data-berlin-booking-cutoff": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/business-data/decisions.sh",
+        "berlin-booking-cutoff"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "spec-results.json",
+        "release-verification.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "berlin-booking-cutoff"
+      ]
+    },
     "launcher-qa14474-http-audit": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -6645,6 +6668,23 @@
         "auditor-identifies-used-api-key-after-rotation",
         "auditor-partitions-events-at-exact-utc-cutoff",
         "auditor-reopens-original-execution-caller-after-member-deactivation"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14483-http-audit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-audit/qa14483/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "auditor-scopes-mixed-resource-category-to-selected-types",
+        "auditor-traces-api-origin-through-queue-execution"
       ],
       "cleanupReceipt": true
     },
@@ -21070,10 +21110,10 @@
       "id": "task-confirm-newer-scheduled-result-preserves-older-review",
       "surface": "cockpit",
       "persona": "Neues Workspace-Mitglied und Administrator",
-      "goal": "Neueres geplantes Ergebnis bestätigen und ältere Prüfung erhalten",
+      "goal": "Neueres geplantes Ergebnis bestätigen und ältere offene Prüfung derselben Einrichtung mitschließen",
       "given": "Signierte v12.1.6, Managed Cloud Linux und Chromium. Deterministischer Loopback-Modellanbieter; SKU-Prüfung ist lesend. Der geplante Fall beobachtet echte UTC-Fälligkeit. Keine Produktionsdaten.",
       "action": "Ungeprüften manuellen Lauf stehen lassen, reale Fälligkeit abwarten und die aktuelle Prüfung bestätigen.",
-      "expected": "Die Bestätigung des aktuellen Ergebnisses ändert nur den geplanten Lauf; die ältere offene Prüfung bleibt erhalten.",
+      "expected": "Die Bestätigung des aktuellen Ergebnisses schließt den geplanten Run als bestätigt ab; der ältere offene Run derselben Einrichtung schließt beim nächsten Scheduler-Durchlauf von selbst ab und verweist auf den bestätigten Run.",
       "readback": "Echte tägliche Fälligkeit erzeugte einen eigenen Lauf. Looks good adressierte nur den Cron-Lauf und schloss ihn ab. Der ältere Lauf blieb result_ready mit identischer gespeicherter Evidenz; Audit zeigte nur den neueren Abschluss.",
       "channel": "Cockpit und HTTP",
       "source": {
@@ -21082,7 +21122,7 @@
       },
       "status": "spec-only",
       "criteria": [
-        "Die Bestätigung des aktuellen Ergebnisses ändert nur den geplanten Lauf; die ältere offene Prüfung bleibt erhalten."
+        "Die Bestätigung des aktuellen Ergebnisses schließt den geplanten Run als bestätigt ab; der ältere offene Run derselben Einrichtung schließt beim nächsten Scheduler-Durchlauf von selbst ab und verweist auf den bestätigten Run."
       ]
     },
     {
@@ -24551,58 +24591,61 @@
       "id": "auditor-scopes-mixed-resource-category-to-selected-types",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "Audit-Einträge aus zwei Ressourcentypen gemeinsam auswählen",
+      "goal": "Select audit entries of two resource types together",
       "given": "Signed v12.1.6 Engine on Managed Cloud Linux, synthetic fixtures, independent readback, verified teardown.",
       "action": "Collect audit records for two selected resource types together, excluding a third recorded type under the same person and time window.",
       "expected": "A multi-type audit query returns the union of task and API key changes, excluding the control user record written by the same actor.",
-      "readback": "Das Ergebnis enthielt genau zwei Aufgabenereignisse und eine Schlüsselrotation. Der separat bestätigte Benutzereintrag derselben Person blieb ausgeschlossen.",
+      "readback": "The result held exactly the two task events and the key rotation. The separately confirmed user entry of the same person stayed excluded.",
       "channel": "Published HTTP audit list and independent entry detail",
       "source": {
-        "path": "qa/exploratory/audit-filter-contract/journey.mjs",
-        "line": 113
+        "path": "qa/http-audit/qa14483/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A multi-type audit query returns the union of task and API key changes, excluding the control user record written by the same actor."
-      ]
+      ],
+      "suite": "launcher-qa14483-http-audit"
     },
     {
       "id": "auditor-traces-api-origin-through-queue-execution",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "API-Ursprung eines durch die Queue ausgeführten Laufs nachvollziehen",
+      "goal": "Trace the API origin of a run the queue executed",
       "given": "Signed v12.1.6 Engine on Managed Cloud Linux, synthetic fixtures, independent readback, verified teardown.",
       "action": "Reopen a queued API run, distinguishing the verified initiating API source from the immediate queue worker in the terminal audit event and excluding a synchronous control.",
       "expected": "The asynchronous API run retains API origin and records queue as its immediate terminal execution source. The synchronous control has API as its immediate source.",
-      "readback": "Der asynchrone Lauf war erfolgreich. Audit zeigte Herkunft api und unmittelbare Quelle queue. Der synchrone Kontrolllauf zeigte beide Male api und blieb bei der kombinierten Suche ausgeschlossen.",
+      "readback": "The asynchronous run succeeded. Its audit entry showed origin api and immediate source queue. The synchronous control showed api for both and stayed excluded from the combined search.",
       "channel": "Published HTTP audit list and independent entry detail",
       "source": {
-        "path": "qa/exploratory/audit-export-and-outcomes/journey.mjs",
-        "line": 147
+        "path": "qa/http-audit/qa14483/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The asynchronous API run retains API origin and records queue as its immediate terminal execution source. The synchronous control has API as its immediate source."
-      ]
+      ],
+      "suite": "launcher-qa14483-http-audit"
     },
     {
       "id": "berlin-booking-cutoff",
       "surface": "http",
-      "persona": "Fachoperator",
-      "goal": "Buchungsgrenze in der Berliner Zeitumstellung auflösen",
+      "persona": "Business operator",
+      "goal": "Resolve a booking cutoff across the Berlin daylight-saving change",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Versionierten Workflow speichern, im Browser freigeben, mit festem Fachinput ausführen und Ergebnis/Schritt per ID neu lesen.",
-      "expected": "Die frühere 02:30 am 27.10.2024 entspricht 00:30 UTC.",
-      "readback": "Bulk retest on v13.4.0 (runner suite business-data, attempt 20261127T223220Z-f5f0288c): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data, attempt 20261127T142952Z-84aa67d2): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data, attempt 20261127T072347Z-4a554889): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data, attempt 20261126T103536Z-a289b562): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data, attempt 20261125T073947Z-dfd8e5ad): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Gespeicherte Ausführung und Schrittstatus succeeded. Beide enthielten: 2024-10-27T00:30:00Z",
-      "channel": "Release-Engine und öffentliche HTTP-Lesung",
+      "action": "Save a versioned workflow, approve it in the browser, run it with a fixed business input and read the result and the step back by their IDs.",
+      "expected": "The earlier 02:30 (Europe/Berlin) on 27 October 2024 corresponds to 00:30 UTC.",
+      "readback": "Bulk retest on v13.4.0 (runner suite business-data, attempt 20261127T223220Z-f5f0288c): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data, attempt 20261127T142952Z-84aa67d2): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data, attempt 20261127T072347Z-4a554889): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data, attempt 20261126T103536Z-a289b562): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data, attempt 20261125T073947Z-dfd8e5ad): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Stored execution and step status succeeded. Both contained: 2024-10-27T00:30:00Z",
+      "channel": "Release Engine and public HTTP readback",
       "source": {
         "path": "qa/business-data/journeys.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Die frühere 02:30 am 27.10.2024 entspricht 00:30 UTC."
-      ]
+        "The earlier 02:30 (Europe/Berlin) on 27 October 2024 corresponds to 00:30 UTC."
+      ],
+      "suite": "business-data-berlin-booking-cutoff"
     },
     {
       "id": "branding-administrator-rejects-over-limit-pixel-count",
