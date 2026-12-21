@@ -35,6 +35,8 @@ import vault_model as vm
 TARGET_APP = Path(os.environ.get("QA_APP_ASK_TARGET") or "/Applications/Google Chrome.app")
 ASK_TITLE = "Allow SubKit to use “{app}”?"  # apps/desktop/src/shared/i18n.ts askApp.title (en)
 BUTTONS = {"allow": "Allow", "decline": "Don’t allow"}  # askApp.allow / askApp.deny (en)
+# The person the OIDC fixture signs in as (qa/desktop/oidc-server-fixture/run.sh EMAIL).
+FIXTURE_EMAIL = "desktop-fixture@example.test"
 TCC_DB = "/Library/Application Support/com.apple.TCC/TCC.db"
 TCC_SERVICES = ("kTCCServiceAccessibility", "kTCCServiceScreenCapture")
 ASK_SECONDS = 90
@@ -401,14 +403,25 @@ def app_counts(origin: str, key: str, since: float) -> dict | None:
 
 
 def _person(engine, runtime: Path) -> tuple[str, str]:
-    """The fixture person and workspace: the fixture's setup file when present, else the readback key's whoami."""
+    """The fixture person and workspace: the fixture's setup file when present, else read through the readback key.
+
+    The readback key is the bootstrap admin key, which the Engine issues to the workspace's system account
+    (apps/engine/src/onboarding/bootstrap.ts consume), so its whoami is not the person the Cockpit signs in as.
+    The person is the workspace user with the OIDC fixture's email.
+    """
     setup = runtime / "bundled-server-oidc/config/vault-setup.json"
     if setup.exists():
         cfg = json.loads(setup.read_text())
         return str(UUID(cfg["user_id"])), str(UUID(cfg["tenant_id"]))
     who = engine.get("/v1/identity/whoami")
-    tenant = who.get("tenant_id") or (who.get("tenant") or {}).get("id")
-    return str(UUID(str(who.get("id")))), str(UUID(str(tenant)))
+    tenant = str(UUID(str(who.get("tenant_id") or (who.get("tenant") or {}).get("id"))))
+    if who.get("kind") == "user":
+        return str(UUID(str(who.get("id")))), tenant
+    users = (engine.get("/v1/identity/users?limit=200") or {}).get("items") or []
+    matches = [u for u in users if str(u.get("email") or "").casefold() == FIXTURE_EMAIL]
+    if len(matches) != 1:
+        raise RuntimeError(f"the workspace has {len(matches)} users for the fixture person, expected exactly one")
+    return str(UUID(str(matches[0]["id"]))), tenant
 
 
 def open_target(app: Path, work: Path, nonce: str) -> subprocess.Popen:

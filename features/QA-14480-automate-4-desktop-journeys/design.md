@@ -69,7 +69,9 @@ system TCC database (the guide's precondition for **Apps**, `subkit-desktop.en.m
 inserted are deleted afterwards. One window of a signed third-party app with a team id that is not allowed:
 Google Chrome from the hosted image (`QA_APP_ASK_TARGET` overrides the path), started with a profile of its
 own. The Cockpit chat is opened by the fixture person in a signed-in browser session
-(`vault_native.open_chat`), because device tools need a browser session; the model points at the scripted
+(`vault_native.open_chat`), because device tools need a browser session. The fixture person is the
+workspace user with the OIDC fixture's email (`GET /v1/identity/users` through the readback key): the readback
+key is the bootstrap admin key of the workspace's system account, so its whoami is not that person. The model points at the scripted
 endpoint through the runtime settings (`vault_native.configure_model`).
 
 Readback, independent of the Desktop window:

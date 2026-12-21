@@ -219,6 +219,47 @@ class IdentityTest(unittest.TestCase):
         self.assertIsNone(aa.team_of("TeamIdentifier=not set\n"))
 
 
+class FixturePersonTest(unittest.TestCase):
+    """The chat opens as the OIDC fixture person; the readback key belongs to the bootstrap system account."""
+    PERSON = "11111111-1111-4111-8111-111111111111"
+    SYSTEM = "22222222-2222-4222-8222-222222222222"
+    TENANT = "33333333-3333-4333-8333-333333333333"
+
+    class Engine:
+        def __init__(self, whoami, users):
+            self.answers = {"/v1/identity/whoami": whoami, "/v1/identity/users": {"items": users}}
+
+        def get(self, path):
+            return self.answers[path.split("?")[0]]
+
+    def resolve(self, whoami, users):
+        with tempfile.TemporaryDirectory() as runtime:
+            return aa._person(self.Engine(whoami, users), Path(runtime))
+
+    def test_system_account_key_resolves_the_fixture_person_by_email(self):
+        whoami = {"id": self.SYSTEM, "kind": "system_account", "tenant_id": self.TENANT}
+        users = [{"id": "44444444-4444-4444-8444-444444444444", "email": "someone@example.test"},
+                 {"id": self.PERSON, "email": aa.FIXTURE_EMAIL}]
+        self.assertEqual(self.resolve(whoami, users), (self.PERSON, self.TENANT))
+
+    def test_user_key_is_the_person_itself(self):
+        whoami = {"id": self.PERSON, "kind": "user", "tenant_id": self.TENANT}
+        self.assertEqual(self.resolve(whoami, []), (self.PERSON, self.TENANT))
+
+    def test_no_or_several_fixture_users_is_a_harness_error(self):
+        whoami = {"id": self.SYSTEM, "kind": "system_account", "tenant_id": self.TENANT}
+        with self.assertRaisesRegex(RuntimeError, "fixture person"):
+            self.resolve(whoami, [])
+        twice = [{"id": self.PERSON, "email": aa.FIXTURE_EMAIL},
+                 {"id": "44444444-4444-4444-8444-444444444444", "email": aa.FIXTURE_EMAIL.upper()}]
+        with self.assertRaisesRegex(RuntimeError, "fixture person"):
+            self.resolve(whoami, twice)
+
+    def test_fixture_email_is_the_one_the_oidc_fixture_signs_in_with(self):
+        provider = (Path(__file__).resolve().parents[1] / "oidc-server-fixture/run.sh").read_text()
+        self.assertIn(f'EMAIL="{aa.FIXTURE_EMAIL}"', provider)
+
+
 class JourneyTest(unittest.TestCase):
     def test_both_journeys_are_registered_with_the_signin_fixture(self):
         catalog = journeys.by_id()
