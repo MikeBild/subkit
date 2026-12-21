@@ -26,12 +26,17 @@ import {
   sourceName,
 } from "../shared/drop-model.ts";
 import { dictionary, type Locale, t } from "../shared/i18n.ts";
+import { enqueueNote, keepOwners, waitingFor } from "../shared/note-outbox.ts";
 import {
   type CaptureState,
   canSend,
+  type Draft,
+  draftNote,
   INITIAL_CAPTURE,
+  type IntakeNote,
   intakeHref,
   intakeNote,
+  newCapture,
   reduceCapture,
 } from "../shared/quick-capture-model.ts";
 import {
@@ -45,6 +50,7 @@ import {
 import { captureBounds, overlayBounds } from "../shared/window-frame.ts";
 import { contentTypeOf } from "../shared/workspace-requests.ts";
 import { guardWebContents, securePreferences } from "./hardening.ts";
+import { type NoteOutbox, outboxSender } from "./note-outbox.ts";
 import { PATHS } from "./windows.ts";
 import type { WorkspaceApi } from "./workspace-api.ts";
 
@@ -56,6 +62,9 @@ export interface ShellUiHooks {
   locale(): Locale;
   online(): boolean;
   workspace(): WorkspaceApi | null;
+  owner(): string | null;
+  outbox: NoteOutbox;
+  render(): void;
   cockpitWindow(): BrowserWindow | null;
   openCockpit(href: string): void;
   reloadCockpit(): void;
@@ -72,11 +81,29 @@ interface Pending {
 export class ShellUi {
   private readonly windows = new Map<ShellView, BrowserWindow>();
   private capture: CaptureState = INITIAL_CAPTURE;
+  private draft: Draft | null = null;
   private drop: DropSheet | null = null;
   private dropPaths: Pending[] = [];
   private sheet: BrowserSheet | null = null;
+  private readonly sendWaiting: () => Promise<void>;
 
-  constructor(private readonly hooks: ShellUiHooks) {}
+  constructor(private readonly hooks: ShellUiHooks) {
+    this.sendWaiting = outboxSender({
+      outbox: this.hooks.outbox,
+      target: () => {
+        const api = this.hooks.workspace();
+        const owner = this.hooks.owner();
+        return api && owner && this.hooks.online()
+          ? { owner, createNote: (note) => api.createNote(note) }
+          : null;
+      },
+      delivered: (itemId, note, owner) => {
+        this.announceSent(itemId, note, owner);
+        this.hooks.render();
+      },
+      onError: (error) => this.hooks.onError("capture.flush", error),
+    });
+  }
 
   private create(view: ShellView): BrowserWindow {
     const existing = this.windows.get(view);
@@ -147,7 +174,8 @@ export class ShellUi {
   }
 
   private onClosed(view: ShellView): void {
-    if (view === "capture" && this.capture.phase !== "sending") this.capture = INITIAL_CAPTURE;
+    if (view === "capture" && this.capture.phase !== "sending")
+      this.capture = newCapture(this.capture);
     if (view === "drop" && this.drop?.phase !== "placing") {
       this.drop = null;
       this.dropPaths = [];
@@ -164,6 +192,7 @@ export class ShellUi {
       dark: nativeTheme.shouldUseDarkColors,
       messages: dictionary(locale),
       online: this.hooks.online(),
+      signedIn: this.hooks.workspace() !== null && this.hooks.owner() !== null,
       capture: this.capture,
       drop: this.drop,
       sheet: this.sheet,
@@ -198,8 +227,8 @@ export class ShellUi {
     };
     handle(SHELL_CHANNELS.getState, (view) => this.state(view));
     handle(SHELL_CHANNELS.close, (view) => this.closeView(view));
-    handle(SHELL_CHANNELS.sendNote, (view, text) => {
-      if (view === "capture" && typeof text === "string") return this.sendNote(text);
+    handle(SHELL_CHANNELS.sendNote, (view, text, captureId) => {
+      if (view === "capture" && typeof text === "string") return this.sendNote(text, captureId);
       return undefined;
     });
     handle(SHELL_CHANNELS.place, (view, choice) => {
@@ -213,42 +242,108 @@ export class ShellUi {
 
   openCapture(): void {
     if (!this.hooks.workspace()) return;
-    if (this.capture.phase === "sent" || this.capture.phase === "failed")
-      this.capture = INITIAL_CAPTURE;
+    const phase = this.capture.phase;
+    if (phase === "sent" || phase === "queued") this.capture = newCapture(this.capture);
+    else if (phase !== "editing" && phase !== "sending")
+      this.capture = { ...this.capture, phase: "editing" };
     const window = this.create("capture");
     if (window.isVisible()) window.focus();
     this.refresh();
   }
 
-  private async sendNote(text: string): Promise<void> {
+  private async sendNote(text: string, captureId: unknown): Promise<void> {
     const api = this.hooks.workspace();
-    if (!api || !canSend(text, this.capture.phase, this.hooks.online())) return;
-    const note = intakeNote(text, new Date(), randomUUID());
+    const owner = this.hooks.owner();
+    if (captureId !== this.capture.id) return;
+    if (!api || !owner) {
+      this.refresh();
+      return;
+    }
+    if (!canSend(text, this.capture.phase)) return;
+    const note = draftNote(this.draft, this.capture.id, owner, text, () =>
+      intakeNote(text, new Date(), randomUUID()),
+    );
     if (!note) return;
+    this.draft = { captureId: this.capture.id, owner, note };
     this.capture = reduceCapture(this.capture, { type: "send" });
     this.refresh();
+    if (!this.hooks.online()) {
+      this.queue(owner, note);
+      return;
+    }
     try {
       const itemId = await api.createNote(note);
       this.capture = reduceCapture(this.capture, { type: "sent", itemId });
-      const locale = this.hooks.locale();
-      this.hooks.notify(
-        {
-          id: `capture:${itemId}`,
-          title: t(locale, "quick.sent"),
-          body: note.title,
-          href: intakeHref(itemId),
-          urgency: "low",
-          silent: true,
-        },
-        () => this.hooks.openCockpit(intakeHref(itemId)),
-      );
+      this.announceSent(itemId, note, owner);
       this.refresh();
-      setTimeout(() => this.closeView("capture"), SENT_CLOSE_MS);
+      this.closeLater();
     } catch (error) {
       this.hooks.onError("capture.send", error);
+      if (this.hooks.owner() !== owner) {
+        this.capture = reduceCapture(this.capture, { type: "signedOut" });
+        this.refresh();
+        return;
+      }
+      if (!this.hooks.online()) {
+        this.queue(owner, note);
+        return;
+      }
       this.capture = reduceCapture(this.capture, { type: "failed" });
       this.refresh();
     }
+  }
+
+  private queue(owner: string, note: IntakeNote): void {
+    const saved = this.hooks.outbox.save((outbox) => enqueueNote(outbox, owner, note));
+    if (!saved.ok) {
+      this.hooks.onError("capture.queue", saved.error);
+      this.capture = reduceCapture(this.capture, { type: "unsaved" });
+      this.refresh();
+      return;
+    }
+    this.capture = reduceCapture(this.capture, { type: "queued" });
+    this.hooks.render();
+    this.closeLater();
+  }
+
+  private closeLater(): void {
+    const { id } = this.capture;
+    const window = this.windows.get("capture");
+    setTimeout(() => {
+      if (this.capture.id === id && this.windows.get("capture") === window)
+        this.closeView("capture");
+    }, SENT_CLOSE_MS);
+  }
+
+  private announceSent(itemId: string, note: IntakeNote, owner: string): void {
+    if (this.hooks.owner() !== owner) return;
+    const locale = this.hooks.locale();
+    this.hooks.notify(
+      {
+        id: `capture:${itemId}`,
+        title: t(locale, "quick.sent"),
+        body: note.title,
+        href: intakeHref(itemId),
+        urgency: "low",
+        silent: true,
+      },
+      () => {
+        if (this.hooks.owner() === owner) this.hooks.openCockpit(intakeHref(itemId));
+      },
+    );
+  }
+
+  waiting(): number {
+    return waitingFor(this.hooks.outbox.entries, this.hooks.owner()).length;
+  }
+
+  keepNotesOf(owners: readonly string[]): void {
+    const saved = this.hooks.outbox.save((outbox) => keepOwners(outbox, owners));
+    if (!saved.ok) this.hooks.onError("capture.discard", saved.error);
+  }
+
+  flushQueued(): Promise<void> {
+    return this.sendWaiting();
   }
 
   async openDrop(paths: readonly string[], via: DropVia): Promise<void> {

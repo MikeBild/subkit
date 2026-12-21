@@ -15,6 +15,7 @@ import {
   selectAffected,
   sourceReferenceKey,
   summarize,
+  testInvocation,
 } from "../audit/import-graph.ts";
 
 const ROOT = parseTsconfigPaths(
@@ -520,5 +521,26 @@ describe("bug #1550: a file a test resolves from its own folder or an ancestor f
     });
     expect(selection.tests).toEqual([parity]);
     expect(selection.reasons.get(parity)).toBe(`reads ${env} as text`);
+  });
+});
+
+describe("bug #1621: desktop tests run from apps/desktop so its test preload applies", () => {
+  test("a test under apps/desktop/ runs with cwd apps/desktop and a path relative to it", () => {
+    expect(testInvocation("apps/desktop/src/live/pages/overlay-window.test.tsx")).toEqual({
+      cwd: "apps/desktop",
+      target: "./src/live/pages/overlay-window.test.tsx",
+    });
+  });
+
+  test("every other test keeps the repository root as cwd", () => {
+    for (const file of [
+      "apps/engine/src/config/schema.test.ts",
+      "apps/desktop-helper/src/a.test.ts",
+      "packages/shared/src/x.test.ts",
+      "scripts/__tests__/affected-tests-config.test.ts",
+      "tests/e2e/flow.test.ts",
+    ]) {
+      expect(testInvocation(file)).toEqual({ cwd: "", target: `./${file}` });
+    }
   });
 });

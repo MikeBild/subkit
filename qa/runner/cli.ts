@@ -26,6 +26,8 @@ import {
   suitesRunning,
   type TriggerKind,
   tierOf,
+  type UnplannedJourney,
+  unplannedJourneys,
 } from "./core/plan.ts";
 import { markerOf, verifiedComment } from "./core/publication.ts";
 import { retestVerdict, suitesNotRun } from "./core/retest.ts";
@@ -338,10 +340,27 @@ async function commandRun(args: string[]) {
     JSON.stringify({ cases: reports.flatMap((report) => report.cases) }, null, 2),
   );
   process.stdout.write(summarize(reports, subject));
+  // Sharded runs name their suites; the shard holding the first planned suite reports for all.
+  const lead = selectSuites(catalog, { platform, subject, ...(only ? { only } : {}) })[0]?.name;
+  if (!named || (lead !== undefined && named.includes(lead)))
+    reportUnplanned(unplannedJourneys(catalog, platform, subject, only));
   failIfSuitesNotRun(reports);
   if (!retest) return;
   failUnlessRetestPassed(retest, reports);
   if (process.env.QA_PUBLISH === "1") await reportRetest(retest, reports, subject);
+}
+
+/** A requested journey that no suite runs still gets a row in the report, with the reason (#1611). */
+function reportUnplanned(rows: readonly UnplannedJourney[]) {
+  if (!rows.length) return;
+  const lines = ["", "| Requested journey | Status | Reason |", "|---|---|---|"];
+  for (const row of rows) {
+    lines.push(`| \`${row.id}\` | ${row.status} | ${row.reason} |`);
+    process.stderr.write(
+      `::warning title=journeys-requested-not-run::${row.id} was requested but not run: ${row.reason}\n`,
+    );
+  }
+  process.stdout.write(`${lines.join("\n")}\n`);
 }
 
 /** A suite the runner could not start fails the shard instead of ending green. */

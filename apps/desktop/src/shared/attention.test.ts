@@ -108,6 +108,7 @@ describe("parseAttention", () => {
       connection: "online",
       mute: null,
       quickCapture: null,
+      waiting: 0,
     });
     const inbox = menu.find(
       (entry): entry is Extract<TrayMenuItem, { kind: "item" }> =>
