@@ -599,7 +599,7 @@ qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/fixtu
 qa/exploratory/workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit/journey.mjs                                 1
 qa/files-results/package.mjs                                                                                           2
 qa/interop.mjs                                                                                                         1
-qa/journeys/catalog.json                                                                                               2264
+qa/journeys/catalog.json                                                                                               2232
 qa/journeys/cli/category-curator-merge-preserving-target.md                                                            5
 qa/journeys/cli/category-curator-reject-invalid-or-stale-edit.md                                                       5
 qa/journeys/cli/category-curator-rename-preserving-objects.md                                                          5
@@ -634,9 +634,6 @@ qa/journeys/cockpit/airtable-inventory-find-all-reorder-pages.md                
 qa/journeys/cockpit/airtable-inventory-select-destination-and-create.md                                                3
 qa/journeys/cockpit/airtable-inventory-update-quantity-preserve-fields.md                                              4
 qa/journeys/cockpit/airtable-inventory-use-unchanged-published-recipes.md                                              2
-qa/journeys/cockpit/app-operator-inspects-separate-deployments.md                                                      5
-qa/journeys/cockpit/app-operator-restores-target-deployment-with-preview-continuity.md                                 5
-qa/journeys/cockpit/approval-delegate-existing-choice-gains-eligibility-after-role-change.md                           6
 qa/journeys/cockpit/approval-owner-invite-and-activate-new-delegate.md                                                 1
 qa/journeys/cockpit/approval-policy-audit-source-omitted.md                                                            3
 qa/journeys/cockpit/asana-assign-selected-task-to-correct-identity.md                                                  4
@@ -853,7 +850,7 @@ qa/journeys/cockpit/postgres-export-ordered-ledger.md                           
 qa/journeys/cockpit/postgres-select-latest-sales-event-identities.md                                                   2
 qa/journeys/cockpit/prepare-escaped-html-customer-notification.md                                                      4
 qa/journeys/cockpit/preview-repeating-local-time-across-dst.md                                                         5
-qa/journeys/cockpit/README.md                                                                                          284
+qa/journeys/cockpit/README.md                                                                                          281
 qa/journeys/cockpit/recover-unsupported-attachment-without-changing-drafts.md                                          5
 qa/journeys/cockpit/recovered-member-run-approved-parent-with-restored-document.md                                     5
 qa/journeys/cockpit/recovered-paused-schedule-stays-inert-across-real-due-minute.md                                    6
@@ -985,9 +982,6 @@ qa/journeys/cockpit/workspace-monthly-spend-member-task-continues-this-month.md 
 qa/journeys/cockpit/workspace-zone-preserves-existing-personal-override.md                                             5
 qa/journeys/desktop/desktop-language-switch-localizes-menu-bar.md                                                      1
 qa/journeys/desktop/README.md                                                                                          1
-qa/journeys/http/auditor-scopes-mixed-resource-category-to-selected-types.md                                           1
-qa/journeys/http/auditor-traces-api-origin-through-queue-execution.md                                                  1
-qa/journeys/http/berlin-booking-cutoff.md                                                                              4
 qa/journeys/http/chat-composer-claim-entire-tray-without-selection.md                                                  2
 qa/journeys/http/chat-composer-concurrent-claim-keeps-single-destination.md                                            2
 qa/journeys/http/chat-composer-member-can-stage-while-system-principal-cannot.md                                       1

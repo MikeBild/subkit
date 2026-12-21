@@ -43525,6 +43525,11 @@ export interface components {
             completed_at: string | null;
             /** Format: uuid */
             completed_by: string | null;
+            /**
+             * Format: uuid
+             * @description The earlier run of the same task setup whose result a person confirmed. Set when this run finished without a new confirmation.
+             */
+            result_basis_run_id: string | null;
             /** Format: date-time */
             ended_at: string | null;
             /** Format: date-time */
@@ -43599,6 +43604,11 @@ export interface components {
             completed_at: string | null;
             /** Format: uuid */
             completed_by: string | null;
+            /**
+             * Format: uuid
+             * @description The earlier run of the same task setup whose result a person confirmed. Set when this run finished without a new confirmation.
+             */
+            result_basis_run_id: string | null;
             /** Format: date-time */
             ended_at: string | null;
             /** Format: date-time */

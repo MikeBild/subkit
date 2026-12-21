@@ -6613,6 +6613,29 @@
         "appointment-select-later-dst-fold"
       ]
     },
+    "business-data-berlin-booking-cutoff": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/business-data/decisions.sh",
+        "berlin-booking-cutoff"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "spec-results.json",
+        "release-verification.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "berlin-booking-cutoff"
+      ]
+    },
     "launcher-qa14474-http-audit": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -6645,6 +6668,23 @@
         "auditor-identifies-used-api-key-after-rotation",
         "auditor-partitions-events-at-exact-utc-cutoff",
         "auditor-reopens-original-execution-caller-after-member-deactivation"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14483-http-audit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-audit/qa14483/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "auditor-scopes-mixed-resource-category-to-selected-types",
+        "auditor-traces-api-origin-through-queue-execution"
       ],
       "cleanupReceipt": true
     },
@@ -6708,6 +6748,31 @@
         "agent-briefing-two-repositories-retain-independent-domain-scope",
         "anonymous-feedback-retry-after-lost-acceptance",
         "api-caller-sees-product-health-turn-false-when-authority-is-consumed"
+      ]
+    },
+    "launcher-qa14484-cockpit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cockpit/qa14484/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "app-operator-inspects-separate-deployments",
+        "app-operator-restores-target-deployment-with-preview-continuity",
+        "approval-delegate-existing-choice-gains-eligibility-after-role-change"
       ]
     },
     "launcher-qa14476-desktop-chat": {
@@ -11032,59 +11097,62 @@
     {
       "id": "app-operator-inspects-separate-deployments",
       "surface": "cockpit",
-      "persona": "Workspace-Administrator",
-      "goal": "Zwei App-Deployments vor einer Änderung eindeutig zuordnen",
-      "given": "Signierter Linux-Release, synthetische App-Caller, zwei parallele Deployments und eigener Empfänger. Unabhängige HTTP-, Ledger- und Empfängerbelege.",
-      "action": "Produkt- und Vorschau-App separat mit der signierten CLI öffnen und Identitäten, Workflow, Bereitschaft und Nutzung gegen HTTP und Ledger lesen.",
-      "expected": "Pro App stimmen Caller und Workflow mit den HTTP-Daten überein. Bereitschaft und Nutzung sind dem richtigen Deployment zugeordnet.",
-      "readback": "Produkt- und Vorschau-App hatten getrennte IDs. Je ein Caller, ein korrekt zugeordneter Workflow, sechs bestandene Bereitschaftsprüfungen und eine verbrauchte Einheit ohne Reservierung oder Ablehnung. Das Ledger bestätigte je eine gebuchte Einheit im richtigen Bucket.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "persona": "Workspace administrator",
+      "goal": "Attribute two app deployments unambiguously before a change",
+      "given": "A signed Linux release, synthetic app callers, two parallel deployments and a dedicated receiver. Independent HTTP, ledger and receiver evidence.",
+      "action": "Open the production app and the preview app separately with the signed CLI and read identities, workflow, readiness and usage against HTTP and the ledger.",
+      "expected": "For each app, the caller and the workflow match the HTTP data. Readiness and usage are attributed to the correct deployment.",
+      "readback": "The production and the preview app had separate IDs. Each had one caller, one correctly attributed workflow, passing readiness checks and one consumed unit without a reservation or refusal. The ledger confirmed one committed unit per app in the right bucket.",
+      "channel": "Cockpit and an independent HTTP read-back",
       "source": {
-        "path": "qa/exploratory/app-lifecycle/journey.mjs",
+        "path": "qa/cockpit/qa14484/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Pro App stimmen Caller und Workflow mit den HTTP-Daten überein. Bereitschaft und Nutzung sind dem richtigen Deployment zugeordnet."
-      ]
+        "For each app, the caller and the workflow match the HTTP data. Readiness and usage are attributed to the correct deployment."
+      ],
+      "suite": "launcher-qa14484-cockpit"
     },
     {
       "id": "app-operator-restores-target-deployment-with-preview-continuity",
       "surface": "cockpit",
-      "persona": "Workspace-Administrator",
-      "goal": "Ein Ziel-Deployment zurückrollen und die parallele Vorschau verfügbar halten",
-      "given": "Signierter Linux-Release, synthetische App-Caller, zwei parallele Deployments und eigener Empfänger. Unabhängige HTTP-, Ledger- und Empfängerbelege.",
-      "action": "Aktuelle Produktfreigabe widerrufen, gezielt die Produktkonfiguration entfernen, die ursprüngliche Definition aus der CLI-Historie wiederherstellen und erneut freigeben. Vorschau separat prüfen.",
-      "expected": "Nur der Ziel-Caller verliert vorübergehend Zugriff. Nach erneuter Freigabe liefert derselbe Caller das Baseline-Ergebnis. Die Vorschau bleibt auf ihrer bisherigen Version funktionsfähig.",
-      "readback": "Widerruf HTTP 200, Ziel-Caller danach 403 execution_authority_unavailable und nach Entfernen der Konfiguration 401. Wiederherstellung erzeugte eine neue Version; vor Freigabe 403, danach Baseline-Ergebnis mit derselben Caller-ID. Vorschau blieb bei Widerruf, Entfernung und Wiederherstellung funktionsfähig. Sieben Ausführungen entsprachen sieben Empfänger- und Ledger-Belegen.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "persona": "Workspace administrator",
+      "goal": "Roll back one target deployment and keep the parallel preview available",
+      "given": "A signed Linux release, synthetic app callers, two parallel deployments and a dedicated receiver. Independent HTTP, ledger and receiver evidence.",
+      "action": "Revoke the current production approval, remove the production configuration specifically, restore the original definition from the CLI history and approve it again. Check the preview separately.",
+      "expected": "Only the target caller temporarily loses access. After the renewed approval the same caller returns the baseline result. The preview keeps working on its previous version.",
+      "readback": "The revocation answered HTTP 200; the target caller then got 403 and, after the configuration was removed, 401. The restore created a new version; before approval 403, afterwards the baseline result with the same caller ID. The preview kept working through revocation, removal and restore. Seven executions matched seven receiver and ledger entries.",
+      "channel": "Cockpit and an independent HTTP read-back",
       "source": {
-        "path": "qa/exploratory/app-lifecycle/journey.mjs",
+        "path": "qa/cockpit/qa14484/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Nur der Ziel-Caller verliert vorübergehend Zugriff. Nach erneuter Freigabe liefert derselbe Caller das Baseline-Ergebnis. Die Vorschau bleibt auf ihrer bisherigen Version funktionsfähig."
-      ]
+        "Only the target caller temporarily loses access. After the renewed approval the same caller returns the baseline result. The preview keeps working on its previous version."
+      ],
+      "suite": "launcher-qa14484-cockpit"
     },
     {
       "id": "approval-delegate-existing-choice-gains-eligibility-after-role-change",
       "surface": "cockpit",
-      "persona": "Mitglied und Administrator",
-      "goal": "Gespeicherte Vertretung nach autorisierter Rollenänderung einsetzen",
-      "given": "Isolierter Workspace und reale Freigabe. Push und Zustellzeitpunkt unverifiziert.",
-      "action": "Nicht berechtigte Vertretung speichern, durch einen Administrator zum Mitglied machen und dieselbe offene Freigabe erneut lesen.",
-      "expected": "Die Freigabe bleibt zunächst beim Anfragenden und nennt nach Rollenänderung die gespeicherte Vertretung ohne erneutes Speichern.",
-      "readback": "Speichern HTTP 200, can_approve false und waiting_on null. Nach Rollenänderung HTTP 200 wurde can_approve true. Dieselbe Freigabe nannte die Vertretung, die sie unabhängig sah. Der Setup-Zeitstempel blieb gleich.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "persona": "Member and administrator",
+      "goal": "Use a saved delegate after an authorized role change",
+      "given": "An isolated workspace and a real approval. Push delivery and delivery time are not verified.",
+      "action": "Save a delegate who is not eligible, have an administrator make that person a member, and read the same open approval again.",
+      "expected": "The approval first stays with the requester and, after the role change, names the saved delegate without the delegate being saved again.",
+      "readback": "Saving answered HTTP 200 with can_approve false and waiting_on null. After the role change answered HTTP 200, can_approve became true. The same approval named the delegate, who saw it independently. The setup timestamp stayed the same.",
+      "channel": "Cockpit and an independent HTTP read-back",
       "source": {
-        "path": "qa/notification-delegate/journey.mjs",
+        "path": "qa/cockpit/qa14484/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Die Freigabe bleibt zunächst beim Anfragenden und nennt nach Rollenänderung die gespeicherte Vertretung ohne erneutes Speichern."
-      ]
+        "The approval first stays with the requester and, after the role change, names the saved delegate without the delegate being saved again."
+      ],
+      "suite": "launcher-qa14484-cockpit"
     },
     {
       "id": "approval-owner-invite-and-activate-new-delegate",
@@ -21065,10 +21133,10 @@
       "id": "task-confirm-newer-scheduled-result-preserves-older-review",
       "surface": "cockpit",
       "persona": "Neues Workspace-Mitglied und Administrator",
-      "goal": "Neueres geplantes Ergebnis bestätigen und ältere Prüfung erhalten",
+      "goal": "Neueres geplantes Ergebnis bestätigen und ältere offene Prüfung derselben Einrichtung mitschließen",
       "given": "Signierte v12.1.6, Managed Cloud Linux und Chromium. Deterministischer Loopback-Modellanbieter; SKU-Prüfung ist lesend. Der geplante Fall beobachtet echte UTC-Fälligkeit. Keine Produktionsdaten.",
       "action": "Ungeprüften manuellen Lauf stehen lassen, reale Fälligkeit abwarten und die aktuelle Prüfung bestätigen.",
-      "expected": "Die Bestätigung des aktuellen Ergebnisses ändert nur den geplanten Lauf; die ältere offene Prüfung bleibt erhalten.",
+      "expected": "Die Bestätigung des aktuellen Ergebnisses schließt den geplanten Run als bestätigt ab; der ältere offene Run derselben Einrichtung schließt beim nächsten Scheduler-Durchlauf von selbst ab und verweist auf den bestätigten Run.",
       "readback": "Echte tägliche Fälligkeit erzeugte einen eigenen Lauf. Looks good adressierte nur den Cron-Lauf und schloss ihn ab. Der ältere Lauf blieb result_ready mit identischer gespeicherter Evidenz; Audit zeigte nur den neueren Abschluss.",
       "channel": "Cockpit und HTTP",
       "source": {
@@ -21077,7 +21145,7 @@
       },
       "status": "spec-only",
       "criteria": [
-        "Die Bestätigung des aktuellen Ergebnisses ändert nur den geplanten Lauf; die ältere offene Prüfung bleibt erhalten."
+        "Die Bestätigung des aktuellen Ergebnisses schließt den geplanten Run als bestätigt ab; der ältere offene Run derselben Einrichtung schließt beim nächsten Scheduler-Durchlauf von selbst ab und verweist auf den bestätigten Run."
       ]
     },
     {
@@ -24546,58 +24614,61 @@
       "id": "auditor-scopes-mixed-resource-category-to-selected-types",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "Audit-Einträge aus zwei Ressourcentypen gemeinsam auswählen",
+      "goal": "Select audit entries of two resource types together",
       "given": "Signed v12.1.6 Engine on Managed Cloud Linux, synthetic fixtures, independent readback, verified teardown.",
       "action": "Collect audit records for two selected resource types together, excluding a third recorded type under the same person and time window.",
       "expected": "A multi-type audit query returns the union of task and API key changes, excluding the control user record written by the same actor.",
-      "readback": "Das Ergebnis enthielt genau zwei Aufgabenereignisse und eine Schlüsselrotation. Der separat bestätigte Benutzereintrag derselben Person blieb ausgeschlossen.",
+      "readback": "The result held exactly the two task events and the key rotation. The separately confirmed user entry of the same person stayed excluded.",
       "channel": "Published HTTP audit list and independent entry detail",
       "source": {
-        "path": "qa/exploratory/audit-filter-contract/journey.mjs",
-        "line": 113
+        "path": "qa/http-audit/qa14483/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A multi-type audit query returns the union of task and API key changes, excluding the control user record written by the same actor."
-      ]
+      ],
+      "suite": "launcher-qa14483-http-audit"
     },
     {
       "id": "auditor-traces-api-origin-through-queue-execution",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "API-Ursprung eines durch die Queue ausgeführten Laufs nachvollziehen",
+      "goal": "Trace the API origin of a run the queue executed",
       "given": "Signed v12.1.6 Engine on Managed Cloud Linux, synthetic fixtures, independent readback, verified teardown.",
       "action": "Reopen a queued API run, distinguishing the verified initiating API source from the immediate queue worker in the terminal audit event and excluding a synchronous control.",
       "expected": "The asynchronous API run retains API origin and records queue as its immediate terminal execution source. The synchronous control has API as its immediate source.",
-      "readback": "Der asynchrone Lauf war erfolgreich. Audit zeigte Herkunft api und unmittelbare Quelle queue. Der synchrone Kontrolllauf zeigte beide Male api und blieb bei der kombinierten Suche ausgeschlossen.",
+      "readback": "The asynchronous run succeeded. Its audit entry showed origin api and immediate source queue. The synchronous control showed api for both and stayed excluded from the combined search.",
       "channel": "Published HTTP audit list and independent entry detail",
       "source": {
-        "path": "qa/exploratory/audit-export-and-outcomes/journey.mjs",
-        "line": 147
+        "path": "qa/http-audit/qa14483/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The asynchronous API run retains API origin and records queue as its immediate terminal execution source. The synchronous control has API as its immediate source."
-      ]
+      ],
+      "suite": "launcher-qa14483-http-audit"
     },
     {
       "id": "berlin-booking-cutoff",
       "surface": "http",
-      "persona": "Fachoperator",
-      "goal": "Buchungsgrenze in der Berliner Zeitumstellung auflösen",
+      "persona": "Business operator",
+      "goal": "Resolve a booking cutoff across the Berlin daylight-saving change",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Versionierten Workflow speichern, im Browser freigeben, mit festem Fachinput ausführen und Ergebnis/Schritt per ID neu lesen.",
-      "expected": "Die frühere 02:30 am 27.10.2024 entspricht 00:30 UTC.",
-      "readback": "Bulk retest on v13.4.0 (runner suite business-data, attempt 20261127T223220Z-f5f0288c): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data, attempt 20261127T142952Z-84aa67d2): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data, attempt 20261127T072347Z-4a554889): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data, attempt 20261126T103536Z-a289b562): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data, attempt 20261125T073947Z-dfd8e5ad): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Gespeicherte Ausführung und Schrittstatus succeeded. Beide enthielten: 2024-10-27T00:30:00Z",
-      "channel": "Release-Engine und öffentliche HTTP-Lesung",
+      "action": "Save a versioned workflow, approve it in the browser, run it with a fixed business input and read the result and the step back by their IDs.",
+      "expected": "The earlier 02:30 (Europe/Berlin) on 27 October 2024 corresponds to 00:30 UTC.",
+      "readback": "Bulk retest on v13.4.0 (runner suite business-data, attempt 20261127T223220Z-f5f0288c): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data, attempt 20261127T142952Z-84aa67d2): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data, attempt 20261127T072347Z-4a554889): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data, attempt 20261126T103536Z-a289b562): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data, attempt 20261125T073947Z-dfd8e5ad): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Stored execution and step status succeeded. Both contained: 2024-10-27T00:30:00Z",
+      "channel": "Release Engine and public HTTP readback",
       "source": {
         "path": "qa/business-data/journeys.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Die frühere 02:30 am 27.10.2024 entspricht 00:30 UTC."
-      ]
+        "The earlier 02:30 (Europe/Berlin) on 27 October 2024 corresponds to 00:30 UTC."
+      ],
+      "suite": "business-data-berlin-booking-cutoff"
     },
     {
       "id": "branding-administrator-rejects-over-limit-pixel-count",

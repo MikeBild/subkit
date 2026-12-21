@@ -9,6 +9,7 @@ import { Script } from "node:vm";
 import { decisionGoals, selectGoals } from "./decision-goals.mjs";
 import { batchGoals } from "./batch-goals.mjs";
 import { additionalGoals } from "./additional-goals.mjs";
+import { berlinCutoff, consumeBerlinCutoff } from "./berlin-cutoff.mjs";
 import { PIN } from '../release-pin.mjs';
 
 const delivery = process.env.QA_BUSINESS_DELIVERY === "1";
@@ -54,8 +55,9 @@ const baselineGoals = [
     input:{csv:"name,note\r\nAda,\"Line one\nLine two\""}, expected:"{\"name\":\"Ada\",\"note\":\"Line one\\nLine two\",\"formulaSafe\":true}",
     expression:`const parsed=sk.csv.parse(input.input.csv,{header:true});const r=sk.csv.parse(sk.csv.stringify(parsed,{header:true}),{header:true});const rendered=sk.csv.stringify([["=1+1"]],{header:false});return {result_markdown:JSON.stringify({name:r[0].name,note:r[0].note,formulaSafe:rendered===JSON.stringify("'=1+1")})};` },
   { id:"berlin-booking-cutoff", persona:"Booking operations planner", title:"Resolve a Berlin DST booking cutoff with an explicit earlier occurrence",
-    input:{local_cutoff:"2024-10-27T02:30:00"}, expected:"2024-10-27T00:30:00Z",
-    expression:'return {result_markdown:sk.date.parse(input.input.local_cutoff,{zone:"Europe/Berlin",disambiguation:"earlier"}).instant};' },
+    input:{local_cutoff:berlinCutoff.wall}, expected:berlinCutoff.instant,
+    expression:'return {result_markdown:sk.date.parse(input.input.local_cutoff,{zone:"Europe/Berlin",disambiguation:"earlier"}).instant};',
+    async consumer(proof) { return consumeBerlinCutoff(proof); } },
   { id:"inventory-sku-reconciliation", persona:"Warehouse controller", title:"Reconcile inventory changes by unique SKU",
     input:{expected:[{sku:"A1",quantity:4},{sku:"B2",quantity:2}],counted:[{sku:"A1",quantity:4},{sku:"B2",quantity:3},{sku:"C3",quantity:1}]},
     expected:'{"added":[{"sku":"C3","quantity":1}],"removed":[],"updated":[{"key":"B2","before":{"sku":"B2","quantity":2},"after":{"sku":"B2","quantity":3}}]}',
