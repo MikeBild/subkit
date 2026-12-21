@@ -322,6 +322,7 @@ function buildTaskDetailChecks(): Record<string, Record<string, DetailCheck>> {
       previous_state: runState,
       turns_used: taskCount,
       duration_ms: taskCount,
+      result_basis_run_id: nullable(detailId),
     },
     "task_run.failed": {
       previous_state: runState,

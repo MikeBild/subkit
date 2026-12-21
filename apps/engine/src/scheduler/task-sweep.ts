@@ -139,6 +139,7 @@ export async function sweepTenantTasks(
         api.taskRunConversationPrepared(),
         or(
           inArray(taskRuns.state, ["running", "waiting", "sleeping"]),
+          and(eq(taskRuns.state, "result_ready"), api.hasConfirmedSetup()),
           and(
             eq(taskRuns.state, "result_ready"),
             sql`EXISTS (

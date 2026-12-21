@@ -219,6 +219,10 @@ export const TaskRunSchema = z
     result_ready_at: Timestamp.nullable(),
     completed_at: Timestamp.nullable(),
     completed_by: Id.nullable(),
+    result_basis_run_id: Id.nullable().openapi({
+      description:
+        "The earlier run of the same task setup whose result a person confirmed. Set when this run finished without a new confirmation.",
+    }),
     ended_at: Timestamp.nullable(),
     created_at: Timestamp,
     updated_at: Timestamp,

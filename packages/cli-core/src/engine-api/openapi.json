@@ -39499,6 +39499,14 @@
             ],
             "format": "uuid"
           },
+          "result_basis_run_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The earlier run of the same task setup whose result a person confirmed. Set when this run finished without a new confirmation."
+          },
           "ended_at": {
             "type": [
               "string",
@@ -39538,6 +39546,7 @@
           "result_ready_at",
           "completed_at",
           "completed_by",
+          "result_basis_run_id",
           "ended_at",
           "created_at",
           "updated_at"
@@ -39832,6 +39841,14 @@
             ],
             "format": "uuid"
           },
+          "result_basis_run_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The earlier run of the same task setup whose result a person confirmed. Set when this run finished without a new confirmation."
+          },
           "ended_at": {
             "type": [
               "string",
@@ -39884,6 +39901,7 @@
           "result_ready_at",
           "completed_at",
           "completed_by",
+          "result_basis_run_id",
           "ended_at",
           "created_at",
           "updated_at",

@@ -144,11 +144,16 @@ export const taskRuns = pgTable(
     result_ready_at: timestamp("result_ready_at", { withTimezone: true }),
     completed_at: timestamp("completed_at", { withTimezone: true }),
     completed_by: uuid("completed_by"),
+    result_basis_run_id: uuid("result_basis_run_id"),
+    result_rejected_at: timestamp("result_rejected_at", { withTimezone: true }),
     ended_at: timestamp("ended_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
     uniqueIndex("task_runs_tenant_id_key").on(t.tenant_id, t.id),
+    index("task_runs_tenant_task_fingerprint_confirmed_idx")
+      .on(t.tenant_id, t.task_id, t.fingerprint, t.completed_at.desc())
+      .where(sql`${t.state} = 'completed' AND ${t.completed_by} IS NOT NULL`),
     index("task_runs_tenant_task_created_idx").on(t.tenant_id, t.task_id, t.created_at.desc()),
     index("task_runs_tenant_conversation_idx").on(t.tenant_id, t.conversation_id),
     uniqueIndex("task_runs_one_run_per_conversation_key")
