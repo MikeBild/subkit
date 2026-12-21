@@ -2,15 +2,15 @@
 
 Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
 
-**Goal:** Zwei App-Deployments vor einer Änderung eindeutig zuordnen  
-**Who:** Workspace-Administrator  
-**Given:** Signierter Linux-Release, synthetische App-Caller, zwei parallele Deployments und eigener Empfänger. Unabhängige HTTP-, Ledger- und Empfängerbelege.  
-**When:** Produkt- und Vorschau-App separat mit der signierten CLI öffnen und Identitäten, Workflow, Bereitschaft und Nutzung gegen HTTP und Ledger lesen.  
-**Read back through:** Cockpit und unabhängige HTTP-Rücklesung  
-**Status:** spec only, waiting for a harness
+**Goal:** Attribute two app deployments unambiguously before a change  
+**Who:** Workspace administrator  
+**Given:** A signed Linux release, synthetic app callers, two parallel deployments and a dedicated receiver. Independent HTTP, ledger and receiver evidence.  
+**When:** Open the production app and the preview app separately with the signed CLI and read identities, workflow, readiness and usage against HTTP and the ledger.  
+**Read back through:** Cockpit and an independent HTTP read-back  
+**Status:** automated · suite `launcher-qa14484-cockpit`
 
 **Then (acceptance criteria):**
 
-1. Pro App stimmen Caller und Workflow mit den HTTP-Daten überein. Bereitschaft und Nutzung sind dem richtigen Deployment zugeordnet.
+1. For each app, the caller and the workflow match the HTTP data. Readiness and usage are attributed to the correct deployment.
 
-Harness: [`qa/exploratory/app-lifecycle/journey.mjs`](../../../qa/exploratory/app-lifecycle/journey.mjs)
+Harness: [`qa/cockpit/qa14484/journey.mjs`](../../../qa/cockpit/qa14484/journey.mjs)

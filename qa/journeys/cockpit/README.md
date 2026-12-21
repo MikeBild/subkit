@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-681 journeys, 313 automated. Generated from `qa/journeys/catalog.json`.
+681 journeys, 316 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -12,9 +12,9 @@
 | [airtable-inventory-use-unchanged-published-recipes](airtable-inventory-use-unchanged-published-recipes.md) | Veröffentlichte Airtable-Rezepte unverändert mit aktivem Connector verwenden | automated |
 | [anonymous-feedback-retry-after-lost-acceptance](anonymous-feedback-retry-after-lost-acceptance.md) | Keep an anonymous report exactly once after a lost acceptance | automated |
 | [api-caller-sees-product-health-turn-false-when-authority-is-consumed](api-caller-sees-product-health-turn-false-when-authority-is-consumed.md) | Observe product health when a live authority runs out | automated |
-| [app-operator-inspects-separate-deployments](app-operator-inspects-separate-deployments.md) | Zwei App-Deployments vor einer Änderung eindeutig zuordnen | spec only |
-| [app-operator-restores-target-deployment-with-preview-continuity](app-operator-restores-target-deployment-with-preview-continuity.md) | Ein Ziel-Deployment zurückrollen und die parallele Vorschau verfügbar halten | spec only |
-| [approval-delegate-existing-choice-gains-eligibility-after-role-change](approval-delegate-existing-choice-gains-eligibility-after-role-change.md) | Gespeicherte Vertretung nach autorisierter Rollenänderung einsetzen | spec only |
+| [app-operator-inspects-separate-deployments](app-operator-inspects-separate-deployments.md) | Attribute two app deployments unambiguously before a change | automated |
+| [app-operator-restores-target-deployment-with-preview-continuity](app-operator-restores-target-deployment-with-preview-continuity.md) | Roll back one target deployment and keep the parallel preview available | automated |
+| [approval-delegate-existing-choice-gains-eligibility-after-role-change](approval-delegate-existing-choice-gains-eligibility-after-role-change.md) | Use a saved delegate after an authorized role change | automated |
 | [approval-owner-invite-and-activate-new-delegate](approval-owner-invite-and-activate-new-delegate.md) | Neu eingeladene Freigabevertretung übernimmt die offene Entscheidung | spec only |
 | [approval-policy-audit-source-omitted](approval-policy-audit-source-omitted.md) | Herkunft eines Richtlinienwechsels im Audit unterscheiden | automated |
 | [asana-assign-selected-task-to-correct-identity](asana-assign-selected-task-to-correct-identity.md) | Ausgewählte Aufgabe der richtigen gleichnamigen Person zuweisen | automated |
