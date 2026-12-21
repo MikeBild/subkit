@@ -41,7 +41,7 @@ import type { DecisionFailure } from "../model/decision-failure";
 import { askAgainCallId } from "../model/expired-request";
 import { NO_LIVE_REVIEWS, textFromPart } from "../model/labels";
 import { reauthToResume } from "../model/reauth";
-import { runApprovalAnchors } from "../model/run-approval";
+import { repeatedAbstentions, runApprovalAnchors } from "../model/run-approval";
 import { optimisticUiMessage } from "../model/session";
 import { skillFromAnswerPrompt } from "../model/skill-from-answer";
 import { messageIdFromHash, tasksBySourceMessage } from "../model/source-tasks";
@@ -169,6 +169,7 @@ export function ChatTranscript({
     ),
   );
   const runApprovals = runApprovalAnchors(transcriptTools);
+  const abstentionRepeats = repeatedAbstentions(messages);
   const askAgainId = pendingToolCallIds.size > 0 ? null : askAgainCallId(transcriptTools);
   useSignInFinished((finished) => {
     if (pendingDecision && oauthSignInCompletes(pendingDecision, finished)) {
@@ -337,6 +338,7 @@ export function ChatTranscript({
                         onOpenFile={openStoredFile}
                         liveReviews={liveReviewCalls}
                         runApprovalFor={(callId) => runApprovals.get(callId) ?? null}
+                        repeatedAbstention={(callId) => abstentionRepeats.get(callId) ?? null}
                         onSuggest={onSuggest}
                         onAutomationAdjust={(workflowId) =>
                           void submitTurn(t("authority.adjustPrompt"), [
