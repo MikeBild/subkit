@@ -1,6 +1,6 @@
 # Desktop journeys
 
-101 journeys, 95 automated. Generated from `qa/journeys/catalog.json`.
+101 journeys, 98 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -102,6 +102,6 @@
 | [desktop-private-address-refused-without-ask](desktop-private-address-refused-without-ask.md) | A private address stays refused in the chat | automated |
 | [desktop-allow-app-from-ask-then-step-runs](desktop-allow-app-from-ask-then-step-runs.md) | Allowing an app in the ask lets the retried chat step run | known failing |
 | [desktop-decline-app-ask-nothing-done](desktop-decline-app-ask-nothing-done.md) | Declining the app ask leaves the app untouched | automated |
-| [desktop-terminal-never-asked](desktop-terminal-never-asked.md) | Terminal is never offered in the ask | spec only |
-| [desktop-new-website-keeps-runner-running](desktop-new-website-keeps-runner-running.md) | Allowing a website keeps an open chat browser session running | spec only |
-| [desktop-allowed-app-survives-relaunch](desktop-allowed-app-survives-relaunch.md) | An app allowed from the ask is still allowed after a relaunch | spec only |
+| [desktop-terminal-never-asked](desktop-terminal-never-asked.md) | Terminal is never offered in the ask | automated |
+| [desktop-new-website-keeps-runner-running](desktop-new-website-keeps-runner-running.md) | Allowing a website keeps an open chat browser session running | automated |
+| [desktop-allowed-app-survives-relaunch](desktop-allowed-app-survives-relaunch.md) | An app allowed from the ask is still allowed after a relaunch | automated |
