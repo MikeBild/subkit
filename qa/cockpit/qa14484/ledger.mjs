@@ -9,7 +9,7 @@ try {
   const rows = await sql.begin("read only", tx =>
     tx`SELECT product_id, bucket, principal_id::text AS principal_id, unit_key, state, metered, billable,
          charged_execution_id::text AS charged_execution_id
-       FROM caller_budget_units WHERE product_id IN ${sql(products)} ORDER BY product_id, unit_key`);
+       FROM subkit.caller_budget_units WHERE product_id IN ${sql(products)} ORDER BY product_id, unit_key`);
   process.stdout.write(JSON.stringify(rows) + "\n");
 } finally {
   await sql.close();

@@ -268,6 +268,7 @@ const ids0 = rows => (Array.isArray(rows) ? rows : rows?.items ?? rows?.users ??
 
 async function inspectionJourney() {
   const d = await deployApps();
+  step('inspect: ledger');
   const ledger = d.ledger();
   const listed = (await api('/v1/apps', { key: d.admin, expect: 200 })).data;
   const cliList = json(d.cli('apps', 'list', '--json'));
@@ -319,10 +320,13 @@ async function restoreJourney() {
   step('restore: Cockpit revocation');
   // The human revokes the current production approval in the workflow's Approvals section.
   const page = d.page;
-  await page.goto(base + '/cockpit/workflows/' + apps.A.workflow);
-  await testId(page, 'workflow-overview').waitFor();
-  await page.getByTestId('workflow-section-approvals').getByRole('button', { name: 'Approvals', exact: true }).click();
-  await testId(page, 'authority-current').waitFor();
+  // The workflow page's own link to its Approvals section (#workflow-section-approvals) opens it.
+  await page.goto(base + '/cockpit/workflows/' + apps.A.workflow + '#workflow-section-approvals');
+  await testId(page, 'workflow-section-approvals').waitFor();
+  const active = testId(page, 'authority-current');
+  if (!(await active.waitFor({ timeout: 5000 }).then(() => true, () => false)))
+    await page.getByTestId('workflow-section-approvals').getByRole('button', { name: 'Approvals', exact: true }).click();
+  await active.waitFor();
   await testId(page, 'authority-current-revoke').click();
   const confirm = testId(page, 'authority-revoke-confirm');
   await confirm.waitFor();
@@ -473,7 +477,11 @@ try {
     step('');
     let row;
     try { row = await journeys[index](); }
-    catch (error) { row = { status: 'failed', expected: expected[index], actual: (stage ? stage + ': ' : '') + String(error.message).split('\n')[0] }; }
+    catch (error) {
+      const pages = (browser?.contexts() ?? []).flatMap(context => context.pages());
+      for (const [n, page] of pages.entries()) await page.screenshot({ path: out + '/' + id + '-interrupted-' + n + '.png' }).catch(() => {});
+      row = { status: 'failed', expected: expected[index], actual: (stage ? stage + ': ' : '') + String(error.message).split('\n')[0] };
+    }
     attempts.push({ id, ...row, evidence: [id + '.observation.json', id + '.png'] });
   }
 } catch (error) {
