@@ -90,6 +90,8 @@ function auditDetails(
       return { turns_used: run.turns_used };
     case AuditAction.TASK_RUN_FAILED:
       return { ...ended, failure_code: run.failure_code };
+    case AuditAction.TASK_RUN_COMPLETED:
+      return { ...ended, result_basis_run_id: run.result_basis_run_id };
     case AuditAction.TASK_RUN_ABORT_REQUESTED:
       return { previous_state: prior.state };
     case AuditAction.TASK_RUN_ABORTED:

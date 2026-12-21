@@ -181,6 +181,9 @@ export const tasksEn = {
   "tasks.run.fact.nextCheck": "Next check",
   "tasks.run.fact.reason": "Why it waits",
   "tasks.run.fact.failure": "What happened",
+  "tasks.run.fact.result": "Result",
+  "tasks.run.result.bySetup":
+    "Finished on its own. You confirmed the result of this setup in an earlier run.",
   "tasks.run.noConversation": "The conversation of this run no longer exists.",
   "tasks.run.technical.id": "Run ID",
   "tasks.run.technical.trace": "Trace ID",
@@ -206,6 +209,8 @@ export const tasksEn = {
   "tasks.review.titleNamed": "Review result of “{name}”",
   "tasks.review.line":
     "Look at the result in the conversation, then decide whether the task is done.",
+  "tasks.review.once":
+    "You decide once: after “Looks good”, later runs of this task finish on their own until you change the task.",
   "tasks.review.open": "View result",
   "tasks.review.accept": "Looks good",
   "tasks.review.reject": "Needs more work",
@@ -307,6 +312,7 @@ export const tasksEn = {
   "tasks.history.run.resumed": "Run continued",
   "tasks.history.run.result_ready": "Result ready",
   "tasks.history.run.completed": "Result confirmed",
+  "tasks.history.run.completedBySetup": "Finished on its own, as confirmed for this setup",
   "tasks.history.run.failed": "Run failed",
   "tasks.history.run.abort_requested": "Stop requested",
   "tasks.history.run.aborted": "Run stopped",
@@ -505,6 +511,9 @@ export const tasksDe: Record<keyof typeof tasksEn, string> = {
   "tasks.run.fact.nextCheck": "Nächste Prüfung",
   "tasks.run.fact.reason": "Worauf er wartet",
   "tasks.run.fact.failure": "Was passiert ist",
+  "tasks.run.fact.result": "Ergebnis",
+  "tasks.run.result.bySetup":
+    "Von selbst abgeschlossen. Das Ergebnis dieser Einrichtung hast du bei einem früheren Run bestätigt.",
   "tasks.run.noConversation": "Die Unterhaltung zu diesem Run gibt es nicht mehr.",
   "tasks.run.technical.id": "Run-Kennung",
   "tasks.run.technical.trace": "Trace-ID",
@@ -532,6 +541,8 @@ export const tasksDe: Record<keyof typeof tasksEn, string> = {
   "tasks.review.titleNamed": "Ergebnis von „{name}“ prüfen",
   "tasks.review.line":
     "Sieh dir das Ergebnis in der Unterhaltung an und entscheide dann, ob die Aufgabe erledigt ist.",
+  "tasks.review.once":
+    "Du entscheidest einmal: Nach „Passt“ schließen spätere Runs dieser Aufgabe von selbst ab, bis du die Aufgabe änderst.",
   "tasks.review.open": "Ergebnis ansehen",
   "tasks.review.accept": "Passt",
   "tasks.review.reject": "Nacharbeiten",
@@ -636,6 +647,8 @@ export const tasksDe: Record<keyof typeof tasksEn, string> = {
   "tasks.history.run.resumed": "Run fortgesetzt",
   "tasks.history.run.result_ready": "Ergebnis liegt vor",
   "tasks.history.run.completed": "Ergebnis bestätigt",
+  "tasks.history.run.completedBySetup":
+    "Von selbst abgeschlossen, wie für diese Einrichtung bestätigt",
   "tasks.history.run.failed": "Run fehlgeschlagen",
   "tasks.history.run.abort_requested": "Abbruch angefordert",
   "tasks.history.run.aborted": "Run abgebrochen",

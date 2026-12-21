@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "ef8a8387421fc81ec65f58cf9f08e67cc336a14b",
+  "source": "a340371f2ec120a9b877257c3a068dd0f9f730d3",
   "releases": [
     {
       "version": "v1.0.0",
@@ -3020,13 +3020,20 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "**SubKit asks whether it should notify you.** SubKit Desktop asks once, and you can change your answer any time in the settings.",
         "**The notification switch works on a new installation.** Turning it on in the Cockpit takes effect and shows an example."
       ]
+    },
+    {
+      "version": "v14.18.5",
+      "notes": [
+        "give the notification bell a working switch in the desktop app (#1634)"
+      ],
+      "highlights": [
+        "**The notification bell has a working switch in SubKit Desktop.** You turn the app’s notifications on or off right there, and the settings and your profile show the same state."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
-    "notes": [
-      "give the notification bell a working switch in the desktop app (#1634)"
-    ],
+    "notes": [],
     "highlights": null
   },
   "highlights": {
@@ -3499,6 +3506,10 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     ],
     "14.18.5": [
       "**The notification bell has a working switch in SubKit Desktop.** You turn the app’s notifications on or off right there, and the settings and your profile show the same state."
+    ],
+    "14.18.6": [
+      "**You confirm a task’s result once.** After you confirm the first result of a task, later runs of the same task finish on their own and no longer wait for you. They show that they finished because of your earlier confirmation.",
+      "**SubKit asks again only when something changed.** A change to the task or a result you sent back with “Needs more work” makes the next result wait for you again."
     ]
   }
 };
