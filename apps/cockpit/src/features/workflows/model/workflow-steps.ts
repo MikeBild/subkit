@@ -14,6 +14,7 @@ export type StepEssence =
   | { kind: "branch"; when: string; thenSteps: string[]; elseSteps: string[] }
   | { kind: "model"; prompt: string | null }
   | { kind: "web_search"; query: string | null }
+  | { kind: "notify_once"; itemsFrom: string | null; commitAfter: string | null }
   | { kind: "parallel"; branches: string[][] }
   | { kind: "call"; workflowId: string | null; slug: string | null }
   | { kind: "wait"; durationMs: number | null }
@@ -71,6 +72,7 @@ const STEP_KIND_KEYS: Record<string, TranslationKey> = {
   parallel: "workflow.kind.parallel",
   model: "workflow.kind.askAi",
   web_search: "workflow.kind.askAi",
+  notify_once: "workflow.kind.notifyOnce",
 };
 
 export interface StepKindSource {
@@ -333,6 +335,16 @@ function readKind(
           ...json("workflow.block.outputSchema", raw.output_schema),
         ],
       };
+    case "notify_once":
+      return {
+        essence: {
+          kind: "notify_once",
+          itemsFrom: text(raw.items_from),
+          commitAfter: text(raw.commit_after),
+        },
+        facts: [],
+        blocks: [],
+      };
     case "parallel":
       return {
         essence: {
@@ -461,6 +473,8 @@ export function stepEssenceText(
         return firstLine(essence.prompt ?? "") || t("workflow.kind.askAi");
       case "web_search":
         return firstLine(essence.query ?? "") || t("workflow.kind.askAi");
+      case "notify_once":
+        return [t("workflow.kind.notifyOnce"), essence.itemsFrom].filter(Boolean).join(" · ");
       case "parallel":
         return t("workflow.essence.parallel", {
           branches: essence.branches.map((branch) => list(branch)).join(" ‖ "),
