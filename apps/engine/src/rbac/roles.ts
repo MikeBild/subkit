@@ -188,7 +188,8 @@ export async function listRolePermissions(
         eq(rolePermissions.role_id, role_id),
         or(isNull(rolesTable.tenant_id), eq(rolesTable.tenant_id, tenant_id)),
       ),
-    );
+    )
+    .orderBy(sql`${permissionsTable.name} collate "C"`);
   return rows.map((r) => r.name);
 }
 
