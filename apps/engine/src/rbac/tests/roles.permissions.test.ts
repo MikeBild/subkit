@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { rolePermissions, tenants } from "../../db/schema/index.ts";
 import { isOperatorPermission } from "../catalog.ts";
 import {
@@ -191,6 +191,48 @@ describe("listRolePermissions", () => {
     expect(
       (await listRolePermissions(world.db, world.tenantA, world.adminRoleId)).length,
     ).toBeGreaterThan(0);
+  });
+
+  test("bug #1657: a role's permissions come back in code-point order under any database collation", async () => {
+    const { role } = await holderOf("list-perms-order");
+    for (const permission of [
+      "task_run:read",
+      "workflow:read",
+      "mcp_external_tool:invoke",
+      "audit:read",
+      "task:write",
+      "mcp:read",
+    ])
+      await grantPermissionToRole(world.db, world.tenantA, role.id, permission);
+    const linguistic = await world.db.execute<{ collname: string }>(
+      sql`select collname from pg_collation where collname = 'en-x-icu'`,
+    );
+    const collations = ["C", ...linguistic.rows.map((row) => row.collname)];
+    try {
+      for (const collation of collations) {
+        await world.db.execute(
+          sql.raw(`alter table permissions alter column name type text collate "${collation}"`),
+        );
+        expect({
+          collation,
+          permissions: await listRolePermissions(world.db, world.tenantA, role.id),
+        }).toEqual({
+          collation,
+          permissions: [
+            "audit:read",
+            "mcp:read",
+            "mcp_external_tool:invoke",
+            "task:write",
+            "task_run:read",
+            "workflow:read",
+          ],
+        });
+      }
+    } finally {
+      await world.db.execute(
+        sql`alter table permissions alter column name type text collate "default"`,
+      );
+    }
   });
 
   test("another tenant's role permissions are invisible", async () => {
