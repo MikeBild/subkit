@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-681 journeys, 316 automated. Generated from `qa/journeys/catalog.json`.
+681 journeys, 319 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -15,15 +15,15 @@
 | [app-operator-inspects-separate-deployments](app-operator-inspects-separate-deployments.md) | Attribute two app deployments unambiguously before a change | automated |
 | [app-operator-restores-target-deployment-with-preview-continuity](app-operator-restores-target-deployment-with-preview-continuity.md) | Roll back one target deployment and keep the parallel preview available | automated |
 | [approval-delegate-existing-choice-gains-eligibility-after-role-change](approval-delegate-existing-choice-gains-eligibility-after-role-change.md) | Use a saved delegate after an authorized role change | automated |
-| [approval-owner-invite-and-activate-new-delegate](approval-owner-invite-and-activate-new-delegate.md) | Neu eingeladene Freigabevertretung übernimmt die offene Entscheidung | spec only |
+| [approval-owner-invite-and-activate-new-delegate](approval-owner-invite-and-activate-new-delegate.md) | A newly invited approval delegate takes over the open decision | automated |
 | [approval-policy-audit-source-omitted](approval-policy-audit-source-omitted.md) | Herkunft eines Richtlinienwechsels im Audit unterscheiden | automated |
 | [asana-assign-selected-task-to-correct-identity](asana-assign-selected-task-to-correct-identity.md) | Ausgewählte Aufgabe der richtigen gleichnamigen Person zuweisen | automated |
 | [asana-collaborator-updates-comments-and-completes](asana-collaborator-updates-comments-and-completes.md) | Übergebene Aufgabe kommentieren und abschließen | automated |
 | [asana-select-workspace-project-and-task](asana-select-workspace-project-and-task.md) | Richtige Asana-Aufgabe unter gleich benannten Projekten öffnen | automated |
 | [audit-investigate-failed-prod-run-and-reopen-actor-export](audit-investigate-failed-prod-run-and-reopen-actor-export.md) | Fehlgeschlagenen Produktionslauf untersuchen und Start-Audit exportieren | automated |
-| [auditor-reopen-filtered-event-across-timezones](auditor-reopen-filtered-event-across-timezones.md) | Gefiltertes Audit-Ereignis per Link wiederfinden | spec only |
+| [auditor-reopen-filtered-event-across-timezones](auditor-reopen-filtered-event-across-timezones.md) | Find a filtered audit event again through its link | automated |
 | [branding-customize-visible-theme-logos](branding-customize-visible-theme-logos.md) | Untertitel, Palette und Theme-Logos veröffentlichen | automated |
-| [branding-discard-unpublished-unicode-preview](branding-discard-unpublished-unicode-preview.md) | Preview and abandon an unpublished Unicode subtitle | spec only |
+| [branding-discard-unpublished-unicode-preview](branding-discard-unpublished-unicode-preview.md) | Preview and abandon an unpublished Unicode subtitle | automated |
 | [branding-keeps-signed-out-login-at-product-default](branding-keeps-signed-out-login-at-product-default.md) | Keep the signed-out login at the product appearance | spec only |
 | [branding-preserve-accessible-attribution-after-customization](branding-preserve-accessible-attribution-after-customization.md) | Retain accessible SubKit attribution after customization | spec only |
 | [branding-reset-restores-defaults-and-can-reapply](branding-reset-restores-defaults-and-can-reapply.md) | Branding zurücksetzen und erneut anwenden | automated |

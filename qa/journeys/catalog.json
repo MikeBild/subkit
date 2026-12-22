@@ -6818,6 +6818,31 @@
         "approval-delegate-existing-choice-gains-eligibility-after-role-change"
       ]
     },
+    "launcher-qa14489-cockpit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cockpit/qa14489/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "approval-owner-invite-and-activate-new-delegate",
+        "auditor-reopen-filtered-event-across-timezones",
+        "branding-discard-unpublished-unicode-preview"
+      ]
+    },
     "launcher-qa14476-desktop-chat": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -11203,16 +11228,21 @@
       "id": "approval-owner-invite-and-activate-new-delegate",
       "surface": "cockpit",
       "persona": "Workspace administrator and invited member",
-      "goal": "Neu eingeladene Freigabevertretung übernimmt die offene Entscheidung",
+      "goal": "A newly invited approval delegate takes over the open decision",
       "given": "Managed Cloud, verified signed Engine and Cockpit, bundled mock, disposable invite and members, independent identity and attention readback.",
       "action": "Prepare an unknown teammate’s invitation in Setup, reopen after CLI join and retry the consumed link.",
       "expected": "An unused invitation keeps the same pending decision with the administrator. Joining as Member makes that person eligible and routes the original item without resaving the preference.",
-      "readback": "The same attention item gained the new member as waiting_on after join. The saved preference timestamp was unchanged and a fresh browser rejected link reuse.",
+      "readback": "The same attention item gained the new member as waiting_on after the join. The saved preference timestamp was unchanged and a fresh browser rejected reuse of the link.",
       "channel": "Signed Cockpit Chromium, Linux CLI and HTTP",
-      "status": "spec-only",
+      "source": {
+        "path": "qa/cockpit/qa14489/journey.mjs",
+        "line": null
+      },
+      "status": "automated",
       "criteria": [
         "An unused invitation keeps the same pending decision with the administrator. Joining as Member makes that person eligible and routes the original item without resaving the preference."
-      ]
+      ],
+      "suite": "launcher-qa14489-cockpit"
     },
     {
       "id": "approval-policy-audit-source-omitted",
@@ -11317,21 +11347,22 @@
     {
       "id": "auditor-reopen-filtered-event-across-timezones",
       "surface": "cockpit",
-      "persona": "Audit-Mitglied",
-      "goal": "Gefiltertes Audit-Ereignis per Link wiederfinden",
-      "given": "Normaler UI-Link ohne künstliche überlange Aktionsliste; keine Aussage zur Aktivierung der als Ereignis erfassten Einstellung.",
-      "action": "Entscheidungen und Zeitraum wählen, Ereignis öffnen und URL in frischen Sitzungen in UTC und Tokio laden.",
-      "expected": "Zeitfenster, Entscheidungsfilter und ausgewähltes Ereignis bleiben erhalten. Lokale Darstellung wechselt ohne geänderte UTC-Grenzen.",
-      "readback": "Zwei Runden zeigten 36 angefragte Entscheidungsaktionen und dieselben zwei Zielereignisse. Tokio zeigte 03:27–03:28 statt 18:27–18:28 UTC. Der Gegenzeitraum schloss beide aus.",
-      "channel": "Cockpit und HTTP",
+      "persona": "Audit member",
+      "goal": "Find a filtered audit event again through its link",
+      "given": "A normal UI link without an artificially overlong action list; no statement about whether the setting recorded as the event is activated.",
+      "action": "Select decisions and a time range, open an event and load the URL in fresh sessions in UTC and in Tokyo.",
+      "expected": "The time window, the decision filter and the selected event are preserved. The local display changes without changing the UTC boundaries.",
+      "readback": "Two rounds showed 36 requested decision actions and the same two target events. Tokyo showed 03:27–03:28 instead of 18:27–18:28 UTC. The opposite time range excluded both.",
+      "channel": "Cockpit and HTTP",
       "source": {
-        "path": "qa/cockpit-smoke/audit-persistence.mjs",
+        "path": "qa/cockpit/qa14489/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Zeitfenster, Entscheidungsfilter und ausgewähltes Ereignis bleiben erhalten. Lokale Darstellung wechselt ohne geänderte UTC-Grenzen."
-      ]
+        "The time window, the decision filter and the selected event are preserved. The local display changes without changing the UTC boundaries."
+      ],
+      "suite": "launcher-qa14489-cockpit"
     },
     {
       "id": "branding-customize-visible-theme-logos",
@@ -11361,16 +11392,17 @@
       "given": "Managed Cloud, signed Engine, isolated Compose project and synthetic workspace.",
       "action": "Edit the subtitle locally, compare branding during the draft, reload the editor and read the saved branding again.",
       "expected": "The Unicode subtitle is rendered in the local preview and abandoning it leaves the saved revision and subtitle unchanged.",
-      "readback": "Signed release retest. Observed: {\"previewText\": \"Synthetic Branding Team\\nGrüße aus Zürich · 東京\\nOverview\\nSettings\\nWorkflows\\n\\npowered by SubKit\\n\\nSynthetic Branding Team\\nGrüße aus Zürich · 東京\\nOverview\\nSettings\\nWorkflows\\n\\npowered by SubKit\\n\\nView on a phone\\n\\nSynthetic Branding Team\\nGrüße aus Zürich · 東京\\nOverview\\nSettings\\n\\npowered by SubKit\", \"baseline\": {\"revision\": 0, \"subtitle\": null}, \"during\": {\"revision\": 0, \"subtitle\": null}, \"reopened\": \"\", \"after\": {\"revision\": 0, \"subtitle\": null}}",
+      "readback": "Signed release retest: the local preview rendered the Unicode subtitle; the saved branding stayed at revision 0 without a subtitle during the draft and after the reload, and the reloaded editor showed an empty subtitle.",
       "channel": "Cockpit and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/exploratory/settings-preview/journey.mjs",
-        "line": 168
+        "path": "qa/cockpit/qa14489/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The Unicode subtitle is rendered in the local preview and abandoning it leaves the saved revision and subtitle unchanged."
-      ]
+      ],
+      "suite": "launcher-qa14489-cockpit"
     },
     {
       "id": "branding-keeps-signed-out-login-at-product-default",
