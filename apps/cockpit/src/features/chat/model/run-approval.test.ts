@@ -154,6 +154,43 @@ describe("repeatedAbstentions", () => {
     expect(repeats.get("c-abstain")).toEqual({ reason: true, suggestion: false });
   });
 
+  test("reads a stored step whose result is a separate part", () => {
+    const stored = {
+      role: "assistant",
+      parts: [
+        {
+          type: "tool_call",
+          call_id: "c-stored",
+          tool: "cannot_help",
+          input: {
+            reason: "I cannot read the page.",
+            suggest_alternative: "Send a screenshot of the offer.",
+          },
+        },
+        {
+          type: "tool_result",
+          call_id: "c-stored",
+          tool: "cannot_help",
+          outcome: "success",
+          output: {
+            ok: true,
+            data: {
+              abstained: true,
+              reason: "I cannot read the page.",
+              suggest_alternative: "Send a screenshot of the offer.",
+            },
+          },
+        },
+      ],
+    };
+    const repeats = repeatedAbstentions([
+      asked,
+      stored,
+      said("I cannot read the page.\n\nSend a screenshot of the offer."),
+    ]);
+    expect(repeats.get("c-stored")).toEqual({ reason: true, suggestion: true });
+  });
+
   test("ignores answers after the next request and steps without abstention", () => {
     expect(
       repeatedAbstentions([
