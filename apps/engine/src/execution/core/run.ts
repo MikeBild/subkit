@@ -490,6 +490,7 @@ export function sensitiveRunUnsupported(
   const unsafe = steps.some(
     (step) =>
       step.kind === "wait_for_event" ||
+      step.kind === "notify_once" ||
       (step.kind === "request" && Boolean(step.state_write || step.state_read)),
   );
   return (

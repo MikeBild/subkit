@@ -112,7 +112,9 @@ export type StepWarningCode =
   | "mcp_remote_error"
   | "step_failed_continued"
   | "held_preview_no_writes"
-  | "web_search_empty_result";
+  | "web_search_empty_result"
+  | "notify_once_unkeyed"
+  | "notify_once_commit_failed";
 
 export const HELD_PREVIEW_WARNING_CODE = "held_preview_no_writes" as const;
 

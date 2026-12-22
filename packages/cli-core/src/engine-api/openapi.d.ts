@@ -36818,7 +36818,7 @@ export interface components {
             output_transform?: string;
             output_transform_function?: string;
             response_filters?: components["schemas"]["ResponseFilter"][];
-            steps: (components["schemas"]["WebSearchStepOutput"] | components["schemas"]["RequestStepOutput"] | components["schemas"]["TransformStepOutput"] | components["schemas"]["CallStepOutput"] | components["schemas"]["WaitStepOutput"] | components["schemas"]["WaitForEventStepOutput"] | components["schemas"]["BranchStepOutput"] | components["schemas"]["ParallelStepOutput"] | components["schemas"]["ModelStepOutput"])[];
+            steps: (components["schemas"]["WebSearchStepOutput"] | components["schemas"]["NotifyOnceStepOutput"] | components["schemas"]["RequestStepOutput"] | components["schemas"]["TransformStepOutput"] | components["schemas"]["CallStepOutput"] | components["schemas"]["WaitStepOutput"] | components["schemas"]["WaitForEventStepOutput"] | components["schemas"]["BranchStepOutput"] | components["schemas"]["ParallelStepOutput"] | components["schemas"]["ModelStepOutput"])[];
             timeout_ms?: number;
             /** @enum {string} */
             device_offline?: "wait" | "fail";
@@ -36899,6 +36899,50 @@ export interface components {
             max_results?: number;
             /** @description Only search these domains, for example ["tesla.com"]. */
             allowed_domains?: string[];
+        };
+        NotifyOnceStep: {
+            /** @enum {string} */
+            kind: "notify_once";
+            id: string;
+            /**
+             * @default fail
+             * @enum {string}
+             */
+            on_error?: "fail" | "continue";
+            data_selector?: string;
+            timeout_ms?: number;
+            for_each?: string;
+            for_each_concurrency?: number;
+            /** @description Dot path to an earlier step's list of items, such as `score.data`. The step passes on only the items that were not sent within `ttl_days`. */
+            items_from: string;
+            /** @description Field that holds each item's stable key, such as `url` or `listing.id`. Without it the key is `id`, else `url`, else `link`. URLs are compared normalized. Items without a key are left out with a warning. */
+            key?: string;
+            /** @description How many days a sent item stays sent. Defaults to 180. */
+            ttl_days?: number;
+            /** @description Id of the later step that sends the new items, such as the Gmail send. Their keys are recorded only after that step succeeds, so a failed send is retried on the next run. */
+            commit_after: string;
+        };
+        NotifyOnceStepOutput: {
+            /** @enum {string} */
+            kind: "notify_once";
+            id: string;
+            /**
+             * @default fail
+             * @enum {string}
+             */
+            on_error: "fail" | "continue";
+            data_selector?: string;
+            timeout_ms?: number;
+            for_each?: string;
+            for_each_concurrency?: number;
+            /** @description Dot path to an earlier step's list of items, such as `score.data`. The step passes on only the items that were not sent within `ttl_days`. */
+            items_from: string;
+            /** @description Field that holds each item's stable key, such as `url` or `listing.id`. Without it the key is `id`, else `url`, else `link`. URLs are compared normalized. Items without a key are left out with a warning. */
+            key?: string;
+            /** @description How many days a sent item stays sent. Defaults to 180. */
+            ttl_days?: number;
+            /** @description Id of the later step that sends the new items, such as the Gmail send. Their keys are recorded only after that step succeeds, so a failed send is retried on the next run. */
+            commit_after: string;
         };
         RequestStep: components["schemas"]["HttpRequestStep"] | components["schemas"]["GraphqlRequestStep"] | components["schemas"]["SqlRequestStep"] | components["schemas"]["S3RequestStep"] | components["schemas"]["SftpRequestStep"] | components["schemas"]["McpRequestStep"];
         RequestStepOutput: components["schemas"]["HttpRequestStepOutput"] | components["schemas"]["GraphqlRequestStepOutput"] | components["schemas"]["SqlRequestStepOutput"] | components["schemas"]["S3RequestStepOutput"] | components["schemas"]["SftpRequestStepOutput"] | components["schemas"]["McpRequestStepOutput"];
@@ -39770,7 +39814,7 @@ export interface components {
             output_transform?: string;
             output_transform_function?: string;
             response_filters?: components["schemas"]["ResponseFilter"][];
-            steps: (components["schemas"]["WebSearchStep"] | components["schemas"]["RequestStep"] | components["schemas"]["TransformStep"] | components["schemas"]["CallStep"] | components["schemas"]["WaitStep"] | components["schemas"]["WaitForEventStep"] | components["schemas"]["BranchStep"] | components["schemas"]["ParallelStep"] | components["schemas"]["ModelStep"])[];
+            steps: (components["schemas"]["WebSearchStep"] | components["schemas"]["NotifyOnceStep"] | components["schemas"]["RequestStep"] | components["schemas"]["TransformStep"] | components["schemas"]["CallStep"] | components["schemas"]["WaitStep"] | components["schemas"]["WaitForEventStep"] | components["schemas"]["BranchStep"] | components["schemas"]["ParallelStep"] | components["schemas"]["ModelStep"])[];
             timeout_ms?: number;
             /** @enum {string} */
             device_offline?: "wait" | "fail";
@@ -39808,7 +39852,7 @@ export interface components {
             output_transform?: string;
             output_transform_function?: string;
             response_filters?: components["schemas"]["ResponseFilter"][];
-            steps: (components["schemas"]["WebSearchStepOutput"] | components["schemas"]["RequestStepOutput"] | components["schemas"]["TransformStepOutput"] | components["schemas"]["CallStepOutput"] | components["schemas"]["WaitStepOutput"] | components["schemas"]["WaitForEventStepOutput"] | components["schemas"]["BranchStepOutput"] | components["schemas"]["ParallelStepOutput"] | components["schemas"]["ModelStepOutput"])[];
+            steps: (components["schemas"]["WebSearchStepOutput"] | components["schemas"]["NotifyOnceStepOutput"] | components["schemas"]["RequestStepOutput"] | components["schemas"]["TransformStepOutput"] | components["schemas"]["CallStepOutput"] | components["schemas"]["WaitStepOutput"] | components["schemas"]["WaitForEventStepOutput"] | components["schemas"]["BranchStepOutput"] | components["schemas"]["ParallelStepOutput"] | components["schemas"]["ModelStepOutput"])[];
             timeout_ms?: number;
             /** @enum {string} */
             device_offline?: "wait" | "fail";

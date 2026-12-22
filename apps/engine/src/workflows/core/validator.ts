@@ -32,6 +32,10 @@ import { type StepDef, type WorkflowDef, WorkflowDefSchema } from "../types.ts";
 import { cycleIssues } from "./definition.ts";
 import { modelOutputLimitWarnings } from "./model-output-limit-lint.ts";
 import { modelStepValidationErrors } from "./model-step-checks.ts";
+import {
+  notifyOnceStepValidationErrors,
+  reservedStateKeyErrors,
+} from "./notify-once-step-checks.ts";
 import { parseFileValidationErrors } from "./parse-file-checks.ts";
 import { parsePlaceholders } from "./placeholder-parser.ts";
 import { transformInputValidationErrors } from "./transform-input-checks.ts";
@@ -201,6 +205,12 @@ export function validateWorkflowDef(
             },
           }),
         );
+        break;
+      case "notify_once":
+        errors.push(...notifyOnceStepValidationErrors(step, wf.steps, stepOrder, allowForwardRefs));
+        break;
+      case "request":
+        errors.push(...reservedStateKeyErrors(step));
         break;
       case "transform":
         errors.push(...transformInputValidationErrors(step, stepOrder, allowForwardRefs));

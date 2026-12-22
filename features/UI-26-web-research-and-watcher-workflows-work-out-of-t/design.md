@@ -76,3 +76,17 @@ Runtime (`execution/steps/web-search.ts`) is an imperative shell around the pure
 Authority: a web_search step is declared as a model call in the effect manifest (`webSearchCallOf`), with the data paths it sends, so the existing approval boundary and run admission cover it exactly like a model step. A spend-limit refusal fails the step rather than parking the run (parking stays limited to model steps).
 
 Remaining: authoring guidance and the missing-capability offer in chat (UI-11) belong to the AC-9 recipe slice; AC-7 `notify_once` (migration 0061 or later); AC-9 recipe and J1/J2.
+
+## Continuation: notify_once (AC-7)
+
+Step kind `notify_once` (`items_from`, optional `key`, `ttl_days` 1–3650 with default 180, `commit_after`). It sits between the filter/score step and the send step. It reads the list at `items_from`, keys each item by `key` (a dot path) or else by `id`, `url` or `link`, normalizes URL keys with the web_search URL normalization, drops repeats inside the list and items sent within the TTL, and outputs `{ items, new_count, already_sent, unkeyed }`. Items without a key are left out with a `notify_once_unkeyed` warning, because they cannot be recognized on the next run.
+
+Storage: no migration. The ledger lives in the existing encrypted, tenant-scoped `workflow_run_state` table under the reserved key `$notify_once:<step id>`, so tenant erasure, workflow deletion cascade and RLS already cover it. Keys are stored as SHA-256 hashes with their send time, never as URLs. The validator reserves the `$notify_once:` prefix for `state_read`/`state_write`.
+
+Commit: the step registers its fresh keys in the run scope (`$notify_once`) under `commit_after`. The step runner records them only after that step succeeds, is not held, and the run does not hold writes, through `updateWorkflowState`, which serializes concurrent commits of one key with a transaction-scoped advisory lock and merges into the current ledger (expired keys are pruned, newest 5,000 kept). A failed or held send records nothing, so the next run sends the items again. A failing commit after a successful send keeps the step succeeded and adds a `notify_once_commit_failed` warning (the next run may repeat those items; the mail is never lost). Each commit is audited as `state.write` with the send step, the notify_once step and the number of keys.
+
+Save validation: `items_from` names an earlier step; `commit_after` names a later step that is not notify_once and does not use `for_each` (one send for all new items, so success is unambiguous); notify_once itself does not loop. Sensitive runs refuse notify_once like other workflow-state steps.
+
+Assumption: two runs of one watcher that overlap can both send the same new item, because keys are recorded after the send, as the spec requires; the lock only prevents lost ledger updates. Pending commits live in the run scope, so a run that resumes after a process restart between notify_once and its send records nothing and the next run repeats the items (never drops them).
+
+Remaining: AC-9 recipe "Web watcher → email", authoring guidance for `web_search`/feed/`notify_once` and the missing-capability offer (UI-11), and the J1/J2 journeys.

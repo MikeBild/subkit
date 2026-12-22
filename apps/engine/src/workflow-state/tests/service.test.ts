@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { workflows } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
-import { readWorkflowState, writeWorkflowState } from "../service.ts";
+import { readWorkflowState, updateWorkflowState, writeWorkflowState } from "../service.ts";
 
 let ctx: TestDb;
 let tenantA: string;
@@ -125,4 +125,19 @@ describe("workflow-state service", () => {
     const cross = await readWorkflowState(ctx.db, tenantB, workflowA, "aad_check");
     expect(cross).toBeUndefined();
   });
+});
+
+test("concurrent updates of one key each see the previous value, so no update is lost", async () => {
+  const key = "concurrent-ledger";
+  await Promise.all(
+    Array.from({ length: 8 }, (_, index) =>
+      updateWorkflowState(
+        ctx.db,
+        { tenant_id: tenantA, workflow_id: workflowA, key },
+        (current) => [...(Array.isArray(current) ? current : []), index],
+      ),
+    ),
+  );
+  const row = await readWorkflowState(ctx.db, tenantA, workflowA, key);
+  expect(((row?.value as number[]) ?? []).toSorted()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
 });

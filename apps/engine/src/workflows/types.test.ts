@@ -30,6 +30,7 @@ describe("StepSchema — retired `tool` step is rejected", () => {
       "branch",
       "call",
       "model",
+      "notify_once",
       "parallel",
       "request",
       "transform",
@@ -61,6 +62,7 @@ describe("StepSchema — retired `tool` step is rejected", () => {
         connection: "OpenAI",
         output_schema: { type: ["object", "null"] },
       },
+      { ...baseFields, kind: "notify_once", items_from: "score.data", commit_after: "send" },
     ];
     for (const s of samples) {
       const result = StepSchema.safeParse(s);

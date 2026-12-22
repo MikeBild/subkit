@@ -13654,6 +13654,9 @@
                   "$ref": "#/components/schemas/WebSearchStepOutput"
                 },
                 {
+                  "$ref": "#/components/schemas/NotifyOnceStepOutput"
+                },
+                {
                   "$ref": "#/components/schemas/RequestStepOutput"
                 },
                 {
@@ -13924,6 +13927,135 @@
           "query",
           "output_schema",
           "connection",
+          "on_error"
+        ]
+      },
+      "NotifyOnceStep": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "notify_once"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "on_error": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "continue"
+            ],
+            "default": "fail"
+          },
+          "data_selector": {
+            "type": "string"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "for_each": {
+            "type": "string"
+          },
+          "for_each_concurrency": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items_from": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Dot path to an earlier step's list of items, such as `score.data`. The step passes on only the items that were not sent within `ttl_days`."
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Field that holds each item's stable key, such as `url` or `listing.id`. Without it the key is `id`, else `url`, else `link`. URLs are compared normalized. Items without a key are left out with a warning."
+          },
+          "ttl_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650,
+            "description": "How many days a sent item stays sent. Defaults to 180."
+          },
+          "commit_after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the later step that sends the new items, such as the Gmail send. Their keys are recorded only after that step succeeds, so a failed send is retried on the next run."
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "items_from",
+          "commit_after"
+        ]
+      },
+      "NotifyOnceStepOutput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "notify_once"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "on_error": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "continue"
+            ],
+            "default": "fail"
+          },
+          "data_selector": {
+            "type": "string"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "for_each": {
+            "type": "string"
+          },
+          "for_each_concurrency": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items_from": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Dot path to an earlier step's list of items, such as `score.data`. The step passes on only the items that were not sent within `ttl_days`."
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Field that holds each item's stable key, such as `url` or `listing.id`. Without it the key is `id`, else `url`, else `link`. URLs are compared normalized. Items without a key are left out with a warning."
+          },
+          "ttl_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650,
+            "description": "How many days a sent item stays sent. Defaults to 180."
+          },
+          "commit_after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the later step that sends the new items, such as the Gmail send. Their keys are recorded only after that step succeeds, so a failed send is retried on the next run."
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "items_from",
+          "commit_after",
           "on_error"
         ]
       },
@@ -24706,6 +24838,9 @@
                   "$ref": "#/components/schemas/WebSearchStep"
                 },
                 {
+                  "$ref": "#/components/schemas/NotifyOnceStep"
+                },
+                {
                   "$ref": "#/components/schemas/RequestStep"
                 },
                 {
@@ -24857,6 +24992,9 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/WebSearchStepOutput"
+                },
+                {
+                  "$ref": "#/components/schemas/NotifyOnceStepOutput"
                 },
                 {
                   "$ref": "#/components/schemas/RequestStepOutput"
