@@ -204,6 +204,7 @@ async function invitationJourney() {
       await delay(500);
     } while (Date.now() < deadline);
     await reopened.screenshot({ path: out + '/' + ids[0] + '.png' });
+    await closeContext(reopened);
     step('invitation: consumed link');
     const replay = await freshPage();
     const [preview] = await Promise.all([
@@ -278,13 +279,20 @@ async function auditJourney() {
     await page.goto(address);
     return pending;
   };
+  // The filter form lives in a sheet behind the Filters button; the scope sits under More filters.
   const filters = async page => {
     await testId(page, 'audit-workspace').waitFor();
     const form = page.getByTestId('audit-filters').filter({ visible: true });
+    if (!(await form.isVisible())) {
+      await testId(page, 'audit-filter-open').click();
+      await form.waitFor();
+    }
     const more = form.getByTestId('audit-filter-more-toggle');
     if (await more.getAttribute('aria-expanded') !== 'true') await more.click();
     return form;
   };
+  // A timeline row: the list item that holds the event button and its <time datetime>.
+  const eventRows = page => page.locator('li').filter({ has: page.getByTestId('audit-timeline-event') });
   const scopeSelect = form => form.locator('select:has(option[value="decisions"])');
   const apply = async (page, form, matches) => {
     const pending = auditList(page, matches);
@@ -296,18 +304,20 @@ async function auditJourney() {
     const query = new URL(response.url()).searchParams;
     const items = response.status() === 200 ? (await response.json()).items ?? [] : [];
     const form = await filters(page);
-    const rows = page.getByTestId('audit-timeline-event');
+    const rows = eventRows(page);
     for (const event of seeded.filter(event => items.some(item => item.id === event.id)))
       await rows.filter({ has: page.locator('time[datetime="' + event.ts + '"]') }).first().waitFor().catch(() => {});
     const visible = await rows.locator('time').evaluateAll(nodes => nodes.map(node => node.dateTime));
     const address = new URL(page.url());
     const selectedEntry = address.searchParams.get('entry');
     address.searchParams.delete('entry');
+    const shown = { scope: await scopeSelect(form).inputValue(), fromDisplay: await form.getByTestId('audit-from').inputValue(),
+      toDisplay: await form.getByTestId('audit-to').inputValue() };
     await page.screenshot({ path: out + '/' + ids[1] + '-' + name + '.png' });
+    await page.keyboard.press('Escape');
+    await form.waitFor({ state: 'hidden' }).catch(() => {});
     return {
-      zone, http: response.status(), filterAddress: address.pathname + address.search, selectedEntry,
-      scope: await scopeSelect(form).inputValue(),
-      fromDisplay: await form.getByTestId('audit-from').inputValue(), toDisplay: await form.getByTestId('audit-to').inputValue(),
+      zone, http: response.status(), filterAddress: address.pathname + address.search, selectedEntry, ...shown,
       from: query.get('ts_from'), to: query.get('ts_to'), actions: (query.get('action') ?? '').split(',').filter(Boolean),
       eventIds: items.map(item => item.id).sort(),
       watched: Object.fromEntries(seeded.map(event => [event.action, { response: items.some(item => item.id === event.id), visible: visible.includes(event.ts) }])),
@@ -340,7 +350,7 @@ async function auditJourney() {
     r.link = await normalLink(first);
     fail(new URL(r.link.href).origin === base, 'the normal link leaves the Engine');
     step('audit: ' + tag + ' open the event');
-    await first.getByTestId('audit-timeline-entry-open').filter({ has: first.locator('time[datetime="' + entry.ts + '"]') }).click();
+    await eventRows(first).filter({ has: first.locator('time[datetime="' + entry.ts + '"]') }).getByTestId('audit-timeline-entry-open').click();
     await first.waitForURL(url => url.searchParams.get('entry') === entry.id);
     const entryLink = first.url();
     await closeContext(first);
@@ -432,6 +442,7 @@ try {
       for (const context of browser?.contexts() ?? []) await context.close().catch(() => {});
       row = { status: 'failed', expected: expected[index], actual: (stage ? stage + ': ' : '') + String(error.message).split('\n')[0] };
     }
+    for (const context of browser?.contexts() ?? []) await context.close().catch(() => {});
     attempts.push({ id, ...row, evidence: [id + '.observation.json', id + '.png'] });
   }
 } catch (error) {

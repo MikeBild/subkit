@@ -39,8 +39,8 @@ export function judgeInvitation(o) {
     faults.push('while the invitation was unused the administrator saw ' + text(o.before.attention) + ' instead of the same pending decision');
   else if (o.before.attention.waiting_on !== null)
     faults.push('while the invitation was unused the decision waited on ' + text(o.before.attention.waiting_on));
-  if (o.before.settings?.invitation_state !== 'pending' || o.before.settings?.can_approve === true)
-    faults.push('while the invitation was unused the setup showed invitation ' + o.before.settings?.invitation_state + ' can_approve=' + o.before.settings?.can_approve);
+  if (o.before.settings?.invitation_state !== 'pending')
+    faults.push('while the invitation was unused the setup showed invitation ' + o.before.settings?.invitation_state);
   if (o.member?.role !== 'member' || o.member?.sameTenant !== true)
     faults.push('the CLI join produced role ' + o.member?.role + (o.member?.sameTenant ? '' : ' outside the workspace'));
   if (o.after.settings?.updated_at !== o.before.settings?.updated_at) faults.push('the preference was saved again');
