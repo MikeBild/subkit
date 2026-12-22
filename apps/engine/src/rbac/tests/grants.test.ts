@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
-import { tenants } from "../../db/schema/index.ts";
+import { permissions, resourceGrants, tenants } from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { FROZEN_NOW } from "../../test-helpers/determinism/clock.ts";
 import {
@@ -89,6 +90,44 @@ describe("rbac grants CRUD", () => {
       expect(g.tenant_id).toBe(tenantId);
       expect(g.permission_name).toBe("audit:read");
     }
+  });
+
+  test("listGrants orders the tenant's grants by creation time, then id", async () => {
+    const [orderTenant] = await db
+      .insert(tenants)
+      .values({ slug: "rbac-gr-order", display_name: "rbac-gr-order" })
+      .returning();
+    if (!orderTenant) throw new Error("seed order tenant");
+    const [permission] = await db
+      .select({ id: permissions.id })
+      .from(permissions)
+      .where(eq(permissions.name, "audit:read"));
+    if (!permission) throw new Error("seed permission");
+    const earlier = new Date(FROZEN_NOW);
+    const later = new Date(FROZEN_NOW + 60_000);
+    const seeded = [
+      { id: "00000000-0000-4000-8000-00000000c003", created_at: later },
+      { id: "00000000-0000-4000-8000-00000000c002", created_at: earlier },
+      { id: "00000000-0000-4000-8000-00000000c001", created_at: earlier },
+    ];
+    for (const [index, row] of seeded.entries()) {
+      await db.insert(resourceGrants).values({
+        id: row.id,
+        tenant_id: orderTenant.id,
+        subject_type: "user",
+        subject_id: subjectId,
+        resource_type: "workflow",
+        resource_id: `00000000-0000-4000-8000-00000000d00${index}`,
+        permission_id: permission.id,
+        created_at: row.created_at,
+      });
+    }
+    const listed = await listGrants(db, orderTenant.id);
+    expect(listed.map((g) => g.id)).toEqual([
+      "00000000-0000-4000-8000-00000000c001",
+      "00000000-0000-4000-8000-00000000c002",
+      "00000000-0000-4000-8000-00000000c003",
+    ]);
   });
 
   test("listGrantsForSubject scopes to the requested subject only", async () => {
