@@ -64,3 +64,11 @@ Each selected test runs from the repository root, except tests under `apps/deskt
 from `apps/desktop` with a path relative to it (`testInvocation` in
 `apps/engine/scripts/audit/import-graph.ts`), so the test preload in `apps/desktop/bunfig.toml`
 applies and the desktop render tests load a single copy of React.
+
+## Isolated homes
+
+Each selected file runs in its own `bun test` process through `runIsolatedTestFile`
+(`scripts/lib/affected-test-run.ts`), with a fresh temporary `HOME` set when the process starts.
+Bun reads `HOME` once at startup, so `os.homedir()` ignores a `HOME` the test preload sets later.
+Without a home per process, parallel CLI journeys write the same `~/.subkit/config.json` and
+reach each other's engines. The home is removed when the file finishes, also when it fails.

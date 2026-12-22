@@ -16,8 +16,8 @@ import {
   runPool,
   selectRuntimeAffected,
   summarize,
-  testInvocation,
 } from "../apps/engine/scripts/audit/import-graph.ts";
+import { runAffectedTest } from "./lib/affected-test-run.ts";
 
 const REPO = path.resolve(import.meta.dir, "..");
 const SOURCE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
@@ -57,22 +57,9 @@ function aliasScopes(): AliasScope[] {
 }
 
 async function runTest(file: string): Promise<RunOutcome> {
-  const env = { ...process.env, NODE_ENV: "test" };
-  env.LLM_PROVIDER ??= "mock";
-  const { cwd, target } = testInvocation(file);
-  const child = Bun.spawn(["bun", "test", "--timeout", "120000", target], {
-    cwd: path.join(REPO, cwd),
-    env,
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  process.stdout.write(`${exitCode === 0 ? "PASS" : "FAIL"} ${file}\n`);
-  return { file, exitCode, output: `${stdout}${stderr}` };
+  const outcome = await runAffectedTest(REPO, file);
+  process.stdout.write(`${outcome.exitCode === 0 ? "PASS" : "FAIL"} ${file}\n`);
+  return outcome;
 }
 
 const args = parseAffectedArgs(process.argv.slice(2), process.env);
