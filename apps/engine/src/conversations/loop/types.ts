@@ -88,6 +88,7 @@ export interface TurnState {
   paletteSkills: string[];
   paletteIntakeItems: boolean;
   cancelled: boolean;
+  modelUnchecked: boolean;
 }
 
 export interface TurnBase {
@@ -174,4 +175,5 @@ export interface Attempt {
   timeoutError: LlmTimeoutError | null;
   funded_trial: boolean;
   trial_reservation_keys: string[];
+  namedHosts: readonly string[];
 }

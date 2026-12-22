@@ -34,6 +34,7 @@ export interface ShellIpcHost {
   showView(view: ConnectView): void;
   checkPermissions(): Promise<void>;
   openPermissionSettings(key: PermissionKey): Promise<void>;
+  openNotificationSettings(): Promise<void>;
   restartApp(): void;
   checkUpdates(): Promise<void>;
   reportProblem(): Promise<void>;
@@ -130,6 +131,7 @@ export function registerShellIpc(host: ShellIpcHost): void {
   });
   handle(CONNECT_CHANNELS.saveDiagnostics, () => host.saveDiagnostics());
   handle(CONNECT_CHANNELS.submitReport, (input) => host.submitReport(reportInput(input)));
+  handle(CONNECT_CHANNELS.openNotificationSettings, () => host.openNotificationSettings());
   handle(CONNECT_CHANNELS.openLogs, () => host.openLogs());
   registerLocalIpc(handle, host.allowances, () => host.connectWindow());
   host.registerWorkspaceIpc(handle);

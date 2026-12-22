@@ -180,6 +180,7 @@ async function runLoopAdmitted(p: RunLoopParams): Promise<RunLoopResult> {
       ...(p.surface ? { surface: p.surface } : {}),
       ...(p.onEvent ? { onEvent: p.onEvent } : {}),
       user_message: p.user_message ?? null,
+      model_unchecked: state.modelUnchecked,
     },
     await finalizeTurn(env, state, outcome),
   );

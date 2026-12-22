@@ -360,6 +360,14 @@ export function partitionRunnable(
   return { run, skipped };
 }
 
+const OWN_PRELOAD_ROOTS = ["apps/desktop/"] as const;
+
+export function testInvocation(file: string): { cwd: string; target: string } {
+  const root = OWN_PRELOAD_ROOTS.find((prefix) => file.startsWith(prefix));
+  if (root === undefined) return { cwd: "", target: `./${file}` };
+  return { cwd: root.slice(0, -1), target: `./${file.slice(root.length)}` };
+}
+
 export interface RunOutcome {
   file: string;
   exitCode: number;

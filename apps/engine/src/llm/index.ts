@@ -55,6 +55,7 @@ export {
   MODEL_PRICE_CATALOG,
   MODEL_PRICE_CATALOG_CURRENCY,
 } from "./model-price-catalog.ts";
+export { hostsNamedInHistory, hostsOpenedInTurn } from "./output-guard/named-hosts.ts";
 export {
   bindAiConnectionToWorkspaceCredential,
   createAiConnection,

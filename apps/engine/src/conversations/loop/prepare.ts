@@ -126,6 +126,7 @@ export async function openTurn(
     paletteSkills: [],
     paletteIntakeItems: false,
     cancelled: false,
+    modelUnchecked: false,
   };
   if (
     !taskRun &&

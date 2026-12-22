@@ -21,6 +21,7 @@ import {
 } from "../../db/task-run-conversations.ts";
 import { logger } from "../../logging/index.ts";
 import type { RequestSource } from "../../observability/service-metadata.ts";
+import { discardDraftSchedules } from "../../scheduler/public/draft-schedules.ts";
 import { now } from "../../utils/index.ts";
 import { cancelConversationAbort, hasConversationAbort } from "../abort.ts";
 import {
@@ -73,13 +74,24 @@ export async function cancelConversation(
   const bySystem = actor_id === null && actor_type === "system" && !principal;
   if (!bySystem)
     await assertConversationWriter(exec, { tenant_id, conversation_id, actor_id, principal });
-  const row =
-    (await transitionConversation(exec, {
-      tenant_id,
-      conversation_id,
-      to: "abandoned",
-      set: { updated_at: new Date(now()) },
-    })) ?? (await abandonedConversation(exec, tenant_id, conversation_id));
+  const actorType = actor_type ?? (actor_id === null ? "system" : "unknown");
+  const row = await exec.transaction(async (tx) => {
+    const abandoned =
+      (await transitionConversation(tx, {
+        tenant_id,
+        conversation_id,
+        to: "abandoned",
+        set: { updated_at: new Date(now()) },
+      })) ?? (await abandonedConversation(tx, tenant_id, conversation_id));
+    if (abandoned)
+      await discardDraftSchedules(tx, {
+        tenant_id,
+        conversation_id,
+        actor_id,
+        actor_type: actorType,
+      });
+    return abandoned;
+  });
   if (!row) return null;
   await auditAwait(
     {
@@ -87,7 +99,7 @@ export async function cancelConversation(
       ...resolveActor({
         tenant_id,
         actor_id,
-        actor_type: actor_type ?? (actor_id === null ? "system" : "unknown"),
+        actor_type: actorType,
       }),
       action: AuditAction.CONVERSATION_CANCELLED,
       resource_type: "conversation",
@@ -686,6 +698,12 @@ export async function deleteConversation(
   if (liveTask) return { kind: "turn_running" };
 
   await exec.transaction(async (tx) => {
+    await discardDraftSchedules(tx, {
+      tenant_id: p.tenant_id,
+      conversation_id: p.conversation_id,
+      actor_id: p.actor_id,
+      actor_type: p.actor_type,
+    });
     const [counted] = await tx
       .select({ n: sql<number>`count(*)::int` })
       .from(conversationMessages)

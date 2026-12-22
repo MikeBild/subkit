@@ -203,6 +203,27 @@ describe("the person's notification schedule decides when a push goes out", () =
     expect(await pass(tenantId, () => [failing])).toEqual([]);
   });
 
+  test("each waiting browser handover is pushed during quiet hours, but not during a pause", async () => {
+    const tenantId = await tenant();
+    const person = await fixtures.installation(tenantId);
+    await prefer(person, {
+      schedule: { mode: "working_hours", from: clock(120), to: clock(240), days: EVERY_DAY },
+    });
+    const handover = (since: string) =>
+      item("device_handover:d1", { class: "decide", reason: "device_handover_waiting", since });
+    const first = handover("2026-11-18T11:58:00.000Z");
+    expect(await pass(tenantId, () => [failing, first])).toEqual([person.endpoint]);
+    expect(await pass(tenantId, () => [failing, first])).toEqual([]);
+    expect(await pass(tenantId, () => [failing])).toEqual([]);
+    const second = handover("2026-11-18T11:59:00.000Z");
+    expect(await pass(tenantId, () => [failing, second])).toEqual([person.endpoint]);
+    await ctx.db
+      .update(userSetupPreferences)
+      .set({ notifications_paused_at: at, notifications_paused_until: null })
+      .where(eq(userSetupPreferences.user_id, person.userId));
+    expect(await pass(tenantId, () => [handover("2026-11-18T12:00:00.000Z")])).toEqual([]);
+  });
+
   test("a critical item breaks through only for a person who opted in", async () => {
     const tenantId = await tenant();
     const quiet = await fixtures.installation(tenantId);

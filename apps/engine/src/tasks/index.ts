@@ -89,6 +89,7 @@ export {
   type TaskGrantHumanContext,
 } from "./grants.ts";
 export { taskRunConversationPrepared } from "./persistence/run-start-rows.ts";
+export { confirmedSetupRun, hasConfirmedSetup } from "./persistence/setup-confirmation.ts";
 export {
   listTaskCollection,
   TASK_COLLECTION_STATES,

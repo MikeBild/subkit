@@ -44,6 +44,7 @@ export const CONNECT_CHANNELS = {
   openLogs: "connect:open-logs",
   checkPermissions: "connect:check-permissions",
   openPermissionSettings: "connect:open-permission-settings",
+  openNotificationSettings: "connect:open-notification-settings",
   restartApp: "connect:restart-app",
   localPickDataFolder: "connect:local-pick-data-folder",
   localBegin: "connect:local-begin",
@@ -296,6 +297,7 @@ export interface ConnectBridge {
   openLogs(): Promise<void>;
   checkPermissions(): Promise<void>;
   openPermissionSettings(key: PermissionKey): Promise<void>;
+  openNotificationSettings(): Promise<void>;
   restartApp(): Promise<void>;
   localPickDataFolder(): Promise<void>;
   localBegin(): Promise<void>;
@@ -321,6 +323,7 @@ export interface DesktopSettingsView {
   launchAtLoginAvailable: boolean;
   shareDiagnostics: boolean;
   notifications: boolean;
+  notificationsAsked: boolean;
   update: DesktopUpdateView;
 }
 

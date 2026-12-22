@@ -99,6 +99,9 @@ describe("journeys workflow wiring", () => {
       LINUX_RESULT: `\${{ needs.linux.result }}`,
       DESKTOP_PLANNED: `\${{ fromJSON(needs.prepare.outputs.desktop).include[0] != null }}`,
       DESKTOP_RESULT: `\${{ needs.desktop.result }}`,
+      DESKTOP_COMMIT: `\${{ needs.prepare.outputs.desktop_commit }}`,
+      DESKTOP_MISSING: `\${{ needs.prepare.outputs.desktop_missing }}`,
+      DRIVER: `\${{ needs.prepare.outputs.driver }}`,
     });
   });
 
@@ -123,6 +126,9 @@ describe("journeys workflow wiring", () => {
         TARGET: "v14.11.0",
         TRIGGER: "release",
         DESKTOP_TARGET: "v14.11.0",
+        DESKTOP_COMMIT: "",
+        DESKTOP_MISSING: "",
+        DRIVER: "",
         ...env,
       },
     });
@@ -266,4 +272,18 @@ test("the Desktop job runs and uploads journey evidence even when the install st
   for (const excluded of ["**/*.dmg", "**/bundle.env", "**/profile/**", "**/console.raw"]) {
     expect(paths).toContain(`!${evidence}${excluded}`);
   }
+});
+
+test("bug #1611: the Desktop job installs the journey tools the sign-in driver imports before it runs the journeys", () => {
+  const steps = jobs.desktop?.steps ?? [];
+  const run = steps.findIndex((step) => step.name === "Run Desktop journeys");
+  const install = steps.findIndex((step) => /npm ci\b.*--prefix qa\b/.test(step.run ?? ""));
+  expect(install).toBeGreaterThan(-1);
+  expect(install).toBeLessThan(run);
+  const tools = steps[install];
+  expect(tools?.if).toContain("!cancelled()");
+  expect(tools?.if).toContain("steps.resolve.outcome == 'success'");
+  expect(tools?.run).toContain(
+    'echo "QA_PLAYWRIGHT_MODULE=$PWD/qa/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"',
+  );
 });

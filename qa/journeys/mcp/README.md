@@ -1,6 +1,6 @@
 # MCP journeys
 
-184 journeys, 137 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 145 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -34,8 +34,8 @@
 | [mcp-app-displays-updated-budget-bucket](mcp-app-displays-updated-budget-bucket.md) | Reopen the app after a budget bucket edit without changing a neighboring app. | automated |
 | [mcp-app-missing-sign-in-shows-next-action](mcp-app-missing-sign-in-shows-next-action.md) | Read the failing readiness check and next action for an app without a sign-in provider. | automated |
 | [mcp-app-new-app-users-start-empty](mcp-app-new-app-users-start-empty.md) | Read zero signed-in users and no last-seen time after creating an app. | automated |
-| [mcp-app-sign-in-provider-readback-by-product](mcp-app-sign-in-provider-readback-by-product.md) | Read only the sign-in provider assigned to the chosen app. | spec only |
-| [mcp-app-workflow-catalog-retains-assistant-marker](mcp-app-workflow-catalog-retains-assistant-marker.md) | Find the configured assistant among app workflows without including the neighboring app. | spec only |
+| [mcp-app-sign-in-provider-readback-by-product](mcp-app-sign-in-provider-readback-by-product.md) | Read only the sign-in provider assigned to the chosen app. | automated |
+| [mcp-app-workflow-catalog-retains-assistant-marker](mcp-app-workflow-catalog-retains-assistant-marker.md) | Find the configured assistant among app workflows without including the neighboring app. | automated |
 | [mcp-confirmation-report-empty-denominator-remains-null](mcp-confirmation-report-empty-denominator-remains-null.md) | An interval with no turns reports zero asks and a null per-turn rate consistently across MCP and HTTP. | automated |
 | [mcp-connector-address-edit-retains-placeholder-name](mcp-connector-address-edit-retains-placeholder-name.md) | Editing a base URL exposes the new address in an existing MCP session and retains the same connector placeholder. | automated |
 | [mcp-connector-category-move-refreshes-existing-session](mcp-connector-category-move-refreshes-existing-session.md) | Find a relocated connector in an open MCP session | automated |
@@ -47,17 +47,17 @@
 | [mcp-connector-detail-retires-deleted-integration](mcp-connector-detail-retires-deleted-integration.md) | Deleting a connector makes its detail unavailable in the same MCP session and leaves its sibling readable. | automated |
 | [mcp-connector-detail-unknown-id-recovery](mcp-connector-detail-unknown-id-recovery.md) | An unknown connector ID returns connector_not_found, and a subsequent valid ID succeeds in the same session. | automated |
 | [mcp-connector-doc-search-requires-connector-context](mcp-connector-doc-search-requires-connector-context.md) | An unbound connector-doc search asks for a connector, while an explicit product-doc search still works without a connector. | automated |
-| [mcp-connector-empty-config-has-no-config-placeholders](mcp-connector-empty-config-has-no-config-placeholders.md) | An unconfigured connector has no config tokens, while a configured control lists its timeout token. | spec only |
-| [mcp-connector-picker-forgets-deleted-destination](mcp-connector-picker-forgets-deleted-destination.md) | A removed integration stops appearing in the resource picker while its sibling remains discoverable. | spec only |
-| [mcp-connector-picker-keeps-category-with-summary](mcp-connector-picker-keeps-category-with-summary.md) | Connector picker entries label the category without replacing the integration’s saved summary. | spec only |
-| [mcp-connector-picker-reflects-display-name-change](mcp-connector-picker-reflects-display-name-change.md) | Changing an integration display name updates its MCP picker title at the same URI. | spec only |
+| [mcp-connector-empty-config-has-no-config-placeholders](mcp-connector-empty-config-has-no-config-placeholders.md) | An unconfigured connector has no config tokens, while a configured control lists its timeout token. | automated |
+| [mcp-connector-picker-forgets-deleted-destination](mcp-connector-picker-forgets-deleted-destination.md) | A removed integration stops appearing in the resource picker while its sibling remains discoverable. | automated |
+| [mcp-connector-picker-keeps-category-with-summary](mcp-connector-picker-keeps-category-with-summary.md) | Connector picker entries label the category without replacing the integration’s saved summary. | automated |
+| [mcp-connector-picker-reflects-display-name-change](mcp-connector-picker-reflects-display-name-change.md) | Changing an integration display name updates its MCP picker title at the same URI. | automated |
 | [mcp-workflow-declared-schedule-is-unbound](mcp-workflow-declared-schedule-is-unbound.md) | A declared schedule without a binding is reported as declared_unbound while an ordinary workflow has a request trigger. | automated |
 | [mcp-connector-rename-retains-identity](mcp-connector-rename-retains-identity.md) | Renaming a synthetic connector changes its display name across MCP and HTTP while retaining its connector ID and slug. | automated |
 | [mcp-connector-resource-reopens-exact-saved-connection-metadata](mcp-connector-resource-reopens-exact-saved-connection-metadata.md) | Read the synthetic connector resource and reconcile its saved non-secret metadata with a second HTTP operator. | automated |
 | [mcp-connector-summary-preserves-full-detail](mcp-connector-summary-preserves-full-detail.md) | The catalog limits a long connector description to 300 characters with an ellipsis while detail retains the original. | automated |
-| [mcp-connector-template-resolves-inventory-uri](mcp-connector-template-resolves-inventory-uri.md) | The advertised Connector template resolves a saved integration and exposes its existing identifier. | spec only |
+| [mcp-connector-template-resolves-inventory-uri](mcp-connector-template-resolves-inventory-uri.md) | The advertised Connector template resolves a saved integration and exposes its existing identifier. | automated |
 | [mcp-connector-uncategorized-block-discovery](mcp-connector-uncategorized-block-discovery.md) | A connector saved without a category appears in the other block, and filtering by the returned block excludes a categorized peer. | automated |
-| [mcp-connector-unknown-category-returns-empty-inventory](mcp-connector-unknown-category-returns-empty-inventory.md) | An empty category returns no connectors and a populated control category still returns its connector. | spec only |
+| [mcp-connector-unknown-category-returns-empty-inventory](mcp-connector-unknown-category-returns-empty-inventory.md) | An empty category returns no connectors and a populated control category still returns its connector. | automated |
 | [mcp-enumerates-inbound-hooks-with-independent-active-states](mcp-enumerates-inbound-hooks-with-independent-active-states.md) | Find active and inactive inbound endpoints from MCP | automated |
 | [mcp-enumerates-paused-and-active-outbound-subscriptions](mcp-enumerates-paused-and-active-outbound-subscriptions.md) | Reopen active and paused outbound subscriptions from MCP | automated |
 | [mcp-execution-detail-keeps-output-contract-verdict](mcp-execution-detail-keeps-output-contract-verdict.md) | Match the structured verdict from independent HTTP after a valid workflow output | automated |

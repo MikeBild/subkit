@@ -7,6 +7,7 @@ import { SessionContext } from "@/app/session-context";
 import { resultRepeatsInput, ToolInput, ToolOutput } from "@/components/ai-elements/tool";
 import { translate, translatePlural } from "@/lib/i18n";
 import { I18nContext, type I18nValue } from "@/lib/i18n-context";
+import type { AbstentionRepeat } from "../model/run-approval";
 import { ChatMessage } from "./message";
 
 const session = {
@@ -64,20 +65,26 @@ function render(node: React.ReactNode, locale: "de" | "en" = "de"): string {
   );
 }
 
-function message(onSuggest?: (text: string) => void): string {
+function message(
+  onSuggest?: (text: string) => void,
+  repeat: AbstentionRepeat | null = null,
+): string {
   const scope = globalThis as { window?: unknown };
   const had = "window" in scope;
   const previous = scope.window;
   scope.window = { location: { origin: "https://cockpit.test" } };
   try {
-    return messageMarkup(onSuggest);
+    return messageMarkup(onSuggest, repeat);
   } finally {
     if (had) scope.window = previous;
     else delete scope.window;
   }
 }
 
-function messageMarkup(onSuggest?: (text: string) => void): string {
+function messageMarkup(
+  onSuggest: ((text: string) => void) | undefined,
+  repeat: AbstentionRepeat | null,
+): string {
   return render(
     <ChatMessage
       message={abstention}
@@ -98,12 +105,28 @@ function messageMarkup(onSuggest?: (text: string) => void): string {
       liveReviews={new Set()}
       nameFor={() => null}
       workflowNameFor={() => null}
+      repeatedAbstention={() => repeat}
       {...(onSuggest ? { onSuggest } : {})}
     />,
   );
 }
 
 describe("an abstention in the chat", () => {
+  test("shows only the details when the answer already says reason and suggestion", () => {
+    const html = message(() => {}, { reason: true, suggestion: true });
+    expect(html).not.toContain(REASON);
+    expect(html).not.toContain(SUGGESTION);
+    expect(html).not.toContain('data-testid="chat-message-0-cannot-help-0-line"');
+    expect(html).not.toContain('data-testid="chat-message-0-cannot-help-0-suggestion"');
+    expect(html).toContain('data-testid="chat-message-0-cannot-help-0-technical"');
+  });
+
+  test("keeps the suggestion when the answer only repeats the reason", () => {
+    const html = message(() => {}, { reason: true, suggestion: false });
+    expect(html).not.toContain('data-testid="chat-message-0-cannot-help-0-line"');
+    expect(html).toContain('data-testid="chat-message-0-cannot-help-0-suggestion-use"');
+  });
+
   test("reads as the reason, not as the generic line", () => {
     const html = message(() => {});
     expect(html).toContain(REASON);

@@ -1,6 +1,6 @@
 {
-  "id": "eff4be95-1543-44b8-bffd-9e62b5e89dbe",
-  "prevId": "9e3a07e9-8171-48b3-8339-9dd5c67de660",
+  "id": "86ae36f5-4721-45e1-9ffb-9a0455f01b70",
+  "prevId": "a658351b-898e-4c53-bd81-1dbd4d9e4c40",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -23257,6 +23257,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "result_basis_run_id": {
+          "name": "result_basis_run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result_rejected_at": {
+          "name": "result_rejected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "ended_at": {
           "name": "ended_at",
           "type": "timestamp with time zone",
@@ -23296,6 +23308,40 @@
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "task_runs_tenant_task_fingerprint_confirmed_idx": {
+          "name": "task_runs_tenant_task_fingerprint_confirmed_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fingerprint",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "completed_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"task_runs\".\"state\" = 'completed' AND \"task_runs\".\"completed_by\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -27818,6 +27864,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "draft_conversation_id": {
+          "name": "draft_conversation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -27854,6 +27906,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "workflows_schedules_draft_conversation_idx": {
+          "name": "workflows_schedules_draft_conversation_idx",
+          "columns": [
+            {
+              "expression": "draft_conversation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"workflows_schedules\".\"draft_conversation_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -27873,6 +27941,15 @@
           "columnsFrom": ["workflow_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "workflows_schedules_draft_conversation_id_conversations_id_fk": {
+          "name": "workflows_schedules_draft_conversation_id_conversations_id_fk",
+          "tableFrom": "workflows_schedules",
+          "tableTo": "conversations",
+          "columnsFrom": ["draft_conversation_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

@@ -16,6 +16,7 @@ import {
   runPool,
   selectRuntimeAffected,
   summarize,
+  testInvocation,
 } from "../apps/engine/scripts/audit/import-graph.ts";
 
 const REPO = path.resolve(import.meta.dir, "..");
@@ -58,8 +59,9 @@ function aliasScopes(): AliasScope[] {
 async function runTest(file: string): Promise<RunOutcome> {
   const env = { ...process.env, NODE_ENV: "test" };
   env.LLM_PROVIDER ??= "mock";
-  const child = Bun.spawn(["bun", "test", "--timeout", "120000", `./${file}`], {
-    cwd: REPO,
+  const { cwd, target } = testInvocation(file);
+  const child = Bun.spawn(["bun", "test", "--timeout", "120000", target], {
+    cwd: path.join(REPO, cwd),
     env,
     stdout: "pipe",
     stderr: "pipe",

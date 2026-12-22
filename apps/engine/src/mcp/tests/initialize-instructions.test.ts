@@ -16,6 +16,7 @@ import { resetMetricsRegistryForTests } from "../../observability/metrics.ts";
 import { invalidateAttention } from "../../operator/attention.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
+import { setInstructionsTimeoutForTests } from "../server.ts";
 import { type McpTestSuite, startMcpTestSuite } from "./setup.ts";
 
 function resolveEngineVersionForTest(): string {
@@ -39,10 +40,12 @@ function mintKey(): { plaintext: string; prefix: string; hash: string } {
 let suite: McpTestSuite;
 
 beforeAll(async () => {
+  setInstructionsTimeoutForTests(10_000);
   suite = await startMcpTestSuite("initialize-instructions");
 });
 
 afterAll(async () => {
+  setInstructionsTimeoutForTests();
   resetMetricsRegistryForTests();
   _resetRssHighWaterForTests();
   await suite.cleanup();

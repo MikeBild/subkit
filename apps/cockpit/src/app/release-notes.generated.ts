@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "6823e92059d6647ca65de4d9d0b7b5730b0f94f4",
+  "source": "bbf8a33fdaaa5d5c249b4ebb8b5a8c4720498f55",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2987,13 +2987,61 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "Connection tests no longer cost you approvals. When you add, change or remove the path that SubKit uses to test a connection, your approved workflows stay approved and their schedules keep running.",
         "Real changes still ask. If a connector gets a new address or other settings that affect a workflow, SubKit still asks for your approval again."
       ]
+    },
+    {
+      "version": "v14.18.2",
+      "notes": [
+        "keep the live view in step with every browser task (#1614)"
+      ],
+      "highlights": [
+        "**The live view keeps up.** Every new browser task in a conversation now shows its own page, steps and status, from the first message of a new chat. You can stop it or take over the page each time.",
+        "**Clearer steps.** The chat says “Page opened” or “Handed over to you” instead of technical names, and a step you stopped reads as stopped, not as a problem."
+      ]
+    },
+    {
+      "version": "v14.18.3",
+      "notes": [
+        "keep page addresses, paragraphs and stopped steps right in browser answers (#1617)"
+      ],
+      "highlights": [
+        "**Answers keep the right address.** When you ask SubKit to open a page such as example.com, the answer names that page.",
+        "**Easier to read while SubKit works.** The first sentence appears right away, and the answer starts in its own paragraph.",
+        "**Stopped means stopped.** A browser step you stop is no longer shown as a problem, in SubKit Desktop and in the web Cockpit.",
+        "**You hear about a waiting browser step, even during quiet hours.** When SubKit needs you to take over in the browser, it notifies you before the step expires. If you paused notifications, it stays quiet."
+      ]
+    },
+    {
+      "version": "v14.18.4",
+      "notes": [
+        "announce a waiting browser step at once and ask about notifications (#1622)"
+      ],
+      "highlights": [
+        "**You hear about a waiting browser step right away.** When SubKit needs you to take over, SubKit Desktop no longer waits for its next regular check to tell you.",
+        "**SubKit asks whether it should notify you.** SubKit Desktop asks once, and you can change your answer any time in the settings.",
+        "**The notification switch works on a new installation.** Turning it on in the Cockpit takes effect and shows an example."
+      ]
+    },
+    {
+      "version": "v14.18.5",
+      "notes": [
+        "give the notification bell a working switch in the desktop app (#1634)"
+      ],
+      "highlights": [
+        "**The notification bell has a working switch in SubKit Desktop.** You turn the app’s notifications on or off right there, and the settings and your profile show the same state."
+      ]
+    },
+    {
+      "version": "v14.18.6",
+      "notes": [],
+      "highlights": [
+        "**You confirm a task’s result once.** After you confirm the first result of a task, later runs of the same task finish on their own and no longer wait for you. They show that they finished because of your earlier confirmation.",
+        "**SubKit asks again only when something changed.** A change to the task or a result you sent back with “Needs more work” makes the next result wait for you again."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
-    "notes": [
-      "keep the live view in step with every browser task (#1614)"
-    ],
+    "notes": [],
     "highlights": null
   },
   "highlights": {
@@ -3452,6 +3500,27 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     "14.18.2": [
       "**The live view keeps up.** Every new browser task in a conversation now shows its own page, steps and status, from the first message of a new chat. You can stop it or take over the page each time.",
       "**Clearer steps.** The chat says “Page opened” or “Handed over to you” instead of technical names, and a step you stopped reads as stopped, not as a problem."
+    ],
+    "14.18.3": [
+      "**Answers keep the right address.** When you ask SubKit to open a page such as example.com, the answer names that page.",
+      "**Easier to read while SubKit works.** The first sentence appears right away, and the answer starts in its own paragraph.",
+      "**Stopped means stopped.** A browser step you stop is no longer shown as a problem, in SubKit Desktop and in the web Cockpit.",
+      "**You hear about a waiting browser step, even during quiet hours.** When SubKit needs you to take over in the browser, it notifies you before the step expires. If you paused notifications, it stays quiet."
+    ],
+    "14.18.4": [
+      "**You hear about a waiting browser step right away.** When SubKit needs you to take over, SubKit Desktop no longer waits for its next regular check to tell you.",
+      "**SubKit asks whether it should notify you.** SubKit Desktop asks once, and you can change your answer any time in the settings.",
+      "**The notification switch works on a new installation.** Turning it on in the Cockpit takes effect and shows an example."
+    ],
+    "14.18.5": [
+      "**The notification bell has a working switch in SubKit Desktop.** You turn the app’s notifications on or off right there, and the settings and your profile show the same state."
+    ],
+    "14.18.6": [
+      "**You confirm a task’s result once.** After you confirm the first result of a task, later runs of the same task finish on their own and no longer wait for you. They show that they finished because of your earlier confirmation.",
+      "**SubKit asks again only when something changed.** A change to the task or a result you sent back with “Needs more work” makes the next result wait for you again."
+    ],
+    "14.18.7": [
+      "**An answer SubKit cannot give appears once in the chat.** When SubKit says it cannot help, the reason and its suggestion now show in the reply only, and the step keeps its details."
     ]
   }
 };

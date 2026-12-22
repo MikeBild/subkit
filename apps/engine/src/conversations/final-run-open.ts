@@ -47,9 +47,10 @@ const JUDGE_HINTS: ReadonlySet<string> = new Set(["judge_goal_mismatch", "judge_
 export function finalCardNotes(
   tenantId: string,
   draft: Pick<DraftDocument, "latest_preview">,
+  unchecked: boolean = modelUnchecked(tenantId),
 ): { model_trust?: "unchecked"; judge?: "gap" } {
   return {
-    ...(modelUnchecked(tenantId) ? { model_trust: "unchecked" as const } : {}),
+    ...(unchecked ? { model_trust: "unchecked" as const } : {}),
     ...(draft.latest_preview?.warnings?.some((warning) => JUDGE_HINTS.has(warning.code ?? ""))
       ? { judge: "gap" as const }
       : {}),
@@ -64,6 +65,7 @@ export interface FinalRunOpenParams {
   locale?: "de" | "en";
   surface?: string;
   user_message?: string | null;
+  model_unchecked: boolean;
   onEvent?: (event: TurnEvent) => void;
 }
 
@@ -129,7 +131,7 @@ export async function openFinalRunCardAfterTurn(
     summary: copy.summary,
     commit_intent: { kind: "save_workflow_draft", payload: {}, description: copy.summary },
     draft_digest: digest,
-    ...finalCardNotes(p.tenant_id, draft),
+    ...finalCardNotes(p.tenant_id, draft, p.model_unchecked),
     ...link?.fields,
   };
   const opened = await insertFinalRunCard(p.db, {

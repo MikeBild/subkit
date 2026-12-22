@@ -33,6 +33,8 @@ test("Cockpit push only wakes a user for catalogued operator attention", () => {
     }),
   ).toBeFalse();
   expect(shouldDispatchCockpitPushAttention("unknown.event", {})).toBeFalse();
+  expect(shouldDispatchCockpitPushAttention("device.command", {})).toBeFalse();
+  expect(shouldDispatchCockpitPushAttention("device.handover_waiting", {})).toBeTrue();
 });
 
 test("an attention event refreshes attention before the push diff runs", async () => {

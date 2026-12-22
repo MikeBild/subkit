@@ -83,6 +83,8 @@ import sql0062DropMcpChangesWithoutGrant from "./0062_drop_mcp_changes_without_g
 import sql0063ConnectorHealthEndpoint from "./0063_connector_health_endpoint.sql" with { type: "text" };
 import sql0064GreatDoctorFaustus from "./0064_great_doctor_faustus.sql" with { type: "text" };
 import sql0065ConnectorAuthorityProbeBaseline from "./0065_connector_authority_probe_baseline.sql" with { type: "text" };
+import sql0066ScheduleDraftConversation from "./0066_schedule_draft_conversation.sql" with { type: "text" };
+import sql0067TaskRunSetupConfirmation from "./0067_task_run_setup_confirmation.sql" with { type: "text" };
 import journalMeta from "./meta/_journal.json" with { type: "json" };
 
 interface JournalEntry {
@@ -173,6 +175,8 @@ const SQL_BY_TAG: Record<string, string> = {
   "0063_connector_health_endpoint": sql0063ConnectorHealthEndpoint,
   "0064_great_doctor_faustus": sql0064GreatDoctorFaustus,
   "0065_connector_authority_probe_baseline": sql0065ConnectorAuthorityProbeBaseline,
+  "0066_schedule_draft_conversation": sql0066ScheduleDraftConversation,
+  "0067_task_run_setup_confirmation": sql0067TaskRunSetupConfirmation,
 };
 
 const journal = journalMeta as unknown as Journal;

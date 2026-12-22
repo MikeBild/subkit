@@ -33,3 +33,15 @@ export function creationMatches(contentType, body, chat) {
     return false;
   }
 }
+
+// The line the chat driver reports once the Cockpit names the new chat. By default it waits for the whole
+// creation response, so the trace header is bound to this conversation. A chat whose first turn waits on the
+// person (the Desktop's native app ask, QA-14480) passes awaitTurn: false: the turn ends only after the harness
+// answers, which it does after this line, so the report carries the status but no bound trace.
+export async function openedReport({ chat, creation, awaitTurn = true }) {
+  const status = creation?.status() ?? null;
+  if (!awaitTurn) return { chat, create_trace: null, status };
+  const matches = creation?.ok() && creationMatches(await creation.headerValue('content-type'),
+    await creation.text().catch(() => ''), chat);
+  return { chat, create_trace: matches ? await creation.headerValue('x-trace-id') : null, status };
+}

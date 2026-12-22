@@ -29,6 +29,7 @@ function state(
     dark: false,
     messages: dictionary(locale),
     online: true,
+    signedIn: true,
     capture: INITIAL_CAPTURE,
     drop: openDrop([file("Angebot.pdf", 240_000), file("Notizen.md", 1200)], "dock"),
     sheet: openSheet(
@@ -78,8 +79,56 @@ describe("quick capture", () => {
     expect(out).not.toContain(">⌘ ↩ sendet");
   });
 
+  test("bug #1621: a note captured offline says it waits", () => {
+    const out = html(
+      state("capture", { online: false, capture: { phase: "queued", itemId: null, id: 0 } }, "en"),
+    );
+    expect(out).toContain('role="status"');
+    expect(out).toContain("Saved. The note is sent once the connection is back.");
+  });
+
+  test("bug #1621: a note that could not be saved is an alert asking for another try", () => {
+    const out = html(
+      state("capture", { online: false, capture: { phase: "unsaved", itemId: null, id: 0 } }, "en"),
+    );
+    expect(out).toContain('role="alert"');
+    expect(out).toContain("Not saved. Your note is still here, try again.");
+  });
+
+  test("bug #1621: a send that ended with the sign-in says the note was not saved", () => {
+    const out = html(
+      state(
+        "capture",
+        { online: false, capture: { phase: "signedOut", itemId: null, id: 1 } },
+        "en",
+      ),
+    );
+    expect(out).toContain('role="alert"');
+    expect(out).toContain("Signed out. The note was not saved. Sign in again to send it.");
+  });
+
+  test("bug #1621: a capture whose sign-in ended before sending explains it and cannot send", () => {
+    const out = html(state("capture", { online: false, signedIn: false }, "en"));
+    expect(out).toContain('role="alert"');
+    expect(out).toContain("Signed out. The note was not saved. Sign in again to send it.");
+    expect(out).not.toContain(">Offline<");
+    expect(out).toMatch(/<button[^>]*data-testid="quick-send"[^>]*disabled=""/);
+  });
+
+  test("bug #1621: a capture whose sign-in ended while sending cannot send", () => {
+    const out = html(
+      state(
+        "capture",
+        { signedIn: false, capture: { phase: "signedOut", itemId: null, id: 1 } },
+        "en",
+      ),
+    );
+    expect(out).toContain("Signed out. The note was not saved. Sign in again to send it.");
+    expect(out).toMatch(/<button[^>]*data-testid="quick-send"[^>]*disabled=""/);
+  });
+
   test("a failed send is an alert", () => {
-    const out = html(state("capture", { capture: { phase: "failed", itemId: null } }, "en"));
+    const out = html(state("capture", { capture: { phase: "failed", itemId: null, id: 0 } }, "en"));
     expect(out).toContain('role="alert"');
     expect(out).toContain("Not sent. Try again.");
   });

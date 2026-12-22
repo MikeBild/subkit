@@ -4,8 +4,10 @@ import { dispatchCockpitPushAttention } from "../../notifications/cockpit-push-a
 import { invalidateAttention } from "../../operator/attention.ts";
 import { classifyEvent } from "../events/catalog.ts";
 
+const HANDOVER_WAITING = "device.handover_waiting";
+
 export function shouldDispatchCockpitPushAttention(eventType: string, payload: unknown): boolean {
-  return classifyEvent(eventType, payload).actionable;
+  return eventType === HANDOVER_WAITING || classifyEvent(eventType, payload).actionable;
 }
 
 export function triggerCockpitPushAttention(

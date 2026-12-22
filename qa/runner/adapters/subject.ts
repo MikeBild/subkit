@@ -18,6 +18,7 @@ const MAIN_ASSETS = [
   "subkit-darwin-arm64",
   "docker-compose.yml",
   "subkit-clipper.zip",
+  "subkit-desktop-runner.cjs",
 ];
 
 const docker = (cwd: string, ...args: string[]) => capture(["docker", ...args], cwd);
@@ -97,6 +98,26 @@ async function compileAssets(root: string, outDir: string) {
   return { engineImage: "", artifactSha256: await sha256File(engine) };
 }
 
+/**
+ * The SubKit Desktop runner bundle, built by the Desktop's own build script exactly as the app ships it
+ * (`dist/runner.cjs`, forked as its utility process). Optional: without it only the journeys that host
+ * the runner report blocked.
+ */
+async function buildDesktopRunner(root: string, outDir: string): Promise<void> {
+  const desktop = join(root, "apps/desktop");
+  try {
+    await capture(["bun", "run", "scripts/build.ts", "--production"], desktop);
+    await Bun.write(
+      join(outDir, "subkit-desktop-runner.cjs"),
+      Bun.file(join(desktop, "dist/runner.cjs")),
+    );
+  } catch (error) {
+    console.warn(
+      `The main subject has no Desktop runner bundle: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
 export async function buildMainSubject(root: string, outDir: string): Promise<Subject> {
   const commit = (await capture(["git", "rev-parse", "HEAD"], root)).trim();
   const version = ((await readJson(join(root, "package.json"))) as { version: string }).version;
@@ -111,6 +132,7 @@ export async function buildMainSubject(root: string, outDir: string): Promise<Su
     Bun.file(join(root, "assets/clipper/clipper.zip")),
   );
   await Bun.write(join(outDir, "docker-compose.yml"), Bun.file(join(root, "docker-compose.yml")));
+  await buildDesktopRunner(root, outDir);
   const digests: Record<string, string> = {};
   const sums: string[] = [];
   for (const name of MAIN_ASSETS) {

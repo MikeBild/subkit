@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { closingFacts, desktopReleases } from "./adapters/desktop-releases.ts";
 import { withoutDockerEnv } from "./adapters/environment.ts";
 import { loadFeatureTree } from "./adapters/features.ts";
 import { githubClient } from "./adapters/github.ts";
@@ -11,14 +12,24 @@ import { capture } from "./adapters/system.ts";
 import { GROWTH_LABEL, grow } from "./app/grow.ts";
 import { readReports, runSuites, type SuiteReport } from "./app/run.ts";
 import { type Catalog, PLATFORMS, type Platform, parseCatalog, SURFACES } from "./core/catalog.ts";
+import {
+  DRIVER_ONLY_LABEL,
+  desktopRetestSubject,
+  isDesktopCase,
+  retestPurpose,
+} from "./core/desktop-retest.ts";
 import { checkFeatures } from "./core/feature-check.ts";
 import {
+  blockedByEnvironment,
+  blockedReport,
   journeysForTier,
   selectSuites,
   shard,
   suitesRunning,
   type TriggerKind,
   tierOf,
+  type UnplannedJourney,
+  unplannedJourneys,
 } from "./core/plan.ts";
 import { markerOf, verifiedComment } from "./core/publication.ts";
 import { retestVerdict, suitesNotRun } from "./core/retest.ts";
@@ -31,6 +42,11 @@ const CATALOG = join(ROOT, "qa/journeys/catalog.json");
 const LABELS = [
   { name: "found-by-qa", color: "B60205", description: "Found by an automated end-user journey" },
   { name: GROWTH_LABEL, color: "0E8A16", description: "Automates specified end-user journeys" },
+  {
+    name: DRIVER_ONLY_LABEL,
+    color: "C5DEF5",
+    description: "Closing retests only the corrected journey driver on the latest signed release",
+  },
   ...["critical", "major", "minor"].map((severity) => ({
     name: `severity:${severity}`,
     color: "D93F0B",
@@ -291,7 +307,7 @@ async function commandRun(args: string[]) {
   const trigger = (values.trigger ?? "manual") as TriggerKind;
   const runId = process.env.GITHUB_RUN_ID ?? `local-${Date.now()}`;
   const retest = retestOf(values.retest);
-  const reports = await runSuites(
+  const ran = await runSuites(
     {
       repo: REPO,
       catalog,
@@ -320,16 +336,54 @@ async function commandRun(args: string[]) {
     },
     { sofakit: sofakitFromEnv(), github: githubFromEnv(), log },
   );
+  // A run that plans its own suites reports a requested journey it cannot start here as blocked.
+  const blocked = named ? [] : blockedByEnvironment(catalog, platform, subject, only);
+  for (const entry of blocked) {
+    const evidenceDir = join(workDir, entry.suite, "evidence");
+    await rm(evidenceDir, { recursive: true, force: true });
+    await mkdir(evidenceDir, { recursive: true });
+    await writeFile(
+      join(evidenceDir, "spec-results.json"),
+      JSON.stringify({ cases: blockedReport(entry).cases }, null, 2),
+    );
+    process.stderr.write(
+      `::warning title=journeys-blocked::${entry.cases.join(", ")} blocked: ${entry.reason}\n`,
+    );
+  }
+  const reports: readonly SuiteReport[] = [...ran, ...blocked.map(blockedReport)];
   await writeFile(join(workDir, "reports.json"), `${JSON.stringify(reports, null, 2)}\n`);
   await writeFile(
     join(workDir, "spec-results.json"),
     JSON.stringify({ cases: reports.flatMap((report) => report.cases) }, null, 2),
   );
   process.stdout.write(summarize(reports, subject));
+  // Sharded runs name their suites; the shard holding the first planned suite reports for all.
+  const lead = selectSuites(catalog, { platform, subject, ...(only ? { only } : {}) })[0]?.name;
+  if (!named || (lead !== undefined && named.includes(lead)))
+    reportUnplanned(
+      unplannedJourneys(catalog, platform, subject, only).filter(
+        (row) => !blocked.some((entry) => entry.cases.includes(row.id)),
+      ),
+    );
   failIfSuitesNotRun(reports);
+  // Like a suite that exits 77: nothing could run in this environment.
+  if (blocked.length && ran.length === 0 && !process.exitCode) process.exitCode = 77;
   if (!retest) return;
   failUnlessRetestPassed(retest, reports);
   if (process.env.QA_PUBLISH === "1") await reportRetest(retest, reports, subject);
+}
+
+/** A requested journey that no suite runs still gets a row in the report, with the reason (#1611). */
+function reportUnplanned(rows: readonly UnplannedJourney[]) {
+  if (!rows.length) return;
+  const lines = ["", "| Requested journey | Status | Reason |", "|---|---|---|"];
+  for (const row of rows) {
+    lines.push(`| \`${row.id}\` | ${row.status} | ${row.reason} |`);
+    process.stderr.write(
+      `::warning title=journeys-requested-not-run::${row.id} was requested but not run: ${row.reason}\n`,
+    );
+  }
+  process.stdout.write(`${lines.join("\n")}\n`);
 }
 
 /** A suite the runner could not start fails the shard instead of ending green. */
@@ -380,6 +434,30 @@ async function commandRetestTarget(args: string[]) {
   process.stdout.write(
     `${JSON.stringify(journey ? { journey, retest: `${number}:${journey}` } : {})}\n`,
   );
+}
+
+/**
+ * Chooses the signed macOS subject for an issue-close retest of a Desktop case. Prints
+ * `{"desktop":false}` for other cases, otherwise the selected tag and commit or the missing prerequisite.
+ */
+async function commandDesktopRetest(args: string[]) {
+  const { values } = parseArgs({
+    args,
+    options: { issue: { type: "string" }, journey: { type: "string" }, driver: { type: "string" } },
+  });
+  const number = Number(values.issue);
+  const driverCommit = values.driver ?? "";
+  if (!Number.isInteger(number) || number < 1) throw new Error("--issue needs an issue number");
+  if (!/^[a-f0-9]{40}$/.test(driverCommit)) throw new Error("--driver needs the full commit SHA");
+  const { catalog } = await loadCatalog();
+  if (!values.journey || !isDesktopCase(catalog, values.journey)) {
+    process.stdout.write(`${JSON.stringify({ desktop: false })}\n`);
+    return;
+  }
+  const purpose = retestPurpose(await closingFacts(REPO, number, ROOT));
+  const releases = purpose.kind === "unknown-fix" ? [] : await desktopReleases(REPO, purpose, ROOT);
+  const decision = desktopRetestSubject({ driverCommit, purpose, releases });
+  process.stdout.write(`${JSON.stringify({ desktop: true, ...decision })}\n`);
 }
 
 function digestOf(reports: readonly SuiteReport[]) {
@@ -517,6 +595,7 @@ const COMMANDS: Record<string, (args: string[]) => Promise<void>> = {
   plan: commandPlan,
   run: commandRun,
   "retest-target": commandRetestTarget,
+  "desktop-retest": commandDesktopRetest,
   summary: commandSummary,
   specs: commandSpecs,
   features: commandFeatures,
