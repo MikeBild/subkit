@@ -1,20 +1,29 @@
 import path from "node:path";
 import { type RunOutcome, testInvocation } from "../../apps/engine/scripts/audit/import-graph.ts";
+import { runIsolatedTestFile } from "../../apps/subkit/src/tests/run-isolated-test-file.ts";
+
+const FILE_DEADLINE_MS = 30 * 60_000;
 
 export async function runAffectedTest(repo: string, file: string): Promise<RunOutcome> {
-  const env = { ...process.env, NODE_ENV: "test" };
-  env.LLM_PROVIDER ??= "mock";
   const { cwd, target } = testInvocation(file);
-  const child = Bun.spawn(["bun", "test", "--timeout", "120000", target], {
-    cwd: path.join(repo, cwd),
-    env,
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  return { file, exitCode, output: `${stdout}${stderr}` };
+  const chunks: Buffer[] = [];
+  let exitCode: number | null = null;
+  try {
+    await runIsolatedTestFile(target, {
+      cwd: path.join(repo, cwd),
+      deadlineMs: FILE_DEADLINE_MS,
+      onOutput: (chunk) => chunks.push(chunk),
+      onTerminal: (terminal) => {
+        exitCode = terminal.exitCode;
+      },
+    });
+    return { file, exitCode: 0, output: Buffer.concat(chunks).toString("utf8") };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return {
+      file,
+      exitCode: exitCode !== null && exitCode !== 0 ? exitCode : 1,
+      output: `${Buffer.concat(chunks).toString("utf8")}\n${reason}\n`,
+    };
+  }
 }
