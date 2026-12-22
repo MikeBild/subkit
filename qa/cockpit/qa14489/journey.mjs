@@ -242,7 +242,8 @@ async function auditJourney() {
     timezone: 'UTC', execution_mode: 'dev', paused: true, input: {},
   } })).data;
   const level = (await api('/v1/settings/log.level', { key: owner.api_key, expect: 200 })).data.value;
-  await api('/v1/settings/log.level', { key: owner.api_key, method: 'PUT', expect: 200, body: { value: level === 'warn' ? 'info' : 'warn' } });
+  // A more verbose level: the Engine-log check needs the request log, so the change never lowers it.
+  await api('/v1/settings/log.level', { key: owner.api_key, method: 'PUT', expect: 200, body: { value: level === 'debug' ? 'info' : 'debug' } });
   const events = {};
   for (const [action, resource] of [['workflow.created', workflow.id], ['schedule.created', schedule.id], ['settings.changed', 'log.level']]) {
     const list = (await api('/v1/audit-log?' + new URLSearchParams({ action, ts_from: seedStart }), { key: auditor.key, expect: 200 })).data.items;
