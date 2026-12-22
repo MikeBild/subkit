@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "bbf8a33fdaaa5d5c249b4ebb8b5a8c4720498f55",
+  "source": "70521f5d5d461508cb4ba6ccb3bdd5157e071c2b",
   "releases": [
     {
       "version": "v1.0.0",
@@ -3037,6 +3037,13 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "**You confirm a task’s result once.** After you confirm the first result of a task, later runs of the same task finish on their own and no longer wait for you. They show that they finished because of your earlier confirmation.",
         "**SubKit asks again only when something changed.** A change to the task or a result you sent back with “Needs more work” makes the next result wait for you again."
       ]
+    },
+    {
+      "version": "v14.18.7",
+      "notes": [],
+      "highlights": [
+        "**An answer SubKit cannot give appears once in the chat.** When SubKit says it cannot help, the reason and its suggestion now show in the reply only, and the step keeps its details."
+      ]
     }
   ],
   "unpublished": {
@@ -3521,6 +3528,9 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     ],
     "14.18.7": [
       "**An answer SubKit cannot give appears once in the chat.** When SubKit says it cannot help, the reason and its suggestion now show in the reply only, and the step keeps its details."
+    ],
+    "14.18.8": [
+      "**Reopened conversations show an answer SubKit cannot give only once.** The fix from 14.18.7 now also covers conversations you open again later, not just replies as they arrive."
     ]
   }
 };
