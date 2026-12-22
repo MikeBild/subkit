@@ -45,6 +45,11 @@
    send keeps it open with an alert. Steps 4 and the HTTP readback prove that the note arrived.
 4. `tray_press` **Inbox (n)**, wait for the note title in the window (within seconds; timestamped).
 5. Open the item, press the chat action from the item, wait for the conversation with the `@` reference.
+   The item detail opens on the **Content** tab for a fresh capture (no review status, no open proposal), and
+   **Review in chat** is rendered only in the **Review** tab panel (`inbox.tsx`; Radix renders only the active
+   panel). So the journey pointer-clicks the **Review** tab (AX role tab/radio, label may carry a `· n` count)
+   before it waits for and presses **Review in chat**, as the guide does (collect-ideas….en.md:58, :95).
+   Hosted run 51105038676 failed at “item opened” without this step.
 
 ### Readback (independent channel)
 

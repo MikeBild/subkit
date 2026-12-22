@@ -1678,6 +1678,8 @@ journey(
            (GUIDE, 121, "A small window asks “What do you want to capture?”."),
            (GUIDE, 124, "Press ⌘ ↩ or select **Into the inbox**."),
            (GUIDE, 126, "The note waits there for your review"),
+           (COLLECT, 58, "Click an item. On the **Content** tab"),
+           (COLLECT, 95, "Open the item and select **Review**."),
            (COLLECT, 85, "Select **Review in chat**. The chat shows the item as an `@` reference.")],
     signin_fixture=True, timeout=360, readback=tray_capture.collect,
     phases=[[attach(), WELCOME, *TO_CONNECT, *connect("{signin_origin}"), text("Connected", timeout=25, assert_=True),
@@ -1697,7 +1699,11 @@ journey(
              {"op": "tray_press", "any": ["Inbox"], "contains": True},
              text("{capture_text}", timeout=tray_capture.WITHIN_SECONDS, assert_=True, label="capture in the Inbox"),
              shot("inbox-capture.png"), press("{capture_text}", contains=True, click=True),
-             text(tray_capture.REVIEW_IN_CHAT, timeout=15, assert_=True, contains=False, label="item opened"),
+             # The item opens on Content; “Review in chat” lives only in the Review tab panel (inbox.tsx), so the
+             # journey selects that tab the way a person does (pointer click: Radix activates on pointer down).
+             {**press(tray_capture.REVIEW_TAB, timeout=15, roles=["AXRadioButton", "AXTab"], contains=True,
+                      click=True), "label": "item opened, Review tab"},
+             text(tray_capture.REVIEW_IN_CHAT, timeout=15, assert_=True, contains=False, label="Review tab open"),
              {"op": "mark", "as": "chat_at"}, press(tray_capture.REVIEW_IN_CHAT, roles=["AXButton"]),
              text("{capture_text}", timeout=15, assert_=True, label="chat shows the item reference"),
              press("Send message", roles=["AXButton"], timeout=15), {"op": "sleep", "seconds": 3},

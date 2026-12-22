@@ -22,6 +22,8 @@ CAPTURE_PREFIX = "QA-9 capture"
 # "The capture appears in the Inbox within seconds": a bound, from the ⌘↩ keystroke to the stored item.
 WITHIN_SECONDS = 10
 REVIEW_IN_CHAT = "Review in chat"
+# The Inbox item detail shows “Review in chat” only on this tab (kn.tab.review); a fresh capture opens on Content.
+REVIEW_TAB = "Review"
 SETUP = Path("bundled-server-oidc/config/vault-setup.json")
 # The person the OIDC fixture signs in as (qa/desktop/oidc-server-fixture/run.sh EMAIL), who is also the
 # workspace's first admin (qa/desktop/configure-runtime-oidc.sh admin_email).

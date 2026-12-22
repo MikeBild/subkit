@@ -201,6 +201,46 @@ class NoteSentStepTest(unittest.TestCase):
         self.assertLess(inbox, review)
 
 
+
+class ReviewTabStepTest(unittest.TestCase):
+    """Hosted run 51105038676: the item opened on Content and the journey waited there for “Review in chat”.
+
+    The Inbox item detail renders “Review in chat” only in the Review tab panel (apps/cockpit/src/features/
+    knowledge/inbox.tsx review panel, Radix TabsContent renders only the active panel), and a fresh capture
+    opens on Content (firstTab: status "review" or open proposals, otherwise "content").
+    """
+
+    def steps(self):
+        return [step for phase in journeys.by_id()[tc.CASE_ID].phases for step in phase]
+
+    def test_the_review_tab_is_selected_between_opening_the_item_and_review_in_chat(self):
+        steps = self.steps()
+        opened = steps.index(press_capture := next(s for s in steps if s["op"] == "press"
+                                                   and s["any"] == ["{capture_text}"]))
+        wait = next(i for i, s in enumerate(steps) if s["op"] == "wait_text" and s["any"] == [tc.REVIEW_IN_CHAT])
+        self.assertTrue(press_capture["click"])
+        tabs = [s for s in steps[opened + 1:wait] if s["op"] == "press" and s["any"] == [tc.REVIEW_TAB]]
+        self.assertEqual(len(tabs), 1, steps[opened + 1:wait])
+        # Only the tab itself (Chromium maps role=tab to AXRadioButton), never a button whose label contains
+        # “Review”; contains=True keeps the count suffix of “Review · 2” when SubKit already has a suggestion.
+        self.assertEqual(set(tabs[0]["roles"]), {"AXRadioButton", "AXTab"})
+        self.assertTrue(tabs[0]["contains"])
+        # Radix activates a tab on pointer down or focus; a real pointer click does both.
+        self.assertTrue(tabs[0]["click"])
+
+    def test_review_in_chat_is_awaited_on_the_review_tab_before_it_is_pressed(self):
+        ops = [(s["op"], s.get("any")) for s in self.steps()]
+        tab = ops.index(("press", [tc.REVIEW_TAB]))
+        wait = ops.index(("wait_text", [tc.REVIEW_IN_CHAT]))
+        chat = ops.index(("press", [tc.REVIEW_IN_CHAT]))
+        self.assertLess(tab, wait)
+        self.assertLess(wait, chat)
+
+    def test_the_tab_label_is_the_shipped_review_tab_label(self):
+        i18n = (HERE.parents[2] / "apps/cockpit/src/lib/i18n/kn.ts").read_text()
+        self.assertIn(f'"kn.tab.review": "{tc.REVIEW_TAB}"', i18n)
+        self.assertIn(f'"kn.inbox.reviewInChat": "{tc.REVIEW_IN_CHAT}"', i18n)
+
 PERSON = "33333333-2222-4333-8444-555555555555"
 READER_KEY_ID = "44444444-2222-4333-8444-555555555555"
 SIGNIN_KEY = "sk_signin_bootstrap_secret"
