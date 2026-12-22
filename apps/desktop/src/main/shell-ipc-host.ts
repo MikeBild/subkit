@@ -2,6 +2,7 @@ import { desktopSettingsPatch } from "../shared/ipc.ts";
 import { findProfile } from "../shared/profiles.ts";
 import { connectShown } from "../shared/shell-session.ts";
 import { diagnosticsBundle } from "./diagnostics.ts";
+import { openNotificationSettings } from "./notification-settings.ts";
 import { checkAddress, checkInvite } from "./server-checks.ts";
 import type { ShellCore } from "./shell-core.ts";
 import type { ShellIpcHost } from "./shell-ipc.ts";
@@ -33,6 +34,7 @@ export function shellIpcHost(core: ShellCore): ShellIpcHost {
       await device.permissionsChecked();
       core.render();
     },
+    openNotificationSettings: () => openNotificationSettings(),
     restartApp: () => {
       if (device.permissions.relaunch()) core.quit();
     },
@@ -43,7 +45,12 @@ export function shellIpcHost(core: ShellCore): ShellIpcHost {
     },
     checkUpdates: () => core.updates.check(),
     reportProblem: () => core.report.open(),
-    openLiveView: () => device.live.show(),
+    openLiveView: () => core.open(device.live.chatHref()),
+    live: (origin) => device.live.cockpit(origin),
+    liveImage: (origin) => device.live.cockpitImage(origin),
+    liveStop: (origin, session) => device.live.cockpitStop(origin, session),
+    liveInput: (origin, session, input) => device.live.cockpitInput(origin, session, input),
+    liveHandBack: (origin, session) => device.live.cockpitHandBack(origin, session),
     submitReport: (input) => core.report.submit(input),
     saveDiagnostics: () => core.report.save(),
     updateSettings: (input) => settings.change(input),

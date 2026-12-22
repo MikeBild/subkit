@@ -24,7 +24,7 @@ import { useDockerHostAddress } from "@/features/connectors/hooks/use-docker-hos
 import { connectorAuthState } from "@/features/connectors/model/connector-auth-state";
 import { fetchTemplates, TEMPLATES_KEY, templateSignIn } from "@/features/workflows";
 import { reportFailure } from "@/lib/action-failure";
-import { formatRelativeTime, type Translate, type TranslationKey } from "@/lib/i18n";
+import { formatDate, formatRelativeTime, type Translate, type TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { useOptimisticAction } from "@/lib/use-optimistic-action";
 import {
@@ -37,6 +37,7 @@ import {
   type SignInReturn,
   signInFailureLine,
 } from "../model/connector-detail-model";
+import { connectorRetirement } from "../model/connector-retirement";
 import {
   CONNECTOR_STRIP_KEYS,
   type ConnectorStripAction,
@@ -254,7 +255,7 @@ export function ConnectorPage({
       needs_reauth: record.needs_reauth === true,
       auth_failed_at: text(record, "auth_failed_at"),
     },
-    probe.data
+    probe.data && !probe.data.warning_only
       ? {
           ok: probe.data.ok,
           ...(probe.data.error_code ? { error_code: probe.data.error_code } : {}),
@@ -275,13 +276,27 @@ export function ConnectorPage({
     returned: returned?.kind === "signed_in",
   });
   const failedSignIn = returned?.kind === "signin_failed" ? returned : null;
+  const sunsetAt = text(record, "sunset_at");
   const strip = connectorStrip({
     auth,
     way,
     enabled,
     health: text(record, "health_state"),
+    retirement:
+      connectorRetirement(
+        {
+          health_state: text(record, "health_state"),
+          health_error_code: text(record, "health_error_code"),
+          sunset_at: sunsetAt,
+        },
+        new Date(),
+      )?.kind ?? null,
     probe: probe.data
-      ? { ok: probe.data.ok, unverified: probe.data.error_code === "credential_unverified" }
+      ? {
+          ok: probe.data.ok,
+          unverified: probe.data.error_code === "credential_unverified",
+          warningOnly: probe.data.warning_only === true,
+        }
       : null,
     missingScopes: credential.data?.missing_scopes?.length ?? 0,
     returned: notice === "signed_in" || notice === "signed_in_off",
@@ -313,7 +328,11 @@ export function ConnectorPage({
       return signInFailureLine(failedSignIn, t);
     if (strip.kind === "unreachable" && probe.data && !probe.data.ok)
       return connectorProbeFailureLine(localProblemKey, t);
-    if (strip.kind === "limited") return text(record, "health_reason");
+    if (strip.kind === "limited" || strip.kind === "gone") return text(record, "health_reason");
+    if (strip.kind === "retiring")
+      return sunsetAt
+        ? t("overview.short.endpoint_retiring", { date: formatDate(locale, sunsetAt) })
+        : t("overview.short.endpoint_retiringUndated");
     if (strip.kind === "expired")
       return (
         [
@@ -331,6 +350,7 @@ export function ConnectorPage({
           .join(" · ") || null
       );
     if (strip.kind === "notSignedIn") return t("connectorStrip.line.notSignedIn");
+    if (strip.kind === "reachable") return t("connectorStrip.line.reachable");
     if (strip.kind === "unverified") return t("connectorStrip.line.unverified");
     if (strip.kind === "off") return t("connectorPage.offLine");
     if (["tested", "connected", "signedIn", "notRequired"].includes(strip.kind))

@@ -15,6 +15,7 @@ import {
 let ctx: EngineTestCtx;
 let mock: MockServer;
 let connectorId: string;
+let retracted = false;
 
 const SUNSET = "Sat, 31 Jan 2026 23:59:59 GMT";
 
@@ -34,7 +35,7 @@ beforeAll(async () => {
       res.end(JSON.stringify({ errorMessages: ["The requested resource is no longer available"] }));
       return;
     }
-    if (req.url?.startsWith("/deprecated-ok")) {
+    if (req.url?.startsWith("/deprecated-ok") && !retracted) {
       res.statusCode = 200;
       res.setHeader("content-type", "application/json");
       res.setHeader("deprecation", "true");
@@ -189,6 +190,25 @@ describe("endpoint contract — deprecation early warning (2xx + Sunset)", () =>
 
     await runStep("contract-deprecated-after-removal", "/deprecated-ok");
     expect((await connectorRow()).health_error_code).toBe("endpoint_removed");
+  });
+});
+
+describe("endpoint contract — a deprecation that no longer applies", () => {
+  test("clears on the same endpoint, not on another one", async () => {
+    await resetHealth();
+    await runStep("retract-flag", "/deprecated-ok");
+    expect((await connectorRow()).health_reason).toContain("GET /deprecated-ok");
+    await runStep("retract-other", "/ok");
+    expect((await connectorRow()).health_state).toBe("needs_update");
+    retracted = true;
+    try {
+      await runStep("retract-same", "/deprecated-ok?page=2");
+    } finally {
+      retracted = false;
+    }
+    const row = await connectorRow();
+    expect(row.health_state).toBe("ok");
+    expect(row.sunset_at).toBeNull();
   });
 });
 

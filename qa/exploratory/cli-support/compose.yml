@@ -1,0 +1,5 @@
+# Doctor checks the engine-wide route before the workspace-specific test.
+services:
+  engine:
+    environment:
+      LLM_PROVIDER: mock

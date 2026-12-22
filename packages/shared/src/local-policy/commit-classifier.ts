@@ -1,3 +1,6 @@
+import { holdsHiddenValue } from "../device/hidden-value.ts";
+import { CONSENT_FILLER_WORDS } from "../i18n/consent-words.ts";
+
 export type BrowserActionClass = "read" | "prepare" | "commit";
 
 export type BrowserActionKind =
@@ -176,13 +179,73 @@ export const CONSENT_TERMS_LIST: readonly string[] = [
   "cookies",
   "consent",
   "einwillig",
-  "tracking",
+  "tracking settings",
+  "tracking preferences",
+  "tracking-einstellung",
   "datenschutzeinstellung",
   "privatsphäre-einstellung",
   "privacy settings",
   "privacy preferences",
 ];
 const CONSENT_TERMS = words(CONSENT_TERMS_LIST);
+const CONSENT_TERM_WORDS = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${CONSENT_TERMS_LIST.join("|")})(?:s|en|ung|ungen|einstellung|einstellungen)?(?!\\p{L})`,
+  "gu",
+);
+
+export const CONSENT_CHOICES_LIST: readonly string[] = [
+  "accept",
+  "agree",
+  "allow",
+  "reject",
+  "refuse",
+  "decline",
+  "deny",
+  "necessary",
+  "essential",
+  "save",
+  "selection",
+  "preferences",
+  "settings",
+  "customize",
+  "manage",
+  "continue without",
+  "got it",
+  "ok",
+  "akzeptier",
+  "zustimm",
+  "einverstanden",
+  "erlauben",
+  "ablehn",
+  "notwendig",
+  "erforderlich",
+  "auswahl",
+  "speicher",
+  "einstellung",
+  "anpassen",
+  "verstanden",
+];
+const CONSENT_CHOICES = words(CONSENT_CHOICES_LIST);
+const CONSENT_CHOICE_WORDS = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${CONSENT_CHOICES_LIST.join("|")})\\p{L}*`,
+  "gu",
+);
+
+export const CONSENT_REFUSALS_LIST: readonly string[] = [
+  "reject",
+  "refuse",
+  "decline",
+  "deny",
+  "necessary only",
+  "only necessary",
+  "essential only",
+  "only essential",
+  "continue without",
+  "ablehn",
+  "nur notwendig",
+  "nur erforderlich",
+];
+const CONSENT_REFUSALS = words(CONSENT_REFUSALS_LIST);
 
 export const TERMS_TERMS_LIST: readonly string[] = [
   "terms",
@@ -196,6 +259,30 @@ export const TERMS_TERMS_LIST: readonly string[] = [
   "widerruf",
 ];
 const TERMS_TERMS = words(TERMS_TERMS_LIST);
+
+export const CONSENT_SPOILERS_LIST: readonly string[] = [
+  ...TERMS_TERMS_LIST,
+  "pay",
+  "payment",
+  "charged",
+  "your order",
+  "place order",
+  "subscribe",
+  "subscription",
+  "membership",
+  "trial",
+  "bezahl",
+  "zahlung",
+  "zahlungspflichtig",
+  "kostenpflichtig",
+  "bestell",
+  "abonn",
+  "abo",
+  "mitgliedschaft",
+  "probemonat",
+];
+const CONSENT_SPOILERS = words(CONSENT_SPOILERS_LIST);
+const PRICE = /(?:[€$£]|\b(?:eur|usd|gbp|chf)\b)\s*\d|\d\s*(?:[€$£]|(?:eur|usd|gbp|chf|euro)\b)/u;
 
 export const SEARCH_NAMES_LIST: readonly string[] = [
   "search",
@@ -214,6 +301,8 @@ export const PREPARE_NAMES_LIST: readonly string[] = [
   "in den warenkorb",
   "zum warenkorb",
   "warenkorb",
+  "einkaufswagen",
+  "add to bag",
   "merken",
   "wishlist",
   "merkliste",
@@ -325,7 +414,6 @@ export const PREPARE_KEYS: ReadonlySet<string> = new Set([
   "end",
   "pageup",
   "pagedown",
-  "space",
 ]);
 
 function text(value: string | null | undefined): string {
@@ -368,8 +456,9 @@ function classifyCheck(
   name: string,
   role: string,
 ): BrowserActionClass {
-  if (CONSENT_TERMS.test(`${name} ${text(target.container)}`)) return "prepare";
   if (TERMS_TERMS.test(name)) return "commit";
+  const container = holdsHiddenValue(target.container) ? "" : text(target.container);
+  if (CONSENT_TERMS.test(`${name} ${container}`)) return "prepare";
   return role === "switch" ? "commit" : "prepare";
 }
 
@@ -378,14 +467,42 @@ function submitsForm(target: BrowserActionTarget, role: string): boolean {
   return target.in_form === true && role === "button" && text(target.input_type) !== "button";
 }
 
+function staysOnPage(href: string | null | undefined): boolean {
+  const value = (href ?? "").trim();
+  if (value === "") return true;
+  return /^(?:https?:|\/|#|\.|\?)/i.test(value) && value.includes("#") && !hasCommitPath(value);
+}
+
+function isUnclear(target: BrowserActionTarget): boolean {
+  return holdsHiddenValue(target.name) || holdsHiddenValue(target.href);
+}
+
+function onlyConsentWords(name: string): boolean {
+  return name
+    .replace(CONSENT_TERM_WORDS, " ")
+    .replace(CONSENT_CHOICE_WORDS, " ")
+    .split(/[^\p{L}\p{N}]+/u)
+    .every((word) => word === "" || CONSENT_FILLER_WORDS.has(word));
+}
+
+function isConsentChoice(target: BrowserActionTarget, name: string): boolean {
+  if (DESTRUCTIVE_TERMS.test(name) || TERMS_TERMS.test(name) || PRICE.test(name)) return false;
+  if (alwaysAskClassForName(name) !== null || !staysOnPage(target.href)) return false;
+  if (!onlyConsentWords(name)) return false;
+  if (CONSENT_SPOILERS.test(name)) return false;
+  if (CONSENT_TERMS.test(name)) return true;
+  const container = holdsHiddenValue(target.container) ? "" : text(target.container);
+  if (!CONSENT_TERMS.test(container) || !CONSENT_CHOICES.test(name)) return false;
+  if (CONSENT_REFUSALS.test(name)) return true;
+  return !CONSENT_SPOILERS.test(container) && !PRICE.test(container);
+}
+
 function classifyClick(
   target: BrowserActionTarget,
   name: string,
   role: string,
 ): BrowserActionClass {
-  if (CONSENT_TERMS.test(`${name} ${text(target.container)}`) && !DESTRUCTIVE_TERMS.test(name)) {
-    return "prepare";
-  }
+  if (isConsentChoice(target, name)) return "prepare";
   if (isSearchContext(target, role) && isGetMethod(target.form_method)) return "prepare";
   if (COMMIT_TERMS.test(name)) return "commit";
   if (role === "link" || (target.href ?? "") !== "") return classifyLink(target, name);
@@ -398,7 +515,7 @@ function classifyClick(
 function classifyKey(target: BrowserActionTarget, name: string, role: string): BrowserActionClass {
   const key = text(target.key);
   if (key !== "enter" && key !== "return") return PREPARE_KEYS.has(key) ? "prepare" : "commit";
-  if (target.in_form !== true) return "commit";
+  if (target.in_form !== true || isUnclear(target)) return "commit";
   if (isSearchContext(target, role) && isGetMethod(target.form_method)) return "prepare";
   if (COMMIT_TERMS.test(name)) return "commit";
   return classifyFormSubmit(target);
@@ -410,8 +527,9 @@ export function classifyBrowserAction(target: BrowserActionTarget): BrowserActio
   if (target.action === "fill" || target.action === "select") return "prepare";
   const name = text(target.name);
   const role = text(target.role);
-  if (target.action === "check") return classifyCheck(target, name, role);
   if (target.action === "key") return classifyKey(target, name, role);
+  if (isUnclear(target)) return "commit";
+  if (target.action === "check") return classifyCheck(target, name, role);
   return classifyClick(target, name, role);
 }
 
@@ -428,7 +546,7 @@ export function isCredentialField(field: CredentialFieldHint): boolean {
     .some((token) => CREDENTIAL_AUTOCOMPLETE.has(token) || token.startsWith("cc-"));
 }
 
-export type AlwaysAskClass = "payment" | "deletion" | "sending" | "credential";
+export type AlwaysAskClass = "payment" | "deletion" | "sending" | "credential" | "unclear";
 
 export const PAYMENT_TERMS_LIST: readonly string[] = [
   "pay",
@@ -509,5 +627,6 @@ export function alwaysAskClass(
     return "credential";
   }
   if (classifyBrowserAction(target) !== "commit") return null;
-  return alwaysAskClassForName(target.name);
+  const named = alwaysAskClassForName(target.name);
+  return isUnclear(target) && (named === null || named === "sending") ? "unclear" : named;
 }

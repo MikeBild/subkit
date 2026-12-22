@@ -38,6 +38,18 @@ describe("background work on battery", () => {
     expect(power.deferred()).toBe(false);
   });
 
+  test("an instant counts as slept only inside a reported sleep", () => {
+    const at = (minute: number) => new Date(Date.UTC(2026, 10, 21, 12, minute, 0));
+    const power = createPowerState();
+    expect(power.sleptAt(at(5))).toBe(false);
+    power.sleepsSince(at(10));
+    expect([power.sleptAt(at(9)), power.sleptAt(at(11))]).toEqual([false, true]);
+    power.slept({ from: at(10), until: at(30) });
+    expect([power.sleptAt(at(11)), power.sleptAt(at(31))]).toEqual([true, false]);
+    power.sleepsSince(at(10));
+    expect(power.sleptAt(at(40))).toBe(false);
+  });
+
   test("each power state stands alone", () => {
     const first = createPowerState();
     const second = createPowerState();

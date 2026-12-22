@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useReducer } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { toast } from "sonner";
 import { apiCall } from "@/api/call";
 import { ApiError, apiRequest } from "@/api/client";
@@ -26,6 +26,7 @@ import { authLabel } from "@/features/connectors/model/connector-labels";
 import { humanizeCategory } from "@/features/workflows/model";
 import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
+import { attachCredential, useSignInServiceQuestion } from "../hooks/connector-credential";
 import { offersKeyReplacement } from "../model/connector-detail-model";
 import {
   type ConnectorWizard,
@@ -40,14 +41,15 @@ import {
   connectorEditPlan,
   connectorEditProblem,
   connectorTargetOf,
+  editOAuthFieldsOf,
   missingHeaderValues,
   type OAuthClientFields,
-  oauthClientOf,
   replacesEveryHeader,
   signedJwtFieldsOf,
   signInOf,
 } from "../model/create-connector-model";
 import { ConnectorSignInFields } from "./connector-sign-in-fields";
+import { SignInServiceConfirm } from "./sign-in-service-confirm";
 
 const NEW_CATEGORY = "__new__";
 
@@ -70,6 +72,11 @@ interface EditFields {
   choice: string;
   fresh: string;
 }
+interface SavedConnector {
+  replaced: boolean;
+  route: ReturnType<typeof connectorSignIn>;
+}
+
 type EditWizard = ConnectorWizard<EditFields, "edit", DialogError>;
 type EditEvent = ConnectorWizardEvent<EditFields, "edit", DialogError>;
 const editWizardReducer = (state: EditWizard, event: EditEvent) =>
@@ -112,7 +119,7 @@ export function ConnectorEditDialog({
         address: prior.address,
         signIn: priorSignIn,
         secret: "",
-        oauth: oauthClientOf(prior.config),
+        oauth: editOAuthFieldsOf(prior.driver, prior.config),
         signedJwt: signedJwtFieldsOf(prior.config),
         typedHeader: null,
         headerValues: {},
@@ -188,6 +195,48 @@ export function ConnectorEditDialog({
     signedJwt,
   };
   const unchangedKind = signIn === priorSignIn;
+  const refuse = (failure: unknown) =>
+    fail(
+      dialogFailure(
+        failure instanceof ApiError && failure.message
+          ? t("stepEditor.refused", { reason: failure.message })
+          : t("common.actionFailed"),
+        failure,
+      ),
+    );
+  const finish = async ({ replaced, route }: SavedConnector) => {
+    edit("secret", "");
+    edit("headerValues", {});
+    await client.invalidateQueries({ queryKey: ["catalog-detail", "connectors", id] });
+    await client.invalidateQueries({ queryKey: ["connector-credential", id] });
+    await client.invalidateQueries({ queryKey: ["connectors", "lookup"] });
+    await client.invalidateQueries({ queryKey: ["catalog"] });
+    await client.invalidateQueries({ queryKey: ["catalog-categories"] });
+    if (route) {
+      try {
+        const start = await apiRequest<{ authorization_url: string }>(route.start, {
+          method: "POST",
+        });
+        if (start.authorization_url) {
+          window.location.assign(start.authorization_url);
+          return;
+        }
+      } catch (failure) {
+        onOpenChange(false);
+        reportFailure(signInFailure(failure, t), failure);
+        return;
+      }
+    }
+    onOpenChange(false);
+    toast.success(t(replaced ? "connectorEdit.savedWithKey" : "connectorEdit.saved"));
+  };
+  const [awaiting, setAwaiting] = useState<SavedConnector | null>(null);
+  const recipient = useSignInServiceQuestion({
+    onSaved: async () => {
+      if (awaiting) await finish(awaiting);
+    },
+    onError: refuse,
+  });
   const save = useMutation({
     mutationFn: async () => {
       const plan = connectorEditPlan(prior, draft);
@@ -196,52 +245,40 @@ export function ConnectorEditDialog({
         path: { id },
         body: { ...plan.patch, ...metadata },
       });
-      if (plan.credential)
-        await apiCall("post", "/v1/connectors/{id}/credentials", {
-          path: { id },
-          body: plan.credential,
-        });
+      const question = plan.credential ? await attachCredential(id, plan.credential) : null;
       return {
+        question,
         replaced: Boolean(plan.credential),
         route: plan.startSignIn ? connectorSignIn(connector) : null,
       };
     },
-    onSuccess: async ({ replaced, route }) => {
-      edit("secret", "");
-      edit("headerValues", {});
-      await client.invalidateQueries({ queryKey: ["catalog-detail", "connectors", id] });
-      await client.invalidateQueries({ queryKey: ["connector-credential", id] });
-      await client.invalidateQueries({ queryKey: ["connectors", "lookup"] });
-      await client.invalidateQueries({ queryKey: ["catalog"] });
-      await client.invalidateQueries({ queryKey: ["catalog-categories"] });
-      if (route) {
-        try {
-          const start = await apiRequest<{ authorization_url: string }>(route.start, {
-            method: "POST",
-          });
-          if (start.authorization_url) {
-            window.location.assign(start.authorization_url);
-            return;
-          }
-        } catch (failure) {
-          onOpenChange(false);
-          reportFailure(signInFailure(failure, t), failure);
-          return;
-        }
+    onSuccess: async ({ question, ...saved }) => {
+      if (question) {
+        setAwaiting(saved);
+        recipient.ask(question);
+        return;
       }
-      onOpenChange(false);
-      toast.success(t(replaced ? "connectorEdit.savedWithKey" : "connectorEdit.saved"));
+      await finish(saved);
     },
-    onError: (failure) =>
-      fail(
-        dialogFailure(
-          failure instanceof ApiError && failure.message
-            ? t("stepEditor.refused", { reason: failure.message })
-            : t("common.actionFailed"),
-          failure,
-        ),
-      ),
+    onError: refuse,
   });
+  if (recipient.question)
+    return (
+      <FormDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={t("connectorEdit.title", { name: prior.name })}
+        submit={{ label: t("connectorSignInService.confirm"), pending: recipient.pending }}
+        onSubmit={() => {
+          fail(null);
+          recipient.confirm();
+        }}
+        error={error}
+        testId="connector-edit-dialog"
+      >
+        <SignInServiceConfirm issuer={recipient.question.issuer} />
+      </FormDialog>
+    );
   return (
     <FormDialog
       open={open}

@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 93 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 107 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -24,21 +24,21 @@
 | [cli-concurrent-file-replacements-retain-three-readable-versions](cli-concurrent-file-replacements-retain-three-readable-versions.md) | Keep both overlapping file replacements and the original readable | automated |
 | [cli-correct-invalid-upload-owner-before-transmitting-file](cli-correct-invalid-upload-owner-before-transmitting-file.md) | Correct a malformed file owner before any content is transmitted | automated |
 | [cli-deliver-export-with-declared-media-type](cli-deliver-export-with-declared-media-type.md) | Deliver a large JSON export with its chosen media type | automated |
-| [cli-deliver-two-distinct-named-documents-in-one-run](cli-deliver-two-distinct-named-documents-in-one-run.md) | Pass the purchase order and matching receipt as two document inputs in one saved run | spec only |
-| [cli-download-binary-to-slow-pipeline-without-corruption](cli-download-binary-to-slow-pipeline-without-corruption.md) | Deliver an intact binary document to a slow consumer through stdout | spec only |
-| [cli-download-invalid-destination-reports-recoverable-error](cli-download-invalid-destination-reports-recoverable-error.md) | Recover from an invalid local file-download destination | spec only |
-| [cli-download-uses-original-unicode-filename-by-default](cli-download-uses-original-unicode-filename-by-default.md) | Download under the original Unicode filename without an output override | spec only |
-| [cli-execution-window-partitions-offset-boundary](cli-execution-window-partitions-offset-boundary.md) | Partition workflow history at an exact start instant in offset time | spec only |
-| [cli-expiring-key-recover-scheduled-caller](cli-expiring-key-recover-scheduled-caller.md) | Recover a reporting caller after automatic API-key expiry | spec only |
-| [cli-file-inventory-recovers-at-maximum-page-size](cli-file-inventory-recovers-at-maximum-page-size.md) | Recover the file inventory at the maximum page size | spec only |
-| [cli-force-retransmission-of-known-content](cli-force-retransmission-of-known-content.md) | Force a fresh transfer of a previously delivered file | spec only |
-| [cli-issue-least-privilege-key-once](cli-issue-least-privilege-key-once.md) | Issue a read-only inventory key without recoverable plaintext | spec only |
-| [cli-knowledge-restore-bundle](cli-knowledge-restore-bundle.md) | Recover the original content from a previous knowledge bundle version | spec only |
-| [cli-knowledge-source-lifecycle](cli-knowledge-source-lifecycle.md) | Create, rename and retire a knowledge source while preserving its identity | spec only |
+| [cli-deliver-two-distinct-named-documents-in-one-run](cli-deliver-two-distinct-named-documents-in-one-run.md) | Pass the purchase order and matching receipt as two document inputs in one saved run | automated |
+| [cli-download-binary-to-slow-pipeline-without-corruption](cli-download-binary-to-slow-pipeline-without-corruption.md) | Deliver an intact binary document to a slow consumer through stdout | automated |
+| [cli-download-invalid-destination-reports-recoverable-error](cli-download-invalid-destination-reports-recoverable-error.md) | Recover from an invalid local file-download destination | automated |
+| [cli-download-uses-original-unicode-filename-by-default](cli-download-uses-original-unicode-filename-by-default.md) | Download under the original Unicode filename without an output override | automated |
+| [cli-execution-window-partitions-offset-boundary](cli-execution-window-partitions-offset-boundary.md) | Partition workflow history at an exact start instant in offset time | automated |
+| [cli-expiring-key-recover-scheduled-caller](cli-expiring-key-recover-scheduled-caller.md) | Recover a reporting caller after automatic API-key expiry | automated |
+| [cli-file-inventory-recovers-at-maximum-page-size](cli-file-inventory-recovers-at-maximum-page-size.md) | Recover the file inventory at the maximum page size | known failing |
+| [cli-force-retransmission-of-known-content](cli-force-retransmission-of-known-content.md) | Force a fresh transfer of a previously delivered file | known failing |
+| [cli-issue-least-privilege-key-once](cli-issue-least-privilege-key-once.md) | Issue a read-only inventory key without recoverable plaintext | automated |
+| [cli-knowledge-restore-bundle](cli-knowledge-restore-bundle.md) | Recover the original content from a previous knowledge bundle version | automated |
+| [cli-knowledge-source-lifecycle](cli-knowledge-source-lifecycle.md) | Create, rename and retire a knowledge source while preserving its identity | automated |
 | [cli-operator-recover-mistyped-profile](cli-operator-recover-mistyped-profile.md) | Recover from a mistyped environment switch without losing the active environment | automated |
-| [cli-package-transfer-and-reconcile-local-changes](cli-package-transfer-and-reconcile-local-changes.md) | Workspace-Paket übertragen und lokale Änderung bewahren | spec only |
-| [cli-recover-from-wrong-workflow-input-type](cli-recover-from-wrong-workflow-input-type.md) | Correct a wrong workflow input type after a refusal | spec only |
-| [cli-rename-file-at-openapi-unicode-length-limit](cli-rename-file-at-openapi-unicode-length-limit.md) | Recover a valid Unicode file name at the exact character limit | spec only |
+| [cli-package-transfer-and-reconcile-local-changes](cli-package-transfer-and-reconcile-local-changes.md) | Transfer a workspace package and preserve a local change | automated |
+| [cli-recover-from-wrong-workflow-input-type](cli-recover-from-wrong-workflow-input-type.md) | Correct a wrong workflow input type after a refusal | automated |
+| [cli-rename-file-at-openapi-unicode-length-limit](cli-rename-file-at-openapi-unicode-length-limit.md) | Recover a valid Unicode file name at the exact character limit | automated |
 | [cli-reopen-observation-after-disconnected-workflow-follow](cli-reopen-observation-after-disconnected-workflow-follow.md) | Recover live workflow observation after a stream interruption | spec only |
 | [cli-reopen-transformed-business-output](cli-reopen-transformed-business-output.md) | Reopen the final transformed dispatch report in a fresh CLI process | spec only |
 | [cli-replace-file-at-inline-byte-cap-preserving-history](cli-replace-file-at-inline-byte-cap-preserving-history.md) | Replace a file at the exact inline byte cap and retain its earlier content | spec only |

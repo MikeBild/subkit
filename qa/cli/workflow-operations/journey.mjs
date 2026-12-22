@@ -1,6 +1,7 @@
 import { abortCase, runRunningAbort, runTerminalAbort } from './abort.mjs';
+import { allowWorkspaceEgressWithKey } from '../../lib/workspace-egress.mjs';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -8,6 +9,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
 const env = process.env;
+// Receipt scenarios write passed, failed or blocked verdicts for their catalog suite.
+const receiptMode = ['abort', 'boundaries', 'documents'].includes(env.QA_CLI_OPERATIONS_SCENARIO);
 const base = env.QA_BASE;
 const root = '/v1/executions';
 const report = { release: JSON.parse(env.QA_RELEASE).tag, cli_sha256: env.QA_FIRST_CLI_SHA,
@@ -16,6 +19,7 @@ const bytes = Buffer.from([0, 73, 78, 86, 61, 52, 51, 10, 255]);
 const digest = value => createHash('sha256').update(value).digest('hex');
 const calls = [];
 let admin;
+let reader;
 let browser;
 let page;
 let fixtureUrl;
@@ -68,6 +72,39 @@ async function http(row, path, expected = 200, body, method = body === undefined
   return json;
 }
 
+// Independent HTTP readback as a separate member identity (never the CLI's key).
+async function readback(row, path, expected = 200, { raw = false } = {}) {
+  assert.ok(reader, 'No independent reader identity');
+  const response = await fetch(base + path, { headers: { authorization: 'Bearer ' + reader,
+    'x-subkit-environment': 'dev' }, signal: AbortSignal.timeout(18000) });
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const json = raw ? null : (() => { try { return JSON.parse(bytes.toString('utf8')); } catch { return null; } })();
+  row.http.push({ path, method: 'GET', principal: 'independent-reader', status: response.status,
+    code: json?.code ?? json?.error?.code });
+  assert.equal(response.status, expected, 'Independent readback ' + path + ' ' + (json?.code ?? json?.error?.code ?? ''));
+  return raw ? { headers: response.headers, bytes } : json;
+}
+
+// Authenticates with exactly the given key over HTTP, independent of the CLI.
+async function probe(row, key, label) {
+  const response = await fetch(base + '/v1/workflows?limit=1', { headers: { authorization: 'Bearer ' + key,
+    'x-subkit-environment': 'dev' }, signal: AbortSignal.timeout(18000) });
+  const json = await response.json().catch(() => null);
+  const result = { status: response.status, code: json?.code ?? json?.error?.code ?? null };
+  row.http.push({ path: '/v1/workflows?limit=1', method: 'GET', principal: 'probed-key', label, ...result });
+  return result;
+}
+
+async function independentReader(fixture, owner) {
+  const member = await http(fixture, '/v1/identity/users', 201, { email: 'workflow-reader@example.test',
+    display_name: 'Synthetic independent reader', role: 'member', invite: {} });
+  await http(fixture, '/v1/identity/invites/redeem', 200, { token: member.invite.plaintext_token });
+  assert.notEqual(member.id, owner, 'The reader must be a separate identity');
+  return (await http(fixture, '/v1/identity/api-keys', 201, {
+    owner_kind: 'user', owner_id: member.id, name: 'Synthetic independent reader',
+  })).plaintext_key;
+}
+
 async function cli(row, args, key = admin, engine = base) {
   const options = { timeout: 24000, env: { PATH: env.PATH, HOME: env.QA_FIRST_CLI_HOME,
     NO_UPDATE_CHECK: '1', NO_COLOR: '1', SUBKIT_ENGINE_URL: engine, SUBKIT_API_KEY: key } };
@@ -78,7 +115,7 @@ async function cli(row, args, key = admin, engine = base) {
 }
 
 async function check(id, expected, run) {
-  if (env.QA_CLI_OPERATIONS_SCENARIO === 'abort') {
+  if (receiptMode) {
     const row = await abortCase(id, expected, run, safe);
     report.cases.push(row);
     writeFileSync(env.QA_FIRST_OUTPUT + '/' + id + '.json', JSON.stringify(row, null, 2) + '\n');
@@ -148,8 +185,15 @@ async function until(read, accept) {
     if (accept(value)) return value;
     await delay(150);
   }
-  if (env.QA_CLI_OPERATIONS_SCENARIO === 'abort') assert.fail('Independent readback did not settle');
+  if (receiptMode) assert.fail('Independent readback did not settle');
   throw new Error('Independent readback did not settle');
+}
+function launch(args) {
+  return spawn(env.QA_FIRST_CLI, args, {
+    env: { PATH: env.PATH, HOME: env.QA_FIRST_CLI_HOME, SUBKIT_ENGINE_URL: base, SUBKIT_API_KEY: admin,
+      NO_UPDATE_CHECK: '1', NO_COLOR: '1' },
+    stdio: ['ignore', 'pipe', 'pipe'], timeout: 20000,
+  });
 }
 function executionId(result) {
   const { execution_id: id } = JSON.parse(result.stdout);
@@ -175,14 +219,31 @@ try {
     base_url: fixtureUrl, auth_type: 'none',
   })).id;
   await signin(admin);
+  // Since #1436 API-key file downloads follow the workspace Egress rule (default Ask = 409).
+  await allowWorkspaceEgressWithKey(base, admin);
+  if (['boundaries', 'resume-and-names'].includes(env.QA_CLI_OPERATIONS_SCENARIO)) reader = await independentReader(fixture, boot.user_id);
 
   if (env.QA_CLI_OPERATIONS_SCENARIO === 'abort') {
     const ports = { check, cli, executionId, http, root, transform, workflow, calls, outbound, until, releaseHold };
     await runRunningAbort(ports);
     await runTerminalAbort(ports);
+  } else if (env.QA_CLI_OPERATIONS_SCENARIO === 'boundaries') {
+    const { runExpiringKey, runInventoryMaximumPage, runOffsetWindows, runUnicodeDefaultDownload } = await import('./boundaries.mjs');
+    const ports = { check, cli, digest, executionId, http, probe, readback, transform, workflow };
+    // The inventory runs first: its continuation counts every file in the tenant.
+    await runInventoryMaximumPage(ports);
+    await runOffsetWindows(ports);
+    await runExpiringKey(ports);
+    await runUnicodeDefaultDownload(ports);
+  } else if (env.QA_CLI_OPERATIONS_SCENARIO === 'documents') {
+    const { runInvalidDestinationDownload, runPairedDocuments, runSlowPipelineDownload } = await import('./documents.mjs');
+    const ports = { admin, base, calls, check, cli, digest, executionId, http, launch, outbound, root, workflow };
+    await runPairedDocuments(ports);
+    await runSlowPipelineDownload(ports);
+    await runInvalidDestinationDownload(ports);
   } else if (env.QA_CLI_OPERATIONS_SCENARIO === 'resume-and-names') {
     const { runContinuity } = await import('./resume-and-names.mjs');
-    await runContinuity({ admin, base, calls, check, cli, digest, executionId, http, outbound,
+    await runContinuity({ admin, base, calls, check, cli, digest, executionId, http, outbound, readback,
       releaseHold: () => {
         const response = held;
         held = undefined;
@@ -193,7 +254,7 @@ try {
       root, transform, until, workflow });
   } else if (env.QA_CLI_OPERATIONS_SCENARIO === 'reject-and-recover') {
     const { runRejections } = await import('./reject-and-recover.mjs');
-    await runRejections({ admin, boot, base, check, cli, digest, executionId, http, root, transform, workflow });
+    await runRejections({ admin, boot, base, check, cli, digest, executionId, http, launch, root, transform, workflow });
   } else if (env.QA_CLI_OPERATIONS_SCENARIO === 'results-and-rules') {
     const { runResultsAndRules } = await import('./results-and-rules.mjs');
     await runResultsAndRules({ base, check, cli, connector, digest, executionId, http, root,
@@ -205,7 +266,7 @@ try {
   report.fixture_error = safe(error.message);
   process.exitCode = 1;
 } finally {
-  if (env.QA_CLI_OPERATIONS_SCENARIO === 'abort') {
+  if (receiptMode) {
     process.exitCode = report.cases.some(row => row.status === 'failed') ? 0
       : report.fixture_error || report.cases.some(row => row.status === 'blocked') ? 77 : 0;
   }

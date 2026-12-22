@@ -24,6 +24,7 @@ import {
   ChatCardStack,
   ChatComposerArea,
   ChatContextContent,
+  ChatLivePanel,
   ChatPlaybookLine,
   ChatStart,
   ChatTranscript,
@@ -78,6 +79,8 @@ import {
   useConversationDialogs,
   useConversationList,
   useConversationModel,
+  useLiveReveal,
+  useLiveView,
   usePinnedConversations,
   useRunOfConversation,
   useSavedWorkflowBadgeKey,
@@ -173,6 +176,8 @@ function ChatSupportArea({
   );
 }
 
+const NO_CALLS: ConversationDetail["tool_calls"] = [];
+
 export function ChatPage() {
   const { t, locale } = useI18n();
   const seed = chatSeedFromUrl(window.location.search);
@@ -229,9 +234,26 @@ export function ChatPage() {
   };
   const dialogs = useConversationDialogs({ activeId, startNew: () => startNew() });
   const current = detail.data?.conversation;
-  const detailsOpen = Boolean(current) && panels.detailsOpen;
-  const resume = detail.data?.resume_summary;
   const run = detail.data ? runMarker(detail.data.draft) : null;
+  const liveId = activeId ?? turn.startedId;
+  const liveView = useLiveView({
+    conversationId: liveId,
+    taskRunId: run?.taskRunId ?? null,
+    calls: detail.data?.tool_calls ?? NO_CALLS,
+    running: turn.liveCalls,
+    busy: turn.sendPending || decidePending,
+    stopTurn: turn.stop,
+  });
+  const hasDetails = Boolean(current) || liveView.live !== null;
+  const detailsOpen = hasDetails && panels.detailsOpen;
+  useLiveReveal({
+    live: liveView.live,
+    conversationId: liveId,
+    open: detailsOpen,
+    wide: panels.detailsDocked,
+    reveal: panels.revealDetails,
+  });
+  const resume = detail.data?.resume_summary;
   const storedPlaybook = detail.data?.playbook ?? null;
   const questions = useChatQuestions(detail.data);
   const { pendingDecision, pendingChoice, pendingForm, pendingText, clock, open } = questions;
@@ -568,41 +590,45 @@ export function ChatPage() {
             playbook={Boolean(playbook)}
             detailsOpen={detailsOpen}
             onToggleDetails={() => panels.setDetailsOpen(!detailsOpen)}
-            hasConversation={Boolean(current)}
+            hasConversation={hasDetails}
             menuItems={menuItems}
             visibility={current && !run?.taskRunId ? conversationVisibility(current) : null}
             summary={summaryLine}
+            live={liveView.live}
           />
         }
         details={
-          current ? (
+          hasDetails ? (
             <DetailsPanel
               id={CHAT_DETAILS_ID}
               testId="chat-context"
-              title={t(playbook ? "chat.playbook.title" : "chat.details.title")}
+              title={t(playbook && !liveView.live ? "chat.playbook.title" : "chat.details.title")}
               onClose={() => panels.setDetailsOpen(false)}
             >
-              <ChatContextContent
-                playbook={playbook}
-                playbookActionTargetFor={playbookActionTargetFor}
-                openPlaybookQuestion={openPlaybookQuestion}
-                refreshFailed={detail.isRefetchError}
-                current={current}
-                origin={origin}
-                anyQuestion={anyQuestion}
-                decidePending={decidePending}
-                resume={resume}
-                nextAction={nextAction}
-                heldTarget={heldTarget}
-                targetWorkflowId={targetWorkflowId}
-                showScheduleStep={showScheduleStep}
-                activeId={activeId}
-                status={status}
-                setContextOpen={panels.setDetailsOpen}
-                submitTurn={submitTurn}
-                referencedResources={referencedResources}
-                createdResources={createdResources}
-              />
+              <ChatLivePanel view={liveView} />
+              {current ? (
+                <ChatContextContent
+                  playbook={playbook}
+                  playbookActionTargetFor={playbookActionTargetFor}
+                  openPlaybookQuestion={openPlaybookQuestion}
+                  refreshFailed={detail.isRefetchError}
+                  current={current}
+                  origin={origin}
+                  anyQuestion={anyQuestion}
+                  decidePending={decidePending}
+                  resume={resume}
+                  nextAction={nextAction}
+                  heldTarget={heldTarget}
+                  targetWorkflowId={targetWorkflowId}
+                  showScheduleStep={showScheduleStep}
+                  activeId={activeId}
+                  status={status}
+                  setContextOpen={panels.setDetailsOpen}
+                  submitTurn={submitTurn}
+                  referencedResources={referencedResources}
+                  createdResources={createdResources}
+                />
+              ) : null}
             </DetailsPanel>
           ) : undefined
         }

@@ -24,7 +24,7 @@ Diese Regeln gelten nur für Anfragen an externe Systeme (Connector-Aufrufe, Too
 
 - **Bestehende Ressourcen, die du nicht übernommen hast.** Ein Connector, Workflow oder eine Aufgabe, die vor dem Speichern der Regeln angelegt wurde, fragt weiter, bis du sie unter **Auch auf bestehende Ressourcen anwenden** auswählst.
 - **„Vor dem Schreiben fragen“.** Ist diese persönliche Regel eingeschaltet, fragt ein einzelner Connector-Aufruf oder ein Tool eines externen MCP-Servers vor dem Schreiben, auch wenn der Arbeitsbereich ihn ohne Rückfrage erlaubt. Ein gespeicherter Workflow, dessen Schreibzugriffe eine Regel vollständig abdeckt, startet im Chat trotzdem ohne Rückfrage.
-- **Änderungen an SubKit selbst.** Eine Aufgabe speichern, einen Workflow ändern oder eine Version wiederherstellen ist aus einem KI-Client über MCP keine Anfrage an ein externes System und fragt deshalb. Wie du als Administrator umkehrbare Änderungen ohne Rückfrage zulässt, steht im nächsten Abschnitt. Löschen, Widerrufen und das Übernehmen von Vorschlägen fragen immer und lassen sich nicht abschalten.
+- **Änderungen an SubKit selbst.** Eine Aufgabe speichern, einen Workflow ändern, sich bei einem Dienst anmelden oder eine Einstellung ändern ist keine Anfrage an ein externes System. Darüber entscheidet **Wie oft SubKit fragt** weiter unten. Das Eingeben von Zugangsdaten fragt immer und lässt sich nicht abschalten.
 
 ### Vollständige Connector-Antworten an externe Clients (Egress)
 
@@ -32,42 +32,51 @@ Diese Regeln gelten nur für Anfragen an externe Systeme (Connector-Aufrufe, Too
 
 Egress steht in jedem Arbeitsbereich standardmäßig auf **Fragen**, auch in bestehenden Arbeitsbereichen und für Connectoren, die noch nicht in operative Regeln übernommen wurden. Ein Administrator ändert Egress unter **Einstellungen → Team & Kosten → Regeln** für den Arbeitsbereich, einen Treiber, einen Connector oder eine Aktion. Die genaueste passende Egress-Regel gilt; eine operative Erlaubnis überschreibt keine Egress-Rückfrage. Änderungen werden protokolliert.
 
-Ein vollständiger Lesezugriff in einer Cockpit-Unterhaltung oder einem Aufgabenlauf folgt Lesen, unabhängig von Egress. Der Schalter **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** gilt nicht für Connector-Lesezugriffe. Workflow-Versionsfreigaben und ihr Widerruf, **Vor dem Schreiben fragen**, Zugangsdaten in Eingaben und die Prüfung der Weitergabe von Ausführungsdaten bleiben unverändert.
+Ein vollständiger Lesezugriff in einer Cockpit-Unterhaltung oder einem Aufgabenlauf folgt Lesen, unabhängig von Egress. **Wie oft SubKit fragt** gilt nicht für Connector-Lesezugriffe. Workflow-Versionsfreigaben und ihr Widerruf, **Vor dem Schreiben fragen**, Zugangsdaten in Eingaben und die Prüfung der Weitergabe von Ausführungsdaten bleiben unverändert.
 
-`read_file` folgt Egress für einen MCP-Client oder einen Aufrufer mit API-Key. Eine Datei aus einer Konnektor-Antwort folgt der Egress-Regel dieses Konnektors; jede andere Datei (Uploads, Workflow-Ausgaben) folgt der Egress-Regel des Arbeitsbereichs. Erlaube auf Ebene von Konnektor, Treiber oder Arbeitsbereich, um ohne Rückfrage zu lesen; eine Zeile für die Aktion des ursprünglichen Aufrufs deckt `read_file` nicht ab. In einer Cockpit-Unterhaltung und einem Aufgabenlauf braucht `read_file` nur `file:read`.
+`read_file` folgt Egress für einen MCP-Client oder einen Aufrufer mit API-Key. Eine Datei aus einer Konnektor-Antwort folgt der Egress-Regel dieses Konnektors; jede andere Datei (Uploads, Workflow-Ausgaben) folgt der Egress-Regel des Arbeitsbereichs. Erlaube auf Ebene von Konnektor, Treiber oder Arbeitsbereich, um ohne Rückfrage zu lesen; eine Zeile für die Aktion des ursprünglichen Aufrufs deckt `read_file` nicht ab. In einer Cockpit-Unterhaltung und einem Aufgabenlauf braucht `read_file` nur `file:read`. `download_file`, das einen kurzlebigen Download-Link zur Originaldatei liefert, folgt derselben Regel und derselben Freigabe.
 
 Die gleiche Regel gilt für den Download der Bytes mit `GET /v1/files/{id}/content` und `GET /v1/files/{id}/versions/{version}/content`, wenn du mit einem API-Key, einem MCP-OAuth-Token oder einem ausgetauschten Token aufrufst. Erlaubt die Regel den Download, kommt die Datei sofort. Fragt sie nach, antwortet die Route wie `POST /v1/connectors/{id}/call` mit `409 approval_required` und `details.needs_confirm`, `reason`, `approval_id` und `approval_url`; es wird nichts heruntergeladen. Die Freigabe gilt für einen `read_file`-Aufruf auf diese Datei: Sobald eine Person ihn erlaubt hat, führt dein Client ihn mit `confirm_tool_call` aus und bekommt den Text der Datei. Lehnt die Person ab, läuft nichts. Für Bytes ohne Rückfrage, etwa bei Dateien über 32 MB, erlaube Egress auf Ebene von Konnektor, Treiber oder Arbeitsbereich. Im Cockpit, in SubKit Desktop und in einem Aufgabenlauf braucht der Download weiter nur `file:read`.
 
 Fragt Egress nach, enthält `needs_confirm` einen `reason` mit `class: "egress"`, `rule_id`, `scope` und `change_url`. Öffne `change_url`, um die entscheidende Zeile unter Regeln zu finden. Entfällt eine Rückfrage durch eine Regel, hält `tool_policy.confirmation_skipped` die Klasse, Regel-ID und handelnde Person fest. Um eine Egress-Erlaubnis zu widerrufen, ändere oder entferne ihre Zeile und prüfe die geerbte Einstellung; der nächste Aufruf folgt der daraus entstehenden Regel.
 
-### Änderungen an SubKit über KI-Clients
+### Wie oft SubKit fragt
 
-Standardmäßig fragt jede Änderung, die ein KI-Client wie Claude oder ChatGPT über MCP an SubKit selbst vornimmt, über einen Freigabe-Link nach. Als Administrator kannst du umkehrbare Änderungen ohne diesen Link zulassen:
+Öffne als Administrator **Einstellungen → Team & Kosten → Regeln** und dort **Wie oft SubKit fragt**. Wähle eines von drei Profilen:
 
-1. Öffne **Einstellungen → Team & Kosten → Regeln**.
-2. Schalte unten auf der Seite die Einstellung **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** ein.
+| Profil | Was es bewirkt |
+| --- | --- |
+| **Vorsichtig** | Fragt bei jeder Art unten, auch beim Anmelden bei einem Dienst. |
+| **Standard** | Fragt bei jeder Art unten außer beim Anmelden. Neue Arbeitsbereiche starten hier. |
+| **Zügig** | Führt jede Art unten ohne Rückfrage aus, außer **Löschen und Widerrufen**: Diese Zeile bleibt so, wie du sie eingestellt hast. Anfragen an externe Systeme und Daten für KI-Clients behalten ihre eigenen Regeln. |
 
-Die Einstellung ist in jedem neuen Arbeitsbereich aus. Nur Administratoren sehen und ändern sie, und zwar in einer Browser-Sitzung. Der Audit-Trail hält jede Änderung als `workspace.mcp_change_approvals_changed` fest.
+Unter den Profilen zeigt eine Tabelle eine Zeile pro Art mit **Fragen** oder **Erlauben**. Änderst du eine einzelne Zeile, heißt das Profil **Eigene**. Die Einstellung gilt überall gleich: im Cockpit-Chat, in KI-Clients über MCP, in Slack, Google Chat und Telegram, im Terminal und in Aufgaben-Runs.
 
-Die Einstellung gilt nur für Tools, die ein KI-Client direkt über MCP aufruft, außerhalb einer Unterhaltung. Jedes Tool gehört zu genau einer Klasse:
+| Art | Tools |
+| --- | --- |
+| **Änderungen in SubKit** | `save_task`, `update_workflow`, `restore_workflow_version`, `create_schedule`, `update_schedule`, `create_knowledge_source`, `update_knowledge_source`, `analyze_knowledge_source`, `create_skill_draft`, `update_skill`, `revise_skill`, `import_connector_from_spec`, `save_connector_draft`, `update_tenant_branding`, `create_intake_proposal`, `revise_intake_proposal`, `move_intake_item`, `restore_intake_item`, `set_default_intake_category`, `resolve_capability_gap`, `manage_service_package_skill`, `manage_service_package_workflow` |
+| **Anmelden bei Diensten** | `authenticate_oauth`. Deine eigene Anmeldung im Browser ist die Bestätigung, deshalb fragt **Standard** nicht ein zweites Mal. |
+| **Änderungen an Konnektoren** | `update_connector`, `promote_connector`, `enroll_service_package_connector` |
+| **Einstellungen, Rechte und Vorschläge** | `subkit_update_setting`, `edit_role`, `update_subscription`, `approve_patch_candidate`, `approve_skill_candidate`, `reject_skill_candidate`, `approve_discovery_artifact`, `publish_skill`, `apply_package_import`, `reset_tenant_branding` |
+| **Runs erneut starten und abbrechen** | `rerun_execution`, `abort_task_run` |
+| **Löschen und Widerrufen** | Jedes `delete_*`, `discard_intake_items`, `revoke_api_key`, `revoke_portal_token` |
 
-| Klasse | Tools | Mit eingeschalteter Einstellung |
-| --- | --- | --- |
-| Umkehrbar | `save_task`, `update_workflow`, `restore_workflow_version`, `create_schedule`, `update_schedule`, `create_knowledge_source`, `update_knowledge_source`, `analyze_knowledge_source`, `create_skill_draft`, `update_skill`, `revise_skill`, `import_connector_from_spec`, `save_connector_draft`, `update_tenant_branding`, `create_intake_proposal`, `revise_intake_proposal`, `move_intake_item`, `restore_intake_item`, `set_default_intake_category`, `resolve_capability_gap` | Läuft ohne Freigabe-Link. |
-| Fragt immer | Jedes `delete_*`, `revoke_api_key`, `revoke_portal_token`, `approve_patch_candidate`, `approve_skill_candidate`, `reject_skill_candidate`, `approve_discovery_artifact`, `publish_skill`, `apply_package_import`, `discard_intake_items`, `abort_task_run`, `reset_tenant_branding`, `create_api_key`, `authenticate_oauth`, `enroll_service_package_connector`, `update_connector`, `promote_connector`, `update_subscription`, `edit_role`, `subkit_update_setting` | Fragt weiter. Diese Tools löschen, widerrufen, übernehmen oder veröffentlichen Vorschläge oder ändern Zugangsdaten, Rechte, Einstellungen, Ziele für Ereignisse oder die Produktion. |
-| Keine Änderung | `run_workflow`, `run_task`, `rerun_execution`, `export_diagnostic_context`, `export_tenant_package`, `load_skill`, `save_learning`, `propose_workflow_repair` | Unverändert. Runs und Exporte folgen ihren eigenen Regeln. |
+**Löschen und Widerrufen** fragt, bis du die Zeile auf **Erlauben** stellst. Kein Profil macht das für dich: **Vorsichtig** und **Standard** stellen die Zeile auf **Fragen** zurück, **Zügig** lässt sie, wie sie ist. Vieles, was diese Tools entfernen, lässt sich nicht wiederherstellen. Die Zeile gilt nur für SubKits eigene Tools. Eine `DELETE`-Anfrage an ein externes System folgt deinen Regeln für Anfragen.
 
-In einem neuen Workflow braucht ein öffentlicher Connector ohne Anmeldung keinen eigenen Schritt: Er wechselt zusammen mit der Bestätigung des Workflows in den Echtbetrieb, und die finale Karte nennt ihn. Nur ein direkter Aufruf von `promote_connector` außerhalb einer solchen Bestätigung fragt.
+Zwei weitere Zeilen verweisen auf die Regeln weiter oben, weil du sie pro Connector festlegst: **Anfragen an externe Systeme** und **Daten für KI-Clients (Egress)**.
 
-Eine umkehrbare Änderung fragt trotzdem, wenn:
+Diese Arten fragen immer, in jedem Profil:
 
-- ihre Eingaben Zugangsdaten enthalten, etwa einen Schlüssel, ein Token oder ein Passwort,
-- die Person hinter dem Client **Vor dem Schreiben fragen** selbst eingeschaltet hat,
-- der KI-Client in einer Unterhaltung oder einem Aufgaben-Run arbeitet.
+- **Zugangsdaten eingeben**: `create_api_key` und jeder Aufruf, dessen Eingaben einen Schlüssel, ein Token oder ein Passwort enthalten.
+- **Zahlungen, Senden und neue Konten auf einem Gerät**: Hier fragt SubKit Desktop selbst nach.
 
-Jede Änderung, die ohne Link läuft, steht als `approval.skipped_by_policy` im Audit-Trail, mit Tool, Ziel, dem Grund `reversible_change` und der Richtlinie `approvals.mcp_changes_without_grant`. Fragt eine Änderung weiter, verlinkt der Abschnitt **Warum eine Entscheidung nötig ist** auf der Freigabeseite diese Einstellung, wenn sie die Änderung abdecken würde.
+Eine erlaubte Art fragt trotzdem bei einer Person, die **Vor dem Schreiben fragen** selbst eingeschaltet hat. Eine Unterhaltung, die vor einem Tool fragen soll, fragt ebenfalls weiter.
 
-Über die HTTP-API lesen Administratoren die Einstellung mit `GET /v1/workspace/mcp-change-approvals` und ändern sie mit `PUT /v1/workspace/mcp-change-approvals` und dem Body `{"without_grant": true}`. Beide Routen brauchen eine Browser-Sitzung als Administrator.
+Jede Aktion, die ohne Rückfrage läuft, steht als `approval.skipped_by_policy` im Audit-Trail, mit Tool, Ziel, der Art als Grund und der Richtlinie `approvals.classes`. Jede Änderung der Einstellung steht dort als `workspace.approval_classes_changed`. Fragt eine Aktion weiter, nennt **Warum eine Entscheidung nötig ist** auf der Freigabeseite ihre Art und verlinkt **Wie oft SubKit fragt**, oder sagt, dass diese Art immer fragt.
+
+In einem neuen Workflow braucht ein öffentlicher Connector ohne Anmeldung keinen eigenen Schritt: Er geht zusammen mit der Bestätigung des Workflows in die Produktion, und die finale Karte nennt ihn. Nur ein direkter Aufruf von `promote_connector` außerhalb einer solchen Bestätigung folgt **Änderungen an Konnektoren**.
+
+Über die HTTP-API lesen Administratoren die Einstellung mit `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` nimmt entweder `{"profile": "careful" | "standard" | "quick"}` oder `{"classes": {...}}` mit `ask` oder `allow` für `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` und `delete_revoke`. Beide Routen brauchen eine Browser-Sitzung als Administrator.
 
 ### Der Freigabe-Link aus einem KI-Client
 
@@ -79,11 +88,11 @@ Ruft ein KI-Client wie Claude oder ChatGPT über MCP ein Tool auf, das eine Ents
 | **Connector** oder **Workflow** | Das Ziel mit Name und Slug. |
 | **Umgebung** | `dev` oder `prod` des Ziels, oder „Ganzer Arbeitsbereich“, wenn die Aktion an keine Umgebung gebunden ist. |
 | **Eingaben** | Bis zu acht kennzeichnende Eingaben: IDs, Slugs, Name, Umgebung, Version und Methode. Alles andere, etwa Pfade, SQL, Nachrichtentext und Zugangsdaten, wird nur gezählt. |
-| **Warum eine Entscheidung nötig ist** | Der Grund, mit einem Link auf die Einstellung, die ihn steuert, oder dem Hinweis, dass diese Aktion immer fragt. Bei einer umkehrbaren Änderung aus einem KI-Client öffnet der Link **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben**. |
+| **Warum eine Entscheidung nötig ist** | Der Grund, mit einem Link auf die Einstellung, die ihn steuert, oder dem Hinweis, dass diese Art immer fragt. Bei einer Art aus **Wie oft SubKit fragt** nennt die Seite die Art, und der Link öffnet diese Tabelle. |
 
 **Diesen Connector und diese Aktion immer erlauben** steht Administratoren bei einer Egress-Freigabe zur Verfügung. Die Auswahl speichert unter **Einstellungen → Regeln** eine Egress-Regel für genau diese Aktion ohne Ablaufdatum oder Tageslimit und erlaubt den ausstehenden Aufruf. Zum Widerrufen diese Regel entfernen. Haben sich Regeln oder Connector seit dem Öffnen geändert, eine neue Freigabe anfordern. Lese- und Schreibregeln sowie andere Schutzregeln gelten weiterhin.
 
-**Einmal erlauben** erlaubt genau diesen einen Aufruf. Danach ruft der Client `confirm_tool_call` auf, um ihn auszuführen. Der Audit-Trail hält `approval.requested` mit Tool, Grund und der Angabe fest, ob die Aktion immer fragt.
+**Einmal erlauben** erlaubt genau diesen einen Aufruf. Danach ruft der Client `confirm_tool_call` auf, um ihn auszuführen. Der Audit-Trail hält `approval.requested` mit Tool, Grund und der Art der Aktion fest.
 
 ### So entscheidet SubKit
 
@@ -180,7 +189,7 @@ Möchtest du jeden Schreibzugriff selbst bestätigen, der noch nicht bestätigt 
 
 Ab dann fragt SubKit vor einem Schritt, der etwas speichert, sendet, anlegt oder ändert und noch nicht bestätigt ist, auch wenn dein Auftrag ihn deckt. Lesen folgt weiterhin den Lesen-Regeln; vollständige Connector-Antworten an externe Clients folgen zusätzlich Egress. Deine gespeicherten Regeln gelten weiter, ebenso eine Freigabe für Live-Runs: Eine Workflow-Fassung, die du bestätigt hast, läuft ohne Rückfrage weiter, bis du sie widerrufst, und fragt erst wieder, wenn ihre Wirkung wächst. Die Einstellung gilt nur für dich: in jeder Unterhaltung, für Tools, die ein KI-Client über MCP in deinem Namen aufruft, und für direkte Tool-Aufrufe, auch mit deinem eigenen API-Schlüssel. Für ein Systemkonto und seine Schlüssel gilt sie nicht, weil dahinter keine Person steht. Aufgaben-Runs, die ihr Zeitplan startet, richten sich nach ihrem Auftrag und ihrer Dauererlaubnis.
 
-Solange du nicht selbst wählst, folgt der Schalter dem Arbeitsbereich. Hat ein Administrator **Änderungen an SubKit über KI-Clients ohne Rückfrage erlauben** eingeschaltet, zeigt **Regeln** „Folgt dem Arbeitsbereich – Änderungen über KI-Clients ohne Rückfrage“ mit einem Link auf diese Einstellung, und der Schalter ist aus. Andere Schreibzugriffe fragen weiter. Schalte ihn ein, wenn auch Änderungen über KI-Clients vorher fragen sollen; deine eigene Wahl gilt immer.
+Solange du nicht selbst wählst, folgt der Schalter dem Arbeitsbereich und zeigt den Wert, der gilt; **Regeln** sagt das darunter. Änderungen in SubKit richten sich dann nach **Wie oft SubKit fragt**, Anfragen an externe Systeme nach den Regeln des Arbeitsbereichs. Sobald du ihn ein- oder ausschaltest, gilt deine Wahl. **Wie im Arbeitsbereich** setzt sie zurück.
 
 ### Bestätigte Workflows, zurückgehaltene Runs und wo du bestätigst
 
@@ -237,7 +246,7 @@ Die Prüfung ist bewusst streng und fragt im Zweifel. Sie ist trotzdem kein Vers
 
 ### Das Gleiche über die HTTP-API
 
-Regeln gehören einer Person. Ein Systemkonto hat keine, und die Routen antworten ihm mit `403 person_required`. **Vor dem Schreiben fragen** setzt du mit `PUT /v1/identity/me/setup` und dem Feld `ask_before_writing`.
+Regeln gehören einer Person. Ein Systemkonto hat keine, und die Routen antworten ihm mit `403 person_required`. **Vor dem Schreiben fragen** setzt du mit `PUT /v1/identity/me/setup` und dem Feld `ask_before_writing`; `null` folgt wieder dem Arbeitsbereich.
 
 | Route | Bewirkt |
 | --- | --- |

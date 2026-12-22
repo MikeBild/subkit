@@ -540,3 +540,13 @@ describe("restoreMaskedConnectorSecrets — a kept secret does not follow a chan
     ).toThrow("config.endpoint changed");
   });
 });
+
+test("the recorded probe baseline never leaves through a public view", () => {
+  const shown = toPublicConnector(
+    view({
+      authority_probe_baseline: { probe_endpoint: { headers: { "X-Api-Key": HEADER_SECRET } } },
+    }),
+  );
+  expect("authority_probe_baseline" in shown).toBe(false);
+  expect(JSON.stringify(shown)).not.toContain(HEADER_SECRET);
+});

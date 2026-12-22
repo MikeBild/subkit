@@ -71,6 +71,7 @@ test("attention schema publishes its stable sources, reasons, and subject kinds"
     "version_needs_repair",
     "approval_expiring",
     "schedule_auto_paused",
+    "schedule_runs_missed",
     "scheduler_stale",
     "failing",
     "patch_proposed",

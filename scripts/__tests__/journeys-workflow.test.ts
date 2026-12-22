@@ -4,7 +4,15 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-type Step = { id?: string; name?: string; run?: string; env?: Record<string, string> };
+type Step = {
+  id?: string;
+  name?: string;
+  run?: string;
+  env?: Record<string, string>;
+  uses?: string;
+  if?: string;
+  with?: { name?: string; path?: string };
+};
 type Job = {
   needs?: string | string[];
   if?: string;
@@ -39,6 +47,21 @@ const ancestorsOf = (name: string): Set<string> => {
 const STATUS_CHECK = /\b(always|cancelled|success|failure)\(\)/;
 
 describe("journeys workflow wiring", () => {
+  test("Linux retains the CLI setup teardown receipt even on failure", () => {
+    const uploads = jobs.linux?.steps?.filter((step) =>
+      step.uses?.startsWith("actions/upload-artifact@"),
+    );
+    expect(uploads).toHaveLength(1);
+    const upload = uploads?.[0];
+    const shard = `journeys-linux-\${{ matrix.shard }}`;
+    expect([shard, `${shard}-attempt-\${{ github.run_attempt }}`]).toContain(upload?.with?.name);
+    expect(upload?.if).toBe("always()");
+    const files = upload?.with?.path?.trim().split("\n") ?? [];
+    expect(files.filter((file) => file.endsWith("/teardown.json"))).toEqual([
+      `\${{ env.REPORT_DIR }}/run/cli-setup-category/evidence/teardown.json`,
+    ]);
+  });
+
   test("every job behind a job that can be skipped checks status itself instead of inheriting the skip", () => {
     const offenders = Object.keys(jobs).filter((name) => {
       const conditionalAncestors = [...ancestorsOf(name)].filter((job) => jobs[job]?.if);
@@ -76,6 +99,9 @@ describe("journeys workflow wiring", () => {
       LINUX_RESULT: `\${{ needs.linux.result }}`,
       DESKTOP_PLANNED: `\${{ fromJSON(needs.prepare.outputs.desktop).include[0] != null }}`,
       DESKTOP_RESULT: `\${{ needs.desktop.result }}`,
+      DESKTOP_COMMIT: `\${{ needs.prepare.outputs.desktop_commit }}`,
+      DESKTOP_MISSING: `\${{ needs.prepare.outputs.desktop_missing }}`,
+      DRIVER: `\${{ needs.prepare.outputs.driver }}`,
     });
   });
 
@@ -85,8 +111,9 @@ describe("journeys workflow wiring", () => {
     const summary = join(dir, "summary.md");
     writeFileSync(summary, "");
     if (reports) {
-      mkdirSync(join(dir, "reports"));
-      writeFileSync(join(dir, "reports", "reports.json"), JSON.stringify(reports));
+      const shard = join(dir, "reports", "journeys-linux-1-attempt-1");
+      mkdirSync(shard, { recursive: true });
+      writeFileSync(join(shard, "reports.json"), JSON.stringify(reports));
     }
     const result = spawnSync("bash", ["-c", script], {
       encoding: "utf8",
@@ -99,12 +126,15 @@ describe("journeys workflow wiring", () => {
         TARGET: "v14.11.0",
         TRIGGER: "release",
         DESKTOP_TARGET: "v14.11.0",
+        DESKTOP_COMMIT: "",
+        DESKTOP_MISSING: "",
+        DRIVER: "",
         ...env,
       },
     });
     const text = readFileSync(summary, "utf8");
     rmSync(dir, { recursive: true, force: true });
-    return { status: result.status, stdout: result.stdout, summary: text };
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr, summary: text };
   };
 
   test("report passes with a notice when prepare planned no matrix at all", () => {
@@ -140,6 +170,52 @@ describe("journeys workflow wiring", () => {
     expect(result.stdout).toContain("::notice title=journeys-digest::");
   });
 
+  test("bug #1601: issue retest fails when the requested journey did not pass", () => {
+    const env = {
+      RETEST: "1469:requested-case",
+      LINUX_PLANNED: "true",
+      LINUX_RESULT: "failure",
+      DESKTOP_PLANNED: "false",
+      DESKTOP_RESULT: "skipped",
+    };
+    for (const status of ["blocked", "inconclusive", "failed"]) {
+      const result = summarize(env, [
+        {
+          suite: "connector-oauth",
+          outcome: status === "failed" ? "regression" : "blocked",
+          reason: "The suite exited 1 without a receipt",
+          cases: [{ id: "requested-case", status }],
+        },
+      ]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("::error title=journeys-retest-not-passed::");
+      expect(result.stdout).toContain("::error title=journeys-summary-failed::");
+      expect(result.summary).toContain(`Retest of requested-case (#1469) did not pass: ${status}`);
+      expect(result.summary).toContain("The suite exited 1 without a receipt");
+    }
+  });
+
+  test("a non-retest run with a blocked suite keeps its report-only exit", () => {
+    const result = summarize(
+      {
+        LINUX_PLANNED: "true",
+        LINUX_RESULT: "success",
+        DESKTOP_PLANNED: "false",
+        DESKTOP_RESULT: "skipped",
+      },
+      [
+        {
+          suite: "connector-oauth",
+          outcome: "blocked",
+          reason: "blocked",
+          cases: [{ id: "requested-case", status: "blocked" }],
+        },
+      ],
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain("journeys-retest-not-passed");
+  });
+
   test("report fails and names the matrix when a planned linux matrix was skipped", () => {
     const result = summarize({
       LINUX_PLANNED: "true",
@@ -163,4 +239,51 @@ describe("journeys workflow wiring", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("::error title=journeys-no-report::");
   });
+});
+
+test("the Linux workbook journey uses the Python that imports openpyxl before the shard runs", () => {
+  const steps = jobs.linux?.steps ?? [];
+  const install = steps.findIndex((step) => step.run?.includes("python3-openpyxl"));
+  const run = steps.findIndex((step) => step.run?.includes("bun qa/runner/cli.ts run "));
+  expect(install).toBeGreaterThanOrEqual(0);
+  expect(run).toBeGreaterThan(install);
+  expect(steps[install]).toMatchObject({
+    if: `\${{ contains(matrix.suites, 'cli-workbook-extract') }}`,
+  });
+  const commands = steps[install]?.run ?? "";
+  expect(commands).toContain("/usr/bin/python3 -c 'from openpyxl import Workbook, load_workbook'");
+  expect(commands).toContain('echo "QA_WORKBOOK_PYTHON=/usr/bin/python3" >> "$GITHUB_ENV"');
+  const launcher = readFileSync(join(ROOT, "qa/cli/workbook-extract-managed.sh"), "utf8");
+  expect(launcher).toContain(`"\${QA_WORKBOOK_PYTHON:-python3}" qa/cli/workbook-extract.py`);
+});
+
+test("the Desktop job runs and uploads journey evidence even when the install step fails", () => {
+  const steps = jobs.desktop?.steps ?? [];
+  const run = steps.find((step) => step.name === "Run Desktop journeys");
+  expect(steps.some((step) => step.id === "resolve")).toBe(true);
+  expect(run?.if).toContain("!cancelled()");
+  expect(run?.if).toContain("steps.resolve.outcome == 'success'");
+
+  const upload = steps.find((step) => step.with?.name?.startsWith("journeys-desktop-attempt-"));
+  const paths = (upload?.with?.path ?? "").split("\n").map((line) => line.trim());
+  const evidence = "$" + "{{ env.REPORT_DIR }}/run/desktop-nightly/evidence/";
+  expect(upload?.if).toBe("always()");
+  expect(paths).toContain(evidence);
+  for (const excluded of ["**/*.dmg", "**/bundle.env", "**/profile/**", "**/console.raw"]) {
+    expect(paths).toContain(`!${evidence}${excluded}`);
+  }
+});
+
+test("bug #1611: the Desktop job installs the journey tools the sign-in driver imports before it runs the journeys", () => {
+  const steps = jobs.desktop?.steps ?? [];
+  const run = steps.findIndex((step) => step.name === "Run Desktop journeys");
+  const install = steps.findIndex((step) => /npm ci\b.*--prefix qa\b/.test(step.run ?? ""));
+  expect(install).toBeGreaterThan(-1);
+  expect(install).toBeLessThan(run);
+  const tools = steps[install];
+  expect(tools?.if).toContain("!cancelled()");
+  expect(tools?.if).toContain("steps.resolve.outcome == 'success'");
+  expect(tools?.run).toContain(
+    'echo "QA_PLAYWRIGHT_MODULE=$PWD/qa/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"',
+  );
 });

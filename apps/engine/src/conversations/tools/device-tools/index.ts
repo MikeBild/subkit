@@ -3,15 +3,23 @@ import type { ResolvedPrincipal } from "../../../auth/types.ts";
 import type { Db } from "../../../db/client.ts";
 import { logger } from "../../../logging/index.ts";
 import type { ToolPolicies } from "../../../tools/types.ts";
-import type { DeviceToolSpec } from "../../core/device-tools/catalog.ts";
-import { eligibleDevices, paletteTools, turnPerson } from "../../core/device-tools/palette.ts";
-import { loadPersonDevices } from "../../device-tool-store.ts";
+import { DEVICE_TOOL_SPECS, type DeviceToolSpec } from "../../core/device-tools/catalog.ts";
+import {
+  DEVICE_TOOLS_PAUSED_NOTE,
+  deviceGapNote,
+  deviceGaps,
+  eligibleDevices,
+  paletteTools,
+  turnPerson,
+} from "../../core/device-tools/palette.ts";
+import { loadPersonDevices, usedDeviceTools } from "../../device-tool-store.ts";
 import { loadTaskRunFacts } from "../../instruction-cover/evidence.ts";
 import { interactivePersonRefusal } from "../../instruction-cover/session.ts";
 import type { TaskRunMarker, TurnEvent } from "../../types.ts";
 import type { ConversationTool, ToolContext } from "../index.ts";
 import { wrapOne } from "../sdk-wrap/invoke.ts";
 import type { TurnSignals, WrappedToolOutput } from "../sdk-wrap/state.ts";
+import { taskRunMarkerOf } from "../sdk-wrap/task-run-guard.ts";
 import { deviceToolInput, executeDeviceTool } from "./run.ts";
 
 const NOTES = [
@@ -65,6 +73,42 @@ export async function visibleDeviceTools(
   return paletteTools(
     eligibleDevices({ person_id: person, interactive: true, task: null }, devices),
   );
+}
+
+export async function deviceGapNoteFor(
+  db: Db,
+  ctx: ToolContext,
+  principal: ResolvedPrincipal | null,
+  toolNames: Iterable<string>,
+): Promise<string | null> {
+  const names = new Set(toolNames);
+  const has = (capability: "browser" | "computer") =>
+    DEVICE_TOOL_SPECS.some((spec) => spec.capability === capability && names.has(spec.name));
+  if (has("browser") && has("computer")) return null;
+  try {
+    const person = await personOf(db, ctx, principal, null);
+    if (person === null)
+      return !taskRunMarkerOf(ctx) &&
+        (await usedDeviceTools(db, ctx.tenant_id, ctx.conversation_id))
+        ? DEVICE_TOOLS_PAUSED_NOTE
+        : null;
+    const devices = await loadPersonDevices(db, ctx.tenant_id, person);
+    const gaps = deviceGaps(devices).filter(
+      (gap) =>
+        !(gap === "browser_not_ready" && has("browser")) &&
+        !(gap === "computer_permissions" && has("computer")),
+    );
+    return deviceGapNote(gaps);
+  } catch (error) {
+    logger.warn({
+      module: "conversation_tool",
+      action: "device_tools.gap_note_failed",
+      msg: "device status note could not be built; the turn continues without it",
+      tenant_id: ctx.tenant_id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
 }
 
 export async function buildDeviceTools(p: {

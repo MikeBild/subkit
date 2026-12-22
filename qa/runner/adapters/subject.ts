@@ -4,10 +4,12 @@ import { join } from "node:path";
 import {
   mainTag,
   pinFile,
+  type ReleaseEvidence,
   releaseMetadata,
   type Subject,
   validateSubject,
 } from "../core/subject.ts";
+import { buildSubjectImage } from "./subject-build.ts";
 import { capture, readJson, sha256File } from "./system.ts";
 
 const MAIN_ASSETS = [
@@ -16,6 +18,7 @@ const MAIN_ASSETS = [
   "subkit-darwin-arm64",
   "docker-compose.yml",
   "subkit-clipper.zip",
+  "subkit-desktop-runner.cjs",
 ];
 
 const docker = (cwd: string, ...args: string[]) => capture(["docker", ...args], cwd);
@@ -41,18 +44,21 @@ export async function dockerAvailable(cwd: string): Promise<boolean> {
 async function buildImageAssets(root: string, outDir: string, commit: string, version: string) {
   const image = `subkit-qa-subject:main-${commit.slice(0, 12)}`;
   if (!(await imageExists(root, image)))
-    await docker(
-      root,
-      "build",
-      "-q",
-      "-t",
-      image,
-      "--build-arg",
-      `ENGINE_VERSION=${version}`,
-      "--label",
-      `org.opencontainers.image.revision=${commit}`,
-      ".",
-    );
+    await buildSubjectImage(root, async (fileArgs) => {
+      await docker(
+        root,
+        "build",
+        ...fileArgs,
+        "-q",
+        "-t",
+        image,
+        "--build-arg",
+        `ENGINE_VERSION=${version}`,
+        "--label",
+        `org.opencontainers.image.revision=${commit}`,
+        ".",
+      );
+    });
   const runtime = (await docker(root, "create", image)).trim();
   try {
     await docker(
@@ -92,6 +98,26 @@ async function compileAssets(root: string, outDir: string) {
   return { engineImage: "", artifactSha256: await sha256File(engine) };
 }
 
+/**
+ * The SubKit Desktop runner bundle, built by the Desktop's own build script exactly as the app ships it
+ * (`dist/runner.cjs`, forked as its utility process). Optional: without it only the journeys that host
+ * the runner report blocked.
+ */
+async function buildDesktopRunner(root: string, outDir: string): Promise<void> {
+  const desktop = join(root, "apps/desktop");
+  try {
+    await capture(["bun", "run", "scripts/build.ts", "--production"], desktop);
+    await Bun.write(
+      join(outDir, "subkit-desktop-runner.cjs"),
+      Bun.file(join(desktop, "dist/runner.cjs")),
+    );
+  } catch (error) {
+    console.warn(
+      `The main subject has no Desktop runner bundle: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
 export async function buildMainSubject(root: string, outDir: string): Promise<Subject> {
   const commit = (await capture(["git", "rev-parse", "HEAD"], root)).trim();
   const version = ((await readJson(join(root, "package.json"))) as { version: string }).version;
@@ -106,6 +132,7 @@ export async function buildMainSubject(root: string, outDir: string): Promise<Su
     Bun.file(join(root, "assets/clipper/clipper.zip")),
   );
   await Bun.write(join(outDir, "docker-compose.yml"), Bun.file(join(root, "docker-compose.yml")));
+  await buildDesktopRunner(root, outDir);
   const digests: Record<string, string> = {};
   const sums: string[] = [];
   for (const name of MAIN_ASSETS) {
@@ -186,7 +213,7 @@ export async function resolveReleaseSubject(
     .split("\n")
     .find((entry) => entry.startsWith("release="));
   if (!line) throw new Error(`Release ${tag} did not resolve`);
-  const metadata = JSON.parse(line.slice("release=".length)) as {
+  const metadata = JSON.parse(line.slice("release=".length)) as ReleaseEvidence & {
     tag: string;
     version: string;
     product_commit: string;
@@ -211,6 +238,13 @@ export async function resolveReleaseSubject(
     assetDigests: metadata.asset_digests,
     releaseId: metadata.release_id,
     publishedAt: metadata.published_at,
+    releaseEvidence: {
+      asset_sizes: metadata.asset_sizes,
+      engine_linux_amd64_digest: metadata.engine_linux_amd64_digest,
+      engine_config_digest: metadata.engine_config_digest,
+      engine_revision_label: metadata.engine_revision_label,
+      artifact_scope: metadata.artifact_scope,
+    },
   });
 }
 

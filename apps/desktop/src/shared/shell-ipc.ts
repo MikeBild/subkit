@@ -41,6 +41,7 @@ export interface ShellState {
   dark: boolean;
   messages: Messages;
   online: boolean;
+  signedIn: boolean;
   capture: CaptureState;
   drop: DropSheet | null;
   sheet: BrowserSheet | null;
@@ -49,7 +50,7 @@ export interface ShellState {
 export interface ShellBridge {
   getState(): Promise<ShellState | null>;
   onState(listener: (state: ShellState) => void): void;
-  sendNote(text: string): Promise<void>;
+  sendNote(text: string, captureId: number): Promise<void>;
   place(choice: DropChoice): Promise<void>;
   close(): Promise<void>;
   reopenBrowser(): Promise<void>;

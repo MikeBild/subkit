@@ -160,10 +160,15 @@ export function promptRuntimeContext(input: RuntimeContextInput) {
   return Object.keys(rc).length > 0 ? { runtime_context: rc } : {};
 }
 
-export function outputGuardContext(engineUrl: string | undefined, tenantSlug: string | undefined) {
+export function outputGuardContext(
+  engineUrl: string | undefined,
+  tenantSlug: string | undefined,
+  namedHosts: readonly string[] = [],
+) {
   return {
     ...(engineUrl ? { engine_url: engineUrl } : {}),
     ...(tenantSlug ? { tenant_slug: tenantSlug } : {}),
+    ...(namedHosts.length > 0 ? { named_hosts: namedHosts } : {}),
   };
 }
 

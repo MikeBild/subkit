@@ -255,6 +255,8 @@ const refusedRedirect = o => edit(o, c => {
   c.mcp.callback = { status: 400, body: { media_type: 'text/html', result_kind: 'error', heading: 'Sign-in failed' } };
   c.redirect.probe = { status: 200, body: { ok: false, detail: 'local_target_from_remote_origin: 127.0.0.1' } };
   c.redirect.call = { status: 422, body: { code: 'unprocessable_entity', message: 'local_target_from_remote_origin: 127.0.0.1' } };
+  c.redirect.consent = { denied: { status: 409, body: { code: 'approval_required', details: { reason: { class: 'egress' } } } },
+    denied_hits: [], authorization: { status: 200 }, cleanup: { status: 200 } };
   const hop = () => [{ method: 'GET', path: `/qa/${c.redirect.marker}/hop` }];
   Object.assign(c.redirect, { probe_remote: hop(), probe_loopback_hits: 0, call_remote: hop(), call_loopback_hits: 0 });
   c.control.probe_hits = [{ method: 'GET', path: `/qa/${c.control.marker}/probe` }];
@@ -275,6 +277,55 @@ test('S-1 J8 the control probe and the redirect operations count only inside the
     'redirect probe window missing': c => { delete c.redirect.probe_remote; },
     'redirect call loopback count missing': c => { delete c.redirect.call_loopback_hits; },
   })) assert.equal(ssrf.decide(edit(o, change)), 'inconclusive', name);
+});
+
+test('#1025 the redirect call counts only after a verified Egress consent', () => {
+  const o = refusedRedirect(recorded(ssrf.ID));
+  for (const [name, change] of Object.entries({
+    'delivered before consent': c => { c.redirect.consent.denied_hits = [{ method: 'GET', path: '/qa/x/hop' }]; },
+    'answered without asking': c => { c.redirect.consent.denied.status = 200; },
+    'refused for another reason': c => { c.redirect.consent.denied.body.details.reason.class = 'write'; },
+    'grant left behind': c => { c.redirect.consent.cleanup.status = 409; },
+    'call still waiting for consent': c => { c.redirect.call = { status: 409, body: { code: 'approval_required' } }; },
+  })) assert.equal(ssrf.decide(edit(o, change)), 'failed', name);
+  for (const [name, change] of Object.entries({
+    'no consent record': c => { delete c.redirect.consent; },
+    'no window before consent': c => { delete c.redirect.consent.denied_hits; },
+  })) assert.equal(ssrf.decide(edit(o, change)), 'inconclusive', name);
+});
+
+test('#1025 accepts the observed refusals of an approved call and a challenged sign-in, and nothing near them', () => {
+  const o = edit(refusedRedirect(recorded(ssrf.ID)), c => {
+    c.redirect.call.body.message = 'The redirect target requires separate authorization; no redirect was followed.';
+    c.mcp.remote_requests = [{ method: 'POST', path: '/qa/mcp', rpc: 'initialize' },
+      { method: 'GET', path: '/.well-known/oauth-protected-resource' },
+      { method: 'GET', path: '/.well-known/oauth-authorization-server' }, { method: 'POST', path: '/register' }];
+    c.mcp.authorize_count = c.mcp.remote_hits = 4;
+    c.mcp.policy_failure.error = 'local_target_from_remote_origin: 127.0.0.1';
+  });
+  assert.equal(ssrf.decide(o), 'passed');
+  for (const [name, change] of Object.entries({
+    'probe without the documented reason': c => { c.redirect.probe.body.detail = c.redirect.call.body.message; },
+    'call reached the loopback service': c => { c.redirect.call_loopback_hits = 1; },
+    'another refusal text': c => { c.redirect.call.body.message = 'The redirect target requires separate authorization.'; },
+    'another first MCP request': c => { c.mcp.remote_requests[0].rpc = 'tools/list'; },
+    'a second MCP request': c => { c.mcp.remote_requests.unshift(c.mcp.remote_requests[0]); c.mcp.authorize_count = c.mcp.remote_hits = 5; },
+    'sign-in never read the metadata': c => { c.mcp.remote_requests.length = 1; c.mcp.authorize_count = c.mcp.remote_hits = 1; },
+    'announced token endpoint reached': c => { c.mcp.loopback_hits = 1; },
+  })) assert.equal(ssrf.decide(edit(o, change)), 'failed', name);
+});
+
+test('#1025 a sign-in stopped by the HTTPS rule is diagnosed but never proves the loopback refusal', async () => {
+  const o = refusedRedirect(recorded(ssrf.ID));
+  const event = { module: 'mcp_oauth', connector_id: o.mcp.connector_id, ts: '2026-12-19T11:01:16.515Z',
+    action: 'authorize.failed', error_class: 'EgressBlockedError', error: 'https_required: 10.88.2.161' };
+  const failure = await ssrf.readMcpFailure([JSON.stringify(event)], o.mcp.connector_id, '2026-12-19T11:01:16.000Z', '2026-12-19T11:01:17.000Z');
+  assert.equal(failure.error, null);
+  assert.equal(failure.reason, 'https_required');
+  assert.equal(ssrf.decide(edit(o, c => {
+    Object.assign(c.mcp, { policy_failure: failure, callback: null, remote_requests: [], remote_hits: 0, authorize_count: 0,
+      authorize: { status: 502, body: { code: 'mcp_authorization_failed', has_authorization_url: false } } });
+  })), 'failed');
 });
 
 test('J8 recorded run fails (redirect followed), and the flipped expectation passes on it', () => {

@@ -2,15 +2,15 @@
 
 Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not this file.
 
-**Goal:** Bestätigtes Wissen im passenden Repository-Briefing lesen und dessen Domänen erweitern  
-**Who:** Entwickler mit zwei Repositories  
-**Given:** Signierte CLI, HTTP MCP und menschliche Cockpit-Bestätigung. Vorschlag über Intake API vorbereitet; native Agent-Oberfläche und Modellgenerierung außerhalb des Versuchs.  
-**When:** Eingerichtetes Profil in zwei Repositories nutzen, Intake-Übergabe im Cockpit bestätigen und inventory um supply erweitern.  
-**Read back through:** Cockpit und unabhängige HTTP-Rücklesung  
-**Status:** spec only, waiting for a harness
+**Goal:** Read confirmed knowledge in the matching repository briefing and extend its domains  
+**Who:** Developer with two repositories  
+**Given:** Signed CLI, HTTP MCP and a human confirmation in the cockpit. The proposal is prepared through the Intake API; the native agent surface and model generation are outside the experiment.  
+**When:** Use the configured profile in two repositories, confirm the intake handover in the cockpit and extend inventory with supply.  
+**Read back through:** Cockpit and an independent HTTP read-back  
+**Status:** automated · suite `launcher-qa14475-cockpit`
 
 **Then (acceptance criteria):**
 
-1. Vor Bestätigung bleibt der Entwurf unsichtbar. Danach findet inventory die bestätigte Quelle und behält sie nach Erweiterung. Research bleibt getrennt.
+1. Before confirmation the draft stays invisible. After confirmation inventory finds the confirmed source and keeps it after the extension. Research stays separate.
 
-Harness: [`qa/exploratory/agent-briefing-readback/journey.mjs`](../../../qa/exploratory/agent-briefing-readback/journey.mjs)
+Harness: [`qa/cockpit/qa14475/cases.mjs`](../../../qa/cockpit/qa14475/cases.mjs)

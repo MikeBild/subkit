@@ -16,6 +16,7 @@ import { type Rule, useExternalApprovals } from "./use-external-approvals";
 type Target = Omit<Rule, "mode">;
 
 const PANEL = "mt-6 flex flex-col gap-3";
+export const EXTERNAL_APPROVALS_ANCHOR = "external-approvals";
 const HELP = "text-sm text-muted-foreground";
 const SEARCH = "w-full rounded-md border bg-background px-3 py-2 text-sm";
 const RULE_ROW = "flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b py-2";
@@ -263,7 +264,11 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
         },
       ];
   return (
-    <section className={PANEL} data-testid="external-approvals">
+    <section
+      id={EXTERNAL_APPROVALS_ANCHOR}
+      className={`${PANEL} scroll-mt-6`}
+      data-testid="external-approvals"
+    >
       <RuleCoverage
         rules={displayedRules}
         connectorName={(id) => view.catalog.find((c) => c.id === id)?.name}

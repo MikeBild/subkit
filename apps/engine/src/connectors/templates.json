@@ -1288,7 +1288,12 @@
     "url_pattern": "^https://app\\.asana\\.com/api/1\\.0(\\/|$)",
     "keywords": [],
     "inline_schema": null,
-    "probe_endpoint": null,
+    "probe_endpoint": {
+      "method": "GET",
+      "path": "/users/me",
+      "expected_status": [200, 200],
+      "description": "Fetch the authenticated user"
+    },
     "credential_hints": [
       {
         "field": "token",
@@ -4887,7 +4892,12 @@
     "url_pattern": "^https:\\/\\/sts\\.amazonaws\\.com(\\/|$)",
     "keywords": ["assume role", "sts", "temporary credentials", "get caller identity"],
     "inline_schema": null,
-    "probe_endpoint": null,
+    "probe_endpoint": {
+      "method": "GET",
+      "path": "/?Action=GetCallerIdentity&Version=2011-06-15",
+      "expected_status": [200, 200],
+      "description": "Return the caller identity, which every valid key may read"
+    },
     "credential_hints": [
       {
         "field": "access_key_id",
@@ -5651,7 +5661,12 @@
     "url_pattern": "^https://api\\.atlassian\\.com/ex/confluence/[^/]+/wiki/api/v2(\\/|$)",
     "keywords": [],
     "inline_schema": null,
-    "probe_endpoint": null,
+    "probe_endpoint": {
+      "method": "GET",
+      "path": "/spaces?limit=1",
+      "expected_status": [200, 200],
+      "description": "List one space to validate the sign-in"
+    },
     "credential_hints": [
       {
         "field": "client_id",
@@ -5705,7 +5720,12 @@
     "url_pattern": "^https://api\\.digitalocean\\.com/v2(\\/|$)",
     "keywords": [],
     "inline_schema": null,
-    "probe_endpoint": null,
+    "probe_endpoint": {
+      "method": "GET",
+      "path": "/account",
+      "expected_status": [200, 200],
+      "description": "Fetch the account to validate the token"
+    },
     "credential_hints": [
       {
         "field": "token",
@@ -8066,7 +8086,12 @@
     "url_pattern": "^https://www\\.googleapis\\.com/calendar/v3(\\/|$)",
     "keywords": [],
     "inline_schema": null,
-    "probe_endpoint": null,
+    "probe_endpoint": {
+      "method": "GET",
+      "path": "/calendars/primary/events?maxResults=1",
+      "expected_status": [200, 200],
+      "description": "List one event of the primary calendar"
+    },
     "credential_hints": [
       {
         "field": "client_id",
@@ -8165,7 +8190,12 @@
     "url_pattern": "^https://searchconsole\\.googleapis\\.com(\\/|$)|^https://www\\.googleapis\\.com/webmasters/v3(\\/|$)",
     "keywords": ["search console", "webmasters", "sitemaps", "search analytics", "indexing"],
     "inline_schema": null,
-    "probe_endpoint": null,
+    "probe_endpoint": {
+      "method": "GET",
+      "path": "/webmasters/v3/sites",
+      "expected_status": [200, 200],
+      "description": "List the properties visible to the account"
+    },
     "credential_hints": [
       {
         "field": "client_id",
@@ -8270,7 +8300,12 @@
     "url_pattern": "^https://chat\\.googleapis\\.com/v1(\\/|$)",
     "keywords": [],
     "inline_schema": null,
-    "probe_endpoint": null,
+    "probe_endpoint": {
+      "method": "GET",
+      "path": "/spaces?pageSize=1",
+      "expected_status": [200, 200],
+      "description": "List one space to validate the sign-in"
+    },
     "credential_hints": [
       {
         "field": "client_id",
@@ -8579,7 +8614,12 @@
     "url_pattern": "^https://www\\.googleapis\\.com/drive/v3(\\/|$)",
     "keywords": [],
     "inline_schema": null,
-    "probe_endpoint": null,
+    "probe_endpoint": {
+      "method": "GET",
+      "path": "/about?fields=user",
+      "expected_status": [200, 200],
+      "description": "Fetch the signed-in Drive user"
+    },
     "credential_hints": [
       {
         "field": "client_id",
@@ -8710,7 +8750,12 @@
     "url_pattern": "^https://gmail\\.googleapis\\.com/gmail/v1(\\/|$)",
     "keywords": [],
     "inline_schema": null,
-    "probe_endpoint": null,
+    "probe_endpoint": {
+      "method": "GET",
+      "path": "/users/me/profile",
+      "expected_status": [200, 200],
+      "description": "Fetch the mailbox profile"
+    },
     "credential_hints": [
       {
         "field": "client_id",
@@ -8920,7 +8965,12 @@
     "url_pattern": "^https://www\\.googleapis\\.com(\\/|$)",
     "keywords": [],
     "inline_schema": null,
-    "probe_endpoint": null,
+    "probe_endpoint": {
+      "method": "GET",
+      "path": "/calendar/v3/users/me/calendarList?maxResults=1",
+      "expected_status": [200, 200],
+      "description": "List one calendar to validate the sign-in"
+    },
     "credential_hints": [
       {
         "field": "client_id",
@@ -9156,7 +9206,7 @@
               "kind": "transform",
               "id": "sweep_window",
               "language": "javascript",
-              "expression": "const fromMs = Date.now(); const days = Number(input.input?.days ?? 7); return { from_ms: String(fromMs), until_ms: String(fromMs + days * 86400000) };"
+              "expression": "const fromMs = sk.now(); const days = Number(input.input?.days ?? 7); return { from_ms: String(fromMs), until_ms: String(fromMs + days * 86400000) };"
             },
             {
               "kind": "request",
@@ -9164,6 +9214,7 @@
               "method": "POST",
               "connector_id": "00000000-0000-0000-0000-000000000000",
               "path": "/crm/v3/objects/deals/search",
+              "boundary": { "variables": {}, "max_body_bytes": 4096, "max_calls": 1 },
               "headers": {
                 "Content-Type": "application/json"
               },
@@ -9180,8 +9231,8 @@
                       {
                         "propertyName": "closedate",
                         "operator": "BETWEEN",
-                        "value": "${scope.sweep_window.from_ms}",
-                        "highValue": "${scope.sweep_window.until_ms}"
+                        "value": "${scope.sweep_window.data.from_ms}",
+                        "highValue": "${scope.sweep_window.data.until_ms}"
                       }
                     ]
                   }
@@ -9212,7 +9263,7 @@
               "kind": "transform",
               "id": "shape_digest",
               "language": "javascript",
-              "expression": "const days = Number(input.input?.days ?? 7); const fromMs = Number(input.scope.sweep_window?.from_ms ?? Date.now()); const untilMs = fromMs + days * 86400000; const prior = input.scope.$state?.last_postmortem_sweep; const priorIds = new Set((Array.isArray(prior) ? prior : []).map((d) => d.id)); const rows = Array.isArray(input.scope.deals_due) ? input.scope.deals_due : (input.scope.deals_due?.results ?? []); const due = rows.filter((d) => { const p = d.properties ?? {}; const closeMs = Date.parse(p.closedate); return p.dealstage === 'closedlost' && closeMs >= fromMs && closeMs <= untilMs; }); return { swept_at: new Date(fromMs).toISOString(), window_days: days, prior_sweep_size: Array.isArray(prior) ? prior.length : null, deals_in_window: due.length, new_since_last_sweep: due.filter((d) => !priorIds.has(d.id)).length, deals: due.map((d) => ({ id: d.id, dealname: d.properties.dealname, closedate: d.properties.closedate, seen_before: priorIds.has(d.id) })) };"
+              "expression": "const days = Number(input.input?.days ?? 7); const fromMs = Number(input.scope.sweep_window?.data?.from_ms ?? sk.now()); const untilMs = fromMs + days * 86400000; const prior = input.scope.$state?.last_postmortem_sweep; const priorIds = new Set((Array.isArray(prior) ? prior : []).map((d) => d.id)); const payload = input.scope.deals_due?.data ?? input.scope.deals_due; const rows = Array.isArray(payload) ? payload : payload?.results; if (!Array.isArray(rows)) throw new Error('Expected a list of deals'); const due = rows.filter((d) => { const p = d.properties ?? {}; const closeMs = Date.parse(p.closedate); return p.dealstage === 'closedlost' && closeMs >= fromMs && closeMs <= untilMs; }); return { swept_at: new Date(fromMs).toISOString(), window_days: days, prior_sweep_size: Array.isArray(prior) ? prior.length : null, deals_in_window: due.length, new_since_last_sweep: due.filter((d) => !priorIds.has(d.id)).length, deals: due.map((d) => ({ id: d.id, dealname: d.properties.dealname, closedate: d.properties.closedate, seen_before: priorIds.has(d.id) })) };"
             }
           ]
         }
@@ -9730,7 +9781,12 @@
     "url_pattern": "^https://api\\.intercom\\.io(\\/|$)",
     "keywords": [],
     "inline_schema": null,
-    "probe_endpoint": null,
+    "probe_endpoint": {
+      "method": "GET",
+      "path": "/me",
+      "expected_status": [200, 200],
+      "description": "Fetch the authenticated admin"
+    },
     "credential_hints": [
       {
         "field": "token",
@@ -10783,7 +10839,7 @@
               "method": "POST",
               "connector_id": "00000000-0000-0000-0000-000000000000",
               "graphql": {
-                "query": "query($t:String!) { team(id:$t) { issues(first:50, filter:{state:{type:{eq:\"started\"}}}) { nodes { id identifier title state { name } } } } }",
+                "query": "query($t:String!) { team(id:$t) { issues(first:50, filter:{state:{type:{in:[\"unstarted\",\"started\",\"backlog\"]}}}) { nodes { id identifier title state { name } } } } }",
                 "variables": {
                   "t": "${input.team_id}"
                 }
@@ -11140,7 +11196,12 @@
     "url_pattern": "^https://[^/]+\\.api\\.mailchimp\\.com/3\\.0(\\/|$)",
     "keywords": [],
     "inline_schema": null,
-    "probe_endpoint": null,
+    "probe_endpoint": {
+      "method": "GET",
+      "path": "/ping",
+      "expected_status": [200, 200],
+      "description": "Check the API key"
+    },
     "credential_hints": [
       {
         "field": "token",
@@ -14088,7 +14149,12 @@
     "url_pattern": "^https://api\\.sendgrid\\.com(\\/|$)",
     "keywords": [],
     "inline_schema": null,
-    "probe_endpoint": null,
+    "probe_endpoint": {
+      "method": "GET",
+      "path": "/scopes",
+      "expected_status": [200, 200],
+      "description": "List the scopes of the API key"
+    },
     "credential_hints": [
       {
         "field": "token",
@@ -16482,7 +16548,7 @@
               "kind": "transform",
               "id": "summary",
               "language": "javascript",
-              "expression": "const rows = input.scope.list_new?.data ?? []; return { new_count: rows.length, newest_id: rows[0]?.id, window_amount: rows.reduce((s, r) => s + (r.amount || 0), 0) };"
+              "expression": "const page = input.scope.list_new?.data; const rows = Array.isArray(page) ? page : page?.data; if (!Array.isArray(rows)) throw new Error('Expected a charge list'); return { new_count: rows.length, newest_id: rows[0]?.id, window_amount: rows.reduce((s, r) => s + (r.amount || 0), 0) };"
             }
           ]
         }
@@ -18005,7 +18071,12 @@
     "url_pattern": "^https://api\\.vercel\\.com(\\/|$)",
     "keywords": [],
     "inline_schema": null,
-    "probe_endpoint": null,
+    "probe_endpoint": {
+      "method": "GET",
+      "path": "/v2/user",
+      "expected_status": [200, 200],
+      "description": "Fetch the authenticated user"
+    },
     "credential_hints": [
       {
         "field": "token",

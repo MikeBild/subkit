@@ -2,6 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { join } from "node:path";
 import { backoffDelay } from "@shared/backoff.ts";
 import type { DeviceCapability } from "@shared/device/protocol.ts";
+import type { TakeoverFrame, TakeoverInput } from "@shared/device/takeover.ts";
 import { workspaceVaultKeys } from "../shared/device-vault-model.ts";
 import type { Locale } from "../shared/i18n.ts";
 import {
@@ -17,6 +18,7 @@ import {
 } from "../shared/local/enrollment-model.ts";
 import type { LiveEvent } from "../shared/local/live-view-model.ts";
 import type { Permissions } from "../shared/local/permission-model.ts";
+import { runnerHostKey } from "../shared/local/runner-channel.ts";
 import type { RunnerBrowserConfig, RunnerState } from "../shared/local/runner-port.ts";
 import { problemLine } from "../shared/local/runner-problems.ts";
 import {
@@ -55,6 +57,8 @@ export interface RunnerWiringOptions {
   readonly browserHost: { killAll(): Promise<unknown> };
   readonly permissions: () => Permissions;
   readonly onLive: (event: LiveEvent, screenshot?: Uint8Array) => void;
+  readonly onTakeoverFrame: (commandId: string, frame: TakeoverFrame) => void;
+  readonly onAskApp: (app: { bundle_id: string; name: string | null }) => Promise<boolean>;
   readonly onBusy: (commandId: string, busy: boolean) => void;
   readonly onExit: (code: number | null) => void;
   readonly idleSeconds: () => number | null;
@@ -91,6 +95,10 @@ export class RunnerWiring {
 
   computerChanged(): void {
     this.running?.host.computerChanged();
+  }
+
+  takeoverInput(commandId: string, input: TakeoverInput): void {
+    this.running?.host.takeoverInput(commandId, input);
   }
 
   handBack(commandId: string): void {
@@ -139,8 +147,16 @@ export class RunnerWiring {
     if (this.revoked.has(device)) return;
     const browser = this.options.browser(runnerId);
     const capabilities = this.capabilities(browser);
-    const key = `${device}\u0000${target.installationId ?? ""}\u0000${target.localWorkspaceOrigin ?? ""}\u0000${capabilities.join(",")}\u0000${browser?.sites.length ?? 0}`;
-    if (this.running?.key === key) return;
+    const key = runnerHostKey({
+      device,
+      installation_id: target.installationId ?? null,
+      local_workspace_origin: target.localWorkspaceOrigin ?? null,
+      capabilities,
+    });
+    if (this.running?.key === key) {
+      if (browser) this.running.host.sitesChanged(browser.sites);
+      return;
+    }
     await this.shutdown();
     this.running = { key, host: this.hostFor(target, runnerId, device, capabilities, browser) };
     this.running.host.start();
@@ -216,6 +232,8 @@ export class RunnerWiring {
       computer: this.options.computer,
       permissions: this.options.permissions,
       onLive: this.options.onLive,
+      onTakeoverFrame: this.options.onTakeoverFrame,
+      onAskApp: this.options.onAskApp,
       onBusy: this.options.onBusy,
       onExit: this.options.onExit,
       idleSeconds: this.options.idleSeconds,

@@ -166,6 +166,9 @@ export const connectorEn = {
   "connectorStrip.state.unverified": "Connected · sign-in not verified",
   "connectorStrip.line.unverified":
     "The address requires sign-in, so the credentials were not checked. Choose a read-only test address that requires sign-in in the connection settings.",
+  "connectorStrip.state.reachable": "Reachable · nothing else checked",
+  "connectorStrip.line.reachable":
+    "No test address is set for this connector. Choose a read-only test address in the connection settings.",
   "connectorStrip.state.incomplete": "Credentials incomplete",
   "connectorStrip.state.tested": "Connection tested",
   "connectorStrip.state.ready": "Ready",
@@ -304,6 +307,10 @@ export const connectorEn = {
   "connectorLocal.envNameTwice": "Each variable name can appear only once. Remove the duplicate.",
   "connectorLocal.cwdInvalid":
     "Enter the working folder as an absolute path, such as /Users/me/project.",
+  "connectorSignInService.title": "Send the client secret to this sign-in service?",
+  "connectorSignInService.body":
+    "The connected server names this address for signing in. Confirm only if you got the client ID and client secret from this service.",
+  "connectorSignInService.confirm": "Confirm and save",
   "connectorLocal.confirm.title": "Allow this command?",
   "connectorLocal.confirm.body":
     "SubKit starts this command on the computer the engine runs on, with the engine’s rights. Allow it only if you know and trust it.",
@@ -520,6 +527,9 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorStrip.state.unverified": "Verbunden · Anmeldung nicht geprüft",
   "connectorStrip.line.unverified":
     "Die Adresse verlangt eine Anmeldung, daher wurden die Zugangsdaten nicht geprüft. Wähle in den Verbindungseinstellungen eine schreibgeschützte Testadresse, die eine Anmeldung verlangt.",
+  "connectorStrip.state.reachable": "Erreichbar · sonst nichts geprüft",
+  "connectorStrip.line.reachable":
+    "Für diesen Konnektor ist keine Testadresse hinterlegt. Wähle in den Verbindungseinstellungen eine schreibgeschützte Testadresse.",
   "connectorStrip.state.incomplete": "Zugangsdaten unvollständig",
   "connectorStrip.state.tested": "Verbindung geprüft",
   "connectorStrip.state.ready": "Bereit",
@@ -661,6 +671,10 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
     "Jeder Variablenname darf nur einmal vorkommen. Entferne den doppelten.",
   "connectorLocal.cwdInvalid":
     "Gib den Arbeitsordner als absoluten Pfad ein, etwa /Users/ich/projekt.",
+  "connectorSignInService.title": "Client-Secret an diesen Anmeldedienst senden?",
+  "connectorSignInService.body":
+    "Der verbundene Server nennt diese Adresse für die Anmeldung. Bestätige nur, wenn du Client-ID und Client-Secret von diesem Dienst hast.",
+  "connectorSignInService.confirm": "Bestätigen und speichern",
   "connectorLocal.confirm.title": "Diesen Befehl erlauben?",
   "connectorLocal.confirm.body":
     "SubKit startet diesen Befehl auf dem Rechner, auf dem die Engine läuft, mit den Rechten der Engine. Erlaube ihn nur, wenn du ihn kennst und ihm vertraust.",

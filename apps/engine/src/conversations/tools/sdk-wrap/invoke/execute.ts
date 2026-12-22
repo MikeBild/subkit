@@ -15,6 +15,7 @@ import {
   walkAndResolve,
 } from "../../../attachments.ts";
 import { recordConfirmationSkipped, recordTransition } from "../../../confirmation.ts";
+import { hasOwnBudget } from "../../../core/device-tools/catalog.ts";
 import { createDraftSnapshot } from "../../../draft-checkpoints.ts";
 import { refuseChangedArguments } from "../../../instruction-cover/invoke.ts";
 import { updateToolCallOutput } from "../../../persistence/index.ts";
@@ -227,7 +228,8 @@ export async function executeTool(
     output: modelSafePayload,
     status: result.ok ? "success" : "error",
   });
-  const skipTruncate = inner.name === "get_raw_result" || inner.name === "read_file";
+  const skipTruncate =
+    inner.name === "get_raw_result" || inner.name === "read_file" || hasOwnBudget(inner.name);
   const truncated: TruncatedOutput = skipTruncate
     ? { truncated: false, data: modelSafePayload }
     : truncateForLlm(modelSafePayload);

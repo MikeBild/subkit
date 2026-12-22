@@ -7,10 +7,10 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Given:** Managed Cloud, signed Linux Engine, two synthetic OIDC users and independent HTTP provider.  
 **When:** Check product health before approval. Approve one run, start and reopen the result, then check health through two callers. Approve one more run and repeat through the second caller.  
 **Read back through:** Public product health and executions HTTP API, approval through a cockpit session, independent synthetic HTTP provider  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14475-cockpit`
 
 **Then (acceptance criteria):**
 
 1. The product health endpoint is unhealthy without a live execution authority, healthy while approval is usable, unhealthy when its final run consumes it, and healthy again after a new approval.
 
-Harness: [`qa/exploratory/operator-product-health-live-authority/journey.mjs`](../../../qa/exploratory/operator-product-health-live-authority/journey.mjs)
+Harness: [`qa/cockpit/qa14475/cases.mjs`](../../../qa/cockpit/qa14475/cases.mjs)

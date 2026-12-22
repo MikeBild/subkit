@@ -4,13 +4,13 @@ CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 
 **Goal:** Create, rename and retire a knowledge source while preserving its identity  
 **Who:** Knowledge curator  
-**Given:** Synthetic knowledge in an isolated Cloud Linux tenant. Real-provider semantic search was outside scope. The bundle used topic.md because the root index is deliberately skipped.  
-**When:** CLI create and rename; HTTP readback confirms identity and the new name; supported HTTP delete returns deleted:true and the next GET returns 404.  
-**Read back through:** Released CLI and public HTTP API  
-**Status:** spec only, waiting for a harness
+**Given:** Signed Linux CLI and Engine from the subject under test, synthetic knowledge in an isolated server workspace and a separately invited administrator as the independent HTTP reader. The bundle uses topic.md because the root index is deliberately skipped.  
+**When:** Create a knowledge source with knowledge-sources create and rename it with knowledge-sources patch; read it back over HTTP, delete it through the supported HTTP delete and read it again.  
+**Read back through:** Signed Linux CLI and public HTTP API  
+**Status:** automated · suite `launcher-qa14481-cli`
 
 **Then (acceptance criteria):**
 
-1. Nach dem Umbenennen liefert der Einzelabruf die ursprüngliche Quellen-ID mit dem neuen Namen. Nach bestätigtem Löschen liefert derselbe Abruf HTTP 404.
+1. After the rename, the single-item read returns the original source ID with the new name. After a confirmed delete, the same read returns HTTP 404.
 
-Harness: [`qa/cli/knowledge-lifecycle.py`](../../../qa/cli/knowledge-lifecycle.py)
+Harness: [`qa/cli/qa14481/cases.mjs`](../../../qa/cli/qa14481/cases.mjs)

@@ -9,7 +9,7 @@ import { CATALOGS } from "./i18n";
 
 for (const form of ["undefined", "null"])
   test(`R8 Settings preserves nullish missing and supplied alternatives: ${form}`, () => {
-    const path = "../features/settings/mcp-change-approvals.tsx";
+    const path = "../features/settings/approval-classes.tsx";
     const original = readFileSync(new URL(path, import.meta.url), "utf8");
     for (const supplied of [false, true]) {
       const expression = supplied ? '{origin:"https://fixture.invalid"}' : "{}";
@@ -21,7 +21,7 @@ for (const form of ["undefined", "null"])
         const selected: Record<string,string> | ${form} = invalid ? ${form} : {origin:"https://fixture.invalid"};`,
         )
         .replace(
-          't("workspace.mcpChanges.loadFailed")',
+          't("workspace.approvalClasses.loadFailed")',
           `t("workspace.approvals.httpTargetInvalid", selected ?? ${expression})`,
         );
       const runtime = settingsRuntimeRender(source, ["fixture", "other", "origin-missing"]);

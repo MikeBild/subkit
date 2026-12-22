@@ -86,6 +86,14 @@ const CallConnectorInput = z
         "Postgres only. Caps SELECT results by appending `LIMIT $N` when the query has no LIMIT clause. Defaults to 100.",
       ),
     response_mode: z.enum(["shape", "sample", "full"]).default("shape"),
+    filename: z
+      .string()
+      .min(1)
+      .max(255)
+      .optional()
+      .describe(
+        "Name for the file the response carries when the response does not name it — for example a Gmail attachment, whose name is the message part's `filename`, not part of the attachment response. A name the response gives itself wins. Used with response_mode 'full'; names the first file only.",
+      ),
   })
   .openapi("CallConnectorToolInput");
 
@@ -490,6 +498,7 @@ export const callConnectorTool: ConversationTool = {
       headers: responseHeaders,
       body: responseBody,
       body_raw: responseRaw,
+      filename: args.filename,
     };
     const upstreamBody = responseBody;
     const body_byte_count = responseRaw?.byteLength ?? approximateByteLength(responseBody);

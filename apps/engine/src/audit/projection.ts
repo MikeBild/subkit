@@ -81,7 +81,7 @@ const DETAIL_FIELDS: Record<string, readonly string[]> = {
     "execution_mode",
     "portal_link_issued",
     "preview_write_count",
-    "always_asks",
+    "approval_class",
   ],
   "approval.granted": ["tool", "decided_via"],
   "approval.declined": ["tool", "decided_via"],
@@ -95,6 +95,7 @@ const DETAIL_FIELDS: Record<string, readonly string[]> = {
     "target_id",
     "target_slug",
   ],
+  "workspace.approval_classes_changed": ["policy"],
   "workspace.mcp_change_approvals_changed": ["policy"],
 };
 const APPROVAL_POLICY_SOURCES = new Set(["policy", "setup", "approver_joined"]);
@@ -321,6 +322,7 @@ function buildTaskDetailChecks(): Record<string, Record<string, DetailCheck>> {
       previous_state: runState,
       turns_used: taskCount,
       duration_ms: taskCount,
+      result_basis_run_id: nullable(detailId),
     },
     "task_run.failed": {
       previous_state: runState,

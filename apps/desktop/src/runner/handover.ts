@@ -54,7 +54,11 @@ export function createHandover(
           apply({
             type: "begin",
             command_id: command.command_id,
-            waiter: (outcome) => resolve(handoverResult(outcome)),
+            waiter: (outcome) => {
+              const result = handoverResult(outcome);
+              progress(command, { type: "result", result });
+              resolve(result);
+            },
           });
           progress(command, { type: "running", target: parsed.data.reason });
           progress(command, { type: "handover" });

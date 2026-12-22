@@ -9,6 +9,7 @@
 //
 // Verdicts: passed, failed (a documented promise did not hold), blocked (setup or
 // harness prerequisite missing; never a product statement).
+import { openManualSettings } from './manual-settings.mjs';
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { closeSync, fstatSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -273,9 +274,11 @@ async function submitConnection({ key, language = 'en', engine = engineOrigin, u
   await options.bringToFront();
   await options.locator('#language').selectOption(language);
   if ((await options.locator('#engine-url').inputValue()) !== engine) await options.locator('#engine-url').fill(engine);
-  if (key !== undefined) { await options.locator('#api-key').fill(key); activeKey = key; }
+  await openManualSettings(options);
+  await options.locator('#api-key').fill(key);
+  activeKey = key;
   await options.evaluate(() => { document.querySelector('#status').textContent = ''; });
-  await options.locator('button[type=submit]').click();
+  await options.locator('#settings-form #save-key').click();
   const end = Date.now() + timeout;
   const prompts = [];
   let state;
@@ -517,8 +520,9 @@ const journeys = [
       await options.bringToFront();
       await options.locator('#language').selectOption('en');
       await options.locator('#engine-url').fill(engineOrigin);
+      await openManualSettings(options);
       await options.locator('#api-key').fill(clipKey);
-      await options.locator('button[type=submit]').click();
+      await options.locator('#settings-form #save-key').click();
       const deny = native(['permission', engineOrigin, 'deny', '--timeout', '8']);
       j.notes.denyPrompt = deny;
       if (deny.status !== 'clicked') throw new Blocked('Native host access prompt could not be refused', deny);
@@ -551,9 +555,10 @@ const journeys = [
         // Changing the address empties the required key field (options.ts input
         // listener), so the collector pastes the key again, as for any new address.
         await options.locator('#engine-url').fill(address);
+        await openManualSettings(options);
         await options.locator('#api-key').fill(clipKey);
         await options.evaluate(() => { document.querySelector('#status').textContent = ''; });
-        await options.locator('button[type=submit]').click();
+        await options.locator('#settings-form #save-key').click();
         const prompt = native(['permission', new URL(address).origin, 'count', '--timeout', '2']);
         await options.waitForFunction(() => document.querySelector('#status').textContent.trim(), null, { timeout: 8000 }).catch(() => {});
         const after = await optionsState();
@@ -1023,7 +1028,7 @@ const journeys = [
       soft(report.freshOptions && report.freshOptions.lang === report.freshOptions.languageSelect,
         'On first open the settings display one language while another is selected', report.freshOptions);
       await options.reload();
-      const result = await submitConnection({ language: 'de', until: s => s.status === DE.connectionVerified || (s.statusError && s.status) });
+      const result = await submitConnection({ key: clipKey, language: 'de', until: s => s.status === DE.connectionVerified || (s.statusError && s.status) });
       await shot(options, 'settings-german');
       j.notes.settingsStatus = shortText(result.state?.status);
       soft(result.state?.status === DE.connectionVerified, 'Settings status is not German after choosing Deutsch', { status: result.state?.status });

@@ -1,3 +1,7 @@
+import {
+  APPROVAL_CLASSES_SETTING_URL,
+  isSwitchableApprovalClass,
+} from "@shared/approval-classes.ts";
 import { scrubString } from "../../logging/index.ts";
 import {
   APPROVAL_CLAIM_WINDOW_MS,
@@ -68,7 +72,7 @@ function plainRequest(
 
 export const WORKSPACE_APPROVALS_HREF = "/cockpit/settings?area=rules";
 export const ASK_FIRST_HREF = "/cockpit/settings?area=rules";
-export const MCP_CHANGES_HREF = "/cockpit/settings?area=rules#mcp-change-approvals";
+export const APPROVAL_CLASSES_HREF = APPROVAL_CLASSES_SETTING_URL;
 
 export function approvalReason(
   tool: string,
@@ -76,7 +80,12 @@ export function approvalReason(
   copy: ApprovalCopy,
 ): { text: string; link: { href: string; label: string } | null } {
   const workspace = { href: WORKSPACE_APPROVALS_HREF, label: copy.openWorkspaceApprovals };
-  if (action.always_asks) return { text: copy.reasonAlwaysAsks, link: null };
+  const kind = action.approval_class;
+  if (kind && !isSwitchableApprovalClass(kind))
+    return {
+      text: copy.reasonClassFixed.replace("{kind}", copy.approvalClasses[kind]),
+      link: null,
+    };
   if (action.confirmation_reason?.class === "egress")
     return {
       text: copy.reasonEgress,
@@ -84,11 +93,6 @@ export function approvalReason(
         href: `/cockpit/settings?area=rules&rule_id=${encodeURIComponent(action.confirmation_reason.rule_id)}`,
         label: copy.openWorkspaceApprovals,
       },
-    };
-  if (action.mcp_change_setting)
-    return {
-      text: copy.reasonChangeOptOut,
-      link: { href: MCP_CHANGES_HREF, label: copy.openChangeOptOut },
     };
   switch (action.reason) {
     case "ask_before_writing":
@@ -99,9 +103,14 @@ export function approvalReason(
     case "workspace_external_rule":
       return { text: copy.reasonWorkspaceRule, link: workspace };
     case "write_gate":
+      if (kind)
+        return {
+          text: copy.reasonClassAsk.replace("{kind}", copy.approvalClasses[kind]),
+          link: { href: APPROVAL_CLASSES_HREF, label: copy.openClassSetting },
+        };
       return isExternalRequestTool(tool)
         ? { text: copy.reasonExternalDefault, link: workspace }
-        : { text: copy.reasonWriteGate, link: workspace };
+        : { text: copy.reasonWriteGate, link: null };
     case "computed_from_input":
       return { text: copy.reasonInput, link: null };
     case "inline_credential":

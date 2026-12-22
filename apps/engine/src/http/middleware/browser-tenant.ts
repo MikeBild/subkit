@@ -27,7 +27,8 @@ export function browserTenantMiddleware(): MiddlewareHandler<AppEnv> {
       path.startsWith("/v1/identity/login/") ||
       isBrowserPageRoute(c.req.method, path) ||
       path.startsWith("/v1/oauth/") ||
-      path.startsWith("/v1/tool-approvals/")
+      path.startsWith("/v1/tool-approvals/") ||
+      path === "/v1/file-download"
     ) {
       return next();
     }

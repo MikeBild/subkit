@@ -215,7 +215,7 @@ export async function describeConnectorPlaceholders(
   if (!row) return { url: null, credentials: [], config: [] };
   const creds = await fetchCredentialFields(ctx, row.id);
   const cfg = listConfigPaths(row.config ?? {}).filter(
-    (path) => !connectorConfigPathCarriesSecret(row.config, path),
+    (path) => path[0] !== "probe_endpoint" && !connectorConfigPathCarriesSecret(row.config, path),
   );
   return {
     url:
@@ -510,6 +510,13 @@ async function readConnectorConfig(
   }
   if (!(await checkRbac(ctx, row.id, tok))) {
     return { ok: false, code: "rbac_denied", message: "connector:read denied" };
+  }
+  if (tok.path[0] === "probe_endpoint") {
+    return {
+      ok: false,
+      code: "key_not_found",
+      message: `connector.${tok.slug}.config.probe_endpoint only serves the connection test and is not readable through a token — put the path into the step`,
+    };
   }
   if (connectorConfigPathCarriesSecret(row.config, tok.path)) {
     return {

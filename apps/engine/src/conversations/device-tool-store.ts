@@ -27,6 +27,8 @@ export interface PendingDeviceCommand {
   readonly partition: string | null;
   readonly filled: readonly FilledValue[];
   readonly step_signature?: string;
+  readonly attempt?: string;
+  readonly page_before?: string;
   readonly vault?: PendingVaultUse;
 }
 
@@ -56,13 +58,29 @@ export async function loadPersonDevices(
       ),
     );
   return rows.map((row) => {
-    const personal = (row.capabilities as { personal?: unknown }).personal;
+    const reported = row.capabilities as {
+      personal?: unknown;
+      os?: unknown;
+      permissions?: unknown;
+    };
+    const personal = reported.personal;
+    const permissions = reported.permissions as
+      | { accessibility?: unknown; screen?: unknown }
+      | undefined;
     return {
       device_id: row.device_id,
       owner_user_id: row.owner_user_id,
       label: row.label,
       online: row.online === true,
       personal: Array.isArray(personal) ? personal.filter(isCapability) : [],
+      os: typeof reported.os === "string" ? reported.os : null,
+      permissions:
+        permissions && typeof permissions === "object"
+          ? {
+              accessibility: permissions.accessibility === true,
+              screen: permissions.screen === true,
+            }
+          : null,
     };
   });
 }
@@ -103,6 +121,25 @@ export async function loadDeviceSteps(
   return rows.flatMap((row) =>
     row.step !== null && typeof row.step === "object" ? [row.step as DeviceStepRecord] : [],
   );
+}
+
+export async function usedDeviceTools(
+  db: Executor,
+  tenant_id: string,
+  conversation_id: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: conversationToolCalls.id })
+    .from(conversationToolCalls)
+    .where(
+      and(
+        eq(conversationToolCalls.tenant_id, tenant_id),
+        eq(conversationToolCalls.conversation_id, conversation_id),
+        sql`${conversationToolCalls.confirmation_data} ? 'device_step'`,
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
 }
 
 async function mergeData(

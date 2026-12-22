@@ -84,7 +84,7 @@ The page in the browser is valid for 10 minutes. After that, start the sign-in a
 
 ### The first start after the sign-in
 
-If you have access to several workspaces, the app asks you to choose one. Otherwise it opens SubKit directly. Change notifications and diagnostic sharing later in **Settings**; neither blocks your first use.
+If you have access to several workspaces, the app asks you to choose one. Otherwise it opens SubKit directly. At the top of the window SubKit asks once whether it should let you know when it needs you. If you choose **Turn on notifications**, an example notification arrives right away, and macOS asks for your permission the first time. Change this and diagnostic sharing any time in **Settings**; neither blocks your first use.
 
 ### Menu bar, notifications and quiet hours
 
@@ -114,7 +114,7 @@ You set quiet hours in the app:
 2. Switch on **Quiet hours** and enter **From** and **To**. The presets are 22:00 and 07:00.
 3. If you like, switch on **Launch when you log in to your computer** and choose German, English or **Same as system** under **Language**.
 
-During quiet hours and during a pause SubKit keeps counting but shows no notifications. The menu then reads, for example, “Quiet hours until 07:00”. Times follow your personal time zone in the workspace. If you have not set one, SubKit uses the workspace time zone.
+During quiet hours and during a pause SubKit keeps counting but shows no notifications. The one exception: when a browser step waits for you to take over, SubKit notifies you during quiet hours too, because the handover expires after a few minutes. During a pause it stays quiet. The menu then reads, for example, “Quiet hours until 07:00”. Times follow your personal time zone in the workspace. If you have not set one, SubKit uses the workspace time zone.
 
 ### Quick note
 
@@ -123,7 +123,7 @@ Press ⌥ Space anywhere, or select **Quick note …** in the menu bar. A small 
 1. Type your note.
 2. Press ⌘ ↩ or select **Into the inbox**. Esc closes the window without sending.
 
-You read “Note in the inbox”. The note waits there for your review, as described in “Collect ideas and turn them into knowledge or skills”.
+You read “Note in the inbox”. The note waits there for your review, as described in “Collect ideas and turn them into knowledge or skills”. Without a connection to the server you read “Saved. The note is sent once the connection is back.” and the menu bar shows “1 note waiting to be sent” until SubKit has delivered it, once, after the connection is back.
 
 ### Drop files: “Where should this go?”
 
@@ -339,4 +339,4 @@ When the server requires a newer app, you read it while connecting. Update SubKi
 | “Another app got in the way” | Quit the other app and select **Start again**. |
 | “The database can’t run here.” | Choose a folder on this Mac that isn’t synced. |
 | “Local workspace doesn’t start” | Select **Try again**. If it stays that way, report a problem with diagnostics. |
-| No notifications arrive | Check whether a pause or quiet hours are active and whether macOS allows notifications for SubKit. |
+| No notifications arrive | Check whether a pause or quiet hours are active and whether macOS allows notifications for SubKit. SubKit cannot detect that macOS blocks them. To get there, open **Settings** → **Open System Settings** in the SubKit Desktop window. |

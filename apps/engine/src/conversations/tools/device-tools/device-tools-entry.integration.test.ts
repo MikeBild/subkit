@@ -28,6 +28,7 @@ import { respondElicitationForTest } from "../../tests/setup.ts";
 import { freshSignals } from "../../tests/turn-signals.ts";
 import type { TaskRunMarker, TurnEvent } from "../../types.ts";
 import { wrapTools } from "../sdk-wrap.ts";
+import { deviceGapNoteFor } from "./index.ts";
 import { deviceConfirmationPort } from "./port.ts";
 
 let runner: Runner;
@@ -343,5 +344,64 @@ describe("task runs", () => {
     expect(refused).toMatchObject({ ok: false });
     const stored = await latestCall(run_.conversation_id, "files_list");
     expect(JSON.stringify(stored.output)).toContain("not_started_by_person");
+  });
+});
+
+describe("the chat names why browser or app control is missing", () => {
+  test("a Mac without Accessibility and Screen Recording gets a note that names both", async () => {
+    const conversation_id = await chat("Order on Amazon");
+    const person = browserPerson();
+    const tools = await palette(conversation_id, person);
+    const ctx = makeToolCtx({
+      db: harness.server.db,
+      tenant_id: harness.server.tenantId,
+      conversation_id,
+      actor_id: person.id,
+      principal: person,
+      surface: "web",
+      locale: "de",
+    });
+    const note = await deviceGapNoteFor(harness.server.db, ctx, person, Object.keys(tools));
+    expect(note).toContain("Accessibility and Screen Recording");
+    expect(note).not.toContain("browser in SubKit Desktop is not ready");
+  });
+
+  test("a messaging channel turn gets no device note", async () => {
+    const conversation_id = await chat("Order on Amazon");
+    const person = browserPerson();
+    const ctx = makeToolCtx({
+      db: harness.server.db,
+      tenant_id: harness.server.tenantId,
+      conversation_id,
+      actor_id: person.id,
+      principal: person,
+      surface: "chat",
+      locale: "de",
+    });
+    expect(await deviceGapNoteFor(harness.server.db, ctx, person, [])).toBeNull();
+  });
+
+  test("a turn that lost the device tools after a device step says why", async () => {
+    const conversation_id = await chat("Tidy /Users/anna/Downloads");
+    const person = browserPerson();
+    const ctx = makeToolCtx({
+      db: harness.server.db,
+      tenant_id: harness.server.tenantId,
+      conversation_id,
+      actor_id: person.id,
+      principal: person,
+      locale: "de",
+    });
+    expect(await deviceGapNoteFor(harness.server.db, ctx, person, [])).toBeNull();
+    await harness.server.db.insert(conversationToolCalls).values({
+      tenant_id: harness.server.tenantId,
+      conversation_id,
+      tool: "files_list",
+      input: {},
+      confirmation_data: { device_step: { tool: "files_list" } },
+    });
+    expect(await deviceGapNoteFor(harness.server.db, ctx, person, [])).toContain(
+      "only while the person writes in the Cockpit or in SubKit Desktop",
+    );
   });
 });

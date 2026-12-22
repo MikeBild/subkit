@@ -1,6 +1,10 @@
 import { z } from "@hono/zod-openapi";
 import { CredentialUseSnapshotSchema } from "../../credentials/provider-identity.ts";
-import type { executionSteps, executions } from "../../db/schema/index.ts";
+import {
+  type executionSteps,
+  type executions,
+  SCHEDULE_OCCURRENCE_STATES,
+} from "../../db/schema/index.ts";
 import { ExecutionCallerSchema } from "../../execution/caller-summary.ts";
 import {
   ModelFailureDiagnosticsSchema,
@@ -10,6 +14,7 @@ import {
 import { describeExecutionEvidence } from "../../execution/evidence.ts";
 import { scrubRecordedUrls } from "../../execution/recorded-url.ts";
 import { WorkflowPermissionSchema } from "../../execution/workflow-permission.ts";
+import type { RunOccurrence } from "../../scheduler/public/missed-runs.ts";
 import { ReportDeliveryRefusalSchema } from "../../workflows/report-delivery-boundary.ts";
 import { paginatedResponse } from "../common-schemas.ts";
 
@@ -39,6 +44,17 @@ const ExecSchema = z
     request_source: z.string(),
     caller: ExecutionCallerSchema,
     parent_execution_id: z.string().nullable(),
+    schedule_occurrence: z
+      .object({
+        state: z.enum(SCHEDULE_OCCURRENCE_STATES),
+        reason_code: z.string().nullable(),
+        skipped_count: z.number().int().nonnegative(),
+        planned_at: z.string().datetime(),
+      })
+      .nullable()
+      .describe(
+        "The planned time this run stands for: ran on time or ran_late, why, and how many earlier planned runs were merged into it. Null unless a schedule started the run, or when the record has passed its 90-day retention.",
+      ),
     input: z.unknown().nullable(),
     started_at: z.string().nullable(),
     finished_at: z.string().nullable(),
@@ -221,9 +237,16 @@ const StepRowSchema = z
 
 export const StepListResponse = paginatedResponse(StepRowSchema, "ExecutionStepListResponse");
 
+export function serializeOccurrence(occurrence: RunOccurrence | null | undefined) {
+  if (!occurrence) return null;
+  const { state, reason_code, skipped_count, planned_at } = occurrence;
+  return { state, reason_code, skipped_count, planned_at };
+}
+
 export function serializeExec(
   row: typeof executions.$inferSelect,
   workflowName: string | null = null,
+  occurrence: RunOccurrence | null = null,
 ) {
   return {
     id: row.id,
@@ -243,6 +266,7 @@ export function serializeExec(
     ...(row.status === "queued" && row.budget_park ? { waiting_reason: "budget" as const } : {}),
     request_source: row.request_source,
     parent_execution_id: row.parent_execution_id ?? null,
+    schedule_occurrence: serializeOccurrence(occurrence),
     input: row.input ?? null,
     started_at: row.started_at ? row.started_at.toISOString() : null,
     finished_at: row.finished_at ? row.finished_at.toISOString() : null,

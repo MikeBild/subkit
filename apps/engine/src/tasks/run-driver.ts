@@ -31,11 +31,14 @@ import {
 import { errorFields, logger } from "../logging/index.ts";
 import { type TaskRunToolCall, taskRunCallMarks } from "./core/progress.ts";
 import {
+  answerWaitOver,
   TASK_TURN_STOPPED,
   type TaskRunObservation,
   taskRunIsOpen,
   taskRunLimitReached,
 } from "./core/run-state.ts";
+import { nextTaskStart, taskScheduleClock } from "./core/schedule.ts";
+import { confirmedSetupRun, hasConfirmedSetup } from "./persistence/setup-confirmation.ts";
 import type { TaskRunSource } from "./service/run-rows.ts";
 import {
   type RunObservationResult,
@@ -289,6 +292,18 @@ async function taskRunToolCalls(
     .orderBy(asc(conversationToolCalls.created_at), asc(conversationToolCalls.id));
 }
 
+function nextStartAt(task: TaskRow): Date | null {
+  if (task.paused_at !== null || task.lifecycle !== "active") return null;
+  return nextTaskStart(
+    {
+      schedule_cron: task.schedule_cron,
+      schedule_timezone: task.schedule_timezone,
+      schedule_run_at: task.schedule_run_at?.toISOString() ?? null,
+    },
+    taskScheduleClock(task),
+  );
+}
+
 function requestedCheck(draft: unknown): Date | null {
   const check = getTaskRunCheck(draft);
   if (!check) return null;
@@ -348,6 +363,7 @@ export async function buildTaskRunObservation(
     ...base,
     conversation_status: conversation.status,
     pending_elicitation: await openQuestion(db, run.tenant_id, conversation_id),
+    next_start_at: nextStartAt(task),
     playbook,
     progress_marks: [
       ...(playbook?.progress_marks ?? []),
@@ -359,6 +375,7 @@ export async function buildTaskRunObservation(
       : null,
     result_confirmed_by: decision.confirmed_by,
     result_rejected: decision.rejected,
+    result_basis_run_id: decision.rejected ? null : await confirmedSetupRun(db, run),
   };
 }
 
@@ -479,6 +496,15 @@ function taskRunTakesPersonTurns(state: TaskRunRow["state"]): boolean {
   return taskRunIsOpen(state) || state === "result_ready";
 }
 
+async function resultCoveredBySetup(db: Db, run: TaskRunRow): Promise<boolean> {
+  const [covered] = await db
+    .select({ id: taskRuns.id })
+    .from(taskRuns)
+    .where(and(eq(taskRuns.tenant_id, run.tenant_id), eq(taskRuns.id, run.id), hasConfirmedSetup()))
+    .limit(1);
+  return covered !== undefined;
+}
+
 export type TaskRunAdvance = "idle" | "observed" | "resumed" | "enqueued";
 
 export async function advanceTaskRun(
@@ -523,7 +549,19 @@ export async function advanceTaskRun(
     if (result?.enqueue && !p.dead_letter) await enqueueNext(db, ref, overrides);
     return "observed";
   }
-  if (run.state === "result_ready") return "idle";
+  if (run.state === "result_ready") {
+    if (!(await resultCoveredBySetup(db, run))) return "idle";
+    await observeTaskRun(
+      db,
+      {
+        ...p,
+        turn: { id: null, driver: "task", failure: null, interrupted: false },
+        source: "scheduler",
+      },
+      overrides,
+    );
+    return "observed";
+  }
   if (run.state === "running") {
     if (p.dead_letter) {
       await db
@@ -585,7 +623,8 @@ export async function advanceTaskRun(
   }
   if (!QUESTION_WAITS.has(run.waiting_reason ?? "")) return "idle";
   const pending = await openQuestion(db, run.tenant_id, conversation_id);
-  if (pending === run.waiting_reason && pending !== "question_expired" && !limited) return "idle";
+  const over = limited || answerWaitOver(run, nextStartAt(loaded.task), p.now);
+  if (pending === run.waiting_reason && pending !== "question_expired" && !over) return "idle";
   const result = await observeTaskRun(
     db,
     {

@@ -72,6 +72,43 @@ export function needsOAuthClient(target: ConnectorTarget, signIn: ConnectorSignI
   return target === "web" && signIn === "account";
 }
 
+export function offersMcpClientId(target: ConnectorTarget, signIn: ConnectorSignIn): boolean {
+  return target === "mcp" && signIn === "account";
+}
+
+function mcpBlockOf(config: unknown): Record<string, unknown> {
+  return isRecord(config) && isRecord(config.mcp) ? config.mcp : {};
+}
+
+function mcpAuthOf(config: unknown): Record<string, unknown> {
+  const mcp = mcpBlockOf(config);
+  return isRecord(mcp.auth) ? mcp.auth : {};
+}
+
+export function mcpClientIdOf(config: unknown): string {
+  const auth = mcpAuthOf(config);
+  return auth.client_id_source === "operator" ? textOf(auth, "client_id") : "";
+}
+
+export function editedMcpClientConfig(config: unknown, clientId: string): Record<string, unknown> {
+  const base = isRecord(config) ? config : {};
+  const mcp = mcpBlockOf(config);
+  const { client_id: _clientId, client_id_source: _source, ...auth } = mcpAuthOf(config);
+  const entered = clientId.trim();
+  return {
+    ...base,
+    mcp: {
+      transport: "http",
+      ...mcp,
+      auth: {
+        ...auth,
+        kind: "oauth2",
+        ...(entered ? { client_id: entered, client_id_source: "operator" } : {}),
+      },
+    },
+  };
+}
+
 const AUTH_TYPE: Record<ConnectorSignIn, CreateConnectorBody["auth_type"]> = {
   account: "oauth2",
   key: "bearer",
@@ -261,6 +298,27 @@ export function manualCredentialBody(p: {
   return credentialBody(header ? "header" : "bearer", p.secret, header ? p.header : "");
 }
 
+export function mcpClientCredential(
+  target: ConnectorTarget | null,
+  signIn: ConnectorSignIn | null,
+  oauth: OAuthClientFields,
+): CredentialBody | null {
+  if (target === null || signIn === null || !offersMcpClientId(target, signIn)) return null;
+  const client_id = oauth.clientId.trim();
+  const client_secret = oauth.clientSecret.trim();
+  return client_id && client_secret ? { mode: "oauth2_client", client_id, client_secret } : null;
+}
+
+export function mcpClientProblem(
+  target: ConnectorTarget,
+  signIn: ConnectorSignIn,
+  oauth: OAuthClientFields,
+): TranslationKey | null {
+  return offersMcpClientId(target, signIn) && oauth.clientSecret.trim() && !oauth.clientId.trim()
+    ? "create.connector.mcpClientIdMissing"
+    : null;
+}
+
 function oauthBlock(oauth: OAuthClientFields): Record<string, string> {
   const secret = oauth.clientSecret.trim();
   const scope = oauth.scopes
@@ -309,9 +367,21 @@ export function connectorCreateBody(p: {
     auth_type: header ? "header" : AUTH_TYPE[p.signIn],
   };
   const tls = isLocalHttpsAddress(p.address) ? tlsBlock(p.tls) : null;
+  const mcpClientId =
+    offersMcpClientId(p.target, p.signIn) && p.oauth ? p.oauth.clientId.trim() : "";
+  const mcp: Record<string, unknown> = {
+    ...(tls ? { tls } : {}),
+    ...(mcpClientId
+      ? { auth: { kind: "oauth2", client_id: mcpClientId, client_id_source: "operator" } }
+      : {}),
+  };
   const config: Record<string, unknown> = {
     ...(needsOAuthClient(p.target, p.signIn) && p.oauth ? { oauth: oauthBlock(p.oauth) } : {}),
-    ...(tls ? (p.target === "mcp" ? { mcp: { transport: "http", tls } } : { tls }) : {}),
+    ...(p.target === "mcp" && Object.keys(mcp).length > 0
+      ? { mcp: { transport: "http", ...mcp } }
+      : tls && p.target !== "mcp"
+        ? { tls }
+        : {}),
   };
   return Object.keys(config).length > 0 ? { ...body, config } : body;
 }
@@ -352,7 +422,7 @@ export function manualConnectorProblem(p: {
   if (needsSecret(p.signIn) && !p.secret.trim()) return "create.connector.secretMissing";
   if (p.signIn === "account" && !p.callbackUrl) return "signIn.failed.publicUrl";
   if (needsOAuthClient(p.target, p.signIn)) return oauthProblem(p.oauth);
-  return null;
+  return mcpClientProblem(p.target, p.signIn, p.oauth);
 }
 
 export function afterCreateTab(target: ConnectorTarget): "tools" | "overview" {
@@ -385,6 +455,12 @@ function oauthOf(config: unknown): Record<string, unknown> {
 
 const textOf = (record: Record<string, unknown>, key: string): string =>
   typeof record[key] === "string" ? (record[key] as string) : "";
+
+export function editOAuthFieldsOf(driver: string | null, config: unknown): OAuthClientFields {
+  return connectorTargetOf(driver) === "mcp"
+    ? { ...EMPTY_OAUTH_CLIENT, clientId: mcpClientIdOf(config) }
+    : oauthClientOf(config);
+}
 
 export function oauthClientOf(config: unknown): OAuthClientFields {
   const oauth = oauthOf(config);
@@ -521,6 +597,13 @@ export function connectorEditPlan(
       oauthChanged(oauthClientOf(prior.config), draft.oauth);
     if (editsClient) patch.config = editedOAuthConfig(prior.config, draft.oauth);
     if (
+      to === "account" &&
+      target !== null &&
+      offersMcpClientId(target, to) &&
+      mcpClientIdOf(prior.config) !== draft.oauth.clientId.trim()
+    )
+      patch.config = editedMcpClientConfig(prior.config, draft.oauth.clientId);
+    if (
       prior.authType === "signed_jwt" &&
       signedJwtChanged(signedJwtFieldsOf(prior.config), draft.signedJwt)
     )
@@ -529,7 +612,8 @@ export function connectorEditPlan(
       patch,
       credential: replacesEveryHeader(prior)
         ? everyHeaderBody(prior, draft)
-        : credentialBody(prior.authType, draft.secret, draft.header),
+        : (mcpClientCredential(target, to, draft.oauth) ??
+          credentialBody(prior.authType, draft.secret, draft.header)),
       startSignIn: false,
     };
   }
@@ -544,8 +628,11 @@ export function connectorEditPlan(
       ...(target && needsOAuthClient(target, to)
         ? { config: editedOAuthConfig(prior.config, draft.oauth) }
         : {}),
+      ...(target && offersMcpClientId(target, to) && draft.oauth.clientId.trim()
+        ? { config: editedMcpClientConfig(prior.config, draft.oauth.clientId) }
+        : {}),
     },
-    credential: null,
+    credential: mcpClientCredential(target, to, draft.oauth),
     startSignIn: true,
   };
 }
@@ -566,14 +653,14 @@ export function connectorEditProblem(
     if (missingHeaderValues(prior, draft).length > 0) return "connectorEdit.headersIncomplete";
     if (draft.signIn === "account" && target && needsOAuthClient(target, "account"))
       return oauthProblem(draft.oauth);
-    return null;
+    return draft.signIn && target ? mcpClientProblem(target, draft.signIn, draft.oauth) : null;
   }
   if (draft.signIn === "key" && !draft.secret.trim()) return "create.connector.secretMissing";
   if (draft.signIn === "account") {
     if (!callbackUrl) return "signIn.failed.publicUrl";
     if (needsOAuthClient(target, "account")) return oauthProblem(draft.oauth);
   }
-  return null;
+  return mcpClientProblem(target, draft.signIn, draft.oauth);
 }
 
 function oauthProblem(oauth: OAuthClientFields): TranslationKey | null {

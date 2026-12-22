@@ -9,7 +9,57 @@ export interface DeviceFacts {
   readonly label: string;
   readonly online: boolean;
   readonly personal: readonly DeviceCapability[];
+  readonly os?: string | null;
+  readonly permissions?: { readonly accessibility?: boolean; readonly screen?: boolean } | null;
 }
+
+export type DeviceGap =
+  | "device_offline"
+  | "personal_off"
+  | "browser_not_ready"
+  | "computer_permissions";
+
+export function deviceGaps(devices: readonly DeviceFacts[]): DeviceGap[] {
+  if (devices.length === 0) return [];
+  const online = devices.filter((device) => device.online);
+  if (online.length === 0) return ["device_offline"];
+  const personal = online.filter((device) => device.personal.length > 0);
+  if (personal.length === 0) return ["personal_off"];
+  const gaps: DeviceGap[] = [];
+  const macs = personal.filter((device) => device.os === "darwin");
+  if (macs.length > 0 && !personal.some((device) => device.personal.includes("browser")))
+    gaps.push("browser_not_ready");
+  const computerMissing = !personal.some((device) => device.personal.includes("computer"));
+  const permissionsMissing = personal.some(
+    (device) =>
+      device.os === "darwin" &&
+      (device.permissions?.accessibility !== true || device.permissions?.screen !== true),
+  );
+  if (computerMissing && permissionsMissing) gaps.push("computer_permissions");
+  return gaps;
+}
+
+const GAP_LINES: Readonly<Record<DeviceGap, string>> = {
+  device_offline:
+    "SubKit Desktop on the person's computer is offline. Ask them to open SubKit Desktop and keep it signed in.",
+  personal_off:
+    "Personal use is off in SubKit Desktop. Ask them to turn on the switch “Let chat and tasks use this Mac” in SubKit Desktop settings.",
+  browser_not_ready:
+    "The browser in SubKit Desktop is not ready yet; it installs by itself after personal use is turned on and can take a few minutes. Ask them to wait and try again, and to keep SubKit Desktop open.",
+  computer_permissions:
+    "SubKit Desktop lacks the macOS permissions Accessibility and Screen Recording, so it cannot use apps. Ask them to allow both for SubKit in System Settings > Privacy & Security.",
+};
+
+export function deviceGapNote(gaps: readonly DeviceGap[]): string | null {
+  if (gaps.length === 0) return null;
+  return [
+    "DEVICE STATUS: browser or app control on the person's own computer is not available right now, for these reasons. Name the reason and the one step that fixes it, in the person's language; do not just say it is unavailable, and do not claim to have acted on their computer.",
+    ...gaps.map((gap) => `- ${GAP_LINES[gap]}`),
+  ].join("\n");
+}
+
+export const DEVICE_TOOLS_PAUSED_NOTE =
+  "DEVICE STATUS: earlier in this conversation you used the person's own computer, but this turn cannot reach it, because device steps run only while the person writes in the Cockpit or in SubKit Desktop. Say so in the person's language, report what you already found, and ask them to continue there. Do not claim to have acted on their computer.";
 
 export interface TaskTurn {
   readonly owner_id: string;

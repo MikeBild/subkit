@@ -1,5 +1,5 @@
 import type { ToolPart } from "@/components/ai-elements/tool";
-import { toolNameOf, toolPartVerdict } from "./tool-parts";
+import { asToolPart, toolNameOf, toolPartVerdict } from "./tool-parts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RUN_TOOLS = new Set(["run_task", "get_task_run"]);
@@ -58,6 +58,57 @@ export function abstentionOf(tool: ToolPart): Abstention {
     reason: sentence(output?.reason) ?? sentence(input?.reason),
     suggestion: sentence(output?.suggest_alternative) ?? sentence(input?.suggest_alternative),
   };
+}
+
+export interface AbstentionRepeat {
+  reason: boolean;
+  suggestion: boolean;
+}
+
+interface SpokenMessage {
+  role: string;
+  parts: readonly unknown[];
+}
+
+function plain(value: string): string {
+  return value.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function spokenText(message: SpokenMessage): string {
+  return message.parts
+    .map((part) => {
+      const text = record(part)?.text;
+      return typeof part === "string" ? part : typeof text === "string" ? text : "";
+    })
+    .join(" ");
+}
+
+export function repeatedAbstentions(
+  messages: readonly SpokenMessage[],
+): ReadonlyMap<string, AbstentionRepeat> {
+  const repeats = new Map<string, AbstentionRepeat>();
+  messages.forEach((message, index) => {
+    if (message.role !== "assistant") return;
+    const tools = message.parts
+      .map((part) => asToolPart(part))
+      .filter((tool): tool is ToolPart => tool !== null && abstained(tool));
+    if (tools.length === 0) return;
+    const following = messages.slice(index);
+    const end = following.findIndex((later) => later.role === "user");
+    const said = plain(
+      (end === -1 ? following : following.slice(0, end)).map(spokenText).join(" "),
+    );
+    if (!said) return;
+    for (const tool of tools) {
+      const { reason, suggestion } = abstentionOf(tool);
+      const repeat = {
+        reason: reason !== null && said.includes(plain(reason)),
+        suggestion: suggestion !== null && said.includes(plain(suggestion)),
+      };
+      if (repeat.reason || repeat.suggestion) repeats.set(tool.toolCallId, repeat);
+    }
+  });
+  return repeats;
 }
 
 export function asksRunApproval(tool: ToolPart): boolean {

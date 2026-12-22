@@ -85,6 +85,13 @@ const READ_EXECUTE_INTRO = [
   ...CATALOG_AND_GROUNDING,
 ].join("\n");
 
+const DEFAULT_INSTRUCTIONS_TIMEOUT_MS = 400;
+let instructionsTimeoutMs = DEFAULT_INSTRUCTIONS_TIMEOUT_MS;
+
+export function setInstructionsTimeoutForTests(ms: number = DEFAULT_INSTRUCTIONS_TIMEOUT_MS): void {
+  instructionsTimeoutMs = ms;
+}
+
 async function raceWithin<T>(work: Promise<T | null>, ms: number): Promise<T | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const result = await Promise.race([
@@ -175,7 +182,7 @@ export async function createMcpServer(p: CreateMcpServerParams): Promise<Server>
 
   const taskStore = new ConversationTaskStore({ db, tenant_id: principal.tenant_id, principal });
 
-  const INSTRUCTIONS_TIMEOUT_MS = 400;
+  const INSTRUCTIONS_TIMEOUT_MS = instructionsTimeoutMs;
   const intro = resolveMcpMode(principal) === "product" ? READ_EXECUTE_INTRO : AUTHORING_INTRO;
   const catalogLine = raceWithin(
     readableCatalogKinds(db, principal)

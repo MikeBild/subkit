@@ -186,7 +186,7 @@ export async function suggestNextMessage(params: SuggestNextParams): Promise<Sug
     return { suggestion: null, reason: "empty", kind: null };
   }
 
-  const filterReason = filterSuggestion(raw);
+  const filterReason = filterSuggestion(raw, params.last_assistant_text);
   if (filterReason !== null) {
     logger.info({
       module: "conversations",

@@ -1,3 +1,5 @@
+import { deviceAction } from "@shared/device/actions.ts";
+import { type DeviceCommandKind, DeviceCommandKindSchema } from "@shared/device/protocol.ts";
 import type { TranslationKey } from "./i18n";
 
 type ToolTier = "background" | "action";
@@ -138,6 +140,10 @@ const BACKGROUND_TOOLS: Record<string, BackgroundWords> = {
   read_file: {
     active: "tool.background.readFile.active",
     past: "tool.background.readFile.past",
+  },
+  download_file: {
+    active: "tool.background.downloadFile.active",
+    past: "tool.background.downloadFile.past",
   },
   fetch_connector_docs: {
     active: "tool.background.fetchConnectorDocs.active",
@@ -467,6 +473,7 @@ export function toolTier(toolName: string): ToolTier {
 type ToolLabel =
   | { kind: "workflow"; slug: string }
   | { kind: "key"; key: TranslationKey }
+  | { kind: "device"; key: TranslationKey }
   | { kind: "background"; words: BackgroundWords }
   | { kind: "literal"; text: string };
 
@@ -477,6 +484,24 @@ function outcomeActionKey(toolName: string, output: unknown): TranslationKey | n
   return PROPOSED_SKILL_ACTIONS.has(runPayload(output)?.action) ? "tool.name.proposeSkill" : null;
 }
 
+export function deviceKindOf(toolName: string | null): DeviceCommandKind | null {
+  const kind = DeviceCommandKindSchema.safeParse(toolName?.replace("_", "."));
+  return kind.success && /^(?:browser|computer)\./u.test(kind.data) ? kind.data : null;
+}
+
+export function deviceStepKey(kind: DeviceCommandKind): TranslationKey {
+  if (kind === "browser.handover" || kind === "computer.handover") return "chat.live.did.handover";
+  if (kind === "browser.pay") return "chat.live.did.pay";
+  const action = deviceAction(kind);
+  if (kind.startsWith("computer.")) {
+    if (action === "open" || action === "fill") return `chat.live.did.app.${action}`;
+    return action === "press" || action === "focus"
+      ? "chat.live.did.app.press"
+      : "chat.live.did.app.read";
+  }
+  return `chat.live.did.${action === "focus" || action === "files" ? "read" : action}`;
+}
+
 export function toolLabel(toolName: string, output?: unknown): ToolLabel {
   const slug = workflowSlugFromTool(toolName);
   if (slug) return { kind: "workflow", slug };
@@ -484,6 +509,8 @@ export function toolLabel(toolName: string, output?: unknown): ToolLabel {
   if (background) return { kind: "background", words: background };
   const action = outcomeActionKey(toolName, output) ?? ACTION_TOOLS[toolName];
   if (action) return { kind: "key", key: action };
+  const device = deviceKindOf(toolName);
+  if (device) return { kind: "device", key: deviceStepKey(device) };
   return { kind: "literal", text: humaniseToolName(toolName) };
 }
 

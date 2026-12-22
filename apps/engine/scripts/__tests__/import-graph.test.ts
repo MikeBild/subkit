@@ -4,15 +4,18 @@ import {
   buildReverseGraph,
   colocatedTests,
   diffArgs,
+  dockerStatus,
   isTestFile,
   parseAffectedArgs,
   parseTsconfigPaths,
+  partitionRunnable,
   pathVariants,
   referencesSource,
   runPool,
   selectAffected,
   sourceReferenceKey,
   summarize,
+  testInvocation,
 } from "../audit/import-graph.ts";
 
 const ROOT = parseTsconfigPaths(
@@ -235,7 +238,9 @@ describe("parseAffectedArgs", () => {
 
   test("reads options, the range and SUBKIT_TEST_WORKERS", () => {
     expect(
-      parseAffectedArgs(["--list", "--depth", "0", "main..HEAD"], { SUBKIT_TEST_WORKERS: "2" }),
+      parseAffectedArgs(["--list", "--depth", "0", "main..HEAD"], {
+        SUBKIT_TEST_WORKERS: "2",
+      }),
     ).toEqual({ list: true, depth: 0, workers: 2, range: "main..HEAD" });
     expect(parseAffectedArgs(["--workers", "8"], {})).toEqual({
       list: false,
@@ -255,8 +260,12 @@ describe("parseAffectedArgs", () => {
     expect(parseAffectedArgs(["--depth"], {})).toEqual({
       error: "--depth needs a non-negative integer",
     });
-    expect(parseAffectedArgs(["--nope"], {})).toEqual({ error: "unknown option: --nope" });
-    expect(parseAffectedArgs(["a", "b"], {})).toEqual({ error: "unexpected argument: b" });
+    expect(parseAffectedArgs(["--nope"], {})).toEqual({
+      error: "unknown option: --nope",
+    });
+    expect(parseAffectedArgs(["a", "b"], {})).toEqual({
+      error: "unexpected argument: b",
+    });
     expect(parseAffectedArgs([], { SUBKIT_TEST_WORKERS: "x" })).toEqual({
       error: "SUBKIT_TEST_WORKERS must be a positive integer",
     });
@@ -275,7 +284,10 @@ describe("diffArgs and summarize", () => {
         { file: "a.test.ts", exitCode: 0, output: "" },
         { file: "b.test.ts", exitCode: 1, output: "boom" },
       ]),
-    ).toEqual({ text: "1 passed, 1 failed\n  FAIL b.test.ts (exit 1)", failed: 1 });
+    ).toEqual({
+      text: "1 passed, 1 failed\n  FAIL b.test.ts (exit 1)",
+      failed: 1,
+    });
   });
 });
 
@@ -312,6 +324,223 @@ describe("source-text references", () => {
 
   test("a bare word without a path delimiter does not match", () => {
     expect(referencesSource("dispatch.ts handles retries", "apps/x/dispatch.ts")).toBe(false);
-    expect(referencesSource("'dispatch.ts'", "apps/x/dispatch.ts")).toBe(true);
+    expect(referencesSource('join(dir, "x", "dispatch.ts")', "apps/x/dispatch.ts")).toBe(true);
+  });
+});
+
+describe("bug #1550: basename-only text matches do not select tests", () => {
+  const CHANGED = "apps/engine/src/conversations/types.ts";
+
+  test("a test that names another module with the same basename is not selected", () => {
+    const selection = selectAffected({
+      changed: [CHANGED],
+      testFiles: [
+        "apps/engine/src/execution/tests/run.test.ts",
+        "apps/engine/src/conversations/tests/loop.test.ts",
+        "apps/engine/src/conversations/tests/schema.test.ts",
+        "apps/engine/src/conversations/tests/alias.test.ts",
+        "apps/engine/src/other/tests/segments.test.ts",
+        "apps/engine/src/other/tests/unrelated.test.ts",
+      ],
+      reverse: new Map([
+        [
+          "apps/engine/src/conversations/types.ts",
+          new Set(["apps/engine/src/conversations/tests/loop.test.ts"]),
+        ],
+      ]),
+      depth: 1,
+      testText: (test) =>
+        ({
+          "apps/engine/src/execution/tests/run.test.ts":
+            'import type { Run } from "../types.ts";\nconst t = "types.ts";',
+          "apps/engine/src/conversations/tests/loop.test.ts": 'import { x } from "../types.ts";',
+          "apps/engine/src/conversations/tests/schema.test.ts":
+            'const SRC = readFileSync(join(import.meta.dir, "../types.ts"), "utf8");',
+          "apps/engine/src/conversations/tests/alias.test.ts":
+            'const SRC = Bun.file("apps/engine/src/conversations/types.ts");',
+          "apps/engine/src/other/tests/segments.test.ts":
+            'join(import.meta.dir, "..", "..", "conversations", "types.ts")',
+          "apps/engine/src/other/tests/unrelated.test.ts":
+            'import { y } from "@engine/execution/types.ts";',
+        })[test] ?? "",
+    });
+    expect(selection.tests).toEqual([
+      "apps/engine/src/conversations/tests/alias.test.ts",
+      "apps/engine/src/conversations/tests/loop.test.ts",
+      "apps/engine/src/conversations/tests/schema.test.ts",
+      "apps/engine/src/other/tests/segments.test.ts",
+    ]);
+    expect(selection.reasons.get("apps/engine/src/conversations/tests/loop.test.ts")).toBe(
+      `imports ${CHANGED} (depth 1)`,
+    );
+  });
+
+  test("a relative path literal counts only when it resolves to the changed module", () => {
+    const testPath = "apps/engine/src/conversations/tests/x.test.ts";
+    expect(referencesSource('"../types.ts"', CHANGED, testPath)).toBe(true);
+    expect(referencesSource('"./types.ts"', CHANGED, testPath)).toBe(false);
+    expect(referencesSource('"../../execution/types.ts"', CHANGED, testPath)).toBe(false);
+    expect(referencesSource('"../../conversations/types.ts"', CHANGED, testPath)).toBe(true);
+    expect(referencesSource('"types.ts"', CHANGED, testPath)).toBe(false);
+    expect(referencesSource('"/types.ts"', CHANGED, testPath)).toBe(false);
+  });
+
+  test("a path literal ending in the module's folder and name still matches", () => {
+    expect(referencesSource('"@engine/conversations/types.ts"', CHANGED)).toBe(true);
+    expect(referencesSource("`apps/engine/src/conversations/types.ts`", CHANGED)).toBe(true);
+    expect(referencesSource('"@engine/execution/types.ts"', CHANGED)).toBe(false);
+    expect(referencesSource('"conversations", "types.ts"', CHANGED)).toBe(true);
+    expect(referencesSource('"src/conversations", "types.ts"', CHANGED)).toBe(true);
+    expect(referencesSource('"execution", "types.ts"', CHANGED)).toBe(false);
+  });
+
+  test("a full path literal in a list is matched even when a later literal ends in the same name", () => {
+    const prompts = "apps/engine/src/conversations/agent/prompts.ts";
+    const evalTest = "apps/engine/eval/tests/gate-store.test.ts";
+    expect(
+      referencesSource(
+        `[\n  "${prompts}",\n  "apps/engine/src/llm/base-prompts.ts",\n]`,
+        prompts,
+        evalTest,
+      ),
+    ).toBe(true);
+    const i18n = "apps/desktop/src/shared/i18n.ts";
+    expect(
+      referencesSource(`["${i18n}", "apps/web/src/x.ts", "apps/clipper/src/i18n.ts"]`, i18n),
+    ).toBe(true);
+    const attention = "apps/engine/src/operator/attention.ts";
+    expect(
+      referencesSource(
+        `new Set([\n  "${attention}",\n  "apps/engine/src/operator/pair-approval-attention.ts",\n])`,
+        attention,
+      ),
+    ).toBe(true);
+    expect(
+      referencesSource(`["apps/clipper/src/i18n.ts", "apps/engine/src/llm/base-i18n.ts"]`, i18n),
+    ).toBe(false);
+    expect(
+      referencesSource('"src", "conversations", "types.ts", "execution/types.ts"', CHANGED),
+    ).toBe(true);
+  });
+
+  test("a list-ending literal in another folder does not borrow an earlier list item as a segment", () => {
+    expect(
+      referencesSource('["apps/engine/src/llm/conversations", "execution/types.ts"]', CHANGED),
+    ).toBe(false);
+  });
+});
+
+describe("bug #1550: Docker-only tests under SKIP_DOCKER", () => {
+  const TESTS = [
+    "apps/engine/src/a.test.ts",
+    "tests/docker/_harness.test.ts",
+    "tests/docker/ollama-capabilities.docker.test.ts",
+  ];
+
+  test("SKIP_DOCKER=1 skips Docker-only tests with a reason", () => {
+    expect(partitionRunnable(TESTS, () => dockerStatus({ SKIP_DOCKER: "1" }, () => true))).toEqual({
+      run: ["apps/engine/src/a.test.ts", "tests/docker/_harness.test.ts"],
+      skipped: [
+        {
+          file: "tests/docker/ollama-capabilities.docker.test.ts",
+          reason: "needs Docker and SKIP_DOCKER=1 is set",
+        },
+      ],
+    });
+  });
+
+  test("with Docker available every selected test runs", () => {
+    expect(partitionRunnable(TESTS, () => dockerStatus({}, () => true))).toEqual({
+      run: TESTS,
+      skipped: [],
+    });
+    expect(partitionRunnable(TESTS, () => dockerStatus({ SKIP_DOCKER: "0" }, () => true))).toEqual({
+      run: TESTS,
+      skipped: [],
+    });
+  });
+});
+
+describe("bug #1550: a file a test resolves from its own folder or an ancestor folder", () => {
+  test("a sibling name resolved from the test's folder selects the test", () => {
+    const watchdog = "scripts/lib/owned-process-watchdog.ts";
+    const logTest = "scripts/lib/bounded-output-log.test.ts";
+    expect(
+      referencesSource('resolve(import.meta.dir, "owned-process-watchdog.ts")', watchdog, logTest),
+    ).toBe(true);
+    const storedSpec = "apps/engine/src/workflows/stored-spec.ts";
+    const boundary = "apps/engine/src/workflows/read-projections.boundary.test.ts";
+    expect(
+      referencesSource('readFileSync(join(workflowDir, "stored-spec.ts"))', storedSpec, boundary),
+    ).toBe(true);
+    expect(
+      referencesSource(
+        '"stored-spec.ts"',
+        storedSpec,
+        "apps/engine/src/execution/read-projections.boundary.test.ts",
+      ),
+    ).toBe(false);
+  });
+
+  test("an ancestor folder counts only when it is the nearest one that holds the file", () => {
+    const stdlib = "apps/engine/src/sandboxes/quickjs/stdlib/stdlib.d.ts";
+    const globals = "apps/engine/src/sandboxes/quickjs/stdlib/tests/sandbox-globals.test.ts";
+    const env = "apps/engine/src/env.ts";
+    const parity = "apps/engine/src/config/__tests__/retired-env-parity.test.ts";
+    const files = new Set([stdlib, env, "apps/engine/src/execution/run/env.ts"]);
+    const exists = (path: string) => files.has(path);
+    expect(referencesSource('join(STDLIB_DIR, "stdlib.d.ts")', stdlib, globals, exists)).toBe(true);
+    expect(referencesSource('join(SRC_ROOT, "env.ts")', env, parity, exists)).toBe(true);
+    expect(
+      referencesSource(
+        '"env.ts"',
+        env,
+        "apps/engine/src/execution/run/tests/runner.test.ts",
+        exists,
+      ),
+    ).toBe(false);
+    expect(
+      referencesSource('"env.ts"', env, "apps/engine/scripts/__tests__/env-audit.test.ts", exists),
+    ).toBe(false);
+    expect(referencesSource('join(SRC_ROOT, "env.ts")', env, parity)).toBe(false);
+    expect(referencesSource('"/env.ts"', env, parity, exists)).toBe(false);
+  });
+
+  test("selectAffected passes the file check to the text scan", () => {
+    const env = "apps/engine/src/env.ts";
+    const parity = "apps/engine/src/config/__tests__/retired-env-parity.test.ts";
+    const other = "apps/engine/src/execution/run/tests/runner.test.ts";
+    const files = new Set([env, "apps/engine/src/execution/run/env.ts"]);
+    const selection = selectAffected({
+      changed: [env],
+      testFiles: [parity, other],
+      reverse: new Map(),
+      depth: 1,
+      testText: () => 'readFileSync(join(SRC_ROOT, "env.ts"), "utf8")',
+      exists: (path) => files.has(path),
+    });
+    expect(selection.tests).toEqual([parity]);
+    expect(selection.reasons.get(parity)).toBe(`reads ${env} as text`);
+  });
+});
+
+describe("bug #1621: desktop tests run from apps/desktop so its test preload applies", () => {
+  test("a test under apps/desktop/ runs with cwd apps/desktop and a path relative to it", () => {
+    expect(testInvocation("apps/desktop/src/live/pages/overlay-window.test.tsx")).toEqual({
+      cwd: "apps/desktop",
+      target: "./src/live/pages/overlay-window.test.tsx",
+    });
+  });
+
+  test("every other test keeps the repository root as cwd", () => {
+    for (const file of [
+      "apps/engine/src/config/schema.test.ts",
+      "apps/desktop-helper/src/a.test.ts",
+      "packages/shared/src/x.test.ts",
+      "scripts/__tests__/affected-tests-config.test.ts",
+      "tests/e2e/flow.test.ts",
+    ]) {
+      expect(testInvocation(file)).toEqual({ cwd: "", target: `./${file}` });
+    }
   });
 });

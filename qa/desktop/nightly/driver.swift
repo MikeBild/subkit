@@ -303,6 +303,14 @@ func activate() -> Bool {
   return NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
 }
 
+// A page that changes while another app covers its window can keep its previous frame and AX tree.
+// Accessibility may raise the app where macOS ignores a background activation request.
+func bringForward() -> Bool {
+  if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid { return true }
+  _ = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+  return activate()
+}
+
 // Address the supported entry to the verified running copy, never the default
 // protocol handler (which may still point at the startup-smoke installation).
 func openTestedEntry(_ timeout: Double) -> [String: Any] {
@@ -630,7 +638,13 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
     var source = "ax"
     var found: [String] = []
     var polls = 0
+    // Opt-in for steps whose own action hands over to the browser, which then covers the app.
+    let foreground = step["foreground"] as? Bool ?? false
+    var raised = 0, raiseFailures = 0
     let ok = waitFor(timeout) {
+      if foreground && NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
+        if bringForward() { raised += 1 } else { raiseFailures += 1 }
+      }
       // A window that opened after attach (for example after a dialog) may need web
       // accessibility enabled again before its content shows up in the AX tree.
       polls += 1
@@ -654,7 +668,11 @@ func execute(_ step: [String: Any]) -> (Bool, [String: Any]) {
       return false
     }())
     var detail: [String: Any] = ["source": source, "found": found]
-    if !ok { detail["visible"] = Array(allTexts().prefix(80)) }
+    if foreground { detail["foreground"] = ["raised": raised, "failed": raiseFailures] }
+    if !ok {
+      detail["visible"] = Array(allTexts().prefix(80))
+      if source == "ocr" { detail["ocr"] = lastOCRObservations }
+    }
     return (ok, detail)
   case "absent_text":
     RunLoop.current.run(until: Date().addingTimeInterval(step["settle"] as? Double ?? 1.5))

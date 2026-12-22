@@ -208,6 +208,7 @@ export function WorkflowDetail({
   canRun,
   canChat = true,
   canReadRuns = false,
+  canReadStats = false,
   status,
   onRequestApproval,
   children,
@@ -217,6 +218,7 @@ export function WorkflowDetail({
   canRun: boolean;
   canChat?: boolean;
   canReadRuns?: boolean;
+  canReadStats?: boolean;
   status?: ReactNode;
   onRequestApproval?: (() => void) | undefined;
   children?: ReactNode;
@@ -250,7 +252,7 @@ export function WorkflowDetail({
     queryFn: () =>
       apiCall("get", "/v1/workflows/{id}/history", { path: { id }, query: { limit: 8 } }),
   });
-  const stats = useWorkflowRunStats(id, true);
+  const stats = useWorkflowRunStats(id, canReadStats);
   const bars = useMemo(
     () => runStatsByWorkflow(stats.data, new Date()).get(id)?.bars ?? [],
     [stats.data, id],
@@ -403,7 +405,7 @@ export function WorkflowDetail({
             total={runs.data?.total}
             average={average === null ? undefined : formatDuration(average)}
             onShowAll={canReadRuns ? () => sheets.all({ workflowId: id }) : undefined}
-            loading={runs.isPending || stats.isPending}
+            loading={runs.isPending || (canReadStats && stats.isPending)}
             loadingLabel={t("platform.inProgress")}
           />
         </div>
@@ -514,6 +516,7 @@ export function WorkflowDetailRoute({
       canRun={permissions.includes("workflow:run")}
       canChat={permissions.includes("conversation:write")}
       canReadRuns={permissions.includes("execution:read")}
+      canReadStats={permissions.includes("stats:read")}
       onRequestApproval={canWrite ? automation.openGrant : undefined}
       status={
         <WorkflowStatusBlock

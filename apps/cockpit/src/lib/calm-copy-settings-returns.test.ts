@@ -7,18 +7,18 @@ import {
 import { settingsRuntimeRender } from "./calm-settings-runtime.test-support";
 import { CATALOGS } from "./i18n";
 
-const path = "../features/settings/mcp-change-approvals.tsx";
+const path = "../features/settings/approval-classes.tsx";
 const original = readFileSync(new URL(path, import.meta.url), "utf8");
 for (const [name, selection, expression, missing] of [
   [
     "nullish",
-    'const selected = tenant === "other" ? "workspace.mcpChanges.loadFailed" as const : null;',
+    'const selected = tenant === "other" ? "workspace.approvalClasses.loadFailed" as const : null;',
     "selected ?? undefined",
     true,
   ],
   [
     "finally",
-    'const select = () => { try { if (tenant !== "other") return; } finally { return "workspace.mcpChanges.loadFailed" as const; } };',
+    'const select = () => { try { if (tenant !== "other") return; } finally { return "workspace.approvalClasses.loadFailed" as const; } };',
     "select()",
     false,
   ],
@@ -32,7 +32,7 @@ for (const [name, selection, expression, missing] of [
         ${selection}
         const message = (key = "workspace.approvals.httpTargetInvalid") => t(key${supplied ? ', { origin: "https://fixture.invalid" }' : ""});`,
         )
-        .replace('t("workspace.mcpChanges.loadFailed")', `message(${expression})`);
+        .replace('t("workspace.approvalClasses.loadFailed")', `message(${expression})`);
       const { renders } = settingsRuntimeRender(source);
       for (const rendered of renders) {
         expect(rendered.html.includes("{origin}")).toBe(
@@ -40,7 +40,7 @@ for (const [name, selection, expression, missing] of [
         );
         if (!missing || rendered.tenant === "other")
           expect(rendered.html).toContain(
-            CATALOGS[rendered.locale]["workspace.mcpChanges.loadFailed"],
+            CATALOGS[rendered.locale]["workspace.approvalClasses.loadFailed"],
           );
         if (missing && supplied && rendered.tenant === "fixture")
           expect(rendered.html).toContain("https://fixture.invalid");

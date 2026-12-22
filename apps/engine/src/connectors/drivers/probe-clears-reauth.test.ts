@@ -98,6 +98,17 @@ test("a rejected probe leaves the flag standing — it is not proof the credenti
   expect(await readFlag(connector.id)).toBe(true);
 });
 
+test("a fallback probe answered 404 or 421 leaves the flag standing", async () => {
+  for (const status of [404, 421]) {
+    probeStatus = status;
+    const connector = await seedFlaggedConnector(`keeps-on-${status}`);
+    const result = await probeConnector({ db: ctx.db, tenant_id: tenantId, connector });
+    expect(result.ok).toBe(true);
+    expect(result.warning_only).toBe(true);
+    expect(await readFlag(connector.id)).toBe(true);
+  }
+});
+
 test("a draft probe with a supplied credential never clears the persisted flag", async () => {
   probeStatus = 200;
   const connector = await seedFlaggedConnector("keeps-on-override");

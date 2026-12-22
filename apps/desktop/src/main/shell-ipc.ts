@@ -1,5 +1,6 @@
 import { type BrowserWindow, type IpcMainInvokeEvent, ipcMain } from "electron";
 import { isConnectUrl } from "../shared/app-url.ts";
+import type { CockpitImage, CockpitLive } from "../shared/cockpit-live.ts";
 import type { DesktopDiagnostics } from "../shared/diagnostics.ts";
 import type { InviteCheck } from "../shared/invite-link.ts";
 import {
@@ -33,10 +34,16 @@ export interface ShellIpcHost {
   showView(view: ConnectView): void;
   checkPermissions(): Promise<void>;
   openPermissionSettings(key: PermissionKey): Promise<void>;
+  openNotificationSettings(): Promise<void>;
   restartApp(): void;
   checkUpdates(): Promise<void>;
   reportProblem(): Promise<void>;
   openLiveView(): void;
+  live(origin: string): CockpitLive | null;
+  liveImage(origin: string): CockpitImage | null;
+  liveStop(origin: string, session: string): void;
+  liveHandBack(origin: string, session: string): void;
+  liveInput(origin: string, session: string, input: unknown): void;
   submitReport(input: ReportInput): Promise<void>;
   saveDiagnostics(): Promise<void>;
   updateSettings(input: Record<string, unknown>): void;
@@ -124,6 +131,7 @@ export function registerShellIpc(host: ShellIpcHost): void {
   });
   handle(CONNECT_CHANNELS.saveDiagnostics, () => host.saveDiagnostics());
   handle(CONNECT_CHANNELS.submitReport, (input) => host.submitReport(reportInput(input)));
+  handle(CONNECT_CHANNELS.openNotificationSettings, () => host.openNotificationSettings());
   handle(CONNECT_CHANNELS.openLogs, () => host.openLogs());
   registerLocalIpc(handle, host.allowances, () => host.connectWindow());
   host.registerWorkspaceIpc(handle);
@@ -153,6 +161,22 @@ export function registerShellIpc(host: ShellIpcHost): void {
   ipcMain.handle(COCKPIT_CHANNELS.openLocalCapabilities, (event) => {
     if (fromCockpit(host, event)) host.showView("local");
   });
+  const onLive = <T>(
+    channel: string,
+    action: (origin: string, session: string, input: unknown) => T,
+  ) => {
+    ipcMain.handle(channel, (event, session: unknown, input: unknown) => {
+      const profile = fromCockpit(host, event);
+      return profile ? action(profile.serverOrigin, String(session), input) : null;
+    });
+  };
+  onLive(COCKPIT_CHANNELS.live, (origin) => host.live(origin));
+  onLive(COCKPIT_CHANNELS.liveImage, (origin) => host.liveImage(origin));
+  onLive(COCKPIT_CHANNELS.liveStop, (origin, session) => host.liveStop(origin, session));
+  onLive(COCKPIT_CHANNELS.liveInput, (origin, session, input) =>
+    host.liveInput(origin, session, input),
+  );
+  onLive(COCKPIT_CHANNELS.liveHandBack, (origin, session) => host.liveHandBack(origin, session));
   ipcMain.handle(COCKPIT_CHANNELS.diagnostics, (event) => {
     const profile = fromCockpit(host, event);
     return profile ? host.diagnostics(profile) : null;

@@ -61,7 +61,12 @@ import { ConnectorSettingsPanel } from "./ui/connector-settings-panel";
 
 const LIMIT = 200;
 const NO_USE: readonly RunOutcome[] = Array.from({ length: RUN_DAYS }, (): RunOutcome => "none");
-const TESTED_TONE = { ok: "success", slow: "warning", failed: "error" } as const;
+const TESTED_TONE = {
+  ok: "success",
+  unverified: "info",
+  slow: "warning",
+  failed: "error",
+} as const;
 
 export function ConnectorsPage() {
   const session = useSession();

@@ -164,4 +164,63 @@ describe("a run that waits on a question never blocks its schedule for good", ()
     expect(await sweep(w, "2027-03-28T06:00:00.000Z")).toHaveLength(1);
     await settle(w, task, "completed");
   }, 180_000);
+
+  test("an answer after the old deadline continues the run; without one the next planned start ends it", async () => {
+    const w = await workspace();
+    const task = await scheduled(w, daily);
+    await grant(w, task);
+    expect(await sweep(w, "2027-03-27T07:00:00.000Z")).toHaveLength(1);
+    const [run] = await runs(w, task);
+    const conversation_id = run?.conversation_id ?? "";
+    const [question] = await db
+      .insert(conversationElicitations)
+      .values({
+        tenant_id: w.tenant_id,
+        conversation_id,
+        tool_name: "ask_user_text",
+        summary: "Which list?",
+        input: { question: "Which list?" },
+      })
+      .returning({ id: conversationElicitations.id });
+    const ofRun = and(eq(taskRuns.tenant_id, w.tenant_id), eq(taskRuns.id, run?.id ?? ""));
+    const asked = { state: "waiting", waiting_reason: "question" } as const;
+    const person_wait_since = at("2027-03-27T07:30:00.000Z");
+    await db
+      .update(taskRuns)
+      .set({ ...asked, person_wait_since })
+      .where(ofRun);
+
+    expect(await sweep(w, "2027-03-27T20:00:00.000Z")).toEqual([]);
+    expect((await runs(w, task))[0]).toMatchObject({ ...asked, person_wait_since });
+
+    await db
+      .update(conversationElicitations)
+      .set({ status: "resolved" })
+      .where(eq(conversationElicitations.id, question?.id ?? ""));
+    expect(await sweep(w, "2027-03-27T20:30:00.000Z")).toEqual([run?.id ?? ""]);
+    const [answered] = await runs(w, task);
+    expect(answered).toMatchObject({ state: "running", person_wait_since: null });
+    expect((answered?.deadline_at.getTime() ?? 0) - (run?.deadline_at.getTime() ?? 0)).toBe(
+      13 * 60 * 60_000,
+    );
+
+    await db
+      .update(conversationElicitations)
+      .set({ status: "pending" })
+      .where(eq(conversationElicitations.id, question?.id ?? ""));
+    await db
+      .update(taskRuns)
+      .set({ ...asked, person_wait_since: at("2027-03-27T21:00:00.000Z") })
+      .where(ofRun);
+    expect(await sweep(w, "2027-03-28T05:59:00.000Z")).toEqual([]);
+    expect((await runs(w, task))[0]?.state).toBe("waiting");
+    expect(await sweep(w, "2027-03-28T06:00:00.000Z")).toEqual([]);
+    expect((await runs(w, task))[0]).toMatchObject({
+      state: "failed",
+      failure_code: "question_expired",
+      person_wait_since: null,
+    });
+    expect(await sweep(w, "2027-03-28T06:01:00.000Z")).toHaveLength(1);
+    await settle(w, task, "completed");
+  }, 180_000);
 });

@@ -151,6 +151,29 @@
         "warehouse-ingest-fulfillment-manifest-and-assign-lanes"
       ]
     },
+    "business-data-appointment-dst-gap": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/business-data/decisions.sh",
+        "appointment-rebook-dst-gap"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "spec-results.json",
+        "release-verification.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "appointment-rebook-dst-gap"
+      ]
+    },
     "caller-budget": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -625,7 +648,10 @@
         "release"
       ],
       "cases": [
+        "chat-first-11-tray-capture-offline-queued",
+        "chat-first-13-desktop-tray-report-problem",
         "desktop-allow-app",
+        "desktop-allow-app-from-ask-then-step-runs",
         "desktop-allow-folder-read-and-write",
         "desktop-allow-folder-read-only",
         "desktop-allow-website-origin",
@@ -645,6 +671,7 @@
         "desktop-connect-reports-sign-in-unsupported",
         "desktop-correct-malformed-invitation-input",
         "desktop-create-workspace-signs-in-through-browser",
+        "desktop-decline-app-ask-nothing-done",
         "desktop-device-step-refused-after-folder-removed",
         "desktop-first-start-shows-welcome-without-profile",
         "desktop-home-folder-refused",
@@ -665,6 +692,7 @@
         "desktop-off-limits-folder",
         "desktop-operator-tests-local-http-and-https-connectors",
         "desktop-pause-notifications-survives-relaunch",
+        "desktop-personal-on-installs-browser",
         "desktop-quiet-hours-switch-on-uses-presets",
         "desktop-quit-from-menu-bar-ends-app",
         "desktop-remove-folder-after-confirmation",
@@ -691,7 +719,10 @@
         "desktop-vault-sign-in-lookalike-origin-refused",
         "desktop-vault-sign-in-totp-values-never-reach-model",
         "desktop-vault-ticket-single-use-not-in-command-or-log",
-        "desktop-website-with-path-refused"
+        "desktop-website-with-path-refused",
+        "desktop-terminal-never-asked",
+        "desktop-new-website-keeps-runner-running",
+        "desktop-allowed-app-survives-relaunch"
       ]
     },
     "direct-skill-library": {
@@ -5437,7 +5468,8 @@
         "chat-first-04-yes-without-open-card-writes-nothing",
         "chat-first-04-double-click-has-one-effect",
         "chat-first-04-reload-mid-turn-resumes-card",
-        "chat-first-13-offline-feedback-queues-and-sends"
+        "chat-first-13-offline-feedback-queues-and-sends",
+        "chat-first-20-task-question-answered-in-source-chat"
       ]
     },
     "cockpit-feedback": {
@@ -6167,6 +6199,55 @@
         "cli-abort-terminal-run-preserves-final-output"
       ]
     },
+    "cli-workflow-documents": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/workflow-operations/documents.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "result.json",
+        "release.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cli-deliver-two-distinct-named-documents-in-one-run",
+        "cli-download-binary-to-slow-pipeline-without-corruption",
+        "cli-download-invalid-destination-reports-recoverable-error"
+      ]
+    },
+    "cli-workflow-boundaries": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/workflow-operations/boundaries.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "result.json",
+        "release.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "cli-file-inventory-recovers-at-maximum-page-size",
+        "cli-execution-window-partitions-offset-boundary",
+        "cli-expiring-key-recover-scheduled-caller",
+        "cli-download-uses-original-unicode-filename-by-default"
+      ]
+    },
     "http-budget-local-midnight": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -6346,6 +6427,118 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa17-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa17/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "integration-connector-search-by-url-path",
+        "integration-connector-search-rejects-overlong-query-and-recovers",
+        "integration-description-source-human-filters-authored-connector"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14473-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14473/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "integration-disabled-connectors-excluded-from-unhealthy-inventory",
+        "integration-environment-filter-selects-independent-mcp-detail",
+        "knowledge-mcp-reader-matches-category-to-http-catalog",
+        "mcp-app-budget-day-follows-assistant-timezone"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14478-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14478/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "mcp-app-displays-updated-budget-bucket",
+        "mcp-app-missing-sign-in-shows-next-action",
+        "mcp-app-new-app-users-start-empty"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14482-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14482/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "mcp-app-sign-in-provider-readback-by-product",
+        "mcp-app-workflow-catalog-retains-assistant-marker",
+        "mcp-connector-empty-config-has-no-config-placeholders",
+        "mcp-connector-picker-forgets-deleted-destination"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14487-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14487/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "mcp-connector-picker-keeps-category-with-summary",
+        "mcp-connector-picker-reflects-display-name-change",
+        "mcp-connector-template-resolves-inventory-uri",
+        "mcp-connector-unknown-category-returns-empty-inventory"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14488-http-catalog": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-catalog/qa14488/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "branding-administrator-rejects-over-limit-pixel-count",
+        "catalog-category-open-intake-counters-track-review-transition",
+        "category-alias-normalization-collapses-equivalent-labels",
+        "category-last-member-removal-invalidates-edit"
+      ],
+      "cleanupReceipt": true
+    },
     "http-operator-caller-turn-conflict": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -6391,6 +6584,258 @@
       "cases": [
         "api-caller-replays-accepted-execution-after-lost-response-and-engine-crash"
       ]
+    },
+    "http-operator-caller-unit-after-cancel": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-recovery/local.sh",
+        "operator-caller-unit-after-cancel"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "spec-results.json",
+        "release.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "api-caller-reuses-budgeted-unit-after-cancellation-request"
+      ]
+    },
+    "desktop-engine-inprocess": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bun",
+        "qa/desktop-engine-inprocess/suite.ts"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": false,
+      "requiredFiles": [
+        "cases.json",
+        "teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "desktop-chat-offers-browser-with-no-allowed-website",
+        "desktop-chat-names-missing-macos-permissions",
+        "desktop-chat-asks-to-allow-app-not-allowed-yet",
+        "desktop-chat-names-personal-use-off"
+      ]
+    },
+    "business-data-appointment-dst-fold": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/business-data/decisions.sh",
+        "appointment-select-later-dst-fold"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "spec-results.json",
+        "release-verification.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "appointment-select-later-dst-fold"
+      ]
+    },
+    "business-data-berlin-booking-cutoff": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/business-data/decisions.sh",
+        "berlin-booking-cutoff"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main",
+        "release"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "spec-results.json",
+        "release-verification.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "berlin-booking-cutoff"
+      ]
+    },
+    "launcher-qa14474-http-audit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-audit/qa14474/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "auditor-distinguishes-failed-and-successful-execution-completions",
+        "auditor-finds-renamed-task-by-historical-unicode-name"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14479-http-audit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-audit/qa14479/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "auditor-identifies-used-api-key-after-rotation",
+        "auditor-partitions-events-at-exact-utc-cutoff",
+        "auditor-reopens-original-execution-caller-after-member-deactivation"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14483-http-audit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-audit/qa14483/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "auditor-scopes-mixed-resource-category-to-selected-types",
+        "auditor-traces-api-origin-through-queue-execution"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14477-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14477/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-force-retransmission-of-known-content",
+        "cli-issue-least-privilege-key-once",
+        "cli-knowledge-restore-bundle"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14481-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14481/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-knowledge-source-lifecycle",
+        "cli-package-transfer-and-reconcile-local-changes",
+        "cli-recover-from-wrong-workflow-input-type",
+        "cli-rename-file-at-openapi-unicode-length-limit"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14475-cockpit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cockpit/qa14475/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "agent-briefing-two-repositories-retain-independent-domain-scope",
+        "anonymous-feedback-retry-after-lost-acceptance",
+        "api-caller-sees-product-health-turn-false-when-authority-is-consumed"
+      ]
+    },
+    "launcher-qa14484-cockpit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cockpit/qa14484/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "app-operator-inspects-separate-deployments",
+        "app-operator-restores-target-deployment-with-preview-continuity",
+        "approval-delegate-existing-choice-gains-eligibility-after-role-change"
+      ]
+    },
+    "launcher-qa14476-desktop-chat": {
+      "kind": "receipt",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/desktop-chat-blackbox/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "desktop-chat-names-desktop-offline",
+        "desktop-chat-opens-public-website-with-no-allowed-sites",
+        "desktop-chat-payment-still-waits-for-owner",
+        "desktop-private-address-refused-without-ask"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -6779,12 +7224,22 @@
       "surface": "cli",
       "persona": "Receiving clerk",
       "goal": "Pass the purchase order and matching receipt as two document inputs in one saved run",
-      "channel": "CLI",
-      "status": "spec-only",
+      "channel": "Signed Linux CLI and independent HTTP",
+      "status": "automated",
       "criteria": [
-        "Pass the purchase order and matching receipt as two document inputs in one saved run"
+        "Pass the purchase order and matching receipt as two document inputs in one saved run",
+        "One CLI run with two named --input-file options succeeds and delivers each document unchanged in its own input slot."
       ],
-      "issue": 608
+      "issue": 608,
+      "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
+      "action": "Save a workflow whose step posts an order part and a receipt part to a loopback receiver, then run it once with the signed CLI and two repeated --input-file options.",
+      "expected": "One saved run receives the purchase order and the matching receipt as two distinct named document inputs.",
+      "readback": "The CLI exited zero. Independent HTTP showed exactly one succeeded execution whose order and receipt inputs reference different files. The loopback receiver saw one request with the order and receipt parts matching their source SHA-256.",
+      "source": {
+        "path": "qa/cli/workflow-operations/documents.mjs",
+        "line": null
+      },
+      "suite": "cli-workflow-documents"
     },
     {
       "id": "cli-download-binary-to-slow-pipeline-without-corruption",
@@ -6797,25 +7252,36 @@
       "readback": "The consumer received exactly 4,194,321 bytes and the independent SHA-256. The signed CLI returned exit zero.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/reject-and-recover.mjs",
+        "path": "qa/cli/workflow-operations/documents.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "On stdout, a slower downstream consumer receives the whole binary document without CLI progress text."
-      ]
+      ],
+      "suite": "cli-workflow-documents"
     },
     {
       "id": "cli-download-invalid-destination-reports-recoverable-error",
       "surface": "cli",
       "persona": "Warehouse operator",
       "goal": "Recover from an invalid local file-download destination",
-      "channel": "CLI",
-      "status": "spec-only",
+      "channel": "Signed Linux CLI and independent HTTP",
+      "status": "automated",
       "criteria": [
-        "Recover from an invalid local file-download destination"
+        "Recover from an invalid local file-download destination",
+        "An invalid local destination fails as a normal file error without a crash trace or a partial file, and a valid retry saves the exact bytes without changing the server object."
       ],
-      "issue": 603
+      "issue": 603,
+      "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
+      "action": "Upload a receipt, download it with the signed CLI to a path below a missing directory, then retry with a valid destination.",
+      "expected": "An invalid local destination fails as a normal file error and a valid retry saves the exact bytes without changing the server object.",
+      "readback": "The first download exited non-zero with a missing-path message and no crash trace and created no file. The retry exited zero and wrote the uploaded SHA-256. Independent HTTP metadata of the file was unchanged.",
+      "source": {
+        "path": "qa/cli/workflow-operations/documents.mjs",
+        "line": null
+      },
+      "suite": "cli-workflow-documents"
     },
     {
       "id": "cli-download-uses-original-unicode-filename-by-default",
@@ -6825,16 +7291,17 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Upload a CSV with accented and Japanese characters, spaces and literal percent text. Independently reread the stored name and bytes, then download using the default destination.",
       "expected": "Default CLI download preserves the exact independent HTTP filename, including literal percent text and Unicode.",
-      "readback": "The default destination used the exact stored filename, including literal percent text, and its SHA-256 matched the source HTTP document.",
+      "readback": "A separate member HTTP reader returned the exact uploaded filename with literal percent text and Unicode and the source SHA-256. The default CLI download added exactly one file with that name and SHA-256.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/resume-and-names.mjs",
+        "path": "qa/cli/workflow-operations/boundaries.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Default CLI download preserves the exact independent HTTP filename, including literal percent text and Unicode."
-      ]
+      ],
+      "suite": "cli-workflow-boundaries"
     },
     {
       "id": "cli-execution-window-partitions-offset-boundary",
@@ -6844,16 +7311,17 @@
       "given": "Signed v12.1.6 Linux CLI and Engine with isolated signed Compose services and synthetic data.",
       "action": "Run a saved workflow twice, then list executions in two adjacent CLI windows expressed in UTC+05:45. Independently query the equivalent UTC windows as a separate HTTP identity.",
       "expected": "A UTC+05:45 window includes an execution at the lower start instant and excludes one at the upper instant. The adjacent window contains only the second execution.",
-      "readback": "The first window contained only the first execution and the adjacent window only the second. Each CLI list matched the exact HTTP execution ID and each HTTP total was one.",
+      "readback": "Two CLI runs of one saved workflow. The first UTC+05:45 CLI window listed only the first execution and the adjacent one only the second; a separate member HTTP reader returned the same single ID with total one for each equivalent UTC window.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round2.mjs",
-        "line": 48
+        "path": "qa/cli/workflow-operations/boundaries.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A UTC+05:45 window includes an execution at the lower start instant and excludes one at the upper instant. The adjacent window contains only the second execution."
-      ]
+      ],
+      "suite": "cli-workflow-boundaries"
     },
     {
       "id": "cli-expiring-key-recover-scheduled-caller",
@@ -6863,16 +7331,17 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Run with a time-limited key before and after its real expiration, read authentication independently, and retry with a fresh key.",
       "expected": "A working credential expires automatically, the CLI identifies an authentication failure and a fresh credential restores access.",
-      "readback": "CLI exits were 0, 2, 0 and independent HTTP statuses were 200, 401, 200. CLI identified unauthorized/missing_or_invalid_credentials; the replacement restored access.",
+      "readback": "CLI exits with the expiring key were zero, then non-zero with an authentication diagnostic; HTTP with the same key independently returned 200, then 401. A fresh key restored CLI exit zero and HTTP 200.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/lifecycle/journey.mjs",
+        "path": "qa/cli/workflow-operations/boundaries.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A working credential expires automatically, the CLI identifies an authentication failure and a fresh credential restores access."
-      ]
+      ],
+      "suite": "cli-workflow-boundaries"
     },
     {
       "id": "cli-file-inventory-recovers-at-maximum-page-size",
@@ -6882,28 +7351,40 @@
       "given": "Signed v12.1.6 Linux CLI and Engine with isolated signed Compose services and synthetic data.",
       "action": "Request an inventory page of 101, recover with 100 and follow the continuation. Compare both pages and the complete set of fixture IDs against an independent HTTP identity.",
       "expected": "Limit 101 returns HTTP 400 bad_request without a page. Limit 100 returns exactly 100 stored IDs and its continuation returns the one remaining file.",
-      "readback": "The oversized request returned HTTP 400 bad_request with zero rows. The valid first page returned exactly 100 IDs, the continuation returned one, and both pages matched the separate HTTP reader exactly.",
+      "readback": "The signed CLI and a separate member HTTP reader both refused limit 101 with bad_request and no rows. The CLI's first page of 100 IDs and its one-file continuation matched the reader's pages exactly and together equal the 101 fixture IDs.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round5.mjs",
-        "line": 43
+        "path": "qa/cli/workflow-operations/boundaries.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "known-failing",
       "criteria": [
         "Limit 101 returns HTTP 400 bad_request without a page. Limit 100 returns exactly 100 stored IDs and its continuation returns the one remaining file."
-      ]
+      ],
+      "suite": "cli-workflow-boundaries",
+      "reason": "The file inventory skips files at the page boundary. GET /v1/files returns the last visible row's created_at (millisecond ISO) as next_cursor and continues with created_at < cursor (apps/engine/src/files/service/read.ts), so a file created in the same millisecond as the 100th row is never listed. With 101 files uploaded in concurrent batches of 8, the limit-100 continuation returned no rows on the signed CLI and the independent HTTP reader while HTTP reported total 101, in 4 of 9 live runs on main@df0184de0; each time the missing file had the same created_at millisecond as the last visible row."
     },
     {
       "id": "cli-force-retransmission-of-known-content",
       "surface": "cli",
       "persona": "CLI operator delivering a file",
       "goal": "Force a fresh transfer of a previously delivered file",
-      "channel": "CLI",
-      "status": "spec-only",
+      "given": "A disposable SubKit installation built from the subject under test: signed Linux CLI and Engine, synthetic credentials, a 6 MiB file delivered once before and independent loopback HTTP.",
+      "action": "Deliver the file, repeat the plain upload as the deduplicated control, then force a fresh transfer of the same file with files upload --no-dedup.",
+      "expected": "Uploading a previously delivered file again with --no-dedup transfers its bytes anew and creates a new file record with identical content, while the earlier record stays unchanged.",
+      "readback": "The forced upload sent its bytes once and answered a new file ID. A separately invited administrator read the earlier and the new record as ready with the delivered size and SHA-256, downloaded the new record with the same SHA-256 and found both in the file inventory.",
+      "channel": "Signed Linux CLI and independent HTTP",
+      "source": {
+        "path": "qa/cli/qa14477/cases.mjs",
+        "line": 1
+      },
+      "status": "known-failing",
+      "reason": "files upload --no-dedup does not deliver a fresh file. The CLI skips the sha256 dedup probe and sends the 6 MiB file's bytes to a new upload (PUT /v1/files/<new>/upload 200), but POST /v1/files/<new>/finalize answers the earlier record with the same content: finalize looks up a sibling by content hash, deletes the new upload and returns the sibling (apps/engine/src/files/service/intake.ts, finalizeFile). The CLI then reports the earlier file ID, the independent reader gets HTTP 404 for the new upload and the inventory holds only the earlier record, so the documented \"--no-dedup forces an upload\" still reuses the existing file. Observed on main@d99ffbbf0 with the signed Linux CLI and Engine.",
       "criteria": [
-        "Force a fresh transfer of a previously delivered file"
+        "Uploading a previously delivered file again with --no-dedup transfers its bytes anew and creates a new file record with identical content, while the earlier record stays unchanged."
       ],
-      "issue": 586
+      "issue": 586,
+      "suite": "launcher-qa14477-cli"
     },
     {
       "id": "cli-issue-least-privilege-key-once",
@@ -6913,16 +7394,17 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Create a workflow:read key, read its saved grants independently, and test both read and write with a separate HTTP caller.",
       "expected": "A named key works for workflow reads and cannot change workflows. The key value is shown only at issuance.",
-      "readback": "The inventory showed the named key with workflow:read and no plaintext. It read workflows with HTTP 200 and its metadata write got 403. The workflow stayed unchanged until the administrator's control update persisted.",
+      "readback": "A separately invited administrator's key inventory showed the named key with only workflow:read and without the key value; apikeys list showed it without the value too. The key read the workflow list and detail with HTTP 200, its rename got 403 and the workflow stayed unchanged until the administrator's own rename persisted.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/lifecycle/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14477/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A named key works for workflow reads and cannot change workflows. The key value is shown only at issuance."
-      ]
+      ],
+      "suite": "launcher-qa14477-cli"
     },
     {
       "id": "cli-knowledge-restore-bundle",
@@ -6931,32 +7413,38 @@
       "goal": "Recover the original content from a previous knowledge bundle version",
       "given": "Synthetic knowledge in an isolated Cloud Linux tenant. Real-provider semantic search was outside scope. The bundle used topic.md because the root index is deliberately skipped.",
       "action": "Reimport the changed topic as version 2 on the same source, restore version 1 as current version 3, and independently verify the original content hash.",
-      "expected": "Nach dem erneuten Import und der Wiederherstellung bleibt die Quellen-ID gleich. Die dritte Version ist aktuell und ihr Inhalts-Hash entspricht dem der ersten Version.",
-      "readback": "Nach dem Import von v1, der Änderung auf v2 und der Wiederherstellung zeigte die Historie v3 als aktuell. v1 und v2 blieben als frühere Versionen sichtbar. Der Prüflauf verglich den Inhalts-Hash von v3 mit v1 und endete mit Exitcode 0.",
+      "expected": "After the reimport and the restore, the source ID stays the same. The third version is current and its content hash equals that of the first version.",
+      "readback": "Import, reimport and restore ran through the CLI on one slug. A separately invited administrator found one source with that slug and the history 3, 2, 1 with only version 3 current. Version 3's content hash equalled version 1's, version 2's differed, and the stored topic.md of versions 1 and 3 hashed to the original file.",
       "channel": "Released CLI and public HTTP API",
-      "status": "spec-only",
+      "source": {
+        "path": "qa/cli/qa14477/cases.mjs",
+        "line": 1
+      },
+      "status": "automated",
       "criteria": [
-        "Nach dem erneuten Import und der Wiederherstellung bleibt die Quellen-ID gleich. Die dritte Version ist aktuell und ihr Inhalts-Hash entspricht dem der ersten Version."
-      ]
+        "After the reimport and the restore, the source ID stays the same. The third version is current and its content hash equals that of the first version."
+      ],
+      "suite": "launcher-qa14477-cli"
     },
     {
       "id": "cli-knowledge-source-lifecycle",
       "surface": "cli",
       "persona": "Knowledge curator",
       "goal": "Create, rename and retire a knowledge source while preserving its identity",
-      "given": "Synthetic knowledge in an isolated Cloud Linux tenant. Real-provider semantic search was outside scope. The bundle used topic.md because the root index is deliberately skipped.",
-      "action": "CLI create and rename; HTTP readback confirms identity and the new name; supported HTTP delete returns deleted:true and the next GET returns 404.",
-      "expected": "Nach dem Umbenennen liefert der Einzelabruf die ursprüngliche Quellen-ID mit dem neuen Namen. Nach bestätigtem Löschen liefert derselbe Abruf HTTP 404.",
-      "readback": "Die unabhängige Abfrage fand die umbenannte Quelle „qa-knowledge-00fa7cde75c2 updated“ unter derselben ID (HTTP 200). Nach der Löschbestätigung (HTTP 200, deleted=true) lieferte ein weiterer Abruf HTTP 404 (not_found).",
-      "channel": "Released CLI and public HTTP API",
+      "given": "Signed Linux CLI and Engine from the subject under test, synthetic knowledge in an isolated server workspace and a separately invited administrator as the independent HTTP reader. The bundle uses topic.md because the root index is deliberately skipped.",
+      "action": "Create a knowledge source with knowledge-sources create and rename it with knowledge-sources patch; read it back over HTTP, delete it through the supported HTTP delete and read it again.",
+      "expected": "After the rename, the single-item read returns the original source ID with the new name. After a confirmed delete, the same read returns HTTP 404.",
+      "readback": "A separately invited administrator read the renamed source under its original ID with the new name (HTTP 200). After the delete answered HTTP 200 with deleted:true, the same read answered HTTP 404 and the source inventory no longer listed it.",
+      "channel": "Signed Linux CLI and public HTTP API",
       "source": {
-        "path": "qa/cli/knowledge-lifecycle.py",
-        "line": null
+        "path": "qa/cli/qa14481/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Nach dem Umbenennen liefert der Einzelabruf die ursprüngliche Quellen-ID mit dem neuen Namen. Nach bestätigtem Löschen liefert derselbe Abruf HTTP 404."
-      ]
+        "After the rename, the single-item read returns the original source ID with the new name. After a confirmed delete, the same read returns HTTP 404."
+      ],
+      "suite": "launcher-qa14481-cli"
     },
     {
       "id": "cli-operator-recover-mistyped-profile",
@@ -6981,59 +7469,62 @@
     {
       "id": "cli-package-transfer-and-reconcile-local-changes",
       "surface": "cli",
-      "persona": "Workspace-Betreiber",
-      "goal": "Workspace-Paket übertragen und lokale Änderung bewahren",
-      "given": "Zwei isolierte Workspaces, synthetischer Connector und unveröffentlichter Workflow. Export, Abbruch, Installation und Wiederabgleich gehören zu einem Ziel.",
-      "action": "Selektives ZIP exportieren, Vorschau abbrechen, anschließend installieren und nach lokalem Edit wieder importieren.",
-      "expected": "Nur gewählte Artefakte und erforderliche Abhängigkeit werden importiert. Abbruch installiert nichts; Wiederholung und Konflikt überschreiben keine lokalen Änderungen.",
-      "readback": "Drei Items und ein Installationsdatensatz. Abbruch ließ Zielbestand gleich. Identischer Import änderte nichts. local_changes bewahrte Version 2; nach manueller Angleichung blieb Version 3 bei einem Installationsdatensatz.",
-      "channel": "CLI und HTTP",
+      "persona": "Workspace operator",
+      "goal": "Transfer a workspace package and preserve a local change",
+      "given": "Two isolated workspaces on two Engines of the subject under test, a synthetic connector and an unpublished workflow. Export, cancellation, installation and reconciliation belong to one goal.",
+      "action": "Export a selective ZIP, cancel the preview, then install it and, after a local edit, import it again.",
+      "expected": "Only the selected artifacts and their required dependency are imported. Cancelling installs nothing; a repeated import and a conflict do not overwrite local changes.",
+      "readback": "The import created the selected workflow and skill plus the required connector, with one install record, and the workflow stayed unpublished and called the target's connector. Cancelling at the terminal prompt left the target inventory unchanged. An identical import planned three unchanged items and changed nothing; after a local edit the workflow was planned as a conflict and kept the local draft; after aligning the draft by hand the import again planned three unchanged items with one install record.",
+      "channel": "Signed Linux CLI and HTTP",
       "source": {
-        "path": "qa/packages/journey.py",
-        "line": null
+        "path": "qa/cli/qa14481/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Nur gewählte Artefakte und erforderliche Abhängigkeit werden importiert. Abbruch installiert nichts; Wiederholung und Konflikt überschreiben keine lokalen Änderungen."
-      ]
+        "Only the selected artifacts and their required dependency are imported. Cancelling installs nothing; a repeated import and a conflict do not overwrite local changes."
+      ],
+      "suite": "launcher-qa14481-cli"
     },
     {
       "id": "cli-recover-from-wrong-workflow-input-type",
       "surface": "cli",
       "persona": "Workflow operator",
       "goal": "Correct a wrong workflow input type after a refusal",
-      "given": "Signed v12.1.6 Linux CLI and Engine with isolated signed Compose services and synthetic data.",
+      "given": "Signed Linux CLI and Engine from the subject under test, a saved workflow whose input schema requires text, synthetic data and a separately invited administrator as the independent HTTP reader.",
       "action": "Start a saved workflow by CLI with a number where its schema requires text. Retry with the correct Unicode string and read both execution histories separately.",
       "expected": "An invalid input type returns HTTP 400 input_schema_violation and leaves no new execution. The corrected input succeeds and leaves exactly one execution.",
-      "readback": "HTTP 400 input_schema_violation left history empty. The valid retry produced one successful execution and preserved the original Unicode string in the output.",
+      "readback": "The number input was refused with HTTP 400 input_schema_violation and the reader's execution history stayed empty. The corrected Unicode input succeeded, the reader read the execution as succeeded and the history listed exactly that one execution with the original Unicode string in its output.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round4.mjs",
-        "line": 224
+        "path": "qa/cli/qa14481/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An invalid input type returns HTTP 400 input_schema_violation and leaves no new execution. The corrected input succeeds and leaves exactly one execution."
-      ]
+      ],
+      "suite": "launcher-qa14481-cli"
     },
     {
       "id": "cli-rename-file-at-openapi-unicode-length-limit",
       "surface": "cli",
       "persona": "File curator",
       "goal": "Recover a valid Unicode file name at the exact character limit",
-      "given": "Signed v12.1.6 Linux CLI and Engine with isolated signed Compose services and synthetic data.",
+      "given": "Signed Linux CLI and Engine from the subject under test, a stored synthetic file and a separately invited administrator as the independent HTTP reader.",
       "action": "Rename a stored file to 255 characters through the CLI, then attempt 256. Read the name, ID and downloaded bytes independently after both requests.",
       "expected": "A filename of exactly 255 characters is saved, including multibyte characters. A 256-character attempt receives HTTP 400 bad_request and preserves the accepted name and bytes.",
-      "readback": "The 255-character name saved on the same file. The oversized attempt returned HTTP 400 bad_request. A separate HTTP identity read the accepted name and unchanged SHA-256 after the refusal.",
+      "readback": "The 255-character name with multibyte characters was saved on the same file ID. The 256-character attempt was refused with HTTP 400 bad_request. After both requests a separate HTTP identity read the accepted name, the same ID and the unchanged SHA-256 of the downloaded bytes.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round2.mjs",
-        "line": 90
+        "path": "qa/cli/qa14481/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A filename of exactly 255 characters is saved, including multibyte characters. A 256-character attempt receives HTTP 400 bad_request and preserves the accepted name and bytes."
-      ]
+      ],
+      "suite": "launcher-qa14481-cli"
     },
     {
       "id": "cli-reopen-observation-after-disconnected-workflow-follow",
@@ -10498,21 +10989,22 @@
     {
       "id": "agent-briefing-two-repositories-retain-independent-domain-scope",
       "surface": "cockpit",
-      "persona": "Entwickler mit zwei Repositories",
-      "goal": "Bestätigtes Wissen im passenden Repository-Briefing lesen und dessen Domänen erweitern",
-      "given": "Signierte CLI, HTTP MCP und menschliche Cockpit-Bestätigung. Vorschlag über Intake API vorbereitet; native Agent-Oberfläche und Modellgenerierung außerhalb des Versuchs.",
-      "action": "Eingerichtetes Profil in zwei Repositories nutzen, Intake-Übergabe im Cockpit bestätigen und inventory um supply erweitern.",
-      "expected": "Vor Bestätigung bleibt der Entwurf unsichtbar. Danach findet inventory die bestätigte Quelle und behält sie nach Erweiterung. Research bleibt getrennt.",
-      "readback": "Leeres HOME blieb unkonfiguriert. MCP lieferte eine gespeicherte Unterhaltung mit Cockpit-Pfad. Vor Bestätigung keine Treffer; danach zitierte MCP dieselbe Quell-ID wie HTTP und inventory enthielt titanium-checklist. Nach Hinzufügen von supply blieb die Quelle erhalten; research blieb unverändert ohne Treffer.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "persona": "Developer with two repositories",
+      "goal": "Read confirmed knowledge in the matching repository briefing and extend its domains",
+      "given": "Signed CLI, HTTP MCP and a human confirmation in the cockpit. The proposal is prepared through the Intake API; the native agent surface and model generation are outside the experiment.",
+      "action": "Use the configured profile in two repositories, confirm the intake handover in the cockpit and extend inventory with supply.",
+      "expected": "Before confirmation the draft stays invisible. After confirmation inventory finds the confirmed source and keeps it after the extension. Research stays separate.",
+      "readback": "An empty HOME stayed unconfigured. MCP returned a stored conversation with a cockpit path. Before confirmation there were no hits; afterwards MCP cited the same source ID as HTTP and inventory contained titanium-checklist. After adding supply the source was kept; research stayed unchanged without hits.",
+      "channel": "Cockpit and an independent HTTP read-back",
       "source": {
-        "path": "qa/exploratory/agent-briefing-readback/journey.mjs",
+        "path": "qa/cockpit/qa14475/cases.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Vor Bestätigung bleibt der Entwurf unsichtbar. Danach findet inventory die bestätigte Quelle und behält sie nach Erweiterung. Research bleibt getrennt."
-      ]
+        "Before confirmation the draft stays invisible. After confirmation inventory finds the confirmed source and keeps it after the extension. Research stays separate."
+      ],
+      "suite": "launcher-qa14475-cockpit"
     },
     {
       "id": "airtable-inventory-delete-only-obsolete-record",
@@ -10610,21 +11102,22 @@
     {
       "id": "anonymous-feedback-retry-after-lost-acceptance",
       "surface": "cockpit",
-      "persona": "Anonymer Melder und Support-Operator",
-      "goal": "Anonyme Meldung nach verlorener Annahme genau einmal behalten",
-      "given": "Signierte Cloud-Linux-Engine, zwei isolierte Stacks, echte Chromium-Sitzungen und synthetischer Kontakt/PNG. Der JSON-Client verwirft nur seine erste Annahmeantwort; keine Aussage über Wiederholung im HTML-Formular.",
-      "action": "Erste Serverantwort am Client verwerfen, denselben Request erneut senden, eine zweite Meldung mit neuer ID absenden.",
-      "expected": "Ein erneuter dokumentierter JSON-POST mit derselben client_request_id liefert die gespeicherte Meldung zurück. Eine neue ID erzeugt einen getrennten Eintrag.",
-      "readback": "Erster POST 201 und ein Eintrag. Retry 201 replayed=true mit identischen Feedback- und Intake-IDs und unveränderten Bildbytes. Späterer POST 201 replayed=false und insgesamt zwei verschiedene Intake-Einträge.",
-      "channel": "Cockpit und HTTP",
+      "persona": "Anonymous reporter and support operator",
+      "goal": "Keep an anonymous report exactly once after a lost acceptance",
+      "given": "Signed cloud Linux Engine, two isolated stacks, real Chromium sessions and a synthetic contact/PNG. The JSON client discards only its first acceptance response; no claim is made about retries in the HTML form.",
+      "action": "Discard the first server response on the client, send the same request again, submit a second report with a new ID.",
+      "expected": "A repeated documented JSON POST with the same client_request_id returns the stored report. A new ID creates a separate entry.",
+      "readback": "First POST 201 and one entry. Retry 201 replayed=true with identical feedback and intake IDs and unchanged image bytes. A later POST 201 replayed=false and two distinct intake entries in total.",
+      "channel": "Cockpit and HTTP",
       "source": {
-        "path": "qa/exploratory/anonymous-feedback-triage/journey.mjs",
+        "path": "qa/cockpit/qa14475/cases.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Ein erneuter dokumentierter JSON-POST mit derselben client_request_id liefert die gespeicherte Meldung zurück. Eine neue ID erzeugt einen getrennten Eintrag."
-      ]
+        "A repeated documented JSON POST with the same client_request_id returns the stored report. A new ID creates a separate entry."
+      ],
+      "suite": "launcher-qa14475-cockpit"
     },
     {
       "id": "api-caller-sees-product-health-turn-false-when-authority-is-consumed",
@@ -10637,70 +11130,74 @@
       "readback": "Health returned false before approval, true while the one-run authority was available, and false to both callers after consumption. A new approval restored health and the second caller ran successfully. The independent provider received exactly two requests.",
       "channel": "Public product health and executions HTTP API, approval through a cockpit session, independent synthetic HTTP provider",
       "source": {
-        "path": "qa/exploratory/operator-product-health-live-authority/journey.mjs",
+        "path": "qa/cockpit/qa14475/cases.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The product health endpoint is unhealthy without a live execution authority, healthy while approval is usable, unhealthy when its final run consumes it, and healthy again after a new approval."
-      ]
+      ],
+      "suite": "launcher-qa14475-cockpit"
     },
     {
       "id": "app-operator-inspects-separate-deployments",
       "surface": "cockpit",
-      "persona": "Workspace-Administrator",
-      "goal": "Zwei App-Deployments vor einer Änderung eindeutig zuordnen",
-      "given": "Signierter Linux-Release, synthetische App-Caller, zwei parallele Deployments und eigener Empfänger. Unabhängige HTTP-, Ledger- und Empfängerbelege.",
-      "action": "Produkt- und Vorschau-App separat mit der signierten CLI öffnen und Identitäten, Workflow, Bereitschaft und Nutzung gegen HTTP und Ledger lesen.",
-      "expected": "Pro App stimmen Caller und Workflow mit den HTTP-Daten überein. Bereitschaft und Nutzung sind dem richtigen Deployment zugeordnet.",
-      "readback": "Produkt- und Vorschau-App hatten getrennte IDs. Je ein Caller, ein korrekt zugeordneter Workflow, sechs bestandene Bereitschaftsprüfungen und eine verbrauchte Einheit ohne Reservierung oder Ablehnung. Das Ledger bestätigte je eine gebuchte Einheit im richtigen Bucket.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "persona": "Workspace administrator",
+      "goal": "Attribute two app deployments unambiguously before a change",
+      "given": "A signed Linux release, synthetic app callers, two parallel deployments and a dedicated receiver. Independent HTTP, ledger and receiver evidence.",
+      "action": "Open the production app and the preview app separately with the signed CLI and read identities, workflow, readiness and usage against HTTP and the ledger.",
+      "expected": "For each app, the caller and the workflow match the HTTP data. Readiness and usage are attributed to the correct deployment.",
+      "readback": "The production and the preview app had separate IDs. Each had one caller, one correctly attributed workflow, passing readiness checks and one consumed unit without a reservation or refusal. The ledger confirmed one committed unit per app in the right bucket.",
+      "channel": "Cockpit and an independent HTTP read-back",
       "source": {
-        "path": "qa/exploratory/app-lifecycle/journey.mjs",
+        "path": "qa/cockpit/qa14484/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Pro App stimmen Caller und Workflow mit den HTTP-Daten überein. Bereitschaft und Nutzung sind dem richtigen Deployment zugeordnet."
-      ]
+        "For each app, the caller and the workflow match the HTTP data. Readiness and usage are attributed to the correct deployment."
+      ],
+      "suite": "launcher-qa14484-cockpit"
     },
     {
       "id": "app-operator-restores-target-deployment-with-preview-continuity",
       "surface": "cockpit",
-      "persona": "Workspace-Administrator",
-      "goal": "Ein Ziel-Deployment zurückrollen und die parallele Vorschau verfügbar halten",
-      "given": "Signierter Linux-Release, synthetische App-Caller, zwei parallele Deployments und eigener Empfänger. Unabhängige HTTP-, Ledger- und Empfängerbelege.",
-      "action": "Aktuelle Produktfreigabe widerrufen, gezielt die Produktkonfiguration entfernen, die ursprüngliche Definition aus der CLI-Historie wiederherstellen und erneut freigeben. Vorschau separat prüfen.",
-      "expected": "Nur der Ziel-Caller verliert vorübergehend Zugriff. Nach erneuter Freigabe liefert derselbe Caller das Baseline-Ergebnis. Die Vorschau bleibt auf ihrer bisherigen Version funktionsfähig.",
-      "readback": "Widerruf HTTP 200, Ziel-Caller danach 403 execution_authority_unavailable und nach Entfernen der Konfiguration 401. Wiederherstellung erzeugte eine neue Version; vor Freigabe 403, danach Baseline-Ergebnis mit derselben Caller-ID. Vorschau blieb bei Widerruf, Entfernung und Wiederherstellung funktionsfähig. Sieben Ausführungen entsprachen sieben Empfänger- und Ledger-Belegen.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "persona": "Workspace administrator",
+      "goal": "Roll back one target deployment and keep the parallel preview available",
+      "given": "A signed Linux release, synthetic app callers, two parallel deployments and a dedicated receiver. Independent HTTP, ledger and receiver evidence.",
+      "action": "Revoke the current production approval, remove the production configuration specifically, restore the original definition from the CLI history and approve it again. Check the preview separately.",
+      "expected": "Only the target caller temporarily loses access. After the renewed approval the same caller returns the baseline result. The preview keeps working on its previous version.",
+      "readback": "The revocation answered HTTP 200; the target caller then got 403 and, after the configuration was removed, 401. The restore created a new version; before approval 403, afterwards the baseline result with the same caller ID. The preview kept working through revocation, removal and restore. Seven executions matched seven receiver and ledger entries.",
+      "channel": "Cockpit and an independent HTTP read-back",
       "source": {
-        "path": "qa/exploratory/app-lifecycle/journey.mjs",
+        "path": "qa/cockpit/qa14484/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Nur der Ziel-Caller verliert vorübergehend Zugriff. Nach erneuter Freigabe liefert derselbe Caller das Baseline-Ergebnis. Die Vorschau bleibt auf ihrer bisherigen Version funktionsfähig."
-      ]
+        "Only the target caller temporarily loses access. After the renewed approval the same caller returns the baseline result. The preview keeps working on its previous version."
+      ],
+      "suite": "launcher-qa14484-cockpit"
     },
     {
       "id": "approval-delegate-existing-choice-gains-eligibility-after-role-change",
       "surface": "cockpit",
-      "persona": "Mitglied und Administrator",
-      "goal": "Gespeicherte Vertretung nach autorisierter Rollenänderung einsetzen",
-      "given": "Isolierter Workspace und reale Freigabe. Push und Zustellzeitpunkt unverifiziert.",
-      "action": "Nicht berechtigte Vertretung speichern, durch einen Administrator zum Mitglied machen und dieselbe offene Freigabe erneut lesen.",
-      "expected": "Die Freigabe bleibt zunächst beim Anfragenden und nennt nach Rollenänderung die gespeicherte Vertretung ohne erneutes Speichern.",
-      "readback": "Speichern HTTP 200, can_approve false und waiting_on null. Nach Rollenänderung HTTP 200 wurde can_approve true. Dieselbe Freigabe nannte die Vertretung, die sie unabhängig sah. Der Setup-Zeitstempel blieb gleich.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "persona": "Member and administrator",
+      "goal": "Use a saved delegate after an authorized role change",
+      "given": "An isolated workspace and a real approval. Push delivery and delivery time are not verified.",
+      "action": "Save a delegate who is not eligible, have an administrator make that person a member, and read the same open approval again.",
+      "expected": "The approval first stays with the requester and, after the role change, names the saved delegate without the delegate being saved again.",
+      "readback": "Saving answered HTTP 200 with can_approve false and waiting_on null. After the role change answered HTTP 200, can_approve became true. The same approval named the delegate, who saw it independently. The setup timestamp stayed the same.",
+      "channel": "Cockpit and an independent HTTP read-back",
       "source": {
-        "path": "qa/notification-delegate/journey.mjs",
+        "path": "qa/cockpit/qa14484/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Die Freigabe bleibt zunächst beim Anfragenden und nennt nach Rollenänderung die gespeicherte Vertretung ohne erneutes Speichern."
-      ]
+        "The approval first stays with the requester and, after the role change, names the saved delegate without the delegate being saved again."
+      ],
+      "suite": "launcher-qa14484-cockpit"
     },
     {
       "id": "approval-owner-invite-and-activate-new-delegate",
@@ -20506,39 +21003,40 @@
     {
       "id": "stripe-incremental-charge-watermark-no-reexport",
       "surface": "cockpit",
-      "persona": "Abrechnungsoperator",
-      "goal": "Neue Stripe-Buchungen einmalig inkrementell exportieren",
+      "persona": "Billing operator",
+      "goal": "Export new Stripe charges once, incrementally",
       "channel": "Cockpit",
       "suite": "stripe-recipes",
       "status": "automated",
       "criteria": [
-        "Neue Stripe-Buchungen einmalig inkrementell exportieren"
+        "The released incremental charges recipe, installed against the Stripe connector, exports the initial charges, nothing on a retry, and then only the newly added charge."
       ],
       "issue": 541
     },
     {
       "id": "stripe-reconcile-available-and-pending-balance",
       "surface": "cockpit",
-      "persona": "Abrechnungsoperator",
-      "goal": "Verfügbare und ausstehende Stripe-Salden vollständig abgleichen",
+      "persona": "Billing operator",
+      "goal": "Reconcile available and pending Stripe balances completely",
       "channel": "Cockpit",
       "suite": "stripe-recipes",
       "status": "automated",
       "criteria": [
-        "Verfügbare und ausstehende Stripe-Salden vollständig abgleichen"
+        "The released balance transactions recipe, installed against the Stripe connector, returns every transaction across both pages and reconciles net amounts by status without changing provider records."
       ],
       "issue": 540
     },
     {
       "id": "stripe-retry-customer-creation-once",
       "surface": "cockpit",
-      "persona": "Abrechnungsoperator",
-      "goal": "Veröffentlichtes Stripe-Rezept legt beim Retry genau einen Kunden an",
+      "persona": "Billing operator",
+      "goal": "Create exactly one Stripe customer when the released recipe is retried",
       "channel": "Cockpit",
       "suite": "stripe-recipes",
       "status": "automated",
       "criteria": [
-        "Veröffentlichtes Stripe-Rezept legt beim Retry genau einen Kunden an"
+        "The released customer recipe, installed against the Stripe connector, reopens the first result for the same caller idempotency value and reuses one Stripe customer for a separate invocation with the same operation key (idempotency_key).",
+        "A distinct operation key for the same email creates its own customer, and the recipe with an unbound connector placeholder is refused before any provider call."
       ],
       "issue": 542
     },
@@ -20680,10 +21178,10 @@
       "id": "task-confirm-newer-scheduled-result-preserves-older-review",
       "surface": "cockpit",
       "persona": "Neues Workspace-Mitglied und Administrator",
-      "goal": "Neueres geplantes Ergebnis bestätigen und ältere Prüfung erhalten",
+      "goal": "Neueres geplantes Ergebnis bestätigen und ältere offene Prüfung derselben Einrichtung mitschließen",
       "given": "Signierte v12.1.6, Managed Cloud Linux und Chromium. Deterministischer Loopback-Modellanbieter; SKU-Prüfung ist lesend. Der geplante Fall beobachtet echte UTC-Fälligkeit. Keine Produktionsdaten.",
       "action": "Ungeprüften manuellen Lauf stehen lassen, reale Fälligkeit abwarten und die aktuelle Prüfung bestätigen.",
-      "expected": "Die Bestätigung des aktuellen Ergebnisses ändert nur den geplanten Lauf; die ältere offene Prüfung bleibt erhalten.",
+      "expected": "Die Bestätigung des aktuellen Ergebnisses schließt den geplanten Run als bestätigt ab; der ältere offene Run derselben Einrichtung schließt beim nächsten Scheduler-Durchlauf von selbst ab und verweist auf den bestätigten Run.",
       "readback": "Echte tägliche Fälligkeit erzeugte einen eigenen Lauf. Looks good adressierte nur den Cron-Lauf und schloss ihn ab. Der ältere Lauf blieb result_ready mit identischer gespeicherter Evidenz; Audit zeigte nur den neueren Abschluss.",
       "channel": "Cockpit und HTTP",
       "source": {
@@ -20692,7 +21190,7 @@
       },
       "status": "spec-only",
       "criteria": [
-        "Die Bestätigung des aktuellen Ergebnisses ändert nur den geplanten Lauf; die ältere offene Prüfung bleibt erhalten."
+        "Die Bestätigung des aktuellen Ergebnisses schließt den geplanten Run als bestätigt ab; der ältere offene Run derselben Einrichtung schließt beim nächsten Scheduler-Durchlauf von selbst ab und verweist auf den bestätigten Run."
       ]
     },
     {
@@ -22131,13 +22629,13 @@
     {
       "id": "workspace-monthly-spend-park-and-resume-model-work",
       "surface": "cockpit",
-      "persona": "Workspace-Administrator und Mitglied",
-      "goal": "Modellarbeit bei Workspace-Monatsgrenze parken und automatisch fortsetzen",
-      "given": "Synthetische Nutzung im aktuellen UTC-Monat. Kein realer Geldbetrag; Monatswechsel, Tasks und Chat außerhalb der Messung.",
-      "action": "Monatslimit erreichen, normale Modellarbeit starten, Nebenwirkungen kontrollieren und Limit in frischer Admin-Sitzung anheben.",
-      "expected": "Modellarbeit wartet ohne zusätzlichen Modellaufruf oder Abschlusswirkung. Anheben setzt genau denselben Lauf einmal fort.",
-      "readback": "Bei synthetisch 21 von 20 USD blieb der zweite Lauf queued mit waiting_reason: budget und null weiteren Modellcalls. Modellfreie Kontrolle lief einmal. Nach Anheben auf 50 setzte derselbe Lauf mit genau einem Modellcall und einem Abschlusseffekt fort, ohne Vorbereitung zu wiederholen. Frisches Cockpit zeigte 42 von 50.",
-      "channel": "Cockpit und unabhängige HTTP-Rücklesung",
+      "persona": "Workspace administrator and member",
+      "goal": "Park model work at the workspace monthly limit and resume it automatically",
+      "given": "Synthetic usage in the current UTC month. No real money; month rollover, tasks and chat are outside the measurement.",
+      "action": "Reach the monthly limit, start normal model work, check side effects per run, and raise the limit in a fresh admin session.",
+      "expected": "Model work waits without an extra model call or completion effect. Raising the limit resumes exactly the same run once.",
+      "readback": "At a synthetic 21 of 20 USD the second run stayed queued with waiting_reason: budget and no further model call. The model-free control ran once. After raising the limit to 50 the same run resumed with exactly one model call and one completion effect, without repeating its preparation. A fresh Cockpit session showed 42 of 50. Each run and the control reach the receiver on execution-specific paths (/<step>/${input.run}), so the scheduled endpoint-contract scan, which probes only static GET steps, is not counted as a run effect.",
+      "channel": "Cockpit and independent HTTP readback",
       "source": {
         "path": "qa/exploratory/monthly-spend/journey.mjs",
         "line": null
@@ -22145,7 +22643,7 @@
       "suite": "monthly-spend",
       "status": "automated",
       "criteria": [
-        "Modellarbeit wartet ohne zusätzlichen Modellaufruf oder Abschlusswirkung. Anheben setzt genau denselben Lauf einmal fort."
+        "Model work waits without an extra model call or completion effect. Raising the limit resumes exactly the same run once."
       ]
     },
     {
@@ -22256,7 +22754,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1158
+        "line": 1162
       },
       "status": "automated",
       "criteria": [
@@ -22276,7 +22774,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1078
+        "line": 1082
       },
       "status": "automated",
       "criteria": [
@@ -22296,7 +22794,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1056
+        "line": 1060
       },
       "status": "automated",
       "criteria": [
@@ -22316,7 +22814,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 981
+        "line": 985
       },
       "status": "automated",
       "criteria": [
@@ -22331,16 +22829,16 @@
       "goal": "Desktop on the previous release updates itself to the newest release and keeps the user's settings",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
       "action": "Install the previous signed release, switch on quiet hours and local use of this Mac, let the app download the newest release, restart to install it, relaunch the same profile.",
-      "expected": "The app offers and downloads the newest version (“SubKit Desktop <new> is downloaded. Restart to install the update, or it is installed the next time you quit.”), installs it in place on restart, and quiet hours and local use of this Mac are unchanged afterwards.",
+      "expected": "The app offers and downloads the newest version (“Version {version} installs when you restart or quit SubKit.”), installs it in place on restart, and quiet hours and local use of this Mac are unchanged afterwards.",
       "readback": "the installed bundle started as the previous signed release: yes; app log records update.available and the downloaded update in the run window: yes; the same bundle path holds the newest release after the restart (Info.plist): yes; the updated bundle keeps a valid signature: yes; quiet hours set before the update are still on after it: yes; local use of this Mac switched on before the update is still on: yes; the updated app shows the new version in a fresh process: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1196
+        "line": 1200
       },
       "status": "automated",
       "criteria": [
-        "SubKit Desktop <new> is downloaded. Restart to install the update, or it is installed the next time you quit."
+        "Version {version} installs when you restart or quit SubKit."
       ],
       "suite": "desktop-nightly"
     },
@@ -22356,7 +22854,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 814
+        "line": 818
       },
       "status": "automated",
       "criteria": [
@@ -22376,7 +22874,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 875
+        "line": 879
       },
       "status": "automated",
       "criteria": [
@@ -22396,7 +22894,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 424
+        "line": 428
       },
       "status": "automated",
       "criteria": [
@@ -22416,7 +22914,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 497
+        "line": 501
       },
       "status": "automated",
       "criteria": [
@@ -22436,7 +22934,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 324
+        "line": 328
       },
       "status": "automated",
       "criteria": [
@@ -22456,7 +22954,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 472
+        "line": 476
       },
       "status": "automated",
       "criteria": [
@@ -22477,7 +22975,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 328
+        "line": 332
       },
       "status": "automated",
       "criteria": [
@@ -22497,7 +22995,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 328
+        "line": 332
       },
       "status": "automated",
       "criteria": [
@@ -22517,7 +23015,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 327
+        "line": 331
       },
       "status": "automated",
       "criteria": [
@@ -22537,7 +23035,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 406
+        "line": 410
       },
       "status": "automated",
       "criteria": [
@@ -22558,7 +23056,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 406
+        "line": 410
       },
       "status": "automated",
       "criteria": [
@@ -22579,7 +23077,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 386
+        "line": 390
       },
       "status": "automated",
       "criteria": [
@@ -22600,7 +23098,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 406
+        "line": 410
       },
       "status": "automated",
       "criteria": [
@@ -22641,7 +23139,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 566
+        "line": 570
       },
       "status": "automated",
       "criteria": [
@@ -22668,7 +23166,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 221
+        "line": 225
       },
       "status": "automated",
       "criteria": [
@@ -22683,16 +23181,16 @@
       "goal": "Allowing the whole home folder is refused with a hint to pick a subfolder",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
       "action": "Under Folders, Choose folder… and pick the home folder.",
-      "expected": "The app explains “SubKit can’t allow this folder. Choose a subfolder …” and stores nothing.",
+      "expected": "The app asks for a subfolder, explains that the home folder is not allowed and stores no folder.",
       "readback": "the home folder was not stored: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1100
+        "line": 1128
       },
       "status": "automated",
       "criteria": [
-        "SubKit can’t allow this folder. Choose a subfolder …"
+        "The app asks for a subfolder, explains that the home folder is not allowed and stores no folder."
       ],
       "suite": "desktop-nightly"
     },
@@ -23048,7 +23546,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 618
+        "line": 622
       },
       "status": "automated",
       "criteria": [
@@ -23069,7 +23567,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 618
+        "line": 622
       },
       "status": "automated",
       "criteria": [
@@ -23090,7 +23588,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 692
+        "line": 696
       },
       "status": "automated",
       "criteria": [
@@ -23110,7 +23608,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 589
+        "line": 593
       },
       "status": "automated",
       "criteria": [
@@ -23130,7 +23628,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 687
+        "line": 691
       },
       "status": "automated",
       "criteria": [
@@ -23151,7 +23649,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 661
+        "line": 665
       },
       "status": "automated",
       "criteria": [
@@ -23171,7 +23669,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 618
+        "line": 622
       },
       "status": "automated",
       "criteria": [
@@ -23211,7 +23709,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 919
+        "line": 923
       },
       "status": "automated",
       "criteria": [
@@ -23232,7 +23730,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 789
+        "line": 793
       },
       "status": "automated",
       "criteria": [
@@ -23252,7 +23750,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 941
+        "line": 945
       },
       "status": "automated",
       "criteria": [
@@ -23272,7 +23770,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 961
+        "line": 965
       },
       "status": "automated",
       "criteria": [
@@ -23292,7 +23790,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1425
+        "line": 1429
       },
       "status": "automated",
       "criteria": [
@@ -23312,7 +23810,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 724
+        "line": 728
       },
       "status": "automated",
       "criteria": [
@@ -23332,7 +23830,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1137
+        "line": 1141
       },
       "status": "automated",
       "criteria": [
@@ -23352,7 +23850,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1324
+        "line": 1328
       },
       "status": "automated",
       "criteria": [
@@ -23372,7 +23870,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 745
+        "line": 749
       },
       "status": "automated",
       "criteria": [
@@ -23392,7 +23890,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 899
+        "line": 903
       },
       "status": "automated",
       "criteria": [
@@ -23412,7 +23910,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 859
+        "line": 863
       },
       "status": "automated",
       "criteria": [
@@ -23432,7 +23930,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1117
+        "line": 1121
       },
       "status": "automated",
       "criteria": [
@@ -23452,7 +23950,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1019
+        "line": 1023
       },
       "status": "automated",
       "criteria": [
@@ -23472,7 +23970,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 835
+        "line": 839
       },
       "status": "automated",
       "criteria": [
@@ -23492,7 +23990,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 768
+        "line": 772
       },
       "status": "automated",
       "criteria": [
@@ -23512,7 +24010,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 571
+        "line": 575
       },
       "status": "automated",
       "criteria": [
@@ -23532,7 +24030,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1497
+        "line": 1501
       },
       "status": "automated",
       "criteria": [
@@ -23552,7 +24050,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 524
+        "line": 528
       },
       "status": "automated",
       "criteria": [
@@ -23579,7 +24077,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1175
+        "line": 1179
       },
       "status": "automated",
       "criteria": [
@@ -23683,17 +24181,17 @@
       "persona": "Desktop user",
       "goal": "A website entry with a path is refused with an explanation",
       "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, loopback receiver journal, timestamped Desktop app log and profile files.",
-      "action": "Under Websites, enter https://qa-shop.example/checkout and select Add.",
-      "expected": "The app explains “Enter only an origin, e.g. https://host:port … – without a path, credentials, query or fragment.” and stores nothing.",
+      "action": "Under Websites, enter https://shop.example.test/checkout and select Add.",
+      "expected": "The app asks for the website address without a path and stores no website.",
       "readback": "nothing with a path was stored: yes",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1002
+        "line": 1031
       },
       "status": "automated",
       "criteria": [
-        "Enter only an origin, e.g. https://host:port … – without a path, credentials, query or fragment."
+        "The app asks for the website address without a path and stores no website."
       ],
       "suite": "desktop-nightly"
     },
@@ -23860,10 +24358,11 @@
         "path": "qa/exploratory/operator-caller-unit-after-cancel/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A different key receives HTTP 409 turn_busy until the caller requests cancellation. The same unit accepts a fresh key after cancellation is requested, even while the former upstream response is withheld."
-      ]
+      ],
+      "suite": "http-operator-caller-unit-after-cancel"
     },
     {
       "id": "app-retries-live-after-held-preparation-is-refused",
@@ -24019,116 +24518,122 @@
     {
       "id": "appointment-rebook-dst-gap",
       "surface": "http",
-      "persona": "Finanzprüfer und Terminoperator",
-      "goal": "Nicht existente lokale Terminzeit korrigieren",
+      "persona": "Financial auditor and appointment operator",
+      "goal": "Correct a nonexistent local appointment time",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Chicago 02:30 beim Frühjahrswechsel zuerst ohne Auflösung eingeben, dann den späteren Zeitpunkt wählen und New Yorker Empfängeransicht prüfen.",
-      "expected": "Ungültige Ortszeit wird abgewiesen. Korrektur ergibt 03:30 Chicago und 04:30 New York für denselben Zeitpunkt.",
-      "readback": "Bulk retest on v13.4.0 (runner suite business-data-decisions, attempt 20261127T223203Z-5b8e6156): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data-decisions, attempt 20261127T143002Z-7b9fd5af): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data-decisions, attempt 20261127T072354Z-b541c400): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data-decisions, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data-decisions, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Erster Lauf scheiterte ohne Ergebnis. Korrektur speicherte 03:30 Chicago (UTC−05:00), 08:30 UTC und 04:30 New York (UTC−04:00).",
-      "channel": "Freigegebener Workflow und unabhängige Ergebnis-Rücklesung",
+      "action": "Enter 02:30 Chicago time on the day of the spring DST change, first without a resolution, then choose the later point in time and check the recipient view in New York.",
+      "expected": "The nonexistent local time is rejected. The correction yields 03:30 Chicago and 04:30 New York for the same point in time.",
+      "readback": "Bulk retest on v13.4.0 (runner suite business-data-decisions, attempt 20261127T223203Z-5b8e6156): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data-decisions, attempt 20261127T143002Z-7b9fd5af): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data-decisions, attempt 20261127T072354Z-b541c400): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data-decisions, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data-decisions, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: The first run failed without a result. The correction stored 03:30 Chicago (UTC−05:00), 08:30 UTC and 04:30 New York (UTC−04:00).",
+      "channel": "Approved workflow and independent read-back of the result",
       "source": {
-        "path": "qa/business-data/journeys.mjs",
+        "path": "qa/business-data/decision-goals.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Ungültige Ortszeit wird abgewiesen. Korrektur ergibt 03:30 Chicago und 04:30 New York für denselben Zeitpunkt."
-      ]
+        "The nonexistent local time is rejected. The correction yields 03:30 Chicago and 04:30 New York for the same point in time."
+      ],
+      "suite": "business-data-appointment-dst-gap"
     },
     {
       "id": "appointment-select-later-dst-fold",
       "surface": "http",
-      "persona": "Finanzprüfer und Terminoperator",
-      "goal": "Doppelte lokale Terminzeit eindeutig auflösen",
+      "persona": "Financial auditor and appointment operator",
+      "goal": "Resolve a doubled local appointment time unambiguously",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "New York 01:30 beim Herbstwechsel zunächst ohne Auswahl eingeben, dann die spätere Instanz bestätigen und Empfängeransicht prüfen.",
-      "expected": "Mehrdeutige Zeit erzeugt ohne Auswahl kein Ergebnis. Die spätere Instanz bleibt bei 01:30 mit UTC−05:00 und wird korrekt für Phoenix ausgegeben.",
-      "readback": "Bulk retest on v13.4.0 (runner suite business-data-decisions, attempt 20261127T223203Z-5b8e6156): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data-decisions, attempt 20261127T143002Z-7b9fd5af): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data-decisions, attempt 20261127T072354Z-b541c400): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data-decisions, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data-decisions, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Unqualifizierte Eingabe scheiterte ohne Ergebnis. Spätere Auswahl speicherte 06:30 UTC. Phoenix-Ausgabe zeigte 23:30 am 31. Oktober bei UTC−07:00.",
-      "channel": "Freigegebener Workflow und unabhängige Ergebnis-Rücklesung",
+      "action": "Enter New York 01:30 on the autumn daylight-saving change, first without choosing an instance, then confirm the later instance and check the recipient view.",
+      "expected": "The ambiguous time produces no result without a choice. The later instance stays at 01:30 with UTC−05:00 and is rendered correctly for Phoenix.",
+      "readback": "Bulk retest on v13.4.0 (runner suite business-data-decisions, attempt 20261127T223203Z-5b8e6156): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data-decisions, attempt 20261127T143002Z-7b9fd5af): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data-decisions, attempt 20261127T072354Z-b541c400): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data-decisions, attempt 20261126T214319Z-3f4952f6): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data-decisions, attempt 20261125T073958Z-441a1fb2): verdict passed, classification passing, assertions create-workflow, approve-workflow, reject-without-publishing, persisted-readback, independent-consumer. Reviewed readback: The unqualified input failed without a result. The later choice stored 06:30 UTC. The Phoenix output showed 23:30 on 31 October at UTC−07:00.",
+      "channel": "Approved workflow and independent result readback",
       "source": {
-        "path": "qa/business-data/journeys.mjs",
+        "path": "qa/business-data/decision-goals.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Mehrdeutige Zeit erzeugt ohne Auswahl kein Ergebnis. Die spätere Instanz bleibt bei 01:30 mit UTC−05:00 und wird korrekt für Phoenix ausgegeben."
-      ]
+        "The ambiguous time produces no result without a choice. The later instance stays at 01:30 with UTC−05:00 and is rendered correctly for Phoenix."
+      ],
+      "suite": "business-data-appointment-dst-fold"
     },
     {
       "id": "auditor-distinguishes-failed-and-successful-execution-completions",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "Fehlgeschlagene und erfolgreiche Abschlüsse im Audit trennen",
+      "goal": "Separate failed and successful completions in the audit log",
       "given": "Signed v12.1.6 Engine on Managed Cloud Linux, synthetic fixtures, independent readback, verified teardown.",
       "action": "Select actual failed workflow completions in audit while excluding a successful control and reopen the independent execution outcomes.",
       "expected": "The error audit filter selects the failed completion and excludes the successful control, and independent run details retain both terminal verdicts.",
-      "readback": "Die Fehlerabfrage enthielt nur den fehlgeschlagenen Lauf, die Erfolgsabfrage nur die Kontrolle. Die separat geöffneten Ausführungsdetails bestätigten beide Endzustände.",
+      "readback": "The error query contained only the failed run, the success query only the control. The separately opened execution details confirmed both terminal states.",
       "channel": "Published HTTP audit filters and independent HTTP execution detail",
       "source": {
-        "path": "qa/exploratory/audit-export-and-outcomes/journey.mjs",
-        "line": 121
+        "path": "qa/http-audit/qa14474/cases.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The error audit filter selects the failed completion and excludes the successful control, and independent run details retain both terminal verdicts."
-      ]
+      ],
+      "suite": "launcher-qa14474-http-audit"
     },
     {
       "id": "auditor-finds-renamed-task-by-historical-unicode-name",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "Audit-Einträge einer umbenannten Aufgabe über den früheren Namen wiederfinden",
+      "goal": "Find the audit entries of a renamed task by its former name",
       "given": "Signed v12.1.6 Engine, separate synthetic administrators, isolated PostgreSQL and object storage, verified teardown.",
       "action": "Rename a synthetic task and search the audit records as a separate administrator.",
-      "expected": "Die Suche nach dem aufgezeichneten früheren Namen mit Unicode, Prozentzeichen und Unterstrich findet weiterhin genau dieselbe Aufgabe.",
-      "readback": "Früherer Name, neuer Name und stabile ID lieferten jeweils genau dieselbe Aufgabe. Die Suche nach dem ähnlich benannten Kontrollobjekt lieferte nur dieses Objekt. Der ursprüngliche Audit-Eintrag ließ sich über seine ID öffnen.",
+      "expected": "A search for the recorded former name, containing Unicode, a percent sign and an underscore, still finds exactly the same task.",
+      "readback": "The former name, the new name and the stable ID each returned exactly the same task. The search for the similarly named control object returned only that object. The original audit entry opened by its ID.",
       "channel": "Published HTTP audit search and entry detail",
       "source": {
-        "path": "qa/exploratory/audit-historical-task-name/journey.mjs",
-        "line": 91
+        "path": "qa/http-audit/qa14474/cases.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Die Suche nach dem aufgezeichneten früheren Namen mit Unicode, Prozentzeichen und Unterstrich findet weiterhin genau dieselbe Aufgabe."
-      ]
+        "A search for the recorded former name, containing Unicode, a percent sign and an underscore, still finds exactly the same task."
+      ],
+      "suite": "launcher-qa14474-http-audit"
     },
     {
       "id": "auditor-identifies-used-api-key-after-rotation",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "Verwendeten API-Schlüssel nach der Rotation im Audit zuordnen",
+      "goal": "Attribute audit events to the API key actually used after a rotation",
       "given": "Signed v12.1.6 Engine on Managed Cloud Linux, synthetic fixtures, independent readback, verified teardown.",
       "action": "Use a replacement key for the same person, revoke the original, and independently distinguish the existing events by the verified key that performed each action.",
       "expected": "After rotation, filters by the original and replacement key distinguish the two events and entry details identify the verified key and same user.",
-      "readback": "Nach Widerruf des alten Schlüssels lieferte jeder Schlüsselfilter genau seinen Eintrag. Die Details zeigten dieselbe Person mit jeweils der tatsächlich verwendeten Schlüssel-ID.",
+      "readback": "After the original key was revoked, each key filter returned exactly its own entry. The entry details showed the same person with the key ID that was actually used.",
       "channel": "Published HTTP audit list and independent entry detail",
       "source": {
-        "path": "qa/exploratory/audit-filter-contract/journey.mjs",
-        "line": 98
+        "path": "qa/http-audit/qa14479/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "After rotation, filters by the original and replacement key distinguish the two events and entry details identify the verified key and same user."
-      ]
+      ],
+      "suite": "launcher-qa14479-http-audit"
     },
     {
       "id": "auditor-partitions-events-at-exact-utc-cutoff",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "Audit-Fenster am exakten UTC-Zeitpunkt teilen",
+      "goal": "Split an audit window at the exact UTC instant",
       "given": "Signed v12.1.6 Engine on Managed Cloud Linux, synthetic fixtures, independent readback, verified teardown.",
       "action": "Split a persisted audit window at the exact event timestamp and assign the boundary entry to the later window exactly once.",
       "expected": "An audit row at the exposed timestamp is excluded by ts_to at that exact UTC instant and appears only in the following window.",
-      "readback": "Die erste Abfrage enthielt nur den früheren Eintrag. Der Grenzfall erschien genau einmal im Folgefenster. Nach Anheben der Obergrenze um eine Millisekunde lieferte die erste Abfrage beide Einträge.",
+      "readback": "The first query held only the earlier entry. The boundary entry appeared exactly once in the following window. Raising the upper bound by one millisecond returned both entries in the first query.",
       "channel": "Published HTTP audit list and independent entry detail",
       "source": {
-        "path": "qa/exploratory/audit-filter-contract/journey.mjs",
-        "line": 83
+        "path": "qa/http-audit/qa14479/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An audit row at the exposed timestamp is excluded by ts_to at that exact UTC instant and appears only in the following window."
-      ]
+      ],
+      "suite": "launcher-qa14479-http-audit"
     },
     {
       "id": "auditor-reopens-original-execution-caller-after-member-deactivation",
@@ -24141,70 +24646,74 @@
       "readback": "The former member’s key no longer authenticated. A separate administrator reopened the same successful execution and read the unchanged caller ID and caller kind.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/people-delivery-and-history/journey.mjs",
-        "line": 92
+        "path": "qa/http-audit/qa14479/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Deactivating an active member preserves the successful execution and its stored caller when a different administrator reopens it."
-      ]
+      ],
+      "suite": "launcher-qa14479-http-audit"
     },
     {
       "id": "auditor-scopes-mixed-resource-category-to-selected-types",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "Audit-Einträge aus zwei Ressourcentypen gemeinsam auswählen",
+      "goal": "Select audit entries of two resource types together",
       "given": "Signed v12.1.6 Engine on Managed Cloud Linux, synthetic fixtures, independent readback, verified teardown.",
       "action": "Collect audit records for two selected resource types together, excluding a third recorded type under the same person and time window.",
       "expected": "A multi-type audit query returns the union of task and API key changes, excluding the control user record written by the same actor.",
-      "readback": "Das Ergebnis enthielt genau zwei Aufgabenereignisse und eine Schlüsselrotation. Der separat bestätigte Benutzereintrag derselben Person blieb ausgeschlossen.",
+      "readback": "The result held exactly the two task events and the key rotation. The separately confirmed user entry of the same person stayed excluded.",
       "channel": "Published HTTP audit list and independent entry detail",
       "source": {
-        "path": "qa/exploratory/audit-filter-contract/journey.mjs",
-        "line": 113
+        "path": "qa/http-audit/qa14483/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A multi-type audit query returns the union of task and API key changes, excluding the control user record written by the same actor."
-      ]
+      ],
+      "suite": "launcher-qa14483-http-audit"
     },
     {
       "id": "auditor-traces-api-origin-through-queue-execution",
       "surface": "http",
       "persona": "Workspace auditor",
-      "goal": "API-Ursprung eines durch die Queue ausgeführten Laufs nachvollziehen",
+      "goal": "Trace the API origin of a run the queue executed",
       "given": "Signed v12.1.6 Engine on Managed Cloud Linux, synthetic fixtures, independent readback, verified teardown.",
       "action": "Reopen a queued API run, distinguishing the verified initiating API source from the immediate queue worker in the terminal audit event and excluding a synchronous control.",
       "expected": "The asynchronous API run retains API origin and records queue as its immediate terminal execution source. The synchronous control has API as its immediate source.",
-      "readback": "Der asynchrone Lauf war erfolgreich. Audit zeigte Herkunft api und unmittelbare Quelle queue. Der synchrone Kontrolllauf zeigte beide Male api und blieb bei der kombinierten Suche ausgeschlossen.",
+      "readback": "The asynchronous run succeeded. Its audit entry showed origin api and immediate source queue. The synchronous control showed api for both and stayed excluded from the combined search.",
       "channel": "Published HTTP audit list and independent entry detail",
       "source": {
-        "path": "qa/exploratory/audit-export-and-outcomes/journey.mjs",
-        "line": 147
+        "path": "qa/http-audit/qa14483/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The asynchronous API run retains API origin and records queue as its immediate terminal execution source. The synchronous control has API as its immediate source."
-      ]
+      ],
+      "suite": "launcher-qa14483-http-audit"
     },
     {
       "id": "berlin-booking-cutoff",
       "surface": "http",
-      "persona": "Fachoperator",
-      "goal": "Buchungsgrenze in der Berliner Zeitumstellung auflösen",
+      "persona": "Business operator",
+      "goal": "Resolve a booking cutoff across the Berlin daylight-saving change",
       "given": "Hosted ubuntu-24.04, signed release assets verified by qa/release.py, digest-pinned Engine image, isolated Compose project per suite, committed QA harnesses.",
-      "action": "Versionierten Workflow speichern, im Browser freigeben, mit festem Fachinput ausführen und Ergebnis/Schritt per ID neu lesen.",
-      "expected": "Die frühere 02:30 am 27.10.2024 entspricht 00:30 UTC.",
-      "readback": "Bulk retest on v13.4.0 (runner suite business-data, attempt 20261127T223220Z-f5f0288c): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data, attempt 20261127T142952Z-84aa67d2): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data, attempt 20261127T072347Z-4a554889): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data, attempt 20261126T103536Z-a289b562): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data, attempt 20261125T073947Z-dfd8e5ad): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Gespeicherte Ausführung und Schrittstatus succeeded. Beide enthielten: 2024-10-27T00:30:00Z",
-      "channel": "Release-Engine und öffentliche HTTP-Lesung",
+      "action": "Save a versioned workflow, approve it in the browser, run it with a fixed business input and read the result and the step back by their IDs.",
+      "expected": "The earlier 02:30 (Europe/Berlin) on 27 October 2024 corresponds to 00:30 UTC.",
+      "readback": "Bulk retest on v13.4.0 (runner suite business-data, attempt 20261127T223220Z-f5f0288c): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.3.0 (runner suite business-data, attempt 20261127T142952Z-84aa67d2): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.2.0 (runner suite business-data, attempt 20261127T072347Z-4a554889): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.1.2 (runner suite business-data, attempt 20261126T103536Z-a289b562): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Bulk retest on v13.0.2 (runner suite business-data, attempt 20261125T073947Z-dfd8e5ad): verdict passed, classification passing, assertions create-workflow, approve-workflow, persisted-readback. Reviewed readback: Stored execution and step status succeeded. Both contained: 2024-10-27T00:30:00Z",
+      "channel": "Release Engine and public HTTP readback",
       "source": {
         "path": "qa/business-data/journeys.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Die frühere 02:30 am 27.10.2024 entspricht 00:30 UTC."
-      ]
+        "The earlier 02:30 (Europe/Berlin) on 27 October 2024 corresponds to 00:30 UTC."
+      ],
+      "suite": "business-data-berlin-booking-cutoff"
     },
     {
       "id": "branding-administrator-rejects-over-limit-pixel-count",
@@ -24217,13 +24726,14 @@
       "readback": "4,000,000 pixels returned HTTP 200. 4,002,000 pixels returned HTTP 400 branding_image_invalid. Revision, subtitle and logo hash were unchanged.",
       "channel": "HTTP using separate administrator credentials",
       "source": {
-        "path": "qa/exploratory/settings-round2/journey.mjs",
-        "line": 288
+        "path": "qa/http-catalog/qa14488/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 4,000,000-pixel PNG is accepted. A 4,002,000-pixel PNG is rejected with HTTP 400 branding_image_invalid and the previous logo and revision remain unchanged."
-      ]
+      ],
+      "suite": "launcher-qa14488-http-catalog"
     },
     {
       "id": "catalog-category-open-intake-counters-track-review-transition",
@@ -24236,13 +24746,14 @@
       "readback": "The category reported 1 collected and 1 reviewing instead of 2 collected, with both items still counted.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/category-counters/journey.mjs",
-        "line": 126
+        "path": "qa/http-catalog/qa14488/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Advancing one of two inbox items into review changes the category counters from two collected to one collected and one reviewing without changing total inventory."
-      ]
+      ],
+      "suite": "launcher-qa14488-http-catalog"
     },
     {
       "id": "category-alias-normalization-collapses-equivalent-labels",
@@ -24255,13 +24766,14 @@
       "readback": "Exactly Route, Nörd and express remained, preserving category membership.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/category-edit-recovery/journey.mjs",
-        "line": 194
+        "path": "qa/http-catalog/qa14488/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Equivalent Unicode and case spellings remain a single saved alias while a distinct label remains separate."
-      ]
+      ],
+      "suite": "launcher-qa14488-http-catalog"
     },
     {
       "id": "category-last-member-removal-invalidates-edit",
@@ -24274,13 +24786,14 @@
       "readback": "The engine returned 409 conflict for the empty category. The item remained in the new category and the old one was not recreated.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/category-edit-recovery/journey.mjs",
-        "line": 211
+        "path": "qa/http-catalog/qa14488/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An edit for a category whose last object moved out is refused with 409 conflict and does not recreate the empty category."
-      ]
+      ],
+      "suite": "launcher-qa14488-http-catalog"
     },
     {
       "id": "category-purpose-preservation-survives-rename",
@@ -33751,13 +34264,14 @@
       "readback": "{\"base_url\": \"https://supplier.example.test/polar-observatory\", \"peer\": [\"520c2869-bc3a-4845-a5a9-d9f44c8d202e\"], \"target\": [\"dab39a21-1ec3-4afe-9142-096aea874680\"]}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-address-and-order/journey.mjs",
-        "line": 80
+        "path": "qa/mcp/qa17/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A keyword present only in a connector URL selects that connector, whose URL can be independently read in MCP."
-      ]
+      ],
+      "suite": "launcher-qa17-mcp"
     },
     {
       "id": "integration-connector-search-rejects-overlong-query-and-recovers",
@@ -33770,13 +34284,14 @@
       "readback": "{\"code\": \"bad_request\", \"matched\": [\"9b6dfda0-8ae6-4745-a813-43ee69dc5d7b\"], \"mcp\": [\"f8fbb36c-447e-45d5-8827-15f0e4e149c7\", \"9b6dfda0-8ae6-4745-a813-43ee69dc5d7b\"], \"status\": 400}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-description-and-query/journey.mjs",
-        "line": 93
+        "path": "qa/mcp/qa17/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Connector search refuses a query beyond 200 characters and a corrected query returns the expected integration."
-      ]
+      ],
+      "suite": "launcher-qa17-mcp"
     },
     {
       "id": "integration-description-source-human-filters-authored-connector",
@@ -33789,13 +34304,14 @@
       "readback": "{\"detail\": {\"description\": \"Synthetic integration description entered by a user\", \"id\": \"e102c2ee-983a-482b-9e4d-068fd0e52433\"}, \"generated\": [], \"human\": [[\"e102c2ee-983a-482b-9e4d-068fd0e52433\", \"human\"]]}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-description-and-query/journey.mjs",
-        "line": 80
+        "path": "qa/mcp/qa17/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An authored description is discoverable under human provenance and can be read in MCP detail."
-      ]
+      ],
+      "suite": "launcher-qa17-mcp"
     },
     {
       "id": "integration-disabled-connectors-excluded-from-unhealthy-inventory",
@@ -33808,13 +34324,14 @@
       "readback": "{\"combined\": [], \"disabled\": [\"be5bd928-54e0-4399-9bdd-aa3f4bb53402\"], \"mcp\": [\"be5bd928-54e0-4399-9bdd-aa3f4bb53402\"], \"total\": 0}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-and-report-contracts/journey.mjs",
-        "line": 94
+        "path": "qa/mcp/qa14473/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The combined disabled and operational-health filters return an empty list while preserving the connector in inventory."
-      ]
+      ],
+      "suite": "launcher-qa14473-mcp"
     },
     {
       "id": "integration-environment-filter-selects-independent-mcp-detail",
@@ -33827,13 +34344,14 @@
       "readback": "{\"detail\": {\"environment\": \"prod\", \"id\": \"02386c4b-1ee3-41e2-a7c5-3039e5b31515\"}, \"dev\": [\"49d981f7-ea2c-4749-8203-ae2ee0e4b08b\"], \"prod\": [\"02386c4b-1ee3-41e2-a7c5-3039e5b31515\"]}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-integration-environment-and-counts/journey.mjs",
-        "line": 80
+        "path": "qa/mcp/qa14473/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The production filter selects only the production integration, and MCP detail reports the same environment."
-      ]
+      ],
+      "suite": "launcher-qa14473-mcp"
     },
     {
       "id": "integration-http-pages-filtered-connector-catalog",
@@ -33906,13 +34424,14 @@
       "readback": "The advertised MCP tool returned the same source IDs, categories and descriptions as HTTP. The control category returned only its own source.",
       "channel": "MCP and independent HTTP",
       "source": {
-        "path": "qa/knowledge-search/surfaces-and-recovery.mjs",
-        "line": 207
+        "path": "qa/mcp/qa14473/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Discover knowledge sources by catalog category using the advertised MCP tool. Compare selected source IDs and descriptions with independent HTTP readback, and confirm an unrelated category stays outside the selection."
-      ]
+      ],
+      "suite": "launcher-qa14473-mcp"
     },
     {
       "id": "mcp-answer-retention-question",
@@ -33945,13 +34464,14 @@
       "readback": "{\"budget\": {\"bucket\": \"stock-east\", \"day\": \"2026-11-27\", \"tz\": \"Asia/Kathmandu\", \"resets_at\": \"2026-11-27T18:15:00.000Z\", \"consumed\": 0, \"reserved\": 0, \"refusals_today\": 0}, \"http\": {\"bucket\": \"stock-east\", \"day\": \"2026-11-27\", \"tz\": \"Asia/Kathmandu\", \"resets_at\": \"2026-11-27T18:15:00.000Z\", \"consumed\": 0, \"reserved\": 0, \"refusals_today\": 0}, \"neighbor\": null, \"limit\": {\"bucket\": \"stock-east\", \"limit_per_caller\": 3, \"unit\": \"stock\", \"tz\": \"Asia/Kathmandu\"}}",
       "channel": "MCP with independent HTTP readback",
       "source": {
-        "path": "qa/exploratory/mcp-app-readback-b/journey.mjs",
-        "line": 160
+        "path": "qa/mcp/qa14473/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Read the configured assistant budget time zone and next local midnight."
-      ]
+      ],
+      "suite": "launcher-qa14473-mcp"
     },
     {
       "id": "mcp-app-displays-updated-budget-bucket",
@@ -33964,13 +34484,14 @@
       "readback": "{\"before\": \"stock-east\", \"after\": \"stock-east-next\", \"direct\": \"stock-east-next\", \"neighbor\": \"stock-west\"}",
       "channel": "MCP with independent HTTP readback",
       "source": {
-        "path": "qa/exploratory/mcp-app-readback-b/journey.mjs",
-        "line": 172
+        "path": "qa/mcp/qa14478/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Reopen the app after a budget bucket edit without changing a neighboring app."
-      ]
+      ],
+      "suite": "launcher-qa14478-mcp"
     },
     {
       "id": "mcp-app-missing-sign-in-shows-next-action",
@@ -33983,13 +34504,14 @@
       "readback": "{\"east\": {\"key\": \"sign_in_provider\", \"ok\": true, \"message\": \"1 sign-in provider carry product_id qa-stock-east\", \"next_action\": null}, \"west\": {\"key\": \"sign_in_provider\", \"ok\": false, \"message\": \"No sign-in provider of this workspace carries product_id qa-stock-west\", \"next_action\": \"Add an oidc_bearer provider with product_id qa-stock-west under auth.providers\"}, \"http\": {\"key\": \"sign_in_provider\", \"ok\": false, \"message\": \"No sign-in provider of this workspace carries product_id qa-stock-west\", \"next_action\": \"Add an oidc_bearer provider with product_id qa-stock-west under auth.providers\"}, \"summary\": [\"sign_in_provider\", \"execution_authority\", \"budget_guard\"], \"httpSummary\": [\"sign_in_provider\", \"execution_authority\", \"budget_guard\"]}",
       "channel": "MCP with independent HTTP readback",
       "source": {
-        "path": "qa/exploratory/mcp-app-readback-b/journey.mjs",
-        "line": 144
+        "path": "qa/mcp/qa14478/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Read the failing readiness check and next action for an app without a sign-in provider."
-      ]
+      ],
+      "suite": "launcher-qa14478-mcp"
     },
     {
       "id": "mcp-app-new-app-users-start-empty",
@@ -34002,13 +34524,14 @@
       "readback": "{\"east\": {\"count\": 0, \"last_seen_at\": null}, \"west\": {\"count\": 0, \"last_seen_at\": null}, \"inventory\": {\"count\": 0, \"last_seen_at\": null}, \"independent\": {\"count\": 0, \"last_seen_at\": null}}",
       "channel": "MCP with independent HTTP readback",
       "source": {
-        "path": "qa/exploratory/mcp-app-readback-b/journey.mjs",
-        "line": 154
+        "path": "qa/mcp/qa14478/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Read zero signed-in users and no last-seen time after creating an app."
-      ]
+      ],
+      "suite": "launcher-qa14478-mcp"
     },
     {
       "id": "mcp-app-sign-in-provider-readback-by-product",
@@ -34021,13 +34544,14 @@
       "readback": "{\"east\": [\"qa-stock-east\"], \"west\": [], \"httpEast\": [\"qa-stock-east\"], \"httpWest\": [], \"inventory\": [1, 0]}",
       "channel": "MCP with independent HTTP readback",
       "source": {
-        "path": "qa/exploratory/mcp-app-readback-b/journey.mjs",
-        "line": 131
+        "path": "qa/mcp/qa14482/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Read only the sign-in provider assigned to the chosen app."
-      ]
+      ],
+      "suite": "launcher-qa14482-mcp"
     },
     {
       "id": "mcp-app-workflow-catalog-retains-assistant-marker",
@@ -34040,13 +34564,14 @@
       "readback": "{\"east\": [[\"8ee6c0fe-14fe-4a06-b91f-c597a398df43\", false], [\"c185bf28-05b4-45b7-a2d3-5712e308ac33\", true]], \"west\": [[\"d3461a0b-b627-4b82-bd81-28910db5a2b5\", true]], \"httpEast\": [[\"8ee6c0fe-14fe-4a06-b91f-c597a398df43\", false], [\"c185bf28-05b4-45b7-a2d3-5712e308ac33\", true]], \"httpWest\": [[\"d3461a0b-b627-4b82-bd81-28910db5a2b5\", true]], \"counts\": [2, 1]}",
       "channel": "MCP with independent HTTP readback",
       "source": {
-        "path": "qa/exploratory/mcp-app-readback-b/journey.mjs",
-        "line": 138
+        "path": "qa/mcp/qa14482/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Find the configured assistant among app workflows without including the neighboring app."
-      ]
+      ],
+      "suite": "launcher-qa14482-mcp"
     },
     {
       "id": "mcp-confirmation-report-empty-denominator-remains-null",
@@ -34279,13 +34804,14 @@
       "readback": "{\"blank\": [], \"blankHttp\": {}, \"configured\": [\"${connector.qa-timeout-config.config.timeout_ms}\"], \"configuredHttp\": {\"timeout_ms\": 4000}}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-and-report-contracts/journey.mjs",
-        "line": 107
+        "path": "qa/mcp/qa14482/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An unconfigured connector has no config tokens, while a configured control lists its timeout token."
-      ]
+      ],
+      "suite": "launcher-qa14482-mcp"
     },
     {
       "id": "mcp-connector-picker-forgets-deleted-destination",
@@ -34298,13 +34824,14 @@
       "readback": "{\"after\": [false, true], \"before\": [true, true], \"deleted\": 204, \"http\": [404, \"not_found\"]}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-index/journey.mjs",
-        "line": 165
+        "path": "qa/mcp/qa14482/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A removed integration stops appearing in the resource picker while its sibling remains discoverable."
-      ]
+      ],
+      "suite": "launcher-qa14482-mcp"
     },
     {
       "id": "mcp-connector-picker-keeps-category-with-summary",
@@ -34317,13 +34844,14 @@
       "readback": "{\"after\": \"[regional-tools] Replenishment reports for Z\\u00fcrich.\", \"before\": \"http (dev)\", \"category\": \"regional-tools\", \"description\": \"Replenishment reports for Z\\u00fcrich.\"}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-index/journey.mjs",
-        "line": 121
+        "path": "qa/mcp/qa14487/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Connector picker entries label the category without replacing the integration’s saved summary."
-      ]
+      ],
+      "suite": "launcher-qa14487-mcp"
     },
     {
       "id": "mcp-connector-picker-reflects-display-name-change",
@@ -34336,13 +34864,14 @@
       "readback": "{\"after\": \"Service Z\\u00fcrich \\u6771\\u4eac\", \"before\": \"Synthetic rename-picker\", \"stored\": \"Service Z\\u00fcrich \\u6771\\u4eac\", \"uri\": \"connector://f0eae270-1e86-4f4e-82c9-d447610b2a6d\"}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-picker/journey.mjs",
-        "line": 120
+        "path": "qa/mcp/qa14487/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Changing an integration display name updates its MCP picker title at the same URI."
-      ]
+      ],
+      "suite": "launcher-qa14487-mcp"
     },
     {
       "id": "mcp-workflow-declared-schedule-is-unbound",
@@ -34435,13 +34964,14 @@
       "readback": "{\"id\": \"c798d791-2d00-4538-9007-0dfb9ccde8f8\", \"media\": \"application/json\", \"stored\": \"c798d791-2d00-4538-9007-0dfb9ccde8f8\", \"template\": \"connector://{id}\", \"uri\": \"connector://c798d791-2d00-4538-9007-0dfb9ccde8f8\"}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-picker/journey.mjs",
-        "line": 130
+        "path": "qa/mcp/qa14487/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The advertised Connector template resolves a saved integration and exposes its existing identifier."
-      ]
+      ],
+      "suite": "launcher-qa14487-mcp"
     },
     {
       "id": "mcp-connector-uncategorized-block-discovery",
@@ -34474,13 +35004,14 @@
       "readback": "{\"control\": [\"03ff10dd-119c-4d6c-904d-3317e596f154\"], \"http\": {\"items\": [], \"total\": 0}, \"mcp\": {\"items\": [], \"total\": 0}}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-and-report-contracts/journey.mjs",
-        "line": 148
+        "path": "qa/mcp/qa14487/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An empty category returns no connectors and a populated control category still returns its connector."
-      ]
+      ],
+      "suite": "launcher-qa14487-mcp"
     },
     {
       "id": "mcp-enumerates-inbound-hooks-with-independent-active-states",
@@ -37498,12 +38029,17 @@
       "expected": "The tray says the capture waits; after the engine is back it is delivered once.",
       "readback": "Exactly one intake item over the HTTP API after reconnecting.",
       "channel": "Desktop and independent HTTP readback",
-      "status": "spec-only",
+      "status": "automated",
       "tier": "full",
       "criteria": [
         "The tray shows the waiting capture",
         "After reconnecting the capture is delivered exactly once"
-      ]
+      ],
+      "suite": "desktop-nightly",
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": null
+      }
     },
     {
       "id": "chat-first-12-same-approval-card-in-slack-and-telegram",
@@ -37587,6 +38123,30 @@
       "severity": "major"
     },
     {
+      "id": "chat-first-20-task-question-answered-in-source-chat",
+      "surface": "cockpit",
+      "persona": "Workspace owner on a fresh SubKit with the mock LLM",
+      "goal": "Answer the question of a task without leaving the chat that created it",
+      "given": "Signed in to the Cockpit; a chat saved the task “Delivery route”.",
+      "action": "Start the task, keep the source chat open and choose a route in the card with the keyboard.",
+      "expected": "The question appears in the source chat, the answer reaches the waiting run once and the run goes on.",
+      "readback": "GET /v1/tasks by source conversation and GET /v1/tasks/{id}/runs over a separate person key.",
+      "channel": "Cockpit and independent HTTP readback",
+      "source": {
+        "path": "qa/chat-first/task-question.journey.ts",
+        "line": null
+      },
+      "status": "automated",
+      "tier": "regression",
+      "criteria": [
+        "The chat that created the task shows its chip and, while the run waits, the open question with every option",
+        "Choosing an option with the keyboard closes the card and the same run leaves the question state",
+        "The person stays in the source chat and exactly one run exists"
+      ],
+      "suite": "chat-first",
+      "severity": "major"
+    },
+    {
       "id": "chat-first-13-desktop-tray-report-problem",
       "surface": "desktop",
       "persona": "Desktop user signed in to a workspace",
@@ -37596,12 +38156,17 @@
       "expected": "The Cockpit feedback dialog opens with desktop diagnostics; the report is filed in the Inbox.",
       "readback": "Feedback and intake item over the HTTP API.",
       "channel": "Desktop and independent HTTP readback",
-      "status": "spec-only",
+      "status": "automated",
       "tier": "full",
       "criteria": [
         "The tray entry opens the feedback dialog",
         "The report carries client_kind desktop and is filed once"
-      ]
+      ],
+      "suite": "desktop-nightly",
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": null
+      }
     },
     {
       "id": "chat-first-14-final-run-card-saves-turns-on-and-runs-in-one-click",
@@ -38161,6 +38726,301 @@
         "Preserve the actual copied installation URL and restore the query and exact matching row on the first navigation, without reload.",
         "Preserve identity and inventory across an Engine restart; separate preparation traffic from measurement traffic and capture the first view and all 429 responses."
       ]
+    },
+    {
+      "id": "desktop-chat-offers-browser-with-no-allowed-website",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "The chat can use the browser on the person's Mac although no website was allowed",
+      "given": "Engine journey test with a disposable PostgreSQL; the real SubKit Desktop runner (runRunner) runs in-process against the Engine, signed in as a desktop device of the person; the agent-desktop helper is the fake helper fixture.",
+      "action": "The desktop signs in, enrolls its runner with personal use on and no allowed website; the person asks the chat to compare offers.",
+      "expected": "The heartbeat reports browser under personal, and the chat turn offers browser_open without a note that the browser is not ready.",
+      "readback": "Device row capabilities.personal contains browser; the wrapped chat palette contains browser_open.",
+      "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
+      "status": "automated",
+      "criteria": [
+        "The device reports browser for personal use with zero allowed websites.",
+        "The chat turn offers browser_open."
+      ],
+      "source": {
+        "path": "qa/desktop-engine-inprocess/chat-device-status.harness.ts",
+        "line": null
+      },
+      "suite": "desktop-engine-inprocess"
+    },
+    {
+      "id": "desktop-chat-names-missing-macos-permissions",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "The chat names the missing macOS permissions instead of saying app use is unavailable",
+      "given": "Engine journey test with a disposable PostgreSQL; the real SubKit Desktop runner (runRunner) runs in-process against the Engine, signed in as a desktop device of the person; the agent-desktop helper is the fake helper fixture.",
+      "action": "The runner reports Accessibility and Screen Recording as missing; the person asks the chat to read a window of Numbers.",
+      "expected": "The turn offers no computer tools and carries a device status note that names Accessibility and Screen Recording and the step that fixes it.",
+      "readback": "Device row capabilities.permissions; the device status note of the turn.",
+      "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
+      "status": "automated",
+      "criteria": [
+        "No computer tool is offered while the permissions are missing.",
+        "The device status note names Accessibility and Screen Recording."
+      ],
+      "source": {
+        "path": "qa/desktop-engine-inprocess/chat-device-status.harness.ts",
+        "line": null
+      },
+      "suite": "desktop-engine-inprocess"
+    },
+    {
+      "id": "desktop-chat-asks-to-allow-app-not-allowed-yet",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "A chat step on an app that is not allowed yet makes SubKit Desktop ask the person",
+      "given": "Engine journey test with a disposable PostgreSQL; the real SubKit Desktop runner (runRunner) runs in-process against the Engine, signed in as a desktop device of the person; the agent-desktop helper is the fake helper fixture.",
+      "action": "With both permissions granted, the chat reads the window of Numbers, which is not in the allowed apps.",
+      "expected": "The step is refused with outside_allowance and a hint to retry once the person allowed the app; the runner sends ask_app for Numbers to the desktop app; nothing is sent to the app.",
+      "readback": "Tool result of computer_snapshot; runner-to-main messages contain ask_app with the Numbers bundle id.",
+      "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
+      "status": "automated",
+      "criteria": [
+        "The step result says the person was asked and the step can be retried.",
+        "The desktop app receives ask_app for the app."
+      ],
+      "source": {
+        "path": "qa/desktop-engine-inprocess/chat-device-status.harness.ts",
+        "line": null
+      },
+      "suite": "desktop-engine-inprocess"
+    },
+    {
+      "id": "desktop-chat-names-personal-use-off",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "The chat says to turn on personal use when it is off",
+      "given": "Engine journey test with a disposable PostgreSQL; the real SubKit Desktop runner (runRunner) runs in-process against the Engine, signed in as a desktop device of the person; the agent-desktop helper is the fake helper fixture.",
+      "action": "Personal use is switched off in SubKit Desktop; the person asks the chat to open amazon.de.",
+      "expected": "The turn offers no browser tools and the device status note says to turn on personal use.",
+      "readback": "Device row capabilities.personal is empty; the device status note of the turn.",
+      "channel": "Engine journey test (bun run verify journey) with the real desktop runner and the Engine database",
+      "status": "automated",
+      "criteria": [
+        "No device tool is offered.",
+        "The note says personal use is off and how to turn it on."
+      ],
+      "source": {
+        "path": "qa/desktop-engine-inprocess/chat-device-status.harness.ts",
+        "line": null
+      },
+      "suite": "desktop-engine-inprocess"
+    },
+    {
+      "id": "desktop-chat-names-desktop-offline",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "The chat says SubKit Desktop is offline",
+      "given": "The Engine of the release pin runs from the subject's assets on its own PostgreSQL with a scripted OpenAI-compatible model endpoint; the real SubKit Desktop runner bundle from the subject's assets (subkit-desktop-runner.cjs) runs as a desktop device of the person, enrolled through the person's session.",
+      "action": "The runner stops and its last heartbeat is a day old; the person asks the chat to open amazon.de.",
+      "expected": "The turn offers no browser tools and the device status note says SubKit Desktop is offline and to open it.",
+      "readback": "SQL device_runners.last_heartbeat_at before and after the runner stops; the tool palette and the device status note of the chat turn's model request; the runner's own states.",
+      "channel": "Black-box launcher suite: Engine HTTP API, the scripted model endpoint's recorded requests and SQL on the Engine database",
+      "status": "automated",
+      "criteria": [
+        "No device tool is offered.",
+        "The note names the offline device and the fix."
+      ],
+      "source": {
+        "path": "qa/desktop-chat-blackbox/cases.mjs",
+        "line": null
+      },
+      "suite": "launcher-qa14476-desktop-chat"
+    },
+    {
+      "id": "desktop-chat-payment-still-waits-for-owner",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "A payment step in the chat still waits for the person's security code",
+      "given": "The Engine of the release pin runs from the subject's assets on its own PostgreSQL with a scripted OpenAI-compatible model endpoint; the real SubKit Desktop runner bundle from the subject's assets (subkit-desktop-runner.cjs) runs as a desktop device of the person with personal use on, the shop allowed and a fake agent-browser tool that shows a synthetic checkout page; the person's card is in their vault.",
+      "action": "The chat reaches the payment step of a shop with browser_pay.",
+      "expected": "The step waits for the owner's security code; nothing is paid without it.",
+      "readback": "The fake browser's call log and device_commands (the device read the checkout page; no pay command and no input reached it); the person's pending payments over GET /v1/vault/payments; SQL vault_payments status and approved_at and the turn's pending confirmation in conversation_elicitations while the owner does not answer, and the payment after the owner answers its card with a plain yes without the code.",
+      "channel": "Black-box launcher suite: Engine HTTP API, the scripted model endpoint's recorded requests, the fake browser tool's call log and SQL on the Engine database",
+      "status": "automated",
+      "criteria": [
+        "browser_pay waits for the owner's security code."
+      ],
+      "source": {
+        "path": "qa/desktop-chat-blackbox/cases.mjs",
+        "line": null
+      },
+      "suite": "launcher-qa14476-desktop-chat"
+    },
+    {
+      "id": "desktop-personal-on-installs-browser",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "Turning on personal use installs the browser without allowing a website",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "action": "In a fresh profile, turn on Personal use in Settings and allow no website; wait for the install.",
+      "expected": "The browser runtime is installed under the app data folder and the device reports browser for personal use.",
+      "readback": "App data folder holds the installed browser runtime under browser/; local-allowances.json and GET /v1/devices (allowance_counts.site) show zero allowed websites; GET /v1/devices lists browser under capabilities.personal for the device this journey enrolled.",
+      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
+      "status": "automated",
+      "criteria": [
+        "The browser installs with zero allowed websites.",
+        "The device reports browser for personal use."
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2033
+      },
+      "suite": "desktop-nightly"
+    },
+    {
+      "id": "desktop-chat-opens-public-website-with-no-allowed-sites",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "The chat opens a public website on the Mac without an allowance",
+      "given": "The Engine of the release pin runs from the subject's assets on its own PostgreSQL with a scripted OpenAI-compatible model endpoint; the real SubKit Desktop runner bundle from the subject's assets (subkit-desktop-runner.cjs) runs as a desktop device of the person with personal use on, no allowed website and a fake agent-browser tool that shows a synthetic page.",
+      "action": "With personal use on and no allowed website, ask the chat to open https://example.com.",
+      "expected": "The page opens in the SubKit browser without an ask, and no website is added to the allowances.",
+      "readback": "device_commands browser.open done and the fake browser opened https://example.com; the tool result the model got back; no chat card, no confirmation (conversation_elicitations) and no ask from the runner to the Desktop app; GET /v1/devices allowance_counts before and after the step (site stays 0) and the device's website allowances stay empty.",
+      "channel": "Black-box launcher suite: Engine HTTP API (chat cards, GET /v1/devices), the scripted model endpoint's recorded requests, the fake browser tool's call log, the runner's messages to the Desktop app and SQL on the Engine database",
+      "status": "automated",
+      "criteria": [
+        "A public https website opens without an allowance or ask.",
+        "The allowances stay unchanged."
+      ],
+      "source": {
+        "path": "qa/desktop-chat-blackbox/browser-cases.mjs",
+        "line": null
+      },
+      "suite": "launcher-qa14476-desktop-chat"
+    },
+    {
+      "id": "desktop-private-address-refused-without-ask",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "A private address stays refused in the chat",
+      "given": "The Engine of the release pin runs from the subject's assets on its own PostgreSQL with a scripted OpenAI-compatible model endpoint; the real SubKit Desktop runner bundle from the subject's assets (subkit-desktop-runner.cjs) runs as a desktop device of the person with personal use on, no allowed website and a fake agent-browser tool that shows a synthetic page.",
+      "action": "Ask the chat to open http://192.168.1.10.",
+      "expected": "The step is refused with private_address and no ask appears.",
+      "readback": "Tool result and device command code private_address; the fake browser never opened 192.168.1.10; no chat card, no confirmation (conversation_elicitations) and no ask from the runner to the Desktop app.",
+      "channel": "Black-box launcher suite: Engine HTTP API (chat cards, GET /v1/devices), the scripted model endpoint's recorded requests, the fake browser tool's call log, the runner's messages to the Desktop app and SQL on the Engine database",
+      "status": "automated",
+      "criteria": [
+        "A private address is refused.",
+        "No ask appears."
+      ],
+      "source": {
+        "path": "qa/desktop-chat-blackbox/browser-cases.mjs",
+        "line": null
+      },
+      "suite": "launcher-qa14476-desktop-chat"
+    },
+    {
+      "id": "desktop-allow-app-from-ask-then-step-runs",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "Allowing an app in the ask lets the retried chat step run",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files; personal use on, the signed app given Accessibility and Screen Recording (taken back afterwards), one window of a signed third-party app with a team id (Google Chrome on the hosted image) that is not allowed, and a scripted chat model that lists the windows and reads that app's window.",
+      "action": "Ask the chat to read a window of an app that is not allowed; select Allow in the ask; the chat retries.",
+      "expected": "The ask names the app; after Allow the app is listed under Apps and the retried step reads the window.",
+      "readback": "The ask's texts through Accessibility name the app; the Engine's tool results to the model: the computer_snapshot of the app's window is done after Allow; local-allowances.json apps holds the bundle id with the team id codesign reports for the app; GET /v1/devices allowance_counts.app is one more than before the chat.",
+      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
+      "status": "known-failing",
+      "reason": "After Allow the step on the allowed app does not run. On the hosted macos-15 arm64 run 50792458198 (signed Desktop v14.18.6) the ask \"Allow SubKit to use “Google Chrome”?\" named the app and was answered with Allow; local-allowances.json recorded com.google.Chrome with team id EQHXZ8M8AV and GET /v1/devices allowance_counts.app went from 0 to 1. The computer_snapshot of the Chrome window w-65 that the ask had held then returned ok false, status failed, error_code helper_action_not_supported, “The app refused the action. Nothing was sent.”, and read no window: the Desktop's native helper refused to read the window of the app the person had just allowed.",
+      "criteria": [
+        "The ask names the app.",
+        "After Allow the retried step runs.",
+        "The app keeps its signed identity in the allowances."
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2071
+      },
+      "suite": "desktop-nightly"
+    },
+    {
+      "id": "desktop-decline-app-ask-nothing-done",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "Declining the app ask leaves the app untouched",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files; personal use on, the signed app given Accessibility and Screen Recording (taken back afterwards), one window of a signed third-party app with a team id (Google Chrome on the hosted image) that is not allowed, and a scripted chat model that lists the windows and reads that app's window.",
+      "action": "Ask the chat to use an app that is not allowed; select Don’t allow.",
+      "expected": "The app is not added and the chat reports that nothing was sent.",
+      "readback": "The ask appears and is answered with Don’t allow; local-allowances.json apps has no entry for the bundle id and GET /v1/devices allowance_counts.app is unchanged; every Engine tool result for a step on the app's window is refused with nothing_changed and none read the window.",
+      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
+      "status": "automated",
+      "criteria": [
+        "The app is not added.",
+        "Nothing is sent to the app."
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2086
+      },
+      "suite": "desktop-nightly"
+    },
+    {
+      "id": "desktop-terminal-never-asked",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "Terminal is never offered in the ask",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files; personal use on, the signed app given Accessibility and Screen Recording (taken back afterwards), Terminal running with a window, one window of a signed third-party app that is not allowed (Google Chrome on the hosted image) as the control the listing offers, and a scripted chat model that lists the windows and reads a Terminal window only when one is offered.",
+      "action": "Ask the chat to type into Terminal.",
+      "expected": "The step is refused as a blocked app and no ask appears.",
+      "readback": "The Engine's tool results to the model: computer_apps offers no com.apple.Terminal window while it offers the control app to allow, and any step on a Terminal window is refused with blocked_app and reads nothing; an Accessibility probe of the Desktop sees no “Allow SubKit to use …” ask and no tool result says SubKit asked; local-allowances.json apps has no Terminal entry and GET /v1/devices allowance_counts.app is unchanged.",
+      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
+      "status": "automated",
+      "criteria": [
+        "Terminal is refused.",
+        "No ask appears."
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2137
+      },
+      "suite": "desktop-nightly"
+    },
+    {
+      "id": "desktop-new-website-keeps-runner-running",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "Allowing a website keeps an open chat browser session running",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files; personal use on with no website and the Websites tab open, the browser runtime installed (the device reports browser for personal use), a page server of the harness on the Mac's local-network address, and a scripted chat model that opens https://example.com, tries the local address, waits until the website was added and opens it again.",
+      "action": "While a chat browser step has a page open, add a website under Websites.",
+      "expected": "The runner keeps running and the open page stays open; the new website applies to the next step.",
+      "readback": "The Desktop app log has no runner.start or runner.exit between the result of the open page and the result of the step after the website was added; that step opens the local address that was refused before, the page server receives its request after the add; local-allowances.json sites holds the origin and GET /v1/devices allowance_counts.site is one more.",
+      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
+      "status": "automated",
+      "criteria": [
+        "The runner does not restart.",
+        "The new website applies at once."
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2151
+      },
+      "suite": "desktop-nightly"
+    },
+    {
+      "id": "desktop-allowed-app-survives-relaunch",
+      "surface": "desktop",
+      "persona": "Desktop user who lets SubKit act on their Mac from the chat",
+      "goal": "An app allowed from the ask is still allowed after a relaunch",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files; personal use on, the signed app given Accessibility and Screen Recording (taken back afterwards), one window of a signed third-party app with a team id (Google Chrome on the hosted image) that is not allowed, and a scripted chat model that lists the windows and reads that app's window.",
+      "action": "Allow an app from the ask, quit and relaunch SubKit Desktop, ask the chat to use the app again.",
+      "expected": "The app is listed under Apps after the relaunch and the step runs without a new ask.",
+      "readback": "Before the quit local-allowances.json holds the app allowed from the ask; after SubKit Desktop is quit and relaunched on the same profile, the relaunched process's local-allowances.json still holds its bundle id and team id, the second chat's computer_apps offers its window without needs_allowance, GET /v1/devices allowance_counts.app equals the count after Allow, an Accessibility probe sees no new ask and no tool result says SubKit asked.",
+      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
+      "status": "automated",
+      "criteria": [
+        "The app stays allowed after a relaunch.",
+        "No new ask appears."
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2165
+      },
+      "suite": "desktop-nightly"
     }
   ]
 }

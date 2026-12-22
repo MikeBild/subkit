@@ -85,3 +85,42 @@ describe("a key for an MCP server", () => {
     expect(html).toContain('id="create-header-name"');
   });
 });
+
+describe("an account sign-in for an MCP server", () => {
+  function accountFields(target: "mcp" | "web", signIn: "account" | "key", clientId = "") {
+    return render(
+      <ConnectorSignInFields
+        idPrefix="create"
+        testId="signin"
+        target={target}
+        signIn={signIn}
+        onSignIn={() => {}}
+        secret=""
+        onSecret={() => {}}
+        keepsKey={false}
+        keepsClientSecret={false}
+        oauth={{ ...EMPTY_OAUTH_CLIENT, clientId }}
+        onOAuth={() => {}}
+        callbackUrl="https://subkit.example.com/v1/oauth/callback"
+      />,
+    );
+  }
+
+  test("offers an optional client ID with its optional secret", () => {
+    const html = accountFields("mcp", "account", "public-app");
+    expect(html).toContain('id="create-mcp-client-id"');
+    expect(html).toContain('value="public-app"');
+    expect(html).toContain("Client-ID (optional)");
+    expect(html).toMatch(
+      /id="create-mcp-client-secret"[^>]*type="password"|type="password"[^>]*id="create-mcp-client-secret"/,
+    );
+    expect(html).not.toContain('id="create-issuer"');
+    expect(html).not.toContain('id="create-client-secret"');
+    expect(html).not.toContain('id="create-callback"');
+  });
+
+  test("is not offered for a key or a web service", () => {
+    expect(accountFields("mcp", "key")).not.toContain('id="create-mcp-client-id"');
+    expect(accountFields("web", "account")).not.toContain('id="create-mcp-client-id"');
+  });
+});

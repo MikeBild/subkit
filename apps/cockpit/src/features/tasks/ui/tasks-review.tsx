@@ -63,6 +63,9 @@ export function TaskReviewSection({
       ) : (
         <p className="my-3 text-sm">{t("tasks.review.line")}</p>
       )}
+      <p className="mb-3 text-sm text-muted-foreground" data-testid="task-review-once">
+        {t("tasks.review.once")}
+      </p>
       {decide.isError ? (
         <ErrorNotice
           {...failure}

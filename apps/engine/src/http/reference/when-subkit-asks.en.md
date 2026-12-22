@@ -24,7 +24,7 @@ These rules only cover requests to external systems (connector calls, external M
 
 - **Existing resources you did not adopt.** A connector, workflow, or task created before you saved the rules keeps asking until you select it under **Apply to existing resources**.
 - **“Ask before writing”.** If this personal rule is on, a single connector call or external MCP tool asks before it writes, even when the workspace allows it without asking. A saved workflow run from chat whose writes a rule fully covers still starts without a question.
-- **Changes to SubKit itself.** Saving a task, changing a workflow, or restoring a version from an AI client over MCP is not a request to an external system, so it asks. The next section shows how an administrator lets reversible changes run without asking. Deleting, revoking, and accepting proposals always ask and cannot be switched off.
+- **Changes to SubKit itself.** Saving a task, changing a workflow, signing in to a service or changing a setting is not a request to an external system. **How often SubKit asks** below decides these. Entering credentials always asks and cannot be switched off.
 
 ### Full connector responses to external clients (Egress)
 
@@ -32,42 +32,51 @@ These rules only cover requests to external systems (connector calls, external M
 
 Egress defaults to **Ask** in every workspace, including existing workspaces and connectors that have not been adopted into operational rules. An administrator changes it under **Settings → Team & costs → Rules**, at workspace, driver, connector or action level. The most specific matching Egress row wins; an operational Allow does not override Egress Ask. Changes are audited.
 
-A full read in a Cockpit conversation or a task run follows Read, independently of Egress. The **Allow changes to SubKit from AI clients without asking** switch does not cover connector reads. Workflow version confirmation and revocation, **Ask before writing**, inline credentials and the execution-data transfer guard keep their own checks.
+A full read in a Cockpit conversation or a task run follows Read, independently of Egress. **How often SubKit asks** does not cover connector reads. Workflow version confirmation and revocation, **Ask before writing**, inline credentials and the execution-data transfer guard keep their own checks.
 
-`read_file` follows Egress for an MCP client or an API-key caller. A file stored from a connector response follows that connector’s Egress rule; every other file (uploads, workflow outputs) follows the workspace Egress rule. Allow at connector, driver or workspace level to read without a question; an action-level row for the original call does not cover `read_file`. In a Cockpit conversation and a task run, `read_file` needs only `file:read`.
+`read_file` follows Egress for an MCP client or an API-key caller. A file stored from a connector response follows that connector’s Egress rule; every other file (uploads, workflow outputs) follows the workspace Egress rule. Allow at connector, driver or workspace level to read without a question; an action-level row for the original call does not cover `read_file`. In a Cockpit conversation and a task run, `read_file` needs only `file:read`. `download_file`, which returns a short-lived download link to the original file, follows the same rule and the same approval flow.
 
 The same rule applies to downloading the bytes with `GET /v1/files/{id}/content` and `GET /v1/files/{id}/versions/{version}/content` when you call with an API key, an MCP OAuth token or an exchanged token. When the rule allows the download, the file comes right away. When it asks, the route answers like `POST /v1/connectors/{id}/call` with `409 approval_required` and `details.needs_confirm`, `reason`, `approval_id` and `approval_url`; nothing is downloaded. The approval covers a `read_file` call on that file: once a person allows it, your client runs it with `confirm_tool_call` and receives the file’s text. If the person declines, nothing runs. For bytes without a question, for example files over 32 MB, allow Egress at connector, driver or workspace level. In the Cockpit, in SubKit Desktop and in a task run, the download still needs only `file:read`.
 
 When Egress asks, `needs_confirm` includes `reason` with `class: "egress"`, `rule_id`, `scope` and `change_url`. Open `change_url` to find the deciding row in Rules. A rule-based skip records `tool_policy.confirmation_skipped` with the class, rule ID and actor. To revoke an Egress Allow, change or remove its row and check the inherited state; the next call uses the resulting rule.
 
-### Changes to SubKit from AI clients
+### How often SubKit asks
 
-By default, every change an AI client such as Claude or ChatGPT makes to SubKit itself over MCP asks for an approval link. As an administrator you can let reversible changes run without that link:
+As an administrator, open **Settings → Team & costs → Rules** and go to **How often SubKit asks**. Pick one of three profiles:
 
-1. Open **Settings → Team & costs → Rules**.
-2. At the bottom of the page, turn on **Allow changes to SubKit from AI clients without asking**.
+| Profile | What it does |
+| --- | --- |
+| **Careful** | Asks before every kind below, also before signing in to a service. |
+| **Standard** | Asks before every kind below except signing in. New workspaces start here. |
+| **Quick** | Runs every kind below without asking, except **Deleting and revoking**: that row stays as you set it. Requests to external systems and data for AI clients keep their own rules. |
 
-The setting is off in every new workspace. Only administrators in a browser session see and change it, and the audit trail records each change as `workspace.mcp_change_approvals_changed`.
+Below the profiles, a table shows one row per kind with **Ask** or **Allow**. Change a single row and the profile reads **Custom**. The setting applies the same way in the Cockpit chat, in AI clients over MCP, in Slack, Google Chat and Telegram, in the terminal and in task runs.
 
-The setting only covers tools an AI client calls directly over MCP, outside a conversation. Each tool belongs to exactly one class:
+| Kind | Tools |
+| --- | --- |
+| **Changes in SubKit** | `save_task`, `update_workflow`, `restore_workflow_version`, `create_schedule`, `update_schedule`, `create_knowledge_source`, `update_knowledge_source`, `analyze_knowledge_source`, `create_skill_draft`, `update_skill`, `revise_skill`, `import_connector_from_spec`, `save_connector_draft`, `update_tenant_branding`, `create_intake_proposal`, `revise_intake_proposal`, `move_intake_item`, `restore_intake_item`, `set_default_intake_category`, `resolve_capability_gap`, `manage_service_package_skill`, `manage_service_package_workflow` |
+| **Signing in to services** | `authenticate_oauth`. Your own sign-in in the browser is the confirmation, so **Standard** does not ask a second time. |
+| **Changes to connectors** | `update_connector`, `promote_connector`, `enroll_service_package_connector` |
+| **Settings, rights and proposals** | `subkit_update_setting`, `edit_role`, `update_subscription`, `approve_patch_candidate`, `approve_skill_candidate`, `reject_skill_candidate`, `approve_discovery_artifact`, `publish_skill`, `apply_package_import`, `reset_tenant_branding` |
+| **Rerunning and stopping runs** | `rerun_execution`, `abort_task_run` |
+| **Deleting and revoking** | Every `delete_*`, `discard_intake_items`, `revoke_api_key`, `revoke_portal_token` |
 
-| Class | Tools | With the setting on |
-| --- | --- | --- |
-| Reversible | `save_task`, `update_workflow`, `restore_workflow_version`, `create_schedule`, `update_schedule`, `create_knowledge_source`, `update_knowledge_source`, `analyze_knowledge_source`, `create_skill_draft`, `update_skill`, `revise_skill`, `import_connector_from_spec`, `save_connector_draft`, `update_tenant_branding`, `create_intake_proposal`, `revise_intake_proposal`, `move_intake_item`, `restore_intake_item`, `set_default_intake_category`, `resolve_capability_gap` | Runs without an approval link. |
-| Always asks | Every `delete_*`, `revoke_api_key`, `revoke_portal_token`, `approve_patch_candidate`, `approve_skill_candidate`, `reject_skill_candidate`, `approve_discovery_artifact`, `publish_skill`, `apply_package_import`, `discard_intake_items`, `abort_task_run`, `reset_tenant_branding`, `create_api_key`, `authenticate_oauth`, `enroll_service_package_connector`, `update_connector`, `promote_connector`, `update_subscription`, `edit_role`, `subkit_update_setting` | Still asks. These tools delete, revoke, accept or publish proposals, or change credentials, access rights, settings, event targets, or production. |
-| Not a change | `run_workflow`, `run_task`, `rerun_execution`, `export_diagnostic_context`, `export_tenant_package`, `load_skill`, `save_learning`, `propose_workflow_repair` | Unchanged. Runs and exports follow their own rules. |
+**Deleting and revoking** asks until you set its row to **Allow**. No profile does that for you: **Careful** and **Standard** set the row back to **Ask**, **Quick** leaves it as it is. Much of what these tools remove cannot be restored. The row only covers SubKit’s own tools. A `DELETE` request to an external system follows your rules for requests.
 
-Inside a new workflow, a public connector without a sign-in needs no step of its own: it moves to production together with the confirmation of the workflow, and the final card names it. Only a direct `promote_connector` call outside such a confirmation asks.
+Two more rows link to the rules above, because they are set per connector: **Requests to external systems** and **Data for AI clients (Egress)**.
 
-A reversible change still asks when:
+These kinds always ask, under every profile:
 
-- its inputs contain credentials, for example a key, a token, or a password,
-- the person behind the client turned on **Ask before writing** themselves,
-- the AI client runs inside a conversation or a task run.
+- **Entering credentials**: `create_api_key`, and any call whose inputs contain a key, a token or a password.
+- **Payments, sending and new accounts on a device**: SubKit Desktop asks before these itself.
 
-Every change that runs without a link is recorded as `approval.skipped_by_policy` with the tool, the target, the reason `reversible_change`, and the policy `approvals.mcp_changes_without_grant`. When a change still asks, the **Why a decision is needed** section of the approval page links to this setting if it would cover the change.
+An allowed kind still asks for a person who chose **Ask before writing** themselves. A conversation set to ask before a tool also keeps asking.
 
-Over the HTTP API, administrators read the setting with `GET /v1/workspace/mcp-change-approvals` and change it with `PUT /v1/workspace/mcp-change-approvals` and the body `{"without_grant": true}`. Both routes need an administrator browser session.
+Every action that runs without asking is recorded as `approval.skipped_by_policy` with the tool, the target, the kind as reason and the policy `approvals.classes`. Each change of the setting is recorded as `workspace.approval_classes_changed`. When an action still asks, **Why a decision is needed** on the approval page names its kind and links to **How often SubKit asks**, or says that the kind always asks.
+
+Inside a new workflow, a public connector without a sign-in needs no step of its own: it moves to production together with the confirmation of the workflow, and the final card names it. Only a direct `promote_connector` call outside such a confirmation follows **Changes to connectors**.
+
+Over the HTTP API, administrators read the setting with `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` takes either `{"profile": "careful" | "standard" | "quick"}` or `{"classes": {...}}` with `ask` or `allow` for each of `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` and `delete_revoke`. Both routes need an administrator browser session.
 
 ### The approval link from an AI client
 
@@ -79,11 +88,11 @@ When an AI client such as Claude or ChatGPT calls a tool over MCP that needs a d
 | **Connector** or **Workflow** | The target, with its name and slug. |
 | **Environment** | `dev` or `prod` of the target, or “Whole workspace” when the action is not tied to an environment. |
 | **Inputs** | Up to eight identifying inputs: IDs, slugs, name, environment, version, and method. Everything else, such as paths, SQL, message text, and credentials, is only counted. |
-| **Why a decision is needed** | The reason, with a link to the setting that controls it, or a note that this action always asks. For a reversible change from an AI client, the link opens **Allow changes to SubKit from AI clients without asking**. |
+| **Why a decision is needed** | The reason, with a link to the setting that controls it, or a note that this kind always asks. For a kind from **How often SubKit asks**, the page names the kind and the link opens that table. |
 
 **Always allow this connector and action** is available to administrators for an Egress approval. It saves an action-scoped Egress Allow row in **Settings → Rules**, without expiry or a daily limit, and approves the pending call. Remove that row to revoke it. If the rules or connector changed while the page was open, request a fresh approval. Read and Write rules and other guards still apply.
 
-**Allow once** permits exactly this one call. The client then calls `confirm_tool_call` to run it. The audit trail records `approval.requested` with the tool, the reason, and whether the action always asks.
+**Allow once** permits exactly this one call. The client then calls `confirm_tool_call` to run it. The audit trail records `approval.requested` with the tool, the reason and the kind of the action.
 
 ### How SubKit decides
 
@@ -180,7 +189,7 @@ If you want to confirm every write that isn’t confirmed yet yourself, turn on 
 
 From then on SubKit asks before a step that saves, sends, creates or changes something and isn’t confirmed yet, even when your request covers it. Reading still follows Read rules; full connector responses to external clients also follow Egress. Your saved rules keep applying, and so does an approval for live runs: a workflow version you confirmed keeps running without a question until you revoke it, and asks again only when its effects grow. The setting applies only to you: in every conversation, to tools an AI client calls on your behalf over MCP, and to direct tool calls, also with your own API key. It does not apply to a system account and its keys, because no person stands behind them. Task runs started by their schedule follow their request and their standing permission.
 
-Until you choose yourself, the switch follows the workspace. If an administrator turned on **Allow changes to SubKit from AI clients without asking**, **Rules** shows “Follows the workspace – changes from AI clients without asking” with a link to that setting, and the switch is off. Other writes still ask. Switch it on if changes from AI clients should ask you first too; your own choice always wins.
+Until you choose yourself, the switch follows the workspace and shows the value that applies; **Rules** says so below it. Changes in SubKit then follow **How often SubKit asks**, and requests to external systems follow the workspace rules. Once you switch it on or off, your choice wins. **Follow the workspace** sets it back.
 
 ### Confirmed workflows, held runs and where you confirm
 
@@ -237,7 +246,7 @@ The check is strict on purpose and asks when in doubt. It still is not an unders
 
 ### The same over the HTTP API
 
-Rules belong to a person. A system account has none, and the routes answer it with `403 person_required`. You set **Ask before writing** with `PUT /v1/identity/me/setup` and the field `ask_before_writing`.
+Rules belong to a person. A system account has none, and the routes answer it with `403 person_required`. You set **Ask before writing** with `PUT /v1/identity/me/setup` and the field `ask_before_writing`; `null` follows the workspace again.
 
 | Route | Does |
 | --- | --- |

@@ -16,7 +16,7 @@ import { draftApprovalDecision, workflowApprovalDecision } from "../execution/in
 import { boundaryEffectsOf, pairApprovalRequired } from "../identity/index.ts";
 import { invalidateTenantState } from "../operator/index.ts";
 import { can } from "../rbac/evaluator.ts";
-import { createScheduleLocked } from "../scheduler/repo.ts";
+import { createScheduleLocked, releaseDraftSchedules } from "../scheduler/repo.ts";
 import { inboundHookDeliveryRate } from "../scheduler/workflow-automation-view.ts";
 import { suggestAuthorityBounds } from "../workflows/authority-suggestions.ts";
 import { workflowJsonDigest } from "../workflows/canonical-json.ts";
@@ -816,6 +816,7 @@ export async function finalizeConfirmedReview(
         });
         schedule_id = schedule.row.id;
       }
+      await releaseDraftSchedules(tx, p.tenant_id, p.conversation_id);
       const [completed] = await tx
         .update(workflowReviewReceipts)
         .set({

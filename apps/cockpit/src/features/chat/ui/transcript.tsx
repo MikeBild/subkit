@@ -27,6 +27,7 @@ import { useI18n } from "@/lib/i18n-context";
 import type { ChatLookups } from "../hooks/lookups";
 import type { ChatQuestions } from "../hooks/questions";
 import { useSignInFinished } from "../hooks/sign-in-finished";
+import { useTelegramOffer } from "../hooks/telegram-offer";
 import type { ChatTurn } from "../hooks/turn";
 import { oauthSignInCompletes } from "../model/approval";
 import {
@@ -40,7 +41,7 @@ import type { DecisionFailure } from "../model/decision-failure";
 import { askAgainCallId } from "../model/expired-request";
 import { NO_LIVE_REVIEWS, textFromPart } from "../model/labels";
 import { reauthToResume } from "../model/reauth";
-import { runApprovalAnchors } from "../model/run-approval";
+import { repeatedAbstentions, runApprovalAnchors } from "../model/run-approval";
 import { optimisticUiMessage } from "../model/session";
 import { skillFromAnswerPrompt } from "../model/skill-from-answer";
 import { messageIdFromHash, tasksBySourceMessage } from "../model/source-tasks";
@@ -63,6 +64,7 @@ import { MessageTasks } from "./message-tasks";
 import { FollowSubmittedTurn } from "./parts";
 import { CHAT_INDENT, CHAT_TURN_GAP } from "./rhythm";
 import { SecretOnceCard } from "./secret-once-card";
+import { TelegramOffer } from "./telegram-offer";
 
 export function ChatTranscript({
   turn,
@@ -112,6 +114,7 @@ export function ChatTranscript({
     () => tasksBySourceMessage(sourceTasks.data?.items ?? []),
     [sourceTasks.data],
   );
+  const telegramOffer = useTelegramOffer(sourceTasks.data?.items ?? []);
   const hasMessages = messages.length > 0;
   useEffect(() => {
     const target = hasMessages ? messageIdFromHash(window.location.hash) : null;
@@ -166,6 +169,7 @@ export function ChatTranscript({
     ),
   );
   const runApprovals = runApprovalAnchors(transcriptTools);
+  const abstentionRepeats = repeatedAbstentions(messages);
   const askAgainId = pendingToolCallIds.size > 0 ? null : askAgainCallId(transcriptTools);
   useSignInFinished((finished) => {
     if (pendingDecision && oauthSignInCompletes(pendingDecision, finished)) {
@@ -334,6 +338,7 @@ export function ChatTranscript({
                         onOpenFile={openStoredFile}
                         liveReviews={liveReviewCalls}
                         runApprovalFor={(callId) => runApprovals.get(callId) ?? null}
+                        repeatedAbstention={(callId) => abstentionRepeats.get(callId) ?? null}
                         onSuggest={onSuggest}
                         onAutomationAdjust={(workflowId) =>
                           void submitTurn(t("authority.adjustPrompt"), [
@@ -403,6 +408,9 @@ export function ChatTranscript({
                         tasks={tasksByMessage.get(message.id) ?? []}
                         testId={`chat-message-${index}-tasks`}
                       />
+                      {telegramOffer.messageId === message.id ? (
+                        <TelegramOffer onClose={telegramOffer.close} />
+                      ) : null}
                     </MessageScrollerItem>
                   )}
                   {index === playbookPlacement.inlineIndex ? playbookSummary : null}

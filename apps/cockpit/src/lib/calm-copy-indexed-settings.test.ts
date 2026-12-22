@@ -9,7 +9,7 @@ import { CATALOGS } from "./i18n";
 
 for (const form of ["indexed", "correlated"])
   test(`R8 Settings preserves feasible missing and supplied alternatives: ${form}`, () => {
-    const path = "../features/settings/mcp-change-approvals.tsx";
+    const path = "../features/settings/approval-classes.tsx";
     const original = readFileSync(new URL(path, import.meta.url), "utf8");
     for (const supplied of [false, true]) {
       const expression = supplied ? '{origin:"https://fixture.invalid"}' : "{}";
@@ -21,10 +21,10 @@ for (const form of ["indexed", "correlated"])
         const values: readonly [Record<string,string>] = [invalid ? ${expression} : {origin:"https://fixture.invalid"}] as const;`,
         )
         .replace(
-          't("workspace.mcpChanges.loadFailed")',
+          't("workspace.approvalClasses.loadFailed")',
           form === "indexed"
             ? 't("workspace.approvals.httpTargetInvalid", values[0])'
-            : `t(invalid ? "workspace.approvals.httpTargetInvalid" : "workspace.mcpChanges.loadFailed", invalid ? ${expression} : {})`,
+            : `t(invalid ? "workspace.approvals.httpTargetInvalid" : "workspace.approvalClasses.loadFailed", invalid ? ${expression} : {})`,
         );
       const runtime = settingsRuntimeRender(source, ["fixture", "other", "origin-missing"]);
       for (const render of runtime.renders) {
@@ -32,7 +32,9 @@ for (const form of ["indexed", "correlated"])
           render.tenant === "origin-missing" && !supplied,
         );
         if (form === "correlated" && render.tenant !== "origin-missing")
-          expect(render.html).toContain(CATALOGS[render.locale]["workspace.mcpChanges.loadFailed"]);
+          expect(render.html).toContain(
+            CATALOGS[render.locale]["workspace.approvalClasses.loadFailed"],
+          );
         else if (render.tenant !== "origin-missing" || supplied)
           expect(render.html).toContain("https://fixture.invalid");
       }

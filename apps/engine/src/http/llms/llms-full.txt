@@ -1097,7 +1097,11 @@ When Egress asks, `needs_confirm` includes `reason` with `class: "egress"`, `rul
 
 A connector response can carry a file: a PDF download, or an attachment that a JSON API such as Gmail returns as a base64 string. With `response_mode: "full"`, SubKit stores each file once in Files and puts a handle in the response instead of the bytes. The handle names `$file`, `filename`, `content_type`, `size_bytes` and `sha256`; the result also lists the files under `files`. The size of the attachment does not matter for this; the response limit `connectors.http.max_response_bytes` (100 MB by default) still protects the engine's memory.
 
-Read the text with `read_file`. It extracts the text of PDF, Word, PowerPoint and Excel files and returns it in parts: pass `offset` (or a PDF `page`) and continue with `next_offset` until it is `null`. Text extraction reads files up to 32 MB; for larger files the error names the size and the download path `/v1/files/{id}/content`. `read_file` needs the `file:read` permission and follows Egress: a file from a connector response follows that connector’s Egress rule, any other file the workspace Egress rule.
+Read the text with `read_file`. It extracts the text of PDF, Word, PowerPoint and Excel files and returns it in parts: pass `offset` (or a PDF `page`) and continue with `next_offset` until it is `null`. Text extraction reads files up to 32 MB; for larger files the error names the size and points to `download_file`. `read_file` needs the `file:read` permission and follows Egress: a file from a connector response follows that connector’s Egress rule, any other file the workspace Egress rule.
+
+For the original file, call `download_file` with the `$file` reference: for a scanned PDF without a text layer (`file_no_text_layer`), an image (`file_not_text`) or a file over 32 MB. It returns a `download_url` that works without signing in for 10 minutes, so your AI client or a person can fetch the bytes once. `download_file` needs `file:read` and follows the same Egress rule as `read_file`. The link stops working when it expires, when the file is replaced, flagged by the malware scan or deleted, or when the account that created it is disabled. Creating the link records `file.download_link_created`; each download records `file.downloaded` with the same `link_id`. SubKit builds the link from its public address (`server.public_base_url`); without one, `download_file` answers `download_link_unavailable`.
+
+The `file://{id}` resource runs the same checks as `read_file`. It sends a file up to 8 MB when Egress allows it; when Egress asks, or for a larger file, it refuses and points to `download_file`.
 
 `shape` and `sample` store nothing. They describe a file under `binary_content` (type and size) and tell you to repeat the call with `response_mode: "full"`, so the Egress rule still decides whether the content may leave SubKit.
 
@@ -2896,7 +2900,7 @@ The task page shows the state of the latest run and one recommended action.
 | **waiting for you** | The run has a question, needs your approval, was interrupted or made no progress. | **Answer** |
 | **sleeping until …** | The run set a time to look again, for example when a reply is expected. | Nothing. It continues on its own. |
 | **result ready** | The work is done and waits for your confirmation. | **Review result** |
-| **done** | You confirmed the result. | Nothing. |
+| **done** | You confirmed the result, or the run finished on its own because you confirmed a result of the same setup before. | Nothing. |
 | **aborted** | You or an admin stopped the run, or the task changed. | Start a new run if you need one. |
 | **failed** | Something broke that the run could not recover from, or the run reached its round limit or its time limit without a result. | Open the run, read the reason, start a new run. After a reached limit: **Start again**. |
 
@@ -2930,7 +2934,19 @@ When all steps are done, the state reads **result ready** and you get a notice. 
 3. Select **Looks good** to confirm. The state changes to **done**.
 4. Or select **Needs more work**. The run is told that the result is not enough yet and keeps working. Write into its conversation what is missing. It does not present the same result again unchanged.
 
-Only a person confirms or sends back a result, signed in to the Cockpit in the browser. It does not work with an API key, in the `subkit` command line or from an AI client, and SubKit cannot confirm its own work.
+Only a person confirms or sends back a result, signed in to the Cockpit in the browser. It does not work with an API key, in the `subkit` command line or from an AI client.
+
+### Confirm once per setup
+
+You confirm a task’s result once, after you set the task up. Every later run of the same setup then finishes on its own: the state goes straight to **done** without a new notice, and the run shows that it finished because of your earlier confirmation. The audit trail records the run that carries the confirmation.
+
+SubKit asks you again only when something you decided has changed:
+
+- **You change the task.** A new goal, criterion, plan, binding, environment, schedule, limit or owner is a new setup. Its first result waits for you again.
+- **You send a result back.** After **Needs more work**, the reworked result waits for you, and so does every later result until you confirm one again.
+- **The first run is still open.** As long as you have not confirmed any result of the setup, every run waits for you. Once you confirm one, SubKit also finishes the other open results of the same setup.
+
+A result that SubKit finished on its own never counts as a confirmation for later runs. Every chain leads back to a result a person confirmed.
 
 A result you have not confirmed does not stop the schedule. The next run of a daily task starts tomorrow even if yesterday’s result is still open. **Needs more work** is only possible while no newer run is open and the task has not been changed or paused since.
 
@@ -3223,7 +3239,7 @@ These rules only cover requests to external systems (connector calls, external M
 
 - **Existing resources you did not adopt.** A connector, workflow, or task created before you saved the rules keeps asking until you select it under **Apply to existing resources**.
 - **“Ask before writing”.** If this personal rule is on, a single connector call or external MCP tool asks before it writes, even when the workspace allows it without asking. A saved workflow run from chat whose writes a rule fully covers still starts without a question.
-- **Changes to SubKit itself.** Saving a task, changing a workflow, or restoring a version from an AI client over MCP is not a request to an external system, so it asks. The next section shows how an administrator lets reversible changes run without asking. Deleting, revoking, and accepting proposals always ask and cannot be switched off.
+- **Changes to SubKit itself.** Saving a task, changing a workflow, signing in to a service or changing a setting is not a request to an external system. **How often SubKit asks** below decides these. Entering credentials always asks and cannot be switched off.
 
 ### Full connector responses to external clients (Egress)
 
@@ -3231,42 +3247,51 @@ These rules only cover requests to external systems (connector calls, external M
 
 Egress defaults to **Ask** in every workspace, including existing workspaces and connectors that have not been adopted into operational rules. An administrator changes it under **Settings → Team & costs → Rules**, at workspace, driver, connector or action level. The most specific matching Egress row wins; an operational Allow does not override Egress Ask. Changes are audited.
 
-A full read in a Cockpit conversation or a task run follows Read, independently of Egress. The **Allow changes to SubKit from AI clients without asking** switch does not cover connector reads. Workflow version confirmation and revocation, **Ask before writing**, inline credentials and the execution-data transfer guard keep their own checks.
+A full read in a Cockpit conversation or a task run follows Read, independently of Egress. **How often SubKit asks** does not cover connector reads. Workflow version confirmation and revocation, **Ask before writing**, inline credentials and the execution-data transfer guard keep their own checks.
 
-`read_file` follows Egress for an MCP client or an API-key caller. A file stored from a connector response follows that connector’s Egress rule; every other file (uploads, workflow outputs) follows the workspace Egress rule. Allow at connector, driver or workspace level to read without a question; an action-level row for the original call does not cover `read_file`. In a Cockpit conversation and a task run, `read_file` needs only `file:read`.
+`read_file` follows Egress for an MCP client or an API-key caller. A file stored from a connector response follows that connector’s Egress rule; every other file (uploads, workflow outputs) follows the workspace Egress rule. Allow at connector, driver or workspace level to read without a question; an action-level row for the original call does not cover `read_file`. In a Cockpit conversation and a task run, `read_file` needs only `file:read`. `download_file`, which returns a short-lived download link to the original file, follows the same rule and the same approval flow.
 
 The same rule applies to downloading the bytes with `GET /v1/files/{id}/content` and `GET /v1/files/{id}/versions/{version}/content` when you call with an API key, an MCP OAuth token or an exchanged token. When the rule allows the download, the file comes right away. When it asks, the route answers like `POST /v1/connectors/{id}/call` with `409 approval_required` and `details.needs_confirm`, `reason`, `approval_id` and `approval_url`; nothing is downloaded. The approval covers a `read_file` call on that file: once a person allows it, your client runs it with `confirm_tool_call` and receives the file’s text. If the person declines, nothing runs. For bytes without a question, for example files over 32 MB, allow Egress at connector, driver or workspace level. In the Cockpit, in SubKit Desktop and in a task run, the download still needs only `file:read`.
 
 When Egress asks, `needs_confirm` includes `reason` with `class: "egress"`, `rule_id`, `scope` and `change_url`. Open `change_url` to find the deciding row in Rules. A rule-based skip records `tool_policy.confirmation_skipped` with the class, rule ID and actor. To revoke an Egress Allow, change or remove its row and check the inherited state; the next call uses the resulting rule.
 
-### Changes to SubKit from AI clients
+### How often SubKit asks
 
-By default, every change an AI client such as Claude or ChatGPT makes to SubKit itself over MCP asks for an approval link. As an administrator you can let reversible changes run without that link:
+As an administrator, open **Settings → Team & costs → Rules** and go to **How often SubKit asks**. Pick one of three profiles:
 
-1. Open **Settings → Team & costs → Rules**.
-2. At the bottom of the page, turn on **Allow changes to SubKit from AI clients without asking**.
+| Profile | What it does |
+| --- | --- |
+| **Careful** | Asks before every kind below, also before signing in to a service. |
+| **Standard** | Asks before every kind below except signing in. New workspaces start here. |
+| **Quick** | Runs every kind below without asking, except **Deleting and revoking**: that row stays as you set it. Requests to external systems and data for AI clients keep their own rules. |
 
-The setting is off in every new workspace. Only administrators in a browser session see and change it, and the audit trail records each change as `workspace.mcp_change_approvals_changed`.
+Below the profiles, a table shows one row per kind with **Ask** or **Allow**. Change a single row and the profile reads **Custom**. The setting applies the same way in the Cockpit chat, in AI clients over MCP, in Slack, Google Chat and Telegram, in the terminal and in task runs.
 
-The setting only covers tools an AI client calls directly over MCP, outside a conversation. Each tool belongs to exactly one class:
+| Kind | Tools |
+| --- | --- |
+| **Changes in SubKit** | `save_task`, `update_workflow`, `restore_workflow_version`, `create_schedule`, `update_schedule`, `create_knowledge_source`, `update_knowledge_source`, `analyze_knowledge_source`, `create_skill_draft`, `update_skill`, `revise_skill`, `import_connector_from_spec`, `save_connector_draft`, `update_tenant_branding`, `create_intake_proposal`, `revise_intake_proposal`, `move_intake_item`, `restore_intake_item`, `set_default_intake_category`, `resolve_capability_gap`, `manage_service_package_skill`, `manage_service_package_workflow` |
+| **Signing in to services** | `authenticate_oauth`. Your own sign-in in the browser is the confirmation, so **Standard** does not ask a second time. |
+| **Changes to connectors** | `update_connector`, `promote_connector`, `enroll_service_package_connector` |
+| **Settings, rights and proposals** | `subkit_update_setting`, `edit_role`, `update_subscription`, `approve_patch_candidate`, `approve_skill_candidate`, `reject_skill_candidate`, `approve_discovery_artifact`, `publish_skill`, `apply_package_import`, `reset_tenant_branding` |
+| **Rerunning and stopping runs** | `rerun_execution`, `abort_task_run` |
+| **Deleting and revoking** | Every `delete_*`, `discard_intake_items`, `revoke_api_key`, `revoke_portal_token` |
 
-| Class | Tools | With the setting on |
-| --- | --- | --- |
-| Reversible | `save_task`, `update_workflow`, `restore_workflow_version`, `create_schedule`, `update_schedule`, `create_knowledge_source`, `update_knowledge_source`, `analyze_knowledge_source`, `create_skill_draft`, `update_skill`, `revise_skill`, `import_connector_from_spec`, `save_connector_draft`, `update_tenant_branding`, `create_intake_proposal`, `revise_intake_proposal`, `move_intake_item`, `restore_intake_item`, `set_default_intake_category`, `resolve_capability_gap` | Runs without an approval link. |
-| Always asks | Every `delete_*`, `revoke_api_key`, `revoke_portal_token`, `approve_patch_candidate`, `approve_skill_candidate`, `reject_skill_candidate`, `approve_discovery_artifact`, `publish_skill`, `apply_package_import`, `discard_intake_items`, `abort_task_run`, `reset_tenant_branding`, `create_api_key`, `authenticate_oauth`, `enroll_service_package_connector`, `update_connector`, `promote_connector`, `update_subscription`, `edit_role`, `subkit_update_setting` | Still asks. These tools delete, revoke, accept or publish proposals, or change credentials, access rights, settings, event targets, or production. |
-| Not a change | `run_workflow`, `run_task`, `rerun_execution`, `export_diagnostic_context`, `export_tenant_package`, `load_skill`, `save_learning`, `propose_workflow_repair` | Unchanged. Runs and exports follow their own rules. |
+**Deleting and revoking** asks until you set its row to **Allow**. No profile does that for you: **Careful** and **Standard** set the row back to **Ask**, **Quick** leaves it as it is. Much of what these tools remove cannot be restored. The row only covers SubKit’s own tools. A `DELETE` request to an external system follows your rules for requests.
 
-Inside a new workflow, a public connector without a sign-in needs no step of its own: it moves to production together with the confirmation of the workflow, and the final card names it. Only a direct `promote_connector` call outside such a confirmation asks.
+Two more rows link to the rules above, because they are set per connector: **Requests to external systems** and **Data for AI clients (Egress)**.
 
-A reversible change still asks when:
+These kinds always ask, under every profile:
 
-- its inputs contain credentials, for example a key, a token, or a password,
-- the person behind the client turned on **Ask before writing** themselves,
-- the AI client runs inside a conversation or a task run.
+- **Entering credentials**: `create_api_key`, and any call whose inputs contain a key, a token or a password.
+- **Payments, sending and new accounts on a device**: SubKit Desktop asks before these itself.
 
-Every change that runs without a link is recorded as `approval.skipped_by_policy` with the tool, the target, the reason `reversible_change`, and the policy `approvals.mcp_changes_without_grant`. When a change still asks, the **Why a decision is needed** section of the approval page links to this setting if it would cover the change.
+An allowed kind still asks for a person who chose **Ask before writing** themselves. A conversation set to ask before a tool also keeps asking.
 
-Over the HTTP API, administrators read the setting with `GET /v1/workspace/mcp-change-approvals` and change it with `PUT /v1/workspace/mcp-change-approvals` and the body `{"without_grant": true}`. Both routes need an administrator browser session.
+Every action that runs without asking is recorded as `approval.skipped_by_policy` with the tool, the target, the kind as reason and the policy `approvals.classes`. Each change of the setting is recorded as `workspace.approval_classes_changed`. When an action still asks, **Why a decision is needed** on the approval page names its kind and links to **How often SubKit asks**, or says that the kind always asks.
+
+Inside a new workflow, a public connector without a sign-in needs no step of its own: it moves to production together with the confirmation of the workflow, and the final card names it. Only a direct `promote_connector` call outside such a confirmation follows **Changes to connectors**.
+
+Over the HTTP API, administrators read the setting with `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` takes either `{"profile": "careful" | "standard" | "quick"}` or `{"classes": {...}}` with `ask` or `allow` for each of `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` and `delete_revoke`. Both routes need an administrator browser session.
 
 ### The approval link from an AI client
 
@@ -3278,11 +3303,11 @@ When an AI client such as Claude or ChatGPT calls a tool over MCP that needs a d
 | **Connector** or **Workflow** | The target, with its name and slug. |
 | **Environment** | `dev` or `prod` of the target, or “Whole workspace” when the action is not tied to an environment. |
 | **Inputs** | Up to eight identifying inputs: IDs, slugs, name, environment, version, and method. Everything else, such as paths, SQL, message text, and credentials, is only counted. |
-| **Why a decision is needed** | The reason, with a link to the setting that controls it, or a note that this action always asks. For a reversible change from an AI client, the link opens **Allow changes to SubKit from AI clients without asking**. |
+| **Why a decision is needed** | The reason, with a link to the setting that controls it, or a note that this kind always asks. For a kind from **How often SubKit asks**, the page names the kind and the link opens that table. |
 
 **Always allow this connector and action** is available to administrators for an Egress approval. It saves an action-scoped Egress Allow row in **Settings → Rules**, without expiry or a daily limit, and approves the pending call. Remove that row to revoke it. If the rules or connector changed while the page was open, request a fresh approval. Read and Write rules and other guards still apply.
 
-**Allow once** permits exactly this one call. The client then calls `confirm_tool_call` to run it. The audit trail records `approval.requested` with the tool, the reason, and whether the action always asks.
+**Allow once** permits exactly this one call. The client then calls `confirm_tool_call` to run it. The audit trail records `approval.requested` with the tool, the reason and the kind of the action.
 
 ### How SubKit decides
 
@@ -3379,7 +3404,7 @@ If you want to confirm every write that isn’t confirmed yet yourself, turn on 
 
 From then on SubKit asks before a step that saves, sends, creates or changes something and isn’t confirmed yet, even when your request covers it. Reading still follows Read rules; full connector responses to external clients also follow Egress. Your saved rules keep applying, and so does an approval for live runs: a workflow version you confirmed keeps running without a question until you revoke it, and asks again only when its effects grow. The setting applies only to you: in every conversation, to tools an AI client calls on your behalf over MCP, and to direct tool calls, also with your own API key. It does not apply to a system account and its keys, because no person stands behind them. Task runs started by their schedule follow their request and their standing permission.
 
-Until you choose yourself, the switch follows the workspace. If an administrator turned on **Allow changes to SubKit from AI clients without asking**, **Rules** shows “Follows the workspace – changes from AI clients without asking” with a link to that setting, and the switch is off. Other writes still ask. Switch it on if changes from AI clients should ask you first too; your own choice always wins.
+Until you choose yourself, the switch follows the workspace and shows the value that applies; **Rules** says so below it. Changes in SubKit then follow **How often SubKit asks**, and requests to external systems follow the workspace rules. Once you switch it on or off, your choice wins. **Follow the workspace** sets it back.
 
 ### Confirmed workflows, held runs and where you confirm
 
@@ -3436,7 +3461,7 @@ The check is strict on purpose and asks when in doubt. It still is not an unders
 
 ### The same over the HTTP API
 
-Rules belong to a person. A system account has none, and the routes answer it with `403 person_required`. You set **Ask before writing** with `PUT /v1/identity/me/setup` and the field `ask_before_writing`.
+Rules belong to a person. A system account has none, and the routes answer it with `403 person_required`. You set **Ask before writing** with `PUT /v1/identity/me/setup` and the field `ask_before_writing`; `null` follows the workspace again.
 
 | Route | Does |
 | --- | --- |
@@ -4027,7 +4052,7 @@ The page in the browser is valid for 10 minutes. After that, start the sign-in a
 
 ### The first start after the sign-in
 
-If you have access to several workspaces, the app asks you to choose one. Otherwise it opens SubKit directly. Change notifications and diagnostic sharing later in **Settings**; neither blocks your first use.
+If you have access to several workspaces, the app asks you to choose one. Otherwise it opens SubKit directly. At the top of the window SubKit asks once whether it should let you know when it needs you. If you choose **Turn on notifications**, an example notification arrives right away, and macOS asks for your permission the first time. Change this and diagnostic sharing any time in **Settings**; neither blocks your first use.
 
 ### Menu bar, notifications and quiet hours
 
@@ -4057,7 +4082,7 @@ You set quiet hours in the app:
 2. Switch on **Quiet hours** and enter **From** and **To**. The presets are 22:00 and 07:00.
 3. If you like, switch on **Launch when you log in to your computer** and choose German, English or **Same as system** under **Language**.
 
-During quiet hours and during a pause SubKit keeps counting but shows no notifications. The menu then reads, for example, “Quiet hours until 07:00”. Times follow your personal time zone in the workspace. If you have not set one, SubKit uses the workspace time zone.
+During quiet hours and during a pause SubKit keeps counting but shows no notifications. The one exception: when a browser step waits for you to take over, SubKit notifies you during quiet hours too, because the handover expires after a few minutes. During a pause it stays quiet. The menu then reads, for example, “Quiet hours until 07:00”. Times follow your personal time zone in the workspace. If you have not set one, SubKit uses the workspace time zone.
 
 ### Quick note
 
@@ -4066,7 +4091,7 @@ Press ⌥ Space anywhere, or select **Quick note …** in the menu bar. A small 
 1. Type your note.
 2. Press ⌘ ↩ or select **Into the inbox**. Esc closes the window without sending.
 
-You read “Note in the inbox”. The note waits there for your review, as described in “Collect ideas and turn them into knowledge or skills”.
+You read “Note in the inbox”. The note waits there for your review, as described in “Collect ideas and turn them into knowledge or skills”. Without a connection to the server you read “Saved. The note is sent once the connection is back.” and the menu bar shows “1 note waiting to be sent” until SubKit has delivered it, once, after the connection is back.
 
 ### Drop files: “Where should this go?”
 
@@ -4282,7 +4307,7 @@ When the server requires a newer app, you read it while connecting. Update SubKi
 | “Another app got in the way” | Quit the other app and select **Start again**. |
 | “The database can’t run here.” | Choose a folder on this Mac that isn’t synced. |
 | “Local workspace doesn’t start” | Select **Try again**. If it stays that way, report a problem with diagnostics. |
-| No notifications arrive | Check whether a pause or quiet hours are active and whether macOS allows notifications for SubKit. |
+| No notifications arrive | Check whether a pause or quiet hours are active and whether macOS allows notifications for SubKit. SubKit cannot detect that macOS blocks them. To get there, open **Settings** → **Open System Settings** in the SubKit Desktop window. |
 ## Report a bug
 
 This chapter is for anyone who notices something in the Cockpit or in SubKit Desktop.
@@ -4952,7 +4977,7 @@ With interactive MCP OAuth, SubKit stores the authorization-server issuer togeth
 You can save such a connector before anyone has signed in, also from a chat. It then waits in the state “needs sign-in”, and a 401 from the server before the sign-in does not stop the save. The sign-in link from the connector or the chat starts the browser sign-in with PKCE:
 
 - **Dynamic client registration:** you enter no client. On the first sign-in SubKit registers a client at the authorization server and stores it with the issuer. If the server allows public clients (`none` in `token_endpoint_auth_methods_supported`), SubKit registers as a public client with PKCE and stores no secret. Otherwise it registers a confidential client. A repeated or interrupted sign-in reuses this client and does not register a new one.
-- **Pre-registered client:** a client ID without a secret is configuration, not a secret. Set `config.mcp.auth.client_id`, optionally `token_endpoint_auth_method: "none"`. A client secret always goes through the secure form. Without `config.mcp.auth.issuer`, SubKit discovers the authorization server from the server's metadata when you save and binds the client to it. If that fails, SubKit refuses the save with `mcp_oauth_issuer_unresolved`. Then set `config.mcp.auth.issuer` to the authorization server URL yourself.
+- **Pre-registered client:** a client ID without a secret is configuration, not a secret. Set `config.mcp.auth.client_id`, optionally `token_endpoint_auth_method: "none"`. A client secret always goes through the secure form: in the Cockpit it is the field **Client secret (optional)** of the connector, in the API the credential mode `oauth2_client`. SubKit stores it encrypted and never in the configuration. Without `config.mcp.auth.issuer`, SubKit discovers the authorization server from the server's metadata when you save and binds the client to it. If that server has a different address than the MCP server, also when `config.mcp.auth.issuer` already names it, SubKit first asks whether the secret may go there: the Cockpit shows the address to confirm, the API answers with `mcp_oauth_issuer_unconfirmed` and names it in `details.issuer`. Send the same request again with `issuer` set to that address once you have checked it. A chat cannot confirm the address: it saves the connector without the secret and sends you to the connector in the Cockpit. If discovery fails, SubKit refuses the save with `mcp_oauth_issuer_unresolved`. Then set `config.mcp.auth.issuer` to the authorization server URL yourself.
 
 ### Older credentials without dynamic registration
 
@@ -5176,7 +5201,7 @@ Both are in the Cockpit under **Settings** and apply to the whole engine, withou
 
 | Setting | Shown in the Cockpit as | Default | Effect |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.12.4`. |
+| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.18.7`. |
 | `server.desktop_dev_callback` | **Accept desktop development builds** | `false` | Also accepts `subkit-dev://callback` as a target. Outside `NODE_ENV=production` this applies without the setting. |
 
 This is how you raise the minimum version:
@@ -5193,7 +5218,7 @@ The app and the engine both enforce the minimum version. The app checks the publ
 | Confirmation page, when shown and when submitted | The same page with `426`. No code is issued. |
 | `POST /v1/identity/desktop-session` | `426` with the code `desktop_app_outdated`. The sign-in code is not consumed. The app shows “This version of the app is too old for this server. …” |
 
-A pre-release such as `14.12.4-beta.1` counts as older than `14.12.4`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
+A pre-release such as `14.18.7-beta.1` counts as older than `14.18.7`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
 
 Leave `server.desktop_dev_callback` switched off in production. Development builds are called “SubKit Dev”, use the scheme `subkit-dev://` and are meant only for developing the app.
 
@@ -5582,7 +5607,7 @@ Query parameters of `GET /v1/identity/desktop-login/start`:
 | `device_id` | A UUID the app creates once per server profile. |
 | `device_label` | 1 to 64 characters without control characters. |
 | `redirect_uri` | Optional: `subkit://callback` or, where accepted, `subkit-dev://callback`. |
-| `app_version` | The version of the app such as `14.12.4`, also with a pre-release tag such as `14.12.4-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
+| `app_version` | The version of the app such as `14.18.7`, also with a pre-release tag such as `14.18.7-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
 
 Body of `POST /v1/identity/desktop-session`: `code` (43 characters), `code_verifier` (43 to 128 characters), `app_version` and optionally `state`. The answer is `200` with `installation_id`, `cockpit_path` and `created`, and it sets the session cookie.
 
@@ -5663,7 +5688,7 @@ An action that ran in chat without a question is written as `tool_policy.confirm
 
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | Version such as `14.12.4` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
+| `server.desktop_min_version` | Version such as `14.18.7` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
 | `server.desktop_dev_callback` | `true` or `false` | `false` | Also accept `subkit-dev://callback` as a sign-in target, for development builds. |
 
 Both also appear in the generated settings reference. The thresholds for schedules, rules and notices are fixed and have no setting: backoff from 3 failures, pause at 5, history for 90 days, rules for 90 days with 20 runs a day, before an approval ends a notice in the overview 7 days before, with push also on devices, and a notification through channels and rules 3 days before.
@@ -5739,7 +5764,7 @@ The engine has no mail transport yet, so the answer is `copy_link` with `no_mail
 
 Body of `PUT`: `{"mode": "for", "minutes": 60}`, `{"mode": "until", "until": "…"}` or `{"mode": "until_resumed"}`. For `for` and `until`, the end has to lie in the future and at most 30 days ahead, otherwise `422 pause_in_past` or `422 pause_too_long`; `until_resumed` has no end (`until: null`) and no limit. The answer is `{paused, mode, paused_at, until}`. A pause that has ended reads as `paused: false`.
 
-During the pause, push notifications and desktop banners are held back. The attention list and the counters keep counting. If you opted into critical items despite quiet hours, they still reach you. On the Cockpit event stream, announcements carry `delivery: held` (or `critical_only`), `held_by: pause` and, for a pause with an end, `held_until`. Quiet hours show up there with `held_by: schedule`. An open stream picks up a change within 30 seconds.
+During the pause, push notifications and desktop banners are held back. The attention list and the counters keep counting. If you opted into critical items despite quiet hours, they still reach you. On the Cockpit event stream, announcements carry `delivery: held` (or `critical_only`), `held_by: pause` and, for a pause with an end, `held_until`. Quiet hours show up there with `held_by: schedule`; a waiting browser handover (`device_handover_waiting`) is still announced during quiet hours, but not during a pause. An open stream picks up a change within 30 seconds.
 
 ### Audit actions
 
@@ -6049,7 +6074,7 @@ These features need SubKit Desktop on a Mac with Apple Silicon. Nothing runs on 
 | Feature | What you get | Where | More |
 | --- | --- | --- | --- |
 | Push notifications | One notification per item that needs you, in the browser, the installed app or SubKit Desktop. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
-| Quiet hours | Decide when SubKit may notify you. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
+| Quiet hours | Decide when SubKit may notify you. Only a browser step that waits for you to take over still gets through. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
 | Pause notifications | Hold notifications back for a while or until you resume them. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
 | Urgent despite quiet hours | Let critical items through quiet hours and pauses. | Optional | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
 | Route approvals | Send approval notifications to another person on the team. | All | [Notifications and quiet hours](setup.md#notifications-and-quiet-hours) |
@@ -6285,7 +6310,7 @@ A run's result, error message, log and audit trail do not contain the value. Sub
 ### Rotation
 
 **Replace value** in the vault or `subkit vault rotate` stores a new value and raises the version. The next run uses it. The workflow's approval stays valid, because it binds the handle, not the value.
-You rotate the engine's master key (`MASTER_KEY`) with the rewrap maintenance, as before.
+You cannot rotate the engine's master key (`MASTER_KEY`) once the vault holds an item. The offline command `--rewrap-master-key` covers only the stored settings secrets and refuses as soon as other encrypted data exists. In that case, keep the original `MASTER_KEY`.
 
 ### Reveal and activity
 
@@ -7202,7 +7227,7 @@ Create a connector from a template slug (--template) or a definition file (--fil
 
 - `--template` (string) — Template slug
 - `--file` (string) — Path to a connector definition JSON file
-- `--credential` (string) — Path to a credential JSON file used to sign the pre-save probe. Never stored — attach the credential with `subkit vault attach` after create. JSON object with a `mode` and the fields it needs: none→no fields, header→headers, query→query, bearer→token, basic→username+password, aws_sigv4→access_key_id+secret_access_key[+session_token], signed_jwt→private_key, enterprise_idp→issuer+id_token+client_id+client_secret. Example: {"mode":"bearer","token":"…"}
+- `--credential` (string) — Path to a credential JSON file used to sign the pre-save probe. Never stored — attach the credential with `subkit vault attach` after create. JSON object with a `mode` and the fields it needs: none→no fields, header→headers, query→query, bearer→token, basic→username+password, aws_sigv4→access_key_id+secret_access_key[+session_token], signed_jwt→private_key, enterprise_idp→issuer+id_token+client_id+client_secret, oauth2_client→client_id+client_secret[+issuer]. Example: {"mode":"bearer","token":"…"}
 - `--name` (string) — Override connector name (--template only)
 - `--skip-checks` — Skip the checks (NOT recommended).
 - `--json` — JSON-only output (suppresses narration)
@@ -7322,7 +7347,7 @@ Probe a connector's upstream boundary. With an id, probes the saved connector (a
 
 - `<id>` (positional) — Connector id
 - `--file` (string) — Path to a connector definition JSON file — probes it without saving it
-- `--credential` (string) — Path to a credential JSON file. Signs this probe only; never stored. Required when the definition's auth_type is not 'none'. JSON object with a `mode` and the fields it needs: none→no fields, header→headers, query→query, bearer→token, basic→username+password, aws_sigv4→access_key_id+secret_access_key[+session_token], signed_jwt→private_key, enterprise_idp→issuer+id_token+client_id+client_secret. Example: {"mode":"bearer","token":"…"}
+- `--credential` (string) — Path to a credential JSON file. Signs this probe only; never stored. Required when the definition's auth_type is not 'none'. JSON object with a `mode` and the fields it needs: none→no fields, header→headers, query→query, bearer→token, basic→username+password, aws_sigv4→access_key_id+secret_access_key[+session_token], signed_jwt→private_key, enterprise_idp→issuer+id_token+client_id+client_secret, oauth2_client→client_id+client_secret[+issuer]. Example: {"mode":"bearer","token":"…"}
 - `--json` — JSON-only output
 
 #### `subkit connectors promote`

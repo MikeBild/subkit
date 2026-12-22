@@ -34,7 +34,6 @@ import {
 import type { Db } from "../../db/client.ts";
 import { hostedQuotaError } from "../../db/hosted-quota-errors.ts";
 import { conversationMessages, users } from "../../db/schema/index.ts";
-import { endDeviceSessions } from "../../devices/session-end.ts";
 import {
   authorizationContextFromPrincipal,
   rehydrateExecutionPrincipal,
@@ -643,12 +642,7 @@ export async function registerConversationRunTurnHandler(
                   db,
                   job.data.tenant_id,
                   "chat",
-                  async () => {
-                    await handleOne(job, db, boss);
-                    await endDeviceSessions(db, job.data.tenant_id, {
-                      conversation_id: job.data.conversation_id,
-                    });
-                  },
+                  () => handleOne(job, db, boss),
                   {
                     queue: CONVERSATION_RUN_TURN_QUEUE,
                     id: job.id,

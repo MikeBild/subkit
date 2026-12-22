@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { chatMessageAnchor, conversationMessageHref } from "@/app/links";
-import { messageIdFromHash, tasksBySourceMessage } from "./source-tasks";
+import { messageIdFromHash, taskChipState, tasksBySourceMessage } from "./source-tasks";
 
 const M1 = "00000000-0000-4000-8000-000000000001";
 const M2 = "00000000-0000-4000-8000-000000000002";
@@ -33,5 +33,14 @@ describe("tasks under the chat message they serve", () => {
     expect(messageIdFromHash("")).toBeNull();
     expect(messageIdFromHash("#chat-account-connection")).toBeNull();
     expect(messageIdFromHash("#message-not-an-id")).toBeNull();
+  });
+
+  test("the chip says what the latest run needs", () => {
+    const label = (state: string) => taskChipState({ id: "r", state })?.label ?? null;
+    expect(label("waiting")).toBe("chat.sourceTask.needsYou");
+    expect(label("running")).toBe("chat.sourceTask.running");
+    expect(label("result_ready")).toBe("chat.sourceTask.resultReady");
+    expect(label("aborted")).toBeNull();
+    expect(taskChipState(null)).toBeNull();
   });
 });

@@ -79,6 +79,9 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
   >();
   private responseCredentialCapacityReached = false;
   private clientRegistered = false;
+  private clientMissing = false;
+  private discoveredIssuer: string | undefined;
+  private discoveredRegistrationEndpoint: string | null | undefined;
   private supportedAuthMethods: readonly string[] | undefined;
 
   get registrationMethod(): RegistrationAuthMethod {
@@ -87,6 +90,23 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
 
   get registeredClient(): boolean {
     return this.clientRegistered;
+  }
+
+  get failedRegistrationIssuer(): string | null {
+    if (!this.clientMissing || this.clientRegistered) return null;
+    return this.discoveredIssuer ?? null;
+  }
+
+  get offersRegistration(): boolean | undefined {
+    if (this.discoveredRegistrationEndpoint === undefined) return undefined;
+    return this.discoveredRegistrationEndpoint !== null;
+  }
+
+  isRegistrationRequest(target: Parameters<typeof fetch>[0], init?: RequestInit): boolean {
+    if (!this.discoveredRegistrationEndpoint || init?.method?.toUpperCase() !== "POST")
+      return false;
+    const url = target instanceof Request ? target.url : String(target);
+    return url === this.discoveredRegistrationEndpoint;
   }
 
   readonly fetch = async (
@@ -249,6 +269,10 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
   async saveDiscoveryState(state: OAuthDiscoveryState): Promise<void> {
     this.supportedAuthMethods =
       state.authorizationServerMetadata?.token_endpoint_auth_methods_supported;
+    this.discoveredIssuer = state.authorizationServerMetadata?.issuer ?? this.discoveredIssuer;
+    if (state.authorizationServerMetadata)
+      this.discoveredRegistrationEndpoint =
+        state.authorizationServerMetadata.registration_endpoint ?? null;
     this.tokenEvidence.saveDiscoveryState(state);
     this.localOAuthScope.restore(state);
     if (!this.interactive || this.callbackDiscoveryState) return;
@@ -346,7 +370,12 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
       this.environment,
       this.db,
     );
-    if (cred) {
+    const operatorClient =
+      this.auth.client_id_source === "operator" ? this.auth.client_id : undefined;
+    const replaced =
+      (operatorClient !== undefined || cred?.entered_by === "operator") &&
+      cred?.client_id !== operatorClient;
+    if (cred && !replaced) {
       if (!cred.issuer) return undefined;
       const info: OAuthClientInformation = { client_id: cred.client_id, issuer: cred.issuer };
       if (cred.client_secret !== undefined) info.client_secret = cred.client_secret;
@@ -362,6 +391,10 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
           }
         : { client_id: this.auth.client_id, issuer: this.auth.issuer };
     }
+    if (this.auth.client_id && this.auth.client_id_source === "operator") {
+      return { client_id: this.auth.client_id };
+    }
+    this.clientMissing = true;
     return undefined;
   }
 
@@ -386,6 +419,9 @@ export class McpDbOAuthClientProvider implements OAuthClientProvider {
           issuer: info.issuer,
           client_id: info.client_id,
           ...(client_secret !== undefined ? { client_secret } : {}),
+          ...(!registered && this.auth.client_id_source === "operator"
+            ? { entered_by: "operator" as const }
+            : {}),
         },
         actor_id: null,
         source: "oauth_callback",
@@ -758,8 +794,12 @@ export async function preloadMcpOAuthDiscovery(
   provider: McpDbOAuthClientProvider,
   serverUrl: string | URL,
   fetchFn: FetchLike = provider.fetch,
+  resourceMetadataUrl?: URL,
 ): Promise<void> {
   if ((await provider.discoveryState()) || (await provider.clientInformation())) return;
-  const state = await discoverOAuthServerInfo(serverUrl, { fetchFn });
+  const state = await discoverOAuthServerInfo(serverUrl, {
+    fetchFn,
+    ...(resourceMetadataUrl ? { resourceMetadataUrl } : {}),
+  });
   await provider.saveDiscoveryState(state);
 }

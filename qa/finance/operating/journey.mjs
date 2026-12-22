@@ -149,6 +149,7 @@ try {
     driver: 'http', auth_type: 'none', base_url: env.QA_USAGE_PROVIDER,
     config: { probe_endpoint: { method: 'GET', path: '/v1/models', expected_status: [200, 200] } },
   } });
+  stage = 'browser-start';
   const { chromium } = await import(env.QA_PLAYWRIGHT_MODULE ? pathToFileURL(env.QA_PLAYWRIGHT_MODULE).href : 'playwright');
   browser = await chromium.launch({ executablePath: env.QA_CHROMIUM_EXECUTABLE ?? '/usr/bin/chromium' });
   report.chromium = browser.version();
@@ -160,6 +161,7 @@ try {
     if (url.pathname === '/v1/stats/llm') record({ surface: 'cockpit', stage,
       path: url.pathname, query: Object.fromEntries(url.searchParams), status: response.status() });
   });
+  stage = 'cockpit-login';
   await page.goto(base);
   await label('auth-provider-api-key').click();
   const field = page.locator('input[name=api_key]');
@@ -167,8 +169,10 @@ try {
   await field.locator('xpath=ancestor::form').locator('button[type=submit]').click();
   await page.waitForURL(/\/cockpit(?:[/?#]|$)/);
   const skip = label('setup-skip');
-  await label('nav-usage').or(skip).first().waitFor();
+  const ready = label('nav-settings');
+  await ready.or(skip).first().waitFor();
   if (await skip.isVisible()) await skip.click();
+  await ready.waitFor();
 
   stage = 'approve-fixture-workflows';
   const alpha = await createWorkflow('Meter Alpha', ['ALPHA-1', 'ALPHA-2'], rateA.model, connector.id);
@@ -182,7 +186,10 @@ try {
   const initialJournal = journal().filter(row => within(row, initial));
   assert.deepEqual(initialJournal.map(row => row.marker), ['ALPHA-1', 'BETA-1']);
   report.baseline_provider = initialJournal;
-  await label('nav-usage').click();
+  stage = 'usage-breakdown';
+  const usage = new URL('/cockpit/usage', base);
+  await page.goto(usage.href, { waitUntil: 'domcontentloaded' });
+  await page.waitForURL(url => url.origin === usage.origin && url.pathname === usage.pathname);
   await label('usage-tab-breakdown').click();
   await label('usage-window-24h').click();
   await label('usage-kpi-calls').waitFor();
@@ -342,11 +349,13 @@ try {
     await label('usage-settings-menu').click();
     await label('usage-export').click();
     await screenshot('usage-export-dialog', false);
+    const grouping = /^v(?:[0-9]|1[0-3])\.\d+\.\d+$/.test(report.release)
+      ? 'flow,model' : 'flow,model,connection,region';
     const [download, exported] = await Promise.all([
       page.waitForEvent('download'),
       page.waitForResponse(r => {
         const url = new URL(r.url());
-        return url.pathname === '/v1/stats/llm' && url.searchParams.get('group_by') === 'flow,model';
+        return url.origin === usage.origin && url.pathname === '/v1/stats/llm' && url.searchParams.get('group_by') === grouping;
       }),
       label('usage-export-run').click(),
     ]);
@@ -356,7 +365,9 @@ try {
     o.filename = download.suggestedFilename();
     const path = out + '/usage-selected-window.csv';
     await download.saveAs(path);
-    o.consumer = JSON.parse(execFileSync('python3', [csvConsumer, path], { encoding: 'utf8' }));
+    o.consumer = JSON.parse(execFileSync('python3', [csvConsumer, path, report.release], {
+      encoding: 'utf8', input: JSON.stringify(await exported.json()),
+    }));
     writeFileSync(out + '/consumer.json', JSON.stringify(o.consumer, null, 2) + '\n');
     assert.equal(o.request.to, initial.to);
     const counted = journal().filter(row => row.marker && within(row, o.request));

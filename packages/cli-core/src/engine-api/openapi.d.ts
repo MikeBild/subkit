@@ -9980,6 +9980,188 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/device-runner/commands/{id}/takeover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a person who opened the takeover in the web Cockpit
+         * @description Carries the device's key for this takeover. Images and input are sealed between the device and the web Cockpit; the engine relays them in memory and neither opens nor stores them. The engine hands over the keys, so both sides trust it to pass them on unchanged.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        viewer_id: string;
+                        public_key: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Key handed on */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Runner credential missing or invalid */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeviceRunnerFailure"];
+                    };
+                };
+                /** @description Not a runner credential, or the device was revoked */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeviceRunnerFailure"];
+                    };
+                };
+                /** @description No such command on this device */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeviceRunnerFailure"];
+                    };
+                };
+                /** @description The command cannot be taken: already claimed, closed, past its deadline or from a stopped generation */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeviceRunnerFailure"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/device-runner/commands/{id}/takeover/{viewer_id}/frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one sealed image of the page during a takeover
+         * @description Only the newest image is kept, in memory, until the web Cockpit took it. Answers 404 when the takeover ended or another window took over.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    viewer_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            responses: {
+                /** @description Image handed on */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Runner credential missing or invalid */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeviceRunnerFailure"];
+                    };
+                };
+                /** @description Not a runner credential, or the device was revoked */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeviceRunnerFailure"];
+                    };
+                };
+                /** @description No such command on this device */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeviceRunnerFailure"];
+                    };
+                };
+                /** @description The command cannot be taken: already claimed, closed, past its deadline or from a stopped generation */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeviceRunnerFailure"];
+                    };
+                };
+                /** @description The image is too large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeviceRunnerFailure"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/device-runner/uploads": {
         parameters: {
             query?: never;
@@ -16975,6 +17157,24 @@ export interface paths {
                 };
                 /** @description Not found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The client secret would go to a sign-in service you have not confirmed */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The sign-in service of the MCP server could not be found */
+                502: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -25918,6 +26118,288 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/conversations/{id}/takeover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the live page of a waiting browser handover
+         * @description For the person who owns the conversation and the device, in a browser session. A second window takes over from the first.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        public_key: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Joined; open the stream with the returned viewer id */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            command_id: string;
+                            /** Format: uuid */
+                            viewer_id: string;
+                        };
+                    };
+                };
+                /** @description Only the signed-in person in the web Cockpit may take over */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+                /** @description No takeover of this person is waiting in this conversation */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+                /** @description The device is offline, or several engine instances run */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/conversations/{id}/takeover/{viewer_id}/input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send sealed input to the live page
+         * @description The engine hands the message to the device without reading or storing it. Never send a message twice; the device drops repeated ones.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    viewer_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            responses: {
+                /** @description Handed on */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Only the signed-in person in the web Cockpit may take over */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+                /** @description No takeover of this person is waiting in this conversation */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+                /** @description The message is too large */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/conversations/{id}/takeover/hand-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hand the page back to SubKit */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Handed back */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Only the signed-in person in the web Cockpit may take over */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+                /** @description No takeover of this person is waiting in this conversation */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+                /** @description The device is offline */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/conversations/{id}/takeover/{viewer_id}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow the live page as server-sent events
+         * @description Events: `device_key`, `frame` with a sealed image, `ping` and the end of the takeover. The engine relays the images without reading or storing them.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    viewer_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The event stream of this takeover */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": string;
+                    };
+                };
+                /** @description Only the signed-in person in the web Cockpit may take over */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+                /** @description No takeover of this person is waiting in this conversation */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/conversations/{id}/suggest-next/feedback": {
         parameters: {
             query?: never;
@@ -26369,6 +26851,73 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/file-download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a stored file through a signed link
+         * @description Redeems a short-lived link from the download_file tool. The signed token in the query authorizes the download; no bearer token is needed. The link stops working when it expires, the file changes or is removed, or the account that created it loses access.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The signed token from a download_file link. */
+                    token: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The original file bytes. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The link is not valid, has expired, or no longer matches the stored file. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The link is not valid, has expired, or no longer matches the stored file. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The link is not valid, has expired, or no longer matches the stored file. */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -30096,14 +30645,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/workspace/mcp-change-approvals": {
+    "/v1/workspace/approval-classes": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Read whether AI clients may change SubKit without an approval link */
+        /** Read when SubKit asks before acting */
         get: {
             parameters: {
                 query?: never;
@@ -30119,7 +30668,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceMcpChangeApprovals"];
+                        "application/json": components["schemas"]["WorkspaceApprovalClasses"];
                     };
                 };
                 /** @description Administrator required */
@@ -30134,8 +30683,8 @@ export interface paths {
             };
         };
         /**
-         * Allow or stop reversible SubKit changes from AI clients without an approval link
-         * @description Only reversible create and update tools called directly over MCP are covered. Deleting, revoking, accepting proposals, inputs with credentials, full connector responses and people with “Ask before writing” still ask. Every skipped approval is audited as `approval.skipped_by_policy`.
+         * Choose a preset or set ask or allow per kind of confirmation
+         * @description Credentials, and payments, sending and account creation on a device always ask; they are listed in `fixed`. No preset allows `delete_revoke`: careful and standard set it to ask, quick keeps the current value. A person who chose “Always ask” for themselves is still asked. Every skipped approval is audited as `tool_policy.confirmation_skipped` with the kind of confirmation.
          */
         put: {
             parameters: {
@@ -30146,7 +30695,7 @@ export interface paths {
             };
             requestBody?: {
                 content: {
-                    "application/json": components["schemas"]["UpdateWorkspaceMcpChangeApprovalsBody"];
+                    "application/json": components["schemas"]["UpdateWorkspaceApprovalClassesBody"];
                 };
             };
             responses: {
@@ -30156,7 +30705,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceMcpChangeApprovals"];
+                        "application/json": components["schemas"]["WorkspaceApprovalClasses"];
                     };
                 };
                 /** @description Administrator required */
@@ -34318,8 +34867,6 @@ export interface components {
             ask_before_writing: boolean;
             /** @description True when the person set ask_before_writing themselves; false when it inherits the workspace default. */
             ask_before_writing_chosen: boolean;
-            /** @description Whether the workspace lets reversible changes to SubKit from AI clients run without an approval link. It overrides an inherited ask_before_writing, never a chosen one. */
-            workspace_mcp_changes_without_grant: boolean;
             /**
              * @description The environment new workflows, tasks and approval dialogs start with.
              * @enum {string}
@@ -34434,8 +34981,8 @@ export interface components {
             can_change: boolean;
         };
         UpdateSetupBody: {
-            /** @description The person's rule: always ask before a step writes, even when the job covers it. */
-            ask_before_writing?: boolean;
+            /** @description The person's rule: true always asks before a step writes, even when the job or a workspace setting covers it; null follows the workspace again. */
+            ask_before_writing?: boolean | null;
             /** @enum {string} */
             default_environment?: "dev" | "prod";
             approver?: components["schemas"]["SetupApproverInput"];
@@ -39715,7 +40262,7 @@ export interface components {
              * @enum {string}
              */
             state: "ran" | "ran_late" | "skipped" | "held";
-            /** @description Why: late_start, merged_missed, calendar_weekend, calendar_skip_date, failure_backoff, repeated_failures, input_required, execution_authority_required, execution_authority_expired, execution_authority_exhausted, execution_authority_revoked, execution_authority_changed, or a task admission reason such as grant_required, grant_expired, previous_run_active. Null for a run on time. */
+            /** @description Why: late_start, merged_missed, computer_asleep (the computer of a local workspace slept at the planned time), calendar_weekend, calendar_skip_date, failure_backoff, repeated_failures, input_required, execution_authority_required, execution_authority_expired, execution_authority_exhausted, execution_authority_revoked, execution_authority_changed, or a task admission reason such as grant_required, grant_expired, previous_run_active. Null for a run on time. */
             reason_code: string | null;
             /** @description Due occurrences without a run of their own: for skipped and held rows every occurrence the row stands for, for ran_late the earlier occurrences this run stood in for. */
             skipped_count: number;
@@ -40303,6 +40850,15 @@ export interface components {
             request_source: string;
             caller: components["schemas"]["ExecutionCaller"];
             parent_execution_id: string | null;
+            /** @description The planned time this run stands for: ran on time or ran_late, why, and how many earlier planned runs were merged into it. Null unless a schedule started the run, or when the record has passed its 90-day retention. */
+            schedule_occurrence: {
+                /** @enum {string} */
+                state: "ran" | "ran_late" | "skipped" | "held";
+                reason_code: string | null;
+                skipped_count: number;
+                /** Format: date-time */
+                planned_at: string;
+            } | null;
             input?: unknown;
             started_at: string | null;
             finished_at: string | null;
@@ -41430,7 +41986,7 @@ export interface components {
         /** @description Credential to sign the probe with. Used for this request only and never stored. Required when the definition sets an auth_type other than 'none'. */
         CredentialBody: {
             /** @enum {string} */
-            mode: "none" | "header" | "query" | "bearer" | "basic" | "aws_sigv4" | "signed_jwt" | "enterprise_idp" | "connection";
+            mode: "none" | "header" | "query" | "bearer" | "basic" | "aws_sigv4" | "signed_jwt" | "enterprise_idp" | "connection" | "oauth2_client";
             /** Format: uuid */
             connection_id?: string;
             headers?: {
@@ -41447,7 +42003,10 @@ export interface components {
             session_token?: string;
             /** @description PKCS#8 PEM private key for signed_jwt. Secret; never returned. */
             private_key?: string;
-            /** Format: uri */
+            /**
+             * Format: uri
+             * @description enterprise_idp: the identity provider. oauth2_client: the sign-in service you confirm as the recipient of the client secret.
+             */
             issuer?: string;
             id_token?: string;
             /** Format: date-time */
@@ -41536,6 +42095,11 @@ export interface components {
             health_state: components["schemas"]["ConnectorHealthState"];
             health_reason: string | null;
             health_error_code: string | null;
+            /**
+             * Format: date-time
+             * @description When the vendor switches off the endpoint named in health_reason, if announced.
+             */
+            sunset_at: string | null;
             /** @enum {string} */
             circuit_state: "closed" | "open" | "half-open";
             /** Format: date-time */
@@ -42795,6 +43359,8 @@ export interface components {
             /** Format: date-time */
             next_check_at: string | null;
             /** Format: date-time */
+            deadline_at: string | null;
+            /** Format: date-time */
             started_at: string;
             /** Format: date-time */
             ended_at: string | null;
@@ -42959,6 +43525,11 @@ export interface components {
             completed_at: string | null;
             /** Format: uuid */
             completed_by: string | null;
+            /**
+             * Format: uuid
+             * @description The earlier run of the same task setup whose result a person confirmed. Set when this run finished without a new confirmation.
+             */
+            result_basis_run_id: string | null;
             /** Format: date-time */
             ended_at: string | null;
             /** Format: date-time */
@@ -43033,6 +43604,11 @@ export interface components {
             completed_at: string | null;
             /** Format: uuid */
             completed_by: string | null;
+            /**
+             * Format: uuid
+             * @description The earlier run of the same task setup whose result a person confirmed. Set when this run finished without a new confirmation.
+             */
+            result_basis_run_id: string | null;
             /** Format: date-time */
             ended_at: string | null;
             /** Format: date-time */
@@ -44973,6 +45549,10 @@ export interface components {
         FinalRunLinkResolve: {
             grant: string;
         };
+        TakeoverFailure: {
+            code: string;
+            message?: string;
+        };
         SuggestNextFeedbackResponse: {
             /** @enum {boolean} */
             ok: true;
@@ -45724,7 +46304,7 @@ export interface components {
                 environment?: "dev" | "prod";
             } | null;
             /** @enum {string} */
-            reason: "awaiting_answer" | "execution_authority_required" | "execution_authority_expired" | "execution_authority_exhausted" | "execution_authority_revoked" | "execution_authority_changed" | "input_required" | "version_awaiting_approval" | "version_needs_repair" | "approval_expiring" | "schedule_auto_paused" | "scheduler_stale" | "failing" | "patch_proposed" | "needs_reauth" | "needs_update" | "degraded" | "unhealthy" | "refresh_refused" | "refresh_failed" | "expired_no_refresh" | "secret_unreadable" | "secret_prepared" | "skills_proposed" | "intake_collected" | "spend_warning" | "spend_limit_reached" | "spend_limit_unset" | "ai_access_missing" | "ai_test_responses" | "model_tools_missing" | "risk_critical" | "task_run_failed" | "task_result_ready" | "task_grant_required" | "task_grant_expiring" | "task_owner_unavailable" | "pair_approval_requested" | "device_offline_waiting" | "local_confirmation_needed" | "device_permission_missing" | "device_handover_waiting" | "knowledge_review_due" | "folder_changed" | "payment_approval_needed" | "sign_in_confirmation_needed" | "morning_brief_offer";
+            reason: "awaiting_answer" | "execution_authority_required" | "execution_authority_expired" | "execution_authority_exhausted" | "execution_authority_revoked" | "execution_authority_changed" | "input_required" | "version_awaiting_approval" | "version_needs_repair" | "approval_expiring" | "schedule_auto_paused" | "schedule_runs_missed" | "scheduler_stale" | "failing" | "patch_proposed" | "needs_reauth" | "needs_update" | "degraded" | "unhealthy" | "refresh_refused" | "refresh_failed" | "expired_no_refresh" | "secret_unreadable" | "secret_prepared" | "skills_proposed" | "intake_collected" | "spend_warning" | "spend_limit_reached" | "spend_limit_unset" | "ai_access_missing" | "ai_test_responses" | "model_tools_missing" | "risk_critical" | "task_run_failed" | "task_result_ready" | "task_grant_required" | "task_grant_expiring" | "task_owner_unavailable" | "pair_approval_requested" | "device_offline_waiting" | "local_confirmation_needed" | "device_permission_missing" | "device_handover_waiting" | "knowledge_review_due" | "folder_changed" | "payment_approval_needed" | "sign_in_confirmation_needed" | "morning_brief_offer";
             /** @description What starts the workflow. Null unless it is held or the item is about its approval. */
             trigger: {
                 /** @enum {string} */
@@ -45771,6 +46351,8 @@ export interface components {
                 intake_categories_omitted?: number;
                 /** @description Knowledge sources whose review date has passed. */
                 knowledge_reviews?: number;
+                /** @description Planned runs of one schedule that were skipped or held since its last successful run. Days the schedule excludes do not count. */
+                missed_runs?: number;
             };
             since: string | null;
             deadline: string | null;
@@ -46380,14 +46962,94 @@ export interface components {
                 [key: string]: number;
             };
         };
-        WorkspaceMcpChangeApprovals: {
-            /** @description True when reversible changes to SubKit that an AI client makes over MCP run without an approval link. */
-            without_grant: boolean;
+        WorkspaceApprovalClasses: {
+            /**
+             * @description The preset whose modes match the workspace, or custom. quick leaves delete_revoke as it is set.
+             * @enum {string}
+             */
+            profile: "careful" | "standard" | "quick" | "custom";
+            /** @description Per kind of confirmation: ask, or allow without asking. Applies the same way in chat, AI clients over MCP, Slack, Telegram, Google Chat and task runs. */
+            classes: {
+                /** @enum {string} */
+                subkit_changes: "ask" | "allow";
+                /** @enum {string} */
+                sign_in: "ask" | "allow";
+                /** @enum {string} */
+                connector_changes: "ask" | "allow";
+                /** @enum {string} */
+                settings_rights: "ask" | "allow";
+                /** @enum {string} */
+                runs: "ask" | "allow";
+                /** @enum {string} */
+                delete_revoke: "ask" | "allow";
+            };
+            profiles: {
+                careful: {
+                    /** @enum {string} */
+                    subkit_changes: "ask" | "allow";
+                    /** @enum {string} */
+                    sign_in: "ask" | "allow";
+                    /** @enum {string} */
+                    connector_changes: "ask" | "allow";
+                    /** @enum {string} */
+                    settings_rights: "ask" | "allow";
+                    /** @enum {string} */
+                    runs: "ask" | "allow";
+                    /** @enum {string} */
+                    delete_revoke: "ask" | "allow";
+                };
+                standard: {
+                    /** @enum {string} */
+                    subkit_changes: "ask" | "allow";
+                    /** @enum {string} */
+                    sign_in: "ask" | "allow";
+                    /** @enum {string} */
+                    connector_changes: "ask" | "allow";
+                    /** @enum {string} */
+                    settings_rights: "ask" | "allow";
+                    /** @enum {string} */
+                    runs: "ask" | "allow";
+                    /** @enum {string} */
+                    delete_revoke: "ask" | "allow";
+                };
+                quick: {
+                    /** @enum {string} */
+                    subkit_changes: "ask" | "allow";
+                    /** @enum {string} */
+                    sign_in: "ask" | "allow";
+                    /** @enum {string} */
+                    connector_changes: "ask" | "allow";
+                    /** @enum {string} */
+                    settings_rights: "ask" | "allow";
+                    /** @enum {string} */
+                    runs: "ask" | "allow";
+                    /** @enum {string} */
+                    delete_revoke: "ask" | "allow";
+                };
+            };
+            /** @description Kinds that always ask. No setting changes them. */
+            fixed: ("credentials" | "device_sensitive")[];
             /** @enum {string} */
-            policy: "approvals.mcp_changes_without_grant";
+            policy: "approvals.classes";
         };
-        UpdateWorkspaceMcpChangeApprovalsBody: {
-            without_grant: boolean;
+        UpdateWorkspaceApprovalClassesBody: {
+            /** @enum {string} */
+            profile: "careful" | "standard" | "quick";
+        } | {
+            classes: {
+                /** @enum {string} */
+                subkit_changes: "ask" | "allow";
+                /** @enum {string} */
+                sign_in: "ask" | "allow";
+                /** @enum {string} */
+                connector_changes: "ask" | "allow";
+                /** @enum {string} */
+                settings_rights: "ask" | "allow";
+                /** @enum {string} */
+                runs: "ask" | "allow";
+                /** @enum {string} */
+                delete_revoke: "ask" | "allow";
+            };
         };
         ToolApprovalRuleListResponse: {
             items: components["schemas"]["ToolApprovalRule"][];

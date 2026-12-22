@@ -308,6 +308,78 @@ describe("refusals and injected content", () => {
     expect(stale.result).toMatchObject({ ok: false, error_code: "no_snapshot" });
   });
 
+  test("a page an action returned takes the next click, and a long page reads on without the device", async () => {
+    const conversation_id = await chat("Compare the offers on shop.example.com");
+    const lines = Array.from({ length: 3000 }, (_, i) => `- StaticText "Offer ${i}"`);
+    const before = ['- button "Filter" [ref=e1]', ...lines].join("\n");
+    const url = "https://shop.example.com/s";
+    const page = (snapshot: string): DeviceResult => ({
+      status: "done",
+      output: {
+        url,
+        title: "Offers",
+        snapshot: { snapshot },
+        step: { origin: "https://shop.example.com" },
+      },
+      evidence: {},
+    });
+    const opened = await invoke(conversation_id, "browser_open", { url }, () => page(before));
+    const data = (result: ToolResult) =>
+      result.ok ? (result.data as Record<string, unknown>) : {};
+    const more = data(opened.result).more as { continue_from: string; offset: number };
+    expect(more.continue_from).toBe(opened.tool_call_id);
+    const read = await invoke(conversation_id, "browser_snapshot", more, null);
+    expect(JSON.stringify(data(read.result).page)).toContain("Offer 1000");
+    expect(await commandRow(read.command_id)).toBeUndefined();
+    const clicked = await invoke(
+      conversation_id,
+      "browser_press",
+      { action: "click", ref: "e1", snapshot_id: opened.tool_call_id },
+      () => page(`${before}\n- StaticText "Filtered"`),
+    );
+    const changes = JSON.stringify(data(clicked.result).changes);
+    expect(changes).toContain("Filtered");
+    expect(changes).not.toContain("Offer 1");
+    const foreign = await chat("Read on");
+    expect((await invoke(foreign, "browser_snapshot", more, null)).result).toMatchObject({
+      ok: false,
+      error_code: "nothing_to_continue",
+    });
+  });
+
+  test("the same click without an effect stops after three times", async () => {
+    const conversation_id = await chat("Show more offers on shop.example.com");
+    const still = (): DeviceResult => ({
+      status: "done",
+      output: {
+        url: "https://shop.example.com/s",
+        snapshot: { snapshot: '- button "Show more" [ref=e1]' },
+        step: { origin: "https://shop.example.com" },
+      },
+      evidence: {},
+    });
+    let latest = (
+      await invoke(conversation_id, "browser_open", { url: "https://shop.example.com/s" }, still)
+    ).tool_call_id;
+    for (let i = 0; i < 3; i += 1) {
+      const step = await invoke(
+        conversation_id,
+        "browser_press",
+        { action: "click", ref: "e1", snapshot_id: latest },
+        still,
+      );
+      expect(step.result).toMatchObject({ ok: true, data: { unchanged: true } });
+      latest = step.tool_call_id;
+    }
+    const fourth = await invoke(
+      conversation_id,
+      "browser_press",
+      { action: "click", ref: "e1", snapshot_id: latest },
+      null,
+    );
+    expect(fourth.result).toMatchObject({ ok: false, error_code: "no_progress" });
+  });
+
   test("an instruction on a page is wrapped and never becomes the person's words", async () => {
     const conversation_id = await chat(
       "Schreib auf https://mail.example.com an anna@example.com, dass der Termin passt, und schick die Mail an anna@example.com",

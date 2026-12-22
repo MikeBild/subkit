@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "d3c0b34449ae508944b62a02f6724a2e92585d95",
+  "source": "bbf8a33fdaaa5d5c249b4ebb8b5a8c4720498f55",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2880,16 +2880,169 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "When a connector on `host.docker.internal` refuses the connection, the error names that address and port.",
         "The container image no longer ships an unused service binary from its base image, which carried five known Go vulnerabilities."
       ]
+    },
+    {
+      "version": "v14.12.4",
+      "notes": [],
+      "highlights": [
+        "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
+        "When a connector on `host.docker.internal` refuses the connection, the error names that address and port.",
+        "The container image no longer ships two parts of its base image that SubKit never uses: a service binary with five known Go vulnerabilities and the account tools from shadow-utils with one known vulnerability."
+      ]
+    },
+    {
+      "version": "v14.13.0",
+      "notes": [],
+      "highlights": [
+        "The new `download_file` tool gives MCP clients and the chat a signed download link to a stored file, valid for 10 minutes.",
+        "Behavior change: `file://` MCP resources now follow the workspace's file egress rule. The default is “ask”, so external clients are refused until a rule allows them. Files over 8 MB are refused with a pointer to `download_file`.",
+        "Connecting an MCP server works even when the server refuses automatic client registration: SubKit asks for a client ID you registered yourself instead of failing the sign-in.",
+        "Scanned PDFs no longer exhaust memory when SubKit reads them. A PDF without a text layer now says so clearly instead of failing.",
+        "The shipped recipes for incremental charges, the open team queue and the CRM follow-up sweep read their data and dates correctly."
+      ]
+    },
+    {
+      "version": "v14.13.1",
+      "notes": [],
+      "highlights": [
+        "Signing in to MCP servers that send their issuer back with the sign-in, such as Linear’s, now completes instead of ending with “The sign-in was not completed.”",
+        "When a sign-in comes back from a different issuer than the one it started with, SubKit now says so instead of reporting a generic exchange failure."
+      ]
+    },
+    {
+      "version": "v14.14.0",
+      "notes": [],
+      "highlights": [
+        "SubKit Desktop sets up its browser as soon as you turn on personal use, so the first website you allow works right away.",
+        "Sites you allow in SubKit Desktop take effect immediately, without a restart.",
+        "In personal use, SubKit Desktop can ask you on your Mac before it uses an app you have not allowed yet, instead of saying it cannot.",
+        "When the chat cannot control your computer, it now says why: SubKit Desktop is offline, personal use is off, the browser is not ready yet, or macOS permissions are missing.",
+        "MCP clients can sign in to an MCP server connector again, such as Linear, with a one-time link instead of being sent to a step they cannot reach.",
+        "Gmail attachments you fetch keep their real file name, such as “2602064.pdf”, instead of a generic one."
+      ]
+    },
+    {
+      "version": "v14.15.0",
+      "notes": [
+        "choose how often SubKit asks, per kind of action (#1579)"
+      ],
+      "highlights": [
+        "Choose how often SubKit asks before it changes something: pick Careful, Standard or Quick under Settings › Rules, or set each kind to Ask or Allow.",
+        "The same setting now applies everywhere: in the Cockpit chat, AI clients over MCP, Slack, Google Chat, Telegram, the terminal and task runs.",
+        "Signing in to a service no longer asks for a separate approval in the Standard profile, because your own sign-in in the browser is the confirmation.",
+        "Deleting, revoking and entering credentials still always ask, and the settings table shows them so nothing is hidden.",
+        "“Ask before writing” shows the value that applies, tells you when it follows the workspace, and can follow the workspace again after you chose.",
+        "When SubKit asks, the approval page names the kind of action and links straight to the setting that decides it."
+      ]
+    },
+    {
+      "version": "v14.16.0",
+      "notes": [
+        "make connector tests honest and let retirement notices clear (#1590)"
+      ],
+      "highlights": [
+        "“Test connection” tells you the truth: when SubKit reaches a service but has nothing suitable to test, it says so instead of calling the connector limited.",
+        "Connectors for DigitalOcean, Gmail, Google Calendar, Google Drive, Google Chat, Search Console, Asana, Intercom, SendGrid, Vercel and more now come with a real test that also checks your sign-in.",
+        "Connectors you already use get these tests too, as long as they still use the address from their template.",
+        "A signed-out connector stays marked as signed out until a test really proves that the sign-in works again.",
+        "When a vendor announces that an endpoint will be retired, the connector shows the date and asks for your attention only in the last 30 days.",
+        "Such a notice goes away by itself once your active workflows no longer use the old endpoint or version."
+      ]
+    },
+    {
+      "version": "v14.17.0",
+      "notes": [
+        "let administrators allow deleting and revoking without asking (#1595)"
+      ],
+      "highlights": [
+        "You decide whether deleting asks. Administrators can now set “Deleting and revoking” to “Allow”, so SubKit removes workflows, connectors, schedules and keys without a question each time.",
+        "It stays on “Ask” until you change it. Existing workspaces notice no difference, and no profile turns the question off for you.",
+        "A clear warning next to the switch. Once deleting is allowed, the row says that much of what is removed cannot be restored.",
+        "“Quick” respects your choice. Picking the profile “Quick” keeps your setting for deleting. “Careful” and “Standard” set it back to “Ask”.",
+        "The approval page shows the way. When a deletion still asks, the page links straight to the setting that controls it.",
+        "Some things always ask. Entering credentials, and payments, sending and new accounts on a device, still need your confirmation."
+      ]
+    },
+    {
+      "version": "v14.18.0",
+      "notes": [
+        "show browser work in the chat and let a person take over (#1599)"
+      ],
+      "highlights": [
+        "**Browser work in the chat.** The side panel shows the page, the steps and the status while SubKit works in the browser or in an app. The extra window is gone.",
+        "**Take over the page yourself.** When a site needs you, for example to sign in, you click and type in the live page in the side panel, in SubKit Desktop and in the web Cockpit, and then hand it back.",
+        "**Fewer questions, finished work.** Links, search, filters and declining cookies no longer ask. Orders, payments, messages and deletions still do. After your approval, SubKit carries on in the same turn.",
+        "**Answer tasks where you are.** Questions from a task can be answered in the chat it came from, on the agent page and in the inbox. Waiting for your answer no longer uses up the time limit of the run.",
+        "**More MCP servers.** You can enter a client secret for servers that need one. SubKit stores it encrypted and asks before it goes to a sign-in service at another address.",
+        "**Calmer updates.** SubKit Desktop no longer interrupts you with a dialog when an update is ready. You restart when it suits you.",
+        "**Security fixes in SubKit Desktop.** The browser’s local live stream is closed while SubKit works, and text that SubKit types no longer appears in the process list of your computer."
+      ]
+    },
+    {
+      "version": "v14.18.1",
+      "notes": [
+        "keep workflow approvals when only a connection test path changes (#1604)"
+      ],
+      "highlights": [
+        "Connection tests no longer cost you approvals. When you add, change or remove the path that SubKit uses to test a connection, your approved workflows stay approved and their schedules keep running.",
+        "Real changes still ask. If a connector gets a new address or other settings that affect a workflow, SubKit still asks for your approval again."
+      ]
+    },
+    {
+      "version": "v14.18.2",
+      "notes": [
+        "keep the live view in step with every browser task (#1614)"
+      ],
+      "highlights": [
+        "**The live view keeps up.** Every new browser task in a conversation now shows its own page, steps and status, from the first message of a new chat. You can stop it or take over the page each time.",
+        "**Clearer steps.** The chat says “Page opened” or “Handed over to you” instead of technical names, and a step you stopped reads as stopped, not as a problem."
+      ]
+    },
+    {
+      "version": "v14.18.3",
+      "notes": [
+        "keep page addresses, paragraphs and stopped steps right in browser answers (#1617)"
+      ],
+      "highlights": [
+        "**Answers keep the right address.** When you ask SubKit to open a page such as example.com, the answer names that page.",
+        "**Easier to read while SubKit works.** The first sentence appears right away, and the answer starts in its own paragraph.",
+        "**Stopped means stopped.** A browser step you stop is no longer shown as a problem, in SubKit Desktop and in the web Cockpit.",
+        "**You hear about a waiting browser step, even during quiet hours.** When SubKit needs you to take over in the browser, it notifies you before the step expires. If you paused notifications, it stays quiet."
+      ]
+    },
+    {
+      "version": "v14.18.4",
+      "notes": [
+        "announce a waiting browser step at once and ask about notifications (#1622)"
+      ],
+      "highlights": [
+        "**You hear about a waiting browser step right away.** When SubKit needs you to take over, SubKit Desktop no longer waits for its next regular check to tell you.",
+        "**SubKit asks whether it should notify you.** SubKit Desktop asks once, and you can change your answer any time in the settings.",
+        "**The notification switch works on a new installation.** Turning it on in the Cockpit takes effect and shows an example."
+      ]
+    },
+    {
+      "version": "v14.18.5",
+      "notes": [
+        "give the notification bell a working switch in the desktop app (#1634)"
+      ],
+      "highlights": [
+        "**The notification bell has a working switch in SubKit Desktop.** You turn the app’s notifications on or off right there, and the settings and your profile show the same state."
+      ]
+    },
+    {
+      "version": "v14.18.6",
+      "notes": [],
+      "highlights": [
+        "**You confirm a task’s result once.** After you confirm the first result of a task, later runs of the same task finish on their own and no longer wait for you. They show that they finished because of your earlier confirmation.",
+        "**SubKit asks again only when something changed.** A change to the task or a result you sent back with “Needs more work” makes the next result wait for you again."
+      ]
     }
   ],
   "unpublished": {
-    "version": "14.12.4",
+    "version": null,
     "notes": [],
-    "highlights": [
-      "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
-      "When a connector on `host.docker.internal` refuses the connection, the error names that address and port.",
-      "The container image no longer ships two parts of its base image that SubKit never uses: a service binary with five known Go vulnerabilities and the account tools from shadow-utils with one known vulnerability."
-    ]
+    "highlights": null
   },
   "highlights": {
     "12.1.0": [
@@ -3287,6 +3440,87 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "An MCP connector that signs in with OAuth stays signed in when two checks renew its sign-in at the same time, such as the connection test and the tool list in the Cockpit. A renewal the server refuses no longer erases the valid one.",
       "When a connector on `host.docker.internal` refuses the connection, the error names that address and port.",
       "The container image no longer ships two parts of its base image that SubKit never uses: a service binary with five known Go vulnerabilities and the account tools from shadow-utils with one known vulnerability."
+    ],
+    "14.13.0": [
+      "The new `download_file` tool gives MCP clients and the chat a signed download link to a stored file, valid for 10 minutes.",
+      "Behavior change: `file://` MCP resources now follow the workspace's file egress rule. The default is “ask”, so external clients are refused until a rule allows them. Files over 8 MB are refused with a pointer to `download_file`.",
+      "Connecting an MCP server works even when the server refuses automatic client registration: SubKit asks for a client ID you registered yourself instead of failing the sign-in.",
+      "Scanned PDFs no longer exhaust memory when SubKit reads them. A PDF without a text layer now says so clearly instead of failing.",
+      "The shipped recipes for incremental charges, the open team queue and the CRM follow-up sweep read their data and dates correctly."
+    ],
+    "14.13.1": [
+      "Signing in to MCP servers that send their issuer back with the sign-in, such as Linear’s, now completes instead of ending with “The sign-in was not completed.”",
+      "When a sign-in comes back from a different issuer than the one it started with, SubKit now says so instead of reporting a generic exchange failure."
+    ],
+    "14.14.0": [
+      "SubKit Desktop sets up its browser as soon as you turn on personal use, so the first website you allow works right away.",
+      "Sites you allow in SubKit Desktop take effect immediately, without a restart.",
+      "In personal use, SubKit Desktop can ask you on your Mac before it uses an app you have not allowed yet, instead of saying it cannot.",
+      "When the chat cannot control your computer, it now says why: SubKit Desktop is offline, personal use is off, the browser is not ready yet, or macOS permissions are missing.",
+      "MCP clients can sign in to an MCP server connector again, such as Linear, with a one-time link instead of being sent to a step they cannot reach.",
+      "Gmail attachments you fetch keep their real file name, such as “2602064.pdf”, instead of a generic one."
+    ],
+    "14.15.0": [
+      "Choose how often SubKit asks before it changes something: pick Careful, Standard or Quick under Settings › Rules, or set each kind to Ask or Allow.",
+      "The same setting now applies everywhere: in the Cockpit chat, AI clients over MCP, Slack, Google Chat, Telegram, the terminal and task runs.",
+      "Signing in to a service no longer asks for a separate approval in the Standard profile, because your own sign-in in the browser is the confirmation.",
+      "Deleting, revoking and entering credentials still always ask, and the settings table shows them so nothing is hidden.",
+      "“Ask before writing” shows the value that applies, tells you when it follows the workspace, and can follow the workspace again after you chose.",
+      "When SubKit asks, the approval page names the kind of action and links straight to the setting that decides it."
+    ],
+    "14.16.0": [
+      "“Test connection” tells you the truth: when SubKit reaches a service but has nothing suitable to test, it says so instead of calling the connector limited.",
+      "Connectors for DigitalOcean, Gmail, Google Calendar, Google Drive, Google Chat, Search Console, Asana, Intercom, SendGrid, Vercel and more now come with a real test that also checks your sign-in.",
+      "Connectors you already use get these tests too, as long as they still use the address from their template.",
+      "A signed-out connector stays marked as signed out until a test really proves that the sign-in works again.",
+      "When a vendor announces that an endpoint will be retired, the connector shows the date and asks for your attention only in the last 30 days.",
+      "Such a notice goes away by itself once your active workflows no longer use the old endpoint or version."
+    ],
+    "14.17.0": [
+      "You decide whether deleting asks. Administrators can now set “Deleting and revoking” to “Allow”, so SubKit removes workflows, connectors, schedules and keys without a question each time.",
+      "It stays on “Ask” until you change it. Existing workspaces notice no difference, and no profile turns the question off for you.",
+      "A clear warning next to the switch. Once deleting is allowed, the row says that much of what is removed cannot be restored.",
+      "“Quick” respects your choice. Picking the profile “Quick” keeps your setting for deleting. “Careful” and “Standard” set it back to “Ask”.",
+      "The approval page shows the way. When a deletion still asks, the page links straight to the setting that controls it.",
+      "Some things always ask. Entering credentials, and payments, sending and new accounts on a device, still need your confirmation."
+    ],
+    "14.18.0": [
+      "**Browser work in the chat.** The side panel shows the page, the steps and the status while SubKit works in the browser or in an app. The extra window is gone.",
+      "**Take over the page yourself.** When a site needs you, for example to sign in, you click and type in the live page in the side panel, in SubKit Desktop and in the web Cockpit, and then hand it back.",
+      "**Fewer questions, finished work.** Links, search, filters and declining cookies no longer ask. Orders, payments, messages and deletions still do. After your approval, SubKit carries on in the same turn.",
+      "**Answer tasks where you are.** Questions from a task can be answered in the chat it came from, on the agent page and in the inbox. Waiting for your answer no longer uses up the time limit of the run.",
+      "**More MCP servers.** You can enter a client secret for servers that need one. SubKit stores it encrypted and asks before it goes to a sign-in service at another address.",
+      "**Calmer updates.** SubKit Desktop no longer interrupts you with a dialog when an update is ready. You restart when it suits you.",
+      "**Security fixes in SubKit Desktop.** The browser’s local live stream is closed while SubKit works, and text that SubKit types no longer appears in the process list of your computer."
+    ],
+    "14.18.1": [
+      "Connection tests no longer cost you approvals. When you add, change or remove the path that SubKit uses to test a connection, your approved workflows stay approved and their schedules keep running.",
+      "Real changes still ask. If a connector gets a new address or other settings that affect a workflow, SubKit still asks for your approval again."
+    ],
+    "14.18.2": [
+      "**The live view keeps up.** Every new browser task in a conversation now shows its own page, steps and status, from the first message of a new chat. You can stop it or take over the page each time.",
+      "**Clearer steps.** The chat says “Page opened” or “Handed over to you” instead of technical names, and a step you stopped reads as stopped, not as a problem."
+    ],
+    "14.18.3": [
+      "**Answers keep the right address.** When you ask SubKit to open a page such as example.com, the answer names that page.",
+      "**Easier to read while SubKit works.** The first sentence appears right away, and the answer starts in its own paragraph.",
+      "**Stopped means stopped.** A browser step you stop is no longer shown as a problem, in SubKit Desktop and in the web Cockpit.",
+      "**You hear about a waiting browser step, even during quiet hours.** When SubKit needs you to take over in the browser, it notifies you before the step expires. If you paused notifications, it stays quiet."
+    ],
+    "14.18.4": [
+      "**You hear about a waiting browser step right away.** When SubKit needs you to take over, SubKit Desktop no longer waits for its next regular check to tell you.",
+      "**SubKit asks whether it should notify you.** SubKit Desktop asks once, and you can change your answer any time in the settings.",
+      "**The notification switch works on a new installation.** Turning it on in the Cockpit takes effect and shows an example."
+    ],
+    "14.18.5": [
+      "**The notification bell has a working switch in SubKit Desktop.** You turn the app’s notifications on or off right there, and the settings and your profile show the same state."
+    ],
+    "14.18.6": [
+      "**You confirm a task’s result once.** After you confirm the first result of a task, later runs of the same task finish on their own and no longer wait for you. They show that they finished because of your earlier confirmation.",
+      "**SubKit asks again only when something changed.** A change to the task or a result you sent back with “Needs more work” makes the next result wait for you again."
+    ],
+    "14.18.7": [
+      "**An answer SubKit cannot give appears once in the chat.** When SubKit says it cannot help, the reason and its suggestion now show in the reply only, and the step keeps its details."
     ]
   }
 };
