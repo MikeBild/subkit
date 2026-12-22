@@ -5,6 +5,10 @@ export const OCCURRENCE_COUNT_CAP = 500;
 export const OCCURRENCE_LATE_AFTER_MS = 5 * 60_000;
 export const OCCURRENCE_RECORD_MIN_INTERVAL_MS = 60_000;
 
+export const COMPUTER_ASLEEP_REASON = "computer_asleep";
+
+export type SleptAt = (instant: Date) => boolean;
+
 export interface DueWindow {
   first_due: Date;
   last_due: Date;
@@ -60,15 +64,28 @@ export function onceDueWindow(run_at: Date, after: Date | null, now: Date): DueW
 
 export interface RunClassification {
   state: Extract<ScheduleOccurrenceState, "ran" | "ran_late">;
-  reason_code: "merged_missed" | "late_start" | null;
+  reason_code: "merged_missed" | "late_start" | typeof COMPUTER_ASLEEP_REASON | null;
   skipped_count: number;
 }
 
-export function classifyRun(window: DueWindow, started_at: Date): RunClassification {
+export function classifyRun(
+  window: DueWindow,
+  started_at: Date,
+  sleptAt: SleptAt = () => false,
+): RunClassification {
+  const asleep = sleptAt(window.first_due) || sleptAt(window.last_due);
   if (window.count > 1)
-    return { state: "ran_late", reason_code: "merged_missed", skipped_count: window.count - 1 };
+    return {
+      state: "ran_late",
+      reason_code: asleep ? COMPUTER_ASLEEP_REASON : "merged_missed",
+      skipped_count: window.count - 1,
+    };
   if (started_at.getTime() - window.last_due.getTime() > OCCURRENCE_LATE_AFTER_MS)
-    return { state: "ran_late", reason_code: "late_start", skipped_count: 0 };
+    return {
+      state: "ran_late",
+      reason_code: asleep ? COMPUTER_ASLEEP_REASON : "late_start",
+      skipped_count: 0,
+    };
   return { state: "ran", reason_code: null, skipped_count: 0 };
 }
 

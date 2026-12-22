@@ -17,6 +17,8 @@ export function personalScheduleApplies(channel: NotificationChannelKind): boole
   return PERSONAL_SCHEDULE_CHANNELS[channel] === "applies";
 }
 
+export const HANDOVER_REASON = "device_handover_waiting";
+
 export interface PersonalDelivery {
   readonly held: boolean;
   readonly held_by: "pause" | "schedule" | null;
@@ -69,12 +71,22 @@ export async function personalDelivery(
   return deliveryOf(await readPushPreference(db, owner), at);
 }
 
+export function holdsEverything(
+  delivery: Pick<PersonalDelivery, "held" | "held_by" | "critical_breakthrough">,
+): boolean {
+  return delivery.held && delivery.held_by !== "schedule" && !delivery.critical_breakthrough;
+}
+
 export function deliverableNow<T extends CriticalCandidate>(
-  delivery: Pick<PersonalDelivery, "held" | "critical_breakthrough">,
+  delivery: Pick<PersonalDelivery, "held" | "held_by" | "critical_breakthrough">,
   items: readonly T[],
 ): T[] {
   if (!delivery.held) return [...items];
-  return delivery.critical_breakthrough ? items.filter(isCriticalPush) : [];
+  return items.filter(
+    (item) =>
+      (delivery.critical_breakthrough && isCriticalPush(item)) ||
+      (delivery.held_by === "schedule" && item.reason === HANDOVER_REASON),
+  );
 }
 
 export type StreamDeliveryHint = "held" | "critical_only" | null;

@@ -124,6 +124,7 @@ const run = {
   result_ready_at: null,
   completed_at: null,
   completed_by: null,
+  result_basis_run_id: null,
   ended_at: null,
   created_at: AT,
   updated_at: AT,

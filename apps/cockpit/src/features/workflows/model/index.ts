@@ -71,6 +71,7 @@ export {
   groupOccurrencesByDay,
   type OccurrenceDay,
   occurrenceCovers,
+  occurrenceReasonKey,
   occurrenceSentenceKey,
   occurrenceTone,
   type ScheduleOccurrence,

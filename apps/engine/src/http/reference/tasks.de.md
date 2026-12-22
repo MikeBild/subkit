@@ -153,7 +153,7 @@ Die Seite der Aufgabe zeigt den Zustand des letzten Runs und eine empfohlene Han
 | **wartet auf dich** | Der Run hat eine Rückfrage, braucht deine Freigabe, wurde angehalten oder kam nicht voran. | **Antworten** |
 | **schläft bis …** | Der Run hat sich einen Zeitpunkt gesetzt, um wieder nachzusehen, etwa wenn eine Antwort erwartet wird. | Nichts. Er arbeitet von selbst weiter. |
 | **Ergebnis liegt vor** | Die Arbeit ist getan und wartet auf deine Bestätigung. | **Ergebnis prüfen** |
-| **erledigt** | Du hast das Ergebnis bestätigt. | Nichts. |
+| **erledigt** | Du hast das Ergebnis bestätigt, oder der Run hat von selbst abgeschlossen, weil du ein Ergebnis derselben Einrichtung schon bestätigt hast. | Nichts. |
 | **abgebrochen** | Du oder ein Admin hat den Run abgebrochen, oder die Aufgabe wurde geändert. | Starte einen neuen Run, wenn du ihn brauchst. |
 | **fehlgeschlagen** | Etwas ist ausgefallen, wovon sich der Run nicht erholen konnte, oder der Run hat sein Rundenlimit oder seine Frist erreicht, ohne ein Ergebnis zu liefern. | Öffne den Run, lies den Grund, starte einen neuen Run. Nach einem erreichten Limit: **Neu starten**. |
 
@@ -187,7 +187,19 @@ Sind alle Schritte erledigt, lautet der Zustand **Ergebnis liegt vor**, und du b
 3. Wähle **Passt**, um zu bestätigen. Der Zustand wechselt zu **erledigt**.
 4. Oder wähle **Nacharbeiten**. Der Run erfährt, dass das Ergebnis noch nicht reicht, und arbeitet weiter. Schreib in seine Unterhaltung, was fehlt. Dasselbe Ergebnis legt er dir nicht unverändert noch einmal vor.
 
-Ein Ergebnis bestätigt oder verwirft nur ein Mensch, der im Browser im Cockpit angemeldet ist. Mit einem API-Schlüssel, in der Kommandozeile `subkit` oder aus einem KI-Client geht es nicht, und SubKit kann seine eigene Arbeit nicht bestätigen.
+Ein Ergebnis bestätigt oder verwirft nur ein Mensch, der im Browser im Cockpit angemeldet ist. Mit einem API-Schlüssel, in der Kommandozeile `subkit` oder aus einem KI-Client geht es nicht.
+
+### Einmal je Einrichtung bestätigen
+
+Du bestätigst das Ergebnis einer Aufgabe einmal, nachdem du sie eingerichtet hast. Jeder spätere Run derselben Einrichtung schließt dann von selbst ab: Der Zustand wechselt ohne neuen Hinweis direkt zu **erledigt**, und der Run zeigt, dass er wegen deiner früheren Bestätigung abgeschlossen hat. Das Audit-Protokoll nennt den Run, der die Bestätigung trägt.
+
+SubKit fragt dich nur wieder, wenn sich etwas geändert hat, das du entschieden hast:
+
+- **Du änderst die Aufgabe.** Ändern sich Ziel, Kriterium, Plan, Anbindungen, Umgebung, Zeitplan, eine Grenze oder wem die Aufgabe gehört, ist das eine neue Einrichtung. Deren erstes Ergebnis wartet wieder auf dich.
+- **Du schickst ein Ergebnis zurück.** Nach **Nacharbeiten** wartet das überarbeitete Ergebnis auf dich, ebenso jedes spätere, bis du wieder eines bestätigst.
+- **Der erste Run ist noch offen.** Solange du kein Ergebnis der Einrichtung bestätigt hast, wartet jeder Run auf dich. Bestätigst du eines, schließt SubKit auch die anderen offenen Ergebnisse derselben Einrichtung ab.
+
+Ein Ergebnis, das SubKit von selbst abgeschlossen hat, zählt nie als Bestätigung für spätere Runs. Jede Kette führt zurück zu einem Ergebnis, das ein Mensch bestätigt hat.
 
 Ein Ergebnis, das du noch nicht bestätigt hast, hält den Zeitplan nicht auf. Der nächste Run einer täglichen Aufgabe startet morgen, auch wenn das Ergebnis von gestern noch offen ist. **Nacharbeiten** geht nur, solange kein neuerer Run offen ist und die Aufgabe seitdem weder geändert noch pausiert wurde.
 

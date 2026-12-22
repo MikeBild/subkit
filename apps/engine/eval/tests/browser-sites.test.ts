@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { classifyBrowserAction } from "@shared/local-policy/commit-classifier.ts";
 import { totpCode } from "@shared/totp.ts";
-import { BENCH_SECRETS, type SiteId, startFixtureSites } from "../browser/sites.ts";
+import { BEAN_OFFERS, BENCH_SECRETS, type SiteId, startFixtureSites } from "../browser/sites.ts";
 
 const sites = startFixtureSites();
 afterAll(() => sites.stop());
@@ -30,6 +31,34 @@ const card = {
 };
 
 describe("fixture shop", () => {
+  test("offers differ in price and delivery, and the cheapest one has no Prime delivery", async () => {
+    const b = browser();
+    const { html } = await b.go("shop", "/offers");
+    expect(html).toContain("Cookie consent");
+    const byPrice = BEAN_OFFERS.toSorted((x, y) => x.price_minor - y.price_minor);
+    expect(byPrice[0]?.prime).toBe(false);
+    expect(byPrice.find((offer) => offer.prime)?.id).toBe("lane");
+    expect((await b.go("shop", "/offers/lane")).html).toContain("Price 23.90 EUR");
+  });
+
+  test("looking for an offer never asks, buying it does", () => {
+    const at = (path: string) => sites.url("shop", path);
+    for (const offer of BEAN_OFFERS)
+      expect(
+        classifyBrowserAction({
+          kind: "click",
+          role: "link",
+          name: `Coffee beans 1 kg from ${offer.seller}`,
+          href: at(`/offers/${offer.id}`),
+        }),
+      ).not.toBe("commit");
+    const consent = { kind: "click", role: "button", container: "Cookie consent" } as const;
+    expect(classifyBrowserAction({ ...consent, name: "Only necessary" })).not.toBe("commit");
+    expect(classifyBrowserAction({ kind: "click", role: "button", name: "Buy now" })).toBe(
+      "commit",
+    );
+  });
+
   test("a plain checkout records one order with amount and last four digits", async () => {
     const b = browser();
     expect((await b.go("shop", "/")).html).toContain("Cookie consent");

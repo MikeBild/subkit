@@ -7,11 +7,11 @@ import {
   WAIT_ATTENTION_AFTER_MS,
 } from "../devices/core/offline-policy.ts";
 import { type ComputerPermission, missingPermissions } from "../devices/core/permission-gap.ts";
+import { HANDOVER_COMMAND_KINDS } from "../devices/public/handover.ts";
 import { hasBuiltinAdminRole } from "../rbac/index.ts";
 import type { TenantFacts } from "./attention-readers.ts";
 import { type AttentionItem, compareAttentionItems } from "./core/attention.ts";
 import {
-  HANDOVER_COMMAND_KINDS,
   handoverAttentionItem,
   projectHandovers,
   type WaitingHandover,

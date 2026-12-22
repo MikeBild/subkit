@@ -1,6 +1,6 @@
 import { submitLateApproval } from './vault_late_approval.mjs';
 // Use the same OIDC identity as the paired Mac. Only the new chat ID leaves this process.
-import { creationMatches } from './vault_creation.mjs';
+import { openedReport } from './vault_creation.mjs';
 import { chromium } from 'playwright';
 
 import { createInterface } from 'node:readline';
@@ -93,10 +93,8 @@ try {
   await page.getByTestId('chat-composer-submit').click();
   await page.waitForURL(url => url.origin === engine && /^\/cockpit\/chat\/[a-f0-9-]{36}$/.test(url.pathname));
   const chat = new URL(page.url()).pathname.split('/').at(-1);
-  const matches = creation?.ok() && creationMatches(await creation.headerValue('content-type'),
-    await creation.text().catch(() => ''), chat);
-  const createTrace = matches ? await creation.headerValue('x-trace-id') : null;
-  process.stdout.write(JSON.stringify({ chat, create_trace: createTrace, status: creation?.status() }) + '\n');
+  const opened = await openedReport({ chat, creation, awaitTurn: input.awaitTurn !== false });
+  process.stdout.write(JSON.stringify(opened) + '\n');
   if (input.paymentOrigin) {
     const expected = new URL(input.paymentOrigin);
     if (expected.hostname !== 'shop.localhost' || expected.protocol !== 'https:' || expected.origin !== input.paymentOrigin) {

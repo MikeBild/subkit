@@ -2,6 +2,7 @@ import type { ResolvedPrincipal } from "../../auth/index.ts";
 import type { Db } from "../../db/index.ts";
 import { humanChatAnswer } from "../answer-actor.ts";
 import { ElicitationAlreadyResolvedError } from "../errors.ts";
+import type { ConversationSurface } from "../lifecycle-view.ts";
 import { respondElicitation } from "../service/elicit.ts";
 import { assertConversationWriter } from "../service/task-run-access.ts";
 import { deviceConfirmationPort } from "../tools/device-tools/port.ts";
@@ -33,6 +34,7 @@ export interface CardActInput {
   readonly principal: ResolvedPrincipal;
   readonly request: CardActRequest;
   readonly surface: CardActSurface;
+  readonly turn_surface?: Exclude<ConversationSurface, "api"> | undefined;
   readonly locale?: "de" | "en" | undefined;
 }
 
@@ -124,7 +126,9 @@ export async function startCardAct(db: Db, input: CardActInput): Promise<CardAct
     ...(cancelled ? { resolution_status: "cancelled" as const } : {}),
     ...(chat
       ? { write_via: "chat_thread" as const, require_same_actor: true, surface: "chat" as const }
-      : {}),
+      : input.turn_surface
+        ? { surface: input.turn_surface }
+        : {}),
   };
   return {
     kind: "ready",

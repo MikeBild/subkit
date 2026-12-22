@@ -286,3 +286,33 @@ describe("outcomes", () => {
     ).toBe(false);
   });
 });
+
+describe("the state after a step", () => {
+  const after = {
+    snapshot_id: "2b",
+    window: { id: "w7" },
+    app: "Notes",
+    tree: { role: "window", children: [{ role: "button", name: "Save", ref: "@s2b:e1" }] },
+  };
+
+  test("an app action brings the new window along and says when nothing changed", () => {
+    const changed = successData("computer_click", { after }, "c");
+    expect(changed).toMatchObject({
+      done: true,
+      snapshot_id: "2b",
+      window_id: "w7",
+      app: "Notes",
+      window: { untrusted: true, source: "window" },
+    });
+    expect(changed).not.toHaveProperty("unchanged");
+    const same = successData("computer_click", { after, unchanged: true }, "c");
+    expect(same.unchanged).toBe(true);
+    expect(String(same.hint)).toContain("looks the same as before");
+  });
+
+  test("a page that was handed back asks for a fresh look", () => {
+    const data = successData("browser_handover", {}, "c");
+    expect(data).toMatchObject({ done: true, handed_back: true });
+    expect(String(data.hint).length).toBeGreaterThan(0);
+  });
+});

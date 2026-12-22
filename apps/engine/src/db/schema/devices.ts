@@ -165,6 +165,7 @@ export const deviceCommands = pgTable(
   (t) => [
     index("device_commands_tenant_device_state_idx").on(t.tenant_id, t.device_id, t.state),
     index("device_commands_tenant_execution_idx").on(t.tenant_id, t.execution_id),
+    index("device_commands_tenant_conversation_idx").on(t.tenant_id, t.conversation_id),
     check("device_commands_id_check", sql`${t.id} ~ '^[a-f0-9]{64}$'`),
     check(
       "device_commands_owner_check",

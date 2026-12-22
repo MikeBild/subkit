@@ -1,5 +1,5 @@
 """Run a vault chat with the paired Desktop and the bundled Engine on the macOS nightly."""
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -206,18 +206,38 @@ class ChatHandle:
         return payment
 
 
+def driver_failure(process, stderr_path) -> str:
+    """Why the chat driver gave no chat line: its exit and the error it printed, kept short for the verdict."""
+    if not stderr_path:
+        return ""
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+    code = process.poll()
+    state = "still running" if code is None else f"exited {code}"
+    lines = [line.strip() for line in Path(stderr_path).read_text(errors="replace").splitlines() if line.strip()]
+    errors = [line for line in lines if re.match(r"^[\w.]*(Error|Exception)\b", line)]
+    cause = (errors or lines or ["no stderr"])[0][:90]
+    return f" (driver {state}: {cause}; stderr {Path(stderr_path).name})"
+
+
 @contextmanager
-def open_chat(engine, person, prompt, deadline, payment_origin=None, approval="approve", control=None, *, code=vb.CVV):
-    process = subprocess.Popen(["node", str(HERE / "vault_chat.mjs")], stdin=subprocess.PIPE,
-                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+def open_chat(engine, person, prompt, deadline, payment_origin=None, approval="approve", control=None, *, code=vb.CVV,
+              await_turn=True, stderr_path=None):
+    """`await_turn=False` reports the chat before its first turn ends; `stderr_path` keeps the driver's stderr."""
+    with open(stderr_path, "w") if stderr_path else nullcontext(subprocess.DEVNULL) as stderr:
+        process = subprocess.Popen(["node", str(HERE / "vault_chat.mjs")], stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE, stderr=stderr, text=True)
     try:
         process.stdin.write(json.dumps({"engine": engine, "issuer": os.environ["QA_SIGNIN_IDP_ORIGIN"],
                                         "person": person, "prompt": prompt, "paymentOrigin": payment_origin,
-                                        "approval": approval, "fixtureCode": code}) + "\n")
+                                        "approval": approval, "fixtureCode": code, "awaitTurn": await_turn}) + "\n")
         process.stdin.flush()
         line = read_line(process, deadline, 60)
         if not line:
-            raise RuntimeError("Cockpit did not open a chat for the fixture person")
+            raise RuntimeError("Cockpit did not open a chat for the fixture person"
+                               + driver_failure(process, stderr_path))
         opened = json.loads(line)
         chat = str(UUID(opened["chat"]))
         observations = {"create": response_observation(opened.get("create_trace"), person, chat, opened.get("status"))}

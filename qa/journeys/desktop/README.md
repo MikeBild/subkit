@@ -1,6 +1,6 @@
 # Desktop journeys
 
-101 journeys, 84 automated. Generated from `qa/journeys/catalog.json`.
+101 journeys, 98 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -91,17 +91,17 @@
 | [chat-first-11-tray-capture-to-inbox-to-chat](chat-first-11-tray-capture-to-inbox-to-chat.md) | Capture from the tray and continue in the chat | spec only |
 | [chat-first-11-tray-capture-offline-queued](chat-first-11-tray-capture-offline-queued.md) | Capture while the engine is unreachable | automated |
 | [chat-first-13-desktop-tray-report-problem](chat-first-13-desktop-tray-report-problem.md) | Report a problem from the tray | automated |
-| [desktop-chat-offers-browser-with-no-allowed-website](desktop-chat-offers-browser-with-no-allowed-website.md) | The chat can use the browser on the person's Mac although no website was allowed | spec only |
-| [desktop-chat-names-missing-macos-permissions](desktop-chat-names-missing-macos-permissions.md) | The chat names the missing macOS permissions instead of saying app use is unavailable | spec only |
-| [desktop-chat-asks-to-allow-app-not-allowed-yet](desktop-chat-asks-to-allow-app-not-allowed-yet.md) | A chat step on an app that is not allowed yet makes SubKit Desktop ask the person | spec only |
-| [desktop-chat-names-personal-use-off](desktop-chat-names-personal-use-off.md) | The chat says to turn on personal use when it is off | spec only |
-| [desktop-chat-names-desktop-offline](desktop-chat-names-desktop-offline.md) | The chat says SubKit Desktop is offline | spec only |
-| [desktop-chat-payment-still-waits-for-owner](desktop-chat-payment-still-waits-for-owner.md) | A payment step in the chat still waits for the person's security code | spec only |
-| [desktop-personal-on-installs-browser](desktop-personal-on-installs-browser.md) | Turning on personal use installs the browser without allowing a website | spec only |
-| [desktop-chat-opens-public-website-with-no-allowed-sites](desktop-chat-opens-public-website-with-no-allowed-sites.md) | The chat opens a public website on the Mac without an allowance | spec only |
-| [desktop-private-address-refused-without-ask](desktop-private-address-refused-without-ask.md) | A private address stays refused in the chat | spec only |
-| [desktop-allow-app-from-ask-then-step-runs](desktop-allow-app-from-ask-then-step-runs.md) | Allowing an app in the ask lets the retried chat step run | spec only |
-| [desktop-decline-app-ask-nothing-done](desktop-decline-app-ask-nothing-done.md) | Declining the app ask leaves the app untouched | spec only |
-| [desktop-terminal-never-asked](desktop-terminal-never-asked.md) | Terminal is never offered in the ask | spec only |
-| [desktop-new-website-keeps-runner-running](desktop-new-website-keeps-runner-running.md) | Allowing a website keeps an open chat browser session running | spec only |
-| [desktop-allowed-app-survives-relaunch](desktop-allowed-app-survives-relaunch.md) | An app allowed from the ask is still allowed after a relaunch | spec only |
+| [desktop-chat-offers-browser-with-no-allowed-website](desktop-chat-offers-browser-with-no-allowed-website.md) | The chat can use the browser on the person's Mac although no website was allowed | automated |
+| [desktop-chat-names-missing-macos-permissions](desktop-chat-names-missing-macos-permissions.md) | The chat names the missing macOS permissions instead of saying app use is unavailable | automated |
+| [desktop-chat-asks-to-allow-app-not-allowed-yet](desktop-chat-asks-to-allow-app-not-allowed-yet.md) | A chat step on an app that is not allowed yet makes SubKit Desktop ask the person | automated |
+| [desktop-chat-names-personal-use-off](desktop-chat-names-personal-use-off.md) | The chat says to turn on personal use when it is off | automated |
+| [desktop-chat-names-desktop-offline](desktop-chat-names-desktop-offline.md) | The chat says SubKit Desktop is offline | automated |
+| [desktop-chat-payment-still-waits-for-owner](desktop-chat-payment-still-waits-for-owner.md) | A payment step in the chat still waits for the person's security code | automated |
+| [desktop-personal-on-installs-browser](desktop-personal-on-installs-browser.md) | Turning on personal use installs the browser without allowing a website | automated |
+| [desktop-chat-opens-public-website-with-no-allowed-sites](desktop-chat-opens-public-website-with-no-allowed-sites.md) | The chat opens a public website on the Mac without an allowance | automated |
+| [desktop-private-address-refused-without-ask](desktop-private-address-refused-without-ask.md) | A private address stays refused in the chat | automated |
+| [desktop-allow-app-from-ask-then-step-runs](desktop-allow-app-from-ask-then-step-runs.md) | Allowing an app in the ask lets the retried chat step run | known failing |
+| [desktop-decline-app-ask-nothing-done](desktop-decline-app-ask-nothing-done.md) | Declining the app ask leaves the app untouched | automated |
+| [desktop-terminal-never-asked](desktop-terminal-never-asked.md) | Terminal is never offered in the ask | automated |
+| [desktop-new-website-keeps-runner-running](desktop-new-website-keeps-runner-running.md) | Allowing a website keeps an open chat browser session running | automated |
+| [desktop-allowed-app-survives-relaunch](desktop-allowed-app-survives-relaunch.md) | An app allowed from the ask is still allowed after a relaunch | automated |

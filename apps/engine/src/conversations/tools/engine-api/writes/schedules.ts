@@ -86,6 +86,7 @@ export const createScheduleTool: ConversationTool = {
         ...(args.input !== undefined ? { input: args.input } : {}),
         ...(paused !== undefined ? { paused } : {}),
         creator: ctx.principal ?? null,
+        ...(held ? { draft_conversation_id: ctx.conversation_id } : {}),
       });
       await ctx.engineClient.audit_write({
         resource_type: "schedule",
@@ -183,7 +184,10 @@ export const updateScheduleTool: ConversationTool = {
       if (args.paused !== undefined) patch.paused = args.paused;
       if (args.input !== undefined) patch.input = args.input;
       patch.created_by = ctx.principal?.kind === "user" ? ctx.principal.id : null;
-      const row = await updateSchedule(ctx.db, ctx.tenant_id, args.id, patch);
+      const row = await updateSchedule(ctx.db, ctx.tenant_id, args.id, {
+        ...patch,
+        draft_conversation_id: ctx.conversation_id,
+      });
       if (!row) return { ok: false, data: { error: "schedule_not_found", id: args.id } };
       await ctx.engineClient.audit_write({
         resource_type: "schedule",

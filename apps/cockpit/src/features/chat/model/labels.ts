@@ -124,6 +124,7 @@ export function actionLabel(
   const label = toolLabel(toolName, output);
   if (label.kind === "literal") return label.text;
   if (label.kind === "background") return t(label.words.past);
+  if (label.kind === "device") return t(notRun ? "tool.action" : label.key);
   const runTitle = workflowRunTitleKey(label, notRun, run);
   if (!runTitle && label.kind === "key" && (notRun || unfinished)) return t("tool.action");
   const name = label.kind === "workflow" ? (workflowNameFor(label.slug) ?? label.slug) : "";

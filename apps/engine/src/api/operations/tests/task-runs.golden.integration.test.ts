@@ -27,7 +27,7 @@ async function newTask(name: string, key?: string): Promise<string> {
   return idOf(created);
 }
 
-async function resultReady(task_run_id: string): Promise<void> {
+async function resultReady(task_run_id: string, result_basis_run_id?: string): Promise<string> {
   turn += 1;
   const observed = await recordRunObservation(
     {
@@ -54,11 +54,13 @@ async function resultReady(task_run_id: string): Promise<void> {
         progress_marks: [`result:${turn}`],
         result_confirmed_by: null,
         result_rejected: false,
+        ...(result_basis_run_id ? { result_basis_run_id } : {}),
       },
     },
     world.ctx.db,
   );
-  expect(observed.run.state).toBe("result_ready");
+  expect(observed.run.state).toBe(result_basis_run_id ? "completed" : "result_ready");
+  return observed.run.state;
 }
 
 beforeAll(async () => {
@@ -195,6 +197,23 @@ describe("task run operations keep their HTTP responses byte for byte", () => {
     record(
       "http.reject.missing",
       await http("POST", `/v1/task-runs/${MISSING}/reject`, undefined, ownerBrowser),
+    );
+  });
+
+  test("a later run of the confirmed setup finishes on its own and names the confirmed run", async () => {
+    const { http, record } = world;
+    const later = idOf(await http("POST", `/v1/tasks/${ownTask}/runs`));
+    await resultReady(later, secondRun);
+    const read = await http("GET", `/v1/task-runs/${later}`);
+    expect(read.body).toMatchObject({
+      state: "completed",
+      completed_by: null,
+      result_basis_run_id: secondRun,
+    });
+    record("http.get.completed_by_setup", read);
+    record(
+      "http.reject.completed_by_setup",
+      await http("POST", `/v1/task-runs/${later}/reject`, undefined, ownerBrowser),
     );
   });
 

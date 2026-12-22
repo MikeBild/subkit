@@ -132,6 +132,35 @@ isolated("Chat › the activity line follows the steps of a running turn", async
   expect(app.find("chat-answer")).not.toBeNull();
 });
 
+isolated("Chat › browser work in the first turn of a new chat shows up right away", async () => {
+  const turn = liveStream();
+  const app = await mount("/chat?prompt=Open%20a%20page", { routes: chatRoutes(turn) });
+  await app.click("chat-composer-submit");
+  turn.push("conversation_started", { conversation: { id: CONVERSATION } });
+  turn.push("text_delta", { type: "text_delta", text: "I open the page." });
+  turn.push("tool_call_start", {
+    type: "tool_call_start",
+    call_id: "call-1",
+    tool: "browser_open",
+    input_partial: { url: "https://shop.example.com/" },
+  });
+  await app.settle();
+  expect(app.find("chat-live") ?? app.find("chat-live-chip")).not.toBeNull();
+  expect(app.find("chat-activity-label")?.textContent ?? app.text()).not.toContain("Browser Open");
+  turn.push("tool_result", {
+    type: "tool_result",
+    call_id: "call-1",
+    tool: "browser_open",
+    output: { ok: true },
+  });
+  turn.push("text_delta", { type: "text_delta", text: "It is open." });
+  await app.settle();
+  const paragraphs = [...(app.find("chat-answer")?.querySelectorAll("p") ?? [])];
+  expect(paragraphs.map((item) => item.textContent)).toEqual(
+    expect.arrayContaining(["I open the page.", "It is open."]),
+  );
+});
+
 for (const started of [false, true])
   isolated(
     `Chat › Stop on the first turn of a new chat cancels it ${started ? "after" : "before"} its id is known`,

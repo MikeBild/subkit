@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { permissions as permissionsTable, resourceGrants } from "../db/schema/index.ts";
 
@@ -108,7 +108,8 @@ export async function listGrants(db: Db, tenant_id: string): Promise<GrantRow[]>
     })
     .from(resourceGrants)
     .innerJoin(permissionsTable, eq(permissionsTable.id, resourceGrants.permission_id))
-    .where(eq(resourceGrants.tenant_id, tenant_id));
+    .where(eq(resourceGrants.tenant_id, tenant_id))
+    .orderBy(asc(resourceGrants.created_at), asc(resourceGrants.id));
   return rows.map((r) => ({
     ...r,
     subject_type: r.subject_type as GrantSubjectType,

@@ -52,6 +52,17 @@ export function notRepeatedError(p: {
   );
 }
 
+export function writeConnectionError(err: { message?: string; code?: unknown }): RequestError {
+  const cause = err.message?.replace(/[.\s]+$/, "");
+  const message =
+    err.code === "egress_blocked"
+      ? (err.message ?? "egress blocked")
+      : `The connection failed while sending a change${cause ? ` (${cause})` : ""}. It may have reached the target, so the request was not repeated. Check the target before you run it again.`;
+  return new RequestError(message, "connection", undefined, {
+    retry: retrySkipFacts("write_not_repeated"),
+  });
+}
+
 export function pickRetrySkipFacts(err: unknown): RetrySkipFacts | null {
   const retry = (err as { meta?: { retry?: unknown } } | null)?.meta?.retry as
     | { retried?: unknown; retry_skipped?: unknown }

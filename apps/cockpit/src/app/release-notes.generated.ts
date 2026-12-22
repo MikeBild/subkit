@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "1918cea4b7f9622c750dbfe6e9aa6c79912fbd62",
+  "source": "70521f5d5d461508cb4ba6ccb3bdd5157e071c2b",
   "releases": [
     {
       "version": "v1.0.0",
@@ -2948,13 +2948,107 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
         "When a vendor announces that an endpoint will be retired, the connector shows the date and asks for your attention only in the last 30 days.",
         "Such a notice goes away by itself once your active workflows no longer use the old endpoint or version."
       ]
+    },
+    {
+      "version": "v14.17.0",
+      "notes": [
+        "let administrators allow deleting and revoking without asking (#1595)"
+      ],
+      "highlights": [
+        "You decide whether deleting asks. Administrators can now set “Deleting and revoking” to “Allow”, so SubKit removes workflows, connectors, schedules and keys without a question each time.",
+        "It stays on “Ask” until you change it. Existing workspaces notice no difference, and no profile turns the question off for you.",
+        "A clear warning next to the switch. Once deleting is allowed, the row says that much of what is removed cannot be restored.",
+        "“Quick” respects your choice. Picking the profile “Quick” keeps your setting for deleting. “Careful” and “Standard” set it back to “Ask”.",
+        "The approval page shows the way. When a deletion still asks, the page links straight to the setting that controls it.",
+        "Some things always ask. Entering credentials, and payments, sending and new accounts on a device, still need your confirmation."
+      ]
+    },
+    {
+      "version": "v14.18.0",
+      "notes": [
+        "show browser work in the chat and let a person take over (#1599)"
+      ],
+      "highlights": [
+        "**Browser work in the chat.** The side panel shows the page, the steps and the status while SubKit works in the browser or in an app. The extra window is gone.",
+        "**Take over the page yourself.** When a site needs you, for example to sign in, you click and type in the live page in the side panel, in SubKit Desktop and in the web Cockpit, and then hand it back.",
+        "**Fewer questions, finished work.** Links, search, filters and declining cookies no longer ask. Orders, payments, messages and deletions still do. After your approval, SubKit carries on in the same turn.",
+        "**Answer tasks where you are.** Questions from a task can be answered in the chat it came from, on the agent page and in the inbox. Waiting for your answer no longer uses up the time limit of the run.",
+        "**More MCP servers.** You can enter a client secret for servers that need one. SubKit stores it encrypted and asks before it goes to a sign-in service at another address.",
+        "**Calmer updates.** SubKit Desktop no longer interrupts you with a dialog when an update is ready. You restart when it suits you.",
+        "**Security fixes in SubKit Desktop.** The browser’s local live stream is closed while SubKit works, and text that SubKit types no longer appears in the process list of your computer."
+      ]
+    },
+    {
+      "version": "v14.18.1",
+      "notes": [
+        "keep workflow approvals when only a connection test path changes (#1604)"
+      ],
+      "highlights": [
+        "Connection tests no longer cost you approvals. When you add, change or remove the path that SubKit uses to test a connection, your approved workflows stay approved and their schedules keep running.",
+        "Real changes still ask. If a connector gets a new address or other settings that affect a workflow, SubKit still asks for your approval again."
+      ]
+    },
+    {
+      "version": "v14.18.2",
+      "notes": [
+        "keep the live view in step with every browser task (#1614)"
+      ],
+      "highlights": [
+        "**The live view keeps up.** Every new browser task in a conversation now shows its own page, steps and status, from the first message of a new chat. You can stop it or take over the page each time.",
+        "**Clearer steps.** The chat says “Page opened” or “Handed over to you” instead of technical names, and a step you stopped reads as stopped, not as a problem."
+      ]
+    },
+    {
+      "version": "v14.18.3",
+      "notes": [
+        "keep page addresses, paragraphs and stopped steps right in browser answers (#1617)"
+      ],
+      "highlights": [
+        "**Answers keep the right address.** When you ask SubKit to open a page such as example.com, the answer names that page.",
+        "**Easier to read while SubKit works.** The first sentence appears right away, and the answer starts in its own paragraph.",
+        "**Stopped means stopped.** A browser step you stop is no longer shown as a problem, in SubKit Desktop and in the web Cockpit.",
+        "**You hear about a waiting browser step, even during quiet hours.** When SubKit needs you to take over in the browser, it notifies you before the step expires. If you paused notifications, it stays quiet."
+      ]
+    },
+    {
+      "version": "v14.18.4",
+      "notes": [
+        "announce a waiting browser step at once and ask about notifications (#1622)"
+      ],
+      "highlights": [
+        "**You hear about a waiting browser step right away.** When SubKit needs you to take over, SubKit Desktop no longer waits for its next regular check to tell you.",
+        "**SubKit asks whether it should notify you.** SubKit Desktop asks once, and you can change your answer any time in the settings.",
+        "**The notification switch works on a new installation.** Turning it on in the Cockpit takes effect and shows an example."
+      ]
+    },
+    {
+      "version": "v14.18.5",
+      "notes": [
+        "give the notification bell a working switch in the desktop app (#1634)"
+      ],
+      "highlights": [
+        "**The notification bell has a working switch in SubKit Desktop.** You turn the app’s notifications on or off right there, and the settings and your profile show the same state."
+      ]
+    },
+    {
+      "version": "v14.18.6",
+      "notes": [],
+      "highlights": [
+        "**You confirm a task’s result once.** After you confirm the first result of a task, later runs of the same task finish on their own and no longer wait for you. They show that they finished because of your earlier confirmation.",
+        "**SubKit asks again only when something changed.** A change to the task or a result you sent back with “Needs more work” makes the next result wait for you again."
+      ]
+    },
+    {
+      "version": "v14.18.7",
+      "notes": [],
+      "highlights": [
+        "**An answer SubKit cannot give appears once in the chat.** When SubKit says it cannot help, the reason and its suggestion now show in the reply only, and the step keeps its details."
+      ]
     }
   ],
   "unpublished": {
     "version": null,
-    "notes": [
-      "let administrators allow deleting and revoking without asking (#1595)"
-    ],
+    "notes": [],
     "highlights": null
   },
   "highlights": {
@@ -3396,6 +3490,47 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "“Quick” respects your choice. Picking the profile “Quick” keeps your setting for deleting. “Careful” and “Standard” set it back to “Ask”.",
       "The approval page shows the way. When a deletion still asks, the page links straight to the setting that controls it.",
       "Some things always ask. Entering credentials, and payments, sending and new accounts on a device, still need your confirmation."
+    ],
+    "14.18.0": [
+      "**Browser work in the chat.** The side panel shows the page, the steps and the status while SubKit works in the browser or in an app. The extra window is gone.",
+      "**Take over the page yourself.** When a site needs you, for example to sign in, you click and type in the live page in the side panel, in SubKit Desktop and in the web Cockpit, and then hand it back.",
+      "**Fewer questions, finished work.** Links, search, filters and declining cookies no longer ask. Orders, payments, messages and deletions still do. After your approval, SubKit carries on in the same turn.",
+      "**Answer tasks where you are.** Questions from a task can be answered in the chat it came from, on the agent page and in the inbox. Waiting for your answer no longer uses up the time limit of the run.",
+      "**More MCP servers.** You can enter a client secret for servers that need one. SubKit stores it encrypted and asks before it goes to a sign-in service at another address.",
+      "**Calmer updates.** SubKit Desktop no longer interrupts you with a dialog when an update is ready. You restart when it suits you.",
+      "**Security fixes in SubKit Desktop.** The browser’s local live stream is closed while SubKit works, and text that SubKit types no longer appears in the process list of your computer."
+    ],
+    "14.18.1": [
+      "Connection tests no longer cost you approvals. When you add, change or remove the path that SubKit uses to test a connection, your approved workflows stay approved and their schedules keep running.",
+      "Real changes still ask. If a connector gets a new address or other settings that affect a workflow, SubKit still asks for your approval again."
+    ],
+    "14.18.2": [
+      "**The live view keeps up.** Every new browser task in a conversation now shows its own page, steps and status, from the first message of a new chat. You can stop it or take over the page each time.",
+      "**Clearer steps.** The chat says “Page opened” or “Handed over to you” instead of technical names, and a step you stopped reads as stopped, not as a problem."
+    ],
+    "14.18.3": [
+      "**Answers keep the right address.** When you ask SubKit to open a page such as example.com, the answer names that page.",
+      "**Easier to read while SubKit works.** The first sentence appears right away, and the answer starts in its own paragraph.",
+      "**Stopped means stopped.** A browser step you stop is no longer shown as a problem, in SubKit Desktop and in the web Cockpit.",
+      "**You hear about a waiting browser step, even during quiet hours.** When SubKit needs you to take over in the browser, it notifies you before the step expires. If you paused notifications, it stays quiet."
+    ],
+    "14.18.4": [
+      "**You hear about a waiting browser step right away.** When SubKit needs you to take over, SubKit Desktop no longer waits for its next regular check to tell you.",
+      "**SubKit asks whether it should notify you.** SubKit Desktop asks once, and you can change your answer any time in the settings.",
+      "**The notification switch works on a new installation.** Turning it on in the Cockpit takes effect and shows an example."
+    ],
+    "14.18.5": [
+      "**The notification bell has a working switch in SubKit Desktop.** You turn the app’s notifications on or off right there, and the settings and your profile show the same state."
+    ],
+    "14.18.6": [
+      "**You confirm a task’s result once.** After you confirm the first result of a task, later runs of the same task finish on their own and no longer wait for you. They show that they finished because of your earlier confirmation.",
+      "**SubKit asks again only when something changed.** A change to the task or a result you sent back with “Needs more work” makes the next result wait for you again."
+    ],
+    "14.18.7": [
+      "**An answer SubKit cannot give appears once in the chat.** When SubKit says it cannot help, the reason and its suggestion now show in the reply only, and the step keeps its details."
+    ],
+    "14.18.8": [
+      "**Reopened conversations show an answer SubKit cannot give only once.** The fix from 14.18.7 now also covers conversations you open again later, not just replies as they arrive."
     ]
   }
 };

@@ -84,6 +84,7 @@ const WindowSchema = z.looseObject({
   title: z.string().nullable().optional(),
   bounds: RectSchema.nullable().optional(),
   is_focused: z.boolean().optional(),
+  accessible: z.unknown().optional(),
 });
 
 const AppSchema = z.looseObject({
@@ -100,6 +101,7 @@ export interface InventoryWindow {
   readonly title: string;
   readonly bounds: Rect | null;
   readonly focused: boolean;
+  readonly readable: boolean;
 }
 
 export function inventoryOf(windowsData: unknown, appsData: unknown): InventoryWindow[] | null {
@@ -115,6 +117,7 @@ export function inventoryOf(windowsData: unknown, appsData: unknown): InventoryW
       title: window.title ?? "",
       bounds: window.bounds ?? null,
       focused: window.is_focused === true,
+      readable: window.accessible !== false,
     };
   });
 }

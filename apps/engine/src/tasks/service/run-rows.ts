@@ -10,6 +10,7 @@ import { NotFoundError } from "../../http/errors.ts";
 import { emitResourceChange } from "../../pubsub/resource-changes.ts";
 import { now } from "../../utils/clock.ts";
 import { normalizeFailureCode } from "../core/failure-codes.ts";
+import { effectiveDeadline, taskRunIsOpen, waitsOnAnswer } from "../core/run-state.ts";
 import { withTaskRunAuditTrace } from "../trace.ts";
 import { TASK_RUN_OPEN_STATES } from "../types.ts";
 import {
@@ -89,6 +90,8 @@ function auditDetails(
       return { turns_used: run.turns_used };
     case AuditAction.TASK_RUN_FAILED:
       return { ...ended, failure_code: run.failure_code };
+    case AuditAction.TASK_RUN_COMPLETED:
+      return { ...ended, result_basis_run_id: run.result_basis_run_id };
     case AuditAction.TASK_RUN_ABORT_REQUESTED:
       return { previous_state: prior.state };
     case AuditAction.TASK_RUN_ABORTED:
@@ -186,6 +189,25 @@ const SETTLED_STATES: ReadonlySet<string> = new Set([
   "aborted",
 ]);
 
+function answerClock(
+  prior: TaskRunRow,
+  set: Partial<typeof taskRuns.$inferInsert>,
+  at: Date,
+): Pick<Partial<typeof taskRuns.$inferInsert>, "deadline_at" | "person_wait_since"> {
+  const next = {
+    state: set.state ?? prior.state,
+    waiting_reason: set.waiting_reason === undefined ? prior.waiting_reason : set.waiting_reason,
+  };
+  if (waitsOnAnswer(next)) return prior.person_wait_since ? {} : { person_wait_since: at };
+  if (!prior.person_wait_since) return {};
+  return {
+    person_wait_since: null,
+    ...(taskRunIsOpen(next.state) || next.state === "result_ready"
+      ? { deadline_at: effectiveDeadline(prior, at) }
+      : {}),
+  };
+}
+
 export async function writeRun(
   tx: Executor,
   deps: TaskServiceDeps,
@@ -195,7 +217,7 @@ export async function writeRun(
 ): Promise<TaskRunRow> {
   const [row] = await tx
     .update(taskRuns)
-    .set({ ...set, updated_at: options.at })
+    .set({ ...set, ...answerClock(prior, set, options.at), updated_at: options.at })
     .where(and(eq(taskRuns.tenant_id, prior.tenant_id), eq(taskRuns.id, prior.id)))
     .returning();
   assertInsertRow(row, "task_runs");

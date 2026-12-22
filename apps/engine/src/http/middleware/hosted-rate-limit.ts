@@ -42,6 +42,14 @@ const ACCOUNT_PATHS = new Set([
   "/v1/identity/owned-tenant/deletion",
 ]);
 
+const TAKEOVER_TRAFFIC =
+  /^\/v1\/(?:conversations\/[^/]+\/takeover\/[^/]+\/input|device-runner\/commands\/[^/]+\/takeover\/[^/]+\/frame)$/u;
+export const TAKEOVER_PER_MINUTE = 1_500;
+
+function takeoverTraffic(c: Context<AppEnv>): boolean {
+  return c.req.method === "POST" && TAKEOVER_TRAFFIC.test(canonicalBrowserPath(c.req.raw));
+}
+
 export function hostedIngressRateLimit(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const config = getConfig();
@@ -50,12 +58,19 @@ export function hostedIngressRateLimit(): MiddlewareHandler<AppEnv> {
     const policy = config.server.hosted_rate_limit;
     if (policy.peer_per_minute <= 0 || policy.global_per_minute <= 0) return unavailable(c);
     const secret = config.auth.session.secret;
+    const live = takeoverTraffic(c);
+    const peer = c.get("client_ip") ?? "unknown";
     const allowed = await admitPersistentRateLimits(
       [
-        { bucket_key: rateLimitBucketKey(secret, "global", "http"), max: policy.global_per_minute },
         {
-          bucket_key: rateLimitBucketKey(secret, "peer", c.get("client_ip") ?? "unknown"),
-          max: policy.peer_per_minute,
+          bucket_key: rateLimitBucketKey(secret, "global", live ? "takeover" : "http"),
+          max: policy.global_per_minute,
+        },
+        {
+          bucket_key: rateLimitBucketKey(secret, "peer", live ? `takeover:${peer}` : peer),
+          max: live
+            ? Math.max(TAKEOVER_PER_MINUTE, policy.peer_per_minute)
+            : policy.peer_per_minute,
         },
       ],
       c.get("db"),
@@ -81,7 +96,8 @@ export function hostedTenantRateLimit(): MiddlewareHandler<AppEnv> {
     if (tenant.origin !== "self_service") return next();
     const config = getConfig();
     const max = config.server.hosted_rate_limit.tenant_per_minute;
-    const monthlyMetered = !ACCOUNT_PATHS.has(canonicalBrowserPath(c.req.raw));
+    const live = takeoverTraffic(c);
+    const monthlyMetered = !live && !ACCOUNT_PATHS.has(canonicalBrowserPath(c.req.raw));
     if (
       max <= 0 ||
       (monthlyMetered && config.server.hosted_rate_limit.tenant_per_month <= 0) ||
@@ -107,22 +123,37 @@ export function hostedTenantRateLimit(): MiddlewareHandler<AppEnv> {
         ...(!c.get("hosted_ingress_admitted")
           ? [
               {
-                bucket_key: rateLimitBucketKey(config.auth.session.secret, "global", "http"),
+                bucket_key: rateLimitBucketKey(
+                  config.auth.session.secret,
+                  "global",
+                  live ? "takeover" : "http",
+                ),
                 max: config.server.hosted_rate_limit.global_per_minute,
               },
             ]
           : []),
         {
-          bucket_key: rateLimitBucketKey(config.auth.session.secret, "tenant", principal.tenant_id),
-          max,
+          bucket_key: rateLimitBucketKey(
+            config.auth.session.secret,
+            "tenant",
+            live ? `takeover:${principal.tenant_id}` : principal.tenant_id,
+          ),
+          max: live ? Math.max(TAKEOVER_PER_MINUTE, max) : max,
         },
         {
           bucket_key: rateLimitBucketKey(
             config.auth.session.secret,
             "principal",
-            JSON.stringify([principal.tenant_id, principal.kind, principal.id]),
+            JSON.stringify([
+              principal.tenant_id,
+              principal.kind,
+              principal.id,
+              ...(live ? ["takeover"] : []),
+            ]),
           ),
-          max: config.server.hosted_rate_limit.principal_per_minute,
+          max: live
+            ? Math.max(TAKEOVER_PER_MINUTE, config.server.hosted_rate_limit.principal_per_minute)
+            : config.server.hosted_rate_limit.principal_per_minute,
         },
       ],
       c.get("db"),

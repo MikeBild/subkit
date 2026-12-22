@@ -4,13 +4,13 @@ Desktop journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 
 **Goal:** A payment step in the chat still waits for the person's security code  
 **Who:** Desktop user who lets SubKit act on their Mac from the chat  
-**Given:** Engine journey test with a disposable PostgreSQL; the real SubKit Desktop runner (runRunner) runs in-process against the Engine, signed in as a desktop device of the person; the agent-desktop helper is the fake helper fixture.  
+**Given:** The Engine of the release pin runs from the subject's assets on its own PostgreSQL with a scripted OpenAI-compatible model endpoint; the real SubKit Desktop runner bundle from the subject's assets (subkit-desktop-runner.cjs) runs as a desktop device of the person with personal use on, the shop allowed and a fake agent-browser tool that shows a synthetic checkout page; the person's card is in their vault.  
 **When:** The chat reaches the payment step of a shop with browser_pay.  
-**Read back through:** Engine journey test (bun run verify journey) with the real desktop runner and the Engine database  
-**Status:** spec only, waiting for a harness · PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.
+**Read back through:** Black-box launcher suite: Engine HTTP API, the scripted model endpoint's recorded requests, the fake browser tool's call log and SQL on the Engine database  
+**Status:** automated · suite `launcher-qa14476-desktop-chat`
 
 **Then (acceptance criteria):**
 
 1. browser_pay waits for the owner's security code.
 
-Harness: [`apps/engine/src/conversations/tools/device-tools/vault-tools.integration.test.ts`](../../../apps/engine/src/conversations/tools/device-tools/vault-tools.integration.test.ts)
+Harness: [`qa/desktop-chat-blackbox/cases.mjs`](../../../qa/desktop-chat-blackbox/cases.mjs)

@@ -23,6 +23,7 @@ import { reportFailure } from "@/lib/action-failure";
 import { type LocalePreference, useI18n } from "@/lib/i18n-context";
 import { type Theme, useTheme } from "@/lib/theme";
 import { visibleSettingAreas } from "../model/settings-areas";
+import { useDesktopNotificationSwitch } from "../notification-offer";
 
 const PREFERENCES: readonly LocalePreference[] = ["auto", "de", "en"];
 const THEMES: readonly Theme[] = ["system", "light", "dark"];
@@ -123,7 +124,8 @@ export function ProfileArea({
   const session = useSession();
   const update = useSessionUpdate();
   const { theme, setTheme } = useTheme();
-  const device = useDeviceNotifications(true);
+  const appNotifications = useDesktopNotificationSwitch();
+  const device = useDeviceNotifications(true, appNotifications);
   const steps = useMutation({
     mutationFn: (hidden: boolean) =>
       apiCall("patch", "/v1/identity/me", { body: { start_steps_hidden: hidden } }),

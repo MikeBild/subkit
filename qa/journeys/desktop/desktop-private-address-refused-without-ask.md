@@ -4,12 +4,14 @@ Desktop journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 
 **Goal:** A private address stays refused in the chat  
 **Who:** Desktop user who lets SubKit act on their Mac from the chat  
-**Given:** Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.  
+**Given:** The Engine of the release pin runs from the subject's assets on its own PostgreSQL with a scripted OpenAI-compatible model endpoint; the real SubKit Desktop runner bundle from the subject's assets (subkit-desktop-runner.cjs) runs as a desktop device of the person with personal use on, no allowed website and a fake agent-browser tool that shows a synthetic page.  
 **When:** Ask the chat to open http://192.168.1.10.  
-**Read back through:** Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device  
-**Status:** spec only, waiting for a harness · PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.
+**Read back through:** Black-box launcher suite: Engine HTTP API (chat cards, GET /v1/devices), the scripted model endpoint's recorded requests, the fake browser tool's call log, the runner's messages to the Desktop app and SQL on the Engine database  
+**Status:** automated · suite `launcher-qa14476-desktop-chat`
 
 **Then (acceptance criteria):**
 
 1. A private address is refused.
 2. No ask appears.
+
+Harness: [`qa/desktop-chat-blackbox/browser-cases.mjs`](../../../qa/desktop-chat-blackbox/browser-cases.mjs)

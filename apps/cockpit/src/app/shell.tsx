@@ -17,7 +17,13 @@ import {
   PwaRuntime,
 } from "@/features/pwa";
 import { RunOverlays } from "@/features/runs";
-import { BrandingAppearance, BrandingWordmark, WorkspaceSwitcher } from "@/features/settings";
+import {
+  BrandingAppearance,
+  BrandingWordmark,
+  DesktopNotificationOffer,
+  useDesktopNotificationSwitch,
+  WorkspaceSwitcher,
+} from "@/features/settings";
 import { clearFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
 import { inboxCount } from "./attention-model";
@@ -114,6 +120,7 @@ function SettingsButton({ active }: { active: boolean }) {
 
 export function AppShell() {
   const session = useSession();
+  const appNotifications = useDesktopNotificationSwitch();
   const { t } = useI18n();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const search = useRouterState({ select: (state) => state.location.searchStr });
@@ -140,7 +147,7 @@ export function AppShell() {
             actions={
               <>
                 <ShellActivity />
-                <InstallationNotificationControl />
+                <InstallationNotificationControl app={appNotifications} />
               </>
             }
             settings={<SettingsButton active={settingsActive(active)} />}
@@ -148,6 +155,7 @@ export function AppShell() {
             banner={
               <>
                 <DesktopStatusBanner />
+                <DesktopNotificationOffer />
                 {session.ai_access?.test_responses && (
                   <div className="shrink-0 border-b border-border/70 px-4 py-2 sm:px-8">
                     <StatusStrip

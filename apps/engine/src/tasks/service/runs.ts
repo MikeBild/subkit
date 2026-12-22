@@ -282,6 +282,7 @@ async function reopenRejectedResult(
       last_seen_turn_id: p.turn_id ?? run.last_seen_turn_id,
       last_seen_turn_seq: Math.max(run.last_seen_turn_seq, p.turn_seq ?? 0),
       rejected_playbook_revision: run.last_playbook_revision,
+      ...(p.reason_code === "result_rejected" ? { result_rejected_at: at } : {}),
       turn_job_failures: 0,
       ...ended?.set,
     },
@@ -376,8 +377,10 @@ export async function recordRunObservation(
         : decided;
     const changed = decision.state !== run.state;
     const open = taskRunIsOpen(decision.state);
+    const confirmedBySetup =
+      decision.state === "completed" && decision.result_basis_run_id !== null;
     const person: TaskActor | null =
-      decision.state === "completed"
+      decision.state === "completed" && !confirmedBySetup
         ? { actor_type: "user", actor_id: observation.result_confirmed_by }
         : null;
     const updated = await writeRun(
@@ -407,7 +410,11 @@ export async function recordRunObservation(
           : {}),
         ...(decision.state === "result_ready" ? { result_ready_at: at } : {}),
         ...(decision.state === "completed"
-          ? { completed_at: at, completed_by: person?.actor_id ?? null }
+          ? {
+              completed_at: at,
+              completed_by: person?.actor_id ?? null,
+              result_basis_run_id: decision.result_basis_run_id,
+            }
           : {}),
         ...(open ? {} : { ended_at: run.ended_at ?? at }),
       },

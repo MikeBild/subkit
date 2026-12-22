@@ -42,7 +42,9 @@ describe("a step handed to the person", () => {
     ]);
     handover.handBack("other");
     handover.handBack("a");
-    expect(await waiting).toEqual({ status: "done", output: { handed_back: true }, evidence: {} });
+    const result = { status: "done" as const, output: { handed_back: true }, evidence: {} };
+    expect(await waiting).toEqual(result);
+    expect(seen.at(-1)).toEqual(["a", { type: "result", result }]);
   });
 
   test("on the Mac, stop ends the wait without going on", async () => {

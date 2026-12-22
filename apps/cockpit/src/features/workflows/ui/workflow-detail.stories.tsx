@@ -92,7 +92,7 @@ const seed: StorySeed = [
 const meta = {
   title: "Features/Workflows/WorkflowDetail",
   component: WorkflowDetail,
-  args: { workflow: item, canWrite: true, canRun: true },
+  args: { workflow: item, canWrite: true, canRun: true, canReadStats: true },
   render: (args, context) => (
     <StoryHarness locale={context.globals.locale === "en" ? "en" : "de"} seed={seed}>
       {() => <WorkflowDetail {...args} />}

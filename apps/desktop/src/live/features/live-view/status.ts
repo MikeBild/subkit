@@ -5,8 +5,7 @@ import {
   STATUS_TONE,
   type StatusState,
 } from "@ui/lib/status-vocabulary";
-import type { StepState } from "@ui/organisms/step-graph";
-import type { LiveStatus, StepStatus } from "../../../shared/local/live-view-model.ts";
+import type { LiveStatus } from "../../../shared/local/live-view-model.ts";
 
 const SESSION: Record<LiveStatus, StatusState> = {
   idle: "stopped",
@@ -19,38 +18,8 @@ const SESSION: Record<LiveStatus, StatusState> = {
   finished: "done",
 };
 
-const STEP: Record<StepStatus, StatusState> = {
-  queued: "preparing",
-  running: "running",
-  waiting: "you",
-  done: "done",
-  refused: "failed",
-  failed: "failed",
-  stopped: "stopped",
-  notRun: "stopped",
-};
-
-const RAIL: Record<StepStatus, StepState> = {
-  queued: "pending",
-  running: "active",
-  waiting: "waiting",
-  done: "done",
-  refused: "failed",
-  failed: "failed",
-  stopped: "pending",
-  notRun: "pending",
-};
-
 export function sessionState(status: LiveStatus): StatusState {
   return SESSION[status];
-}
-
-export function stepState(status: StepStatus): StatusState {
-  return STEP[status];
-}
-
-export function railStepState(status: StepStatus): StepState {
-  return RAIL[status];
 }
 
 export function pillTone(state: StatusState): Tone {

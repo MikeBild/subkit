@@ -25,7 +25,12 @@ import {
   rateLimitSleepOverride,
 } from "./rate-limit.ts";
 import { backoffMs, isIdempotent, type RetryPolicy } from "./retry.ts";
-import { notRepeatedError, requestIsWrite, retrySkip } from "./write-retry.ts";
+import {
+  notRepeatedError,
+  requestIsWrite,
+  retrySkip,
+  writeConnectionError,
+} from "./write-retry.ts";
 
 export interface FetchAttemptResult {
   status: number;
@@ -430,12 +435,13 @@ export async function doOnePage(p: DoOnePageParams): Promise<FetchAttemptResult>
         if (attempt >= p.max_attempts) throw err;
         continue;
       }
-      const e = err as { message?: string };
+      const e = err as { message?: string; code?: unknown };
       const klass = classifyTransportError(err, p.signal.aborted);
       if (klass === "abort") throw new RequestError("aborted", "abort");
       if (klass === "timeout") {
         throw new RequestError(e.message ?? "operation timed out", "timeout");
       }
+      if (write) throw writeConnectionError(e);
       if (attempt >= p.max_attempts) {
         throw new RequestError(e.message ?? "connection error", "connection");
       }

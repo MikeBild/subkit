@@ -5,6 +5,7 @@ import {
   DeviceStopReportSchema,
   DeviceVaultReportSchema,
 } from "@shared/device/protocol.ts";
+import { TakeoverFrameSchema, TakeoverInputSchema } from "@shared/device/takeover.ts";
 import { z } from "zod";
 import { COMPUTER_OFF, ComputerSnapshotSchema } from "./computer-allowances.ts";
 import { FilesSnapshotSchema } from "./files-allowances.ts";
@@ -78,8 +79,22 @@ export const MainToRunnerSchema = z.discriminatedUnion("type", [
       volume_id: z.string().min(1).max(200).nullable(),
     })
     .strict(),
+  z
+    .object({
+      type: z.literal("app_answer"),
+      request_id: z.string().min(1),
+      ok: z.boolean(),
+    })
+    .strict(),
   z.object({ type: z.literal("computer"), computer: ComputerSnapshotSchema }).strict(),
   z.object({ type: z.literal("hand_back"), command_id: z.string().min(1).max(200) }).strict(),
+  z
+    .object({
+      type: z.literal("takeover_input"),
+      command_id: z.string().min(1).max(200),
+      input: TakeoverInputSchema,
+    })
+    .strict(),
   z
     .object({
       type: z.literal("idle"),
@@ -97,6 +112,7 @@ export const RunnerToMainSchema = z.discriminatedUnion("type", [
   z
     .object({
       type: z.literal("ask_app"),
+      request_id: z.string().min(1),
       bundle_id: z.string().min(1).max(255),
       name: z.string().max(200).nullable(),
     })
@@ -138,6 +154,13 @@ export const RunnerToMainSchema = z.discriminatedUnion("type", [
     .strict(),
   z.object({ type: z.literal("idle_query"), request_id: z.string().min(1) }).strict(),
   z.object({ type: z.literal("live"), event: LiveWireSchema }).strict(),
+  z
+    .object({
+      type: z.literal("takeover_frame"),
+      command_id: z.string().min(1).max(200),
+      frame: TakeoverFrameSchema,
+    })
+    .strict(),
   z.object({ type: z.literal("busy"), command_id: z.string().min(1), busy: z.boolean() }).strict(),
   z.object({ type: z.literal("problem"), problem: RunnerProblemSchema }).strict(),
 ]);

@@ -1,8 +1,26 @@
 import { FILE_DIALOG_REFUSAL } from "@shared/device/computer.ts";
+import { pageAddress } from "@shared/device/page-address.ts";
 import { untrustedPayload } from "@shared/untrusted-content.ts";
 import type { StepOutcome } from "../../../devices/core/command-state.ts";
 import { NOTHING_CHANGED } from "../../../devices/core/local-confirmation.ts";
-import { parseBrowserSnapshot, parseWindowSnapshot } from "./snapshot.ts";
+import { isVaultTool } from "./catalog.ts";
+import {
+  ACTION_BUDGET_CHARS,
+  pageChange,
+  READ_BUDGET_CHARS,
+  readablePage,
+  readableTree,
+  textWindow,
+} from "./page-window.ts";
+import {
+  type PageMeta,
+  type PageSnapshot,
+  pageMeta,
+  parseBrowserSnapshot,
+  parseWindowSnapshot,
+  type WindowSnapshot,
+  windowAfter,
+} from "./snapshot.ts";
 
 export interface DeviceToolFailure {
   readonly ok: false;
@@ -25,36 +43,142 @@ function pick(source: Bag, keys: readonly string[]): Bag {
   return Object.fromEntries(keys.filter((key) => key in source).map((key) => [key, source[key]]));
 }
 
-export function successData(tool: string, output: unknown, call_id: string): Bag {
+export interface ReadView {
+  readonly offset?: number;
+  readonly before?: unknown;
+}
+
+function more(call_id: string, next_offset: number | null, total: number): Bag {
+  return next_offset === null
+    ? {}
+    : { more: { continue_from: call_id, offset: next_offset }, total_chars: total };
+}
+
+const BLOCKED_HINT =
+  "This website does not let SubKit read the page. Do not repeat the step. Use another source, or hand the browser to the person if only they can pass the check.";
+
+function pageHead(page: PageSnapshot, meta: PageMeta, call_id: string): Bag {
+  return {
+    snapshot_id: call_id,
+    origin: page.origin,
+    ...(meta.url === null && meta.title === null
+      ? {}
+      : { address: untrustedPayload("page", { url: pageAddress(meta.url), title: meta.title }) }),
+    ...(meta.new_tab ? { new_tab: true } : {}),
+    ...(meta.blocked === null ? {} : { blocked: meta.blocked, hint: BLOCKED_HINT }),
+  };
+}
+
+const HANDED_BACK_HINT =
+  "The person handed the browser back. Take a new snapshot to see the page and continue.";
+
+const UNCHANGED_HINT =
+  "The page did not change. Do not repeat this step; choose another control or another way.";
+
+function afterBrowserAction(output: unknown, call_id: string, view: ReadView): Bag {
+  const page = parseBrowserSnapshot(output);
+  if (page.text.length === 0) return { done: true, origin: page.origin };
+  const meta = pageMeta(output);
+  const head = { done: true, ...pageHead(page, meta, call_id) };
+  const text = readablePage(page.text, meta.url);
+  const earlier = view.before === undefined ? null : parseBrowserSnapshot(view.before);
+  if (earlier && earlier.text.length > 0 && pageMeta(view.before).url === meta.url) {
+    if (earlier.text === page.text)
+      return { ...head, unchanged: true, ...(meta.blocked ? {} : { hint: UNCHANGED_HINT }) };
+    const change = pageChange(readablePage(earlier.text, meta.url), text);
+    if (change.added.length < text.length / 2) {
+      const shown = textWindow(change.added, 0, ACTION_BUDGET_CHARS);
+      return {
+        ...head,
+        changes: untrustedPayload("page", shown.text),
+        removed_lines: change.removed_lines,
+        ...(shown.next_offset === null ? {} : more(call_id, 0, text.length)),
+      };
+    }
+  }
+  const shown = textWindow(text, 0, ACTION_BUDGET_CHARS);
+  return {
+    ...head,
+    page: untrustedPayload("page", shown.text),
+    ...more(call_id, shown.next_offset, shown.total),
+  };
+}
+
+function windowData(
+  window: WindowSnapshot | null,
+  call_id: string,
+  offset: number,
+  budget: number,
+): Bag {
+  const shown = textWindow(readableTree(window?.tree ?? null), offset, budget);
+  return {
+    snapshot_id: window?.snapshot_id ?? null,
+    window_id: window?.window_id ?? null,
+    app: window?.app ?? null,
+    window: untrustedPayload("window", shown.text),
+    ...more(call_id, shown.next_offset, shown.total),
+  };
+}
+
+const WINDOW_UNCHANGED_HINT =
+  "The window looks the same as before. Check whether the step had the effect you need before you repeat it.";
+
+function afterAppAction(output: unknown, call_id: string): Bag {
+  const out = bag(output);
+  const head = { done: true, ...pick(out, ["delivery"]) };
+  const window = windowAfter(output);
+  if (window === null) return head;
+  return {
+    ...head,
+    ...(out.unchanged === true ? { unchanged: true, hint: WINDOW_UNCHANGED_HINT } : {}),
+    ...windowData(window, call_id, 0, ACTION_BUDGET_CHARS),
+  };
+}
+
+export function successData(
+  tool: string,
+  output: unknown,
+  call_id: string,
+  view: ReadView = {},
+): Bag {
   const out = bag(output);
   switch (tool) {
     case "browser_snapshot": {
       const page = parseBrowserSnapshot(output);
+      const meta = pageMeta(output);
+      const shown = textWindow(
+        readablePage(page.text, meta.url),
+        view.offset ?? 0,
+        READ_BUDGET_CHARS,
+      );
       return {
-        snapshot_id: call_id,
-        origin: page.origin,
-        page: untrustedPayload("page", page.text),
+        ...pageHead(page, meta, call_id),
+        page: untrustedPayload("page", shown.text),
+        ...more(call_id, shown.next_offset, shown.total),
       };
     }
-    case "browser_extract":
+    case "browser_extract": {
+      const shown = textWindow(String(out.text ?? ""), view.offset ?? 0, READ_BUDGET_CHARS);
       return {
         origin: bag(out.step).origin ?? null,
-        page: untrustedPayload("page", out.text ?? ""),
+        page: untrustedPayload("page", shown.text),
+        ...more(call_id, shown.next_offset, shown.total),
       };
+    }
+    case "browser_handover":
+      return { done: true, handed_back: true, hint: HANDED_BACK_HINT };
     case "browser_screenshot":
     case "computer_screenshot":
       return { shown_in_live_view: true, ...pick(out, ["width", "height", "redacted", "sha256"]) };
     case "computer_apps":
       return { windows: untrustedPayload("window", out.windows ?? []) };
-    case "computer_snapshot": {
-      const window = parseWindowSnapshot(output);
-      return {
-        snapshot_id: window?.snapshot_id ?? null,
-        window_id: window?.window_id ?? null,
-        app: window?.app ?? null,
-        window: untrustedPayload("window", window?.tree ?? null),
-      };
-    }
+    case "computer_snapshot":
+      return windowData(
+        parseWindowSnapshot(output) ?? windowAfter(output),
+        call_id,
+        view.offset ?? 0,
+        READ_BUDGET_CHARS,
+      );
     case "files_list":
       return {
         entries: untrustedPayload("listing", out.entries ?? []),
@@ -63,8 +187,9 @@ export function successData(tool: string, output: unknown, call_id: string): Bag
     case "files_read":
       return { file: untrustedPayload("file", out.text ?? ""), ...pick(out, ["size", "sha256"]) };
     default:
-      if (tool.startsWith("browser_")) return { done: true, origin: bag(out.step).origin ?? null };
-      if (tool.startsWith("computer_")) return { done: true, ...pick(out, ["delivery"]) };
+      if (isVaultTool(tool)) return { done: true, origin: bag(out.step).origin ?? null };
+      if (tool.startsWith("browser_")) return afterBrowserAction(output, call_id, view);
+      if (tool.startsWith("computer_")) return afterAppAction(output, call_id);
       return { done: true, ...pick(out, ["items", "replaced", "previous_in_trash", "created"]) };
   }
 }
@@ -86,9 +211,10 @@ export function deviceToolOutput(
   tool: string,
   outcome: StepOutcome,
   call_id: string,
+  view: ReadView = {},
 ): DeviceToolOutput {
   if (outcome.status === "succeeded")
-    return { ok: true, data: successData(tool, outcome.output, call_id) };
+    return { ok: true, data: successData(tool, outcome.output, call_id, view) };
   const code = outcome.code ?? "device_failed";
   const message = outcome.message ?? "The device could not run this step.";
   return {
@@ -113,6 +239,10 @@ const STOP_MESSAGES: Readonly<Record<string, string>> = {
   other_snapshot: "This ref belongs to an older snapshot. Take a new snapshot and use its refs.",
   unknown_ref: "This ref is not in the latest snapshot. Take a new snapshot and use its refs.",
   stale: "The page changed since it was checked. Take a new snapshot and try again.",
+  no_progress:
+    "This step ran three times without changing the page. Do not repeat it. Try another control or another source, or hand the browser to the person.",
+  nothing_to_continue:
+    "There is no earlier reading with this continue_from here. Take a new snapshot or extract the page again.",
   no_device: "No device of this person offers this capability right now.",
   choose_device: "Several devices can do this. Name one with device_id.",
   not_started_by_person:

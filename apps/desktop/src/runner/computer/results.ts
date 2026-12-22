@@ -29,6 +29,12 @@ export function failed(code: string, detail: string): DeviceResult {
 export const APP_ASKED_DETAIL =
   "This app is not allowed on this device yet. SubKit Desktop asked the person to allow it. Retry this step once they have. Nothing was sent.";
 
+export const APP_DENIED_DETAIL =
+  "The person did not allow this app. Do not ask for it again; go on without it. Nothing was sent.";
+
 export function refusedWith(code: DeviceRefusal, detail: string): DeviceResult {
   return { status: "refused", code, detail };
 }
+
+export const WINDOW_NOT_READABLE_DETAIL =
+  "This window cannot be read: the app does not show it to Accessibility. Pick another window of the app from the window list. Nothing was sent.";

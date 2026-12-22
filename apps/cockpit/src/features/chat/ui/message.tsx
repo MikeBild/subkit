@@ -65,7 +65,7 @@ import {
 } from "../model/preview-cards";
 import { type ChatReauth, chatReauth } from "../model/reauth";
 import { referencesFromPart } from "../model/references";
-import { abstained, abstentionOf, type RunRef } from "../model/run-approval";
+import { type AbstentionRepeat, abstained, abstentionOf, type RunRef } from "../model/run-approval";
 import { messageAuthor } from "../model/session";
 import {
   type FoldedItem,
@@ -133,9 +133,11 @@ export function ChatMessage({
   items,
   actions,
   runApprovalFor = () => null,
+  repeatedAbstention = () => null,
   onSuggest,
 }: {
   runApprovalFor?: (toolCallId: string) => RunRef | null;
+  repeatedAbstention?: (toolCallId: string) => AbstentionRepeat | null;
   onSuggest?: (text: string) => void;
   items?: readonly FoldedItem[];
   actions?: ReactNode;
@@ -529,16 +531,21 @@ export function ChatMessage({
   function renderAbstention(tool: ToolPart, partIndex: number): ReactNode {
     const target = runApprovalFor(tool.toolCallId);
     const testId = `chat-message-${messageIndex}-cannot-help-${partIndex}`;
-    const { reason, suggestion } = abstentionOf(tool);
+    const abstention = abstentionOf(tool);
+    const repeat = repeatedAbstention(tool.toolCallId);
+    const reason = repeat?.reason ? null : abstention.reason;
+    const suggestion = repeat?.suggestion ? null : abstention.suggestion;
     return (
       <div
         key={`${message.id}-cannot-help-${partIndex}`}
         className="grid gap-2"
         data-testid={testId}
       >
-        <p className="text-sm" data-testid={`${testId}-line`}>
-          {reason ?? t("tool.cannotHelp.line")}
-        </p>
+        {repeat?.reason ? null : (
+          <p className="text-sm" data-testid={`${testId}-line`}>
+            {reason ?? t("tool.cannotHelp.line")}
+          </p>
+        )}
         {suggestion ? (
           <div className="grid justify-items-start gap-1" data-testid={`${testId}-suggestion`}>
             <p className="text-xs font-medium text-muted-foreground">

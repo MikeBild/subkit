@@ -1,5 +1,10 @@
 import type { DeviceCapability } from "@shared/device/protocol.ts";
 import { RUNNER_ASSERTION_AUDIENCE } from "@shared/device/runner-wire.ts";
+import {
+  TAKEOVER_SEALED_INPUT_MAX_BYTES,
+  TakeoverPublicKeySchema,
+  TakeoverViewerIdSchema,
+} from "@shared/device/takeover-wire.ts";
 import { z } from "zod";
 
 export const HEARTBEAT_INTERVAL_MS = 15_000;
@@ -43,8 +48,26 @@ export const StreamEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("command.available"), command_id: z.string().min(1) }).strict(),
   z.object({ type: z.literal("command.cancelled"), command_id: z.string().min(1) }).strict(),
   z.object({ type: z.literal("runner.revoked") }).strict(),
+  z
+    .object({
+      type: z.literal("takeover.viewer"),
+      command_id: z.string().min(1),
+      viewer_id: TakeoverViewerIdSchema,
+      public_key: TakeoverPublicKeySchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("takeover.input"),
+      command_id: z.string().min(1),
+      viewer_id: TakeoverViewerIdSchema,
+      sealed: z.base64().max(Math.ceil(TAKEOVER_SEALED_INPUT_MAX_BYTES / 3) * 4),
+    })
+    .strict(),
+  z.object({ type: z.literal("takeover.hand_back"), command_id: z.string().min(1) }).strict(),
 ]);
 export type StreamEvent = z.infer<typeof StreamEventSchema>;
+export type TakeoverStreamEvent = Extract<StreamEvent, { type: `takeover.${string}` }>;
 
 export function parseStreamEvent(event: string, data: string): StreamEvent | null {
   let body: unknown;

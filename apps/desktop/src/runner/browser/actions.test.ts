@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { BrowserStep } from "@shared/device/browser.ts";
-import { sha256Hex } from "../../shared/local/browser-rules.ts";
+import { FIELD_SCAN_SCRIPT, sha256Hex } from "../../shared/local/browser-rules.ts";
 import { command, layout, live, ok, outputOf, setup } from "./actions.fixture.ts";
 import type { DownloadSink } from "./actions.ts";
 import { decodePng, encodePng } from "./png-redact.ts";
@@ -179,7 +179,11 @@ describe("browser adapter", () => {
       (await adapter.execute(command("browser.press", { action: "key", key: "Tab" }), live()))
         .status,
     ).toBe("done");
-    expect(calls.filter((call) => call.tool === "agent_browser_eval")).toHaveLength(1);
+    expect(
+      calls.filter(
+        (call) => call.tool === "agent_browser_eval" && call.args.script === FIELD_SCAN_SCRIPT,
+      ),
+    ).toHaveLength(1);
     const unknown = setup({
       url: "https://shop.example.com/",
       title: "",
@@ -230,8 +234,8 @@ describe("browser adapter", () => {
     );
     expect(failed).toEqual({
       status: "failed",
-      code: "browser_action",
-      detail: "The browser action failed.",
+      code: "element_missing",
+      detail: "This element was not found on the page.",
     });
   });
 });

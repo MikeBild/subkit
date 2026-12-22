@@ -6,10 +6,10 @@ A failure becomes an issue labelled `found-by-qa` with the evidence attached.
 
 | Surface | Journeys | Automated | Spec only |
 |---|---:|---:|---:|
-| [Desktop](desktop/README.md) | 101 | 84 | 17 |
-| [CLI](cli/README.md) | 189 | 100 | 89 |
+| [Desktop](desktop/README.md) | 101 | 98 | 3 |
+| [CLI](cli/README.md) | 189 | 107 | 82 |
 | [Web Clipper](clipper/README.md) | 26 | 26 | 0 |
-| [MCP](mcp/README.md) | 184 | 134 | 50 |
-| [Engine HTTP API](http/README.md) | 521 | 214 | 307 |
-| [Cockpit](cockpit/README.md) | 680 | 309 | 371 |
+| [MCP](mcp/README.md) | 184 | 145 | 39 |
+| [Engine HTTP API](http/README.md) | 521 | 224 | 297 |
+| [Cockpit](cockpit/README.md) | 681 | 316 | 365 |
 | [Messaging channels](channels/README.md) | 2 | 0 | 2 |

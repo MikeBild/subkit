@@ -190,6 +190,20 @@ describe("browser steps are classified from the fresh snapshot, not from the mod
     expect(facts("browser_open", { url: "https://a.example.com" }).other_paths).toEqual([]);
   });
 
+  test.each([
+    ["Reject all", "We use cookies", "prepare", null],
+    ["Accept", "Cookies", "prepare", null],
+    ["Accept", "Job offer", "commit", null],
+    ["Buy now", "We use cookies", "commit", "payment"],
+    ["Delete", "Cookies", "commit", "deletion"],
+  ])("“%s” in “%s” is %s", (name, container, phase, always_ask) => {
+    const element = { role: "button", name, container };
+    expect(facts("browser_press", { action: "click" }, { element }).step).toMatchObject({
+      phase,
+      always_ask,
+    });
+  });
+
   test("reading tools read", () => {
     for (const name of [
       "browser_snapshot",
@@ -532,4 +546,25 @@ describe("opening a commit-like address counts like clicking a link to it", () =
     expect(sameUrlKey("https://shop.example/A")).not.toBe(sameUrlKey("https://shop.example/a"));
     expect(sameUrlKey(" Not A URL ")).toBe("not a url");
   });
+});
+
+test("a hidden part of the name asks even when the recipient was given", () => {
+  const press = (name: string, href: string | null = null, input = {}) =>
+    facts(
+      "browser_press",
+      { because: "send the message to anna@x.org", ...input },
+      {
+        element: { role: "button", name, href },
+        page_origin: "https://a.example",
+        filled: [{ field: "To", value: "anna@x.org" }],
+      },
+    ).step;
+  expect(press("Send (entered by the person)")).toMatchObject({
+    phase: "commit",
+    always_ask: "unclear",
+  });
+  expect(press("Send")).toMatchObject({ phase: "commit", always_ask: null });
+  expect(
+    press("Open", "/x/(entered by the person)", { action: "key", key: "Enter" }),
+  ).toMatchObject({ phase: "commit", always_ask: "unclear" });
 });

@@ -22,6 +22,7 @@ export const RESOURCE_CHANGE_TYPES = [
   "device.online",
   "device.offline",
   "device.command",
+  "device.handover_waiting",
   "device.session_ended",
   "local.confirmation_requested",
   "execution.waiting_for_device",

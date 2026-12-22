@@ -192,6 +192,14 @@ describe("local workspace mode", () => {
     expect(await (await put({ on_battery: false })).json()).toEqual({ background_work: "running" });
     expect(POWER.deferred()).toBe(false);
     expect((await put({ on_battery: "yes" })).status).toBe(400);
+    const from = "2026-11-21T01:00:00.000Z";
+    const until = "2026-11-21T06:00:00.000Z";
+    expect((await put({ on_battery: false, asleep_since: from })).status).toBe(200);
+    expect(POWER.sleptAt(new Date("2026-11-21T05:00:00.000Z"))).toBe(true);
+    expect((await put({ on_battery: false, slept: { from, until } })).status).toBe(200);
+    expect(POWER.sleptAt(new Date("2026-11-21T05:00:00.000Z"))).toBe(true);
+    expect(POWER.sleptAt(new Date("2026-11-21T07:00:00.000Z"))).toBe(false);
+    expect((await put({ on_battery: false, slept: { from: "x", until } })).status).toBe(400);
     expect(
       (await serverApp.request("/v1/local-workspace/power", { method: "PUT" }, LOOPBACK)).status,
     ).toBe(404);

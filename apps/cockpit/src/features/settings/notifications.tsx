@@ -21,7 +21,7 @@ import { errorRows } from "@/lib/error-rows";
 import type { TranslationKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 import { browserTimeZone } from "@/lib/timezones";
-import { useDesktopSettings } from "./desktop-settings";
+import { useDesktopNotificationSwitch } from "./notification-offer";
 import {
   type ApproverState,
   approvalsTo,
@@ -144,10 +144,10 @@ export function Notifications({
   const { now } = useUi();
   const session = useSession();
   const setup = useSetup();
-  const device = useDeviceNotifications(true);
+  const appNotifications = useDesktopNotificationSwitch();
+  const device = useDeviceNotifications(true, appNotifications);
   const schedule = useScheduleSave();
   const pause = usePauseControl();
-  const desktop = useDesktopSettings();
   const [error, setError] = useState<TranslationKey | null>(null);
   if (!setup.data) return null;
   const answers = answersFromSetup(setup.data);
@@ -158,14 +158,8 @@ export function Notifications({
       n={n}
       zone={zone}
       quietActive={quietNow(n, new Date(now()), zone)}
-      device={
-        desktop
-          ? { bell: true, checked: desktop.settings.notifications, disabled: false, note: "hint" }
-          : device.state.bell
-            ? device.state
-            : null
-      }
-      onDevice={(c) => (desktop ? desktop.change({ notifications: c }) : void device.toggle(c))}
+      device={device.state.bell ? device.state : null}
+      onDevice={(c) => void device.toggle(c)}
       pause={<PauseRow control={pause} when="paused" />}
       pauseOptions={<PauseRow control={pause} when="running" />}
       more={more}
