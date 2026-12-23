@@ -22,7 +22,7 @@ function required(name: string): string {
   return value;
 }
 
-type Table = { index: number; schema: string; name: string; rls: boolean };
+type Table = { index: number; schema: string; name: string; rls: boolean; columns: string[] };
 type Sequence = { schema: string; name: string; last_value: string; is_called: boolean };
 
 function quoteIdent(value: string): string {
@@ -30,9 +30,19 @@ function quoteIdent(value: string): string {
 }
 
 async function tables(tx: SQL): Promise<Table[]> {
-  const rows: { schema: string; name: string; rls: boolean; readable: boolean }[] = await tx`
+  const rows: {
+    schema: string;
+    name: string;
+    rls: boolean;
+    readable: boolean;
+    columns: string[];
+  }[] = await tx`
     SELECT n.nspname AS schema, c.relname AS name, c.relrowsecurity AS rls,
-           has_table_privilege(c.oid, 'SELECT') AS readable
+           has_table_privilege(c.oid, 'SELECT') AS readable,
+           ARRAY(SELECT a.attname::text FROM pg_attribute a
+                 WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+                   AND a.attgenerated = ''
+                 ORDER BY a.attnum) AS columns
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE c.relkind = 'r'
       AND n.nspname <> ALL(${SYSTEM_SCHEMAS})
@@ -44,7 +54,13 @@ async function tables(tx: SQL): Promise<Table[]> {
     throw new Error(
       `tables not readable: ${unreadable.map((t) => `${t.schema}.${t.name}`).join(", ")}`,
     );
-  return rows.map((row, index) => ({ index, schema: row.schema, name: row.name, rls: row.rls }));
+  return rows.map((row, index) => ({
+    index,
+    schema: row.schema,
+    name: row.name,
+    rls: row.rls,
+    columns: row.columns,
+  }));
 }
 
 async function sequences(tx: SQL): Promise<Sequence[]> {
@@ -87,7 +103,7 @@ function copyScript(snapshot: string, list: Table[]): string {
   for (const table of list) {
     lines.push(`\\echo '${MARKER.replaceAll("\\", "\\\\")}${table.index}'`);
     lines.push(
-      `\\copy (SELECT * FROM ${quoteIdent(table.schema)}.${quoteIdent(table.name)}) TO STDOUT`,
+      `\\copy (SELECT ${table.columns.map(quoteIdent).join(", ")} FROM ${quoteIdent(table.schema)}.${quoteIdent(table.name)}) TO STDOUT`,
     );
   }
   lines.push("COMMIT;");
@@ -265,7 +281,7 @@ async function backupOnce(minHours: number): Promise<void> {
         manifestKey,
         JSON.stringify(
           {
-            format: "subkit-copy-stream-v1",
+            format: "subkit-copy-stream-v2",
             created_at: new Date().toISOString(),
             data: dataKey,
             data_bytes: bytes,
@@ -276,6 +292,7 @@ async function backupOnce(minHours: number): Promise<void> {
               schema: t.schema,
               name: t.name,
               rls: t.rls,
+              columns: t.columns,
               rows: live[t.index],
             })),
             sequences: seqs,
