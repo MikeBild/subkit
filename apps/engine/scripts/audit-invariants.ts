@@ -1,20 +1,32 @@
 #!/usr/bin/env bun
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { plan } from "../../../scripts/lib/commands.ts";
 import { staleSnapshotsIn } from "../../../scripts/lib/migration-snapshots.ts";
 import { COMMENT_EXEMPT, COMMENT_SCOPE, findComments } from "./audit/comments.ts";
 import { parseFloorFile } from "./audit/coverage-floor.ts";
+import { envReadHits, evaluateEnvReads, isEnvReadScope } from "./audit/env-reads.ts";
 import { listFiles } from "./audit/files.ts";
 import {
   findGuessedLiveState,
   GUESSED_LIVE_STATE_EXEMPT,
   GUESSED_LIVE_STATE_SCOPE,
 } from "./audit/guessed-live-state.ts";
-import { parseSource, resolveImport } from "./audit/imports.ts";
+import {
+  buildRuntimeImportGraph,
+  evaluateImportCycles,
+  findImportCycles,
+  IMPORT_CYCLES_ALLOWLIST,
+  type ImportGraph,
+  parseCycleAllowlist,
+  renderCycleAllowlist,
+  shrinkCycleAllowlist,
+} from "./audit/import-cycles.ts";
+import { parseTsconfigPaths } from "./audit/import-graph.ts";
+import { collectImportsFromSource, parseSource, resolveImport } from "./audit/imports.ts";
 import { mutationClosureFiles } from "./audit/mutation-inputs.ts";
 import { assertCompletePureTargetInventory } from "./audit/pure-targets.ts";
 import { parseQualityShardPolicy } from "./audit/quality-shard-policy.ts";
@@ -908,6 +920,54 @@ function checkQualityShardPolicy(): Result {
   }
 }
 
+function engineImportGraph(): ImportGraph {
+  const files = cache.list(["apps/engine/src"], (rel) => !rel.endsWith(".d.ts"));
+  return buildRuntimeImportGraph({
+    files,
+    importsOf: (rel) => collectImportsFromSource(cache.tree(rel)),
+    scopes: [parseTsconfigPaths("", readFileSync(join(REPO, "tsconfig.json"), "utf8"))],
+    exists: (rel) => cache.exists(rel),
+  });
+}
+
+function readCycleAllowlist(): string {
+  try {
+    return readFileSync(join(REPO, IMPORT_CYCLES_ALLOWLIST), "utf8");
+  } catch {
+    return "";
+  }
+}
+
+function checkImportCycles(): Result {
+  return evaluateImportCycles(engineImportGraph(), readCycleAllowlist());
+}
+
+function checkEnvReadLocality(): Result {
+  const hits = cache
+    .list(["apps/engine/src"], isEnvReadScope)
+    .flatMap((rel) => envReadHits(cache.tree(rel)).map((hit) => ({ ...hit, path: rel })));
+  return evaluateEnvReads(hits);
+}
+
+function writeCycleBaseline(acceptNew: boolean): number {
+  const cycles = shrinkCycleAllowlist(
+    findImportCycles(engineImportGraph()),
+    parseCycleAllowlist(readCycleAllowlist()),
+    acceptNew,
+  );
+  const header = [
+    "Burndown allowlist for the audit-invariants `import_cycles` check.",
+    "Rule: runtime import cycle (strongly connected component) in apps/engine/src; type-only imports are ignored.",
+    "Format: one cycle per line, its files in import order from the smallest path, joined by ` -> `.",
+    "A cycle fails unless every file of it sits on one line; a line without its cycle fails as stale.",
+    "Lines only shrink: break the cycle, then run",
+    "`bun run apps/engine/scripts/audit-invariants.ts --update-baseline` (drops fixed cycles, tightens shrunk ones).",
+    "`--accept-new` also admits new cycles; use it only for a reviewed baseline reset.",
+  ];
+  writeFileSync(join(REPO, IMPORT_CYCLES_ALLOWLIST), renderCycleAllowlist(header, cycles));
+  return cycles.length;
+}
+
 const CHECKS: Array<() => Result> = [
   checkAiSdkLocality,
   checkJsonataLocality,
@@ -935,11 +995,15 @@ const CHECKS: Array<() => Result> = [
   checkTopLevelLayout,
   checkNoTypedVersions,
   checkQualityShardPolicy,
+  checkImportCycles,
+  checkEnvReadLocality,
 ];
 
 const cache = createCache(REPO);
 
 if (process.argv.includes("--update-baseline")) {
+  const cycles = writeCycleBaseline(process.argv.includes("--accept-new"));
+  console.log(`${"import_cycles".padEnd(28)} ${cycles} allowlisted`);
   for (const ratchet of RATCHETS) {
     const count = writeRatchetBaseline(REPO, ratchet, cache, process.argv.includes("--accept-new"));
     console.log(`${ratchet.id.padEnd(28)} ${count} allowlisted`);
