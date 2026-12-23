@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { and, desc, eq } from "drizzle-orm";
 import { AuditAction } from "../../audit/types.ts";
 import { auditLog } from "../../db/schema/index.ts";
+import { getTestNow } from "../../test-helpers/determinism/clock.ts";
 import { readWorkflowState, writeWorkflowState } from "../../workflow-state/index.ts";
 import { notifyOnceLedgerKey, notifyOnceStoredKey } from "../core/notify-once.ts";
 import { runExecution } from "../engine.ts";
@@ -130,8 +131,8 @@ test("a held preview reads the ledger but records nothing", async () => {
 
 test("keys older than the TTL are sent again", async () => {
   const { workflow_id } = await watcher("notify-once-ttl", 30);
-  const old = new Date(Date.now() - 31 * 24 * 60 * 60_000).toISOString();
-  const recent = new Date(Date.now() - 29 * 24 * 60 * 60_000).toISOString();
+  const old = new Date(getTestNow() - 31 * 24 * 60 * 60_000).toISOString();
+  const recent = new Date(getTestNow() - 29 * 24 * 60 * 60_000).toISOString();
   await writeWorkflowState(ctx.testDb.db, {
     tenant_id: ctx.tenantId,
     workflow_id,
