@@ -421,6 +421,7 @@ export function runRunner(port: RunnerPort, options: RunnerOptions = {}): void {
               if (control?.command_id === command_id) control.remote.frame(frame);
             },
             unavailable: (command) => live(command, { type: "no_image", reason: "unavailable" }),
+            endUnavailable: (command_id) => handover.unavailable(command_id),
           }),
       browser && {
         ...browser,

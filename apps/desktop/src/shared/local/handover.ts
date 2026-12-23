@@ -13,9 +13,10 @@ export type HandoverEvent<T> =
   | { readonly type: "begin"; readonly command_id: string; readonly waiter: T }
   | { readonly type: "hand_back"; readonly command_id: string }
   | { readonly type: "abort"; readonly command_id: string }
+  | { readonly type: "unavailable"; readonly command_id: string }
   | { readonly type: "stop" };
 
-export type HandoverOutcome = "handed_back" | "stopped";
+export type HandoverOutcome = "handed_back" | "unavailable" | "stopped";
 
 export interface HandoverSettled<T> {
   readonly waiter: T;
@@ -55,6 +56,8 @@ export function stepHandover<T>(state: HandoverState<T>, event: HandoverEvent<T>
       return settle(state, event.command_id, "handed_back");
     case "abort":
       return settle(state, event.command_id, "stopped");
+    case "unavailable":
+      return settle(state, event.command_id, "unavailable");
     case "stop":
       return {
         state: { waiting: [] },
@@ -66,8 +69,20 @@ export function stepHandover<T>(state: HandoverState<T>, event: HandoverEvent<T>
   }
 }
 
+export const HANDOVER_UNAVAILABLE = {
+  status: "failed",
+  code: "handover_unavailable",
+  detail:
+    "The person could not take over the browser, so nothing was done on the page and they did not sign in. Tell the person in plain words what they need to do, and hand the browser over again only when they ask for it.",
+} as const satisfies DeviceResult;
+
 export function handoverResult(outcome: HandoverOutcome): DeviceResult {
-  return outcome === "stopped"
-    ? { status: "stopped" }
-    : { status: "done", output: { handed_back: true }, evidence: {} };
+  switch (outcome) {
+    case "stopped":
+      return { status: "stopped" };
+    case "unavailable":
+      return HANDOVER_UNAVAILABLE;
+    case "handed_back":
+      return { status: "done", output: { handed_back: true }, evidence: {} };
+  }
 }

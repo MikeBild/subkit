@@ -54,4 +54,17 @@ describe("handing a step to the person and back", () => {
     });
     expect(handoverResult("stopped")).toEqual({ status: "stopped" });
   });
+
+  test("bug #1668: a handover the person cannot take over ends as failed, never as handed back", () => {
+    const waiting = begin(begin(NONE, "a").state, "b").state;
+    expect(stepHandover(waiting, { type: "unavailable", command_id: "a" })).toEqual({
+      state: { waiting: [{ command_id: "b", waiter: "w-b" }] },
+      settled: [{ waiter: "w-a", outcome: "unavailable" }],
+    });
+    expect(handoverResult("unavailable")).toEqual({
+      status: "failed",
+      code: "handover_unavailable",
+      detail: expect.stringContaining("could not take over"),
+    });
+  });
 });

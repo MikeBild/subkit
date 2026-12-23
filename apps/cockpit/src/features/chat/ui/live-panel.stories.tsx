@@ -78,7 +78,10 @@ export const Asking: Story = { tags: ["visual"], args: { view: view({ status: "a
 export const Handover: Story = {
   tags: ["visual"],
   args: { view: view({ status: "handover", imageMissing: "secure_focus" }) },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement, args, globals }) => {
+    await expect(within(canvasElement).getByTestId("chat-live-handover-hint")).toHaveTextContent(
+      storyText(globals, "chat.live.handoverHint"),
+    );
     await userEvent.click(within(canvasElement).getByTestId("chat-live-hand-back"));
     await expect(args.view.handBack).toHaveBeenCalledOnce();
   },
@@ -141,5 +144,28 @@ export const TakeoverLost: Story = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByTestId("chat-takeover-retry"));
     await expect(args.view.takeover?.onReconnect).toHaveBeenCalledOnce();
+  },
+};
+
+export const HandoverEnded: Story = {
+  tags: ["visual"],
+  args: {
+    view: view({
+      status: "running",
+      imageMissing: "unavailable",
+      steps: [
+        { id: "1", kind: "browser.open", host: "shop.example", status: "done" },
+        { id: "2", kind: "browser.handover", host: "shop.example", status: "failed" },
+        { id: "3", kind: "browser.snapshot", host: "shop.example", status: "running" },
+      ],
+    }),
+  },
+  play: async ({ canvasElement, globals }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId("chat-live-handover-ended")).toHaveTextContent(
+      storyText(globals, "chat.live.handoverEnded"),
+    );
+    await expect(canvas.queryByTestId("chat-live-handover-hint")).toBeNull();
+    await expect(canvas.queryByTestId("chat-live-hand-back")).toBeNull();
   },
 };

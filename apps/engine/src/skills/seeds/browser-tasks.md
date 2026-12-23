@@ -48,7 +48,7 @@ Call `browser_handover` with a short reason when only the person should act:
 - a sign-in step the vault cannot do: an unknown second factor, a push approval on a phone, a passkey,
 - a page that needs the person's own judgment, for example legal terms they must read.
 
-The step returns once the person hands back. Take a new snapshot before you continue.
+Before you hand over, tell the person in the chat in plain words what to do, for example “Sign in to amazon.de so I can check Prime”, and that they choose “Hand back to SubKit” when they are done. The step returns once the person hands back. Take a new snapshot before you continue. When it fails with `handover_unavailable`, the person could not act: say so in the chat, never write that they signed in, and hand over again only when they ask for it.
 
 ## 4. Sign in only with `browser_sign_in`
 

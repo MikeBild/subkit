@@ -183,7 +183,16 @@ function endLive(state: LiveState, steps: LiveStep[]): LiveState {
   return { ...state, status: "finished", ask: null, app_ask: null, steps: closeOpen(steps) };
 }
 
+function endsHandover(state: LiveState, commandId: string): boolean {
+  return (
+    state.status === "handover" &&
+    state.steps.some((item) => item.command_id === commandId && item.status === "waiting")
+  );
+}
+
 function applyResult(state: LiveState, commandId: string, result: DeviceResult): LiveState {
+  if (endsHandover(state, commandId))
+    return applyResult({ ...state, status: "running" }, commandId, result);
   switch (result.status) {
     case "done":
       return { ...state, steps: mark(state, commandId, "done") };

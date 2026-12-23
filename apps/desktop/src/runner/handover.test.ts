@@ -47,6 +47,18 @@ describe("a step handed to the person", () => {
     expect(seen.at(-1)).toEqual(["a", { type: "result", result }]);
   });
 
+  test("bug #1668: a browser the person cannot take over ends the wait as failed", async () => {
+    const { handover, seen } = setup();
+    const waiting = handover.adapter.execute(
+      command("u", "browser.handover", { partition: "c-1", reason: "Anmeldung" }),
+      new AbortController().signal,
+    );
+    handover.unavailable("u");
+    const result = await waiting;
+    expect(result).toMatchObject({ status: "failed", code: "handover_unavailable" });
+    expect(seen.at(-1)).toEqual(["u", { type: "result", result }]);
+  });
+
   test("on the Mac, stop ends the wait without going on", async () => {
     const { handover } = setup();
     const waiting = handover.adapter.execute(
