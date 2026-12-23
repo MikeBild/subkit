@@ -8,8 +8,8 @@ import {
 import { findWorkflowLabel } from "../../workflows/index.ts";
 import { persistedWorkflowResource } from "../authoring-state/summary.ts";
 import { buildExecutionDiagnosis } from "./execution-diagnosis.ts";
-import type { ConversationTool, ToolContext } from "./index.ts";
-import { sensitiveExecutionUnsupported } from "./sensitive-envelope.ts";
+import type { ConversationTool, ToolContext, ToolResult } from "./index.ts";
+import { SENSITIVE_OUTCOME_NOTE } from "./sensitive-envelope.ts";
 import { withTaskRunFallback } from "./task-run-fallback.ts";
 
 const Input = z
@@ -43,6 +43,55 @@ async function describeWorkflow(ctx: ToolContext, workflowId: string | null) {
   return { slug: row?.slug ?? null, name: row?.name ?? null };
 }
 
+function isoOrNull(value: Date | null): string | null {
+  return value ? value.toISOString() : null;
+}
+
+async function inspectSensitiveExecution(
+  ctx: ToolContext,
+  executionId: string,
+  selectedBy: SelectedBy,
+): Promise<ToolResult> {
+  const row = await ctx.engineClient.executions.get(executionId);
+  if (!row) {
+    return {
+      ok: false,
+      data: {
+        error_code: "execution_not_found",
+        message: `no execution ${executionId} on this tenant`,
+      },
+    };
+  }
+  const workflow = await describeWorkflow(ctx, row.workflow_id);
+  return {
+    ok: true,
+    data: {
+      inspected: {
+        execution_id: row.id,
+        workflow_id: row.workflow_id,
+        workflow_slug: workflow.slug,
+        workflow_name: workflow.name,
+        selected_by: selectedBy,
+      },
+      content_withheld: true,
+      note: SENSITIVE_OUTCOME_NOTE,
+      execution: {
+        execution_id: row.id,
+        workflow_id: row.workflow_id,
+        workflow_version_id: row.workflow_version_id,
+        status: row.status,
+        environment: row.execution_mode,
+        created_at: isoOrNull(row.created_at),
+        started_at: isoOrNull(row.started_at),
+        finished_at: isoOrNull(row.finished_at),
+        ...describeExecutionEvidence(row),
+        trace_id: await executionStartTraceId(ctx.db, ctx.tenant_id, executionId),
+      },
+      outcome: await ctx.engineClient.executions.outcome(row),
+    },
+  };
+}
+
 const inspectExecution: ConversationTool = {
   name: "inspect_execution",
   external_output: "workflow",
@@ -54,6 +103,7 @@ const inspectExecution: ConversationTool = {
     "Without execution_id: the run this conversation was opened for, else the bound workflow's most recent execution. Only a conversation bound to no workflow falls back to the tenant's most recent execution.",
     "Check `inspected.workflow_slug` before acting on the result: it is the workflow the inspected run belongs to.",
     "Step output previews are truncated to fit the LLM context. For a single step's full (possibly offloaded) payload, use inspect_execution_step with include_full_payload:true.",
+    "For a sensitive execution the result carries `content_withheld: true`, the execution's status and timestamps and its content-free `outcome` (failed step and kind, cause class, error code, model schema violations as path and rule, step counts), but no step diagnosis. Name the recorded cause; when none is recorded, say it is not visible and do not speculate.",
     "Refuses with execution_not_found when an explicit execution_id does not exist on this tenant, and no_executions when the bound workflow (or, unbound, the tenant) has run nothing yet. An id that belongs to a task run refuses with task_run_not_execution; read that run with get_task_run.",
   ],
   inputSchema: Input,
@@ -96,9 +146,7 @@ const inspectExecution: ConversationTool = {
     );
     if (!visible) return { ok: false, data: { error_code: "execution_not_found" } };
     if (isSensitivePayload(visible.input))
-      return sensitiveExecutionUnsupported(
-        "This execution carries sensitive data, so its contents stay out of chat.",
-      );
+      return inspectSensitiveExecution(ctx, executionId, selectedBy);
     const [result, row] = await Promise.all([
       buildExecutionDiagnosis(ctx.db, ctx.tenant_id, executionId),
       ctx.engineClient.executions.get(executionId),

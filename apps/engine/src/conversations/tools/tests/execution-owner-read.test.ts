@@ -213,11 +213,13 @@ test("step inspection refuses sensitive execution previews even for the owner", 
   expect(JSON.stringify(result)).not.toContain(sensitiveContent);
 });
 
-test("execution diagnosis refuses sensitive execution previews even for the owner", async () => {
+test("execution diagnosis withholds sensitive execution previews even for the owner", async () => {
   const result = await inspectExecutionTool.execute(toolContext(owner), {
     execution_id: sensitiveExecutionId,
   });
-  expect(result.ok).toBe(false);
+  const data = result.data as { content_withheld?: boolean; diagnosis?: unknown };
+  expect(data.content_withheld).toBe(true);
+  expect(data.diagnosis).toBeUndefined();
   expect(JSON.stringify(result)).not.toContain(sensitiveContent);
 });
 
