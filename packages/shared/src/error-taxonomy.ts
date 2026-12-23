@@ -16,6 +16,7 @@ export const ERROR_CAUSES = [
   "incomplete_read",
   "rate_limited",
   "step_error",
+  "model_output_mismatch",
 ] as const;
 
 export type ErrorCause = (typeof ERROR_CAUSES)[number];
@@ -59,7 +60,7 @@ export const ERROR_CODES = {
   [PROVIDER_LIMITED]: entry("rate_limited", "wait"),
   llm_budget_exceeded: entry("budget_exhausted", "patch"),
   model_output_truncated: entry("driver_error", "patch"),
-  model_output_invalid: entry("driver_error", "patch"),
+  model_output_invalid: entry("model_output_mismatch", "patch"),
   model_output_schema_invalid: entry("driver_error", "patch"),
   model_declined: entry("driver_error", "patch"),
   model_step_timeout: entry("timeout", "patch"),

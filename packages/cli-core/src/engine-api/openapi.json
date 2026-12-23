@@ -27279,7 +27279,8 @@
                   "unknown",
                   "incomplete_read",
                   "rate_limited",
-                  "step_error"
+                  "step_error",
+                  "model_output_mismatch"
                 ],
                 "description": "Why the run failed, in the same classes the run page uses."
               },
@@ -28931,6 +28932,7 @@
                       "incomplete_read",
                       "rate_limited",
                       "step_error",
+                      "model_output_mismatch",
                       null
                     ]
                   },
@@ -29372,6 +29374,7 @@
               "incomplete_read",
               "rate_limited",
               "step_error",
+              "model_output_mismatch",
               null
             ]
           },
@@ -35381,7 +35384,8 @@
                   "unknown",
                   "incomplete_read",
                   "rate_limited",
-                  "step_error"
+                  "step_error",
+                  "model_output_mismatch"
                 ]
               }
             },
@@ -43850,7 +43854,8 @@
               "unknown",
               "incomplete_read",
               "rate_limited",
-              "step_error"
+              "step_error",
+              "model_output_mismatch"
             ]
           },
           "count": {
@@ -51349,7 +51354,8 @@
           "unknown",
           "incomplete_read",
           "rate_limited",
-          "step_error"
+          "step_error",
+          "model_output_mismatch"
         ]
       },
       "OperatorDigestPatch": {
@@ -51904,6 +51910,7 @@
               "incomplete_read",
               "rate_limited",
               "step_error",
+              "model_output_mismatch",
               null
             ]
           },
@@ -53072,6 +53079,7 @@
                             "incomplete_read",
                             "rate_limited",
                             "step_error",
+                            "model_output_mismatch",
                             null
                           ]
                         },

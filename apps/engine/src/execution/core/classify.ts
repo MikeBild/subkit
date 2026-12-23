@@ -180,6 +180,8 @@ export function humanizeClassification(
       return `The vendor's rate limit stopped the ${kind} step; retry after the limit resets.`;
     case "step_error":
       return `The ${kind} step's code failed: ${message}`;
+    case "model_output_mismatch":
+      return `The AI answer did not match the expected format: ${message}`;
     default:
       return message || "Step failed.";
   }

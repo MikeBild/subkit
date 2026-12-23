@@ -40401,7 +40401,7 @@ export interface components {
                  * @description Why the run failed, in the same classes the run page uses.
                  * @enum {string}
                  */
-                cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error";
+                cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | "model_output_mismatch";
                 /** @description The step that failed; null when unknown. */
                 step_id: string | null;
                 /** @description True when the run stopped because it ran out of time. */
@@ -40915,7 +40915,7 @@ export interface components {
             failure: {
                 step_key: string | null;
                 /** @enum {string|null} */
-                cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | null;
+                cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | "model_output_mismatch" | null;
                 /** @enum {string|null} */
                 refusal_reason: "not_json_raw" | "not_base64url" | "not_utf8" | "header_control_byte" | "header_folded" | "header_not_allowed" | "header_duplicate" | "missing_headers" | "sender_invalid" | "recipient_invalid" | "extra_recipients" | "multipart_unsupported" | "content_type_unsupported" | "transfer_encoding_unsupported" | "body_not_base64" | "recipient_differs" | "sender_differs" | "content_type_differs" | null;
                 connector: {
@@ -41003,7 +41003,7 @@ export interface components {
                 kind: string;
             } | null;
             /** @enum {string|null} */
-            cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | null;
+            cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | "model_output_mismatch" | null;
             /**
              * @description Class of the upstream answer that stopped the run: 4xx for sign-in or validation, 5xx for the service, network or timeout. Present when the stopping step reached or tried to reach a service. Never the exact status.
              * @enum {string}
@@ -42522,7 +42522,7 @@ export interface components {
                 /** @description Low-cardinality failure code: the status class (`4xx_auth`, `5xx`, …), `network_error` for a call with no status, `remote_error` for an MCP tool that answered with an error. */
                 code: string;
                 /** @enum {string} */
-                cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error";
+                cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | "model_output_mismatch";
             } | null;
             /** @description Whether this connector's driver records every call in the audit log. False means the absence of calls says nothing. */
             recorded: boolean;
@@ -44608,7 +44608,7 @@ export interface components {
             step_key: string;
             error_kind: string;
             /** @enum {string} */
-            cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error";
+            cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | "model_output_mismatch";
             count: number;
             lookback_days: number;
         };
@@ -46354,7 +46354,7 @@ export interface components {
             guidance: string | null;
         };
         /** @enum {string} */
-        FailureCauseClass: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error";
+        FailureCauseClass: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | "model_output_mismatch";
         OperatorDigestPatch: {
             id: string;
             workflow_id: string | null;
@@ -46471,7 +46471,7 @@ export interface components {
                 execution_id: string | null;
             };
             /** @enum {string|null} */
-            cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | null;
+            cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | "model_output_mismatch" | null;
             counts: {
                 patches?: number;
                 failures?: number;
@@ -46735,7 +46735,7 @@ export interface components {
                         /** @description Residual engine free text (a failing group's cause, a connector's health reason), or null. Show it as the engine's wording. */
                         detail: string | null;
                         /** @enum {string|null} */
-                        cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | null;
+                        cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | "model_output_mismatch" | null;
                         drilldown: {
                             path: string;
                             label_id: string;

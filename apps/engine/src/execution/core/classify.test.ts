@@ -46,6 +46,7 @@ test("preview classifications retain every public result category", () => {
     "incomplete_read",
     "rate_limited",
     "step_error",
+    "model_output_mismatch",
   ]);
 });
 
