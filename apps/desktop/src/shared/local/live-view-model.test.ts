@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { HANDOVER_UNAVAILABLE } from "./handover.ts";
 import { AT, BROWSER_SCRIPT, COMPUTER_SCRIPT, SAVE_CONFIRMATION } from "./live-view.fixture.ts";
 import {
   decideLive,
@@ -521,4 +522,45 @@ test("a question about an app waits, and either answer lets the session go on", 
     target: "Numbers",
   });
   expect(allowed).toMatchObject({ status: "running", app_ask: null });
+});
+
+describe("bug #1668: a handover that ends leaves the handover state", () => {
+  test("a handover that ended as unavailable no longer waits for the person", () => {
+    const ended = reduceLiveAll(INITIAL_LIVE, [
+      ...BROWSER_SCRIPT,
+      { type: "no_image", reason: "unavailable" },
+      { type: "result", command_id: "b1", result: HANDOVER_UNAVAILABLE },
+    ]);
+    expect(ended.status).toBe("running");
+    expect(statuses(ended)).toEqual(["failed"]);
+    expect(decideLive(ended, { type: "hand_back" })).toEqual({ state: ended, effects: [] });
+    const next = reduceLive(ended, {
+      type: "running",
+      command_id: "b2",
+      kind: "browser.snapshot",
+      target: "https://portal.example-bank.de",
+    });
+    expect(next.status).toBe("running");
+  });
+
+  test("a handover handed back elsewhere also leaves the handover state", () => {
+    const done = reduceLiveAll(INITIAL_LIVE, [
+      ...BROWSER_SCRIPT,
+      {
+        type: "result",
+        command_id: "b1",
+        result: { status: "done", output: { handed_back: true }, evidence: {} },
+      },
+    ]);
+    expect(done.status).toBe("running");
+    expect(statuses(done)).toEqual(["done"]);
+  });
+
+  test("a stopped handover still stops the session", () => {
+    const stopped = reduceLiveAll(INITIAL_LIVE, [
+      ...BROWSER_SCRIPT,
+      { type: "result", command_id: "b1", result: { status: "stopped" } },
+    ]);
+    expect(stopped.status).toBe("stopped");
+  });
 });
