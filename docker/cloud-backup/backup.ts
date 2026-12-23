@@ -201,6 +201,19 @@ async function prune(s3: S3Client, keep: number): Promise<string[]> {
   return removed;
 }
 
+async function latestBackup(s3: S3Client): Promise<string | null> {
+  const listed = await s3.list({ prefix: PREFIX, maxKeys: 1000 });
+  const stamps = (listed.contents ?? [])
+    .map((entry) => MANIFEST_PATTERN.exec(entry.key)?.[1])
+    .filter((stamp): stamp is string => stamp !== undefined)
+    .sort();
+  return stamps.at(-1) ?? null;
+}
+
+function stampTime(stamp: string): number {
+  return Date.parse(stamp.replace(/T(\d{2})-(\d{2})-(\d{2})Z$/, "T$1:$2:$3Z"));
+}
+
 async function main(): Promise<void> {
   const url = required("BACKUP_DATABASE_URL");
   const s3 = new S3Client({
@@ -219,6 +232,17 @@ async function main(): Promise<void> {
   const db = new SQL({ url, max: 1 });
   let uploaded = false;
   try {
+    await db`SELECT 1`;
+    const latest = await latestBackup(s3);
+    const minHours = Number(process.env.BACKUP_MIN_INTERVAL_HOURS || "6");
+    if (
+      !process.argv.includes("--force") &&
+      latest !== null &&
+      Date.now() - stampTime(latest) < minHours * 3_600_000
+    ) {
+      console.log(JSON.stringify({ ok: true, skipped: true, latest }));
+      return;
+    }
     const reserved = await db.reserve();
     try {
       await reserved`BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY`;
