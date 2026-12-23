@@ -63,13 +63,55 @@ test.each([
   expect(log).toContain("handed back undefined hunter2");
 });
 
-test.each([
-  ["reports no image", async () => false],
-  ["breaks", async () => Promise.reject(new Error("no proxy"))],
-])("when the live page %s the person is told and can still hand back", async (_name, start) => {
-  const { log, run } = setup(back, start);
-  expect((await run("browser.handover", { reason: "sign_in" })).status).toBe("done");
+function waitingPerson() {
+  const log: string[] = [];
+  const wrapped = withTakeover({
+    handover: {
+      name: "person",
+      version: "1",
+      kinds: ["browser.handover"],
+      execute: (_command, signal) =>
+        new Promise((resolve) => {
+          if (signal.aborted) resolve({ status: "stopped" });
+          signal.addEventListener("abort", () => resolve({ status: "stopped" }), { once: true });
+        }),
+    },
+    handedBack: async () => void log.push("handed back"),
+    pause: async () => {},
+    takeover: () => ({
+      start: async () => false,
+      input: () => "sent",
+      focusedField: async () => null,
+      end: async () => void log.push("end"),
+    }),
+    opened: () => {},
+    closed: () => void log.push("closed"),
+    frame: () => {},
+    unavailable: () => void log.push("unavailable"),
+  });
+  return { log, wrapped };
+}
+
+test("bug #1668: a handover the person cannot take over never ends as handed back", async () => {
+  const { log, wrapped } = waitingPerson();
+  const result = await wrapped.execute(
+    command("browser.handover" as never, { reason: "sign_in" }),
+    new AbortController().signal,
+  );
+  expect(result).toMatchObject({ status: "failed", code: "handover_unavailable" });
   expect(log).toContain("unavailable");
+  expect(log).toContain("end");
+});
+
+test("bug #1668: stopping a handover that could not start still ends as stopped", async () => {
+  const { wrapped } = waitingPerson();
+  const stop = new AbortController();
+  stop.abort();
+  const result = await wrapped.execute(
+    command("browser.handover" as never, { reason: "sign_in" }),
+    stop.signal,
+  );
+  expect(result).toEqual({ status: "stopped" });
 });
 
 test("an app handover keeps its own way", async () => {
