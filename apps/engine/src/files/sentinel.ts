@@ -1,3 +1,5 @@
+import { ATTACHMENT_UNAVAILABLE_NOTICE } from "@shared/attachment-notice.ts";
+
 export const FILE_SENTINEL_RE =
   /\[file:(fid_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\]/g;
 
@@ -34,4 +36,10 @@ export function replaceFileSentinels(
 
 export function stripFileSentinelsForDisplay(text: string): string {
   return text.replace(new RegExp(FILE_SENTINEL_RE.source, "g"), "[file]");
+}
+
+export function showLinkedFileSentinels(text: string, linked: ReadonlySet<string>): string {
+  return text.replace(new RegExp(FILE_SENTINEL_RE.source, "g"), (sentinel, fid: string) =>
+    linked.has(fid) ? sentinel : ATTACHMENT_UNAVAILABLE_NOTICE,
+  );
 }

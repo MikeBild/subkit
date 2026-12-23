@@ -312,6 +312,8 @@ export const chatEn = {
   "chat.attach": "Attach a file",
   "chat.attachment.remove": "Remove {name}",
   "chat.attachment.file": "File",
+  "chat.attachment.unavailable":
+    "An attachment could not be added to this message. Attach it again.",
   "chat.tray.notice.title": "Not attached",
   "chat.tray.notice.remove": "Remove",
   "chat.tray.notice.dismiss": "Hide",
@@ -983,6 +985,8 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.attach": "Datei anhängen",
   "chat.attachment.remove": "{name} entfernen",
   "chat.attachment.file": "Datei",
+  "chat.attachment.unavailable":
+    "Ein Anhang konnte dieser Nachricht nicht hinzugefügt werden. Hänge ihn erneut an.",
   "chat.tray.notice.title": "Nicht angehängt",
   "chat.tray.notice.remove": "Entfernen",
   "chat.tray.notice.dismiss": "Ausblenden",

@@ -1,7 +1,12 @@
 import { expect, test } from "bun:test";
 import type { TranslationKey } from "@/lib/i18n";
 import { translate } from "@/lib/i18n";
-import { type AttachmentNotice, MAX_ATTACHMENT_BYTES, takeAttachmentFiles } from "./attachments";
+import {
+  type AttachmentNotice,
+  localizeAttachmentNotice,
+  MAX_ATTACHMENT_BYTES,
+  takeAttachmentFiles,
+} from "./attachments";
 
 const t = (key: TranslationKey, values?: Record<string, string | number>) =>
   translate("de", key, values);
@@ -58,4 +63,14 @@ test("accepts a package up to the attachment limit", () => {
   expect(result.notices).toEqual([]);
   expect(result.taken).toHaveLength(1);
   expect(result.taken[0]?.kind).toBe("upload");
+});
+
+test("bug #1667: the engine's unusable-attachment notice reads in the person's language", () => {
+  const sent =
+    "Was zeigt das?\n\n[An attachment could not be added to this message. Attach it again.]";
+
+  expect(localizeAttachmentNotice(sent, t("chat.attachment.unavailable"))).toBe(
+    "Was zeigt das?\n\nEin Anhang konnte dieser Nachricht nicht hinzugefügt werden. Hänge ihn erneut an.",
+  );
+  expect(localizeAttachmentNotice("[file]", t("chat.attachment.unavailable"))).toBe("[file]");
 });

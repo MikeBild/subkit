@@ -1,3 +1,4 @@
+import { ATTACHMENT_UNAVAILABLE_NOTICE } from "@shared/attachment-notice.ts";
 import type { FilePart, ImagePart, ModelMessage, TextPart } from "ai";
 import { and, asc, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { assertInsertRow } from "../../db/assert-insert.ts";
@@ -106,7 +107,10 @@ export async function buildUserContentParts(
   }
 
   if (allowedFids.length === 0) {
-    const stripped = (await replaceFileSentinels(text, () => "[file]")) as string;
+    const stripped = (await replaceFileSentinels(
+      text,
+      () => ATTACHMENT_UNAVAILABLE_NOTICE,
+    )) as string;
     return stripped.replace(/\s+/g, " ").trim();
   }
 
@@ -126,7 +130,7 @@ export async function buildUserContentParts(
   }
 
   const replaced = (await replaceFileSentinels(text, (fid) =>
-    allowedFids.includes(fid) ? "" : "[file]",
+    allowedFids.includes(fid) ? "" : ATTACHMENT_UNAVAILABLE_NOTICE,
   )) as string;
   const textWithoutRefs = replaced.replace(/\s+/g, " ").trim();
 
