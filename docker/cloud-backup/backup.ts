@@ -1,8 +1,12 @@
 import { S3Client, SQL } from "bun";
 
 const PREFIX = "subkit-rls/";
-const KEY_PATTERN = /^subkit-rls\/\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\.tar$/;
+const MANIFEST_PATTERN = /^subkit-rls\/(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)\.manifest\.json$/;
 const SYSTEM_SCHEMAS = ["pg_catalog", "information_schema"];
+const MARKER = "\\.subkit ";
+const NEWLINE = 10;
+const BACKSLASH = 92;
+const DOT = 46;
 
 function describe(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
@@ -18,15 +22,11 @@ function required(name: string): string {
   return value;
 }
 
-type Table = { schema: string; name: string; file: string; rls: boolean };
+type Table = { index: number; schema: string; name: string; rls: boolean };
 type Sequence = { schema: string; name: string; last_value: string; is_called: boolean };
 
 function quoteIdent(value: string): string {
   return `"${value.replaceAll('"', '""')}"`;
-}
-
-function qualified(item: { schema: string; name: string }): string {
-  return `${quoteIdent(item.schema)}.${quoteIdent(item.name)}`;
 }
 
 async function tables(tx: SQL): Promise<Table[]> {
@@ -44,12 +44,7 @@ async function tables(tx: SQL): Promise<Table[]> {
     throw new Error(
       `tables not readable: ${unreadable.map((t) => `${t.schema}.${t.name}`).join(", ")}`,
     );
-  return rows.map((row, index) => ({
-    schema: row.schema,
-    name: row.name,
-    rls: row.rls,
-    file: `data/${String(index + 1).padStart(4, "0")}.copy.gz`,
-  }));
+  return rows.map((row, index) => ({ index, schema: row.schema, name: row.name, rls: row.rls }));
 }
 
 async function sequences(tx: SQL): Promise<Sequence[]> {
@@ -74,54 +69,135 @@ async function migration(tx: SQL): Promise<string | null> {
   return row?.tag ?? null;
 }
 
-async function liveCounts(tx: SQL, list: Table[]): Promise<Map<string, number>> {
-  const counts = new Map<string, number>();
+async function liveCounts(tx: SQL, list: Table[]): Promise<number[]> {
+  const counts: number[] = [];
   for (const table of list) {
     const [row] = await tx`SELECT count(*)::bigint AS n FROM ${tx(table.schema)}.${tx(table.name)}`;
-    counts.set(table.file, Number(row.n));
+    counts.push(Number(row.n));
   }
   return counts;
 }
 
-async function run(cmd: string[], env: Record<string, string | undefined>): Promise<string> {
-  const proc = Bun.spawn(cmd, { env, stdout: "pipe", stderr: "pipe" });
-  const [out, err, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  if (code !== 0) throw new Error(`${cmd[0]} exited with ${code}: ${err.trim().slice(-2000)}`);
-  return out;
-}
-
-function copyScript(snapshot: string, dir: string, list: Table[]): string {
+function copyScript(snapshot: string, list: Table[]): string {
   const lines = [
     "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;",
     `SET TRANSACTION SNAPSHOT '${snapshot.replaceAll("'", "''")}';`,
     "SET LOCAL subkit.rls_scope = 'system';",
   ];
   for (const table of list) {
+    lines.push(`\\echo '${MARKER.replaceAll("\\", "\\\\")}${table.index}'`);
     lines.push(
-      `\\copy (SELECT * FROM ${qualified(table)}) TO PROGRAM 'gzip -c > ${dir}/${table.file}'`,
+      `\\copy (SELECT * FROM ${quoteIdent(table.schema)}.${quoteIdent(table.name)}) TO STDOUT`,
     );
   }
   lines.push("COMMIT;");
   return `${lines.join("\n")}\n`;
 }
 
-async function fileRows(path: string): Promise<number> {
-  const out = await run(["sh", "-c", 'gzip -dc "$0" | wc -l', path], { PATH: process.env.PATH });
-  return Number(out.trim());
+class RowCounter {
+  readonly rows: number[];
+  private current = -1;
+  private lineStart = true;
+  private head: number[] = [];
+
+  constructor(size: number) {
+    this.rows = new Array(size).fill(0);
+  }
+
+  push(chunk: Uint8Array): void {
+    let offset = 0;
+    while (offset < chunk.length) {
+      const end = chunk.indexOf(NEWLINE, offset);
+      const stop = end === -1 ? chunk.length : end;
+      if (this.lineStart || this.head.length > 0) {
+        for (let i = offset; i < stop && this.head.length < 32; i++) this.head.push(chunk[i]);
+      }
+      this.lineStart = false;
+      if (end === -1) return;
+      this.endLine();
+      offset = end + 1;
+    }
+  }
+
+  private endLine(): void {
+    const head = this.head;
+    this.head = [];
+    this.lineStart = true;
+    if (head[0] === BACKSLASH && head[1] === DOT) {
+      const text = String.fromCharCode(...head);
+      if (!text.startsWith(MARKER)) throw new Error(`unexpected stream line ${text}`);
+      const index = Number(text.slice(MARKER.length));
+      if (index !== this.current + 1) throw new Error(`stream out of order at ${index}`);
+      this.current = index;
+      return;
+    }
+    if (this.current < 0) throw new Error("data before the first table marker");
+    this.rows[this.current] += 1;
+  }
+
+  finish(): void {
+    if (!this.lineStart || this.head.length > 0) throw new Error("stream ended mid-line");
+    if (this.current !== this.rows.length - 1)
+      throw new Error(`stream ended after table ${this.current + 1} of ${this.rows.length}`);
+  }
+}
+
+async function exportStream(
+  url: string,
+  script: string,
+  s3: S3Client,
+  key: string,
+  counter: RowCounter,
+): Promise<number> {
+  const proc = Bun.spawn(
+    ["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", `--dbname=${url}`, "--file=-"],
+    { env: { PATH: process.env.PATH }, stdin: new Blob([script]), stdout: "pipe", stderr: "pipe" },
+  );
+  const stderr = new Response(proc.stderr).text();
+  const gzip = new CompressionStream("gzip");
+  const input = gzip.writable.getWriter();
+  const sink = s3
+    .file(key)
+    .writer({ partSize: 16 * 1024 * 1024, retry: 3, type: "application/gzip" });
+  let bytes = 0;
+  const upload = (async () => {
+    for await (const chunk of gzip.readable) {
+      bytes += chunk.byteLength;
+      await sink.write(chunk);
+    }
+    await sink.end();
+  })();
+  try {
+    for await (const chunk of proc.stdout) {
+      counter.push(chunk);
+      await input.write(chunk);
+    }
+    const code = await proc.exited;
+    if (code !== 0)
+      throw new Error(`psql exited with ${code}: ${(await stderr).trim().slice(-2000)}`);
+    counter.finish();
+    await input.close();
+    await upload;
+  } catch (error) {
+    proc.kill();
+    await input.abort(error).catch(() => undefined);
+    await upload.catch(() => undefined);
+    throw error;
+  }
+  return bytes;
 }
 
 async function prune(s3: S3Client, keep: number): Promise<string[]> {
   const listed = await s3.list({ prefix: PREFIX, maxKeys: 1000 });
-  const keys = (listed.contents ?? [])
-    .map((entry) => entry.key)
-    .filter((key) => KEY_PATTERN.test(key))
+  const stamps = (listed.contents ?? [])
+    .map((entry) => MANIFEST_PATTERN.exec(entry.key)?.[1])
+    .filter((stamp): stamp is string => stamp !== undefined)
     .sort();
-  const removed = keys.slice(0, Math.max(0, keys.length - keep));
-  for (const key of removed) await s3.delete(key);
+  const removed = stamps.slice(0, Math.max(0, stamps.length - keep));
+  for (const stamp of removed) {
+    await s3.delete(`${PREFIX}${stamp}.manifest.json`);
+    await s3.delete(`${PREFIX}${stamp}.copy.gz`);
+  }
   return removed;
 }
 
@@ -138,12 +214,11 @@ async function main(): Promise<void> {
     .toISOString()
     .replace(/\.\d+Z$/, "Z")
     .replaceAll(":", "-");
-  const dir = `/tmp/${stamp}`;
-  const archive = `/tmp/${stamp}.tar`;
-  const env = { PATH: process.env.PATH };
+  const dataKey = `${PREFIX}${stamp}.copy.gz`;
+  const manifestKey = `${PREFIX}${stamp}.manifest.json`;
   const db = new SQL({ url, max: 1 });
+  let uploaded = false;
   try {
-    await run(["mkdir", "-p", `${dir}/data`], env);
     const reserved = await db.reserve();
     try {
       await reserved`BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY`;
@@ -153,51 +228,45 @@ async function main(): Promise<void> {
       const seqs = await sequences(reserved);
       const tag = await migration(reserved);
       const live = await liveCounts(reserved, list);
-      await Bun.write(`${dir}/copy.sql`, copyScript(snapshot.id, dir, list));
-      await run(
-        ["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", `--dbname=${url}`, `--file=${dir}/copy.sql`],
-        env,
-      );
+      if (list.length === 0) throw new Error("no tables found");
+      const counter = new RowCounter(list.length);
+      uploaded = true;
+      const bytes = await exportStream(url, copyScript(snapshot.id, list), s3, dataKey, counter);
       await reserved`COMMIT`;
-      await Bun.file(`${dir}/copy.sql`).delete();
-      const dumped = new Map<string, number>();
-      for (const table of list) dumped.set(table.file, await fileRows(`${dir}/${table.file}`));
-      const mismatches = list.filter((table) => dumped.get(table.file) !== live.get(table.file));
-      if (list.length === 0 || mismatches.length > 0) {
+      const mismatches = list.filter((t) => counter.rows[t.index] !== live[t.index]);
+      if (mismatches.length > 0) {
         throw new Error(
-          `row check failed: ${JSON.stringify({ tables: list.length, mismatches: mismatches.map((t) => ({ table: `${t.schema}.${t.name}`, live: live.get(t.file), dump: dumped.get(t.file) })) })}`,
+          `row check failed: ${JSON.stringify(mismatches.map((t) => ({ table: `${t.schema}.${t.name}`, live: live[t.index], dump: counter.rows[t.index] })))}`,
         );
       }
-      await Bun.write(
-        `${dir}/manifest.json`,
+      const stored = await s3.stat(dataKey);
+      if (stored.size !== bytes)
+        throw new Error(`upload size mismatch: ${stored.size} != ${bytes}`);
+      await s3.write(
+        manifestKey,
         JSON.stringify(
           {
-            format: "subkit-copy-v1",
+            format: "subkit-copy-stream-v1",
             created_at: new Date().toISOString(),
+            data: dataKey,
+            data_bytes: bytes,
+            marker: MARKER,
             migration: tag,
             tables: list.map((t) => ({
+              index: t.index,
               schema: t.schema,
               name: t.name,
-              file: t.file,
               rls: t.rls,
-              rows: live.get(t.file),
+              rows: live[t.index],
             })),
             sequences: seqs,
           },
           null,
           2,
         ),
+        { type: "application/json" },
       );
-      await run(["tar", "-cf", archive, "-C", dir, "."], env);
-      await run(["rm", "-rf", dir], env);
-      const body = Bun.file(archive);
-      const key = `${PREFIX}${stamp}.tar`;
-      await s3.write(key, body, { type: "application/x-tar" }).catch((error: unknown) => {
-        throw new Error(`upload of ${key} failed: ${describe(error)}`);
-      });
-      const stored = await s3.stat(key);
-      if (stored.size !== body.size)
-        throw new Error(`upload size mismatch: ${stored.size} != ${body.size}`);
+      uploaded = false;
       const removed =
         process.env.BACKUP_PRUNE === "1"
           ? await prune(s3, Number(process.env.BACKUP_KEEP || "14"))
@@ -205,12 +274,12 @@ async function main(): Promise<void> {
       console.log(
         JSON.stringify({
           ok: true,
-          key,
-          bytes: body.size,
+          key: manifestKey,
+          bytes,
           migration: tag,
           tables: list.length,
           rls_tables: list.filter((t) => t.rls).length,
-          rows: [...live.values()].reduce((a, b) => a + b, 0),
+          rows: live.reduce((a, b) => a + b, 0),
           sequences: seqs.length,
           pruned: removed.length,
         }),
@@ -220,7 +289,7 @@ async function main(): Promise<void> {
     }
   } finally {
     await db.close();
-    await run(["rm", "-rf", dir, archive], env).catch(() => undefined);
+    if (uploaded) await s3.delete(dataKey).catch(() => undefined);
   }
 }
 
