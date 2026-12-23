@@ -12,8 +12,6 @@ import type { Root } from "react-dom/client";
 import { I18nContext } from "@/lib/i18n-context";
 
 const CHILD_FLAG = "SUBKIT_RUN_DIALOG_DOM_CHILD";
-// A fresh child process imports JSDOM, React and the router before the test body runs; on a
-// loaded machine that alone can take longer than bun's default 5 s per test.
 const CHILD_TIMEOUT_MS = 30_000;
 
 function isolated(name: string, body: () => Promise<void>) {
