@@ -42,6 +42,11 @@ export const connectorEn = {
   "connectorCredentials.chooseHint":
     "The connector then sends the account connection's access; nothing is typed.",
   "connectorCredentials.noConnections": "There is no account connection yet.",
+  "connectorCredentials.signInWith": "Sign in with {name}",
+  "connectorCredentials.signInLine":
+    "No account connected yet. Sign in with the provider: the new account connection then signs this connector in.",
+  "connectorCredentials.noConnectionNextStep":
+    "No account connected yet. Set up an account connection first; it then appears under “Account connections” and here to choose from.",
   "connectorCredentials.renew": "Sign in again",
   "connectorCredentials.renewViaConnection":
     "The sign-in runs through the account connection {name}. Renewing it there signs in every connector that uses it.",
@@ -400,6 +405,11 @@ export const connectorDe: Record<keyof typeof connectorEn, string> = {
   "connectorCredentials.chooseHint":
     "Der Konnektor sendet dann den Zugriff der Verbindung; nichts wird eingetippt.",
   "connectorCredentials.noConnections": "Es gibt noch keine Verbindung.",
+  "connectorCredentials.signInWith": "Mit {name} anmelden",
+  "connectorCredentials.signInLine":
+    "Noch kein Konto verbunden. Melde dich beim Anbieter an: Die neue Kontoverbindung meldet dann diesen Konnektor an.",
+  "connectorCredentials.noConnectionNextStep":
+    "Noch kein Konto verbunden. Lege zuerst eine Kontoverbindung an; sie erscheint dann unter „Kontoverbindungen“ und hier zur Auswahl.",
   "connectorCredentials.renew": "Neu anmelden",
   "connectorCredentials.renewViaConnection":
     "Die Anmeldung läuft über die Verbindung {name}. Dort erneuert, gilt sie für jeden Konnektor, der sie nutzt.",
