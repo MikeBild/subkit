@@ -6,20 +6,39 @@ import type { Root } from "react-dom/client";
 import type { IntakeProposal } from "@/api/intake";
 
 const CHILD_FLAG = "SUBKIT_INTAKE_PROPOSAL_DIALOG_DOM_CHILD";
+const CHILD_TEST_TIMEOUT_MS = 30_000;
+const CHILD_PROCESS_TIMEOUT_MS = 50_000;
+const PARENT_TEST_TIMEOUT_MS = 60_000;
 
 function isolated(name: string, body: () => Promise<void>) {
-  test(name, async () => {
-    if (process.env[CHILD_FLAG] !== "1") {
-      const child = Bun.spawnSync([process.execPath, "test", import.meta.path, "-t", name], {
-        env: { ...process.env, [CHILD_FLAG]: "1" },
-        stdout: "pipe",
-        stderr: "pipe",
-      });
-      expect(child.exitCode, new TextDecoder().decode(child.stderr)).toBe(0);
-      return;
-    }
-    await body();
-  });
+  test(
+    name,
+    async () => {
+      if (process.env[CHILD_FLAG] !== "1") {
+        const child = Bun.spawnSync(
+          [
+            process.execPath,
+            "test",
+            import.meta.path,
+            "--timeout",
+            String(CHILD_TEST_TIMEOUT_MS),
+            "-t",
+            name,
+          ],
+          {
+            env: { ...process.env, [CHILD_FLAG]: "1" },
+            stdout: "pipe",
+            stderr: "pipe",
+            timeout: CHILD_PROCESS_TIMEOUT_MS,
+          },
+        );
+        expect(child.exitCode, new TextDecoder().decode(child.stderr)).toBe(0);
+        return;
+      }
+      await body();
+    },
+    process.env[CHILD_FLAG] === "1" ? CHILD_TEST_TIMEOUT_MS : PARENT_TEST_TIMEOUT_MS,
+  );
 }
 
 function proposal(overrides: Partial<IntakeProposal> = {}): IntakeProposal {

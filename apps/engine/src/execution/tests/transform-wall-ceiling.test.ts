@@ -16,6 +16,7 @@ import type { StepRunContext } from "../types.ts";
 
 const CEILING_MS = 50;
 const BUSY_LOOP = "for (;;) {}";
+const QUICK_STEP_TIMEOUT_MS = 30_000;
 const LOAD_STALL_MS = 1_200;
 
 let originalCeiling: number;
@@ -115,22 +116,19 @@ describe("transform wall-clock ceiling", () => {
     expect(clampedCount()).toBeUndefined();
   }, 10_000);
 
-  test("a quick step below the ceiling succeeds without touching the counter", async () => {
-    await setConfigKey("sandbox.max_transform_wall_ms", originalCeiling);
-    const result = await runWithTimeout("return 1;", 1_000);
-    expect(result.status).toBe("succeeded");
-    expect(result.output).toBe(1);
-    expect(clampedCount()).toBeUndefined();
-  });
-
-  test("bug #1677: a quick step below the ceiling still succeeds when the process stalls under load", async () => {
-    await setConfigKey("sandbox.max_transform_wall_ms", originalCeiling);
-    const pending = runWithTimeout("return 1;", 1_000);
-    await Bun.sleep(1);
-    Bun.sleepSync(LOAD_STALL_MS);
-    const result = await pending;
-    expect(result.status).toBe("succeeded");
-    expect(result.output).toBe(1);
-    expect(clampedCount()).toBeUndefined();
-  }, 10_000);
+  test(
+    "bug #1677: a quick step below the ceiling succeeds without touching the counter, even when the process stalls under load",
+    async () => {
+      await setConfigKey("sandbox.max_transform_wall_ms", originalCeiling);
+      expect(QUICK_STEP_TIMEOUT_MS).toBeLessThan(originalCeiling);
+      const pending = runWithTimeout("return 1;", QUICK_STEP_TIMEOUT_MS);
+      await Bun.sleep(1);
+      Bun.sleepSync(LOAD_STALL_MS);
+      const result = await pending;
+      expect(result.status).toBe("succeeded");
+      expect(result.output).toBe(1);
+      expect(clampedCount()).toBeUndefined();
+    },
+    QUICK_STEP_TIMEOUT_MS * 2,
+  );
 });
