@@ -345,7 +345,8 @@ function nextRun(now: Date, at: string): Date {
 
 async function markHealthy(stamp: string): Promise<void> {
   const time = new Date(stampTime(stamp));
-  await writeFile(HEALTH_FILE, `${stamp}\n`);
+  await rm(HEALTH_FILE, { force: true });
+  await writeFile(HEALTH_FILE, `${stamp}\n`, { flag: "wx", mode: 0o600 });
   await utimes(HEALTH_FILE, time, time);
 }
 
