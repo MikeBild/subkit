@@ -214,7 +214,7 @@ function stampTime(stamp: string): number {
   return Date.parse(stamp.replace(/T(\d{2})-(\d{2})-(\d{2})Z$/, "T$1:$2:$3Z"));
 }
 
-async function main(): Promise<void> {
+async function backupOnce(minHours: number): Promise<void> {
   const url = required("BACKUP_DATABASE_URL");
   const s3 = new S3Client({
     accessKeyId: required("BACKUP_S3_ACCESS_KEY_ID"),
@@ -234,12 +234,7 @@ async function main(): Promise<void> {
   try {
     await db`SELECT 1`;
     const latest = await latestBackup(s3);
-    const minHours = Number(process.env.BACKUP_MIN_INTERVAL_HOURS || "6");
-    if (
-      !process.argv.includes("--force") &&
-      latest !== null &&
-      Date.now() - stampTime(latest) < minHours * 3_600_000
-    ) {
+    if (latest !== null && Date.now() - stampTime(latest) < minHours * 3_600_000) {
       console.log(JSON.stringify({ ok: true, skipped: true, latest }));
       return;
     }
@@ -317,7 +312,38 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((error: unknown) => {
+function nextRun(now: Date, at: string): Date {
+  const [hours, minutes] = at.split(":").map(Number);
+  const next = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hours, minutes),
+  );
+  if (next.getTime() <= now.getTime()) next.setUTCDate(next.getUTCDate() + 1);
+  return next;
+}
+
+async function guarded(minHours: number): Promise<void> {
+  await backupOnce(minHours).catch((error: unknown) => {
+    console.error(JSON.stringify({ ok: false, error: describe(error) }));
+  });
+}
+
+async function daemon(minInterval: number): Promise<void> {
+  const at = process.env.BACKUP_AT || "02:30";
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(at)) throw new Error(`invalid BACKUP_AT ${at}`);
+  await guarded(Number(process.env.BACKUP_CATCH_UP_HOURS || "26"));
+  for (;;) {
+    const next = nextRun(new Date(), at);
+    console.log(JSON.stringify({ next_run: next.toISOString() }));
+    await Bun.sleep(Math.max(0, next.getTime() - Date.now()));
+    await guarded(minInterval);
+  }
+}
+
+const minInterval = Number(process.env.BACKUP_MIN_INTERVAL_HOURS || "6");
+const run = process.argv.includes("--daemon")
+  ? daemon(minInterval)
+  : backupOnce(process.argv.includes("--force") ? 0 : minInterval);
+run.catch((error: unknown) => {
   console.error(JSON.stringify({ ok: false, error: describe(error) }));
   process.exit(1);
 });
