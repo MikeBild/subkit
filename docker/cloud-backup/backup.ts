@@ -1,7 +1,7 @@
 import { S3Client, SQL } from "bun";
 
 const PREFIX = "subkit-rls/";
-const KEY_PATTERN = /^subkit-rls\/\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\.dump$/;
+const KEY_PATTERN = /^subkit-rls\/\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\.tar$/;
 
 function describe(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
@@ -17,21 +17,34 @@ function required(name: string): string {
   return value;
 }
 
-type Table = { schema: string; name: string };
+type Table = { schema: string; name: string; file: string };
+
+function quoteIdent(value: string): string {
+  return `"${value.replaceAll('"', '""')}"`;
+}
+
+function qualified(table: Table): string {
+  return `${quoteIdent(table.schema)}.${quoteIdent(table.name)}`;
+}
 
 async function protectedTables(tx: SQL): Promise<Table[]> {
-  return tx`
+  const rows: { schema: string; name: string }[] = await tx`
     SELECT n.nspname AS schema, c.relname AS name
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE c.relkind IN ('r', 'p') AND c.relforcerowsecurity
+    WHERE c.relkind IN ('r', 'p') AND c.relrowsecurity
     ORDER BY 1, 2`;
+  return rows.map((row, index) => ({
+    schema: row.schema,
+    name: row.name,
+    file: `data/${String(index + 1).padStart(4, "0")}.copy.gz`,
+  }));
 }
 
 async function liveCounts(tx: SQL, tables: Table[]): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
   for (const table of tables) {
     const [row] = await tx`SELECT count(*)::bigint AS n FROM ${tx(table.schema)}.${tx(table.name)}`;
-    counts.set(`${table.schema}.${table.name}`, Number(row.n));
+    counts.set(table.file, Number(row.n));
   }
   return counts;
 }
@@ -47,34 +60,24 @@ async function run(cmd: string[], env: Record<string, string | undefined>): Prom
   return out;
 }
 
-function copyRows(text: string): number {
-  let rows = 0;
-  let inCopy = false;
-  for (const line of text.split("\n")) {
-    if (!inCopy && line.startsWith("COPY ")) inCopy = true;
-    else if (inCopy && line === "\\.") inCopy = false;
-    else if (inCopy) rows += 1;
+function copyScript(snapshot: string, dir: string, tables: Table[]): string {
+  const lines = [
+    "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;",
+    `SET TRANSACTION SNAPSHOT '${snapshot.replaceAll("'", "''")}';`,
+    "SET LOCAL subkit.rls_scope = 'system';",
+  ];
+  for (const table of tables) {
+    lines.push(
+      `\\copy (SELECT * FROM ${qualified(table)}) TO PROGRAM 'gzip -c > ${dir}/${table.file}'`,
+    );
   }
-  return rows;
+  lines.push("COMMIT;");
+  return `${lines.join("\n")}\n`;
 }
 
-async function dumpCounts(file: string, tables: Table[]): Promise<Map<string, number>> {
-  const counts = new Map<string, number>();
-  for (const table of tables) {
-    const text = await run(
-      [
-        "pg_restore",
-        "--data-only",
-        `--schema=${table.schema}`,
-        `--table=${table.name}`,
-        "--file=-",
-        file,
-      ],
-      { PATH: process.env.PATH },
-    );
-    counts.set(`${table.schema}.${table.name}`, copyRows(text));
-  }
-  return counts;
+async function fileRows(path: string): Promise<number> {
+  const out = await run(["sh", "-c", 'gzip -dc "$0" | wc -l', path], { PATH: process.env.PATH });
+  return Number(out.trim());
 }
 
 async function prune(s3: S3Client, keep: number): Promise<string[]> {
@@ -101,9 +104,12 @@ async function main(): Promise<void> {
     .toISOString()
     .replace(/\.\d+Z$/, "Z")
     .replaceAll(":", "-");
-  const file = `/tmp/${stamp}.dump`;
+  const dir = `/tmp/${stamp}`;
+  const archive = `/tmp/${stamp}.tar`;
+  const env = { PATH: process.env.PATH };
   const db = new SQL({ url, max: 1 });
   try {
+    await run(["mkdir", "-p", `${dir}/data`], env);
     const reserved = await db.reserve();
     try {
       await reserved`BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY`;
@@ -117,22 +123,49 @@ async function main(): Promise<void> {
           "--format=custom",
           "--enable-row-security",
           `--snapshot=${snapshot.id}`,
-          `--file=${file}`,
+          ...tables.map((table) => `--exclude-table-data=${qualified(table)}`),
+          `--file=${dir}/schema.dump`,
           `--dbname=${url}`,
         ],
-        { PATH: process.env.PATH, PGOPTIONS: "-c subkit.rls_scope=system" },
+        env,
+      );
+      await Bun.write(`${dir}/copy.sql`, copyScript(snapshot.id, dir, tables));
+      await run(
+        ["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", `--dbname=${url}`, `--file=${dir}/copy.sql`],
+        env,
       );
       await reserved`COMMIT`;
-      const dumped = await dumpCounts(file, tables);
-      const mismatches = [...live].filter(([table, n]) => dumped.get(table) !== n);
+      const dumped = new Map<string, number>();
+      for (const table of tables) dumped.set(table.file, await fileRows(`${dir}/${table.file}`));
+      const mismatches = tables.filter((table) => dumped.get(table.file) !== live.get(table.file));
       if (tables.length === 0 || mismatches.length > 0) {
         throw new Error(
-          `row check failed: ${JSON.stringify({ tables: tables.length, mismatches: mismatches.map(([t, n]) => ({ table: t, live: n, dump: dumped.get(t) })) })}`,
+          `row check failed: ${JSON.stringify({ tables: tables.length, mismatches: mismatches.map((t) => ({ table: `${t.schema}.${t.name}`, live: live.get(t.file), dump: dumped.get(t.file) })) })}`,
         );
       }
-      const body = Bun.file(file);
-      const key = `${PREFIX}${stamp}.dump`;
-      await s3.write(key, body, { type: "application/octet-stream" }).catch((error: unknown) => {
+      await Bun.write(
+        `${dir}/manifest.json`,
+        JSON.stringify(
+          {
+            created_at: new Date().toISOString(),
+            schema_dump: "schema.dump",
+            tables: tables.map((t) => ({
+              schema: t.schema,
+              name: t.name,
+              file: t.file,
+              rows: live.get(t.file),
+            })),
+          },
+          null,
+          2,
+        ),
+      );
+      await Bun.file(`${dir}/copy.sql`).delete();
+      await run(["tar", "-cf", archive, "-C", dir, "."], env);
+      await run(["rm", "-rf", dir], env);
+      const body = Bun.file(archive);
+      const key = `${PREFIX}${stamp}.tar`;
+      await s3.write(key, body, { type: "application/x-tar" }).catch((error: unknown) => {
         throw new Error(`upload of ${key} failed: ${describe(error)}`);
       });
       const stored = await s3.stat(key);
@@ -157,9 +190,7 @@ async function main(): Promise<void> {
     }
   } finally {
     await db.close();
-    await Bun.file(file)
-      .delete()
-      .catch(() => undefined);
+    await run(["rm", "-rf", dir, archive], env).catch(() => undefined);
   }
 }
 

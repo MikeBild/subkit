@@ -90,7 +90,7 @@ async function openSheet(
   const settle = async () => {
     for (let round = 0; round < 50; round++) {
       await act(async () => {
-        await new Promise<void>((resolve) => setTimeout(resolve, 10));
+        await new Promise<void>((resolve) => dom.window.requestAnimationFrame(() => resolve()));
       });
       if (client.isFetching() === 0 && round >= 4) return;
     }
