@@ -781,5 +781,140 @@
         }
       ]
     }
+  },
+  {
+    "slug": "web-watcher-to-email",
+    "title": "Watch the web and email only new hits",
+    "description": "Every morning, searches the web through your OpenAI or Anthropic AI connection, keeps the results that meet your score threshold and mails each hit once. A hit already sent within 180 days is not sent again, and a failed send is retried on the next run. A day without new hits is a normal result and sends no mail.",
+    "intent_keywords": [
+      "web watcher",
+      "notify only on new items",
+      "daily web search email",
+      "monitor listings",
+      "offer alert by email"
+    ],
+    "derived_from_skill": null,
+    "category": "ai",
+    "tags": ["solution", "trigger:schedule", "web-search", "gmail", "watcher"],
+    "difficulty": "beginner",
+    "estimated_setup_minutes": 5,
+    "prerequisites": [
+      "An OpenAI or Anthropic AI connection named openai (or change the search step's connection to the name of yours)",
+      "Gmail connector signed in to the sending mailbox",
+      "What to search for, the score threshold and the recipient, set in the settings step"
+    ],
+    "sample_input": {},
+    "expected_output_preview": {
+      "found": 3,
+      "matching": 2,
+      "new_count": 1,
+      "already_sent": 1,
+      "sent": true
+    },
+    "required_connectors": [
+      {
+        "placeholder": "56000000-0000-4000-8000-000000000001",
+        "template": "google-gmail"
+      }
+    ],
+    "version": "1.0.0",
+    "author": "subkit-builtin",
+    "last_validated_at": null,
+    "deprecated": null,
+    "workflow": {
+      "name": "web-watcher-to-email",
+      "description": "Searches the web every morning and mails only results that meet the score threshold and were not sent within 180 days.",
+      "trigger": {
+        "kind": "schedule",
+        "cron": "0 9 * * *",
+        "tz": "Europe/Berlin"
+      },
+      "empty_result_ok": true,
+      "max_llm_tokens_per_run": 40000,
+      "steps": [
+        {
+          "kind": "transform",
+          "id": "settings",
+          "language": "javascript",
+          "expression": "return { query: 'Does Tesla Germany currently offer 0% financing on a new Model Y?', min_score: 90, recipient: 'watcher@example.com', sender: 'watcher@example.com', subject: 'New web watcher hits' };"
+        },
+        {
+          "kind": "web_search",
+          "id": "search",
+          "query": "${scope.settings.data.query}",
+          "instructions": "Return one entry per concrete hit that answers the search: an offer, listing or announcement page. Give each a short title, its URL, a one-sentence summary and a score from 0 to 100 for how well it matches the search. Return an empty list when nothing matches.",
+          "output_schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["title", "url", "score"],
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "score": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "connection": "openai",
+          "max_results": 10
+        },
+        {
+          "kind": "transform",
+          "id": "score",
+          "language": "javascript",
+          "expression": "const min = Number(input.scope.settings.data.min_score) || 0; const hits = Array.isArray(input.scope.search.data.data) ? input.scope.search.data.data : []; const seen = new Set(); const out = []; for (const hit of hits) { const url = String((hit && hit.url) || '').trim(); const score = Number(hit && hit.score); if (!url || !(score >= min) || seen.has(url)) continue; seen.add(url); out.push({ title: String(hit.title || url).slice(0, 200), url, summary: String(hit.summary || '').slice(0, 500), score }); } return out;"
+        },
+        {
+          "kind": "notify_once",
+          "id": "fresh",
+          "items_from": "score.data",
+          "key": "url",
+          "ttl_days": 180,
+          "commit_after": "send_mail"
+        },
+        {
+          "kind": "branch",
+          "id": "has_new",
+          "when": "$scope.fresh.data.new_count > 0",
+          "then_steps": ["build_mail", "send_mail"],
+          "else_steps": []
+        },
+        {
+          "kind": "transform",
+          "id": "build_mail",
+          "language": "javascript",
+          "expression": "const s = input.scope.settings.data; const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); const rows = input.scope.fresh.data.items.map((i) => '<li><a href=\"' + esc(i.url) + '\">' + esc(i.title) + '</a> (score ' + esc(i.score) + ')' + (i.summary ? '<br>' + esc(i.summary) : '') + '</li>').join(''); const mail = sk.buildMimeMessage({ from: s.sender, to: s.recipient, subject: s.subject, html: '<p>New hits for: ' + esc(s.query) + '</p><ul>' + rows + '</ul>' }); return { raw: mail.raw };"
+        },
+        {
+          "kind": "request",
+          "id": "send_mail",
+          "method": "POST",
+          "connector_id": "56000000-0000-4000-8000-000000000001",
+          "path": "/users/me/messages/send",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "raw": "${scope.build_mail.data.raw}"
+          },
+          "max_retries": 0
+        },
+        {
+          "kind": "transform",
+          "id": "result",
+          "language": "javascript",
+          "expression": "const searched = input.scope.search.data || {}; const fresh = input.scope.fresh.data; const sent = input.scope.send_mail && input.scope.send_mail.data; return { found: Array.isArray(searched.data) ? searched.data.length : 0, matching: input.scope.score.data.length, new_count: fresh.new_count, already_sent: fresh.already_sent, sent: Boolean(sent && sent.id) };"
+        }
+      ]
+    }
   }
 ]
