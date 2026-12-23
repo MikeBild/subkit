@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { ERROR_CAUSE_LABELS } from "@shared/error-catalog.ts";
 import { connectorHref } from "@/app/links";
 import { causeClassLabel } from "@/lib/cause-class";
 import { type Locale, translate } from "@/lib/i18n";
@@ -220,18 +221,21 @@ describe("bug #1675: a model answer that misses its output_schema", () => {
   });
 
   test("names the AI answer's format as the cause, not the external system", () => {
-    expect(runOutcomeSentence(modelOutcome, de).plain).toBe(
-      "Abgebrochen bei Schritt „generate_report“ – Ursache: Die Antwort der KI passte nicht zum vorgegebenen Format. Zuvor abgeschlossen: 2 von 3 Schritten.",
-    );
     expect(runOutcomeSentence(modelOutcome, en).plain).toBe(
       "Stopped at step “generate_report” — cause: The AI answer did not match the expected format. Completed before that: 2 of 3 steps.",
     );
-    expect(runOutcomeSentence(modelOutcome, de).cause?.machine).toBe(false);
-    expect(runOutcomeSentence(modelOutcome, de).plain).not.toContain("Fremdsystem");
+    const german = runOutcomeSentence(modelOutcome, de);
+    expect(german.cause).toEqual({
+      text: ERROR_CAUSE_LABELS.de.model_output_mismatch,
+      machine: false,
+    });
+    expect(german.plain).toContain(ERROR_CAUSE_LABELS.de.model_output_mismatch);
+    expect(german.plain).not.toContain(ERROR_CAUSE_LABELS.de.driver_error);
   });
 
   test("an external system's failure keeps its own words", () => {
-    expect(causeClassLabel("driver_error", de).text).toBe("Fehler im Fremdsystem");
+    expect(causeClassLabel("driver_error", en).text).toBe("Error in the external system");
+    expect(causeClassLabel("driver_error", de).text).toBe(ERROR_CAUSE_LABELS.de.driver_error);
     expect(causeClassLabel("model_output_mismatch", de).text).not.toBe(
       causeClassLabel("driver_error", de).text,
     );
