@@ -53,7 +53,9 @@ describe("bug #1674: model step prompt limit hint", () => {
 
   test("only the limits the prompt misses are named; a digit run is not a match", () => {
     const [warning] = modelPromptLimitWarnings([
-      step({ prompt: "Return at most 20 items. Headline 2000 is not 200. Title: 160." }),
+      step({
+        prompt: "Return at most 20 items, headline under 2000 characters, titles under 160.",
+      }),
     ] as never);
     expect(warning?.message).toContain("headline: at most 200 characters");
     expect(warning?.message).not.toContain("items: at most 20 entries");

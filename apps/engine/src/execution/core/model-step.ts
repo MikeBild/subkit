@@ -1,5 +1,10 @@
 import { wrapUntrusted } from "@shared/untrusted-content.ts";
-import { checkJsonSchemaContract, jsonSchemaViolationFacts } from "../json-schema-contract.ts";
+import {
+  checkJsonSchemaContract,
+  type JsonSchemaViolationDetail,
+  jsonSchemaViolationDetails,
+  jsonSchemaViolationFacts,
+} from "../json-schema-contract.ts";
 import {
   isSchemaSegment,
   MAX_MODEL_SCHEMA_VIOLATIONS,
@@ -164,4 +169,88 @@ export function modelSchemaViolations(
     if (out.length >= MAX_MODEL_SCHEMA_VIOLATIONS) break;
   }
   return out;
+}
+
+function pointerLabel(pointer: string): string {
+  if (pointer === "") return "The answer";
+  return pointer
+    .slice(1)
+    .split("/")
+    .map((raw) => raw.replaceAll("~1", "/").replaceAll("~0", "~"))
+    .reduce(
+      (label, segment) =>
+        /^\d+$/.test(segment) ? `${label}[${segment}]` : label ? `${label}.${segment}` : segment,
+      "",
+    );
+}
+
+function valueAt(value: unknown, pointer: string): unknown {
+  if (pointer === "") return value;
+  return pointer
+    .slice(1)
+    .split("/")
+    .map((raw) => raw.replaceAll("~1", "/").replaceAll("~0", "~"))
+    .reduce<unknown>(
+      (node, segment) =>
+        node && typeof node === "object" ? (node as Record<string, unknown>)[segment] : undefined,
+      value,
+    );
+}
+
+function sizeOf(value: unknown): number | null {
+  if (Array.isArray(value)) return value.length;
+  if (typeof value === "string") return [...value].length;
+  return null;
+}
+
+function correctionSentence(value: unknown, violation: JsonSchemaViolationDetail): string {
+  const label = pointerLabel(violation.pointer);
+  const limit = violation.params.limit;
+  const size = sizeOf(valueAt(value, violation.pointer));
+  switch (violation.keyword) {
+    case "maxItems":
+      return `${label} has ${size} entries, at most ${limit} are allowed; merge related entries.`;
+    case "minItems":
+      return `${label} has ${size} entries, at least ${limit} are required.`;
+    case "maxLength":
+      return `${label} has ${size} characters, at most ${limit} are allowed; shorten it.`;
+    case "minLength":
+      return `${label} has ${size} characters, at least ${limit} are required.`;
+    case "required":
+      return `${label} is missing; it is required.`;
+    case "additionalProperties":
+      return `${label} has the property "${String(violation.params.additionalProperty)}", which is not allowed; remove it.`;
+    default:
+      return `${label}: ${violation.message}.`;
+  }
+}
+
+export function modelStepCorrection(
+  answer: { object?: unknown; text: string },
+  outputSchema: Record<string, unknown>,
+): string | null {
+  const value = answer.object ?? null;
+  if (value === null) return null;
+  const check = checkJsonSchemaContract(value, outputSchema, "output_schema");
+  if (!check.ok || check.valid) return null;
+  const sentences = [
+    ...new Set(
+      jsonSchemaViolationDetails(value, outputSchema).map((violation) =>
+        correctionSentence(value, violation),
+      ),
+    ),
+  ].slice(0, MAX_REPORTED_VIOLATIONS);
+  return [
+    "Your previous answer does not match the required JSON schema:",
+    ...sentences.map((sentence) => `- ${sentence}`),
+    "Answer again with the complete JSON value, corrected so that it meets every limit of the schema.",
+  ].join("\n");
+}
+
+export function modelStepFirstAttempt(failure: ModelStepFailure): Record<string, unknown> {
+  const violations = failure.details?.schema_violations;
+  return {
+    code: failure.code,
+    ...(Array.isArray(violations) ? { schema_violations: violations } : {}),
+  };
 }

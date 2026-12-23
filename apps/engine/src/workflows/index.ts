@@ -63,6 +63,10 @@ export {
   MODEL_OUTPUT_LIMIT_RULE,
   modelOutputLimitWarnings,
 } from "./core/model-output-limit-lint.ts";
+export {
+  MODEL_PROMPT_LIMIT_RULE,
+  modelPromptLimitWarnings,
+} from "./core/model-prompt-limit-lint.ts";
 export { modelStepPlaceholderRefusal, modelStepPlaceholders } from "./core/model-step-checks.ts";
 export { type PlaceholderKind, parsePlaceholders } from "./core/placeholder-parser.ts";
 export {

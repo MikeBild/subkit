@@ -70,10 +70,15 @@ export interface JsonSchemaViolationFact {
   keyword: string;
 }
 
-export function jsonSchemaViolationFacts(
+export interface JsonSchemaViolationDetail extends JsonSchemaViolationFact {
+  params: Record<string, unknown>;
+  message: string;
+}
+
+export function jsonSchemaViolationDetails(
   value: unknown,
   schema: Record<string, unknown>,
-): JsonSchemaViolationFact[] {
+): JsonSchemaViolationDetail[] {
   let validate: ValidateFunction;
   try {
     validate = compile(schema);
@@ -82,11 +87,26 @@ export function jsonSchemaViolationFacts(
   }
   if (validate(value)) return [];
   return (validate.errors ?? []).map((error) => {
-    const params = error.params as { missingProperty?: unknown };
+    const params = error.params as Record<string, unknown>;
     const field =
       error.keyword === "required" && typeof params.missingProperty === "string"
         ? `/${params.missingProperty}`
         : "";
-    return { pointer: `${error.instancePath}${field}`, keyword: error.keyword };
+    return {
+      pointer: `${error.instancePath}${field}`,
+      keyword: error.keyword,
+      params,
+      message: error.message ?? "violates JSON schema",
+    };
   });
+}
+
+export function jsonSchemaViolationFacts(
+  value: unknown,
+  schema: Record<string, unknown>,
+): JsonSchemaViolationFact[] {
+  return jsonSchemaViolationDetails(value, schema).map(({ pointer, keyword }) => ({
+    pointer,
+    keyword,
+  }));
 }

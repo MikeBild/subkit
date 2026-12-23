@@ -13,6 +13,7 @@ import {
 import {
   loadTenantConnectorBaseUrls,
   modelOutputLimitWarnings,
+  modelPromptLimitWarnings,
   reportModelTextWarnings,
   validateTenantWorkflowDef,
 } from "../../workflows/index.ts";
@@ -586,6 +587,7 @@ export async function applyWorkflowPatchToDraft(
       ...[
         ...reportModelTextWarnings(patched.steps as StepDef[]),
         ...modelOutputLimitWarnings(patched.steps as StepDef[]),
+        ...modelPromptLimitWarnings(patched.steps as StepDef[]),
       ].map((w) => ({
         step_key: w.path.split(".")[1] ?? w.path,
         code: w.rule_id,

@@ -31,6 +31,7 @@ import { retiredLoopIssues } from "../stored-definition.ts";
 import { type StepDef, type WorkflowDef, WorkflowDefSchema } from "../types.ts";
 import { cycleIssues } from "./definition.ts";
 import { modelOutputLimitWarnings } from "./model-output-limit-lint.ts";
+import { modelPromptLimitWarnings } from "./model-prompt-limit-lint.ts";
 import { modelStepValidationErrors } from "./model-step-checks.ts";
 import {
   notifyOnceStepValidationErrors,
@@ -370,6 +371,7 @@ export function validateWorkflowDef(
     ...writeRetryOnStatusWarnings(wf.steps),
     ...reportModelTextWarnings(wf.steps),
     ...modelOutputLimitWarnings(wf.steps),
+    ...modelPromptLimitWarnings(wf.steps),
   ];
   const details = {
     ...(warnings.length > 0 ? { warnings } : {}),

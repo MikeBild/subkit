@@ -114,7 +114,8 @@ export type StepWarningCode =
   | "held_preview_no_writes"
   | "web_search_empty_result"
   | "notify_once_unkeyed"
-  | "notify_once_commit_failed";
+  | "notify_once_commit_failed"
+  | "model_output_corrected";
 
 export const HELD_PREVIEW_WARNING_CODE = "held_preview_no_writes" as const;
 

@@ -137,17 +137,14 @@ describe("bug #1674: corrective retry message", () => {
   });
 
   test("nested paths and other keywords use the validator message", () => {
-    const text = modelStepCorrection(
-      { object: { headline: "ok", items: [1] }, text: "" },
-      digest,
-    );
+    const text = modelStepCorrection({ object: { headline: "ok", items: [1] }, text: "" }, digest);
     expect(text).toContain("items[0]: must be string");
   });
 
   test("a valid answer, a non-JSON answer and a broken schema get no correction", () => {
-    expect(modelStepCorrection({ object: { headline: "ok", items: ["a"] }, text: "" }, digest)).toBe(
-      null,
-    );
+    expect(
+      modelStepCorrection({ object: { headline: "ok", items: ["a"] }, text: "" }, digest),
+    ).toBe(null);
     expect(modelStepCorrection({ text: "sorry" }, digest)).toBe(null);
     expect(modelStepCorrection({ object: {}, text: "" }, { type: "nope" })).toBe(null);
   });
