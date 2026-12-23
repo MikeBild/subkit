@@ -9,9 +9,14 @@ import {
   conversations,
   conversationToolCalls,
   executions,
+  fileLinks,
 } from "../../db/schema/index.ts";
 import { heldExecutionIds } from "../../execution/index.ts";
-import { stripFileSentinelsForDisplay } from "../../files/sentinel.ts";
+import {
+  extractFileSentinels,
+  showLinkedFileSentinels,
+  stripFileSentinelsForDisplay,
+} from "../../files/sentinel.ts";
 import { loadDraft } from "../draft.ts";
 import { type ToolCallPolicyView, toolCallPolicyView } from "../instruction-cover/view.ts";
 import { readPlaybook } from "../playbook.ts";
@@ -32,15 +37,54 @@ import type {
 import { pairConfirmedRunResults } from "./confirmed-run-result.ts";
 import { loadOwners, rowToRecord } from "./shared.ts";
 
-function stripContentSentinels(content: unknown): unknown {
-  if (typeof content === "string") return stripFileSentinelsForDisplay(content);
+function mapContentText(content: unknown, map: (text: string) => string): unknown {
+  if (typeof content === "string") return map(content);
   if (content && typeof content === "object" && "text" in content) {
     const obj = content as Record<string, unknown>;
     if (typeof obj.text === "string") {
-      return { ...obj, text: stripFileSentinelsForDisplay(obj.text) };
+      return { ...obj, text: map(obj.text) };
     }
   }
   return content;
+}
+
+function contentText(content: unknown): string {
+  if (typeof content === "string") return content;
+  const text = content && typeof content === "object" ? (content as { text?: unknown }).text : null;
+  return typeof text === "string" ? text : "";
+}
+
+function displayContent(role: string, content: unknown, linked: ReadonlySet<string>): unknown {
+  return role === "user"
+    ? mapContentText(content, (text) => showLinkedFileSentinels(text, linked))
+    : mapContentText(content, stripFileSentinelsForDisplay);
+}
+
+async function linkedConversationFileIds(
+  exec: Executor,
+  tenant_id: string,
+  conversation_id: string,
+  contents: readonly unknown[],
+): Promise<Set<string>> {
+  const fids = [
+    ...new Set(contents.flatMap((content) => extractFileSentinels(contentText(content)))),
+  ];
+  if (fids.length === 0) return new Set();
+  const rows = await exec
+    .select({ file_id: fileLinks.file_id })
+    .from(fileLinks)
+    .where(
+      and(
+        eq(fileLinks.tenant_id, tenant_id),
+        eq(fileLinks.resource_type, "conversation"),
+        eq(fileLinks.resource_id, conversation_id),
+        inArray(
+          fileLinks.file_id,
+          fids.map((fid) => fid.slice("fid_".length)),
+        ),
+      ),
+    );
+  return new Set(rows.map((r) => `fid_${r.file_id}`));
 }
 
 function approvedCallOutcome(
@@ -318,6 +362,12 @@ export async function getConversation(
       })
     : null;
   const owners = await loadOwners(tenant_id, [conversationRecord.owner_id], exec);
+  const linkedFiles = await linkedConversationFileIds(
+    exec,
+    tenant_id,
+    id,
+    transcriptMessages.filter((m) => m.role === "user").map((m) => m.content),
+  );
   return {
     conversation: conversationRecord,
     owner: (conversationRecord.owner_id && owners.get(conversationRecord.owner_id)) || null,
@@ -327,7 +377,7 @@ export async function getConversation(
         id: m.id,
         conversation_id: m.conversation_id,
         role: m.role as ConversationMessageRecord["role"],
-        content: stripContentSentinels(m.content),
+        content: displayContent(m.role, m.content, linkedFiles),
         model: m.model,
         created_at: m.created_at.toISOString(),
       }),

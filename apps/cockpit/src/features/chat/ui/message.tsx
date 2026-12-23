@@ -35,7 +35,11 @@ import {
   workflowResultLink,
   workflowRunKind,
 } from "@/lib/tool-presentation";
-import { type ConversationAttachment, splitFileSentinels } from "../api/attachments";
+import {
+  type ConversationAttachment,
+  localizeAttachmentNotice,
+  splitFileSentinels,
+} from "../api/attachments";
 import {
   type ChatApproval,
   type ChatApprovalOptions,
@@ -305,7 +309,10 @@ export function ChatMessage({
           />
         );
       const split = from === "user" ? splitFileSentinels(raw) : { text: raw, fileIds: [] };
-      const text = split.text;
+      const text =
+        from === "user"
+          ? localizeAttachmentNotice(split.text, t("chat.attachment.unavailable"))
+          : split.text;
       const mentions = from === "user" ? referencesFromPart(group.part) : null;
       const files =
         split.fileIds.length > 0 ? (
