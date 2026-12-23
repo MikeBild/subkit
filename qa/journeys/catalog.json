@@ -6861,6 +6861,24 @@
         "desktop-private-address-refused-without-ask"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14490-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14490/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "mcp-file-picker-counts-multibyte-content-bytes",
+        "mcp-file-picker-presents-upload-media-type",
+        "mcp-file-resource-read-records-client-source"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -35216,13 +35234,14 @@
       "readback": "{\"bytes\": 16, \"characters\": 11, \"picker\": 16}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-index/journey.mjs",
-        "line": 156
+        "path": "qa/mcp/qa14490/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The picker presents the actual byte count of a non-ASCII text file rather than a character count."
-      ]
+      ],
+      "suite": "launcher-qa14490-mcp"
     },
     {
       "id": "mcp-file-picker-presents-upload-media-type",
@@ -35235,13 +35254,14 @@
       "readback": "{\"media\": \"text/csv\", \"name\": \"synthetic-catalog.csv\", \"stored\": \"text/csv\"}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-picker/journey.mjs",
-        "line": 152
+        "path": "qa/mcp/qa14490/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The picker advertises the stored CSV media type and title rather than the generic file-template media type."
-      ]
+      ],
+      "suite": "launcher-qa14490-mcp"
     },
     {
       "id": "mcp-file-resource-picker-drops-deleted-uri-keeps-sibling",
@@ -35274,13 +35294,14 @@
       "readback": "{\"after\": [{\"actor\": \"5891c9da-3533-412a-8010-377703e8d54a\", \"source\": \"mcp\"}], \"before\": 0, \"text\": \"# Synthetic inventory\"}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-picker/journey.mjs",
-        "line": 160
+        "path": "qa/mcp/qa14490/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An MCP file read is audited as a download attributed to MCP, and browsing the picker alone does not create a download record."
-      ]
+      ],
+      "suite": "launcher-qa14490-mcp"
     },
     {
       "id": "mcp-file-resource-reopens-replaced-bytes-at-stable-uri",
