@@ -1,4 +1,4 @@
-import { rm, utimes, writeFile } from "node:fs/promises";
+import { rm, stat, utimes, writeFile } from "node:fs/promises";
 import { S3Client, SQL } from "bun";
 
 const PREFIX = "subkit-rls/";
@@ -10,6 +10,7 @@ const BACKSLASH = 92;
 const DOT = 46;
 const DAY_MS = 86_400_000;
 const HEALTH_FILE = process.env.BACKUP_HEALTH_FILE || "/tmp/backup-ok";
+const FRESH_HOURS = Number(process.env.BACKUP_FRESH_HOURS || "26");
 
 function describe(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
@@ -350,6 +351,24 @@ async function markHealthy(stamp: string): Promise<void> {
   await utimes(HEALTH_FILE, time, time);
 }
 
+async function fresh(): Promise<boolean> {
+  const info = await stat(HEALTH_FILE).catch(() => null);
+  return info !== null && Date.now() - info.mtimeMs < FRESH_HOURS * 3_600_000;
+}
+
+function serveHealth(port: number): void {
+  Bun.serve({
+    hostname: "0.0.0.0",
+    port,
+    async fetch(request) {
+      if (new URL(request.url).pathname !== "/ready") return new Response(null, { status: 404 });
+      return (await fresh())
+        ? new Response("fresh\n", { status: 200 })
+        : new Response("stale\n", { status: 503 });
+    },
+  });
+}
+
 async function guarded(minHours: number): Promise<void> {
   try {
     await markHealthy(await backupOnce(minHours));
@@ -362,6 +381,7 @@ async function guarded(minHours: number): Promise<void> {
 async function daemon(minInterval: number): Promise<void> {
   const at = process.env.BACKUP_AT || "02:30";
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(at)) throw new Error(`invalid BACKUP_AT ${at}`);
+  serveHealth(Number(process.env.BACKUP_HEALTH_PORT || "8080"));
   await guarded(Number(process.env.BACKUP_CATCH_UP_HOURS || "26"));
   for (;;) {
     const next = nextRun(new Date(), at);
