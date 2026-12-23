@@ -7,10 +7,10 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.  
 **When:** Rename a category with explicit purpose preservation and different replacement text.  
 **Read back through:** HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14491-http-catalog`
 
 **Then (acceptance criteria):**
 
 1. Renaming with preserve_purpose keeps the existing manual purpose and ownership instead of replacing it with the request text.
 
-Harness: [`qa/exploratory/category-edit-recovery/journey.mjs`](../../../qa/exploratory/category-edit-recovery/journey.mjs)
+Harness: [`qa/http-catalog/qa14491/journey.mjs`](../../../qa/http-catalog/qa14491/journey.mjs)

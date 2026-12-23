@@ -213,7 +213,7 @@ export const DEVICE_TOOL_SPECS: readonly DeviceToolSpec[] = [
     "browser",
     "browser.handover",
     null,
-    "Pause and hand the browser to the person for a step only they should do, such as signing in or a captcha. Returns once they hand back.",
+    "Pause and hand the browser to the person for a step only they should do, such as signing in or a captcha. Returns once they hand back; fails with handover_unavailable when they could not take over.",
     { reason: HandoverReasonSchema },
   ),
   spec(

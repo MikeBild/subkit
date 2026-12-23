@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "70521f5d5d461508cb4ba6ccb3bdd5157e071c2b",
+  "source": "8b0c2a49ac128335dd79d454a5c225432d677d18",
   "releases": [
     {
       "version": "v1.0.0",
@@ -3044,6 +3044,13 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "highlights": [
         "**An answer SubKit cannot give appears once in the chat.** When SubKit says it cannot help, the reason and its suggestion now show in the reply only, and the step keeps its details."
       ]
+    },
+    {
+      "version": "v14.18.8",
+      "notes": [],
+      "highlights": [
+        "**Reopened conversations show an answer SubKit cannot give only once.** The fix from 14.18.7 now also covers conversations you open again later, not just replies as they arrive."
+      ]
     }
   ],
   "unpublished": {
@@ -3531,6 +3538,9 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     ],
     "14.18.8": [
       "**Reopened conversations show an answer SubKit cannot give only once.** The fix from 14.18.7 now also covers conversations you open again later, not just replies as they arrive."
+    ],
+    "14.18.9": [
+      "**SubKit no longer offers its own advice as your next message.** When SubKit cannot help, its advice stays text for you to read, and the next-message suggestion is something you would actually say."
     ]
   }
 };

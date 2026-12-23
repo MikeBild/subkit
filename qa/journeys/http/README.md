@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 224 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 226 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -37,8 +37,8 @@
 | [catalog-category-open-intake-counters-track-review-transition](catalog-category-open-intake-counters-track-review-transition.md) | Track collected and reviewing counters after moving one inbox item into review. | automated |
 | [category-alias-normalization-collapses-equivalent-labels](category-alias-normalization-collapses-equivalent-labels.md) | Avoid duplicate aliases for equivalent Unicode spellings and letter case. | automated |
 | [category-last-member-removal-invalidates-edit](category-last-member-removal-invalidates-edit.md) | Reject a category edit after its last object has been removed. | automated |
-| [category-purpose-preservation-survives-rename](category-purpose-preservation-survives-rename.md) | Keep the manual purpose and its provenance on an explicit preserve-purpose rename. | spec only |
-| [category-reverse-rename-restores-original-name](category-reverse-rename-restores-original-name.md) | Undo a rename into its former name without duplicating a member. | spec only |
+| [category-purpose-preservation-survives-rename](category-purpose-preservation-survives-rename.md) | Keep the manual purpose and its provenance on an explicit preserve-purpose rename. | automated |
+| [category-reverse-rename-restores-original-name](category-reverse-rename-restores-original-name.md) | Undo a rename into its former name without duplicating a member. | automated |
 | [chat-composer-claim-entire-tray-without-selection](chat-composer-claim-entire-tray-without-selection.md) | Alle wartenden Anhänge ohne Einzelauswahl in einen Chat übernehmen | spec only |
 | [chat-composer-concurrent-claim-keeps-single-destination](chat-composer-concurrent-claim-keeps-single-destination.md) | Dieselbe wartende Datei bei paralleler Übernahme nur einem Chat zuordnen | spec only |
 | [chat-composer-member-can-stage-while-system-principal-cannot](chat-composer-member-can-stage-while-system-principal-cannot.md) | Chat-Anhang auf menschliche Konten beschränken | spec only |

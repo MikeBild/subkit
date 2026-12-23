@@ -7,10 +7,10 @@ Cockpit journey. Generated from `qa/journeys/catalog.json`; edit the catalog, no
 **Given:** Managed Cloud, signed Engine, isolated Compose project and synthetic workspace.  
 **When:** Edit the subtitle locally, compare branding during the draft, reload the editor and read the saved branding again.  
 **Read back through:** Cockpit and separate authenticated HTTP readback  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14489-cockpit`
 
 **Then (acceptance criteria):**
 
 1. The Unicode subtitle is rendered in the local preview and abandoning it leaves the saved revision and subtitle unchanged.
 
-Harness: [`qa/exploratory/settings-preview/journey.mjs`](../../../qa/exploratory/settings-preview/journey.mjs)
+Harness: [`qa/cockpit/qa14489/journey.mjs`](../../../qa/cockpit/qa14489/journey.mjs)

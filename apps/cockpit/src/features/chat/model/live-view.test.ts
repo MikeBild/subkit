@@ -3,6 +3,7 @@ import {
   type DeviceCall,
   desktopLiveBridgeOf,
   groupSteps,
+  handoverEndedWithoutYou,
   liveFromCalls,
   parseLive,
   shouldOpenLive,
@@ -137,4 +138,36 @@ test("without the desktop app the steps come from the conversation", () => {
     liveFromCalls("c", calls, [{ callId: "4", toolName: "browser_press", done: false }], true)
       ?.steps,
   ).toHaveLength(2);
+});
+
+test("bug #1668: a handover that failed is said to have ended without the person", () => {
+  const live = parseLive(RAW);
+  if (!live) throw new Error("no live session");
+  const handover = (status: "waiting" | "failed" | "done") => ({
+    id: "h",
+    kind: "browser.handover" as const,
+    host: "shop.example",
+    status,
+  });
+  const read = {
+    id: "r",
+    kind: "browser.snapshot" as const,
+    host: "shop.example",
+    status: "done" as const,
+  };
+  expect(handoverEndedWithoutYou({ ...live, steps: [handover("failed"), read] })).toBe(true);
+  expect(
+    handoverEndedWithoutYou({ ...live, status: "finished", steps: [handover("failed")] }),
+  ).toBe(true);
+  expect(handoverEndedWithoutYou({ ...live, steps: [handover("done"), read] })).toBe(false);
+  expect(
+    handoverEndedWithoutYou({ ...live, status: "handover", steps: [handover("waiting")] }),
+  ).toBe(false);
+  expect(
+    handoverEndedWithoutYou({
+      ...live,
+      steps: [handover("failed"), { ...handover("done"), id: "h2" }],
+    }),
+  ).toBe(false);
+  expect(handoverEndedWithoutYou(live)).toBe(false);
 });

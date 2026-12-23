@@ -1,6 +1,6 @@
 # MCP journeys
 
-184 journeys, 145 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 148 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -66,10 +66,10 @@
 | [mcp-execution-list-empty-workflow-reports-zero-total](mcp-execution-list-empty-workflow-reports-zero-total.md) | Return a genuine empty run history for a persisted workflow that never ran | automated |
 | [mcp-execution-list-intersects-workflow-and-outcome](mcp-execution-list-intersects-workflow-and-outcome.md) | Constrain inspection to one workflow and one terminal outcome | automated |
 | [mcp-execution-window-respects-offset-and-exclusive-end](mcp-execution-window-respects-offset-and-exclusive-end.md) | Honor the exact inclusive start and exclusive stop over different offsets | automated |
-| [mcp-file-picker-counts-multibyte-content-bytes](mcp-file-picker-counts-multibyte-content-bytes.md) | The picker presents the actual byte count of a non-ASCII text file rather than a character count. | spec only |
-| [mcp-file-picker-presents-upload-media-type](mcp-file-picker-presents-upload-media-type.md) | The picker advertises the stored CSV media type and title rather than the generic file-template media type. | spec only |
+| [mcp-file-picker-counts-multibyte-content-bytes](mcp-file-picker-counts-multibyte-content-bytes.md) | The picker presents the actual byte count of a non-ASCII text file rather than a character count. | automated |
+| [mcp-file-picker-presents-upload-media-type](mcp-file-picker-presents-upload-media-type.md) | The picker advertises the stored CSV media type and title rather than the generic file-template media type. | automated |
 | [mcp-file-resource-picker-drops-deleted-uri-keeps-sibling](mcp-file-resource-picker-drops-deleted-uri-keeps-sibling.md) | Refresh MCP resource inventory after a file deletion and verify a neighboring file is still offered. | automated |
-| [mcp-file-resource-read-records-client-source](mcp-file-resource-read-records-client-source.md) | An MCP file read is audited as a download attributed to MCP, and browsing the picker alone does not create a download record. | spec only |
+| [mcp-file-resource-read-records-client-source](mcp-file-resource-read-records-client-source.md) | An MCP file read is audited as a download attributed to MCP, and browsing the picker alone does not create a download record. | automated |
 | [mcp-file-resource-reopens-replaced-bytes-at-stable-uri](mcp-file-resource-reopens-replaced-bytes-at-stable-uri.md) | Reopen the same MCP resource after the original bytes are replaced. | automated |
 | [mcp-file-resource-returns-localized-markdown-as-text](mcp-file-resource-returns-localized-markdown-as-text.md) | Read an uploaded localized Markdown file as text rather than as a binary blob. | automated |
 | [mcp-file-resource-title-reflects-rename-at-stable-uri](mcp-file-resource-title-reflects-rename-at-stable-uri.md) | Observe the renamed file title at its existing resource URI after a separate HTTP metadata edit. | automated |
