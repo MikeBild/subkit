@@ -87,6 +87,7 @@ test("terminal statuses override codes, codes override message heuristics", () =
     ["upstream_rate_limited", "rate_limited"],
     ["http_429", "rate_limited"],
     ["graphql_throttle", "rate_limited"],
+    ["model_output_invalid", "model_output_mismatch"],
   ] as const)
     expect(classifyFailure(failed(code, "401 unauthorized timeout"))).toBe(expected);
   expect(
@@ -297,6 +298,7 @@ test("human summaries provide actionable class-specific descriptions", () => {
     incomplete_read: "before every page was read",
     rate_limited: "rate limit stopped",
     step_error: "The request step's code failed: detail",
+    model_output_mismatch: "The AI answer did not match the expected format: detail",
   } as const;
   for (const [classification, text] of Object.entries(cases))
     expect(

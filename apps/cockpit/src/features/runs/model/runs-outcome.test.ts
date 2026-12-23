@@ -187,6 +187,7 @@ describe("causeClassLabel", () => {
       "preview_unsupported",
       "unknown",
       "step_error",
+      "model_output_mismatch",
     ];
     for (const value of classes)
       for (const t of [de, en]) {
@@ -208,6 +209,32 @@ describe("causeClassLabel", () => {
       causeClassLabel("driver_error", de).text,
     );
     expect(causeClassLabel("step_error", en).text).toBe("Error in the step's code");
+  });
+});
+
+describe("bug #1675: a model answer that misses its output_schema", () => {
+  const modelOutcome = outcome({
+    failed_step: { step_key: "generate_report", kind: "model" },
+    cause_class: "model_output_mismatch" as ExecutionOutcome["cause_class"],
+    error_code: "model_output_invalid",
+  });
+
+  test("names the AI answer's format as the cause, not the external system", () => {
+    expect(runOutcomeSentence(modelOutcome, de).plain).toBe(
+      "Abgebrochen bei Schritt „generate_report“ – Ursache: Die Antwort der KI passte nicht zum vorgegebenen Format. Zuvor abgeschlossen: 2 von 3 Schritten.",
+    );
+    expect(runOutcomeSentence(modelOutcome, en).plain).toBe(
+      "Stopped at step “generate_report” — cause: The AI answer did not match the expected format. Completed before that: 2 of 3 steps.",
+    );
+    expect(runOutcomeSentence(modelOutcome, de).cause?.machine).toBe(false);
+    expect(runOutcomeSentence(modelOutcome, de).plain).not.toContain("Fremdsystem");
+  });
+
+  test("an external system's failure keeps its own words", () => {
+    expect(causeClassLabel("driver_error", de).text).toBe("Fehler im Fremdsystem");
+    expect(causeClassLabel("model_output_mismatch", de).text).not.toBe(
+      causeClassLabel("driver_error", de).text,
+    );
   });
 });
 
