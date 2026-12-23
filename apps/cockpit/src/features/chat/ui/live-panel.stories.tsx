@@ -146,3 +146,26 @@ export const TakeoverLost: Story = {
     await expect(args.view.takeover?.onReconnect).toHaveBeenCalledOnce();
   },
 };
+
+export const HandoverEnded: Story = {
+  tags: ["visual"],
+  args: {
+    view: view({
+      status: "running",
+      imageMissing: "unavailable",
+      steps: [
+        { id: "1", kind: "browser.open", host: "shop.example", status: "done" },
+        { id: "2", kind: "browser.handover", host: "shop.example", status: "failed" },
+        { id: "3", kind: "browser.snapshot", host: "shop.example", status: "running" },
+      ],
+    }),
+  },
+  play: async ({ canvasElement, globals }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId("chat-live-handover-ended")).toHaveTextContent(
+      storyText(globals, "chat.live.handoverEnded"),
+    );
+    await expect(canvas.queryByTestId("chat-live-handover-hint")).toBeNull();
+    await expect(canvas.queryByTestId("chat-live-hand-back")).toBeNull();
+  },
+};

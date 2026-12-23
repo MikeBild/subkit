@@ -164,6 +164,12 @@ export function desktopLiveBridgeOf(candidate: unknown): DesktopLiveBridge | nul
   };
 }
 
+export function handoverEndedWithoutYou(live: LiveSession): boolean {
+  if (live.status === "handover") return false;
+  const last = live.steps.findLast((step) => step.kind.endsWith(".handover"));
+  return last?.status === "failed";
+}
+
 export interface LiveStepGroup extends LiveStep {
   count: number;
 }

@@ -11,6 +11,7 @@ import { deviceStepKey } from "@/lib/tool-presentation";
 import type { LiveViewState } from "../hooks/live-view";
 import {
   groupSteps,
+  handoverEndedWithoutYou,
   hostOf,
   type LiveSession,
   type LiveStatus,
@@ -157,6 +158,14 @@ export function ChatLivePanel({ view }: { view: LiveViewState }) {
         {live.status === "asking" ? (
           <p className="mt-1.5 text-xs text-muted-foreground">
             {live.appAsk ? t("chat.live.appAsk", { app: live.appAsk }) : t("chat.live.askingHint")}
+          </p>
+        ) : null}
+        {handoverEndedWithoutYou(live) ? (
+          <p
+            className="mt-1.5 text-xs text-muted-foreground"
+            data-testid="chat-live-handover-ended"
+          >
+            {t("chat.live.handoverEnded")}
           </p>
         ) : null}
         {live.status === "handover" && view.handBack ? (
