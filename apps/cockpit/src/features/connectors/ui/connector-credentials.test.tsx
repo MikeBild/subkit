@@ -101,7 +101,7 @@ async function openSheet(
     await act(async () => {
       root?.render(
         <QueryClientProvider client={client}>
-          <I18nContext.Provider value={i18nValue()}>
+          <I18nContext.Provider value={i18nValue("en")}>
             <TooltipProvider>
               <ConnectorCredentials
                 connectorId="connector-1"
@@ -147,12 +147,12 @@ isolated(
       const sheet = sheetOf(document);
       expect(sheet.querySelector('[data-testid="connector-connection"]')).toBeNull();
       expect(sheet.querySelector('[data-testid="connector-connection-apply"]')).toBeNull();
-      expect(sheet.textContent).toContain("Noch kein Konto verbunden.");
+      expect(sheet.textContent).toContain("No account connected yet.");
       const signIn = sheet.querySelector<HTMLButtonElement>(
         '[data-testid="connector-credential-sign-in"]',
       );
       if (!signIn) throw new Error("no sign-in action in the sheet");
-      expect(signIn.textContent).toContain("Mit Gmail anmelden");
+      expect(signIn.textContent).toContain("Sign in with Gmail");
       await act(async () => signIn.click());
       expect(started).toBe(1);
     });
@@ -168,8 +168,8 @@ isolated(
       expect(sheet.querySelector('[data-testid="connector-connection-apply"]')).toBeNull();
       expect(sheet.querySelector('[data-testid="connector-credential-sign-in"]')).toBeNull();
       const next = sheet.querySelector('[data-testid="connector-credential-no-connection"]');
-      expect(next?.textContent).toContain("Noch kein Konto verbunden.");
-      expect(next?.textContent).toContain("Kontoverbindungen");
+      expect(next?.textContent).toContain("No account connected yet.");
+      expect(next?.textContent).toContain("Account connections");
     });
   },
 );
@@ -186,7 +186,7 @@ isolated("with account connections the sheet lists them to choose from", async (
       const select = sheet.querySelector<HTMLSelectElement>('[data-testid="connector-connection"]');
       if (!select) throw new Error("no connection picker");
       expect([...select.options].map((option) => option.textContent)).toEqual([
-        "Wählen…",
+        "Choose…",
         "Google · work@example.test",
         "Shared inbox",
       ]);
