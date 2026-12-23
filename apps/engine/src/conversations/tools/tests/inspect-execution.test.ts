@@ -280,6 +280,107 @@ describe("inspect_execution · a bound conversation never inspects another workf
   });
 });
 
+describe("inspect_execution · bug #1676: a sensitive run names its recorded failure", () => {
+  const MARKER = "SECRET-CUSTOMER-7731";
+
+  async function seedSensitiveSchemaViolation(): Promise<string> {
+    const started = new Date("2026-12-23T06:00:00.000Z");
+    const finished = new Date("2026-12-23T06:00:04.000Z");
+    const [exec] = await ctx.db
+      .insert(executions)
+      .values({
+        tenant_id,
+        status: "failed",
+        source_kind: "draft",
+        request_source: "test",
+        execution_mode: "dev",
+        started_at: started,
+        finished_at: finished,
+        failure: {
+          step_id: "summarize",
+          error_code: "model_output_invalid",
+          error_message: "Sensitive execution failed.",
+        },
+        input: { $sensitive: true, ciphertext: "c2VhbGVk", iv: "aXY=", auth_tag: "dGFn" },
+      })
+      .returning();
+    if (!exec) throw new Error("seed execution failed");
+    await ctx.db.insert(executionSteps).values([
+      {
+        tenant_id,
+        execution_id: exec.id,
+        step_key: "fetch",
+        step_index: 0,
+        kind: "request",
+        status: "succeeded",
+        duration_ms: 5,
+        started_at: started,
+        output_preview: { value: { customer: MARKER } },
+      },
+      {
+        tenant_id,
+        execution_id: exec.id,
+        step_key: "summarize",
+        step_index: 1,
+        kind: "model",
+        status: "failed",
+        duration_ms: 9,
+        started_at: new Date("2026-12-23T06:00:01.000Z"),
+        error: { code: "model_output_invalid", message: "Sensitive execution failed." },
+        request_meta: {
+          driver: "sensitive",
+          model: { schema_violations: [{ path: "/items", keyword: "maxItems" }] },
+        },
+      },
+    ]);
+    return exec.id;
+  }
+
+  test("returns the failed step, cause class, schema path and rule, counts and timestamps without content", async () => {
+    const execution_id = await seedSensitiveSchemaViolation();
+    const result = await inspectExecutionTool.execute(makeCtx(), { execution_id });
+    expect(result.ok).toBe(true);
+    const data = result.data as {
+      content_withheld: boolean;
+      inspected: { execution_id: string };
+      execution: { status: string; started_at: string | null; finished_at: string | null };
+      outcome: {
+        kind: string;
+        failed_step: { step_key: string; kind: string } | null;
+        cause_class: string | null;
+        error_code: string | null;
+        model?: { schema_violations?: Array<{ path: string; keyword: string }> };
+        steps: { total: number; succeeded: number; failed: number };
+      };
+      diagnosis?: unknown;
+    };
+    expect(data.content_withheld).toBe(true);
+    expect(data.inspected.execution_id).toBe(execution_id);
+    expect(data.execution.status).toBe("failed");
+    expect(data.execution.started_at).toBe("2026-12-23T06:00:00.000Z");
+    expect(data.execution.finished_at).toBe("2026-12-23T06:00:04.000Z");
+    expect(data.outcome.kind).toBe("failed");
+    expect(data.outcome.failed_step).toEqual({ step_key: "summarize", kind: "model" });
+    expect(data.outcome.cause_class).not.toBeNull();
+    expect(data.outcome.error_code).toBe("model_output_invalid");
+    expect(data.outcome.model?.schema_violations).toEqual([
+      { path: "/items", keyword: "maxItems" },
+    ]);
+    expect(data.outcome.steps).toMatchObject({ total: 2, succeeded: 1, failed: 1 });
+    expect(data.diagnosis).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain(MARKER);
+    expect(JSON.stringify(result)).not.toContain("c2VhbGVk");
+  });
+
+  test("tells the chat to name only the recorded cause and not to speculate", async () => {
+    const execution_id = await seedSensitiveSchemaViolation();
+    const result = await inspectExecutionTool.execute(makeCtx(), { execution_id });
+    const note = (result.data as { note?: string }).note ?? "";
+    expect(note).toContain("recorded");
+    expect(note.toLowerCase()).toContain("do not speculate");
+  });
+});
+
 describe("diagnose_latest_execution · delegates to the shared builder", () => {
   test("still produces a successful lifecycle payload on the chat surface", async () => {
     const execution_id = await seedExecution({
