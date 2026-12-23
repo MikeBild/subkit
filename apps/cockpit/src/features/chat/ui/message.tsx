@@ -16,7 +16,6 @@ import {
 import {
   Bubble,
   BubbleContent,
-  Button,
   Message,
   MessageContent,
   TechnicalDetails,
@@ -134,11 +133,9 @@ export function ChatMessage({
   actions,
   runApprovalFor = () => null,
   repeatedAbstention = () => null,
-  onSuggest,
 }: {
   runApprovalFor?: (toolCallId: string) => RunRef | null;
   repeatedAbstention?: (toolCallId: string) => AbstentionRepeat | null;
-  onSuggest?: (text: string) => void;
   items?: readonly FoldedItem[];
   actions?: ReactNode;
   conversationId?: string;
@@ -551,21 +548,7 @@ export function ChatMessage({
             <p className="text-xs font-medium text-muted-foreground">
               {t("tool.cannotHelp.suggestion")}
             </p>
-            {onSuggest ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-auto min-h-8 justify-start whitespace-normal py-1.5 text-left text-sm"
-                aria-label={t("tool.cannotHelp.useSuggestion", { text: suggestion })}
-                data-testid={`${testId}-suggestion-use`}
-                onClick={() => onSuggest(suggestion)}
-              >
-                {suggestion}
-              </Button>
-            ) : (
-              <p className="text-sm">{suggestion}</p>
-            )}
+            <p className="text-sm">{suggestion}</p>
           </div>
         ) : null}
         {target ? <RunApprovalCard target={target} testId={`${testId}-approval`} /> : null}
