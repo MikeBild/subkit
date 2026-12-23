@@ -18,7 +18,6 @@ export interface TakeoverHandoverOptions {
   closed(commandId: string): void;
   frame(commandId: string, frame: TakeoverFrame): void;
   unavailable(command: DeviceCommand): void;
-  /** Ends the waiting handover: the person cannot act without the takeover. */
   endUnavailable(commandId: string): void;
   handedBack(partition: string | undefined, typed: readonly FieldValue[]): Promise<void>;
 }
