@@ -81,7 +81,7 @@ export async function exercise(index, {call}) {
   try {
     if (index === 0) {
       const from = actual.from = 'qa14491-preserve-purpose', to = actual.to = 'qa14491-purpose-renamed';
-      actual.purpose = 'Zürich · 配送 routes kept by hand';
+      actual.purpose = 'São Paulo · 配送 routes kept by hand';
       actual.requested = 'Do not substitute this request text';
       const entry = await collect('Preserve purpose fixture', from);
       actual.seeded = status(await rename(from, from, {purpose: actual.purpose}));
