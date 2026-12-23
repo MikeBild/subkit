@@ -3,6 +3,7 @@ import { parsePlaceholders } from "../../workflows/core/placeholder-parser.ts";
 import {
   MODEL_OUTPUT_INVALID,
   MODEL_OUTPUT_SCHEMA_INVALID,
+  modelStepCorrection,
   modelStepFrameText,
   modelStepOutcome,
   modelStepTokenEstimate,
@@ -105,5 +106,49 @@ describe("model step outcome", () => {
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
     expect(outcome.failure.code).toBe(MODEL_OUTPUT_SCHEMA_INVALID);
+  });
+});
+
+describe("bug #1674: corrective retry message", () => {
+  const digest = {
+    type: "object",
+    required: ["items", "headline"],
+    properties: {
+      headline: { type: "string", maxLength: 10 },
+      items: { type: "array", maxItems: 20, minItems: 1, items: { type: "string" } },
+    },
+  };
+
+  test("an array over maxItems names the count and the limit", () => {
+    const items = Array.from({ length: 27 }, (_, i) => `n${i}`);
+    const text = modelStepCorrection({ object: { headline: "ok", items }, text: "" }, digest);
+    expect(text).toContain("items has 27 entries, at most 20 are allowed; merge related entries");
+  });
+
+  test("length, count and required violations are named concretely", () => {
+    const text = modelStepCorrection(
+      { object: { headline: "far too long headline", items: [] }, text: "" },
+      digest,
+    );
+    expect(text).toContain("headline has 21 characters, at most 10 are allowed; shorten it");
+    expect(text).toContain("items has 0 entries, at least 1 are required");
+    const missing = modelStepCorrection({ object: { items: ["a"] }, text: "" }, digest);
+    expect(missing).toContain("headline is missing");
+  });
+
+  test("nested paths and other keywords use the validator message", () => {
+    const text = modelStepCorrection(
+      { object: { headline: "ok", items: [1] }, text: "" },
+      digest,
+    );
+    expect(text).toContain("items[0]: must be string");
+  });
+
+  test("a valid answer, a non-JSON answer and a broken schema get no correction", () => {
+    expect(modelStepCorrection({ object: { headline: "ok", items: ["a"] }, text: "" }, digest)).toBe(
+      null,
+    );
+    expect(modelStepCorrection({ text: "sorry" }, digest)).toBe(null);
+    expect(modelStepCorrection({ object: {}, text: "" }, { type: "nope" })).toBe(null);
   });
 });
