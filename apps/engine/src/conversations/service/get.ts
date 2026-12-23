@@ -3,13 +3,13 @@ import type { WorkspaceLanguage } from "@shared/workspace-language.ts";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/types.ts";
 import type { Executor } from "../../db/client.ts";
-import { fileLinks } from "../../db/schema/files.ts";
 import {
   conversationElicitations,
   conversationMessages,
   conversations,
   conversationToolCalls,
   executions,
+  fileLinks,
 } from "../../db/schema/index.ts";
 import { heldExecutionIds } from "../../execution/index.ts";
 import {

@@ -67,10 +67,10 @@ test("accepts a package up to the attachment limit", () => {
 
 test("bug #1667: the engine's unusable-attachment notice reads in the person's language", () => {
   const sent =
-    "Was zeigt das?\n\n[An attachment could not be added to this message. Attach it again.]";
+    "What does this show?\n\n[An attachment could not be added to this message. Attach it again.]";
+  const notice = t("chat.attachment.unavailable");
 
-  expect(localizeAttachmentNotice(sent, t("chat.attachment.unavailable"))).toBe(
-    "Was zeigt das?\n\nEin Anhang konnte dieser Nachricht nicht hinzugefügt werden. Hänge ihn erneut an.",
-  );
-  expect(localizeAttachmentNotice("[file]", t("chat.attachment.unavailable"))).toBe("[file]");
+  expect(notice).not.toBe(translate("en", "chat.attachment.unavailable"));
+  expect(localizeAttachmentNotice(sent, notice)).toBe(`What does this show?\n\n${notice}`);
+  expect(localizeAttachmentNotice("[file]", notice)).toBe("[file]");
 });
