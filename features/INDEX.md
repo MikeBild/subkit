@@ -74,4 +74,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-14489 | Automate 3 cockpit journeys | Spec ready | features/QA-14489-automate-3-cockpit-journeys |
 | QA-14490 | Automate 3 mcp journeys | Spec ready | features/QA-14490-automate-3-mcp-journeys |
 | QA-14491 | Automate 2 http journeys | Spec ready | features/QA-14491-automate-2-http-journeys |
-| PROJ-5 | The engine audit rejects import cycles and environment reads outside the config layer | Built | features/PROJ-5-the-engine-audit-rejects-import-cycles-and-envir |
+| PROJ-5 | The engine audit rejects import cycles and environment reads outside the config layer | Spec ready | features/PROJ-5-the-engine-audit-rejects-import-cycles-and-envir |
