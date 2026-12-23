@@ -263,6 +263,7 @@ test("lists each stored source once, follows active key references and enforces 
       {
         env: {
           HOME: cliHome,
+          SUBKIT_HOME: join(cliHome, ".subkit"),
           SUBKIT_API_KEY: apiKey,
           SUBKIT_ENGINE_URL: ctx.baseUrl,
           SUBKIT_TENANT: tenantId,

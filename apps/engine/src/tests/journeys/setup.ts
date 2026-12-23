@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ServerType, serve } from "@hono/node-server";
@@ -88,9 +88,11 @@ export async function createJourneyCtx(
   label: string,
   opts: CreateJourneyOpts = {},
 ): Promise<JourneyCtx> {
+  const subkitHome = mkdtempSync(join(tmpdir(), "subkit-journey-home-"));
   const envHandle: EnvHandle = withTestEnv({
     LLM_PROVIDER: "mock",
     MASTER_KEY: TEST_MASTER_KEY,
+    SUBKIT_HOME: subkitHome,
     ...opts.envOverrides,
   });
   resetMockProvider();
@@ -105,6 +107,7 @@ export async function createJourneyCtx(
   const logs = captureLogLines();
   const failSafe: Array<{ name: string; fn: () => Promise<void> }> = [
     { name: "env-handle", fn: async () => envHandle.restore() },
+    { name: "subkit-home", fn: async () => rmSync(subkitHome, { recursive: true, force: true }) },
     { name: "log-capture", fn: async () => logs.stop() },
   ];
   const fail = async (err: unknown): Promise<never> => {

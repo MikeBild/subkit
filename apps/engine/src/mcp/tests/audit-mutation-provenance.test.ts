@@ -136,6 +136,7 @@ test("browser session, HTTP, subkit over HTTP, and MCP mutations retain audit pr
     await runWithTestEnv(
       {
         SUBKIT_PROFILE: basename(fixtureDir),
+        SUBKIT_HOME: join(fixtureDir, ".subkit"),
         SUBKIT_ENGINE_URL: suite.http.baseUrl,
         SUBKIT_API_KEY: suite.http.apiKey,
         SUBKIT_TENANT: suite.http.tenantId,
