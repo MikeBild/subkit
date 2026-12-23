@@ -221,7 +221,7 @@ export const LABEL_BY_PATH: Readonly<Record<string, string>> = {
   "connectors.web_scraper.authoring.yellow_sitemap_threshold":
     "Authoring Yellow threshold (sitemap entries)",
   "connectors.web_scraper.authoring.red_sitemap_threshold":
-    "Authoring Red threshold (sitemap entries)",
+    "Authoring scope-advice threshold (sitemap entries)",
   "connectors.web_scraper.authoring.extract_too_large_yellow_pct":
     "Authoring Yellow threshold (extract_too_large %)",
   "connectors.web_scraper.optimization.scan_cron": "Optimization scan cron",

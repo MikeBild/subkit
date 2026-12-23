@@ -71,6 +71,15 @@ export {
   workflowSpecDigest,
 } from "./core/spec.ts";
 export { walkStrings } from "./core/walk-strings.ts";
+export {
+  WEB_SEARCH_STEP_OUTPUT_TOKENS,
+  type WebSearchEmptyValue,
+  type WebSearchSchemaAdmission,
+  webSearchEmptyValue,
+  webSearchPlaceholderRefusal,
+  webSearchSchemaAdmission,
+  webSearchStepPlaceholders,
+} from "./core/web-search-step-checks.ts";
 export { readDatabaseNow } from "./database-clock.ts";
 export * from "./destination-placeholders.ts";
 export * from "./draft-schemas.ts";

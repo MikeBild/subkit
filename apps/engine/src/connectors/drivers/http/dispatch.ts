@@ -100,6 +100,7 @@ export async function executePlannedHttpRequest(params: {
     credential: Extract<DecryptedCredential, { mode: "signed_jwt" }>;
   };
   capture_binary?: boolean;
+  response_body_mode?: "text";
 }): Promise<HttpExecutionResult> {
   validateOutboundHeaders(params.headers);
 
@@ -186,6 +187,7 @@ export async function executePlannedHttpRequest(params: {
   const contentType = res.headers.get("content-type") ?? "";
   if (
     params.capture_binary &&
+    params.response_body_mode !== "text" &&
     isSuccessStatus(res.status) &&
     shouldPromoteToFile({
       status: res.status,
@@ -211,7 +213,7 @@ export async function executePlannedHttpRequest(params: {
     {
       status: res.status,
       headers: headerObj,
-      body: parseResponseBody(text, contentType),
+      body: params.response_body_mode === "text" ? text : parseResponseBody(text, contentType),
       bytes_in: buf.byteLength,
       url: params.url.toString(),
     },

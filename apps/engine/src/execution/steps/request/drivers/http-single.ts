@@ -8,6 +8,7 @@ import { inspectContentRevisionResponse } from "../../../../workflows/content-pu
 import { applyResponseFilters, ResponseFilterFailError } from "../../../response-filter.ts";
 import type { StepResult } from "../../../types.ts";
 import { RequestError } from "../errors.ts";
+import { parseFeedResponse } from "../feed-response.ts";
 import { promoteResponseToFile } from "../file-output.ts";
 import { doOnePage } from "../http-attempt.ts";
 import { checkRequired } from "../shape.ts";
@@ -70,10 +71,10 @@ export async function runHttpSinglePage(x: HttpExchange): Promise<StepResult> {
       })
     : null;
   if (providerCall) await accountProviderCall(x, res.body);
-  let body = res.body;
+  let body = parseFeedResponse(p.step, res.body, res.status);
   if (res.body_raw === undefined) {
     try {
-      body = applyResponseFilters(p.step.response_filters, res.body);
+      body = applyResponseFilters(p.step.response_filters, body);
     } catch (err) {
       if (err instanceof ResponseFilterFailError) {
         throw new RequestError(err.message, "filter_fail");

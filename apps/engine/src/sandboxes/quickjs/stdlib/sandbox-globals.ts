@@ -82,6 +82,7 @@ export const SANDBOX_SK_MEMBERS: readonly string[] = Object.freeze([
   "diff",
   "documentToMarkdown",
   "emailBody",
+  "feed",
   "fmt",
   "get",
   "groupBy",

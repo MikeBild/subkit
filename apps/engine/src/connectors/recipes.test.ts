@@ -269,6 +269,7 @@ describe("solution recipes — several connectors per recipe", () => {
       "payment-grants-access",
       "webhook-to-slack",
       "weekly-run-digest",
+      "web-watcher-to-email",
     ]);
   });
 

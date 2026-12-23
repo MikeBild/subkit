@@ -1,6 +1,6 @@
 # Cockpit journeys
 
-681 journeys, 319 automated. Generated from `qa/journeys/catalog.json`.
+683 journeys, 319 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -42,6 +42,8 @@
 | [chat-composer-remove-one-pending-entry-without-deleting-original](chat-composer-remove-one-pending-entry-without-deleting-original.md) | Nur ausgewählte bereitgestellte Datei entfernen | spec only |
 | [chat-composer-restage-renews-without-duplicate](chat-composer-restage-renews-without-duplicate.md) | Wieder bereitgestellte Datei ohne Duplikat verlängern | spec only |
 | [chat-first-draft-saved-automatically-before-final-run](chat-first-draft-saved-automatically-before-final-run.md) | Get the workflow draft saved automatically while nothing turns on or runs before the final-run card | spec only |
+| [chat-web-watcher-tesla-financing-scheduled-in-three-turns](chat-web-watcher-tesla-financing-scheduled-in-three-turns.md) | Turn a daily Tesla 0% financing question into a saved, scheduled watcher without supplying contracts | spec only |
+| [chat-web-watcher-hymer-listings-scheduled-in-three-turns](chat-web-watcher-hymer-listings-scheduled-in-three-turns.md) | Turn a daily used Hymer ML-T listing search near Berlin into a saved, scheduled watcher that mails each new hit once | spec only |
 | [chat-mcp-declines-task-save-and-retries-with-new-approval](chat-mcp-declines-task-save-and-retries-with-new-approval.md) | Speichern einer Assistenten-Aufgabe ablehnen und nur nach neuer Freigabe zulassen | spec only |
 | [chat-member-decline-or-allow-one-held-note](chat-member-decline-or-allow-one-held-note.md) | Einmalig über einen Schreibvorgang im Chat entscheiden | automated |
 | [chat-member-delete-selected-conversation-preserving-sibling](chat-member-delete-selected-conversation-preserving-sibling.md) | Ausgewählten Chat dauerhaft löschen und den ähnlich benannten Chat behalten | spec only |

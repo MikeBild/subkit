@@ -25,10 +25,12 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export async function resolveConnectors(
   ctx: Pick<ToolContext, "db" | "tenant_id">,
   refs: string[],
-): Promise<{ resolved: GroundedConnector[]; unresolved: string[] }> {
+  environment?: "dev" | "prod",
+): Promise<{ resolved: GroundedConnector[]; unresolved: string[]; selection_notes: string[] }> {
   const ids = [...new Set(refs.filter((r) => UUID_RE.test(r)))];
   const slugs = [...new Set(refs.filter((r) => !UUID_RE.test(r)))];
-  if (ids.length === 0 && slugs.length === 0) return { resolved: [], unresolved: [] };
+  if (ids.length === 0 && slugs.length === 0)
+    return { resolved: [], unresolved: [], selection_notes: [] };
   const idFilter = ids.length > 0 ? inArray(connectorsTable.id, ids) : null;
   const slugFilter = slugs.length > 0 ? inArray(connectorsTable.slug, slugs) : null;
   const refFilter =
@@ -54,28 +56,44 @@ export async function resolveConnectors(
         refFilter,
       ),
     );
-  const resolved: GroundedConnector[] = rows.map((row) => ({
-    id: row.id,
-    slug: row.slug,
-    display_name: row.display_name,
-    driver: row.driver,
-    base_url: row.base_url,
-    auth_type: row.auth_type,
-    description:
-      typeof (row.config as Record<string, unknown> | null)?.description === "string"
-        ? ((row.config as Record<string, unknown>).description as string)
-        : null,
-    self_description: (row.self_description as { links?: { url?: string }[] } | null) ?? null,
-    environment: row.environment,
-    category: row.category,
-  }));
+  const selection_notes: string[] = [];
+  const selectedIds = new Set(ids);
+  for (const slug of slugs) {
+    const candidates = rows.filter((row) => row.slug === slug);
+    const prod = candidates.filter((row) => row.environment === "prod");
+    if (environment === "prod" && candidates.length > 1 && prod.length === 1) {
+      selectedIds.add(prod[0]!.id);
+      selection_notes.push(
+        `Selected prod connector ${slug} (${prod[0]!.id}) because it is the only production connector with this slug.`,
+      );
+    } else {
+      for (const candidate of candidates) selectedIds.add(candidate.id);
+    }
+  }
+  const resolved: GroundedConnector[] = rows
+    .filter((row) => selectedIds.has(row.id))
+    .map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      display_name: row.display_name,
+      driver: row.driver,
+      base_url: row.base_url,
+      auth_type: row.auth_type,
+      description:
+        typeof (row.config as Record<string, unknown> | null)?.description === "string"
+          ? ((row.config as Record<string, unknown>).description as string)
+          : null,
+      self_description: (row.self_description as { links?: { url?: string }[] } | null) ?? null,
+      environment: row.environment,
+      category: row.category,
+    }));
   const seen = new Set<string>();
   for (const r of resolved) {
     seen.add(r.id);
     seen.add(r.slug);
   }
   const unresolved = refs.filter((r) => !seen.has(r));
-  return { resolved, unresolved };
+  return { resolved, unresolved, selection_notes };
 }
 
 function docsExcerptQueries(

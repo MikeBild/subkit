@@ -27,6 +27,7 @@ export const GeneratedWorkflowSchema = z.object({
   name: z.string().min(1).max(200),
   slug: z.string().min(1).max(SLUG_MAX_LENGTH).regex(SLUG_PATTERN),
   description: z.string().max(2000).optional(),
+  empty_result_ok: WorkflowDefSchema.shape.empty_result_ok,
   product_id: WorkflowDefSchema.shape.product_id,
   required_caller_kind: WorkflowDefSchema.shape.required_caller_kind,
   execution_privacy: WorkflowDefSchema.shape.execution_privacy.describe(

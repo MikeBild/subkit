@@ -131,6 +131,7 @@ export type AuthoringPipelineResult =
       attempts: number;
       unresolved_connectors: string[];
       note?: string;
+      connector_selection_notes: string[];
       critic_rejection?: CriticRejectionDetail;
       critic: AuthoringCriticReport;
       candidate_swap?: CandidateSwap;
@@ -275,6 +276,7 @@ function renderValidationFindings(errors: ValidationError[]): string[] {
 
 function toWorkflowDraftDocument(def: GeneratedWorkflow): WorkflowDraftDocument {
   return {
+    ...(def.empty_result_ok !== undefined ? { empty_result_ok: def.empty_result_ok } : {}),
     name: def.name,
     slug: def.slug,
     ...(def.description ? { description: def.description } : {}),
@@ -303,9 +305,14 @@ export async function runAuthoringPipeline(
 ): Promise<AuthoringPipelineResult> {
   const { ctx, goal } = params;
 
-  const { resolved: connectors, unresolved } = await resolveConnectors(
+  const {
+    resolved: connectors,
+    unresolved,
+    selection_notes,
+  } = await resolveConnectors(
     ctx,
     params.connector_ids ?? [],
+    ctx.task_run?.environment ?? ctx.getDraft().session?.task_run?.environment ?? "prod",
   );
   if ((params.connector_ids?.length ?? 0) > 0 && connectors.length === 0) {
     return {
@@ -973,6 +980,7 @@ export async function runAuthoringPipeline(
     recorded_eval: recordedEval,
     attempts,
     unresolved_connectors: unresolved,
+    connector_selection_notes: selection_notes,
     ...(note ? { note } : {}),
     ...(criticRejection ? { critic_rejection: criticRejection } : {}),
     critic: criticReport,

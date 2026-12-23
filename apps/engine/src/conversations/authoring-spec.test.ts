@@ -141,3 +141,24 @@ describe("specQuestions", () => {
     expect(specQuestions(draft({ spec: spec("Count visits") }))).toBeNull();
   });
 });
+
+test("AC-6: watcher drafts infer empty-result policy while explicit choices survive", () => {
+  for (const goal of ["Watch for new listings", "Notify only when financing is available"]) {
+    const result = reconcileDraftSpec(draft(), draft({ goal }));
+    expect(result.empty_result_ok).toBe(true);
+    expect(normalizeDraftDocument({ workflow: result }).workflow.empty_result_ok).toBe(true);
+    expect(
+      reconcileDraftSpec(draft(), draft({ goal, empty_result_ok: false })).empty_result_ok,
+    ).toBe(false);
+  }
+  expect(
+    reconcileDraftSpec(draft(), draft({ goal: "List all contacts" })).empty_result_ok,
+  ).toBeUndefined();
+});
+
+test("AC-6: policy inference uses the updated spec goal rather than the old draft goal", () => {
+  const prior = draft({ goal: "Output the raw body", spec: spec("Output the raw body") });
+  const next = reconcileDraftSpec(prior, { ...prior, spec: spec("Watch for new listings") });
+  expect(next.goal).toBe("Watch for new listings");
+  expect(next.empty_result_ok).toBe(true);
+});

@@ -8,7 +8,10 @@ import {
   resolveGraphqlStepEndpoint,
 } from "../../connectors/drivers/graphql-endpoint.ts";
 import type { ConnectorHeaderPolicy } from "../../connectors/request-header-policy.ts";
-import { compileJsonSchemaContract } from "../../execution/json-schema-contract.ts";
+import {
+  checkJsonSchemaContract,
+  compileJsonSchemaContract,
+} from "../../execution/json-schema-contract.ts";
 import { compileOutputContractSchema } from "../../execution/output-contract.ts";
 import { compileSelector } from "../../execution/selectors.ts";
 import {
@@ -29,9 +32,14 @@ import { type StepDef, type WorkflowDef, WorkflowDefSchema } from "../types.ts";
 import { cycleIssues } from "./definition.ts";
 import { modelOutputLimitWarnings } from "./model-output-limit-lint.ts";
 import { modelStepValidationErrors } from "./model-step-checks.ts";
+import {
+  notifyOnceStepValidationErrors,
+  reservedStateKeyErrors,
+} from "./notify-once-step-checks.ts";
 import { parseFileValidationErrors } from "./parse-file-checks.ts";
 import { parsePlaceholders } from "./placeholder-parser.ts";
 import { transformInputValidationErrors } from "./transform-input-checks.ts";
+import { webSearchStepValidationErrors } from "./web-search-step-checks.ts";
 import { writeRetryOnStatusWarnings } from "./write-retry-lint.ts";
 
 export { validateOutputSchemaSuperset } from "./output-schema-gate.ts";
@@ -186,6 +194,23 @@ export function validateWorkflowDef(
     switch (step.kind) {
       case "model":
         errors.push(...modelStepValidationErrors(step, compileJsonSchemaContract));
+        break;
+      case "web_search":
+        errors.push(
+          ...webSearchStepValidationErrors(step, {
+            compile: compileJsonSchemaContract,
+            accepts: (value, schema) => {
+              const check = checkJsonSchemaContract(value, schema, "output_schema");
+              return check.ok && check.valid;
+            },
+          }),
+        );
+        break;
+      case "notify_once":
+        errors.push(...notifyOnceStepValidationErrors(step, wf.steps, stepOrder, allowForwardRefs));
+        break;
+      case "request":
+        errors.push(...reservedStateKeyErrors(step));
         break;
       case "transform":
         errors.push(...transformInputValidationErrors(step, stepOrder, allowForwardRefs));

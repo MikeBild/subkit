@@ -62,6 +62,7 @@ export const WorkflowReviewReceiptSchema = z
     environment: z.enum(["dev", "prod"]).nullable(),
     description: z.string(),
     checks: z.array(z.string()),
+    scrape_findings: z.array(z.object({ target_url: z.string(), message: z.string() })).optional(),
     effects: z.array(
       z.object({
         step_id: z.string(),

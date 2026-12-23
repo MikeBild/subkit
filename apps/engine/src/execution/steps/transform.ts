@@ -185,7 +185,12 @@ async function runTransformStepInner(p: RunTransformParams): Promise<StepResult>
       }),
     ]);
     const { output, stats } = raced as { output: unknown; stats?: SandboxStats };
-    const warnings = detectTransformWarnings({ step_id: p.step.id, output, scope: p.scope });
+    const warnings = detectTransformWarnings({
+      step_id: p.step.id,
+      output,
+      scope: p.scope,
+      empty_result_ok: p.ctx.empty_result_ok === true,
+    });
     logSandboxStats(p.step.id, stats, "succeeded");
     return {
       status: "succeeded",

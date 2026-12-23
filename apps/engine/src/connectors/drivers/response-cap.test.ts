@@ -183,3 +183,12 @@ test("native streamed HTTP overflow closes the upstream response", async () => {
     });
   }
 });
+
+test("AC-5: capped readers report observed byte counts without consuming the remaining stream", async () => {
+  const res = new Response(new Uint8Array(1536));
+  await expect(
+    readBodyBytesCapped(res, 1024, "https://example.com/sitemap.xml"),
+  ).rejects.toMatchObject({
+    body_size: { bytes: 1536, source: "observed" },
+  });
+});

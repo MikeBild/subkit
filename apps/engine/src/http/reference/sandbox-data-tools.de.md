@@ -18,6 +18,7 @@ Die Helfer laufen synchron und begrenzt in der Sandbox, der abgeschotteten Laufz
 | Datum | `sk.date.parse/format/add/startOf/convertZone` | Reine Datumswerte bleiben Daten. Lokale Zeitangaben erfordern eine IANA-Zone; mehrdeutige oder fehlende Sommerzeit-Zeiten erfordern ausdrücklich `earlier`/`later`. |
 | Validierung | `sk.schema.validate/assert`, `sk.assert` | Nur lokale Schema-Verweise; keine Auflösung aus der Ferne und keine asynchronen Validatoren. |
 | URLs | `sk.url.parse/build/query/encode/decode` | WHATWG-Parsing, wiederholte Query-Einträge, UTF-8-Prozentkodierung. Keine Anfragen. |
+| Feeds | `sk.feed.parse(text)` | RSS 2.0 und Atom → `{title, link, published_at, summary, id}[]`. Ungültige oder fehlende Datumswerte werden null; ohne ID wird der Link verwendet. Leere Feeds ergeben `[]`. HTTP-Request-Schritte können vor den Antwortfiltern `response_format: "feed"` setzen. Es gelten die XML-Grenzen. |
 | XML | `sk.xml.parse/build` | Geordnete `{name, attributes, children}`-Bäume behalten gemischten Text; kein DTD und keine eigenen Entitäten. |
 | Text und Datensätze | `sk.template.render`, `sk.diff.records` | Standardmäßig maskiertes HTML, expliziter Textmodus; begrenzte Listenabschnitte. Der Datensatzvergleich erfordert einen eindeutigen Schlüssel. |
 

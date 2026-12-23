@@ -2,6 +2,7 @@ export class HttpRequestInvalidError extends Error {
   constructor(
     message: string,
     public readonly path: string,
+    public readonly body_size?: { bytes: number; source: "declared" | "observed" },
   ) {
     super(message);
     this.name = "HttpRequestInvalidError";
@@ -29,14 +30,20 @@ export async function readBodyBytesCapped(
     const declared = Number(cl);
     if (Number.isFinite(declared) && declared > maxBytes) {
       void res.body?.cancel().catch(() => {});
-      throw new HttpRequestInvalidError(responseTooLargeMessage(maxBytes, declared), path);
+      throw new HttpRequestInvalidError(responseTooLargeMessage(maxBytes, declared), path, {
+        bytes: declared,
+        source: "declared",
+      });
     }
   }
   const body = res.body;
   if (!body || typeof body.getReader !== "function") {
     const buf = Buffer.from(await awaitWithAbort(res.arrayBuffer(), signal));
     if (buf.byteLength > maxBytes) {
-      throw new HttpRequestInvalidError(responseTooLargeMessage(maxBytes), path);
+      throw new HttpRequestInvalidError(responseTooLargeMessage(maxBytes), path, {
+        bytes: buf.byteLength,
+        source: "observed",
+      });
     }
     return buf;
   }
@@ -53,7 +60,10 @@ export async function readBodyBytesCapped(
         total += value.byteLength;
         if (total > maxBytes) {
           void reader.cancel().catch(() => {});
-          throw new HttpRequestInvalidError(responseTooLargeMessage(maxBytes), path);
+          throw new HttpRequestInvalidError(responseTooLargeMessage(maxBytes), path, {
+            bytes: total,
+            source: "observed",
+          });
         }
         chunks.push(value);
       }

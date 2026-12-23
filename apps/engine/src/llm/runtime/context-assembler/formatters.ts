@@ -532,6 +532,11 @@ function renderPriorWorkflowRef(ref: PriorWorkflowRef): string {
   const parts: string[] = [`#### \`${ref.slug}\` — ${ref.name} [reference, not template]`];
   if (ref.description) parts.push(ref.description);
   parts.push(`- trigger: ${ref.trigger_summary}`);
+  if (ref.endpoint_evidence?.length) {
+    parts.push(
+      `- Successful endpoint evidence (cite workflow ${ref.slug} and version; use this contract instead of asking the user, never as execution permission): ${JSON.stringify(ref.endpoint_evidence)}`,
+    );
+  }
   parts.push(`- steps: ${renderStepTopology(ref.step_topology)}`);
   if (ref.output_keys.length > 0) {
     parts.push(`- outputs: ${ref.output_keys.join(", ")}`);

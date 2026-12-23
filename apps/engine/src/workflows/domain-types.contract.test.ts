@@ -68,3 +68,15 @@ test("domain topology preserves request verbs before and after boundary parsing"
     expect(buildStepTopology(WorkflowDefSchema.parse(definition))).toEqual(expected);
   }
 });
+
+test("AC-6: workflow validation retains the empty-result policy", () => {
+  const definition = {
+    name: "watcher",
+    empty_result_ok: true,
+    steps: [{ id: "matches", kind: "transform", expression: "return [];" }],
+  };
+  expect(WorkflowDefSchema.parse(definition).empty_result_ok).toBe(true);
+  expect(WorkflowDefSchema.safeParse({ ...definition, empty_result_ok: "true" }).success).toBe(
+    false,
+  );
+});

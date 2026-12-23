@@ -5,6 +5,7 @@ import { logger } from "../logging/index.ts";
 import { getDriverFetch } from "./drivers/fetch-seam.ts";
 import { readBodyCapped } from "./drivers/response-body.ts";
 import { fetchWithEgressGuard } from "./egress-fetch.ts";
+import { EgressBlockedError } from "./egress-guard.ts";
 
 const ROBOTS_FETCH_TIMEOUT_MS = 5_000;
 export const ROBOTS_MAX_BYTES = 512 * 1024;
@@ -12,6 +13,7 @@ export const ROBOTS_MAX_BYTES = 512 * 1024;
 type Robot = ReturnType<typeof robotsParser>;
 
 interface Entry {
+  egress_blocked_host?: string;
   parsed: Robot | null;
   status: "available" | "absent" | "unavailable";
   fetchedAt: number;
@@ -56,6 +58,7 @@ interface RobotsLookup {
 }
 
 export interface RobotsVerification {
+  egress_blocked_host?: string;
   parsed: Robot | null;
   status: "available" | "absent" | "unavailable";
 }
@@ -75,13 +78,18 @@ export async function getRobotsVerification(params: RobotsLookup): Promise<Robot
   const hit = cache.get(cacheKey);
   if (hit) {
     hit.lastUsedAt = now;
-    return { parsed: hit.parsed, status: hit.status };
+    return {
+      parsed: hit.parsed,
+      status: hit.status,
+      ...(hit.egress_blocked_host ? { egress_blocked_host: hit.egress_blocked_host } : {}),
+    };
   }
 
   evictLruIfFull(cfg.max_entries);
 
   const robotsUrl = `${origin}/robots.txt`;
   const doFetch = params.fetchImpl ?? getDriverFetch();
+  let egress_blocked_host: string | undefined;
   let parsed: Robot | null = null;
   let status: RobotsVerification["status"] = "unavailable";
   try {
@@ -105,6 +113,7 @@ export async function getRobotsVerification(params: RobotsLookup): Promise<Robot
       if (res.status === 404 || res.status === 410) status = "absent";
     }
   } catch (e) {
+    if (e instanceof EgressBlockedError) egress_blocked_host = e.host;
     logger.warn({
       module: "robots_cache",
       action: "fetch_failed",
@@ -113,6 +122,7 @@ export async function getRobotsVerification(params: RobotsLookup): Promise<Robot
       reason: e instanceof Error ? e.message : String(e),
     });
   }
-  cache.set(cacheKey, { parsed, status, fetchedAt: now, lastUsedAt: now });
-  return { parsed, status };
+  const result = { parsed, status, ...(egress_blocked_host ? { egress_blocked_host } : {}) };
+  cache.set(cacheKey, { ...result, fetchedAt: now, lastUsedAt: now });
+  return result;
 }
