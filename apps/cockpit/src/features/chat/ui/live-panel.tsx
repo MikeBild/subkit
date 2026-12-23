@@ -159,6 +159,11 @@ export function ChatLivePanel({ view }: { view: LiveViewState }) {
             {live.appAsk ? t("chat.live.appAsk", { app: live.appAsk }) : t("chat.live.askingHint")}
           </p>
         ) : null}
+        {live.status === "handover" && view.handBack ? (
+          <p className="mt-1.5 text-xs text-muted-foreground" data-testid="chat-live-handover-hint">
+            {t("chat.live.handoverHint")}
+          </p>
+        ) : null}
       </div>
       {view.takeover && view.handBack ? (
         <TakeoverView {...view.takeover} onHandBack={view.handBack} />

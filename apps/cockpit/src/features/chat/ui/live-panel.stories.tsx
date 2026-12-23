@@ -78,7 +78,10 @@ export const Asking: Story = { tags: ["visual"], args: { view: view({ status: "a
 export const Handover: Story = {
   tags: ["visual"],
   args: { view: view({ status: "handover", imageMissing: "secure_focus" }) },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement, args, globals }) => {
+    await expect(within(canvasElement).getByTestId("chat-live-handover-hint")).toHaveTextContent(
+      storyText(globals, "chat.live.handoverHint"),
+    );
     await userEvent.click(within(canvasElement).getByTestId("chat-live-hand-back"));
     await expect(args.view.handBack).toHaveBeenCalledOnce();
   },

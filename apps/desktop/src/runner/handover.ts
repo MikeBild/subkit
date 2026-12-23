@@ -16,6 +16,7 @@ type Waiter = (outcome: HandoverOutcome) => void;
 export interface Handover {
   readonly adapter: DeviceAdapter;
   handBack(commandId: string): void;
+  unavailable(commandId: string): void;
   stop(): void;
 }
 
@@ -66,6 +67,7 @@ export function createHandover(
       },
     },
     handBack: (commandId) => apply({ type: "hand_back", command_id: commandId }),
+    unavailable: (commandId) => apply({ type: "unavailable", command_id: commandId }),
     stop: () => apply({ type: "stop" }),
   };
 }

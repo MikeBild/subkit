@@ -18,6 +18,8 @@ export interface TakeoverHandoverOptions {
   closed(commandId: string): void;
   frame(commandId: string, frame: TakeoverFrame): void;
   unavailable(command: DeviceCommand): void;
+  /** Ends the waiting handover: the person cannot act without the takeover. */
+  endUnavailable(commandId: string): void;
   handedBack(partition: string | undefined, typed: readonly FieldValue[]): Promise<void>;
 }
 
@@ -32,9 +34,16 @@ export function withTakeover(options: TakeoverHandoverOptions): DeviceAdapter {
     async execute(command, signal) {
       if (command.kind !== "browser.handover") return options.handover.execute(command, signal);
       await options.pause();
+      let ended = false;
+      const unavailable = () => {
+        if (ended || signal.aborted) return;
+        ended = true;
+        options.unavailable(command);
+        options.endUnavailable(command.command_id);
+      };
       const takeover = options.takeover(partitionOf(command), {
         frame: (frame) => options.frame(command.command_id, frame),
-        lost: () => options.unavailable(command),
+        lost: unavailable,
       });
       const typed = createTypedText(takeover.focusedField);
       options.opened(command.command_id, {
@@ -50,11 +59,12 @@ export function withTakeover(options: TakeoverHandoverOptions): DeviceAdapter {
         .start()
         .catch(() => false)
         .then((ok) => {
-          if (!ok && !signal.aborted) options.unavailable(command);
+          if (!ok) unavailable();
         });
       try {
         return await given;
       } finally {
+        ended = true;
         options.closed(command.command_id);
         await options.handedBack(partitionOf(command), typed.values());
         await takeover.end().catch(() => undefined);

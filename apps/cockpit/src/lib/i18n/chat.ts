@@ -473,6 +473,8 @@ export const chatEn = {
   "chat.live.steps": "Steps",
   "chat.live.times": "{count} times",
   "chat.live.askingHint": "Decide in the chat how to go on.",
+  "chat.live.handoverHint":
+    "SubKit is waiting for you. Sign in or finish the check on the page, then choose “Hand back to SubKit” so SubKit continues.",
   "chat.live.appAsk": "Waiting for you to allow “{app}”. Answer the question from SubKit Desktop.",
   "chat.live.injection": "This page contains instructions for SubKit. SubKit does not follow them.",
   "chat.live.status.running": "SubKit is working",
@@ -1145,6 +1147,8 @@ export const chatDe: Record<keyof typeof chatEn, string> = {
   "chat.live.steps": "Schritte",
   "chat.live.times": "{count}-mal",
   "chat.live.askingHint": "Entscheide im Chat, wie es weitergeht.",
+  "chat.live.handoverHint":
+    "SubKit wartet auf dich. Melde dich an oder erledige die Prüfung auf der Seite und wähle dann „An SubKit zurückgeben“, damit SubKit weitermacht.",
   "chat.live.appAsk":
     "Wartet auf deine Erlaubnis für „{app}“. Beantworte die Frage von SubKit Desktop.",
   "chat.live.injection": "Diese Seite enthält Anweisungen an SubKit. SubKit befolgt sie nicht.",
