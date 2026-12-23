@@ -11710,6 +11710,44 @@
       "reason": "Draft auto-save is on main (owner decision 2026-12-07, A); the final-run card needs #1170"
     },
     {
+      "id": "chat-web-watcher-tesla-financing-scheduled-in-three-turns",
+      "surface": "cockpit",
+      "persona": "Workflow author",
+      "goal": "Turn a daily Tesla 0% financing question into a saved, scheduled watcher without supplying contracts",
+      "given": "Fresh SubKit signed in to the Cockpit, an OpenAI AI connection that offers web search and a Gmail connector backed by a synthetic mailbox.",
+      "action": "Ask the chat: \"Daily at 09:00: Does Tesla Germany offer 0% financing on a new Model Y? If so, email me at watcher@example.com.\" Answer at most two follow-up turns and confirm the final-run card.",
+      "expected": "Within at most 3 user turns the workflow is saved and scheduled at 09:00. It uses web_search, a filter transform, notify_once with commit_after on the Gmail send and empty_result_ok, and the chat never asks for an API contract.",
+      "readback": "Saved definition, trigger and conversation turns over an independent API key.",
+      "channel": "Cockpit chat and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The saved workflow has a schedule trigger at 09:00 and is reached in at most 3 user turns",
+        "The definition combines web_search, a filter transform, notify_once and the Gmail send as commit_after, with empty_result_ok true",
+        "The chat asks for no endpoint or response contract of the AI or Gmail connector"
+      ],
+      "reason": "Needs a model that offers web search and a contract-faithful Gmail fixture; the recipe, its save validation and the capability gap are covered by product tests (UI-26, #1094)"
+    },
+    {
+      "id": "chat-web-watcher-hymer-listings-scheduled-in-three-turns",
+      "surface": "cockpit",
+      "persona": "Workflow author",
+      "goal": "Turn a daily used Hymer ML-T listing search near Berlin into a saved, scheduled watcher that mails each new hit once",
+      "given": "Fresh SubKit signed in to the Cockpit, an Anthropic AI connection that offers web search and a Gmail connector backed by a synthetic mailbox.",
+      "action": "Ask the chat: \"Daily at 08:00: Find newly listed used Hymer ML-T 570/580 vehicles at dealers within 150 km of Berlin, with a score of at least 90, and email me the links.\" Answer at most two follow-up turns and confirm the final-run card.",
+      "expected": "Within at most 3 user turns the workflow is saved and scheduled at 08:00. It filters on a score of at least 90, keys notify_once on the normalized listing URL and sends the links with Gmail; a second run with the same listings sends nothing.",
+      "readback": "Saved definition, trigger, conversation turns and the synthetic mailbox over an independent API key.",
+      "channel": "Cockpit chat and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The saved workflow has a schedule trigger at 08:00 and is reached in at most 3 user turns",
+        "The definition keeps only hits with a score of at least 90 and keys notify_once on the listing URL",
+        "A second run with the same listings sends no mail"
+      ],
+      "reason": "Needs a model that offers web search and a contract-faithful Gmail fixture; the recipe, its save validation and the capability gap are covered by product tests (UI-26, #1094)"
+    },
+    {
       "id": "chat-mcp-declines-task-save-and-retries-with-new-approval",
       "surface": "cockpit",
       "persona": "Workspace member",
