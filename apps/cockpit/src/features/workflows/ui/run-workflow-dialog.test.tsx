@@ -12,20 +12,38 @@ import type { Root } from "react-dom/client";
 import { I18nContext } from "@/lib/i18n-context";
 
 const CHILD_FLAG = "SUBKIT_RUN_DIALOG_DOM_CHILD";
+// A fresh child process imports JSDOM, React and the router before the test body runs; on a
+// loaded machine that alone can take longer than bun's default 5 s per test.
+const CHILD_TIMEOUT_MS = 30_000;
 
 function isolated(name: string, body: () => Promise<void>) {
-  test(name, async () => {
-    if (process.env[CHILD_FLAG] !== "1") {
-      const child = Bun.spawnSync([process.execPath, "test", import.meta.path, "-t", name], {
-        env: { ...process.env, [CHILD_FLAG]: "1" },
-        stdout: "pipe",
-        stderr: "pipe",
-      });
-      expect(child.exitCode, new TextDecoder().decode(child.stderr)).toBe(0);
-      return;
-    }
-    await body();
-  });
+  test(
+    name,
+    async () => {
+      if (process.env[CHILD_FLAG] !== "1") {
+        const child = Bun.spawnSync(
+          [
+            process.execPath,
+            "test",
+            "--timeout",
+            String(CHILD_TIMEOUT_MS),
+            import.meta.path,
+            "-t",
+            name,
+          ],
+          {
+            env: { ...process.env, [CHILD_FLAG]: "1" },
+            stdout: "pipe",
+            stderr: "pipe",
+          },
+        );
+        expect(child.exitCode, new TextDecoder().decode(child.stderr)).toBe(0);
+        return;
+      }
+      await body();
+    },
+    CHILD_TIMEOUT_MS * 2,
+  );
 }
 
 async function dialogOpensOnMount(
