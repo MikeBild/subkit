@@ -95,6 +95,15 @@ export function _withEgressLookupForTests<T>(
   return lookupOverrides.run(lookupImpl, run);
 }
 
+let processLookupOverride: EgressLookup | null = null;
+export function _installEgressLookupForTests(lookupImpl: EgressLookup): () => void {
+  const previous = processLookupOverride;
+  processLookupOverride = lookupImpl;
+  return () => {
+    processLookupOverride = previous;
+  };
+}
+
 export type EgressTenantScope =
   | { tenant_id: string; exec: Executor }
   | { tenant_id?: undefined; exec?: undefined };
@@ -322,6 +331,7 @@ export async function resolveAllowedEgressAddresses(
     const resolveLocal: EgressLookup =
       deps.lookupImpl ??
       lookupOverrides.getStore() ??
+      processLookupOverride ??
       ((hostname, options) => lookup(hostname, options));
     let localAddrs: Array<{ address: string; family: number }>;
     try {
@@ -343,6 +353,7 @@ export async function resolveAllowedEgressAddresses(
   const lookupImpl: EgressLookup =
     deps.lookupImpl ??
     lookupOverrides.getStore() ??
+    processLookupOverride ??
     ((hostname, options) => lookup(hostname, options));
   let addrs: Array<{ address: string; family: number }>;
   try {

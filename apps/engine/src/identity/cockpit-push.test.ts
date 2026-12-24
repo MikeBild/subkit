@@ -3,12 +3,14 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { and, eq, inArray } from "drizzle-orm";
 import { expireBrowserSession, revokeBrowserSession } from "../auth/browser-session.ts";
+import { _withEgressTenantOriginForTests } from "../connectors/egress-guard.ts";
 import { encryptSecret } from "../crypto/index.ts";
 import { auditLog } from "../db/schema/audit.ts";
 import { cockpitPushKeys, cockpitPushSubscriptions } from "../db/schema/cockpit-push.ts";
 import { users } from "../db/schema/identity.ts";
 import { createHttpTestServer, type HttpTestServer } from "../http/tests/setup.ts";
 import { getTestNow } from "../test-helpers/determinism/clock.ts";
+import { internetDnsTripwire, usePushTestDns } from "../test-helpers/push-dns.ts";
 import { revokeCockpitInstallation } from "./cockpit-installations.ts";
 import {
   COCKPIT_PUSH_IDLE_MAX_MS,
@@ -27,6 +29,8 @@ import {
 import { deactivateUser } from "./provisioning.ts";
 
 const NEUTRAL_PAYLOAD = JSON.stringify({ type: "attention" });
+
+usePushTestDns();
 
 let ctx: HttpTestServer;
 
@@ -99,6 +103,23 @@ test("sends only a neutral payload through an injected sender", async () => {
   expect(sent).toEqual([
     { endpoint: fixture.endpoint, payload: NEUTRAL_PAYLOAD, subject: SUBJECT },
   ]);
+});
+
+test("bug #1613: strict-mode push delivery resolves the push host without internet DNS", async () => {
+  const fixture = await pushFixture();
+  const { sent, send } = recordingSender();
+  const tripwire = internetDnsTripwire();
+  try {
+    const result = await _withEgressTenantOriginForTests(
+      async () => "self_service",
+      () => sendTo(fixture, send),
+    );
+    expect(tripwire.hosts).toEqual([]);
+    expect(result.delivered).toBe(1);
+    expect(sent.map((entry) => entry.endpoint)).toEqual([fixture.endpoint]);
+  } finally {
+    tripwire.restore();
+  }
 });
 
 test("accepts documented browser push host boundaries and rejects unsafe endpoints", () => {
