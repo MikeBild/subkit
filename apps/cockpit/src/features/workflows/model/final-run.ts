@@ -22,7 +22,6 @@ export function finalRunOptions(receipt: FinalRunReceipt): FinalRunOptions {
   };
 }
 
-/** The one main click of the card: run once when the reviewed input allows it, otherwise turn on. */
 export function finalRunMain(options: FinalRunOptions | null): FinalRunChoice {
   return options?.canRun === false && options.canTurnOn ? "turn_on" : "run";
 }

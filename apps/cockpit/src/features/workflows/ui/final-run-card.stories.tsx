@@ -215,7 +215,6 @@ const turnedOn = receipt({
   },
 });
 
-/** #1699: a finished card shows only its outcome; no decision can be sent a second time. */
 export const DoneTurnedOn: Story = {
   tags: ["visual"],
   args: { state: "done", receipt: turnedOn },

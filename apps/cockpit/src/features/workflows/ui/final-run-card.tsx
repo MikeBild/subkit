@@ -39,7 +39,6 @@ export interface FinalRunNotes {
   scrapeFindings?: Array<{ target_url: string; message: string }>;
 }
 
-/** A fixed title, or one that follows the main click once the receipt is known (null before). */
 export type FinalRunTitle = ReactNode | ((main: FinalRunChoice | null) => ReactNode);
 
 const NO_NOTES: FinalRunNotes = { modelUnchecked: false, judgeGap: false };
@@ -114,7 +113,6 @@ export function FinalRunCardView({
           {t("chat.liveTest.openRun")}
         </a>
       ) : (
-        // A non-null node: the card's default pending decisions never render after a decision.
         false
       )
     ) : state === "error" ? (

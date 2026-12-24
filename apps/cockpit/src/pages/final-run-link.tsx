@@ -32,7 +32,6 @@ export function finalRunGrant(search: string): string {
   return new URLSearchParams(search).get("grant")?.trim() ?? "";
 }
 
-/** The title promises only what the main click does: a run only when the card can start one. */
 export function finalRunLinkTitleKey(main: FinalRunChoice | null) {
   return main === "run" ? "finalRunLink.title" : "finalRunLink.titleTurnOn";
 }

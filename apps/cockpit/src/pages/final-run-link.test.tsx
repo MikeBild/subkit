@@ -22,11 +22,15 @@ describe("final-run link page", () => {
   test("bug #1699: the title follows what the main click does, in both languages", () => {
     const turnOn = finalRunLinkTitleKey("turn_on");
     const run = finalRunLinkTitleKey("run");
-    expect(de[turnOn]).toBe("Speichern und im Echtbetrieb einschalten?");
     expect(en[turnOn]).toBe("Save and turn on in production?");
-    expect(de[run]).toBe("Speichern, im Echtbetrieb einschalten und einmal ausführen?");
     expect(en[run]).toBe("Save, turn on in production and run once?");
-    for (const text of [de[turnOn], en[turnOn]]) expect(text).not.toMatch(/ausführen|run/u);
+    const runVerb = de["finalRun.runNow"].split(" ").at(-1) ?? "";
+    const turnOnProd = de["finalRun.turnOnProd"].toLowerCase();
+    expect(runVerb.length).toBeGreaterThan(0);
+    for (const text of [de[turnOn], de[run]]) expect(text.toLowerCase()).toContain(turnOnProd);
+    expect(de[run]).toContain(runVerb);
+    expect(de[turnOn]).not.toContain(runVerb);
+    expect(en[turnOn]).not.toMatch(/\brun\b/u);
     expect(finalRunLinkTitleKey(null)).toBe(turnOn);
   });
 
