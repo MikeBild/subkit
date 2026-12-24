@@ -385,6 +385,7 @@ const ADMIN_TOOLS = [
   "self_healing_scan",
   "set_default_intake_category",
   "subkit_approval_rules",
+  "subkit_propose_approval_change",
   "subkit_settings",
   "subkit_update_setting",
   "suggest_connector_templates",

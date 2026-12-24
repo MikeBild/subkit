@@ -173,7 +173,9 @@ describe("approval settings over a real MCP connection", () => {
       headers,
       body: JSON.stringify({ profile: "quick" }),
     });
-    expect(change.status).toBe(403);
-    expect(await change.json()).toMatchObject({ code: "human_confirmation_required" });
+    expect(change.status).toBe(409);
+    expect(await change.json()).toMatchObject({ code: "approval_required" });
+    const after = await fetch(endpoint, { headers });
+    expect(await after.json()).toMatchObject({ profile: "standard" });
   });
 });

@@ -1,8 +1,11 @@
+import { readFile } from "node:fs/promises";
+import { isEngineError } from "@cli-core/errors.ts";
 import { printJson } from "@cli-core/format";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import type {
   WorkspaceApprovalClasses,
+  WorkspaceApprovalClassesProposal,
   WorkspaceApprovalRules,
   WorkspaceEffectiveApproval,
 } from "../engine-client/settings.ts";
@@ -120,10 +123,147 @@ const effectiveCommand = defineCommand({
   },
 });
 
+export interface ProposalAnswer {
+  readonly approval_id: string;
+  readonly approval_url: string | null;
+  readonly summary: string;
+}
+
+export function proposalAnswer(err: unknown): ProposalAnswer | null {
+  if (!isEngineError(err) || err.code !== "approval_required") return null;
+  const details = (err.details ?? {}) as Record<string, unknown>;
+  if (typeof details.approval_id !== "string") return null;
+  return {
+    approval_id: details.approval_id,
+    approval_url: typeof details.approval_url === "string" ? details.approval_url : null,
+    summary: typeof details.summary === "string" ? details.summary : "",
+  };
+}
+
+export function formatProposal(answer: ProposalAnswer): string {
+  return [
+    `${pc.yellow("!")} Proposed, nothing changed yet. An administrator confirms it in the browser:`,
+    `  ${answer.approval_url ?? "(no link; open Settings → Team & costs → Rules)"}`,
+    `  ${answer.summary}`,
+    "",
+  ].join("\n");
+}
+
+async function propose(json: boolean, send: () => Promise<unknown>): Promise<void> {
+  try {
+    await send();
+    process.stdout.write("Applied.\n");
+  } catch (err) {
+    const answer = proposalAnswer(err);
+    if (!answer) throw err;
+    process.exitCode = 3;
+    if (json) return printJson({ approval_required: true, ...answer });
+    process.stdout.write(formatProposal(answer));
+  }
+}
+
+export function parseClassesProposal(args: {
+  profile?: string;
+  set?: string;
+}): WorkspaceApprovalClassesProposal {
+  if (args.profile) return { profile: args.profile as "careful" | "standard" | "quick" };
+  if (!args.set) throw new Error("Pass --profile careful|standard|quick or --set kind=ask|allow,…");
+  const classes = Object.fromEntries(
+    args.set.split(",").map((pair) => {
+      const [id, mode] = pair.split("=").map((part) => part.trim());
+      if (!id || (mode !== "ask" && mode !== "allow"))
+        throw new Error(`Use kind=ask or kind=allow, got "${pair}"`);
+      return [id, mode];
+    }),
+  );
+  return { classes: classes as WorkspaceApprovalClasses["classes"] };
+}
+
+const proposeRulesCommand = defineCommand({
+  meta: {
+    name: "rules",
+    description:
+      "Propose a new rule list from a JSON file ({revision, rules, adopt}); an administrator confirms it in the browser",
+  },
+  args: {
+    ...engineCommandArgs,
+    file: { type: "positional" as const, required: true, description: "JSON file" },
+  },
+  async run({ args }) {
+    const client = makeClientFromArgs(args);
+    const json = Boolean(args.json);
+    return withCommandErrors(
+      async () => {
+        const body = JSON.parse(await readFile(args.file as string, "utf8")) as {
+          revision: number;
+          rules: WorkspaceApprovalRules["rules"];
+          adopt?: string[];
+        };
+        const current = await client.getWorkspaceApprovalRules();
+        await propose(json, () =>
+          client.proposeWorkspaceApprovalRules({
+            expected_tenant_id: current.tenant_id,
+            revision: body.revision,
+            rules: body.rules,
+            adopt: body.adopt ?? [],
+          }),
+        );
+      },
+      { json },
+    );
+  },
+});
+
+const proposeClassesCommand = defineCommand({
+  meta: {
+    name: "classes",
+    description:
+      "Propose how often SubKit asks (--profile or --set runs=allow,sign_in=ask); an administrator confirms it in the browser",
+  },
+  args: {
+    ...engineCommandArgs,
+    profile: { type: "string" as const, description: "careful | standard | quick" },
+    set: { type: "string" as const, description: "Comma-separated kind=ask|allow pairs" },
+  },
+  async run({ args }) {
+    const client = makeClientFromArgs(args);
+    const json = Boolean(args.json);
+    return withCommandErrors(
+      async () => {
+        const body = parseClassesProposal({
+          ...(args.profile ? { profile: args.profile as string } : {}),
+          ...(args.set ? { set: args.set as string } : {}),
+        });
+        if ("classes" in body) {
+          const current = await client.getWorkspaceApprovalClasses();
+          body.classes = { ...current.classes, ...body.classes };
+        }
+        await propose(json, () => client.proposeWorkspaceApprovalClasses(body));
+      },
+      { json },
+    );
+  },
+});
+
+const proposeCommand = defineCommand({
+  meta: {
+    name: "propose",
+    description:
+      "Propose a change to approval rules; nothing changes until an administrator confirms it",
+  },
+  subCommands: { rules: proposeRulesCommand, classes: proposeClassesCommand },
+});
+
 export const settingsApprovalsCommand = defineCommand({
   meta: {
     name: "approvals",
-    description: "Read workspace approval rules, how often SubKit asks, and the effective rule",
+    description:
+      "Read workspace approval rules, how often SubKit asks and the effective rule; propose changes",
   },
-  subCommands: { rules: rulesCommand, classes: classesCommand, effective: effectiveCommand },
+  subCommands: {
+    rules: rulesCommand,
+    classes: classesCommand,
+    effective: effectiveCommand,
+    propose: proposeCommand,
+  },
 });

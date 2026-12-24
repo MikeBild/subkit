@@ -96616,6 +96616,7 @@
         "tags": [
           "settings"
         ],
+        "description": "From an administrator browser session the change applies at once. From an API key, an MCP OAuth token or the CLI it is validated and stored as a proposal: the answer is `409 approval_required` with `approval_id`, `approval_url` and a plain-language `summary`, and nothing changes until an administrator approves it in the browser.",
         "security": [
           {
             "bearerAuth": []
@@ -96734,7 +96735,7 @@
             }
           },
           "409": {
-            "description": "Stale revision",
+            "description": "Stale revision, or approval_required: the change is stored as a proposal",
             "content": {
               "application/json": {
                 "schema": {
@@ -96894,6 +96895,16 @@
           },
           "403": {
             "description": "Administrator required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "approval_required: from an API key, an MCP OAuth token or the CLI the change is stored as a proposal an administrator approves in the browser",
             "content": {
               "application/json": {
                 "schema": {

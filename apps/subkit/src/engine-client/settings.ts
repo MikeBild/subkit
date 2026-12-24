@@ -31,6 +31,15 @@ export type SpendLimit = Schemas["SpendLimit"];
 export type WorkspaceApprovalRules = Schemas["WorkspaceExternalApprovals"];
 export type WorkspaceApprovalClasses = Schemas["WorkspaceApprovalClasses"];
 export type WorkspaceEffectiveApproval = Schemas["WorkspaceEffectiveApproval"];
+export interface WorkspaceApprovalRulesProposal {
+  expected_tenant_id: string;
+  revision: number;
+  rules: WorkspaceApprovalRules["rules"];
+  adopt: string[];
+}
+export type WorkspaceApprovalClassesProposal =
+  | { profile: "careful" | "standard" | "quick" }
+  | { classes: WorkspaceApprovalClasses["classes"] };
 
 export const settingsMethods = {
   async getAiSetup(this: EngineClient, refresh = false): Promise<AiSetup> {
@@ -208,5 +217,26 @@ export const settingsMethods = {
       params: { query: target },
     });
     return data as WorkspaceEffectiveApproval;
+  },
+  async proposeWorkspaceApprovalRules(
+    this: EngineClient,
+    body: WorkspaceApprovalRulesProposal,
+  ): Promise<WorkspaceApprovalRules> {
+    const { data } = await this.api.PUT("/v1/workspace/approval-rules", {
+      headers: { [AUDIT_SOURCE_HEADER]: SUBKIT_CLI_AUDIT_SOURCE },
+      body: body as never,
+    });
+    return data as WorkspaceApprovalRules;
+  },
+
+  async proposeWorkspaceApprovalClasses(
+    this: EngineClient,
+    body: WorkspaceApprovalClassesProposal,
+  ): Promise<WorkspaceApprovalClasses> {
+    const { data } = await this.api.PUT("/v1/workspace/approval-classes", {
+      headers: { [AUDIT_SOURCE_HEADER]: SUBKIT_CLI_AUDIT_SOURCE },
+      body: body as never,
+    });
+    return data as WorkspaceApprovalClasses;
   },
 };

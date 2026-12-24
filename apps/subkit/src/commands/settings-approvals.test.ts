@@ -1,9 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { stripVTControlCharacters as plain } from "node:util";
+import { EngineError } from "@cli-core/errors";
 import {
   formatApprovalClasses,
   formatApprovalRules,
   formatEffectiveApproval,
+  formatProposal,
+  parseClassesProposal,
+  proposalAnswer,
 } from "./settings-approvals.ts";
 
 const C = "11111111-1111-4111-8111-111111111111";
@@ -72,5 +76,43 @@ describe("subkit settings approvals — human output", () => {
     );
     expect(out).toMatch(/operational\s+ask decided by the action rule/);
     expect(out).toMatch(/egress\s+ask default, no rule matches/);
+  });
+});
+
+describe("subkit settings approvals propose", () => {
+  test("an approval_required answer is a stored proposal with its link", () => {
+    const answer = proposalAnswer(
+      new EngineError(409, {
+        code: "approval_required",
+        message: "confirm",
+        details: {
+          approval_id: "a1",
+          approval_url: "https://e.example/decide?grant=x",
+          summary: "runs: ask → allow without asking",
+        },
+      }),
+    );
+    expect(answer).toEqual({
+      approval_id: "a1",
+      approval_url: "https://e.example/decide?grant=x",
+      summary: "runs: ask → allow without asking",
+    });
+    expect(plain(formatProposal(answer!))).toContain("https://e.example/decide?grant=x");
+  });
+
+  test("every other answer stays an error", () => {
+    expect(
+      proposalAnswer(new EngineError(422, { code: "unprocessable", message: "x" })),
+    ).toBeNull();
+    expect(proposalAnswer(new Error("boom"))).toBeNull();
+  });
+
+  test("--profile and --set build the request body", () => {
+    expect(parseClassesProposal({ profile: "quick" })).toEqual({ profile: "quick" });
+    expect(parseClassesProposal({ set: "runs=allow, sign_in=ask" }) as unknown).toEqual({
+      classes: { runs: "allow", sign_in: "ask" },
+    });
+    expect(() => parseClassesProposal({ set: "runs=maybe" })).toThrow("kind=ask");
+    expect(() => parseClassesProposal({})).toThrow("--profile");
   });
 });

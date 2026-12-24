@@ -5,15 +5,19 @@ import {
   APPROVAL_CLASSES_POLICY,
   APPROVAL_PROFILES,
   type ApprovalClassModes,
+  approvalModes,
   changeApprovalClasses,
+  classChanges,
   FIXED_APPROVAL_CLASSES,
   PROFILE_MODES,
+  profileModes,
   profileOf,
   readApprovalClasses,
   SWITCHABLE_APPROVAL_CLASSES,
 } from "../../identity/index.ts";
+import { isBrowserSession, proposeApprovalChange } from "./approval-proposals.ts";
 import { defineOperation, isRejection } from "./index.ts";
-import { applyingAdministrator, readingAdministrator } from "./workspace-approvals-access.ts";
+import { readingAdministrator } from "./workspace-approvals-access.ts";
 
 const path = "/v1/workspace/approval-classes";
 const tags = ["settings"];
@@ -49,7 +53,7 @@ const output = z
   })
   .openapi("WorkspaceApprovalClasses");
 
-const update = z
+export const ClassesUpdateSchema = z
   .union([
     z.object({ profile: z.enum(APPROVAL_PROFILES) }).strict(),
     z.object({ classes: Modes }).strict(),
@@ -91,16 +95,31 @@ export const getApprovalClasses = defineOperation<null, View>({
   },
 });
 
-export const putApprovalClasses = defineOperation<z.infer<typeof update>, View>({
+export const putApprovalClasses = defineOperation<z.infer<typeof ClassesUpdateSchema>, View>({
   id: "workspace.approval_classes.put",
   summary: "Choose a preset or set ask or allow per kind of confirmation",
   permission: "rbac:write",
   effect: "write",
   audit: AuditAction.WORKSPACE_APPROVAL_CLASSES_CHANGED,
   async handler(scope, input) {
-    const person = applyingAdministrator(scope.principal, scope.tenant_id);
+    const person = readingAdministrator(scope.principal, scope.tenant_id);
     if (isRejection(person)) return person;
     const next = "profile" in input ? input.profile : input.classes;
+    if (!isBrowserSession(person)) {
+      const base = await readApprovalClasses(scope.db, scope.tenant_id);
+      const modes = typeof next === "string" ? profileModes(next, base) : approvalModes(next);
+      return proposeApprovalChange(
+        scope,
+        person,
+        {
+          kind: "classes",
+          base: { ...base },
+          next: { ...modes },
+          changes: classChanges(base, modes),
+        },
+        new Map(),
+      );
+    }
     const changed = await changeApprovalClasses(scope.db, {
       tenant_id: scope.tenant_id,
       next,
@@ -114,10 +133,13 @@ export const putApprovalClasses = defineOperation<z.infer<typeof update>, View>(
     tags,
     description:
       "Credentials, and payments, sending and account creation on a device always ask; they are listed in `fixed`. No preset allows `delete_revoke`: careful and standard set it to ask, quick keeps the current value. A person who chose “Always ask” for themselves is still asked. Every skipped approval is audited as `tool_policy.confirmation_skipped` with the kind of confirmation.",
-    body: update,
+    body: ClassesUpdateSchema,
     response: output,
-    errors: { 403: "Administrator required" },
-    toInput: ({ json }) => json as z.infer<typeof update>,
+    errors: {
+      403: "Administrator required",
+      409: "approval_required: from an API key, an MCP OAuth token or the CLI the change is stored as a proposal an administrator approves in the browser",
+    },
+    toInput: ({ json }) => json as z.infer<typeof ClassesUpdateSchema>,
     toBody: (v) => v,
   },
 });

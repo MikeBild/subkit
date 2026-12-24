@@ -2,11 +2,16 @@ import type { Tool } from "@modelcontextprotocol/client";
 import { z } from "zod";
 import {
   actorOfPrincipal,
+  ClassesUpdateSchema,
   getApprovalClasses,
   getEffectiveApproval,
   getExternalApprovals,
   isRejection,
   type OperationScope,
+  putApprovalClasses,
+  putExternalApprovals,
+  type Rejection,
+  RulesUpdateSchema,
 } from "../../api/index.ts";
 import type { ResolvedPrincipal } from "../../auth/index.ts";
 import type { Db } from "../../db/index.ts";
@@ -69,6 +74,16 @@ async function permissionRefusal(
   );
 }
 
+function mcpScope(ctx: { db: Db; principal: ResolvedPrincipal }): OperationScope {
+  return {
+    db: ctx.db,
+    tenant_id: ctx.principal.tenant_id,
+    principal: ctx.principal,
+    actor: actorOfPrincipal(ctx.principal),
+    request_source: "mcp",
+  };
+}
+
 export async function invokeReadApprovalRules(
   ctx: { db: Db; principal: ResolvedPrincipal },
   args: Record<string, unknown>,
@@ -80,13 +95,7 @@ export async function invokeReadApprovalRules(
     return failure("invalid_arguments", "operation needs connector_id");
   const refused = await permissionRefusal(ctx.db, ctx.principal);
   if (refused) return refused;
-  const scope: OperationScope = {
-    db: ctx.db,
-    tenant_id: ctx.principal.tenant_id,
-    principal: ctx.principal,
-    actor: actorOfPrincipal(ctx.principal),
-    request_source: "mcp",
-  };
+  const scope = mcpScope(ctx);
   const rules = await getExternalApprovals.handler(scope, null);
   if (isRejection(rules)) return failure(rules.code, rules.message);
   const classes = await getApprovalClasses.handler(scope, null);
@@ -99,4 +108,74 @@ export async function invokeReadApprovalRules(
   });
   if (isRejection(effective)) return failure(effective.code, effective.message);
   return { status: "ok", data: { rules, classes, effective } };
+}
+
+export const SUBKIT_PROPOSE_APPROVAL_CHANGE_TOOL_NAME = "subkit_propose_approval_change";
+
+const ProposeApprovalChangeInput = z
+  .object({
+    rules: RulesUpdateSchema.omit({ expected_tenant_id: true })
+      .extend({ adopt: RulesUpdateSchema.shape.adopt.optional() })
+      .optional()
+      .describe(
+        "The complete new rule list, as PUT /v1/workspace/approval-rules takes it, with the revision you read.",
+      ),
+    classes: ClassesUpdateSchema.optional().describe(
+      "A preset ({profile}) or ask/allow per kind ({classes}), as PUT /v1/workspace/approval-classes takes it.",
+    ),
+  })
+  .strict();
+
+export const subkitProposeApprovalChangeMcpTool: Tool = {
+  name: SUBKIT_PROPOSE_APPROVAL_CHANGE_TOOL_NAME,
+  description:
+    "Propose a change to the workspace approval rules or to how often SubKit asks. Nothing changes yet: the change is validated like PUT and stored as a proposal, and the answer is approval_required with approval_url and a plain-language summary. Show approval_url to the person; an administrator approves or declines it in the browser. Pass either rules (the complete new list with the revision from subkit_approval_rules) or classes.",
+  inputSchema: zodToJsonSchema7(ProposeApprovalChangeInput) as Tool["inputSchema"],
+  annotations: {
+    title: "Propose approval rule change",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
+};
+
+function proposalEnvelope(outcome: Rejection): ToolEnvelope {
+  if (outcome.code !== "approval_required") return failure(outcome.code, outcome.message);
+  return {
+    status: "error",
+    error_code: outcome.code,
+    message: `${outcome.message} Open ${String(outcome.details?.approval_url ?? "the approval page")} to decide.`,
+    details: outcome.details,
+  };
+}
+
+export async function invokeProposeApprovalChange(
+  ctx: { db: Db; principal: ResolvedPrincipal },
+  args: Record<string, unknown>,
+): Promise<ToolEnvelope> {
+  const parsed = ProposeApprovalChangeInput.safeParse(args);
+  if (!parsed.success)
+    return {
+      status: "error",
+      error_code: "bad_request",
+      message: "request validation failed",
+      details: parsed.error.flatten(),
+    };
+  const { rules, classes } = parsed.data;
+  if (!rules === !classes)
+    return failure("bad_request", "Pass either rules or classes, not both and not neither.");
+  const refused = await permissionRefusal(ctx.db, ctx.principal);
+  if (refused) return refused;
+  const scope = mcpScope(ctx);
+  const outcome = rules
+    ? await putExternalApprovals.handler(scope, {
+        expected_tenant_id: scope.tenant_id,
+        revision: rules.revision,
+        rules: rules.rules,
+        adopt: rules.adopt ?? [],
+      })
+    : await putApprovalClasses.handler(scope, classes as NonNullable<typeof classes>);
+  if (isRejection(outcome)) return proposalEnvelope(outcome);
+  return failure("unexpected_apply", "The change was applied without a browser confirmation.");
 }

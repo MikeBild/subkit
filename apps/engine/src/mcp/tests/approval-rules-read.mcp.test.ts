@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { PROFILE_MODES } from "@shared/approval-classes.ts";
 import { generateAccessToken } from "../../auth/oauth/tokens.ts";
+import { setConfigKey } from "../../config/loader.ts";
 import { mcpOauthAccessTokens, mcpOauthClients, users } from "../../db/schema/index.ts";
 import { browserSessionHeaders } from "../../http/tests/setup.ts";
 import { changeApprovalClasses } from "../../identity/persistence/approval-classes.ts";
@@ -20,6 +21,7 @@ const OPERATION = "POST https://notes.example.test/api/notes";
 
 beforeAll(async () => {
   suite = await startMcpTestSuite("approval-rules-read");
+  await setConfigKey("server.public_base_url", suite.http.baseUrl, { force: true });
   apiKey = (await suite.issueApiKey(["*", "mcp:admin"])).plaintext;
   const clientId = "approval-rules-read-client";
   const scope = "mcp:read mcp:admin";

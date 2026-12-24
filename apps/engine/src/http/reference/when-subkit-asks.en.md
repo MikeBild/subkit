@@ -76,7 +76,7 @@ Every action that runs without asking is recorded as `approval.skipped_by_policy
 
 Inside a new workflow, a public connector without a sign-in needs no step of its own: it moves to production together with the confirmation of the workflow, and the final card names it. Only a direct `promote_connector` call outside such a confirmation follows **Changes to connectors**.
 
-Over the HTTP API, administrators read the setting with `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` takes either `{"profile": "careful" | "standard" | "quick"}` or `{"classes": {...}}` with `ask` or `allow` for each of `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` and `delete_revoke`. Reading works with any administrator credential; a direct change needs an administrator browser session.
+Over the HTTP API, administrators read the setting with `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` takes either `{"profile": "careful" | "standard" | "quick"}` or `{"classes": {...}}` with `ask` or `allow` for each of `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` and `delete_revoke`. Reading works with any administrator credential. A change applies at once only from an administrator browser session; from any other credential it becomes a proposal (see below).
 
 ### Read the rules from an AI client, the terminal or the API
 
@@ -90,6 +90,18 @@ Administrators read the workspace rules and **How often SubKit asks** on every s
 | HTTP API (API key, MCP OAuth token or browser session) | `GET /v1/workspace/approval-rules` and `GET /v1/workspace/approval-classes` | `GET /v1/workspace/approval-rules/effective?connector_id=<id>&operation=POST%20/v1/messages` |
 
 The effective rule names the row that decides the action and its level: `action`, `connector`, `driver` or `workspace`, once for the operational rules and once for Egress. Without a matching row, `decided_by` is `default`: Egress asks, a write asks and a read runs. An action relative to the connector, such as `POST /v1/messages`, is read as the full URL on the connector's origin. An unknown connector answers `422`. Anyone who is not an administrator gets `403 forbidden` on every surface.
+
+### Propose a change from an AI client, the terminal or the API
+
+An AI client or an API key never changes approval rules on its own. From MCP, the CLI or HTTP without a browser session, a change is checked like a change in the Cockpit and stored as a proposal. Nothing changes yet. The answer is `409 approval_required` with `approval_id`, `approval_url` and a plain-language `summary`, for example `Rule for Notes: ask → allow without asking`. An administrator opens the link in the browser and approves or declines the proposal.
+
+| Surface | Propose a change |
+|---|---|
+| AI client (MCP, admin mode) | `subkit_propose_approval_change` with `rules` (the complete new list and the `revision` you read) or `classes` (`{"profile": "quick"}` or `{"classes": {...}}`). The answer contains the link. |
+| Terminal | `subkit settings approvals propose rules rules.json` (`{"revision": 3, "rules": [...], "adopt": []}`) or `subkit settings approvals propose classes --profile quick` or `--set runs=allow`. The command prints the link and ends with exit code 3. |
+| HTTP API (API key or MCP OAuth token) | `PUT /v1/workspace/approval-rules` or `PUT /v1/workspace/approval-classes` with the same body as from the Cockpit. |
+
+A proposal that only tightens a rule needs the same confirmation. Invalid input is refused before anything is stored, with the same answer as in the Cockpit: `422` for an unknown target, `400` for a body that does not match, and `409 conflict` when the `revision` is no longer current. A proposal nobody decides expires like every other approval after 24 hours.
 
 ### The approval link from an AI client
 

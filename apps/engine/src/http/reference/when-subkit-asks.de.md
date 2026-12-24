@@ -76,7 +76,7 @@ Jede Aktion, die ohne Rückfrage läuft, steht als `approval.skipped_by_policy` 
 
 In einem neuen Workflow braucht ein öffentlicher Connector ohne Anmeldung keinen eigenen Schritt: Er geht zusammen mit der Bestätigung des Workflows in die Produktion, und die finale Karte nennt ihn. Nur ein direkter Aufruf von `promote_connector` außerhalb einer solchen Bestätigung folgt **Änderungen an Konnektoren**.
 
-Über die HTTP-API lesen Administratoren die Einstellung mit `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` nimmt entweder `{"profile": "careful" | "standard" | "quick"}` oder `{"classes": {...}}` mit `ask` oder `allow` für `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` und `delete_revoke`. Lesen geht mit jedem Zugang eines Administrators; eine direkte Änderung braucht eine Browser-Sitzung als Administrator.
+Über die HTTP-API lesen Administratoren die Einstellung mit `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` nimmt entweder `{"profile": "careful" | "standard" | "quick"}` oder `{"classes": {...}}` mit `ask` oder `allow` für `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` und `delete_revoke`. Lesen geht mit jedem Zugang eines Administrators. Eine Änderung gilt sofort nur aus einer Browser-Sitzung als Administrator; aus jedem anderen Zugang wird sie ein Vorschlag (siehe unten).
 
 ### Die Regeln im KI-Client, im Terminal oder über die API lesen
 
@@ -90,6 +90,18 @@ Administratoren lesen die Regeln des Arbeitsbereichs und **Wie oft SubKit fragt*
 | HTTP-API (API-Schlüssel, MCP-OAuth-Token oder Browser-Sitzung) | `GET /v1/workspace/approval-rules` und `GET /v1/workspace/approval-classes` | `GET /v1/workspace/approval-rules/effective?connector_id=<id>&operation=POST%20/v1/messages` |
 
 Die wirksame Regel nennt die Zeile, die über die Aktion entscheidet, und ihre Ebene: `action`, `connector`, `driver` oder `workspace`, einmal für die operativen Regeln und einmal für Egress. Passt keine Zeile, ist `decided_by` gleich `default`: Egress fragt, ein Schreibzugriff fragt und ein Lesezugriff läuft. Eine Aktion relativ zum Connector, etwa `POST /v1/messages`, gilt als vollständige URL auf dem Ursprung des Connectors. Ein unbekannter Connector antwortet mit `422`. Wer kein Administrator ist, bekommt auf jeder Oberfläche `403 forbidden`.
+
+### Eine Änderung im KI-Client, im Terminal oder über die API vorschlagen
+
+Ein KI-Client oder ein API-Schlüssel ändert Freigaberegeln nie allein. Über MCP, die CLI oder HTTP ohne Browser-Sitzung wird eine Änderung wie im Cockpit geprüft und als Vorschlag gespeichert. Noch ändert sich nichts. Die Antwort ist `409 approval_required` mit `approval_id`, `approval_url` und einer verständlichen `summary`, zum Beispiel `Rule for Notes: ask → allow without asking`. Ein Administrator öffnet den Link im Browser und nimmt den Vorschlag an oder lehnt ihn ab.
+
+| Oberfläche | Eine Änderung vorschlagen |
+|---|---|
+| KI-Client (MCP, Admin-Modus) | `subkit_propose_approval_change` mit `rules` (die vollständige neue Liste und die gelesene `revision`) oder `classes` (`{"profile": "quick"}` oder `{"classes": {...}}`). Die Antwort enthält den Link. |
+| Terminal | `subkit settings approvals propose rules rules.json` (`{"revision": 3, "rules": [...], "adopt": []}`) oder `subkit settings approvals propose classes --profile quick` oder `--set runs=allow`. Der Befehl zeigt den Link und endet mit Exit-Code 3. |
+| HTTP-API (API-Schlüssel oder MCP-OAuth-Token) | `PUT /v1/workspace/approval-rules` oder `PUT /v1/workspace/approval-classes` mit demselben Body wie aus dem Cockpit. |
+
+Auch ein Vorschlag, der eine Regel nur verschärft, braucht dieselbe Bestätigung. Ungültige Eingaben werden abgelehnt, bevor etwas gespeichert wird, mit derselben Antwort wie im Cockpit: `422` für ein unbekanntes Ziel, `400` für einen unpassenden Body und `409 conflict`, wenn die `revision` nicht mehr aktuell ist. Ein Vorschlag, über den niemand entscheidet, läuft wie jede andere Freigabe nach 24 Stunden ab.
 
 ### Der Freigabe-Link aus einem KI-Client
 

@@ -43,11 +43,14 @@ import {
 import {
   handleSubkitSettings,
   handleSubkitUpdateSetting,
+  invokeProposeApprovalChange,
   invokeReadApprovalRules,
   SUBKIT_APPROVAL_RULES_TOOL_NAME,
+  SUBKIT_PROPOSE_APPROVAL_CHANGE_TOOL_NAME,
   SUBKIT_SETTINGS_TOOL_NAME,
   SUBKIT_UPDATE_SETTING_TOOL_NAME,
   subkitApprovalRulesMcpTool,
+  subkitProposeApprovalChangeMcpTool,
   subkitSettingsMcpTool,
   subkitUpdateSettingMcpTool,
 } from "../../mcp/tools/settings.ts";
@@ -278,6 +281,14 @@ const STATIC_ENTRIES: ReadonlyArray<StaticEntry> = [
     invoke: (ctx, args) => invokeReadApprovalRules({ db: ctx.db, principal: ctx.principal }, args),
   },
   {
+    tool: subkitProposeApprovalChangeMcpTool,
+    visibleInMcpModes: ["admin"],
+    visibleOnChat: false,
+    category: "tenant_read",
+    invoke: (ctx, args) =>
+      invokeProposeApprovalChange({ db: ctx.db, principal: ctx.principal }, args),
+  },
+  {
     tool: getTenantBrandingMcpTool,
     visibleInMcpModes: ["authoring", "admin"],
     visibleOnChat: false,
@@ -433,6 +444,7 @@ export {
   RESET_TENANT_BRANDING_TOOL_NAME,
   SELF_HEALING_SCAN_TOOL_NAME,
   SUBKIT_APPROVAL_RULES_TOOL_NAME,
+  SUBKIT_PROPOSE_APPROVAL_CHANGE_TOOL_NAME,
   SUBKIT_SETTINGS_TOOL_NAME,
   SUBKIT_UPDATE_SETTING_TOOL_NAME,
   UPDATE_TENANT_BRANDING_TOOL_NAME,

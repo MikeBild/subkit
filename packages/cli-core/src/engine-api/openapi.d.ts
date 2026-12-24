@@ -30572,6 +30572,7 @@ export interface paths {
                 };
             };
         };
+        /** @description From an administrator browser session the change applies at once. From an API key, an MCP OAuth token or the CLI it is validated and stored as a proposal: the answer is `409 approval_required` with `approval_id`, `approval_url` and a plain-language `summary`, and nothing changes until an administrator approves it in the browser. */
         put: {
             parameters: {
                 query?: never;
@@ -30619,7 +30620,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Stale revision */
+                /** @description Stale revision, or approval_required: the change is stored as a proposal */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -30773,6 +30774,15 @@ export interface paths {
                 };
                 /** @description Administrator required */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description approval_required: from an API key, an MCP OAuth token or the CLI the change is stored as a proposal an administrator approves in the browser */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
