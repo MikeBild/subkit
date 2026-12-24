@@ -76,6 +76,14 @@ export async function cancelConversation(
     await assertConversationWriter(exec, { tenant_id, conversation_id, actor_id, principal });
   const actorType = actor_type ?? (actor_id === null ? "system" : "unknown");
   const row = await exec.transaction(async (tx) => {
+    // Take the row lock discardDraftSchedules needs (FOR UPDATE) before the status
+    // update. Upgrading from the update's lock to FOR UPDATE later deadlocks with a
+    // running turn that holds KEY SHARE (message insert) and then touches the row.
+    await tx
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(and(eq(conversations.tenant_id, tenant_id), eq(conversations.id, conversation_id)))
+      .for("update");
     const abandoned =
       (await transitionConversation(tx, {
         tenant_id,
