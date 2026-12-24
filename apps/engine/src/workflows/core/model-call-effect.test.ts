@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { type CallStep, CallStepSchema, type ModelStep, ModelStepSchema } from "../types.ts";
+import {
+  type CallStep,
+  CallStepSchema,
+  type ModelStep,
+  ModelStepSchema,
+  type WebSearchStep,
+  WebSearchStepSchema,
+} from "../types.ts";
 import { projectBoundaryGrowth } from "./authority-inheritance.ts";
 import { compileWorkflowEffectManifest, type WorkflowEffectManifest } from "./effect-manifest.ts";
 import {
@@ -11,7 +18,9 @@ import {
   modelCallThrough,
   modelCallWidened,
   sortModelCalls,
+  webSearchCallOf,
 } from "./model-call-effect.ts";
+import { WEB_SEARCH_STEP_OUTPUT_TOKENS } from "./web-search-step-checks.ts";
 
 const TENANT = "00000000-0000-4000-8000-000000000001";
 const WORKFLOW = "00000000-0000-4000-8000-000000000002";
@@ -26,6 +35,17 @@ function modelStep(fields: Record<string, unknown> = {}): ModelStep {
     kind: "model",
     prompt: "Classify",
     output_schema: verdict,
+    ...fields,
+  });
+}
+
+function webSearchStep(fields: Record<string, unknown> = {}): WebSearchStep {
+  return WebSearchStepSchema.parse({
+    id: "search",
+    kind: "web_search",
+    query: "q",
+    output_schema: { type: "array" },
+    connection: "GPT",
     ...fields,
   });
 }
@@ -106,6 +126,38 @@ describe("a model step as a model call", () => {
     const paths = modelCallOf(modelStep({ input })).data_paths;
     expect(paths).toHaveLength(MODEL_CALL_DATA_PATHS_MAX);
     expect(paths[0]).toBe("input.f000");
+  });
+
+  test("bug #1701: a web_search step is a model call with the fixed search output cap", () => {
+    expect(
+      webSearchCallOf(
+        webSearchStep({
+          query: "Offers for ${input.model} in ${state.region} and ${input.model}",
+          instructions: "Score with ${scope.rules.data.weights}, never ${cred.api.token}",
+        }),
+      ),
+    ).toEqual({
+      step_id: "search",
+      flow: "workflow_step",
+      effect: "read",
+      max_output_tokens: WEB_SEARCH_STEP_OUTPUT_TOKENS,
+      repeated: false,
+      data_paths: ["input.model", "scope.rules.data.weights", "state.region"],
+    });
+  });
+
+  test("bug #1701: a web_search step per item repeats, and its data paths stop at the limit", () => {
+    const query = Array.from(
+      { length: MODEL_CALL_DATA_PATHS_MAX + 5 },
+      (_, index) => `\${input.f${String(index).padStart(3, "0")}}`,
+    ).join(" ");
+    const call = webSearchCallOf(
+      webSearchStep({ query, for_each: "(sourceData) => sourceData.list.data.items" }),
+    );
+    expect(call.repeated).toBe(true);
+    expect(call.data_paths).toHaveLength(MODEL_CALL_DATA_PATHS_MAX);
+    expect(call.data_paths[0]).toBe("input.f000");
+    expect(webSearchCallOf(webSearchStep({ query: "no placeholders" })).data_paths).toEqual([]);
   });
 
   test("a call step names its path and repeats the child's call per item", () => {
