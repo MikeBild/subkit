@@ -91,7 +91,6 @@ export async function activateUnchangedRevision(
     principal: p.principal,
     permission: "workflow:write",
     resource: { type: "workflow", id: p.workflow_id },
-    quiet: true,
   });
   if (!permission.allow) return { kind: "card", reason: "no_permission" };
   if (await readTaskRunScope(db, p.tenant_id, p.conversation_id))
