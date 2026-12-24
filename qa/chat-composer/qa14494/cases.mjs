@@ -3,7 +3,7 @@
 // (apps/engine/src/http/reference/reference-files-results-signals.en.md, "Files for your next chat
 // message": without `ids` a claim takes every waiting file; an id that is no longer waiting refuses the
 // whole claim with 404 and changes nothing).
-//   ports.call(path, {as, method, body, binary})   Engine HTTP as a named principal; answers {status, body}
+//   ports.call(path, {as, method, body})   Engine HTTP as a named principal; answers {status, body}
 // Principals, all keys of the same invited member (the composer tray belongs to a person): "writer"
 // (stages, creates chats, claims), "rival" (the second, concurrent claimer) and "reader" (the
 // independent HTTP readback).
@@ -82,9 +82,12 @@ export async function exercise(index, {call}) {
     filename, content_type: 'text/plain', content_base64: note(filename).toString('base64'),
   }});
   const waiting = async () => (await ok(tray, {as})).items.map(item => item.id).sort();
+  // The reader's attachment listing of a chat; the listed digest of each file is the byte readback
+  // (a key-based download of the content itself waits for the workspace Egress rule, which asks by default).
+  const digests = new Map();
   const links = async chat => (await ok(threads + '/' + chat + '/attachments', {as})).attachments
-    .map(file => [file.id, file.filename]).sort(byId);
-  const bytes = async file => sha256(await ok('/v1/files/' + file + '/content', {as, binary: true}));
+    .map(file => (digests.set(file.id, file.sha256 ?? null), [file.id, file.filename])).sort(byId);
+  const bytes = file => digests.get(file) ?? null;
   const claim = (who, chat, selection) => call(tray + '/claim', {as: who, method: 'POST', body: {
     conversation_id: chat, ...(selection && {ids: selection}),
   }});
@@ -103,7 +106,7 @@ export async function exercise(index, {call}) {
     row.links = [await links(chats[0]), await links(chats[1])];
     row.pending = await waiting();
     row.expected_sha256 = sha256(note(filename));
-    row.observed_sha256 = await bytes(staged.file.id);
+    row.observed_sha256 = bytes(staged.file.id);
     return row;
   };
   try {
@@ -122,7 +125,7 @@ export async function exercise(index, {call}) {
       actual.expected_links = staged.map((entry, at) => [entry.file.id, names[at]]).sort(byId);
       actual.files = [];
       for (const [at, entry] of staged.entries())
-        actual.files.push({id: entry.file.id, expected: sha256(note(names[at])), actual: await bytes(entry.file.id)});
+        actual.files.push({id: entry.file.id, expected: sha256(note(names[at])), actual: bytes(entry.file.id)});
     } else {
       actual.control = await pair('control', false);
       actual.trials = [];

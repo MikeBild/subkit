@@ -17,7 +17,7 @@ unreachable service writes a blocked receipt per selected journey and exits 77.
 
 `journey.mjs` bootstraps the workspace, invites one member and issues three separate keys for that
 member: `writer` stages files, creates chats and claims; `rival` is the second, concurrent claimer;
-`reader` is the independent HTTP readback of the tray, the chats' attachments and the file bytes.
+`reader` is the independent HTTP readback of the tray and of the chats' attachments with their digests.
 The composer tray belongs to a person, so all three keys belong to the same member. Plaintext keys
 are redacted from the receipts. `cases.mjs` holds the steps (`exercise`, I/O through an injected
 port) and the pure verdict (`judge`) against the documented claim API

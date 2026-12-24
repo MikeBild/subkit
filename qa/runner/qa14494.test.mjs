@@ -1,18 +1,19 @@
 import {test,expect} from 'bun:test';
+import {createHash} from 'node:crypto';
 import catalog from '../journeys/catalog.json';
 import {selectedCases} from './core/plan.ts';
 import {exercise,expected,ids,readers,trials} from '../chat-composer/qa14494/cases.mjs';
 
 // In-memory Engine HTTP that follows the documented composer routes: stage, list (newest first), claim
-// with or without ids (a missing id refuses the whole claim with 404), conversation attachments and file
-// content. Each fault breaks one documented behaviour.
+// with or without ids (a missing id refuses the whole claim with 404) and conversation attachments with
+// their digest. Each fault breaks one documented behaviour.
 function engine(fault) {
  let next=0;
  const uuid=()=>'00000000-0000-4000-8000-'+String(++next).padStart(12,'0');
  const tray=[],chats=new Map(),files=new Map();
  const json=(status,body)=>({status,body});
  const error=(status,code)=>json(status,{code,message:code});
- const wire=file=>({id:file.id,filename:file.filename,content_type:file.content_type,size_bytes:file.bytes.length});
+ const wire=file=>({id:file.id,filename:file.filename,content_type:file.content_type,size_bytes:file.bytes.length,sha256:createHash('sha256').update(file.bytes).digest('hex')});
  const claim=(body)=>{
   const chat=chats.get(body.conversation_id);
   if(!chat) return error(404,'not_found');
@@ -29,7 +30,7 @@ function engine(fault) {
   return json(200,{attachments:linked.map(entry=>wire(entry.file))});
  };
  let inflight=0;
- const call=async(path,{method='GET',body,binary}={})=>{
+ const call=async(path,{method='GET',body}={})=>{
   if(path==='/v1/conversations'&&method==='POST') {const id=uuid();chats.set(id,[]);return json(201,{conversation:{id}});}
   if(path==='/v1/chat/composer/attachments'&&method==='POST') {
    if(!body.filename||!body.content_base64) return error(400,'bad_request');
@@ -71,12 +72,6 @@ function engine(fault) {
    if(!chat) return error(404,'not_found');
    const listed=fault==='renamed'?chat.map(file=>({...wire(file),filename:'renamed.txt'})):chat.map(wire);
    return json(200,{attachments:listed});
-  }
-  const content=path.match(/^\/v1\/files\/([^/]+)\/content$/);
-  if(content&&method==='GET') {
-   const file=files.get(content[1]);
-   if(!file) return error(404,'not_found');
-   return {status:200,body:binary?Buffer.from(file.bytes):null};
   }
   throw new Error('unexpected '+method+' '+path);
  };

@@ -10,10 +10,9 @@ const safe=value=>secrets.reduce((text,secret)=>text.replaceAll(secret,'[redacte
 const save=(name,value)=>writeFileSync(env.QA_RESULTS+'/'+name,safe(value)+'\n');
 // Every plaintext credential the Engine hands out is redacted from the receipts.
 const collect=value=>{if(value&&typeof value==='object') for(const [field,inner] of Object.entries(value)) {if(/^plaintext_|^api_key$/.test(field)&&typeof inner==='string') secrets.push(inner); else collect(inner);}};
-async function call(path,{key,as,method='GET',body,binary}={}) {
+async function call(path,{key,as,method='GET',body}={}) {
  const res=await fetch(env.QA_BASE+path,{method,signal:AbortSignal.timeout(30000),headers:{...(key?{authorization:'Bearer '+key}:{}),...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
  http.push({method,path:path.split('?')[0],...(as?{as}:{}),status:res.status});
- if(binary&&res.ok) return {status:res.status,body:Buffer.from(await res.arrayBuffer())};
  const json=await res.json().catch(()=>null);
  collect(json);
  return {status:res.status,body:json};

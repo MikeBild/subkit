@@ -28,7 +28,8 @@ naming an id that is no longer waiting is refused with `404` and changes nothing
    chat (both empty for the reader) and stages three text files with non-ASCII names; the reader sees
    exactly those three waiting. The writer claims into the destination without `ids`. Expected: the
    claim answers 200; the reader's tray is empty; the destination lists exactly the three files with
-   their names; the sibling lists none; each file's bytes read back unchanged.
+   their names; the sibling lists none; each listed file digest equals the staged bytes (a key-based
+   download of the content waits for the workspace Egress rule, which asks by default).
 2. `chat-composer-concurrent-claim-keeps-single-destination`: a sequential control (claim, then a
    second claim of the same id into another chat) and five concurrent trials. In each trial the writer
    and the rival create one chat each, the writer stages one file, and both claim that file at the same
