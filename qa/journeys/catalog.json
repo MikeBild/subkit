@@ -6556,6 +6556,23 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14494-chat-composer": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/chat-composer/qa14494/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "chat-composer-claim-entire-tray-without-selection",
+        "chat-composer-concurrent-claim-keeps-single-destination"
+      ],
+      "cleanupReceipt": true
+    },
     "http-operator-caller-turn-conflict": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -24983,32 +25000,41 @@
       "id": "chat-composer-claim-entire-tray-without-selection",
       "surface": "http",
       "persona": "Workspace member",
-      "goal": "Alle wartenden Anhänge ohne Einzelauswahl in einen Chat übernehmen",
+      "goal": "Claim all waiting attachments into one chat without selecting individual files",
       "given": "Signed v12.1.6 Engine in Managed Cloud, synthetic workspace and independent HTTP credential.",
-      "action": "Alle wartenden Anhänge ohne Einzelauswahl in einen Chat übernehmen",
+      "action": "Claim all waiting attachments into one chat without selecting individual files",
       "expected": "A claim that omits ids links every waiting file to the chosen chat and empties the member's tray while a second untouched chat remains empty.",
       "readback": "{\"status\":200,\"pending\":[],\"destination\":[[\"fid_3ee6f302-2a2f-4842-843d-6ee7e91c002d\",\"Übergabe.txt\"],[\"fid_63fbb12e-21b5-4a4e-96d8-3d2a4f614212\",\"東京.txt\"],[\"fid_761b01f7-5a54-4a4c-aedb-7f0d2d6652f8\",\"handoff.txt\"]],\"sibling\":[],\"expected_links\":[[\"fid_3ee6f302-2a2f-4842-843d-6ee7e91c002d\",\"Übergabe.txt\"],[\"fid_63fbb12e-21b5-4a4e-96d8-3d2a4f614212\",\"東京.txt\"],[\"fid_761b01f7-5a54-4a4c-aedb-7f0d2d6652f8\",\"handoff.txt\"]],\"files\":[{\"id\":\"fid_3ee6f302-2a2f-4842-843d-6ee7e91c002d\",\"expected\":\"e0c61720ca68e30675a1eae7f0acf79da30e64cc2e4e135ac9c4aa25b4a065d1\",\"actual\":\"e0c61720ca68e30675a1eae7f0acf79da30e64cc2e4e135ac9c4aa25b4a065d1\"},{\"id\":\"fid_63fbb12e-21b5-4a4e-96d8-3d2a4f614212\",\"expected\":\"6e26eb971024ac1a0694f11249265d24348c17f988e8b5f2d3169f74162dbb7a\",\"actual\":\"6e26eb971024ac1a0694f11249265d24348c17f988e8b5f2d3169f74162dbb7a\"},{\"id\":\"fid_761b01f7-5a54-4a4c-aedb-7f0d2d6652f8\",\"expected\":\"cf987a8d806be7748ea664a10716c3ae92f8e01896ac0e283efcde30a35383e3\",\"actual\":\"cf987a8d806be7748ea664a10716c3ae92f8e01896ac0e283efcde30a35383e3\"}]}",
       "channel": "Documented HTTP API",
       "source": {
-        "path": "qa/chat-package23/r2.mjs",
-        "line": 14
+        "path": "qa/chat-composer/qa14494/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A claim that omits ids links every waiting file to the chosen chat and empties the member's tray while a second untouched chat remains empty."
-      ]
+      ],
+      "suite": "launcher-qa14494-chat-composer"
     },
     {
       "id": "chat-composer-concurrent-claim-keeps-single-destination",
       "surface": "http",
       "persona": "Workspace member",
-      "goal": "Dieselbe wartende Datei bei paralleler Übernahme nur einem Chat zuordnen",
+      "goal": "Assign the same waiting file to only one chat when it is claimed concurrently",
+      "given": "A disposable SubKit installation built from the subject under test",
+      "action": "Assign the same waiting file to only one chat when it is claimed concurrently",
+      "expected": "The same waiting file is assigned to only one chat when it is claimed concurrently.",
       "channel": "HTTP",
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Dieselbe wartende Datei bei paralleler Übernahme nur einem Chat zuordnen"
+        "The same waiting file is assigned to only one chat when it is claimed concurrently."
       ],
-      "issue": 710
+      "issue": 710,
+      "source": {
+        "path": "qa/chat-composer/qa14494/journey.mjs",
+        "line": 1
+      },
+      "suite": "launcher-qa14494-chat-composer"
     },
     {
       "id": "chat-composer-member-can-stage-while-system-principal-cannot",
