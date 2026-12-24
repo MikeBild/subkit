@@ -1,4 +1,4 @@
-import { FINAL_RUN_CARD_COPY } from "@shared/i18n/final-run-pick.ts";
+import { FINAL_RUN_CARD_COPY, finalRunUnchangedText } from "@shared/i18n/final-run-pick.ts";
 import type { ResolvedPrincipal } from "../auth/index.ts";
 import type { Db } from "../db/index.ts";
 import { logger } from "../logging/index.ts";
@@ -14,6 +14,7 @@ import {
 import { expireDueFinalRunCards } from "./final-run-expiry.ts";
 import { requestFinalRunLink } from "./final-run-link.ts";
 import { finalRunCardMode } from "./final-run-mode.ts";
+import { activateUnchangedRevision } from "./final-run-unchanged.ts";
 import type { RunLoopResult } from "./loop/types.ts";
 import { modelUnchecked } from "./model-trust.ts";
 import {
@@ -21,6 +22,7 @@ import {
   insertFinalRunCard,
   workflowStillNew,
 } from "./persistence/final-run-store.ts";
+import { appendMessage } from "./persistence/index.ts";
 import { readTaskRunScope } from "./service/task-run-access.ts";
 import type { DraftDocument, TurnEvent } from "./types.ts";
 
@@ -119,6 +121,23 @@ export async function openFinalRunCardAfterTurn(
       promised: promised !== null,
     });
     return result;
+  }
+  const unchanged = target
+    ? await activateUnchangedRevision(p.db, {
+        tenant_id: p.tenant_id,
+        conversation_id: p.conversation_id,
+        workflow_id: target,
+        principal: p.principal,
+      })
+    : null;
+  if (unchanged?.kind === "activated") {
+    const content = finalRunUnchangedText(p.locale ?? "de", unchanged.version);
+    const id = await appendMessage(p.db, p.tenant_id, p.conversation_id, "assistant", {
+      text: content,
+    });
+    const event: TurnEvent = { type: "message", role: "assistant", content, id };
+    p.onEvent?.(event);
+    return { ...result, events: [...result.events, event] };
   }
   const link = finalRunNeedsLink(p.principal)
     ? await requestFinalRunLink(p.db, {

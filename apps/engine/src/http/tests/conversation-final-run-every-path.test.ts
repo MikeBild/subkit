@@ -360,6 +360,42 @@ describe("one final-run card finishes a chat creation on every path", () => {
     }
   }, 180_000);
 
+  test("bug #1698: the review call for a non-widening edit reports it live instead of promising a card", async () => {
+    const { c, before, conversation_id } = await confirmedActive();
+    try {
+      getMockProvider().setConversePlan(conversation_id, [
+        { tool: "open_workflow_draft", args: { workflow: before.workflow.id } },
+        {
+          tool: "edit_workflow_patch",
+          args: { patches: [{ op: "replace", path: "/name", value: "Weather for Berlin" }] },
+        },
+        { tool: "dry_run_workflow", args: { input: {} } },
+        { tool: "review_workflow_automation", args: { workflow_id: before.workflow.id } },
+        { text: "Version is live." },
+      ]);
+      const turn = await send(`/v1/conversations/${conversation_id}/messages`, c.headers, {
+        message: "Rename this workflow to Weather for Berlin and put it live.",
+      });
+      expect(turn.status, JSON.stringify(turn.body)).toBe(200);
+      const review = (await toolOutputs(conversation_id)).find(
+        (call) => call.tool === "review_workflow_automation",
+      );
+      const after = await finished(conversation_id);
+      expect(review?.output).toMatchObject({
+        status: "activated_effects_unchanged",
+        reason: "effects_unchanged",
+        workflow_id: before.workflow.id,
+        current_version_id: after.workflow.current_version_id,
+        previous_version_id: before.workflow.current_version_id,
+      });
+      expect((await pending(conversation_id)).filter(finalRunCard)).toHaveLength(0);
+      expect(after.workflow.current_version_id).not.toBe(before.workflow.current_version_id);
+      expect(after.workflow.name).toBe("Weather for Berlin");
+    } finally {
+      await cleanSlug();
+    }
+  }, 180_000);
+
   test("an edit that widens an active workflow opens one card for the changed version", async () => {
     const { c, before, conversation_id } = await confirmedActive();
     const conversation = { id: conversation_id };

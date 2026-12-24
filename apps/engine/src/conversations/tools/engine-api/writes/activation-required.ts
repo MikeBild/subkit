@@ -26,7 +26,7 @@ export async function finalRunCardInstead(
     active: versions.current_version_id !== null,
     user_message: ctx.recentUserMessage ?? null,
   });
-  return promised ? { ...promised, ...versions } : null;
+  return promised ? { ...versions, ...promised } : null;
 }
 
 async function holdsOwnCreation(ctx: ToolContext): Promise<boolean> {
