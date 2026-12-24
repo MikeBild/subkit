@@ -7782,7 +7782,7 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Poll with a persistent HTTP client, revoke one of two keys via CLI, and repeat reads on the retained socket.",
       "expected": "Revocation stops the next requests from an already connected polling client while a sibling credential retains access.",
-      "readback": "The target polled twice with 200, then twice with 401 on the retained connection after revoke. The sibling still returned 200 and HTTP inventory confirmed the target was inactive.",
+      "readback": "Live run on main (launcher-qa14492-cli): the target key polled 200 twice, then 401 twice on the same retained keep-alive connection after apikeys revoke. The sibling key still polled 200 on its own connection and the independent reader's key inventory showed the target revoked and the sibling active.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
         "path": "qa/cli/qa14492/cases.mjs",
@@ -7802,7 +7802,7 @@
       "given": "Temporary configuration and two isolated simulated HTTP engines; no real accounts or providers.",
       "action": "Read health with --profile secondary, then start a new CLI process and read health without override.",
       "expected": "A single health read reaches the explicitly selected engine. The next unqualified read reaches the original active engine.",
-      "readback": "Each of six HTTP requests per invocation reached primary, secondary, primary respectively. Each command exited 0.",
+      "readback": "Live run on main (launcher-qa14492-cli): every request of health --json --profile secondary reached only the secondary simulated engine; the next unqualified health --json in a new CLI process reached only primary. Each command exited 0 with health status ok.",
       "channel": "Signed Linux CLI and loopback HTTP",
       "source": {
         "path": "qa/cli/qa14492/cases.mjs",
@@ -7822,7 +7822,7 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Run a saved workflow with a named local document input and a separate dispatch marker. Read the execution independently and parse the receiver's multipart body.",
       "expected": "A CLI local document becomes the workflow multipart part while the separately supplied marker survives.",
-      "readback": "The execution succeeded and retained route-43. The receiver decoded route-43 and recorded the identical SHA-256 of the original binary document.",
+      "readback": "Live run on main (launcher-qa14492-cli): workflows run --input-file document=<local file> succeeded and the independent reader saw the execution keep marker route-43 and a file reference. The receiver parsed one multipart body whose document part had the identical SHA-256 of the local binary file and whose marker part was route-43.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
         "path": "qa/cli/qa14492/cases.mjs",

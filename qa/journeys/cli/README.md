@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 107 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 110 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -48,9 +48,9 @@
 | [cli-retain-last-complete-local-copy-during-interrupted-download](cli-retain-last-complete-local-copy-during-interrupted-download.md) | Preserve the last complete local export when refreshing it over an interrupted connection | spec only |
 | [cli-retire-active-profile-and-continue-in-surviving-workspace](cli-retire-active-profile-and-continue-in-surviving-workspace.md) | Aktives CLI-Profil entfernen und mit dem verbleibenden Workspace weiterarbeiten | automated |
 | [cli-retire-saved-engine-profile](cli-retire-saved-engine-profile.md) | Gespeichertes CLI-Profil gezielt entfernen | automated |
-| [cli-revoke-one-key-during-continuous-calls](cli-revoke-one-key-during-continuous-calls.md) | Revoke one credential used by a connected polling caller | spec only |
-| [cli-route-one-read-to-another-engine](cli-route-one-read-to-another-engine.md) | Einzelne Statusabfrage an eine andere Umgebung richten | spec only |
-| [cli-run-saved-workflow-with-local-document-input](cli-run-saved-workflow-with-local-document-input.md) | Deliver a local document as a named saved-workflow input | spec only |
+| [cli-revoke-one-key-during-continuous-calls](cli-revoke-one-key-during-continuous-calls.md) | Revoke one credential used by a connected polling caller | automated |
+| [cli-route-one-read-to-another-engine](cli-route-one-read-to-another-engine.md) | Route a single health read to another engine | automated |
+| [cli-run-saved-workflow-with-local-document-input](cli-run-saved-workflow-with-local-document-input.md) | Deliver a local document as a named saved-workflow input | automated |
 | [cli-runtime-log-window-recovers-after-limit-overflow](cli-runtime-log-window-recovers-after-limit-overflow.md) | Recover a retained runtime log read after an over-limit request | spec only |
 | [cli-share-existing-file-with-second-owner](cli-share-existing-file-with-second-owner.md) | Share one stored document with a second owning resource | spec only |
 | [cli-support-consume-documented-ndjson-logs](cli-support-consume-documented-ndjson-logs.md) | CLI-Logs als NDJSON verarbeiten | automated |
