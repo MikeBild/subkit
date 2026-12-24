@@ -63,6 +63,18 @@ async function abandonedConversation(exec: Executor, tenant_id: string, conversa
   return row ?? null;
 }
 
+async function lockConversationBeforeStatusUpdate(
+  tx: Executor,
+  tenant_id: string,
+  conversation_id: string,
+) {
+  await tx
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(and(eq(conversations.tenant_id, tenant_id), eq(conversations.id, conversation_id)))
+    .for("update");
+}
+
 export async function cancelConversation(
   tenant_id: string,
   conversation_id: string,
@@ -76,6 +88,7 @@ export async function cancelConversation(
     await assertConversationWriter(exec, { tenant_id, conversation_id, actor_id, principal });
   const actorType = actor_type ?? (actor_id === null ? "system" : "unknown");
   const row = await exec.transaction(async (tx) => {
+    await lockConversationBeforeStatusUpdate(tx, tenant_id, conversation_id);
     const abandoned =
       (await transitionConversation(tx, {
         tenant_id,
