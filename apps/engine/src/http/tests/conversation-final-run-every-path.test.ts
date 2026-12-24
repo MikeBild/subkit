@@ -7,6 +7,7 @@ import { setConfigKey } from "../../config/loader.ts";
 import { createConversation } from "../../conversations/service/index.ts";
 import { cancelConversationTurns } from "../../conversations/turns.ts";
 import {
+  auditLog,
   conversationElicitations,
   conversationToolCalls,
   executions,
@@ -269,31 +270,107 @@ describe("one final-run card finishes a chat creation on every path", () => {
     }, 180_000);
   }
 
-  test("an edit of an active workflow opens one card for the changed version", async () => {
+  async function confirmedActive() {
     const c = await creation(false, cannedOpenMeteoBerlinPlan(weatherBase));
+    const [first] = await pending(c.conversation_id);
+    if (!first) throw new Error("missing creation card");
+    const approved = await clickMainAction(c.conversation_id, first.id, c.headers);
+    expect(approved.status).toBeLessThan(300);
+    const before = await finished(c.conversation_id);
+    const { conversation } = await createConversation(
+      { tenant_id: srv.tenantId, actor_id: c.user_id, workflow_id: before.workflow.id },
+      srv.db,
+    );
+    return { c, before, conversation_id: conversation.id };
+  }
+
+  async function editTurn(
+    c: { headers: Record<string, string> },
+    conversation_id: string,
+    workflow_id: string,
+    patches: unknown[],
+    message: string,
+  ) {
+    getMockProvider().setConversePlan(conversation_id, [
+      { tool: "open_workflow_draft", args: { workflow: workflow_id } },
+      { tool: "edit_workflow_patch", args: { patches } },
+      { tool: "dry_run_workflow", args: { input: {} } },
+      { text: "The changed version is ready." },
+    ]);
+    const turn = await send(`/v1/conversations/${conversation_id}/messages`, c.headers, {
+      message,
+    });
+    expect(turn.status, JSON.stringify(turn.body)).toBe(200);
+  }
+
+  test("bug #1698: an edit that does not widen a confirmed workflow goes live without a final-run card", async () => {
+    const { c, before, conversation_id } = await confirmedActive();
     try {
-      const [first] = await pending(c.conversation_id);
-      if (!first) throw new Error("missing creation card");
-      const approved = await clickMainAction(c.conversation_id, first.id, c.headers);
-      expect(approved.status).toBeLessThan(300);
-      const before = await finished(c.conversation_id);
-      const { conversation } = await createConversation(
-        { tenant_id: srv.tenantId, actor_id: c.user_id, workflow_id: before.workflow.id },
-        srv.db,
+      await editTurn(
+        c,
+        conversation_id,
+        before.workflow.id,
+        [
+          { op: "replace", path: "/name", value: "Daily weather report" },
+          {
+            op: "replace",
+            path: "/steps/1/expression",
+            value:
+              "const d = input.scope.forecast.data.daily; return { date: d.time[1], high_c: d.temperature_2m_max[1], low_c: d.temperature_2m_min[1] };",
+          },
+        ],
+        "Rename this workflow to Daily weather report, drop the rain field and preview the change.",
       );
-      getMockProvider().setConversePlan(conversation.id, [
-        { tool: "open_workflow_draft", args: { workflow: before.workflow.id } },
-        {
-          tool: "edit_workflow_patch",
-          args: { patches: [{ op: "replace", path: "/name", value: "Daily weather report" }] },
-        },
-        { tool: "dry_run_workflow", args: { input: {} } },
-        { text: "The changed version is ready for review." },
-      ]);
-      const turn = await send(`/v1/conversations/${conversation.id}/messages`, c.headers, {
-        message: "Rename this workflow to Daily weather report and preview the change.",
+      expect((await pending(conversation_id)).filter(finalRunCard)).toHaveLength(0);
+      const after = await finished(conversation_id);
+      expect(after.workflow.id).toBe(before.workflow.id);
+      expect(after.workflow.lifecycle).toBe("active");
+      expect(after.workflow.current_version_id).not.toBe(before.workflow.current_version_id);
+      expect(after.workflow.draft_version_id).toBeNull();
+      expect(after.workflow.name).toBe("Daily weather report");
+      expect(after.runs).toHaveLength(before.runs.length);
+      const live = after.authorities.filter(
+        (authority) =>
+          authority.workflow_version_id === after.workflow.current_version_id &&
+          authority.revoked_at === null,
+      );
+      expect(live).toHaveLength(1);
+      expect(live[0]?.execution_environment).toBe("prod");
+      expect(live[0]?.inherited_from).not.toBeNull();
+      const recorded = await srv.db
+        .select({ metadata: auditLog.metadata, reason: auditLog.reason })
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.tenant_id, srv.tenantId),
+            eq(auditLog.action, "workflow.updated"),
+            eq(auditLog.resource_id, before.workflow.id),
+            sql`${auditLog.metadata}->>'operation' = 'activate_unchanged_revision'`,
+          ),
+        );
+      expect(recorded).toHaveLength(1);
+      expect(recorded[0]?.metadata).toMatchObject({
+        reason: "effects_unchanged",
+        previous_version_id: before.workflow.current_version_id,
+        workflow_version_id: after.workflow.current_version_id,
+        conversation_id,
       });
-      expect(turn.status, JSON.stringify(turn.body)).toBe(200);
+    } finally {
+      await cleanSlug();
+    }
+  }, 180_000);
+
+  test("an edit that widens an active workflow opens one card for the changed version", async () => {
+    const { c, before, conversation_id } = await confirmedActive();
+    const conversation = { id: conversation_id };
+    try {
+      await editTurn(
+        c,
+        conversation_id,
+        before.workflow.id,
+        [{ op: "replace", path: "/steps/0/path", value: "/v1/archive" }],
+        "Read the archive endpoint instead and preview the change.",
+      );
       const cards = await pending(conversation.id);
       expect(cards.filter(finalRunCard)).toHaveLength(1);
       const after = await finished(conversation.id);
