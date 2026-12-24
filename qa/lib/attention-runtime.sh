@@ -15,6 +15,19 @@ attention_start_image() {
     "$QA_PIN_ENGINE_IMAGE"
 }
 
+# Bootstrap asks for the mock provider, so the standalone binary carries the same
+# opt-in as the image launch (#1707).
+attention_start_binary() {
+  mkdir -p "$QA_RUNTIME"/{home,config,state}
+  (
+    cd "$QA_RUNTIME"
+    exec env -i PATH="$PATH" HOME="$QA_RUNTIME/home" CONFIGURATION_DIRECTORY="$QA_RUNTIME/config" STATE_DIRECTORY="$QA_RUNTIME/state" \
+      NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$1" SUBKIT_DEPLOYMENT_MODE=server SUBKIT_ALLOW_MOCK=1 \
+      DATABASE_URL="$QA_DATABASE_URL" MASTER_KEY="$MASTER_KEY" SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" \
+      "${store_env[@]}" "$2"
+  )
+}
+
 attention_cleanup() {
   local remaining=0
   if [[ -n "$engine_container" ]]; then
@@ -97,14 +110,7 @@ PORTS
     printf '%s  %s\n' "$digest" "$binary" | sha256sum -c -
     chmod 700 "$binary"
     printf '%s\n' "$digest" > "$QA_RESULTS/engine-binary.sha256"
-    mkdir -p "$QA_RUNTIME"/{home,config,state}
-    (
-      cd "$QA_RUNTIME"
-      exec env -i PATH="$PATH" HOME="$QA_RUNTIME/home" CONFIGURATION_DIRECTORY="$QA_RUNTIME/config" STATE_DIRECTORY="$QA_RUNTIME/state" \
-        NODE_ENV=production ENGINE_LISTEN_HOST=127.0.0.1 PORT="$port" SUBKIT_DEPLOYMENT_MODE=server \
-        DATABASE_URL="$QA_DATABASE_URL" MASTER_KEY="$MASTER_KEY" SUBKIT_BOOTSTRAP_KEY="$SUBKIT_BOOTSTRAP_KEY" \
-        "${store_env[@]}" "$binary"
-    ) > "$QA_ENGINE_LOG" 2>&1 &
+    attention_start_binary "$port" "$binary" > "$QA_ENGINE_LOG" 2>&1 &
     engine_pid=$!
     engine="signed standalone Linux binary"
   fi
