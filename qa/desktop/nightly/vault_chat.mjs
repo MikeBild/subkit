@@ -1,6 +1,7 @@
 import { submitLateApproval } from './vault_late_approval.mjs';
 // Use the same OIDC identity as the paired Mac. Only the new chat ID leaves this process.
 import { openedReport } from './vault_creation.mjs';
+import { finishHandover, openHandover } from './vault_handover.mjs';
 import { chromium } from 'playwright';
 
 import { createInterface } from 'node:readline';
@@ -152,7 +153,8 @@ try {
     const request = JSON.parse(next.value);
     const [kind, id] = Object.entries(request)[0] ?? [];
     if (!/^[0-9a-f-]{36}$/.test(String(id))) throw new Error('id required');
-    const answer = { read_payment: readPayment, list_chat: listChat, approve_late: approveLate }[kind];
+    const answer = { read_payment: readPayment, list_chat: listChat, approve_late: approveLate,
+      open_handover: () => openHandover(page), finish_handover: () => finishHandover(page) }[kind];
     if (!answer) throw new Error('unknown request');
     process.stdout.write(JSON.stringify(await answer(id)) + '\n');
   }

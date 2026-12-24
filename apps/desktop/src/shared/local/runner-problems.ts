@@ -3,7 +3,13 @@ import { z } from "zod";
 export const PROBLEM_FOLD_MS = 5 * 60_000;
 
 export const RUNNER_PROBLEM_SCOPES = ["claim", "delivery", "ledger", "takeover"] as const;
-export const ERROR_CLASSES = ["http", "network", "invalid_answer", "unexpected"] as const;
+export const ERROR_CLASSES = [
+  "http",
+  "network",
+  "invalid_answer",
+  "no_image",
+  "unexpected",
+] as const;
 
 export const RunnerProblemSchema = z
   .object({
@@ -48,6 +54,7 @@ export function foldProblem(
 
 export function errorClassOf(error: { name: string; status: number | null }): ErrorClass {
   if (error.status !== null) return "http";
+  if (error.name === "NoImageError") return "no_image";
   if (error.name === "TypeError") return "network";
   if (error.name === "SyntaxError" || error.name === "ZodError") return "invalid_answer";
   return "unexpected";

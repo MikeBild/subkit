@@ -4,7 +4,9 @@ import {
   attemptKey,
   type DeviceStepRecord,
   filledBy,
+  handoverDeclined,
   isStuck,
+  pageWasOpened,
   resolveRef,
   sameElement,
   stepRecord,
@@ -380,5 +382,26 @@ describe("uncertain commits", () => {
     expect(uncertain).toMatchObject({ signature: "sig-a", uncertain: true });
     expect(read.signature).toBeUndefined();
     expect([...uncertainSignatures([uncertain, clean, read])]).toEqual(["sig-a"]);
+  });
+});
+
+describe("what a handover needs to know", () => {
+  const site = "https://shop.example.com";
+  const skipped = record({ tool: "browser_handover", origin: site, declined: true });
+
+  test("a skipped step counts for the same tool and website only", () => {
+    expect(handoverDeclined([record(), skipped], "browser_handover", site)).toBe(true);
+    expect(handoverDeclined([skipped], "computer_handover", site)).toBe(false);
+    expect(handoverDeclined([skipped], "browser_handover", "https://other.example.com")).toBe(
+      false,
+    );
+    const done = record({ tool: "browser_handover", origin: site });
+    expect(handoverDeclined([done], "browser_handover", site)).toBe(false);
+  });
+
+  test("a page was opened once a step names its website", () => {
+    expect(pageWasOpened([])).toBe(false);
+    expect(pageWasOpened([record({ origin: null })])).toBe(false);
+    expect(pageWasOpened([record({ origin: null }), record()])).toBe(true);
   });
 });

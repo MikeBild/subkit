@@ -8,25 +8,30 @@ import { useNow } from "@/lib/use-now";
 import { type ChatChoice, type ChoiceAnswer, canSendMany } from "../model/choice";
 import type { DecisionFailure } from "../model/decision-failure";
 import { DecisionFailureNotice } from "./decision-failure-notice";
+import { ChatHandoverCard } from "./handover-card";
 
 const OPTION_CLASS =
   "flex min-h-10 w-full cursor-pointer items-start gap-2 rounded-md border px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=checked]:border-foreground/40 data-[state=checked]:bg-muted";
 
-export function ChatChoiceCard({
-  choice,
-  busy,
-  locked = false,
-  error,
-  onAnswer,
-  testId,
-}: {
+interface ChoiceCardProps {
   choice: ChatChoice;
   busy: boolean;
   locked?: boolean;
   error: DecisionFailure | false;
   onAnswer: (id: string, answer: ChoiceAnswer) => void;
   testId: string;
-}) {
+}
+
+export function ChatChoiceCard(props: ChoiceCardProps) {
+  const { handover } = props.choice;
+  return handover ? (
+    <ChatHandoverCard {...props} handover={handover} />
+  ) : (
+    <OptionsCard {...props} />
+  );
+}
+
+function OptionsCard({ choice, busy, locked = false, error, onAnswer, testId }: ChoiceCardProps) {
   const { t } = useI18n();
   const [value, setValue] = useState<string>("");
   const [picked, setPicked] = useState<string[]>([]);

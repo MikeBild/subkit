@@ -100,6 +100,15 @@ describe("after an action", () => {
     expect(JSON.stringify(data.address)).toContain("shop.example/s");
   });
 
+  test("a new page is read far enough to get past long menus", () => {
+    const menu = Array.from({ length: 400 }, (_, i) => `- option "Department ${i}" [ref=m${i}]`);
+    const page = [...menu, '- StaticText "23,90 € Prime"'].join("\n");
+    expect(page.length).toBeGreaterThan(10_000);
+    const before = output("- text", { url: "https://shop.example/" });
+    for (const view of [{}, { before }])
+      expect(body(successData("browser_open", output(page), "c2", view).page)).toContain("23,90 €");
+  });
+
   test("the same address returns only the changed lines", () => {
     const before = ['- heading "List" [ref=e1]', ...PRODUCTS.slice(0, 20)].join("\n");
     const after = `${before}\n- StaticText "Added to cart"`;

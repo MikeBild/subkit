@@ -1,4 +1,5 @@
 import type { DeviceCommand, DeviceResult } from "@shared/device/protocol.ts";
+import { HANDOVER_TIMED_OUT } from "../shared/local/handover.ts";
 import {
   admit,
   cancel,
@@ -49,14 +50,20 @@ export function createRunnerQueue(options: RunnerQueueOptions): RunnerQueue {
     const controller = new AbortController();
     current = controller;
     const remaining = Math.max(0, Date.parse(command.deadline_at) - options.now());
-    const timer = setTimeout(() => controller.abort(), remaining);
+    let late = false;
+    const timer = setTimeout(() => {
+      late = !controller.signal.aborted;
+      controller.abort();
+    }, remaining);
     running = options
       .execute(command, controller.signal)
       .catch(failure)
       .then((result) => {
         clearTimeout(timer);
         current = null;
-        const done = finish(state, command.command_id, result);
+        const timedOut = late && result.status === "stopped" && command.kind.endsWith(".handover");
+        const ended = timedOut ? HANDOVER_TIMED_OUT : result;
+        const done = finish(state, command.command_id, ended);
         state = done.state;
         if (done.settled) options.settle(done.settled);
         pump();

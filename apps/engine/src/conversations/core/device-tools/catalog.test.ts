@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "@hono/zod-openapi";
+import { BrowserPartitionSchema, browserPlaceOf } from "@shared/device/browser.ts";
 import { parseCommandArgs } from "../../../devices/core/command-args.ts";
 import {
   type ArgsContext,
@@ -147,12 +148,29 @@ describe("device tool catalog", () => {
     });
   });
 
-  test("the partition belongs to one task or one chat", () => {
-    expect(browserPartition({ kind: "task", id: "AB-12" })).toBe("t-ab12");
-    expect(browserPartition({ kind: "chat", id: "9f2c4e7a-1b2c-4d5e-8f90-1234567890ab" })).toBe(
-      "c-9f2c4e7a1b2c4d5e8f901234567890ab",
-    );
-    expect(browserPartition({ kind: "chat", id: "x".repeat(80) })).toHaveLength(64);
+  test("chats of one person share a profile and keep a tab each, a task has its own", () => {
+    const chat = {
+      kind: "chat",
+      id: "9f2c4e7a-1b2c-4d5e-8f90-1234567890ab",
+      tenant_id: "t1",
+      user_id: "u1",
+      device_id: "d1",
+    } as const;
+    const place = browserPlaceOf(browserPartition(chat));
+    expect(place.tab).toBe("c9f2c4e7a1b2c4d5e8f901234567890ab");
+    expect(browserPlaceOf(browserPartition({ ...chat, id: "other" }))).toEqual({
+      profile: place.profile,
+      tab: "cother",
+    });
+    for (const other of [{ tenant_id: "t2" }, { user_id: "u2" }, { device_id: "d2" }])
+      expect(browserPlaceOf(browserPartition({ ...chat, ...other })).profile).not.toBe(
+        place.profile,
+      );
+    const task = browserPartition({ kind: "task", id: "AB-12" });
+    expect(task).toBe("t-ab12");
+    expect(browserPlaceOf(task)).toEqual({ profile: "t-ab12", tab: "" });
+    expect(BrowserPartitionSchema.safeParse(browserPartition(chat)).success).toBe(true);
+    expect(browserPartition({ kind: "task", id: "x".repeat(80) })).toHaveLength(64);
   });
 });
 

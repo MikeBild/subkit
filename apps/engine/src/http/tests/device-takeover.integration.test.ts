@@ -10,7 +10,15 @@ import {
 import { createSseParser, type SseFrame } from "@shared/sse.ts";
 import { and, desc, eq } from "drizzle-orm";
 import { createConversation } from "../../conversations/service/index.ts";
-import { deviceCommands, events, sessions, taskRuns, tasks, users } from "../../db/schema/index.ts";
+import {
+  deviceCommands,
+  events,
+  executions,
+  sessions,
+  taskRuns,
+  tasks,
+  users,
+} from "../../db/schema/index.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
@@ -117,7 +125,25 @@ async function deviceStream() {
   return sse(response);
 }
 
-describe("a handover that starts to wait", () => {
+async function inWorkflowRun(command_id: string) {
+  const [run] = await harness.server.db
+    .insert(executions)
+    .values({
+      tenant_id: harness.server.tenantId,
+      status: "running",
+      source_kind: "draft",
+      request_source: "test",
+      execution_mode: "dev",
+    })
+    .returning({ id: executions.id });
+  if (!run) throw new Error("no run");
+  await harness.server.db
+    .update(deviceCommands)
+    .set({ execution_id: run.id, task_run_id: null })
+    .where(eq(deviceCommands.id, command_id));
+}
+
+describe("a workflow handover that starts to wait", () => {
   test("reaches the open Cockpit stream at once, although attention was read just before", async () => {
     const device = await enroll("MacBook (Ben)");
     const attention_id = `device_handover:${device.device_id}`;
@@ -134,6 +160,7 @@ describe("a handover that starts to wait", () => {
     const stream = sse(opened);
     await stream.next("hello");
     const { id } = await command(device, "browser.handover");
+    await inWorkflowRun(id);
     expect(await attention()).not.toContain(attention_id);
 
     const claimed = await call(device, "POST", `/v1/device-runner/commands/${id}/claim`, {});

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "@hono/zod-openapi";
 import { HandoverReasonSchema } from "@shared/device/browser.ts";
 import type { DeviceCapability, DeviceCommandKind } from "@shared/device/protocol.ts";
@@ -213,7 +214,7 @@ export const DEVICE_TOOL_SPECS: readonly DeviceToolSpec[] = [
     "browser",
     "browser.handover",
     null,
-    "Pause and hand the browser to the person for a step only they should do, such as signing in or a captcha. Returns once they hand back; fails with handover_unavailable when they could not take over.",
+    "Pause and hand the browser to the person when the task cannot go on without them, such as a captcha or a sign-in the site demands. Never use it to search, read or compare public pages: a “Sign in” link is no reason to hand over. The reason is shown to the person: say in their language what to do and why. The person gets a card in the chat and SubKit waits for their answer, up to seven days in a chat. The outcome says handed_back, continue_without (go on without this step), answered (they wrote a message instead) or stopped.",
     { reason: HandoverReasonSchema },
   ),
   spec(
@@ -221,7 +222,7 @@ export const DEVICE_TOOL_SPECS: readonly DeviceToolSpec[] = [
     "computer",
     "computer.handover",
     null,
-    "Pause and hand the Mac to the person for a step only they should do. Returns once they hand back.",
+    "Pause and hand the Mac to the person for a step only they should do. The reason is shown to the person: say in their language what to do and why. SubKit waits for their answer: handed_back, continue_without, answered or stopped.",
     { reason: HandoverReasonSchema },
   ),
   spec(
@@ -363,6 +364,12 @@ export function isVaultTool(name: string): boolean {
   return VAULT_TOOL_NAMES.has(name);
 }
 
+const HANDOVER_TOOL_NAMES: ReadonlySet<string> = new Set(["browser_handover", "computer_handover"]);
+
+export function isHandoverTool(name: string): boolean {
+  return HANDOVER_TOOL_NAMES.has(name);
+}
+
 export function isSnapshotTool(name: string): boolean {
   return name === "browser_snapshot" || name === "computer_snapshot";
 }
@@ -388,11 +395,25 @@ export function hasOwnBudget(name: string): boolean {
   return OWN_BUDGET_TOOLS.has(name);
 }
 
-export function browserPartition(owner: { kind: "task" | "chat"; id: string }): string {
-  return `${owner.kind === "task" ? "t" : "c"}-${owner.id.toLowerCase().replace(/[^a-z0-9]/g, "")}`.slice(
-    0,
-    64,
-  );
+export type BrowserOwner =
+  | { readonly kind: "task"; readonly id: string }
+  | {
+      readonly kind: "chat";
+      readonly id: string;
+      readonly tenant_id: string;
+      readonly user_id: string;
+      readonly device_id: string;
+    };
+
+const plainId = (id: string) => id.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+export function browserPartition(owner: BrowserOwner): string {
+  if (owner.kind === "task") return `t-${plainId(owner.id)}`.slice(0, 64);
+  const profile = createHash("sha256")
+    .update(JSON.stringify([owner.tenant_id, owner.user_id, owner.device_id]))
+    .digest("hex")
+    .slice(0, 16);
+  return `p${profile}-c${plainId(owner.id)}`.slice(0, 64);
 }
 
 type Input = Record<string, unknown>;

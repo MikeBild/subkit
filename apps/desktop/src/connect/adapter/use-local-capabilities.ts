@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useReducer,
+  useState,
 } from "react";
 import {
   INITIAL_LOCAL,
@@ -41,12 +42,15 @@ export interface LocalCapabilitiesSession {
   pickFolder(access: FolderAccess, keepOut: boolean): void;
   addSite(input: string): boolean;
   addApp(): void;
+  signOut: "idle" | "busy" | "done" | "failed";
+  signOutSites(): void;
 }
 
 export function useLocalCapabilities(): LocalCapabilitiesSession {
   const port = useContext(PortContext);
   if (!port) throw new Error("Local capabilities need a LocalCapabilitiesProvider");
   const [state, send] = useReducer(localReducer, INITIAL_LOCAL);
+  const [signOut, setSignOut] = useState<LocalCapabilitiesSession["signOut"]>("idle");
   const run = useCallback((work: () => Promise<LocalAllowancesView>) => {
     send({ type: "Requested" });
     work().then(
@@ -87,6 +91,14 @@ export function useLocalCapabilities(): LocalCapabilitiesSession {
     },
     addApp: () => {
       if (addApp) picked(addApp);
+    },
+    signOut,
+    signOutSites: () => {
+      setSignOut("busy");
+      port.signOutSites().then(
+        () => setSignOut("done"),
+        () => setSignOut("failed"),
+      );
     },
   };
 }

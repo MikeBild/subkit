@@ -1,3 +1,4 @@
+import { HANDOVER_CARD_KIND } from "@shared/device/handover-card.ts";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { conversationElicitations, conversationToolCalls, type Executor } from "../../db/index.ts";
 
@@ -40,6 +41,7 @@ export async function answersSinceLastAuthoring(
         eq(conversationElicitations.conversation_id, scope.conversation_id),
         eq(conversationElicitations.status, "resolved"),
         inArray(conversationElicitations.tool_name, [...options.answer_tools]),
+        sql`${conversationElicitations.input} ->> 'kind' IS DISTINCT FROM ${HANDOVER_CARD_KIND}`,
         ...(authored ? [sql`${answeredAt} > ${authored.at}`] : []),
       ),
     )

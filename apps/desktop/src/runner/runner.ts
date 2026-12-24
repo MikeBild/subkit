@@ -35,7 +35,7 @@ import { type BrowserCapability, createBrowserCapability } from "./browser/index
 import { createLiveCapture } from "./browser/live-capture.ts";
 import { createRemoteViewer, type RemoteViewer } from "./browser/remote-viewer.ts";
 import type { Takeover } from "./browser/takeover.ts";
-import { withTakeover } from "./browser/takeover-handover.ts";
+import { NoImageError, withTakeover } from "./browser/takeover-handover.ts";
 import { ChannelError, createHttpChannel, type RunnerChannel } from "./channel.ts";
 import { createComputerAdapter } from "./computer/driver.ts";
 import { createFilesAdapter } from "./files/driver.ts";
@@ -398,6 +398,7 @@ export function runRunner(port: RunnerPort, options: RunnerOptions = {}): void {
               capture.handedBack();
             },
             pause: capture.pause,
+            allowSitesOf: browser.adapter.allowSitesOf,
             takeover: browser.takeover,
             opened: (command_id, takeover) => {
               control = {
@@ -420,7 +421,10 @@ export function runRunner(port: RunnerPort, options: RunnerOptions = {}): void {
               port.postMessage({ type: "takeover_frame", command_id, frame });
               if (control?.command_id === command_id) control.remote.frame(frame);
             },
-            unavailable: (command) => live(command, { type: "no_image", reason: "unavailable" }),
+            unavailable: (command) => {
+              problems.failed("takeover", new NoImageError());
+              live(command, { type: "no_image", reason: "unavailable" });
+            },
             endUnavailable: (command_id) => handover.unavailable(command_id),
           }),
       browser && {

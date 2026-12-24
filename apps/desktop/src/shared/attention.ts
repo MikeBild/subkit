@@ -23,6 +23,7 @@ export type AttentionItem = Pick<ApiAttentionItem, "id" | "class" | "severity" |
   subjectName: string | null;
   reason: string;
   since?: string | null;
+  deadline?: string | null;
   actions: AttentionAction[];
   vault?: VaultFacts | null;
 };
@@ -98,6 +99,7 @@ function parseItem(raw: unknown): AttentionItem | null {
     subjectName: typeof name === "string" && name.trim() ? name.trim().slice(0, 120) : null,
     reason: typeof item.reason === "string" ? item.reason : "",
     since: typeof item.since === "string" ? item.since : null,
+    deadline: typeof item.deadline === "string" ? item.deadline : null,
     actions,
     vault: parseVault(item.vault),
   };
@@ -390,7 +392,7 @@ export function planNotifications(input: NotificationPlanInput): NotificationPla
   const fresh = input.items.filter((item) => !known.has(notifiedKey(item)));
   const hinted = input.hintId ? fresh.filter((item) => item.id === input.hintId) : [];
   const passesQuietHours = (item: AttentionItem) =>
-    input.paused !== true && item.reason === HANDOVER_REASON;
+    input.paused !== true && item.reason === HANDOVER_REASON && Boolean(item.deadline);
   if (input.delivery === "held") {
     const waiting = fresh.filter(passesQuietHours);
     return {
