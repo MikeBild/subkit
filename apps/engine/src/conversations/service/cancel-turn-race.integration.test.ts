@@ -50,9 +50,6 @@ test("bug #1679: cancelling while the acquired turn appends its user message doe
   const conversation_id = conversation.id;
   const where = and(eq(conversations.tenant_id, tenant_id), eq(conversations.id, conversation_id));
 
-  // The acquired turn appends the user message in one transaction: it inserts the
-  // message (the foreign key takes KEY SHARE on the conversation row) and then
-  // touches conversations.updated_at (appendMessage in persistence/index.ts).
   const inserted = deferred();
   const touch = deferred();
   const turnAppend = testDb.db.transaction(async (tx) => {
