@@ -4,7 +4,10 @@ import { readFileSync } from "node:fs";
 import { runInThisContext } from "node:vm";
 
 const source = readFileSync(new URL("../personas/journeys.mjs", import.meta.url), "utf8");
-const start = source.indexOf("        at(locale + '-navigation');", source.indexOf("  async 'first-cockpit'()"));
+const start = source.indexOf(
+  "        at(locale + '-navigation');",
+  source.indexOf("  async 'first-cockpit'()"),
+);
 const end = source.indexOf("        prove(", start);
 assert.ok(start > 0 && end > start);
 const navigation = runInThisContext(
@@ -14,7 +17,10 @@ const navigation = runInThisContext(
 // Replay the shipped navigation step against independent observations of the current UI.
 // Since #1703 (5f89c49ac) the Inbox rail item carries the shared inbox count badge,
 // so its innerText is the label followed by the count.
-async function replay(locale: "en" | "de", observed: { nav: string; heading: string; fits?: boolean }) {
+async function replay(
+  locale: "en" | "de",
+  observed: { nav: string; heading: string; fits?: boolean },
+) {
   function locator(text: string) {
     return {
       waitFor: async () => {},
