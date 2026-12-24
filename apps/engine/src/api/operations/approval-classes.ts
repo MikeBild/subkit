@@ -1,7 +1,6 @@
 import { z } from "@hono/zod-openapi";
 
 import { AuditAction } from "../../audit/index.ts";
-import type { ResolvedPrincipal } from "../../auth/index.ts";
 import {
   APPROVAL_CLASSES_POLICY,
   APPROVAL_PROFILES,
@@ -13,8 +12,8 @@ import {
   readApprovalClasses,
   SWITCHABLE_APPROVAL_CLASSES,
 } from "../../identity/index.ts";
-import { requireBrowserSession } from "./browser-session.ts";
-import { defineOperation, isRejection, type Rejection, reject } from "./index.ts";
+import { defineOperation, isRejection } from "./index.ts";
+import { applyingAdministrator, readingAdministrator } from "./workspace-approvals-access.ts";
 
 const path = "/v1/workspace/approval-classes";
 const tags = ["settings"];
@@ -71,28 +70,13 @@ function view(modes: ApprovalClassModes): View {
   };
 }
 
-function administrator(
-  principal: ResolvedPrincipal | null,
-  tenant_id: string,
-): ResolvedPrincipal | Rejection {
-  if (!principal) return reject.unauthorized();
-  const person = requireBrowserSession(
-    principal,
-    "Workspace approvals require an administrator session",
-  );
-  if (isRejection(person)) return person;
-  if (!person.roles.includes("admin") || person.tenant_id !== tenant_id)
-    return reject.status(403, "forbidden", "Tenant administrator required");
-  return person;
-}
-
 export const getApprovalClasses = defineOperation<null, View>({
   id: "workspace.approval_classes.get",
   summary: "Read when SubKit asks before acting",
   permission: "rbac:write",
   effect: "read",
   async handler(scope) {
-    const person = administrator(scope.principal, scope.tenant_id);
+    const person = readingAdministrator(scope.principal, scope.tenant_id);
     if (isRejection(person)) return person;
     return view(await readApprovalClasses(scope.db, scope.tenant_id));
   },
@@ -114,7 +98,7 @@ export const putApprovalClasses = defineOperation<z.infer<typeof update>, View>(
   effect: "write",
   audit: AuditAction.WORKSPACE_APPROVAL_CLASSES_CHANGED,
   async handler(scope, input) {
-    const person = administrator(scope.principal, scope.tenant_id);
+    const person = applyingAdministrator(scope.principal, scope.tenant_id);
     if (isRejection(person)) return person;
     const next = "profile" in input ? input.profile : input.classes;
     const changed = await changeApprovalClasses(scope.db, {

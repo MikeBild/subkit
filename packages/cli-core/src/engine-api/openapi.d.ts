@@ -30542,6 +30542,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Administrators read the rules with any credential: a browser session, an API key or an MCP OAuth token. */
         get: {
             parameters: {
                 query?: never;
@@ -30638,6 +30639,68 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspace/approval-rules/effective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read which approval rule decides one connector action, and at which level
+         * @description The row that decides the action for the operational class and for Egress, with its level (action, connector, driver or workspace). Without a matching row the default applies: Egress asks, a write asks, a read runs.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The connector the action runs on. */
+                    connector_id: string;
+                    /** @description The action, e.g. `POST /v1/messages` (relative to the connector), an exact URL, a driver operation or an MCP tool. Omitted: the connector as a whole. */
+                    operation?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceEffectiveApproval"];
+                    };
+                };
+                /** @description Administrator required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unknown target */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -47098,6 +47161,67 @@ export interface components {
             }[];
             uses: {
                 [key: string]: number;
+            };
+        };
+        WorkspaceEffectiveApproval: {
+            /** Format: uuid */
+            tenant_id: string;
+            revision: number;
+            target: {
+                area: string;
+                /** Format: uuid */
+                connector_id: string;
+                operation: string | null;
+            };
+            operational: {
+                /**
+                 * @description rule: a stored row decides. default: no row matches and the built-in default applies.
+                 * @enum {string}
+                 */
+                decided_by: "rule" | "default";
+                /** @enum {string} */
+                mode: "ask" | "allow";
+                /**
+                 * @description The level of the deciding row; null for the default.
+                 * @enum {string|null}
+                 */
+                level: "action" | "connector" | "driver" | "workspace" | null;
+                rule: {
+                    /** @enum {string} */
+                    class?: "egress";
+                    /** @enum {string} */
+                    area: "workspace" | "http" | "postgres" | "s3" | "sftp" | "graphql" | "mcp" | "local_files" | "local_browser" | "local_computer";
+                    /** Format: uuid */
+                    connector_id: string | null;
+                    operation: string | null;
+                    /** @enum {string} */
+                    mode: "ask" | "allow";
+                } | null;
+            };
+            egress: {
+                /**
+                 * @description rule: a stored row decides. default: no row matches and the built-in default applies.
+                 * @enum {string}
+                 */
+                decided_by: "rule" | "default";
+                /** @enum {string} */
+                mode: "ask" | "allow";
+                /**
+                 * @description The level of the deciding row; null for the default.
+                 * @enum {string|null}
+                 */
+                level: "action" | "connector" | "driver" | "workspace" | null;
+                rule: {
+                    /** @enum {string} */
+                    class?: "egress";
+                    /** @enum {string} */
+                    area: "workspace" | "http" | "postgres" | "s3" | "sftp" | "graphql" | "mcp" | "local_files" | "local_browser" | "local_computer";
+                    /** Format: uuid */
+                    connector_id: string | null;
+                    operation: string | null;
+                    /** @enum {string} */
+                    mode: "ask" | "allow";
+                } | null;
             };
         };
         WorkspaceApprovalClasses: {

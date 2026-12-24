@@ -3291,7 +3291,20 @@ Every action that runs without asking is recorded as `approval.skipped_by_policy
 
 Inside a new workflow, a public connector without a sign-in needs no step of its own: it moves to production together with the confirmation of the workflow, and the final card names it. Only a direct `promote_connector` call outside such a confirmation follows **Changes to connectors**.
 
-Over the HTTP API, administrators read the setting with `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` takes either `{"profile": "careful" | "standard" | "quick"}` or `{"classes": {...}}` with `ask` or `allow` for each of `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` and `delete_revoke`. Both routes need an administrator browser session.
+Over the HTTP API, administrators read the setting with `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` takes either `{"profile": "careful" | "standard" | "quick"}` or `{"classes": {...}}` with `ask` or `allow` for each of `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` and `delete_revoke`. Reading works with any administrator credential; a direct change needs an administrator browser session.
+
+### Read the rules from an AI client, the terminal or the API
+
+Administrators read the workspace rules and **How often SubKit asks** on every surface. Every surface returns the same rules, the same revision and the same modes as **Settings → Team & costs → Rules**.
+
+| Surface | Read the rules | Which rule decides one action |
+|---|---|---|
+| Cockpit | **Settings → Team & costs → Rules** | **Your rules** |
+| AI client (MCP, admin mode) | `subkit_approval_rules` | `subkit_approval_rules` with `connector_id` and `operation` |
+| Terminal | `subkit settings approvals rules` and `subkit settings approvals classes` | `subkit settings approvals effective --connector <id> --operation "POST /v1/messages"` |
+| HTTP API (API key, MCP OAuth token or browser session) | `GET /v1/workspace/approval-rules` and `GET /v1/workspace/approval-classes` | `GET /v1/workspace/approval-rules/effective?connector_id=<id>&operation=POST%20/v1/messages` |
+
+The effective rule names the row that decides the action and its level: `action`, `connector`, `driver` or `workspace`, once for the operational rules and once for Egress. Without a matching row, `decided_by` is `default`: Egress asks, a write asks and a read runs. An action relative to the connector, such as `POST /v1/messages`, is read as the full URL on the connector's origin. An unknown connector answers `422`. Anyone who is not an administrator gets `403 forbidden` on every surface.
 
 ### The approval link from an AI client
 
@@ -6760,7 +6773,7 @@ The `requires` column names the permission that shows a command in
 | `subkit schedules` | `workflow:read` | Scheduled workflow runs | `create`, `delete`, `list`, `pause`, `resume`, `update` |
 | `subkit self-healing` | `workflow:write` | Trigger and review proactive drift scans (admin) | `list`, `scan`, `show` |
 | `subkit sessions` | — | Manage locally-cached conversation sessions | `ls`, `rename`, `rm`, `search`, `show` |
-| `subkit settings` | `settings:read` | List, read, write, or interactively configure engine settings (secrets always masked) | `configure`, `discover-local-models`, `get`, `list`, `set` |
+| `subkit settings` | `settings:read` | List, read, write, or interactively configure engine settings (secrets always masked); read workspace approval rules | `approvals`, `configure`, `discover-local-models`, `get`, `list`, `set` |
 | `subkit show` | — | Show cached metadata for a session by id or alias | — |
 | `subkit skill-candidates` | `skill:read` | Manage skill candidates | `approve`, `get`, `list`, `reject` |
 | `subkit skills` | `skill:read` | Manage skills | `activate`, `archive`, `author`, `create`, `delete`, `discover-mcp`, `edit`, `export`, `get`, `history`, `import`, `list`, `patch`, `preview`, `publish`, `publish-mcp`, `restore`, `revise`, `sync`, `unpublish-mcp` |
@@ -8399,7 +8412,13 @@ Show cached metadata for a session by id or alias
 
 ### `subkit settings`
 
-List, read, write, or interactively configure engine settings (secrets always masked)
+List, read, write, or interactively configure engine settings (secrets always masked); read workspace approval rules
+
+#### `subkit settings approvals`
+
+Read workspace approval rules, how often SubKit asks, and the effective rule
+
+_No arguments._
 
 #### `subkit settings configure`
 

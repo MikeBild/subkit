@@ -211,7 +211,11 @@ export {
   resolveExecutionWriteOperation,
   submitExternalMcpTaskInputOperation,
 } from "./operations/executions.ts";
-export { getExternalApprovals, putExternalApprovals } from "./operations/external-approvals.ts";
+export {
+  getEffectiveApproval,
+  getExternalApprovals,
+  putExternalApprovals,
+} from "./operations/external-approvals.ts";
 export {
   createExternalMcpEventBindingOperation,
   deleteExternalMcpEventBindingOperation,

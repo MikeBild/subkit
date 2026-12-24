@@ -54661,6 +54661,242 @@
           "uses"
         ]
       },
+      "WorkspaceEffectiveApproval": {
+        "type": "object",
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "object",
+            "properties": {
+              "area": {
+                "type": "string"
+              },
+              "connector_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "operation": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "area",
+              "connector_id",
+              "operation"
+            ]
+          },
+          "operational": {
+            "type": "object",
+            "properties": {
+              "decided_by": {
+                "type": "string",
+                "enum": [
+                  "rule",
+                  "default"
+                ],
+                "description": "rule: a stored row decides. default: no row matches and the built-in default applies."
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "ask",
+                  "allow"
+                ]
+              },
+              "level": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "action",
+                  "connector",
+                  "driver",
+                  "workspace",
+                  null
+                ],
+                "description": "The level of the deciding row; null for the default."
+              },
+              "rule": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "class": {
+                    "type": "string",
+                    "enum": [
+                      "egress"
+                    ]
+                  },
+                  "area": {
+                    "type": "string",
+                    "enum": [
+                      "workspace",
+                      "http",
+                      "postgres",
+                      "s3",
+                      "sftp",
+                      "graphql",
+                      "mcp",
+                      "local_files",
+                      "local_browser",
+                      "local_computer"
+                    ]
+                  },
+                  "connector_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "operation": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  }
+                },
+                "required": [
+                  "area",
+                  "connector_id",
+                  "operation",
+                  "mode"
+                ]
+              }
+            },
+            "required": [
+              "decided_by",
+              "mode",
+              "level",
+              "rule"
+            ]
+          },
+          "egress": {
+            "type": "object",
+            "properties": {
+              "decided_by": {
+                "type": "string",
+                "enum": [
+                  "rule",
+                  "default"
+                ],
+                "description": "rule: a stored row decides. default: no row matches and the built-in default applies."
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "ask",
+                  "allow"
+                ]
+              },
+              "level": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "action",
+                  "connector",
+                  "driver",
+                  "workspace",
+                  null
+                ],
+                "description": "The level of the deciding row; null for the default."
+              },
+              "rule": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "class": {
+                    "type": "string",
+                    "enum": [
+                      "egress"
+                    ]
+                  },
+                  "area": {
+                    "type": "string",
+                    "enum": [
+                      "workspace",
+                      "http",
+                      "postgres",
+                      "s3",
+                      "sftp",
+                      "graphql",
+                      "mcp",
+                      "local_files",
+                      "local_browser",
+                      "local_computer"
+                    ]
+                  },
+                  "connector_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "operation": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "allow"
+                    ]
+                  }
+                },
+                "required": [
+                  "area",
+                  "connector_id",
+                  "operation",
+                  "mode"
+                ]
+              }
+            },
+            "required": [
+              "decided_by",
+              "mode",
+              "level",
+              "rule"
+            ]
+          }
+        },
+        "required": [
+          "tenant_id",
+          "revision",
+          "target",
+          "operational",
+          "egress"
+        ]
+      },
       "WorkspaceApprovalClasses": {
         "type": "object",
         "properties": {
@@ -96347,6 +96583,7 @@
         "tags": [
           "settings"
         ],
+        "description": "Administrators read the rules with any credential: a browser session, an API key or an MCP OAuth token.",
         "security": [
           {
             "bearerAuth": []
@@ -96498,6 +96735,77 @@
           },
           "409": {
             "description": "Stale revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unknown target",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspace/approval-rules/effective": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Read which approval rule decides one connector action, and at which level",
+        "description": "The row that decides the action for the operational class and for Egress, with its level (action, connector, driver or workspace). Without a matching row the default applies: Egress asks, a write asks, a read runs.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The connector the action runs on."
+            },
+            "required": true,
+            "description": "The connector the action runs on.",
+            "name": "connector_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "The action, e.g. `POST /v1/messages` (relative to the connector), an exact URL, a driver operation or an MCP tool. Omitted: the connector as a whole."
+            },
+            "required": false,
+            "description": "The action, e.g. `POST /v1/messages` (relative to the connector), an exact URL, a driver operation or an MCP tool. Omitted: the connector as a whole.",
+            "name": "operation",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceEffectiveApproval"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator required",
             "content": {
               "application/json": {
                 "schema": {

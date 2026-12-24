@@ -76,7 +76,20 @@ Jede Aktion, die ohne Rückfrage läuft, steht als `approval.skipped_by_policy` 
 
 In einem neuen Workflow braucht ein öffentlicher Connector ohne Anmeldung keinen eigenen Schritt: Er geht zusammen mit der Bestätigung des Workflows in die Produktion, und die finale Karte nennt ihn. Nur ein direkter Aufruf von `promote_connector` außerhalb einer solchen Bestätigung folgt **Änderungen an Konnektoren**.
 
-Über die HTTP-API lesen Administratoren die Einstellung mit `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` nimmt entweder `{"profile": "careful" | "standard" | "quick"}` oder `{"classes": {...}}` mit `ask` oder `allow` für `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` und `delete_revoke`. Beide Routen brauchen eine Browser-Sitzung als Administrator.
+Über die HTTP-API lesen Administratoren die Einstellung mit `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` nimmt entweder `{"profile": "careful" | "standard" | "quick"}` oder `{"classes": {...}}` mit `ask` oder `allow` für `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` und `delete_revoke`. Lesen geht mit jedem Zugang eines Administrators; eine direkte Änderung braucht eine Browser-Sitzung als Administrator.
+
+### Die Regeln im KI-Client, im Terminal oder über die API lesen
+
+Administratoren lesen die Regeln des Arbeitsbereichs und **Wie oft SubKit fragt** auf jeder Oberfläche. Jede Oberfläche liefert dieselben Regeln, dieselbe Revision und dieselben Modi wie **Einstellungen → Team & Kosten → Regeln**.
+
+| Oberfläche | Regeln lesen | Welche Regel über eine Aktion entscheidet |
+|---|---|---|
+| Cockpit | **Einstellungen → Team & Kosten → Regeln** | **Deine Regeln** |
+| KI-Client (MCP, Admin-Modus) | `subkit_approval_rules` | `subkit_approval_rules` mit `connector_id` und `operation` |
+| Terminal | `subkit settings approvals rules` und `subkit settings approvals classes` | `subkit settings approvals effective --connector <id> --operation "POST /v1/messages"` |
+| HTTP-API (API-Schlüssel, MCP-OAuth-Token oder Browser-Sitzung) | `GET /v1/workspace/approval-rules` und `GET /v1/workspace/approval-classes` | `GET /v1/workspace/approval-rules/effective?connector_id=<id>&operation=POST%20/v1/messages` |
+
+Die wirksame Regel nennt die Zeile, die über die Aktion entscheidet, und ihre Ebene: `action`, `connector`, `driver` oder `workspace`, einmal für die operativen Regeln und einmal für Egress. Passt keine Zeile, ist `decided_by` gleich `default`: Egress fragt, ein Schreibzugriff fragt und ein Lesezugriff läuft. Eine Aktion relativ zum Connector, etwa `POST /v1/messages`, gilt als vollständige URL auf dem Ursprung des Connectors. Ein unbekannter Connector antwortet mit `422`. Wer kein Administrator ist, bekommt auf jeder Oberfläche `403 forbidden`.
 
 ### Der Freigabe-Link aus einem KI-Client
 

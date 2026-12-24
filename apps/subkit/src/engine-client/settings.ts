@@ -28,6 +28,9 @@ export type EngineRestartAccepted = Schemas["EngineRestartAccepted"];
 export type AiSetup = Schemas["AiSetup"];
 export type AiSetupTarget = NonNullable<AiSetup["selection"]["primary"]>;
 export type SpendLimit = Schemas["SpendLimit"];
+export type WorkspaceApprovalRules = Schemas["WorkspaceExternalApprovals"];
+export type WorkspaceApprovalClasses = Schemas["WorkspaceApprovalClasses"];
+export type WorkspaceEffectiveApproval = Schemas["WorkspaceEffectiveApproval"];
 
 export const settingsMethods = {
   async getAiSetup(this: EngineClient, refresh = false): Promise<AiSetup> {
@@ -186,5 +189,24 @@ export const settingsMethods = {
       body,
     });
     return data as SettingPutResult;
+  },
+  async getWorkspaceApprovalRules(this: EngineClient): Promise<WorkspaceApprovalRules> {
+    const { data } = await this.api.GET("/v1/workspace/approval-rules", {});
+    return data as WorkspaceApprovalRules;
+  },
+
+  async getWorkspaceApprovalClasses(this: EngineClient): Promise<WorkspaceApprovalClasses> {
+    const { data } = await this.api.GET("/v1/workspace/approval-classes", {});
+    return data as WorkspaceApprovalClasses;
+  },
+
+  async getEffectiveApproval(
+    this: EngineClient,
+    target: { connector_id: string; operation?: string },
+  ): Promise<WorkspaceEffectiveApproval> {
+    const { data } = await this.api.GET("/v1/workspace/approval-rules/effective", {
+      params: { query: target },
+    });
+    return data as WorkspaceEffectiveApproval;
   },
 };

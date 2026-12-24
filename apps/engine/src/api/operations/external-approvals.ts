@@ -4,15 +4,17 @@ import { DriverEnum } from "../../connectors/index.ts";
 import { type Executor, withTenantScope } from "../../db/index.ts";
 import {
   connectorBaseUrls,
+  effectiveApproval,
   externalPolicyView,
   httpOperation,
   lockApprovalWorkspace,
+  operationWrites,
   readExternalPolicy,
   sameAction,
   saveExternalPolicy,
 } from "../../identity/index.ts";
-import { requireBrowserSession } from "./browser-session.ts";
 import { defineOperation, isRejection, reject } from "./index.ts";
+import { applyingAdministrator, readingAdministrator } from "./workspace-approvals-access.ts";
 
 const validMcpOperation = (operation: string) =>
   /^[\w.-]{1,128}$/.test(operation) ||
@@ -25,7 +27,7 @@ const validMcpOperation = (operation: string) =>
   ].includes(operation);
 const RELATIVE_HTTP_OPERATION = /^(GET|HEAD|POST|PUT|PATCH|DELETE) (\/\S*)$/;
 
-async function withConnectorUrls<R extends z.infer<typeof rule>>(
+async function withConnectorUrls<R extends z.infer<typeof ApprovalRuleRowSchema>>(
   db: Executor,
   tenant: string,
   rules: readonly R[],
@@ -54,7 +56,7 @@ async function withConnectorUrls<R extends z.infer<typeof rule>>(
 }
 const path = "/v1/workspace/approval-rules";
 const tags = ["settings"];
-const rule = z.object({
+export const ApprovalRuleRowSchema = z.object({
   class: z.literal("egress").optional(),
   area: z.enum(["workspace", ...DriverEnum.options] as const),
   connector_id: z.string().uuid().nullable(),
@@ -65,7 +67,7 @@ const output = z
   .object({
     tenant_id: z.string().uuid(),
     revision: z.number().int(),
-    rules: z.array(rule),
+    rules: z.array(ApprovalRuleRowSchema),
     areas: z.array(DriverEnum),
     catalog: z.array(
       z.object({
@@ -84,7 +86,7 @@ const output = z
 const update = z.object({
   expected_tenant_id: z.string().uuid(),
   revision: z.number().int().nonnegative(),
-  rules: z.array(rule).max(4096),
+  rules: z.array(ApprovalRuleRowSchema).max(4096),
   adopt: z.array(z.string().uuid()).max(4096),
 });
 type View = z.infer<typeof output>;
@@ -93,14 +95,8 @@ export const getExternalApprovals = defineOperation<null, View>({
   permission: "rbac:write",
   effect: "read",
   handler: async (scope) => {
-    if (!scope.principal) return reject.unauthorized();
-    const person = requireBrowserSession(
-      scope.principal,
-      "Workspace approvals require an administrator session",
-    );
+    const person = readingAdministrator(scope.principal, scope.tenant_id);
     if (isRejection(person)) return person;
-    if (!person.roles.includes("admin") || person.tenant_id !== scope.tenant_id)
-      return reject.status(403, "forbidden", "Tenant administrator required");
     return externalPolicyView(scope.db, scope.tenant_id);
   },
   http: {
@@ -108,6 +104,8 @@ export const getExternalApprovals = defineOperation<null, View>({
     path,
     tags,
     response: output,
+    description:
+      "Administrators read the rules with any credential: a browser session, an API key or an MCP OAuth token.",
     errors: { 403: "Administrator required" },
     toInput: () => null,
     toBody: (v) => v,
@@ -119,14 +117,8 @@ export const putExternalApprovals = defineOperation<z.infer<typeof update>, View
   effect: "write",
   audit: AuditAction.WORKSPACE_EXTERNAL_APPROVALS_CHANGED,
   async handler(scope, input) {
-    if (!scope.principal) return reject.unauthorized();
-    const person = requireBrowserSession(
-      scope.principal,
-      "Workspace approvals require an administrator session",
-    );
+    const person = applyingAdministrator(scope.principal, scope.tenant_id);
     if (isRejection(person)) return person;
-    if (!person.roles.includes("admin") || person.tenant_id !== scope.tenant_id)
-      return reject.status(403, "forbidden", "Tenant administrator required");
     const tenant = scope.tenant_id;
     if (input.expected_tenant_id !== tenant)
       return reject.conflict("The active workspace changed. Reload before saving.");
@@ -200,6 +192,95 @@ export const putExternalApprovals = defineOperation<z.infer<typeof update>, View
     response: output,
     errors: { 403: "Administrator required", 409: "Stale revision", 422: "Unknown target" },
     toInput: ({ json }) => json as z.infer<typeof update>,
+    toBody: (v) => v,
+  },
+});
+
+const effectiveQuery = z.object({
+  connector_id: z.string().uuid().describe("The connector the action runs on."),
+  operation: z
+    .string()
+    .min(1)
+    .max(2048)
+    .optional()
+    .describe(
+      "The action, e.g. `POST /v1/messages` (relative to the connector), an exact URL, a driver operation or an MCP tool. Omitted: the connector as a whole.",
+    ),
+});
+const decision = z.object({
+  decided_by: z
+    .enum(["rule", "default"])
+    .describe(
+      "rule: a stored row decides. default: no row matches and the built-in default applies.",
+    ),
+  mode: z.enum(["ask", "allow"]),
+  level: z
+    .enum(["action", "connector", "driver", "workspace"])
+    .nullable()
+    .describe("The level of the deciding row; null for the default."),
+  rule: ApprovalRuleRowSchema.nullable(),
+});
+const effectiveOutput = z
+  .object({
+    tenant_id: z.string().uuid(),
+    revision: z.number().int(),
+    target: z.object({
+      area: z.string(),
+      connector_id: z.string().uuid(),
+      operation: z.string().nullable(),
+    }),
+    operational: decision,
+    egress: decision,
+  })
+  .openapi("WorkspaceEffectiveApproval");
+type EffectiveInput = z.infer<typeof effectiveQuery>;
+export type EffectiveApprovalView = z.infer<typeof effectiveOutput>;
+
+export const getEffectiveApproval = defineOperation<EffectiveInput, EffectiveApprovalView>({
+  id: "workspace.external_approvals.effective",
+  summary: "Read which approval rule decides one connector action, and at which level",
+  permission: "rbac:write",
+  effect: "read",
+  async handler(scope, input) {
+    const person = readingAdministrator(scope.principal, scope.tenant_id);
+    if (isRejection(person)) return person;
+    const tenant = scope.tenant_id;
+    const view = await externalPolicyView(scope.db, tenant);
+    const connector = view.catalog.find((c) => c.id === input.connector_id);
+    if (!connector) return reject.unprocessable("Unknown approval target");
+    const [target] = await withConnectorUrls(scope.db, tenant, [
+      {
+        area: connector.area as View["areas"][number],
+        connector_id: connector.id,
+        operation: input.operation ?? null,
+        mode: "ask" as const,
+      },
+    ]);
+    const operation = target?.operation ?? null;
+    const policy = await readExternalPolicy(scope.db, tenant);
+    const decided = effectiveApproval(
+      policy.rules,
+      { area: connector.area, connector_id: connector.id, operation },
+      operationWrites(connector.area, operation),
+    );
+    return {
+      tenant_id: tenant,
+      revision: policy.revision,
+      target: { area: connector.area, connector_id: connector.id, operation },
+      operational: decided.operational,
+      egress: decided.egress,
+    };
+  },
+  http: {
+    method: "get",
+    path: `${path}/effective`,
+    tags,
+    query: effectiveQuery,
+    response: effectiveOutput,
+    description:
+      "The row that decides the action for the operational class and for Egress, with its level (action, connector, driver or workspace). Without a matching row the default applies: Egress asks, a write asks, a read runs.",
+    errors: { 403: "Administrator required", 422: "Unknown target" },
+    toInput: ({ query }) => query as EffectiveInput,
     toBody: (v) => v,
   },
 });

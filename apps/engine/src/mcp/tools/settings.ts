@@ -13,6 +13,12 @@ import {
 } from "../../runtime-config/settings-read.ts";
 import { writeSetting } from "../../runtime-config/settings-write.ts";
 
+export {
+  invokeReadApprovalRules,
+  SUBKIT_APPROVAL_RULES_TOOL_NAME,
+  subkitApprovalRulesMcpTool,
+} from "./approval-rules.ts";
+
 export const SUBKIT_SETTINGS_TOOL_NAME = "subkit_settings";
 export const SUBKIT_UPDATE_SETTING_TOOL_NAME = "subkit_update_setting";
 
