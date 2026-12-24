@@ -21,8 +21,7 @@ await runCommand(profileCommand, {
 });
 await runCommand(profileCommand, { rawArgs: ["use", "journey"] });
 writeFileSync(join(barrier, me), "ready");
-const until = Date.now() + 20_000;
-while (!existsSync(join(barrier, other)) && Date.now() < until) await Bun.sleep(10);
+for (let wait = 0; wait < 2000 && !existsSync(join(barrier, other)); wait++) await Bun.sleep(10);
 const profile = resolveProfile();
 quiet(JSON.stringify({ engine_url: profile.engine_url, active: loadConfig().active_profile }) + "\\n");
 `;
