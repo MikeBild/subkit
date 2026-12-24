@@ -103,6 +103,8 @@ An AI client or an API key never changes approval rules on its own. From MCP, th
 
 A proposal that only tightens a rule needs the same confirmation. Invalid input is refused before anything is stored, with the same answer as in the Cockpit: `422` for an unknown target, `400` for a body that does not match, and `409 conflict` when the `revision` is no longer current. A proposal nobody decides expires like every other approval after 24 hours.
 
+The approval page shows each changed rule as old mode → new mode, who proposed the change and from which surface. Only an administrator of the workspace, signed in in the browser, can approve it; approving applies the change exactly like **Save rules** in the Cockpit, and declining discards it. The audit trail records the same `workspace.external_approvals_changed` or `workspace.approval_classes_changed` entry as a change in the Cockpit, plus `proposal_id`, `proposed_by` and `proposed_via` (`mcp`, `cli` or `http`). A proposal carries the revision it was made against: if the rules changed in the meantime, for example because another proposal was approved first, approving answers `409`, nothing is applied, and the page links to the rules so you can propose the change again. If a connector the proposal names was deleted, approving answers `422`.
+
 ### The approval link from an AI client
 
 When an AI client such as Claude or ChatGPT calls a tool over MCP that needs a decision, SubKit returns a link to `/v1/tool-approvals/decide`. The page names the tool in its title, for example `Allow delete_connector on GitHub QA (github-qa) once?`, and shows:

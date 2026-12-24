@@ -1,18 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/client";
 import { z } from "zod";
-import {
-  actorOfPrincipal,
-  ClassesUpdateSchema,
-  getApprovalClasses,
-  getEffectiveApproval,
-  getExternalApprovals,
-  isRejection,
-  type OperationScope,
-  putApprovalClasses,
-  putExternalApprovals,
-  type Rejection,
-  RulesUpdateSchema,
-} from "../../api/index.ts";
+import type { OperationScope, Rejection } from "../../api/index.ts";
 import type { ResolvedPrincipal } from "../../auth/index.ts";
 import type { Db } from "../../db/index.ts";
 import { can, denialHint } from "../../rbac/index.ts";
@@ -20,6 +8,8 @@ import type { ToolEnvelope } from "../../tools/index.ts";
 import { zodToJsonSchema7 } from "../json-schema.ts";
 
 export const SUBKIT_APPROVAL_RULES_TOOL_NAME = "subkit_approval_rules";
+
+const operations = () => import("../../api/index.ts");
 
 const ReadApprovalRulesInput = z
   .object({
@@ -63,7 +53,7 @@ async function permissionRefusal(
   db: Db,
   principal: ResolvedPrincipal,
 ): Promise<ToolEnvelope | null> {
-  const permission = getExternalApprovals.permission;
+  const permission = (await operations()).getExternalApprovals.permission;
   if (!permission) return null;
   const decision = await can(db, { tenant_id: principal.tenant_id, principal, permission });
   if (decision.allow) return null;
@@ -79,7 +69,7 @@ function mcpScope(ctx: { db: Db; principal: ResolvedPrincipal }): OperationScope
     db: ctx.db,
     tenant_id: ctx.principal.tenant_id,
     principal: ctx.principal,
-    actor: actorOfPrincipal(ctx.principal),
+    actor: { id: ctx.principal.id, type: ctx.principal.kind },
     request_source: "mcp",
   };
 }
@@ -96,6 +86,8 @@ export async function invokeReadApprovalRules(
   const refused = await permissionRefusal(ctx.db, ctx.principal);
   if (refused) return refused;
   const scope = mcpScope(ctx);
+  const { getApprovalClasses, getEffectiveApproval, getExternalApprovals, isRejection } =
+    await operations();
   const rules = await getExternalApprovals.handler(scope, null);
   if (isRejection(rules)) return failure(rules.code, rules.message);
   const classes = await getApprovalClasses.handler(scope, null);
@@ -114,15 +106,35 @@ export const SUBKIT_PROPOSE_APPROVAL_CHANGE_TOOL_NAME = "subkit_propose_approval
 
 const ProposeApprovalChangeInput = z
   .object({
-    rules: RulesUpdateSchema.omit({ expected_tenant_id: true })
-      .extend({ adopt: RulesUpdateSchema.shape.adopt.optional() })
+    rules: z
+      .object({
+        revision: z.number().int().nonnegative(),
+        rules: z
+          .array(
+            z.object({
+              class: z.literal("egress").optional(),
+              area: z.string(),
+              connector_id: z.string().uuid().nullable(),
+              operation: z.string().nullable(),
+              mode: z.enum(["ask", "allow"]),
+            }),
+          )
+          .max(4096),
+        adopt: z.array(z.string().uuid()).max(4096).optional(),
+      })
       .optional()
       .describe(
         "The complete new rule list, as PUT /v1/workspace/approval-rules takes it, with the revision you read.",
       ),
-    classes: ClassesUpdateSchema.optional().describe(
-      "A preset ({profile}) or ask/allow per kind ({classes}), as PUT /v1/workspace/approval-classes takes it.",
-    ),
+    classes: z
+      .union([
+        z.object({ profile: z.enum(["careful", "standard", "quick"]) }),
+        z.object({ classes: z.record(z.string(), z.enum(["ask", "allow"])) }),
+      ])
+      .optional()
+      .describe(
+        "A preset ({profile}) or ask/allow per kind ({classes}), as PUT /v1/workspace/approval-classes takes it.",
+      ),
   })
   .strict();
 
@@ -168,14 +180,26 @@ export async function invokeProposeApprovalChange(
   const refused = await permissionRefusal(ctx.db, ctx.principal);
   if (refused) return refused;
   const scope = mcpScope(ctx);
-  const outcome = rules
-    ? await putExternalApprovals.handler(scope, {
+  const api = await operations();
+  const body = rules
+    ? api.RulesUpdateSchema.safeParse({
         expected_tenant_id: scope.tenant_id,
         revision: rules.revision,
         rules: rules.rules,
         adopt: rules.adopt ?? [],
       })
-    : await putApprovalClasses.handler(scope, classes as NonNullable<typeof classes>);
-  if (isRejection(outcome)) return proposalEnvelope(outcome);
+    : api.ClassesUpdateSchema.safeParse(classes);
+  if (!body.success)
+    return {
+      status: "error",
+      error_code: "bad_request",
+      message: "request validation failed",
+      details: body.error.flatten(),
+    };
+  const outcome =
+    "expected_tenant_id" in body.data
+      ? await api.putExternalApprovals.handler(scope, body.data)
+      : await api.putApprovalClasses.handler(scope, body.data);
+  if (api.isRejection(outcome)) return proposalEnvelope(outcome);
   return failure("unexpected_apply", "The change was applied without a browser confirmation.");
 }

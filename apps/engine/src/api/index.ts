@@ -106,6 +106,7 @@ export {
   getApprovalClasses,
   putApprovalClasses,
 } from "./operations/approval-classes.ts";
+export { applyApprovalProposal } from "./operations/approval-proposal-apply.ts";
 export {
   type ApprovalProposalArgs,
   WORKSPACE_APPROVAL_CHANGE_TOOL,

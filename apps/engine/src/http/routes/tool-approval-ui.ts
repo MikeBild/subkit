@@ -8,6 +8,7 @@ import {
   APPROVAL_PORTAL_PATH,
   type ApprovalAction,
   type ApprovalActionTarget,
+  type ApprovalChangePreview,
   type ApprovalPortalView,
   type ApprovalSubject,
   isExternalRequestTool,
@@ -191,12 +192,15 @@ function portalPage(look: PageLook, body: string, opts: { wide?: boolean; footer
 
 export type DecisionResultKind = "allowed" | "declined" | "expired" | "answered" | "problem";
 
+export type DecisionStatus = 200 | 400 | 403 | 409 | 422;
+
 export interface DecisionResult {
   kind: DecisionResultKind;
   title: string;
   sentence: string;
   next: string;
-  status?: 200 | 400;
+  status?: DecisionStatus;
+  action?: { readonly href: string; readonly label: string };
   conversationId?: string | null;
   executionId?: string | null;
 }
@@ -287,7 +291,7 @@ function resultIcon(kind: DecisionResultKind): string {
 export function decisionResultPage(
   look: PageLook,
   result: DecisionResult,
-): { html: string; status: 200 | 400 } {
+): { html: string; status: DecisionStatus } {
   const copy = approvalCopy(look.locale).result;
   const primary = result.conversationId
     ? `<a class="button primary" href="/cockpit/chat/${encodeURIComponent(result.conversationId)}" data-testid="decision-chat-link">${escapeHtml(copy.toChat)}</a>`
@@ -296,6 +300,9 @@ export function decisionResultPage(
     ? `<a class="link" href="/cockpit/runs/${encodeURIComponent(result.executionId)}" data-testid="decision-run-link">${escapeHtml(copy.viewRun)}</a>`
     : "";
   const role = result.kind === "problem" ? "alert" : "status";
+  const action = result.action
+    ? `<a class="button outline" href="${escapeHtml(result.action.href)}" data-testid="decision-action">${escapeHtml(result.action.label)}</a>`
+    : "";
   return {
     status: result.status ?? 200,
     html: renderSinglePage({
@@ -303,7 +310,7 @@ export function decisionResultPage(
       surface: "auth",
       attributes: ' data-approval-product="subkit"',
       styles: RESULT_STYLES,
-      body: `<div class="result" role="${role}" data-testid="decision-result" data-result-kind="${result.kind}">${resultIcon(result.kind)}<h1 data-sk-slot="auth-heading">${escapeHtml(result.title)}</h1><p class="result-what" data-testid="decision-sentence">${escapeHtml(result.sentence)}</p><p class="muted" data-testid="decision-next">${escapeHtml(result.next)}</p></div><div class="result-actions" data-sk-slot="failure-actions">${primary}${run}</div>`,
+      body: `<div class="result" role="${role}" data-testid="decision-result" data-result-kind="${result.kind}">${resultIcon(result.kind)}<h1 data-sk-slot="auth-heading">${escapeHtml(result.title)}</h1><p class="result-what" data-testid="decision-sentence">${escapeHtml(result.sentence)}</p><p class="muted" data-testid="decision-next">${escapeHtml(result.next)}</p></div><div class="result-actions" data-sk-slot="failure-actions">${action}${primary}${run}</div>`,
     }),
   };
 }
@@ -387,6 +394,19 @@ export function problemResult(
     next: result.nothingDecided,
     status: 400,
   };
+}
+
+export function approvalChangeSection(proposal: ApprovalChangePreview, copy: ApprovalCopy): string {
+  const words = copy.ruleChange;
+  const rows = proposal.change.changes.map((row) => {
+    const key = "rule_id" in row ? row.rule_id : row.class;
+    const label = proposal.labels[key] ?? key;
+    return `<li data-testid="rule-change-row"><span>${escapeHtml(label)}</span>: <span class="mono">${escapeHtml(words.modes[row.from])}</span> → <span class="mono strong">${escapeHtml(words.modes[row.to])}</span></li>`;
+  });
+  const list = rows.length
+    ? `<ul class="plain stack">${rows.join("")}</ul>`
+    : `<p class="muted">${escapeHtml(words.noChange)}</p>`;
+  return `<section class="stack" aria-labelledby="rule-change-title" data-testid="rule-change"><h2 id="rule-change-title">${escapeHtml(words.rows)}</h2>${list}<dl class="facts"><dt>${escapeHtml(words.proposedBy)}</dt><dd>${escapeHtml(proposal.proposed_by.label)}</dd><dt>${escapeHtml(words.via)}</dt><dd>${escapeHtml(words.surfaces[proposal.proposed_via])}</dd></dl></section>`;
 }
 
 export function buildApprovalDecisionHtml(
@@ -518,10 +538,11 @@ ${review ? `<dt>${copy.attempts}</dt><dd>${escapeHtml(copy.attemptsValue.replace
       ? `<section class="stack" aria-labelledby="inputs-title"><h2 id="inputs-title">${copy.inputs}</h2>${shownInputs.length > 0 ? `<dl class="facts">${shownInputs.map((input) => `<dt class="mono">${visible(input.key)}</dt><dd class="mono">${visible(input.value)}</dd>`).join("")}</dl>` : ""}${action.omitted_inputs > 0 ? `<p class="muted">${escapeHtml(copy.inputsOmitted.replace("{count}", String(action.omitted_inputs)))}</p>` : ""}</section>`
       : "";
   const hidden = `<input type="hidden" name="grant" value="${escapeHtml(grant)}"><input type="hidden" name="csrf_token" value="${escapeHtml(csrfToken)}">`;
+  const proposal = view.preview?.approval_change;
   const language = `<form method="POST" action="${escapeHtml(actionPath)}" aria-label="${copy.language}">${hidden}<button class="button ghost" type="submit" name="language" value="de" lang="de" aria-pressed="${locale === "de"}">Deutsch</button><button class="button ghost" type="submit" name="language" value="en" lang="en" aria-pressed="${locale === "en"}">English</button></form>`;
   return portalPage(
     look,
-    `${pageHead({ title, slot: "auth-heading", line: durable ? copy.egressIntro : copy.intro, chip: { tone: "warning", word: copy.pending } })}
+    `${proposal ? `${pageHead({ title: copy.ruleChange.title, slot: "auth-heading", line: copy.ruleChange.intro, chip: { tone: "warning", word: copy.pending } })}${approvalChangeSection(proposal, copy)}` : pageHead({ title, slot: "auth-heading", line: durable ? copy.egressIntro : copy.intro, chip: { tone: "warning", word: copy.pending } })}
 <dl class="facts">${glance}</dl>${inputs}${boundRequests.length === 0 && !subject && !action ? `<p class="muted">${copy.unknownEffect}</p>` : ""}${why}
 <details><summary>${copy.details}</summary><div class="stack">
 <p>${copy.contextNote}</p>

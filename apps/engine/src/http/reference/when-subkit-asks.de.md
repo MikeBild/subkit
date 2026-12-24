@@ -103,6 +103,8 @@ Ein KI-Client oder ein API-Schlüssel ändert Freigaberegeln nie allein. Über M
 
 Auch ein Vorschlag, der eine Regel nur verschärft, braucht dieselbe Bestätigung. Ungültige Eingaben werden abgelehnt, bevor etwas gespeichert wird, mit derselben Antwort wie im Cockpit: `422` für ein unbekanntes Ziel, `400` für einen unpassenden Body und `409 conflict`, wenn die `revision` nicht mehr aktuell ist. Ein Vorschlag, über den niemand entscheidet, läuft wie jede andere Freigabe nach 24 Stunden ab.
 
+Die Freigabeseite zeigt jede geänderte Regel als alter Modus → neuer Modus, wer die Änderung vorgeschlagen hat und über welche Oberfläche. Nur ein Administrator des Arbeitsbereichs, im Browser angemeldet, kann sie annehmen; Annehmen übernimmt die Änderung genau wie **Regeln speichern** im Cockpit, Ablehnen verwirft sie. Das Audit-Protokoll hält denselben Eintrag `workspace.external_approvals_changed` oder `workspace.approval_classes_changed` fest wie eine Änderung im Cockpit, dazu `proposal_id`, `proposed_by` und `proposed_via` (`mcp`, `cli` oder `http`). Ein Vorschlag trägt die Revision, auf der er beruht: Haben sich die Regeln inzwischen geändert, etwa weil zuerst ein anderer Vorschlag angenommen wurde, antwortet das Annehmen mit `409`, nichts wird übernommen, und die Seite verlinkt die Regeln, damit du die Änderung erneut vorschlagen kannst. Wurde ein Connector, den der Vorschlag nennt, gelöscht, antwortet das Annehmen mit `422`.
+
 ### Der Freigabe-Link aus einem KI-Client
 
 Ruft ein KI-Client wie Claude oder ChatGPT über MCP ein Tool auf, das eine Entscheidung braucht, gibt SubKit einen Link auf `/v1/tool-approvals/decide` zurück. Die Seite nennt das Tool im Titel, zum Beispiel `„delete_connector“ für GitHub QA (github-qa) einmal erlauben?`, und zeigt:

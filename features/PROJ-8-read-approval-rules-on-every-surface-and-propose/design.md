@@ -16,7 +16,8 @@ New / changed
 - `GET /v1/workspace/approval-rules/effective?connector_id=&operation=`: the effective rule for one target.
 - MCP tool `subkit_approval_rules` (admin mode, read): rules, classes and, with `connector_id`, the effective rule. It calls the same operation handlers as HTTP.
 - CLI `subkit settings approvals [rules|classes|effective]`: calls the HTTP routes.
-- Part 2: proposals (`PUT` without a browser session, MCP `subkit_propose_approval_rules`, CLI `subkit settings approvals propose`), stored as a tool approval of the pseudo tool `workspace_approval_change`, applied on approval through the same apply function as `PUT`.
+- Proposals: `PUT` without a browser session, MCP `subkit_propose_approval_change` and CLI `subkit settings approvals propose rules|classes` validate like `PUT` and store a tool approval of the pseudo tool `workspace_approval_change` (`api/operations/approval-proposals.ts`). The change, its per-row labels, the proposing actor and the surface travel in the encrypted approval preview.
+- Approval page (`http/routes/tool-approvals.ts`, `tool-approval-ui.ts`): renders old mode → new mode per row; on approve it checks the approver is a workspace administrator and applies the change through `applyApprovalProposal` (`api/operations/approval-proposal-apply.ts`) before granting; a stale base answers `409`, an invalid target `422`, both with a link back to the rules.
 
 ## Types and functions (pure core)
 
@@ -52,7 +53,7 @@ applyingAdministrator(principal, tenant_id): ResolvedPrincipal | Rejection  // +
 - `identity/core/effective-approval.test.ts` — AC-2: action, connector, driver, workspace and default levels for the operational class and Egress.
 - `http/routes/workspace-approvals-read.test.ts` — AC-1: browser session (Cockpit), API key and the MCP tool return the same rules, revision and classes; AC-2: the effective route answers the same as the MCP tool; AC-8: a member gets `403 forbidden` on HTTP and MCP; unknown connector answers `422` on both.
 - CLI client test — AC-1: `approvalRules()`, `approvalClasses()`, `effectiveApproval()` against the test server equal the HTTP answer.
-- Part 2: AC-3..AC-7 in a proposal test (proposal stored, nothing applied, `409 approval_required`; approval applies with the audit entry plus `proposal_id`, `proposed_by`, `surface`; stale revision `409`; invalid input `422` before storing).
+- `mcp/tests/approval-rules-propose.mcp.test.ts` — AC-3, AC-6, AC-7, AC-8 (proposing); `mcp/tests/approval-rules-approve.mcp.test.ts` — AC-4, AC-5, AC-6 and the edge cases (decline, member approver, two proposals, deleted connector). Originally planned as: AC-3..AC-7 in a proposal test (proposal stored, nothing applied, `409 approval_required`; approval applies with the audit entry plus `proposal_id`, `proposed_by`, `surface`; stale revision `409`; invalid input `422` before storing).
 
 ## Decisions
 - Read access widened on the existing `GET` routes instead of new read routes: the Cockpit and every other surface share one contract (AC-1 parity).

@@ -3,6 +3,7 @@ import type { ResolvedPrincipal } from "../../auth/index.ts";
 import {
   type ApprovalChange,
   type ProposalSurface,
+  ruleTargetLabel,
   summarizeApprovalChange,
 } from "../../identity/index.ts";
 import { requestApproval } from "../../tools/index.ts";
@@ -46,6 +47,17 @@ export async function proposeApprovalChange(
     approval_class: "settings_rights",
     execution_mode: null,
     args: args as unknown as Record<string, unknown>,
+    approval_change: {
+      change,
+      summary,
+      proposed_by: { id: person.id, label: person.email ?? person.id },
+      proposed_via,
+      labels: Object.fromEntries(
+        change.kind === "rules"
+          ? change.changes.map((row) => [row.rule_id, ruleTargetLabel(row, names)])
+          : change.changes.map((row) => [row.class, row.class]),
+      ),
+    },
   });
   return reject.conflict(
     `An administrator must confirm this change in the browser: ${summary}`,
