@@ -110,6 +110,7 @@ export {
   revokeApprovalRuleOperation,
 } from "./operations/approval-rules.ts";
 export {
+  dismissAttentionOperation,
   snoozeAttentionOperation,
   unsnoozeAttentionOperation,
 } from "./operations/attention-snooze.ts";

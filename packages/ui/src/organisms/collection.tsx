@@ -42,6 +42,7 @@ export interface CollectionLoadMore {
 export interface CollectionBulkAction<T> {
   id: string;
   label: string;
+  applies?: ((item: T) => boolean) | undefined;
   onAction(selected: readonly T[]): void;
 }
 
@@ -456,20 +457,22 @@ export function Collection<T>({
           <span className="font-semibold" aria-live="polite">
             {c.selected(result.selected.length)}
           </span>
-          {bulkActions.map((action) => (
-            <Button
-              key={action.id}
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                action.onAction(result.selected);
-                model.clearSelection();
-              }}
-            >
-              {action.label}
-            </Button>
-          ))}
+          {bulkActions
+            .filter(({ applies }) => !applies || result.selected.every(applies))
+            .map((action) => (
+              <Button
+                key={action.id}
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  action.onAction(result.selected);
+                  model.clearSelection();
+                }}
+              >
+                {action.label}
+              </Button>
+            ))}
           <Button
             type="button"
             size="sm"

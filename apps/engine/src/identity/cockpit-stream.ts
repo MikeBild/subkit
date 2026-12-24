@@ -13,10 +13,10 @@ import {
 } from "../pubsub/index.ts";
 
 interface StreamFamily {
-  permission: string;
+  permission: string | null;
   channel: OutboxChannel;
   types?: readonly string[];
-  owner_scoped?: "task" | "device" | "confirmation";
+  owner_scoped?: "task" | "device" | "confirmation" | "person";
 }
 
 export interface CockpitStreamViewer {
@@ -34,6 +34,7 @@ const RESOURCE_TYPES_BY_PERMISSION = {
   device: RESOURCE_CHANGE_TYPES.filter((type) => type.startsWith("device.")),
   execution: RESOURCE_CHANGE_TYPES.filter((type) => type.startsWith("execution.")),
   confirmation: RESOURCE_CHANGE_TYPES.filter((type) => type.startsWith("local.")),
+  person: RESOURCE_CHANGE_TYPES.filter((type) => type.startsWith("attention.")),
 };
 
 const LIST_CHANGE_FAMILIES = [
@@ -98,6 +99,12 @@ export const COCKPIT_STREAM_FAMILIES: readonly StreamFamily[] = [
     channel: "resource.lifecycle",
     types: RESOURCE_TYPES_BY_PERMISSION.confirmation,
     owner_scoped: "confirmation",
+  },
+  {
+    permission: null,
+    channel: "resource.lifecycle",
+    types: RESOURCE_TYPES_BY_PERMISSION.person,
+    owner_scoped: "person",
   },
   ...LIST_CHANGE_FAMILIES.map(({ permission, type }) => ({
     permission,
@@ -218,6 +225,16 @@ function ownConfirmationEvent(viewer_id: string): SQL {
 
 const CONFIRMATION_TYPES = RESOURCE_TYPES_BY_PERMISSION.confirmation;
 
+const PERSON_TYPES = RESOURCE_TYPES_BY_PERMISSION.person;
+const VIEWER_SCOPED_TYPES = [...CONFIRMATION_TYPES, ...PERSON_TYPES];
+
+function personCond(viewer: CockpitStreamViewer | undefined): SQL {
+  const viewer_id = viewer?.viewer_id ?? null;
+  return viewer_id === null
+    ? sql`false`
+    : sql`coalesce(${events.payload} ->> 'user_id', ${viewer_id}) = ${viewer_id}`;
+}
+
 function confirmationCond(viewer: CockpitStreamViewer | undefined): SQL {
   const viewer_id = viewer?.viewer_id ?? null;
   return viewer_id === null ? sql`false` : ownConfirmationEvent(viewer_id);
@@ -228,6 +245,8 @@ function familyCond(family: StreamFamily, viewer: CockpitStreamViewer | undefine
   const owner = viewer?.task_owner_id ?? null;
   if (family.owner_scoped === "confirmation")
     return and(channel, inArray(events.type, [...(family.types ?? [])]), confirmationCond(viewer));
+  if (family.owner_scoped === "person")
+    return and(channel, inArray(events.type, [...PERSON_TYPES]), personCond(viewer));
   if (family.types) {
     const own =
       owner === null
@@ -236,24 +255,27 @@ function familyCond(family: StreamFamily, viewer: CockpitStreamViewer | undefine
     return and(channel, inArray(events.type, [...family.types]), ...own);
   }
   if (family.channel !== "resource.lifecycle") return channel;
-  const confirmation = and(inArray(events.type, [...CONFIRMATION_TYPES]), confirmationCond(viewer));
+  const viewerScoped = or(
+    and(inArray(events.type, [...CONFIRMATION_TYPES]), confirmationCond(viewer)),
+    and(inArray(events.type, [...PERSON_TYPES]), personCond(viewer)),
+  );
   if (viewer?.task_owner_id === null)
-    return and(channel, or(notInArray(events.type, [...CONFIRMATION_TYPES]), confirmation));
+    return and(channel, or(notInArray(events.type, VIEWER_SCOPED_TYPES), viewerScoped));
   const own =
     owner === null
       ? []
       : [
           and(
-            notInArray(events.type, [...CONFIRMATION_TYPES]),
+            notInArray(events.type, VIEWER_SCOPED_TYPES),
             or(ownTaskEvent(owner), ownDeviceEvent(owner)),
           ),
         ];
   return and(
     channel,
     or(
-      notInArray(events.type, [...OWNER_SCOPED_TYPES, ...CONFIRMATION_TYPES]),
+      notInArray(events.type, [...OWNER_SCOPED_TYPES, ...VIEWER_SCOPED_TYPES]),
       ...own,
-      confirmation,
+      viewerScoped,
     ),
   );
 }
@@ -265,9 +287,10 @@ export function cockpitStreamConds(
 ): SQL[] | null {
   const admitted = COCKPIT_STREAM_FAMILIES.filter(
     (family) =>
-      permissions.has(family.permission) &&
+      (family.permission === null || permissions.has(family.permission)) &&
       (!family.owner_scoped || viewer) &&
-      (family.owner_scoped !== "confirmation" || Boolean(viewer?.viewer_id)),
+      ((family.owner_scoped !== "confirmation" && family.owner_scoped !== "person") ||
+        Boolean(viewer?.viewer_id)),
   ).map((family) =>
     family.owner_scoped
       ? familyCond(family, viewer)

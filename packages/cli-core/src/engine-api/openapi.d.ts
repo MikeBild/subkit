@@ -29032,6 +29032,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/attention/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide one attention item for the signed-in person until it changes
+         * @description Moves the item from `items` to `snoozed` in the attention list of this person only, and holds back its push notification. Other people still see it. The item returns as soon as it changes: a new failure, hold or status change, another version or deadline, more open proposals, or another class or reason. An item that carries neither a time nor a deadline returns after 7 days, any other after a year at the latest. `attention.unsnooze` shows it again at once. An item that is no longer listed answers with `snoozed: false`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DismissAttentionBody"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AttentionSnooze"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description person_required — only a person snoozes an attention item */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/attention/unsnooze": {
         parameters: {
             query?: never;
@@ -46419,7 +46480,7 @@ export interface components {
                 next_run_at: string | null;
             } | null;
             items: components["schemas"]["AttentionItem"][];
-            /** @description Items the caller snoozed. They are not in `items`, raise no push notification, and return when the snooze ends or the item changes class or reason. */
+            /** @description Items the caller snoozed or dismissed. They are not in `items`, raise no push notification, and return when the snooze ends or the item changes class or reason; a dismissed one also when it changes in any other way, such as a new failure. */
             snoozed: components["schemas"]["SnoozedAttentionItem"][];
         };
         AttentionItem: {
@@ -46480,6 +46541,8 @@ export interface components {
                 skills?: number;
                 /** @description Collected intake items (clips and session learnings) awaiting review. They are not knowledge or skills until a person confirms a proposal. */
                 intake?: number;
+                /** @description How many rows the Inbox shows for this intake: clips from one source share a row, support items and clips without a source have their own. */
+                intake_entries?: number;
                 /** @description The intake awaiting review per category, largest first. Counts only, never item contents; the counts sum to intake together with intake_categories_omitted. */
                 intake_by_category?: {
                     category: string;
@@ -46493,6 +46556,8 @@ export interface components {
                 missed_runs?: number;
             };
             since: string | null;
+            /** @description When a workflow last failed or was held. A dismissed item returns when it moves on. */
+            changed_at?: string;
             deadline: string | null;
             /** @description Residual engine wording, or null. Show it as the engine's wording. */
             detail: string | null;
@@ -46531,6 +46596,11 @@ export interface components {
             /** @description `<id>|<class>|<reason>`; pass it to attention.unsnooze. */
             attention_key: string;
             snoozed_until: string;
+            /**
+             * @description Present when the caller dismissed the item: it returns once it changes.
+             * @enum {boolean}
+             */
+            dismissed?: true;
         };
         AttentionSnooze: {
             attention_key: string;
@@ -46545,6 +46615,10 @@ export interface components {
              * @description When the item shows again.
              */
             until: string;
+        };
+        DismissAttentionBody: {
+            /** @description The item to hide: `<id>|<class>|<reason>` of an attention item. When the item changes class or reason it shows again. */
+            attention_key: string;
         };
         UnsnoozeAttentionBody: {
             /** @description The item to hide: `<id>|<class>|<reason>` of an attention item. When the item changes class or reason it shows again. */

@@ -13,7 +13,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createConnector, engineClient, overviewPage, engineLogLines, runApprovedRequest,
   workspaceAdmin } from '../../lib/attention-journey.mjs';
-import { collectedCount, EXPECTATION, FLIPPED, liveDecision } from './decide.mjs';
+import { EXPECTATION, FLIPPED, liveDecision } from './decide.mjs';
 import { expectedInboxNames, openOverviewNavigation, renderedOverviewCount, overviewLoaded, overviewRows, inboxPath } from './inbox.mjs';
 import { attentionRequests, watchOverviewNetwork } from './timeline.mjs';
 
@@ -65,7 +65,7 @@ try {
   for (let i = 1; i <= 21; i++) connectors.push(await createConnector(ctx, { name: `QA-12 burst plain ${i}`, slug: `qa12-burst-plain-${i}`, baseUrl: env.QA_VENDOR }));
 
   // Hide one existing entry for this user before opening the overview. Restoring
-  // it during the burst changes the list but preserves the collected-item badge and leaves the reader and
+  // it during the burst raises the list and the badge by one and leaves the reader and
   // administrator looking at the same final set.
   const fixtureIds = [];
   for (const [index, title, source] of [
@@ -88,7 +88,10 @@ try {
   const snooze = await http('/v1/attention/snooze', { method: 'POST', key: admin.key,
     body: { attention_key: attentionKey, until: new Date(Date.now() + 3600000).toISOString() } });
   check('F-19 snooze initial entry', 200, snooze.status);
-  const beforeCount = collectedCount(initial.result.items);
+  const initialIntake = await http('/v1/intake/items', { key: admin.key });
+  check('F-19 initial intake readback', 200, initialIntake.status);
+  const beforeCount = expectedInboxNames(initial.result.items.filter(item => item.id !== target.id),
+    initialIntake.result.items).length;
   const { context, page } = await overviewPage({ browser, base, admin, recordStream: true });
   const { events, fetches, statuses, errors } = await watchOverviewNetwork(await context.newCDPSession(page));
   await page.goto(base + inboxPath(admin.cockpit));

@@ -61,6 +61,23 @@ Skills, knowledge sources, items in the **Inbox** and files that contain Markdow
 2. Under **View**, choose between **Rendered** and **Markdown**. **Rendered** shows the formatted text, **Markdown** the source for reading and copying.
 3. In longer documents, jump to a heading through **Contents**. The table of contents appears from three headings on when the column is wide enough.
 
+### Mark an entry as done
+
+The number next to **Inbox** is the same everywhere: in the rail on the left, in the page title, on the app icon and in the menu bar of the desktop app. It counts the rows of your inbox.
+
+1. Open the **Inbox**.
+2. Select one or more entries and choose **Done**.
+3. The entry disappears on all your devices and every number goes down.
+
+Good to know:
+
+- **Done** does not fix the cause. A failure or an approval comes back as soon as something changes, for example after a new failure. An entry without a time comes back after 7 days.
+- When you fix the cause, the entry disappears by itself, for example after an approval or once **Test connection** succeeds again.
+- Other people still see the entry.
+- Under **Archive**, choose **Show again** to bring it back.
+- Over the HTTP API, `POST /v1/attention/dismiss` with `attention_key` marks an entry as done. `POST /v1/attention/unsnooze` shows it again.
+- The audit log records who marked an entry as done.
+
 ### Show an entry again tomorrow
 
 Not every entry in the **Inbox** has to be handled right away. You can hide one until tomorrow morning. This only changes your own list.
@@ -71,6 +88,7 @@ Not every entry in the **Inbox** has to be handled right away. You can hide one 
 
 Good to know:
 
+- Collected clips cannot be moved to tomorrow. The action is not offered for them.
 - A hidden entry sends you no push notification.
 - It comes back earlier when it needs you for a different reason.
 - Over the HTTP API, `POST /v1/attention/snooze` with `attention_key` and `until` hides an entry for at most 30 days. `POST /v1/attention/unsnooze` shows it again. `GET /v1/attention` lists hidden entries under `snoozed`.

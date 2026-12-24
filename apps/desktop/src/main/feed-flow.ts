@@ -1,7 +1,7 @@
 import { app } from "electron";
 import {
   type AttentionItem,
-  needsYouCount,
+  inboxEntryCount,
   toNotifications,
   vaultApproval,
 } from "../shared/attention.ts";
@@ -143,7 +143,7 @@ export class FeedFlow {
   ): void {
     const { core } = this;
     if (core.store.data.activeProfileId !== profileId) return;
-    core.state = model.needsYou(core.state, needsYouCount(items), vaultApproval(items));
+    core.state = model.needsYou(core.state, inboxEntryCount(items), vaultApproval(items));
     const notifications = notificationsOn(core.store.data.settings)
       ? toNotifications(notify, core.locale(), summary)
       : [];

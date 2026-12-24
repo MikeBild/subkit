@@ -1,5 +1,6 @@
 import { createRoute, type OpenAPIHono } from "@hono/zod-openapi";
 import {
+  dismissAttentionOperation,
   snoozeAttentionOperation,
   toHonoRoute,
   unsnoozeAttentionOperation,
@@ -31,5 +32,6 @@ export function registerAttentionRoute(app: OpenAPIHono<AppEnv>): void {
     return c.json(await buildAttention(c.get("db"), principal), 200);
   });
   toHonoRoute(app, snoozeAttentionOperation);
+  toHonoRoute(app, dismissAttentionOperation);
   toHonoRoute(app, unsnoozeAttentionOperation);
 }

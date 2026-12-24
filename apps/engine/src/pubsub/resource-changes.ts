@@ -19,6 +19,7 @@ export const RESOURCE_CHANGE_TYPES = [
   "task.changed",
   "task.grant_changed",
   "task_run.changed",
+  "attention.changed",
   "device.online",
   "device.offline",
   "device.command",
@@ -47,6 +48,7 @@ export interface ResourceChangeIds {
   command_id?: string | null;
   confirmation_id?: string | null;
   conversation_id?: string | null;
+  user_id?: string | null;
 }
 
 export async function emitCredentialChange(
@@ -75,6 +77,14 @@ export async function emitResourceChange(
     type: input.type,
     payload,
   });
+}
+
+export async function emitAttentionChange(
+  tx: Executor,
+  tenant_id: string,
+  user_id: string,
+): Promise<void> {
+  await emitResourceChange(tx, { tenant_id, type: "attention.changed", ids: { user_id } });
 }
 
 export async function emitIntakeItemChange(
