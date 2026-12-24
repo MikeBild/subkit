@@ -239,7 +239,7 @@ Only the main frame of the signed-in server origin may call it.
 ## Tray, notifications and the shell windows
 
 The tray follows the click-dummy: open, “Needs you” with the count (also the menu bar title and
-the Dock badge), “Open live view” while something runs on the Mac, pause or resume
+the Dock badge; it counts the rows of the Cockpit inbox), “Open live view” while something runs on the Mac, pause or resume
 notifications with the time they come back (“Paused until 15:05”, or “Quiet hours until 07:00”
 while quiet hours hold banners back), launch at login, updates, quick note, settings, report a
 problem, quit. `src/shared/tray-model.ts` builds the menu as data.

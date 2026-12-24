@@ -1,4 +1,4 @@
-import { index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { tenantId } from "./_common.ts";
 import { tenants, users } from "./identity.ts";
 
@@ -11,6 +11,12 @@ export const attentionSnoozes = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     attention_key: text("attention_key").notNull(),
     snoozed_until: timestamp("snoozed_until", { withTimezone: true }).notNull(),
+    dismissed_state: jsonb("dismissed_state").$type<{
+      at: string | null;
+      deadline: string | null;
+      version: number | null;
+      open: number;
+    }>(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [

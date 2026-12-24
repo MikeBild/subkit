@@ -51638,7 +51638,7 @@
             "items": {
               "$ref": "#/components/schemas/SnoozedAttentionItem"
             },
-            "description": "Items the caller snoozed. They are not in `items`, raise no push notification, and return when the snooze ends or the item changes class or reason."
+            "description": "Items the caller snoozed or dismissed. They are not in `items`, raise no push notification, and return when the snooze ends or the item changes class or reason; a dismissed one also when it changes in any other way, such as a new failure."
           }
         },
         "required": [
@@ -51928,6 +51928,11 @@
                 "type": "integer",
                 "description": "Collected intake items (clips and session learnings) awaiting review. They are not knowledge or skills until a person confirms a proposal."
               },
+              "intake_entries": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "description": "How many rows the Inbox shows for this intake: clips from one source share a row, support items and clips without a source have their own."
+              },
               "intake_by_category": {
                 "type": "array",
                 "items": {
@@ -51970,6 +51975,10 @@
               "string",
               "null"
             ]
+          },
+          "changed_at": {
+            "type": "string",
+            "description": "When a workflow last failed or was held. A dismissed item returns when it moves on."
           },
           "deadline": {
             "type": [
@@ -52124,6 +52133,13 @@
               },
               "snoozed_until": {
                 "type": "string"
+              },
+              "dismissed": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ],
+                "description": "Present when the caller dismissed the item: it returns once it changes."
               }
             },
             "required": [
@@ -52173,6 +52189,21 @@
         "required": [
           "attention_key",
           "until"
+        ],
+        "additionalProperties": false
+      },
+      "DismissAttentionBody": {
+        "type": "object",
+        "properties": {
+          "attention_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "The item to hide: `<id>|<class>|<reason>` of an attention item. When the item changes class or reason it shows again."
+          }
+        },
+        "required": [
+          "attention_key"
         ],
         "additionalProperties": false
       },
@@ -94694,6 +94725,61 @@
           },
           "422": {
             "description": "snooze_in_past or snooze_too_long — the end lies in the past or more than 30 days ahead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/attention/dismiss": {
+      "post": {
+        "tags": [
+          "operator"
+        ],
+        "summary": "Hide one attention item for the signed-in person until it changes",
+        "description": "Moves the item from `items` to `snoozed` in the attention list of this person only, and holds back its push notification. Other people still see it. The item returns as soon as it changes: a new failure, hold or status change, another version or deadline, more open proposals, or another class or reason. An item that carries neither a time nor a deadline returns after 7 days, any other after a year at the latest. `attention.unsnooze` shows it again at once. An item that is no longer listed answers with `snoozed: false`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissAttentionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionSnooze"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "person_required — only a person snoozes an attention item",
             "content": {
               "application/json": {
                 "schema": {

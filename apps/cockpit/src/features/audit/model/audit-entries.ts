@@ -351,6 +351,7 @@ export const ACTION_KEYS: Record<string, TranslationKey> = {
   "user.notifications_paused": "audit.action.userNotificationsPaused",
   "user.notifications_resumed": "audit.action.userNotificationsResumed",
   "attention.snoozed": "audit.action.attentionSnoozed",
+  "attention.dismissed": "audit.action.attentionDismissed",
   "attention.unsnoozed": "audit.action.attentionUnsnoozed",
   "personal_note.created": "audit.action.personalNoteCreated",
   "personal_note.updated": "audit.action.personalNoteUpdated",

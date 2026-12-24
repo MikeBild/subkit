@@ -1,3 +1,4 @@
+import { attentionEntries as entriesOf, sameEntry } from "@shared/attention-entries.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { Button } from "@ui/atoms/button";
@@ -38,10 +39,12 @@ import {
   answerConversation,
   attentionInboxItem,
   attentionKey,
+  canShowTomorrow,
   clipInboxItems,
   INBOX_KIND_ICON,
   type InboxItem,
   inboxConfig,
+  snoozedInboxItem,
   sortByUrgency,
   tomorrowMorning,
 } from "@/features/inbox";
@@ -50,14 +53,18 @@ import {
   type AttentionItem,
   actionLabelKey,
   attentionDetail,
+  attentionEntries,
   attentionRow,
+  dismissAttention,
   entryActions,
   opensReviewSheet,
   type ReviewAccess,
   reviewForward,
   reviewSettles,
   reviewTarget,
+  type SnoozedAttentionItem,
   snoozeAttention,
+  unsnoozeAttention,
   vaultAttentionFacts,
 } from "@/features/overview";
 import { approveAcceptedOperations, ScheduleReviewCard } from "@/features/workflows";
@@ -103,7 +110,6 @@ function Inbox({
     enabled: canClips,
     queryFn: () => listIntakeClips(),
   });
-  const [later, setLater] = useState<ReadonlySet<string>>(new Set());
   const [archive, setArchive] = useState(false);
   const [answering, setAnswering] = useState<{ conversationId: string; title: string } | null>(
     null,
@@ -116,8 +122,8 @@ function Inbox({
   const now = useMemo(() => new Date(), []);
   const config = useMemo(() => inboxConfig(t, now), [t, now]);
   const items = useMemo(() => {
-    const open = (attention.query.data?.items ?? []).filter(
-      (item) => !attention.hidden.has(item.id) && item.reason !== "intake_collected",
+    const open = attentionEntries(attention.query.data?.items ?? [], attention.hidden).filter(
+      (item) => item.reason !== "intake_collected",
     );
     const fromAttention = open.map((item) =>
       attentionInboxItem(item, t, now.getTime(), (value) => formatDate(locale, value)),
@@ -128,54 +134,100 @@ function Inbox({
       entryHref: (id) => recordHref("intake", id),
     });
     if (archive)
-      return (archived.data?.items ?? []).map(
-        (clip): InboxItem => ({
-          id: `archive:${clip.id}`,
-          kind: clip.category === "support" ? "support" : "collected",
-          title: clip.title,
-          at: clip.updated_at,
-          action: { label: t("ibx.open"), href: recordHref("intake", clip.id) },
-          source: { type: "clips", clips: [clip] },
-        }),
-      );
-    return sortByUrgency([...fromAttention, ...fromClips]).filter((item) => !later.has(item.id));
+      return [
+        ...entriesOf(attention.query.data?.snoozed ?? []).map((item) =>
+          snoozedInboxItem(item, t, now.getTime(), dateTime),
+        ),
+        ...(archived.data?.items ?? []).map(
+          (clip): InboxItem => ({
+            id: `archive:${clip.id}`,
+            kind: clip.category === "support" ? "support" : "collected",
+            title: clip.title,
+            at: clip.updated_at,
+            action: { label: t("ibx.open"), href: recordHref("intake", clip.id) },
+            source: { type: "clips", clips: [clip] },
+          }),
+        ),
+      ];
+    return sortByUrgency([...fromAttention, ...fromClips]);
   }, [
     attention.query.data,
     attention.hidden,
     clips.data,
     archived.data,
     archive,
-    later,
+    dateTime,
     t,
     now,
     locale,
   ]);
   const model = useUrlCollection(items, config);
-  const done = async (selected: readonly InboxItem[]) => {
-    for (const item of selected) {
-      if (item.source.type === "attention") hideAttentionEntry(item.source.item);
-      else
-        await Promise.all(
-          item.source.clips.map((clip) =>
-            setIntakeClipState(clip.id, { state: "discarded", expected_version: clip.version }),
-          ),
-        );
-    }
-    await client.invalidateQueries({ queryKey: INBOX_CLIPS_KEY });
-    toast(t("ibx.doneToast", { count: selected.length }));
-  };
-  const tomorrow = async (selected: readonly InboxItem[]) => {
-    const until = tomorrowMorning(new Date());
-    await Promise.all(
-      selected.flatMap((item) =>
-        item.source.type === "attention"
-          ? [snoozeAttention({ attention_key: attentionKey(item.source.item), until })]
-          : [],
-      ),
+  const openBehind = (item: AttentionItem) => sameEntry(attention.query.data?.items ?? [], item);
+  const settle = async (
+    selected: readonly InboxItem[],
+    change: (item: InboxItem) => Promise<unknown>,
+    copy: { done: TranslationKey; failed: TranslationKey },
+  ) => {
+    const results = await Promise.allSettled(
+      selected.map(async (item) => {
+        const listed = item.source.type === "attention" ? openBehind(item.source.item) : [];
+        for (const entry of listed) hideAttentionEntry(entry);
+        try {
+          await change(item);
+        } catch (error) {
+          for (const entry of listed) restoreAttentionEntry(entry.id);
+          throw error;
+        }
+      }),
     );
-    setLater((current) => new Set([...current, ...selected.map((item) => item.id)]));
+    await Promise.all(
+      [INBOX_CLIPS_KEY, ["attention"]].map((queryKey) => client.invalidateQueries({ queryKey })),
+    );
+    const refused = results.find((result) => result.status === "rejected");
+    const settled = results.filter((result) => result.status === "fulfilled").length;
+    if (settled > 0) toast(t(copy.done, { count: settled }));
+    if (refused) reportFailure(t(copy.failed), refused.reason);
+  };
+  const done = (selected: readonly InboxItem[]) =>
+    settle(
+      selected,
+      (item) =>
+        item.source.type === "clips"
+          ? Promise.all(
+              item.source.clips.map((clip) =>
+                setIntakeClipState(clip.id, { state: "discarded", expected_version: clip.version }),
+              ),
+            )
+          : item.source.type === "attention"
+            ? Promise.all(
+                openBehind(item.source.item).map((open) => dismissAttention(attentionKey(open))),
+              )
+            : Promise.resolve(),
+      { done: "ibx.doneToast", failed: "ibx.doneFailed" },
+    );
+  const tomorrow = (selected: readonly InboxItem[]) => {
+    const until = tomorrowMorning(new Date());
+    return settle(
+      selected,
+      async (item) => {
+        if (item.source.type === "attention")
+          await Promise.all(
+            openBehind(item.source.item).map((open) =>
+              snoozeAttention({ attention_key: attentionKey(open), until }),
+            ),
+          );
+      },
+      { done: "ibx.laterToast", failed: "ibx.laterFailed" },
+    );
+  };
+  const showAgain = async (item: SnoozedAttentionItem) => {
+    try {
+      const hidden = sameEntry(attention.query.data?.snoozed ?? [], item);
+      await Promise.all(hidden.map((entry) => unsnoozeAttention(entry.attention_key)));
+    } catch (error) {
+      reportFailure(t("overview.snoozed.failed"), error);
+    }
     await client.invalidateQueries({ queryKey: ["attention"] });
-    toast(t("ibx.laterToast", { count: selected.length }));
   };
   const go = (href: string) => void navigate(routerTarget(href));
   const act = (item: InboxItem) => {
@@ -195,7 +247,17 @@ function Inbox({
     status: item.status,
     lead: INBOX_KIND_ICON[item.kind],
     meta: dateTime(item.at),
-    action: item.action ? { label: item.action.label, onAction: () => act(item) } : undefined,
+    action:
+      item.source.type === "snoozed"
+        ? {
+            label: t("overview.snoozed.showAgain"),
+            onAction: () => {
+              if (item.source.type === "snoozed") void showAgain(item.source.item);
+            },
+          }
+        : item.action
+          ? { label: item.action.label, onAction: () => act(item) }
+          : undefined,
     onOpen: item.action ? () => act(item) : undefined,
   });
   const failed = attention.query.isError && clips.isError;
@@ -208,7 +270,7 @@ function Inbox({
         title={archive ? t("ibx.archive") : t("ibx.title")}
         count={loading ? undefined : items.length}
         primary={
-          canClips ? (
+          canClips || attention.enabled ? (
             <Button
               data-testid="inbox-archive-toggle"
               type="button"
@@ -255,6 +317,7 @@ function Inbox({
               {
                 id: "tomorrow",
                 label: t("ibx.tomorrow"),
+                applies: canShowTomorrow,
                 onAction: (selected) => void tomorrow(selected),
               },
             ]}
