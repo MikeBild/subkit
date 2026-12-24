@@ -6,7 +6,7 @@ import { apiCall } from "@/api/call";
 import { respondToChatApproval } from "@/api/client";
 import { absolute, conversationHref } from "@/app/links";
 import { DataState, DetailPage, READING_MEASURE } from "@/components/cockpit/patterns";
-import { FinalRunCard } from "@/features/workflows";
+import { FinalRunCard, type FinalRunChoice } from "@/features/workflows";
 import { formatDateTime } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n-context";
 
@@ -30,6 +30,11 @@ export const FINAL_RUN_LINK_LINES = {
 
 export function finalRunGrant(search: string): string {
   return new URLSearchParams(search).get("grant")?.trim() ?? "";
+}
+
+/** The title promises only what the main click does: a run only when the card can start one. */
+export function finalRunLinkTitleKey(main: FinalRunChoice | null) {
+  return main === "run" ? "finalRunLink.title" : "finalRunLink.titleTurnOn";
 }
 
 export function FinalRunLinkPage() {
@@ -110,7 +115,7 @@ export function FinalRunLinkPage() {
       conversationId={conversationId}
       elicitationId={elicitationId}
       active
-      title={t("finalRunLink.title")}
+      title={(main) => t(finalRunLinkTitleKey(main))}
       footnote={
         resolved.expires_at ? (
           <>

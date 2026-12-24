@@ -198,7 +198,11 @@ describe("bug #1699: a finished final-run card keeps dead approve/decline/pendin
     ["run_blocked", result({ state: "blocked", execution_id: null, reason: null })],
     [
       "running",
-      result({ state: "queued", execution_id: "00000000-0000-4000-8000-000000000004", reason: null }),
+      result({
+        state: "queued",
+        execution_id: "00000000-0000-4000-8000-000000000004",
+        reason: null,
+      }),
     ],
   ] as const;
   for (const [kind, value] of cases)
@@ -206,7 +210,11 @@ describe("bug #1699: a finished final-run card keeps dead approve/decline/pendin
       test(`done (${kind}, ${locale}): only the outcome, no decision controls`, () => {
         const done = receipt({
           status: "completed",
-          actions: { activate: value.activated, grant: value.activated ? grant : null, schedule: null },
+          actions: {
+            activate: value.activated,
+            grant: value.activated ? grant : null,
+            schedule: null,
+          },
           result: value,
         });
         expect(finalRunOutcome(done)?.kind).toBe(kind);

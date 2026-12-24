@@ -198,6 +198,41 @@ export const Confirmed: Story = {
 
 export const ConfirmedEnglish: Story = { ...Confirmed, globals: { locale: "en" } };
 
+const turnedOn = receipt({
+  status: "completed",
+  run_input_available: false,
+  actions: { activate: true, grant, schedule: null },
+  result: {
+    workflow_id: "00000000-0000-4000-8000-000000000002",
+    authority_id: "00000000-0000-4000-8000-000000000003",
+    schedule_id: null,
+    saved: true,
+    activated: true,
+    granted: true,
+    pair_request_id: null,
+    approval_source: "click",
+    run: null,
+  },
+});
+
+/** #1699: a finished card shows only its outcome; no decision can be sent a second time. */
+export const DoneTurnedOn: Story = {
+  tags: ["visual"],
+  args: { state: "done", receipt: turnedOn },
+  play: async ({ canvasElement, globals }) => {
+    const canvas = within(canvasElement);
+    const environment = storyText(globals, "run.environment.prod");
+    await expect(
+      canvas.getByText(storyText(globals, "finalRun.done", { environment })),
+    ).toBeVisible();
+    await expect(canvas.queryAllByRole("button")).toHaveLength(0);
+    for (const id of ["approve", "decline", "pending", "run-now", "save-only"])
+      await expect(canvas.queryByTestId(`final-run-${id}`)).toBeNull();
+  },
+};
+
+export const DoneTurnedOnEnglish: Story = { ...DoneTurnedOn, globals: { locale: "en" } };
+
 export const YellowPreflight: Story = {
   globals: { locale: "en" },
   args: {
