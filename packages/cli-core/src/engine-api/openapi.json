@@ -45598,6 +45598,42 @@
                         "format": "uuid",
                         "description": "Set when the local step pays with a card: approve the payment with POST /v1/vault/payments/{payment_id}/approve (CVV) instead of confirming here. Confirming without an approved payment pays nothing."
                       },
+                      "handover": {
+                        "type": "object",
+                        "properties": {
+                          "device_id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "capability": {
+                            "type": "string",
+                            "enum": [
+                              "browser",
+                              "computer"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "website": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 2048
+                          }
+                        },
+                        "required": [
+                          "device_id",
+                          "capability",
+                          "reason",
+                          "website"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The step that waits for the person (kind device_handover)."
+                      },
                       "kind": {
                         "type": "string",
                         "enum": [
@@ -45607,9 +45643,10 @@
                           "authorization",
                           "partial_diff_approval",
                           "mcp_local_command",
-                          "local_confirmation"
+                          "local_confirmation",
+                          "device_handover"
                         ],
-                        "description": "Confirm kind of an ask_user_confirm question, as in the live prompt; drives the confirm card."
+                        "description": "Kind of the question, as in the live prompt; drives the card."
                       },
                       "diffs": {
                         "type": "array",
@@ -91599,6 +91636,138 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}/takeover/open": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Show the live page of a handover that waits in this conversation",
+        "description": "Starts the live page on the device for the person who owns the conversation and the device. The handover keeps waiting when the page is closed or lost; open it again at any time. Opening it again closes the page that was open before.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The device opens the page; join it with the takeover route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "command_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "command_id"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the signed-in person in the web Cockpit may take over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No takeover of this person is waiting in this conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The device is offline, or the step has no live page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}/takeover/close": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Close the live page and keep the handover waiting",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the signed-in person in the web Cockpit may take over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No takeover of this person is waiting in this conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
                 }
               }
             }

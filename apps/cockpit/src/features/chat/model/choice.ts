@@ -1,4 +1,11 @@
+import {
+  HANDOVER_CARD_KIND,
+  HANDOVER_CHOICES,
+  type HandoverCard,
+  handoverCardOf,
+} from "@shared/device/handover-card.ts";
 import type { ChoiceAnswer, ConversationDetail } from "@/api/client";
+import { runMarker } from "./task-run";
 
 export type { ChoiceAnswer };
 
@@ -11,6 +18,12 @@ export interface ChatChoice {
   multiple: boolean;
   min: number;
   max: number;
+  handover?: ChatHandover;
+}
+
+export interface ChatHandover extends HandoverCard {
+  askedAt: string | null;
+  limited: boolean;
 }
 
 const CHOICE_TOOLS = new Set(["ask_user_choice", "ask_user_multi"]);
@@ -29,10 +42,39 @@ export function canSendMany(choice: Pick<ChatChoice, "min" | "max">, picked: num
   return picked >= Math.max(1, choice.min) && picked <= choice.max;
 }
 
+type Pending = NonNullable<NonNullable<ConversationDetail["resume_summary"]>["pending_approval"]>;
+
+function handoverChoice(
+  detail: ConversationDetail | undefined,
+  pending: Pending,
+): ChatChoice | null {
+  if (pending.prompt?.kind !== HANDOVER_CARD_KIND || !pending.tool_call_id) return null;
+  const card = handoverCardOf(pending.prompt);
+  if (!card) return null;
+  const asked = detail?.tool_calls.find((item) => item.id === pending.tool_call_id);
+  return {
+    id: pending.id,
+    toolCallId: pending.tool_call_id,
+    question: card.reason,
+    options: HANDOVER_CHOICES.map((value) => ({ value, label: value })),
+    expiresAt: pending.expires_at,
+    multiple: false,
+    min: 0,
+    max: 1,
+    handover: {
+      ...card,
+      askedAt: asked?.created_at ?? null,
+      limited: runMarker(detail?.draft) !== null,
+    },
+  };
+}
+
 export function chatChoice(detail: ConversationDetail | undefined): ChatChoice | null {
   const pending = detail?.resume_summary?.pending_approval;
   const tool = pending?.tool_name;
   if (!pending || !tool || !CHOICE_TOOLS.has(tool) || !pending.tool_call_id) return null;
+  const handover = handoverChoice(detail, pending);
+  if (handover) return handover;
   const call = detail?.tool_calls.find(
     (item) => item.id === pending.tool_call_id && item.tool === tool,
   );

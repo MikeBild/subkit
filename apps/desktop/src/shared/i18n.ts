@@ -419,8 +419,8 @@ const MESSAGES = {
     en: "At least one knowledge source is due for a review.",
   },
   "notify.handover.body": {
-    de: "Ein Browser-Schritt wartet auf {device} auf dich. Übernimm, erledige ihn und gib dann zurück.",
-    en: "A browser step is waiting for you on {device}. Take over, finish it, then hand back.",
+    de: "Ein Browser-Schritt wartet auf {device} auf dich. Erledige ihn im Chat und wähle dann „Fertig, weitermachen“.",
+    en: "A browser step is waiting for you on {device}. Finish it in the chat, then choose “Done, continue”.",
   },
   "notify.handover.thisDevice": { de: "diesem Gerät", en: "this device" },
   "notify.reason.folder_changed": {
@@ -851,6 +851,29 @@ const MESSAGES = {
     en: "Enter only the website address, e.g. https://example.com – without a path.",
   },
   "local.add": { de: "Hinzufügen", en: "Add" },
+  "local.signOut": { de: "Anmeldungen im SubKit-Browser", en: "Sign-ins in the SubKit browser" },
+  "local.signOut.hint": {
+    de: "Deine Chats teilen sich die Anmeldungen. Dein eigener Browser ist nicht betroffen.",
+    en: "Your chats share these sign-ins. Your own browser is not affected.",
+  },
+  "local.signOut.action": { de: "Überall abmelden", en: "Sign out everywhere" },
+  "local.signOut.title": {
+    de: "Im SubKit-Browser überall abmelden?",
+    en: "Sign out everywhere in the SubKit browser?",
+  },
+  "local.signOut.body": {
+    de: "SubKit löscht alle Anmeldungen und Warenkörbe seines Browsers auf diesem Mac. Ein laufender Browser-Schritt bricht ab. Danach meldest du dich bei Bedarf neu an.",
+    en: "SubKit deletes all sign-ins and carts of its browser on this Mac. A running browser step fails. After that you sign in again when needed.",
+  },
+  "local.signOut.busy": { de: "Anmeldungen werden gelöscht …", en: "Deleting sign-ins…" },
+  "local.signOut.done": {
+    de: "Alle Anmeldungen im SubKit-Browser sind gelöscht.",
+    en: "All sign-ins in the SubKit browser are deleted.",
+  },
+  "local.signOut.failed": {
+    de: "Es wurde nicht alles gelöscht. Beende SubKit Desktop, öffne es neu und versuch es noch einmal.",
+    en: "Not everything was deleted. Quit SubKit Desktop, open it again and try once more.",
+  },
   "local.folder.error": {
     de: "Wähle einen Unterordner. Laufwerke, System- und Benutzerordner kann SubKit nicht freigeben.",
     en: "Choose a subfolder. SubKit can’t allow disks, system folders or your home folder.",
@@ -1297,8 +1320,8 @@ const MESSAGES = {
     en: "Waiting until you stop typing",
   },
   "live.status.handover": {
-    de: "Du bist dran – melde dich an, dann „Zurück an SubKit“",
-    en: "Your turn – sign in, then “Hand back to SubKit”",
+    de: "Du bist dran – danach „Fertig, weitermachen“ wählen",
+    en: "Your turn – then choose “Done, continue”",
   },
   "live.status.stopped": {
     de: "Gestoppt. Spätere Schritte laufen nicht.",

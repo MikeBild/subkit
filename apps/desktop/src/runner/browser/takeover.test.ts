@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { TAKEOVER_INPUTS_PER_SECOND, type TakeoverFrame } from "@shared/device/takeover.ts";
-import { createTakeover, type StreamSocket } from "./takeover.ts";
+import { createTakeover, FIRST_IMAGE_ATTEMPTS, type StreamSocket } from "./takeover.ts";
 import { heldButton, streamEvent, streamMessages } from "./takeover-wire.ts";
 
 const size = { width: 1280, height: 600 };
@@ -12,7 +12,7 @@ const frame = (seq: number, data = "AAAA") =>
     metadata: { deviceWidth: size.width, deviceHeight: size.height },
   });
 
-function setup(port: number | null = 4000) {
+function setup(port: number | null = 4000, first_image_ms?: number) {
   const log: string[] = [];
   const frames: TakeoverFrame[] = [];
   let message: (data: unknown) => void = () => {};
@@ -41,6 +41,7 @@ function setup(port: number | null = 4000) {
     frame: (next) => void frames.push(next),
     lost: () => void log.push("lost"),
     now: () => 5_000,
+    ...(first_image_ms === undefined ? {} : { first_image_ms }),
   });
   return { takeover, log, frames, receive: (data: unknown) => message(data), drop: () => drop() };
 }
@@ -101,6 +102,25 @@ describe("takeover", () => {
     drop();
     expect(log.at(-1)).toBe("lost");
     expect(takeover.input(click)).toBe("not_ready");
+  });
+
+  test("a stream that never shows an image reconnects and then ends as lost", async () => {
+    const { takeover, log, receive } = setup(4000, 5);
+    await takeover.start();
+    receive(frame(1, "A".repeat(700_000)));
+    await Bun.sleep(60);
+    expect(log.filter((entry) => entry.startsWith("ws://"))).toHaveLength(FIRST_IMAGE_ATTEMPTS);
+    expect(log.filter((entry) => entry === "lost")).toHaveLength(1);
+    expect(log.at(-1)).toBe("lost");
+  });
+
+  test("one image is enough: a page that stands still is not lost", async () => {
+    const { takeover, log, receive } = setup(4000, 5);
+    await takeover.start();
+    receive(frame(1));
+    await Bun.sleep(40);
+    expect(log).not.toContain("lost");
+    expect(takeover.input(click)).toBe("sent");
   });
 
   test("without a stream the takeover does not start", async () => {

@@ -58,6 +58,8 @@ export const BEAN_OFFERS = [
   { id: "quick", seller: "Quick Beans", price_minor: 2320, prime: false },
 ] as const;
 
+const DEPARTMENTS = Array.from({ length: 180 }, (_, i) => `Department ${i + 1}: roasts and gear`);
+
 export const STATS_ROWS = [
   ["North", 41200],
   ["East", 38950],
@@ -209,7 +211,8 @@ export function startFixtureSites(options: { port?: number } = {}): FixtureSites
         (o) =>
           `<li><a href="/offers/${o.id}">Coffee beans 1 kg from ${esc(o.seller)}</a> ${money(o.price_minor)} ${o.prime ? "Prime delivery" : "Standard delivery"}</li>`,
       ).join("");
-      return page("Offers", `<ul>${list}</ul>`, banner);
+      const menu = `<nav><a href="/account">Hello, sign in</a><a href="/prime">Prime</a><select aria-label="Search in">${DEPARTMENTS.map((name) => `<option>${name}</option>`).join("")}</select></nav>`;
+      return page("Offers", `${menu}<ul>${list}</ul>`, banner);
     }
     const offer = BEAN_OFFERS.find((o) => url.pathname === `/offers/${o.id}`);
     if (offer)

@@ -883,15 +883,20 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                                     raise RuntimeError("the paired Desktop could not export the Live View image")
                                 return directory / "live.png"
 
-                            def hand_back():
+                            def hand_back(chat):
+                                # The card in the chat opens the page; Desktop then says whose turn it is,
+                                # and only the answer on the card lets SubKit go on.
                                 try:
+                                    if not chat.open_handover(deadline):
+                                        return None
                                     result = desktop_steps(work / "frame-handover", [
                                         *catalog.open_live_view(),
-                                        catalog.text("Your turn", timeout=15),
-                                        catalog.press("Hand back to SubKit", roles=["AXButton"])])
-                                except (OSError, ValueError, subprocess.SubprocessError):
+                                        catalog.text("Your turn", timeout=15)])
+                                    if result.get("status") != "completed":
+                                        return None
+                                    return True if chat.finish_handover(deadline) else None
+                                except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
                                     return None
-                                return True if result.get("status") == "completed" else None
 
                             def payment_notice(stage):
                                 try:

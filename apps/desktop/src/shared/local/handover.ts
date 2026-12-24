@@ -76,6 +76,13 @@ export const HANDOVER_UNAVAILABLE = {
     "The person could not take over the browser, so nothing was done on the page and they did not sign in. Tell the person in plain words what they need to do, and hand the browser over again only when they ask for it.",
 } as const satisfies DeviceResult;
 
+export const HANDOVER_TIMED_OUT = {
+  status: "failed",
+  code: "handover_timed_out",
+  detail:
+    "The person did not hand the browser or app back in time. Nobody stopped the task. Finish what is possible without them and say what is still open.",
+} as const satisfies DeviceResult;
+
 export function handoverResult(outcome: HandoverOutcome): DeviceResult {
   switch (outcome) {
     case "stopped":

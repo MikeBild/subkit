@@ -240,6 +240,11 @@ export function parsePidFile(text: string): number | null {
   return pid > 1 ? pid : null;
 }
 
+export function devtoolsAddress(text: string): string | null {
+  const match = /^(\d{1,5})\n(\/devtools\/browser\/[\w-]{1,64})\s*$/.exec(text);
+  return match && Number(match[1]) <= 65_535 ? `ws://127.0.0.1:${match[1]}${match[2]}` : null;
+}
+
 export interface ProcessRow {
   readonly pid: number;
   readonly pgid: number;
@@ -287,6 +292,14 @@ export function browserProcesses(
   return [...targets];
 }
 
+export function browserMain(rows: readonly ProcessRow[], profile: string): number | null {
+  const main = rows.find(
+    (row) => usesProfile(row.command, profile) && !row.command.includes(" --type="),
+  );
+  return main?.pid ?? null;
+}
+
+export const STOP_SAVE_MS = 400;
 export const STOP_CLOSE_MS = 400;
 export const STOP_BUDGET_MS = 1000;
 

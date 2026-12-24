@@ -10,6 +10,7 @@ export { useCardState } from "./hooks/card-state";
 export { dropDraftSeed, selectionFromPath, setChatPath } from "./hooks/chat-path";
 export { useConversation, useConversationList } from "./hooks/conversation";
 export { useConversationModel } from "./hooks/conversation-model";
+export { HandoverPageContext } from "./hooks/handover-page";
 export { useLiveReveal, useLiveView } from "./hooks/live-view";
 export { useChatLookups } from "./hooks/lookups";
 export { useChatEntry, useOpenConversationFor } from "./hooks/open-conversation";

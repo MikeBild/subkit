@@ -26118,6 +26118,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/conversations/{id}/takeover/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show the live page of a handover that waits in this conversation
+         * @description Starts the live page on the device for the person who owns the conversation and the device. The handover keeps waiting when the page is closed or lost; open it again at any time. Opening it again closes the page that was open before.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The device opens the page; join it with the takeover route */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            command_id: string;
+                        };
+                    };
+                };
+                /** @description Only the signed-in person in the web Cockpit may take over */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+                /** @description No takeover of this person is waiting in this conversation */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+                /** @description The device is offline, or the step has no live page */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/conversations/{id}/takeover/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close the live page and keep the handover waiting */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Closed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Only the signed-in person in the web Cockpit may take over */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+                /** @description No takeover of this person is waiting in this conversation */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/conversations/{id}/takeover": {
         parameters: {
             query?: never;
@@ -45078,11 +45207,19 @@ export interface components {
                          * @description Set when the local step pays with a card: approve the payment with POST /v1/vault/payments/{payment_id}/approve (CVV) instead of confirming here. Confirming without an approved payment pays nothing.
                          */
                         payment_id?: string;
+                        /** @description The step that waits for the person (kind device_handover). */
+                        handover?: {
+                            device_id: string;
+                            /** @enum {string} */
+                            capability: "browser" | "computer";
+                            reason: string;
+                            website: string | null;
+                        };
                         /**
-                         * @description Confirm kind of an ask_user_confirm question, as in the live prompt; drives the confirm card.
+                         * @description Kind of the question, as in the live prompt; drives the card.
                          * @enum {string}
                          */
-                        kind?: "save_workflow_draft" | "external_write" | "generic" | "authorization" | "partial_diff_approval" | "mcp_local_command" | "local_confirmation";
+                        kind?: "save_workflow_draft" | "external_write" | "generic" | "authorization" | "partial_diff_approval" | "mcp_local_command" | "local_confirmation" | "device_handover";
                         /** @description Changes the person approves one by one (kind partial_diff_approval), as in the live prompt. */
                         diffs?: {
                             label: string;

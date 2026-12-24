@@ -1,5 +1,5 @@
-import type { TakeoverInput } from "@shared/device/takeover.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ChatChoice } from "../model/choice";
 import {
   type DeviceCall,
   desktopLiveBridgeOf,
@@ -8,22 +8,14 @@ import {
   type RunningCall,
   shouldOpenLive,
 } from "../model/live-view";
-import type { TakeoverPhase } from "../model/web-takeover";
-import type { TakeoverImage } from "../ui/takeover-view";
-import { useWebTakeover } from "./web-takeover";
+import { type HandoverPage, useHandoverPage } from "./handover-page";
 
 export interface LiveViewState {
   live: LiveSession | null;
   imageUrl: string | null;
   local: boolean;
   stop: () => void;
-  handBack: (() => void) | null;
-  takeover: {
-    phase: TakeoverPhase;
-    image: TakeoverImage | null;
-    onInput: (input: TakeoverInput) => void;
-    onReconnect: () => void;
-  } | null;
+  page: HandoverPage | null;
 }
 
 function useImageUrl(
@@ -63,39 +55,16 @@ function useImageUrl(
   return url;
 }
 
-function useTakeoverImage(
-  bridge: ReturnType<typeof desktopLiveBridgeOf>,
-  sessionId: string | null,
-): TakeoverImage | null {
-  const [image, setImage] = useState<TakeoverImage | null>(null);
-  useEffect(() => {
-    if (!bridge || sessionId === null) return;
-    let shown: string | null = null;
-    const off = bridge.onFrame((session, frame) => {
-      if (session !== sessionId) return;
-      const src = URL.createObjectURL(new Blob([frame.jpeg.slice()], { type: "image/jpeg" }));
-      setImage({ src, width: frame.width, height: frame.height, url: frame.url });
-      if (shown) URL.revokeObjectURL(shown);
-      shown = src;
-    });
-    return () => {
-      off();
-      setImage(null);
-      if (shown) URL.revokeObjectURL(shown);
-    };
-  }, [bridge, sessionId]);
-  return image;
-}
-
 export function useLiveView(input: {
   conversationId: string | null;
   taskRunId: string | null;
   calls: readonly DeviceCall[];
   running: readonly RunningCall[];
   busy: boolean;
+  waiting: ChatChoice | null;
   stopTurn: () => void;
 }): LiveViewState {
-  const { conversationId, taskRunId, calls, running, busy, stopTurn } = input;
+  const { conversationId, taskRunId, calls, running, busy, waiting, stopTurn } = input;
   const [bridge] = useState(() =>
     desktopLiveBridgeOf((window as unknown as { subkitDesktop?: unknown }).subkitDesktop),
   );
@@ -130,24 +99,9 @@ export function useLiveView(input: {
     [own, conversationId, fromCalls],
   );
   const imageUrl = useImageUrl(bridge, own?.image?.version ?? null);
-  const remote =
-    own === null && fromCalls?.status === "handover" && fromCalls.capability === "browser"
-      ? conversationId
-      : null;
-  const web = useWebTakeover(remote);
-  const controlled = own?.status === "handover" && own.capability === "browser" ? own : null;
-  const takeoverImage = useTakeoverImage(bridge, controlled?.sessionId ?? null);
+  const page = useHandoverPage({ conversationId, waiting, bridge, own });
   return {
-    takeover:
-      controlled && bridge
-        ? {
-            phase: "live",
-            onReconnect: () => undefined,
-            image: takeoverImage,
-            onInput: (value) =>
-              void bridge.input(controlled.sessionId, value).catch(() => undefined),
-          }
-        : web,
+    page,
     live: shown,
     imageUrl: own ? imageUrl : null,
     local: own !== null,
@@ -155,10 +109,6 @@ export function useLiveView(input: {
       if (own && bridge) void bridge.stop(own.sessionId).catch(() => undefined);
       if (busy) stopTurn();
     },
-    handBack:
-      own && bridge
-        ? () => void bridge.handBack(own.sessionId).catch(() => undefined)
-        : (web?.onHandBack ?? null),
   };
 }
 

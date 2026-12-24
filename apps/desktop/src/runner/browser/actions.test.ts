@@ -47,6 +47,24 @@ describe("browser adapter", () => {
     }
   });
 
+  test("a takeover may reach the websites of its own step, not those of the step before", () => {
+    const { adapter, rules } = setup({ url: "https://shop.example.com/", title: "Shop" });
+    const sites = [{ item_id: "s1", origin: "https://shop.example.com", digest: "a".repeat(64) }];
+    const boundary = { device_id: "d1", capability: "browser", sites };
+    adapter.allowSitesOf(
+      command("browser.handover", { reason: "x", boundary }, { execution_id: "e1" }),
+    );
+    expect(rules.at(-1)).toMatchObject({
+      mode: "workflow",
+      sites: [{ origin: "https://shop.example.com" }],
+    });
+    adapter.allowSitesOf(command("browser.handover", { reason: "x" }));
+    expect(rules.at(-1)).toEqual({
+      mode: "personal",
+      options: { entered_by_person: ["http://192.168.1.5"] },
+    });
+  });
+
   test("a navigation the proxy blocked ends refused with the proxy's reason", async () => {
     const page = { url: "about:blank", title: "" };
     const { adapter } = setup(page, {

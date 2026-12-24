@@ -114,7 +114,7 @@ Ruhezeiten stellst du in der App ein:
 2. Schalte **Ruhezeiten** ein und gib **Von** und **Bis** an. Vorbelegt sind 22:00 und 07:00 Uhr.
 3. Schalte bei Bedarf **Beim Anmelden am Computer starten** ein und wähle unter **Sprache** Deutsch, Englisch oder **Wie das System**.
 
-In den Ruhezeiten und während einer Pause zählt SubKit weiter, zeigt aber keine Benachrichtigungen. Die einzige Ausnahme: Wartet ein Browser-Schritt darauf, dass du übernimmst, meldet sich SubKit auch in der Ruhezeit, denn die Übergabe läuft nach wenigen Minuten ab. Während einer Pause bleibt es still. Im Menü steht dann zum Beispiel „Ruhezeit bis 07:00 Uhr“. Die Zeiten richten sich nach deiner persönlichen Zeitzone im Arbeitsbereich. Fehlt sie, verwendet SubKit die Zeitzone des Arbeitsbereichs.
+In den Ruhezeiten und während einer Pause zählt SubKit weiter, zeigt aber keine Benachrichtigungen. Die einzige Ausnahme: Wartet ein Task-Run darauf, dass du einen Schritt übernimmst, meldet sich SubKit auch in der Ruhezeit, denn die Zeit des Runs läuft ab. Im Chat wartet SubKit, bis du wieder da bist. Während einer Pause bleibt es still. Im Menü steht dann zum Beispiel „Ruhezeit bis 07:00 Uhr“. Die Zeiten richten sich nach deiner persönlichen Zeitzone im Arbeitsbereich. Fehlt sie, verwendet SubKit die Zeitzone des Arbeitsbereichs.
 
 ### Schnellnotiz
 
@@ -193,7 +193,27 @@ Auf deinem Mac gilt dieselbe Regel wie überall: Deine Bitte entscheidet, was oh
 
 „Wann SubKit fragt“ erklärt die Regel vollständig.
 
-Verlangt eine Seite eine Anmeldung, übergibt SubKit an dich. Die Live-Ansicht zeigt „Du bist dran – melde dich an, dann ‚Zurück an SubKit‘“. Melde dich selbst an und wähle dann **Zurück an SubKit**. Solange du dran bist, handelt SubKit nicht im Fenster.
+Beim Suchen und Lesen öffentlicher Seiten arbeitet SubKit ohne dich. Kommt SubKit ohne dich nicht weiter, etwa weil eine Seite eine Anmeldung verlangt, zeigt der Chat die Karte „SubKit wartet auf dich“ mit dem Grund. Du entscheidest, wie es weitergeht:
+
+| Auswahl | Was passiert |
+| --- | --- |
+| **Seite öffnen** | Du siehst die Seite live im Chat und bedienst sie selbst, zum Beispiel zum Anmelden. Solange sie offen ist, handelt SubKit dort nicht und liest nicht mit. |
+| **Fertig, weitermachen** | SubKit liest die Seite neu und arbeitet weiter. |
+| **Schritt überspringen** | SubKit erledigt, was ohne diesen Schritt geht, und sagt, was offen bleibt. |
+| **Stoppen** | Der Auftrag endet. |
+
+Im Chat wartet die Karte bis zu 7 Tage, und du kannst auch einfach schreiben. In einem Task-Run wartet sie, bis die Zeit des Runs fast abgelaufen ist. Nach etwa 15 Minuten Pause lädt SubKit die Seite neu. Was dort vorher eingegeben war, ist dann weg.
+
+### Anmeldungen im SubKit-Browser
+
+SubKit benutzt auf deinem Mac einen eigenen Browser, nicht dein Chrome oder Safari. Deine Chats teilen sich dessen Anmeldungen. Du meldest dich also einmal bei einer Website an und bleibst angemeldet, solange die Website es erlaubt. Jeder Chat arbeitet in seinem eigenen Tab.
+
+- **Auch Warenkörbe sind gemeinsam**, wenn zwei Chats dieselbe Website benutzen.
+- **Aufgaben nutzen diese Anmeldungen nicht.** Jede Aufgabe hat ein eigenes Browser-Profil.
+- **Angemeldet zu sein erlaubt nichts zusätzlich.** SubKit fragt weiterhin, bevor es kauft, sendet oder veröffentlicht.
+- **Andere Personen und Arbeitsbereiche** sehen deine Anmeldungen nie.
+
+Alle Anmeldungen beendest du in SubKit Desktop unter **Einstellungen** › **Lokale Fähigkeiten** › **Websites** mit **Überall abmelden**. Das löscht auch die Browser-Profile deiner Aufgaben.
 
 Ein Workflow-Schritt auf deinem Mac braucht wie jeder Workflow-Schritt seine Freigabe. Die Freigabe nennt den Mac, die Ordner, Websites und Apps.
 
@@ -213,7 +233,7 @@ Der Status sagt, was los ist:
 | **Läuft** | SubKit arbeitet. |
 | **Wartet auf dich** | Ein Schritt braucht deine Entscheidung. |
 | **Wartet, bis du nicht mehr tippst** | Du tippst gerade auf deinem Mac. SubKit wartet, damit es nicht in deinen Text tippt. |
-| **Du bist dran – melde dich an, dann „Zurück an SubKit“** | Eine Anmeldung ist an dich übergeben. |
+| **Du bist dran – danach „Fertig, weitermachen“ wählen** | SubKit braucht dich für einen Schritt auf der Seite. Der Knopf ist im Chat. |
 | **Gestoppt. Spätere Schritte laufen nicht.** | Du hast es gestoppt. |
 | **Gerät nicht erreichbar** | Der Mac hat die Verbindung zum Server verloren. |
 | **Fertig** | Alles ist erledigt. |

@@ -46,6 +46,7 @@ const bridge: ConnectBridge = {
       ipcRenderer.invoke(CONNECT_CHANNELS.localSetPersonalEnabled, enabled === true),
     addSite: (origin) => ipcRenderer.invoke(CONNECT_CHANNELS.localAddSite, String(origin)),
     addApp: () => ipcRenderer.invoke(CONNECT_CHANNELS.localAddApp),
+    signOutSites: () => ipcRenderer.invoke(CONNECT_CHANNELS.localSignOutSites),
   },
   checkPermissions: () => ipcRenderer.invoke(CONNECT_CHANNELS.checkPermissions),
   openNotificationSettings: () => ipcRenderer.invoke(CONNECT_CHANNELS.openNotificationSettings),
