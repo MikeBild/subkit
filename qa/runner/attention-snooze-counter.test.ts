@@ -45,7 +45,7 @@ function inboxRun() {
       cockpit_snooze: snapshot(B),
       api_unsnooze: snapshot(),
       too_long: snapshot(),
-    } as Record<string, Snapshot>,
+    },
     too_long: { status: 422, code: "snooze_too_long", message: "A snooze lasts at most 30 days." },
     actions: [keys.a, keys.a, keys.b, keys.b].map((attention_key, i) => ({
       attention_key,
