@@ -12,6 +12,7 @@ import {
 import { appendSnapshot, loadDraft } from "./draft.ts";
 import { commitWorkflowAtomic } from "./persistence/commit-workflow.ts";
 import { holdsDraftSchedule } from "./persistence/final-run-store.ts";
+import { readTaskRunScope } from "./service/task-run-access.ts";
 import type { ToolContext } from "./tools/index.ts";
 import type { DraftDocument } from "./types.ts";
 
@@ -20,6 +21,7 @@ export { UNCHANGED_EFFECTS_REASON };
 export type UnchangedRevisionRefusal =
   | UnchangedVersionRefusal
   | "no_permission"
+  | "task_run"
   | "not_bound"
   | "schedule_changed"
   | "save_refused"
@@ -92,6 +94,8 @@ export async function activateUnchangedRevision(
     quiet: true,
   });
   if (!permission.allow) return { kind: "card", reason: "no_permission" };
+  if (await readTaskRunScope(db, p.tenant_id, p.conversation_id))
+    return { kind: "card", reason: "task_run" };
   try {
     const activated = await db.transaction(async (tx) => {
       const head = await lockActiveWorkflowHead(tx, p.tenant_id, p.workflow_id);
