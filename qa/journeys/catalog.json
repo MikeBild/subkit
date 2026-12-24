@@ -6914,6 +6914,24 @@
         "mcp-integration-audit-excludes-entry-at-time-upper-bound"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14492-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14492/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-revoke-one-key-during-continuous-calls",
+        "cli-route-one-read-to-another-engine",
+        "cli-run-saved-workflow-with-local-document-input"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -7767,32 +7785,34 @@
       "readback": "The target polled twice with 200, then twice with 401 on the retained connection after revoke. The sibling still returned 200 and HTTP inventory confirmed the target was inactive.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/lifecycle/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14492/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Revocation stops the next requests from an already connected polling client while a sibling credential retains access."
-      ]
+      ],
+      "suite": "launcher-qa14492-cli"
     },
     {
       "id": "cli-route-one-read-to-another-engine",
       "surface": "cli",
-      "persona": "CLI-Betreiber",
-      "goal": "Einzelne Statusabfrage an eine andere Umgebung richten",
-      "given": "Temporäre Konfiguration und zwei isolierte simulierte HTTP-Engines; keine echten Konten oder Provider.",
+      "persona": "CLI operator",
+      "goal": "Route a single health read to another engine",
+      "given": "Temporary configuration and two isolated simulated HTTP engines; no real accounts or providers.",
       "action": "Read health with --profile secondary, then start a new CLI process and read health without override.",
       "expected": "A single health read reaches the explicitly selected engine. The next unqualified read reaches the original active engine.",
       "readback": "Each of six HTTP requests per invocation reached primary, secondary, primary respectively. Each command exited 0.",
-      "channel": "Signierte Linux-CLI und Loopback-HTTP",
+      "channel": "Signed Linux CLI and loopback HTTP",
       "source": {
-        "path": "qa/cli/profile-boundaries.py",
-        "line": null
+        "path": "qa/cli/qa14492/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A single health read reaches the explicitly selected engine. The next unqualified read reaches the original active engine."
-      ]
+      ],
+      "suite": "launcher-qa14492-cli"
     },
     {
       "id": "cli-run-saved-workflow-with-local-document-input",
@@ -7805,13 +7825,14 @@
       "readback": "The execution succeeded and retained route-43. The receiver decoded route-43 and recorded the identical SHA-256 of the original binary document.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14492/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A CLI local document becomes the workflow multipart part while the separately supplied marker survives."
-      ]
+      ],
+      "suite": "launcher-qa14492-cli"
     },
     {
       "id": "cli-runtime-log-window-recovers-after-limit-overflow",
