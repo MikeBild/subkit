@@ -420,4 +420,12 @@ describe("a dismissed item", () => {
     expect(dismissUntil(key, dismissedState(dated), at)).toEqual(later(DISMISS_MS));
     expect(dismissUntil(key, dismissedState(undated), at)).toEqual(later(DISMISS_UNDATED_MS));
   });
+
+  test("a one-time offer never comes back, with or without a time to compare", () => {
+    const offer = "morning-brief-offer|decide|morning_brief_offer";
+    for (const since of [null, dated.since])
+      expect(dismissUntil(offer, dismissedState({ ...dated, since }), at)).toEqual(
+        later(DISMISS_FOREVER_MS),
+      );
+  });
 });
