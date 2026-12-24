@@ -35,7 +35,7 @@ naming an id that is no longer waiting is refused with `404` and changes nothing
    and the rival create one chat each, the writer stages one file, and both claim that file at the same
    time into their own chat. Expected in every trial: exactly one claim answers 200 and the other 404;
    the winner's chat lists exactly that file, the loser's chat lists none; the tray is empty; the
-   bytes read back unchanged.
+   listed digest equals the staged bytes.
 
 Unexpected errors fail; an unreachable Engine or a timeout blocks.
 
