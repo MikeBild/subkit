@@ -57,7 +57,9 @@ export function rows(observed, expectation = EXPECTATION) {
     if (observed.surface === 'inbox') {
       const expected = promisedView(Object.values(observed.names), name, hidden);
       const active = observed.steps.before.mcp.items.filter(item => !hidden || item !== name);
-      Object.assign(expected, { badge: 0, mcp: active.length, mcp_items: sorted(active),
+      // Since #1703 (5f89c49ac, owner decision of 2026-12-24, supersedes #1353) the rail count
+      // nav-intake-count shows every active Inbox row, so it equals the active get_attention items.
+      Object.assign(expected, { badge: active.length, mcp: active.length, mcp_items: sorted(active),
         in_snoozed: false, snoozed_entries: [] });
       const key = step === 'cockpit_restore' ? 'api_restore_a' : step;
       out.push([`AC-5 ${key}: Inbox and MCP placement`, expected, view(observed.steps[key], name)]);
