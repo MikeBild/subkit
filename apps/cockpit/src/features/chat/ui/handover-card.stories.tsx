@@ -62,7 +62,7 @@ const meta = {
   decorators: [
     withI18n,
     (Story) => (
-      <div className="max-w-2xl p-4">
+      <div className="w-[min(100%,42rem)] p-4">
         <Story />
       </div>
     ),
