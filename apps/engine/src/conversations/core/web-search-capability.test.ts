@@ -57,4 +57,21 @@ describe("webSearchCapabilityGaps", () => {
       ),
     ).toEqual([]);
   });
+
+  test("bug #1701: a named connection that cannot search, with no capable one, offers to connect a model", () => {
+    const gaps = webSearchCapabilityGaps({ steps: [step("search", "local")] }, [
+      { id: "1", name: "Local", kind: "ollama" },
+    ]);
+    expect(gaps).toEqual([
+      {
+        step_id: "search",
+        code: "web_search_capability_missing",
+        connection: "local",
+        message:
+          'The AI connection "Local" (ollama) cannot search the web, so the web_search step "search" cannot run.',
+        offer:
+          "Offer to connect an OpenAI or Anthropic model under Settings › AI, then name it in the step's connection.",
+      },
+    ]);
+  });
 });

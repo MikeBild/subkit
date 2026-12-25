@@ -32,7 +32,6 @@ export interface TakeoverImage {
 export interface TakeoverProps {
   image: TakeoverImage | null;
   onInput: (input: TakeoverInput) => void;
-  onHandBack: () => void;
   onReconnect: () => void;
   phase: TakeoverPhase;
 }
@@ -86,6 +85,7 @@ function Surface({ image, onInput }: { image: TakeoverImage; onInput: TakeoverPr
           data-testid="chat-takeover-page"
           className="absolute inset-0 size-full cursor-default touch-none resize-none opacity-0"
           onPointerDown={(event) => {
+            flush(event.currentTarget);
             const point = pointOf(event);
             event.currentTarget.setPointerCapture(event.pointerId);
             if (event.pointerType === "touch") {
@@ -172,7 +172,7 @@ const PROBLEM: Partial<Record<TakeoverPhase, TranslationKey>> = {
   insecure: "chat.takeover.needsHttps",
 };
 
-export function TakeoverView({ image, onInput, onHandBack, onReconnect, phase }: TakeoverProps) {
+export function TakeoverView({ image, onInput, onReconnect, phase }: TakeoverProps) {
   const { t } = useI18n();
   const [large, setLarge] = useState(false);
   const host = hostOf(image?.url ?? null);
@@ -186,7 +186,7 @@ export function TakeoverView({ image, onInput, onHandBack, onReconnect, phase }:
       data-testid="chat-takeover-problem"
     >
       {t(problem)}
-      {phase === "lost" || phase === "replaced" || phase === "elsewhere" ? (
+      {phase === "lost" || phase === "replaced" ? (
         <Button size="sm" variant="outline" onClick={onReconnect} data-testid="chat-takeover-retry">
           {t(phase === "replaced" ? "chat.takeover.here" : "chat.takeover.reconnect")}
         </Button>
@@ -249,16 +249,10 @@ export function TakeoverView({ image, onInput, onHandBack, onReconnect, phase }:
       )}
     </div>
   );
-  const handBack = (
-    <Button onClick={onHandBack} data-testid="chat-live-hand-back">
-      {t("chat.live.handBack")}
-    </Button>
-  );
   return (
     <div className="flex flex-col gap-2" data-testid="chat-takeover">
-      {large ? null : bar}
+      {large || !image ? null : bar}
       {large ? null : surface}
-      {large ? null : handBack}
       <p className="text-xs text-muted-foreground">{t("chat.takeover.private")}</p>
       <Dialog open={large} onOpenChange={setLarge}>
         <DialogContent
@@ -270,7 +264,6 @@ export function TakeoverView({ image, onInput, onHandBack, onReconnect, phase }:
           <DialogTitle>{t("chat.live.status.handover")}</DialogTitle>
           {bar}
           {surface}
-          {handBack}
         </DialogContent>
       </Dialog>
     </div>

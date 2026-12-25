@@ -305,7 +305,7 @@ async function closeRow(
 }
 
 export async function closeDeviceCommand(
-  db: Db,
+  db: Executor,
   row: DeviceCommandRow,
   closure: ClosureState,
 ): Promise<DeviceCommandRow | null> {
@@ -353,7 +353,7 @@ export async function claimDeviceCommand(
       .returning();
     if (!claimed) return { ok: false, status: 409, code: "already_claimed" };
     await emitCommandEvent(tx, claimed, "claimed");
-    if (isHandover(claimed.kind))
+    if (isHandover(claimed.kind) && claimed.execution_id !== null)
       await emitResourceChange(tx, {
         tenant_id: claimed.tenant_id,
         type: "device.handover_waiting",

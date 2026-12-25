@@ -66,7 +66,7 @@
   <tr>
     <td width="25%" valign="top"><strong>1 · Describe.</strong><br />Say what should happen in your own words. The AI drafts a workflow with fixed steps.</td>
     <td width="25%" valign="top"><strong>2 · Try.</strong><br />A trial run reads for real and holds back every write. You see what it reads, writes and reaches.</td>
-    <td width="25%" valign="top"><strong>3 · Confirm once.</strong><br />One card saves it, turns it on and runs it. Confirm in the Cockpit or use a workspace rule. In Slack, Google Chat and Telegram, the button opens the card for its owner.</td>
+    <td width="25%" valign="top"><strong>3 · Confirm once.</strong><br />One card saves it, turns it on and runs it. Confirm in the Cockpit or use a workspace rule; from an AI client, open the card’s link. In Slack, Google Chat and Telegram, the button opens the card for its owner. A later change that widens nothing goes live without a new card.</td>
     <td width="25%" valign="top"><strong>4 · Run.</strong><br />On demand, on a schedule or by webhook, until you revoke it. Every run is recorded.</td>
   </tr>
 </table>

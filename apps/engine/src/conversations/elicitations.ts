@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { localConfirmationOf } from "@shared/device/confirmation.ts";
+import { handoverCardOf } from "@shared/device/handover-card.ts";
 import { titledFormInput } from "@shared/i18n/field-titles.ts";
 import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
@@ -30,6 +31,7 @@ import {
 } from "./elicitation-log.ts";
 import { transitionConversation } from "./persistence/conversation-status.ts";
 import { consumeFinalRunLink } from "./persistence/final-run-link-store.ts";
+import { settleHandover } from "./persistence/handover.ts";
 import { pickedChoiceLabel } from "./picked-option.ts";
 import { applyPlaybookDecision } from "./playbook.ts";
 import { humanConfirmationContextFingerprint } from "./playbook-evidence.ts";
@@ -422,6 +424,8 @@ async function insertElicitation(
         } as Record<string, unknown>,
       })
       .where(or(...stale.map(attachedToolCalls)));
+    for (const row of stale)
+      await settleHandover(exec, { ...row, status: "timeout", reason: null });
   }
   const [inserted] = await exec
     .insert(conversationElicitations)
@@ -803,7 +807,12 @@ async function resolveElicitationWithin(
       .set({ outcome: accepted ? "ok" : "denied" })
       .where(and(attachedToolCalls(row), eq(conversationToolCalls.outcome, "pending")));
   }
-  if (row.tool_name === "ask_user_choice" && status === "resolved") {
+  await settleHandover(exec, { ...row, output: p.output, reason: p.reason ?? null });
+  if (
+    row.tool_name === "ask_user_choice" &&
+    status === "resolved" &&
+    handoverCardOf(row.input) === null
+  ) {
     const input =
       row.input && typeof row.input === "object" && !Array.isArray(row.input)
         ? (row.input as { question?: unknown; playbook_step_id?: unknown })
@@ -906,6 +915,8 @@ export type ElicitationExpiryReason =
   | "approval_expired"
   | "approval_abandoned"
   | "credential_setup_expired"
+  | "handover_expired"
+  | "handover_time_limit"
   | "local_confirmation_expired"
   | "prompt_expired";
 
@@ -916,6 +927,10 @@ const EXPIRY_NOTES: Readonly<Record<ElicitationExpiryReason, string>> = {
     "the operator DID approve this, but the approval could not be carried out before it expired, so nothing ran. Tell the user their approval was received and arrived too late to execute, and re-issue the tool call if they still want it.",
   credential_setup_expired:
     "the secure credential setup link expired before the operator submitted it; no credential was stored. Ask whether they want a fresh credential prompt and re-issue the tool call if so.",
+  handover_expired:
+    "the person did not come back to this step for seven days, so it was closed. Nobody stopped the task. Say what is still open; hand over again only if they ask for it.",
+  handover_time_limit:
+    "the time limit of this task run was reached while it waited for the person. Nobody stopped it. Finish now: say what is done, what is still open, and that the time limit of the run ended the wait.",
   local_confirmation_expired: `nobody confirmed this local step before its deadline. ${NOTHING_CHANGED.en} Choose another way or finish with a written result; ask again only if the person still wants it.`,
   prompt_expired:
     "the question went unanswered long enough to expire; nothing ran. Ask it again if the answer is still needed.",

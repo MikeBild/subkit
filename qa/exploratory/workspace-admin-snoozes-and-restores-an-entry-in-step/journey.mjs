@@ -113,7 +113,7 @@ try {
   if (inbox) {
     row.goal = 'Snooze and restore two connector incidents across the Inbox, API and MCP.';
     row.action = 'Snooze and restore A through the API. Select B in the Inbox, show it again tomorrow and restore it through the API. Read all channels and correlate the four audit events.';
-    row.expected = 'Connector incidents disappear from the Inbox until restored and appear under snoozed in MCP. The intake counter stays zero. The Inbox schedules B for tomorrow at 08:00 local time. A refused 31-day snooze preserves all entries.';
+    row.expected = 'Connector incidents disappear from the Inbox until restored and appear under snoozed in MCP. The intake counter counts every active Inbox row (#1703). The Inbox schedules B for tomorrow at 08:00 local time. A refused 31-day snooze preserves all entries.';
     row.expected_urls = ['https://github.com/MikeBild/subkit/blob/v14.11.1/apps/engine/src/http/reference/find-your-way-in-the-cockpit.en.md#L64-L77'];
   }
 

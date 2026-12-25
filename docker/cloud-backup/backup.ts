@@ -1,3 +1,4 @@
+import { rm, stat, utimes, writeFile } from "node:fs/promises";
 import { S3Client, SQL } from "bun";
 
 const PREFIX = "subkit-rls/";
@@ -7,6 +8,9 @@ const MARKER = "\\.subkit ";
 const NEWLINE = 10;
 const BACKSLASH = 92;
 const DOT = 46;
+const DAY_MS = 86_400_000;
+const HEALTH_FILE = process.env.BACKUP_HEALTH_FILE || "/tmp/backup-ok";
+const FRESH_HOURS = Number(process.env.BACKUP_FRESH_HOURS || "26");
 
 function describe(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
@@ -203,13 +207,14 @@ async function exportStream(
   return bytes;
 }
 
-async function prune(s3: S3Client, keep: number): Promise<string[]> {
+async function prune(s3: S3Client, keepDays: number, current: string): Promise<string[]> {
   const listed = await s3.list({ prefix: PREFIX, maxKeys: 1000 });
-  const stamps = (listed.contents ?? [])
+  const cutoff = Date.now() - keepDays * DAY_MS;
+  const removed = (listed.contents ?? [])
     .map((entry) => MANIFEST_PATTERN.exec(entry.key)?.[1])
     .filter((stamp): stamp is string => stamp !== undefined)
+    .filter((stamp) => stamp !== current && stampTime(stamp) < cutoff)
     .sort();
-  const removed = stamps.slice(0, Math.max(0, stamps.length - keep));
   for (const stamp of removed) {
     await s3.delete(`${PREFIX}${stamp}.manifest.json`);
     await s3.delete(`${PREFIX}${stamp}.copy.gz`);
@@ -230,7 +235,7 @@ function stampTime(stamp: string): number {
   return Date.parse(stamp.replace(/T(\d{2})-(\d{2})-(\d{2})Z$/, "T$1:$2:$3Z"));
 }
 
-async function backupOnce(minHours: number): Promise<void> {
+async function backupOnce(minHours: number): Promise<string> {
   const url = required("BACKUP_DATABASE_URL");
   const s3 = new S3Client({
     accessKeyId: required("BACKUP_S3_ACCESS_KEY_ID"),
@@ -252,7 +257,7 @@ async function backupOnce(minHours: number): Promise<void> {
     const latest = await latestBackup(s3);
     if (latest !== null && Date.now() - stampTime(latest) < minHours * 3_600_000) {
       console.log(JSON.stringify({ ok: true, skipped: true, latest }));
-      return;
+      return latest;
     }
     const reserved = await db.reserve();
     try {
@@ -304,9 +309,9 @@ async function backupOnce(minHours: number): Promise<void> {
       );
       uploaded = false;
       const removed =
-        process.env.BACKUP_PRUNE === "1"
-          ? await prune(s3, Number(process.env.BACKUP_KEEP || "14"))
-          : [];
+        process.env.BACKUP_PRUNE === "0"
+          ? []
+          : await prune(s3, Number(process.env.BACKUP_KEEP_DAYS || "14"), stamp);
       console.log(
         JSON.stringify({
           ok: true,
@@ -320,6 +325,7 @@ async function backupOnce(minHours: number): Promise<void> {
           pruned: removed.length,
         }),
       );
+      return stamp;
     } finally {
       reserved.release();
     }
@@ -338,15 +344,44 @@ function nextRun(now: Date, at: string): Date {
   return next;
 }
 
-async function guarded(minHours: number): Promise<void> {
-  await backupOnce(minHours).catch((error: unknown) => {
-    console.error(JSON.stringify({ ok: false, error: describe(error) }));
+async function markHealthy(stamp: string): Promise<void> {
+  const time = new Date(stampTime(stamp));
+  await rm(HEALTH_FILE, { force: true });
+  await writeFile(HEALTH_FILE, `${stamp}\n`, { flag: "wx", mode: 0o600 });
+  await utimes(HEALTH_FILE, time, time);
+}
+
+async function fresh(): Promise<boolean> {
+  const info = await stat(HEALTH_FILE).catch(() => null);
+  return info !== null && Date.now() - info.mtimeMs < FRESH_HOURS * 3_600_000;
+}
+
+function serveHealth(port: number): void {
+  Bun.serve({
+    hostname: "0.0.0.0",
+    port,
+    async fetch(request) {
+      if (new URL(request.url).pathname !== "/ready") return new Response(null, { status: 404 });
+      return (await fresh())
+        ? new Response("fresh\n", { status: 200 })
+        : new Response("stale\n", { status: 503 });
+    },
   });
+}
+
+async function guarded(minHours: number): Promise<void> {
+  try {
+    await markHealthy(await backupOnce(minHours));
+  } catch (error: unknown) {
+    await rm(HEALTH_FILE, { force: true });
+    console.error(JSON.stringify({ ok: false, error: describe(error) }));
+  }
 }
 
 async function daemon(minInterval: number): Promise<void> {
   const at = process.env.BACKUP_AT || "02:30";
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(at)) throw new Error(`invalid BACKUP_AT ${at}`);
+  serveHealth(Number(process.env.BACKUP_HEALTH_PORT || "8080"));
   await guarded(Number(process.env.BACKUP_CATCH_UP_HOURS || "26"));
   for (;;) {
     const next = nextRun(new Date(), at);

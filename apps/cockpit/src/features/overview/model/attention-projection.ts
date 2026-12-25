@@ -1,5 +1,6 @@
 import type { components } from "@cli-core/engine-api/openapi";
 import {
+  inboxEntryCount,
   needsYouEntries,
   attentionEntries as projectAttentionEntries,
 } from "@shared/attention-entries.ts";
@@ -95,9 +96,9 @@ export function attentionBadge(
   hidden: HiddenEntries = NO_HIDDEN,
 ): { count: number; stopped: boolean } | null {
   if (!attention) return null;
-  const items = needsYouList(attention.items, hidden);
+  const items = attention.items.filter((item) => !isHidden(item, hidden));
   return items.length
-    ? { count: items.length, stopped: items.some((item) => item.class === "stopped") }
+    ? { count: inboxEntryCount(items), stopped: items.some((item) => item.class === "stopped") }
     : null;
 }
 

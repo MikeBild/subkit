@@ -140,6 +140,18 @@ test("without the desktop app the steps come from the conversation", () => {
   ).toHaveLength(2);
 });
 
+test("a handover that ran into a time limit did not happen, a declined one is done", () => {
+  const status = (outcome: string) =>
+    liveFromCalls(
+      "c",
+      [{ id: "1", tool: "browser_handover", output: {}, confirmation_state: null, outcome }],
+      [],
+      false,
+    )?.steps[0]?.status;
+  expect(status("expired")).toBe("failed");
+  expect(status("ok")).toBe("done");
+});
+
 test("bug #1668: a handover that failed is said to have ended without the person", () => {
   const live = parseLive(RAW);
   if (!live) throw new Error("no live session");
@@ -170,4 +182,12 @@ test("bug #1668: a handover that failed is said to have ended without the person
     }),
   ).toBe(false);
   expect(handoverEndedWithoutYou(live)).toBe(false);
+});
+
+test("a handover keeps the reason the person needs to read", () => {
+  const reason = "Sign in to members.example.com so I can download your invoice.";
+  const step = { id: "h", kind: "browser.handover", status: "waiting", target: reason };
+  const live = parseLive({ ...(RAW as object), status: "handover", steps: [step] });
+  expect(live?.steps[0]).toMatchObject({ host: null, reason });
+  expect(live?.steps.at(-1)?.reason).toBe(reason);
 });

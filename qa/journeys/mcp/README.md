@@ -1,6 +1,6 @@
 # MCP journeys
 
-184 journeys, 148 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 151 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -80,13 +80,13 @@
 | [mcp-find-connector-folds-accented-display-name](mcp-find-connector-folds-accented-display-name.md) | An ASCII case-insensitive search finds the connector whose saved display name includes a diacritic. | automated |
 | [mcp-find-connector-ranks-identity-before-description](mcp-find-connector-ranks-identity-before-description.md) | A connector matching the search in its name ranks ahead of a connector matching only in its description. | automated |
 | [mcp-find-connector-wildcard-reports-truncated-total](mcp-find-connector-wildcard-reports-truncated-total.md) | With a wildcard query and a limit of one, the tool reports the full filtered total and marks the response as truncated. | automated |
-| [mcp-health-resource-matches-independent-operator-digest](mcp-health-resource-matches-independent-operator-digest.md) | The advertised operator digest resource provides the same health summary as the independent HTTP API. | spec only |
+| [mcp-health-resource-matches-independent-operator-digest](mcp-health-resource-matches-independent-operator-digest.md) | The advertised operator digest resource provides the same health summary as the independent HTTP API. | automated |
 | [mcp-identify-development-connector](mcp-identify-development-connector.md) | Entwicklungs-Connector eindeutig identifizieren | automated |
 | [mcp-inbound-inventory-drops-only-deleted-binding](mcp-inbound-inventory-drops-only-deleted-binding.md) | Removing an inbound binding over HTTP removes only that binding from the existing MCP inventory. | automated |
 | [mcp-inbound-slug-collision-preserves-original-binding](mcp-inbound-slug-collision-preserves-original-binding.md) | Reusing an inbound slug for a different workflow returns a conflict and MCP still points to the original binding. | automated |
 | [mcp-inspect-schedule-authority-without-granting-or-starting](mcp-inspect-schedule-authority-without-granting-or-starting.md) | Inspect schedule readiness without granting or starting anything | automated |
-| [mcp-integration-audit-compares-editors-by-actor](mcp-integration-audit-compares-editors-by-actor.md) | Filtering the integration ledger by actor selects only that actor’s changes, independently of subscription ID. | spec only |
-| [mcp-integration-audit-excludes-entry-at-time-upper-bound](mcp-integration-audit-excludes-entry-at-time-upper-bound.md) | A UTC audit upper bound excludes the event exactly at that timestamp, and includes it when the bound advances. | spec only |
+| [mcp-integration-audit-compares-editors-by-actor](mcp-integration-audit-compares-editors-by-actor.md) | Filtering the integration ledger by actor selects only that actor’s changes, independently of subscription ID. | automated |
+| [mcp-integration-audit-excludes-entry-at-time-upper-bound](mcp-integration-audit-excludes-entry-at-time-upper-bound.md) | A UTC audit upper bound excludes the event exactly at that timestamp, and includes it when the bound advances. | automated |
 | [mcp-integration-audit-finds-http-edit-by-trace](mcp-integration-audit-finds-http-edit-by-trace.md) | The recorded trace of a subscription edit selects that exact event in MCP, with independent HTTP agreement. | spec only |
 | [mcp-integration-audit-isolates-subscription-resource](mcp-integration-audit-isolates-subscription-resource.md) | Selecting one subscription resource returns its creation and edit but excludes the other subscription. | spec only |
 | [mcp-integration-audit-reopens-exact-subscription-event](mcp-integration-audit-reopens-exact-subscription-event.md) | MCP can reopen an event by its exact audit ID, retaining the resource and action without substituting another event. | spec only |

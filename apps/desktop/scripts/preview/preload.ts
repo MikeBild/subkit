@@ -44,6 +44,7 @@ const connect: ConnectBridge = {
     setPersonalEnabled: async (enabled) => ({ personal_enabled: enabled, items: [] }),
     addSite: async () => ({ personal_enabled: false, items: [] }),
     addApp: async () => ({ status: "cancelled" }),
+    signOutSites: () => Promise.resolve(),
   },
   checkPermissions: async () => {},
   openPermissionSettings: async () => {},

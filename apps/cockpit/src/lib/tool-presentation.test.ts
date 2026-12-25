@@ -130,7 +130,7 @@ describe("toolLabel", () => {
       expect(toolLabel(tool)).toEqual({ kind: "device", key });
       expect(translate("de", key)).not.toBe(translate("en", key));
     }
-    expect(translate("en", named.browser_handover)).toBe("Handed over to you");
+    expect(translate("en", named.browser_handover)).toBe("Your step");
     expect(toolLabel("files_read_text").kind).toBe("literal");
   });
 

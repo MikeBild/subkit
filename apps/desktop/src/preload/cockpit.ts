@@ -49,6 +49,7 @@ const bridge: CockpitBridge = {
       const handler = (_event: unknown, sessionId: string, frame: TakeoverFrame) =>
         listener(sessionId, frame);
       ipcRenderer.on(COCKPIT_CHANNELS.liveFrame, handler);
+      ipcRenderer.send(COCKPIT_CHANNELS.liveFrameWanted);
       return () => ipcRenderer.removeListener(COCKPIT_CHANNELS.liveFrame, handler);
     },
     input: (sessionId, input) =>

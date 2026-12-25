@@ -7,10 +7,10 @@ CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.  
 **When:** Poll with a persistent HTTP client, revoke one of two keys via CLI, and repeat reads on the retained socket.  
 **Read back through:** Signed Linux CLI and independent HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14492-cli`
 
 **Then (acceptance criteria):**
 
 1. Revocation stops the next requests from an already connected polling client while a sibling credential retains access.
 
-Harness: [`qa/cli/lifecycle/journey.mjs`](../../../qa/cli/lifecycle/journey.mjs)
+Harness: [`qa/cli/qa14492/cases.mjs`](../../../qa/cli/qa14492/cases.mjs)

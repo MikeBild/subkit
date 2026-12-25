@@ -74,6 +74,8 @@ An allowed kind still asks for a person who chose **Ask before writing** themsel
 
 Every action that runs without asking is recorded as `approval.skipped_by_policy` with the tool, the target, the kind as reason and the policy `approvals.classes`. Each change of the setting is recorded as `workspace.approval_classes_changed`. When an action still asks, **Why a decision is needed** on the approval page names its kind and links to **How often SubKit asks**, or says that the kind always asks.
 
+**How often SubKit asks** never confirms a workflow version, and neither does a “yes” typed into an AI client. A new workflow, and a changed version whose effects grow, wait for their final card: a click on it, or in a signed-in Cockpit session a typed “yes” or a workspace approval rule. From an AI client over MCP the card is confirmed only by the person who opens its link in SubKit; `conversation_respond_elicitation` returns the link and saves nothing. A changed version of a confirmed workflow whose effects do not grow (same connections and endpoints, write targets, recipients, egress and trigger) needs no card at all: it goes live right away, the existing confirmation carries over, and the audit trail records `workflow.updated` with the reason `effects_unchanged`.
+
 Inside a new workflow, a public connector without a sign-in needs no step of its own: it moves to production together with the confirmation of the workflow, and the final card names it. Only a direct `promote_connector` call outside such a confirmation follows **Changes to connectors**.
 
 Over the HTTP API, administrators read the setting with `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` takes either `{"profile": "careful" | "standard" | "quick"}` or `{"classes": {...}}` with `ask` or `allow` for each of `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` and `delete_revoke`. Both routes need an administrator browser session.
@@ -103,7 +105,7 @@ In chat, your request and personal rules also apply.
 
 Internal reading, searching and preparing drafts run without a question when their rules allow it. Full connector responses to external clients also follow Egress. Three things always apply:
 
-- The first live run of a new workflow needs one confirmation: a click on its final card, a typed “yes” in the Cockpit or a workspace approval rule. “Your first workflow” describes it.
+- The first live run of a new workflow needs one confirmation: a click on its final card, a typed “yes” in the Cockpit or a workspace approval rule. “Your first workflow” describes it. A later version asks again only when its effects grow.
 - Payments, deletions, publications, settings, new accounts and credentials always ask.
 - What a web page, an email or a file says is never a request.
 

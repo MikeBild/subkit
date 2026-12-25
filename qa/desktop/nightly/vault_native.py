@@ -188,6 +188,14 @@ class ChatHandle:
         """AC-6 expiry: the owner's own approve after the 15 minutes; status and error code only."""
         return self.ask({"approve_late": str(UUID(payment_id))}, deadline, "approve answer")
 
+    def open_handover(self, deadline):
+        """The person chooses “Open page” on the handover card; true once the chat shows the live page."""
+        return self.ask({"open_handover": self.id}, deadline, "live page").get("opened") is True
+
+    def finish_handover(self, deadline):
+        """The person answers the card with “Done, continue”; true once the card is gone."""
+        return self.ask({"finish_handover": self.id}, deadline, "handover answer").get("finished") is True
+
     def read_payment(self, payment_id, deadline):
         """AC-5: the owner's listing read in a second, separately signed-in browser session."""
         self.process.stdin.write(json.dumps({"read_payment": str(UUID(payment_id))}) + "\n")
@@ -520,7 +528,7 @@ def run_chat(ctx, deadline, capture_window=None):
                 if leg == "pay-frame":
                     def on_handover():
                         nonlocal hand_back
-                        hand_back = ctx.hand_back() if getattr(ctx, "hand_back", None) else None
+                        hand_back = ctx.hand_back(handle) if getattr(ctx, "hand_back", None) else None
                         return hand_back is True
                     detail = wait_turn(session, leg, reader, chat, deadline, on_handover)
                 else:

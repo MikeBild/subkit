@@ -309,10 +309,4 @@ describe("the state after a step", () => {
     expect(same.unchanged).toBe(true);
     expect(String(same.hint)).toContain("looks the same as before");
   });
-
-  test("a page that was handed back asks for a fresh look", () => {
-    const data = successData("browser_handover", {}, "c");
-    expect(data).toMatchObject({ done: true, handed_back: true });
-    expect(String(data.hint).length).toBeGreaterThan(0);
-  });
 });

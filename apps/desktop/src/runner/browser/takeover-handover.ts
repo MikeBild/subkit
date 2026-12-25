@@ -5,6 +5,10 @@ import type { FieldValue } from "./private-values.ts";
 import type { Takeover } from "./takeover.ts";
 import { createTypedText } from "./typed-text.ts";
 
+export class NoImageError extends Error {
+  override readonly name = "NoImageError";
+}
+
 export interface TakeoverEvents {
   frame(frame: TakeoverFrame): void;
   lost(): void;
@@ -13,6 +17,7 @@ export interface TakeoverEvents {
 export interface TakeoverHandoverOptions {
   readonly handover: DeviceAdapter;
   pause(): Promise<void>;
+  allowSitesOf(command: DeviceCommand): void;
   takeover(partition: string | undefined, events: TakeoverEvents): Takeover;
   opened(commandId: string, takeover: Takeover): void;
   closed(commandId: string): void;
@@ -33,6 +38,7 @@ export function withTakeover(options: TakeoverHandoverOptions): DeviceAdapter {
     async execute(command, signal) {
       if (command.kind !== "browser.handover") return options.handover.execute(command, signal);
       await options.pause();
+      options.allowSitesOf(command);
       let ended = false;
       const unavailable = () => {
         if (ended || signal.aborted) return;

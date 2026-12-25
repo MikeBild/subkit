@@ -1,4 +1,4 @@
-export { snoozeAttention } from "./api/attention-snooze";
+export { dismissAttention, snoozeAttention, unsnoozeAttention } from "./api/attention-snooze";
 export {
   type ReviewAccess,
   type ReviewTarget,
@@ -17,8 +17,10 @@ export {
   NO_HIDDEN,
   needsYouList,
   overviewView,
+  type SnoozedAttentionItem,
   settleHidden,
 } from "./model/attention-projection";
+export { isOneTimeOffer } from "./model/attention-snooze";
 export {
   type AttentionAction,
   actionLabelKey,

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { and, eq } from "drizzle-orm";
-import { auditLog } from "../db/schema/index.ts";
-import { buildAttention } from "../operator/attention.ts";
+import { and, desc, eq } from "drizzle-orm";
+import { auditLog, events, workflowsSchedules } from "../db/schema/index.ts";
+import { buildAttention, invalidateAttention } from "../operator/attention.ts";
 import {
   HOUR,
   otherPerson,
@@ -11,9 +11,9 @@ import {
   useAttentionTenant,
   wf,
 } from "../operator/attention-fixtures.ts";
-import { attentionSnoozeKey } from "../operator/core/attention.ts";
+import { attentionSnoozeKey, dismissedState } from "../operator/core/attention.ts";
 import { getTestNow } from "../test-helpers/determinism/clock.ts";
-import { snoozeAttention, unsnoozeAttention } from "./service.ts";
+import { dismissAttention, snoozeAttention, unsnoozeAttention } from "./service.ts";
 
 useAttentionTenant();
 
@@ -105,5 +105,51 @@ describe("snoozing an attention item", () => {
       ),
     ).toEqual({ ok: false, reason: "snooze_too_long" });
     expect((await buildAttention(testDb.db, owner, { now: at })).snoozed).toEqual([]);
+  });
+});
+
+describe("dismissing an attention item", () => {
+  test("hides it for this person until it is held anew, and tells only this person's windows", async () => {
+    const at = new Date(getTestNow());
+    const item = await heldItem();
+    const key = attentionSnoozeKey(item);
+    await dismissAttention(
+      testDb.db,
+      mine(),
+      { attention_key: key, state: dismissedState(item) },
+      at,
+    );
+    const listed = async (viewer = owner) =>
+      (await buildAttention(testDb.db, viewer, { now: at })).items.some(
+        (entry) => entry.id === item.id,
+      );
+    expect(await listed()).toBe(false);
+    expect(await listed(otherPerson)).toBe(true);
+    const [event] = await testDb.db
+      .select({ payload: events.payload })
+      .from(events)
+      .where(and(eq(events.tenant_id, tenant_id), eq(events.type, "attention.changed")))
+      .orderBy(desc(events.id))
+      .limit(1);
+    expect(event?.payload).toEqual({ user_id: owner.id });
+
+    const schedule = and(
+      eq(workflowsSchedules.tenant_id, tenant_id),
+      eq(workflowsSchedules.workflow_id, wf.held),
+    );
+    const [before] = await testDb.db
+      .select({ hold: workflowsSchedules.admission_hold })
+      .from(workflowsSchedules)
+      .where(schedule);
+    if (!before?.hold) throw new Error("expected a held schedule");
+    await testDb.db
+      .update(workflowsSchedules)
+      .set({ admission_hold: { ...before.hold, observed_at: at.toISOString() } })
+      .where(schedule);
+    invalidateAttention(tenant_id);
+    expect(await listed()).toBe(true);
+    await testDb.db.update(workflowsSchedules).set({ admission_hold: before.hold }).where(schedule);
+    invalidateAttention(tenant_id);
+    expect(await unsnoozeAttention(testDb.db, mine(), key)).toBe(true);
   });
 });

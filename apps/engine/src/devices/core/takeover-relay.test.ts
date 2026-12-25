@@ -91,3 +91,12 @@ test("handing back reaches only a device that is connected", () => {
   expect(relay.handBack(target)).toBe(false);
   expect(device).toHaveLength(1);
 });
+
+test("a page counts as watched only while someone has it open", () => {
+  const { relay } = setup();
+  expect(relay.watched("c1")).toBe(false);
+  relay.join(target, viewer);
+  expect(relay.watched("c1")).toBe(true);
+  relay.end("c1");
+  expect(relay.watched("c1")).toBe(false);
+});

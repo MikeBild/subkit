@@ -26,6 +26,7 @@ export interface LocalCapabilitiesPort {
   setAccess: ((id: string, access: FolderAccess) => Promise<LocalAllowancesView>) | null;
   addSite: ((origin: string) => Promise<LocalAllowancesView>) | null;
   addApp: (() => Promise<PickResult>) | null;
+  signOutSites(): Promise<void>;
 }
 
 const BRIDGE_METHODS = [
@@ -36,6 +37,7 @@ const BRIDGE_METHODS = [
   "setPersonalEnabled",
   "addSite",
   "addApp",
+  "signOutSites",
 ];
 
 export function deviceBridgeOf(bridge: unknown): LocalBridge | null {
@@ -89,6 +91,7 @@ export function createMockLocalCapabilities(
       return answer();
     },
     addApp: () => Promise.resolve({ status: "cancelled" }),
+    signOutSites: () => Promise.resolve(),
   };
 }
 
@@ -105,6 +108,7 @@ export function createLocalCapabilities(bridge: unknown): LocalCapabilitiesPort 
     setPersonalEnabled: async (enabled) => fromBridge(await device.setPersonalEnabled(enabled)),
     setAccess: async (id, access) => fromBridge(await device.setAccess(id, access)),
     addSite: async (origin) => fromBridge(await device.addSite(origin)),
+    signOutSites: () => device.signOutSites(),
     async addApp() {
       const result = await device.addApp();
       return result.status === "added" ? { ...result, view: fromBridge(result.view) } : result;

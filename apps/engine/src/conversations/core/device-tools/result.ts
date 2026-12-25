@@ -69,9 +69,6 @@ function pageHead(page: PageSnapshot, meta: PageMeta, call_id: string): Bag {
   };
 }
 
-const HANDED_BACK_HINT =
-  "The person handed the browser back. Take a new snapshot to see the page and continue.";
-
 const UNCHANGED_HINT =
   "The page did not change. Do not repeat this step; choose another control or another way.";
 
@@ -96,7 +93,8 @@ function afterBrowserAction(output: unknown, call_id: string, view: ReadView): B
       };
     }
   }
-  const shown = textWindow(text, 0, ACTION_BUDGET_CHARS);
+  const moved = earlier === null || pageMeta(view.before).url !== meta.url;
+  const shown = textWindow(text, 0, moved ? READ_BUDGET_CHARS : ACTION_BUDGET_CHARS);
   return {
     ...head,
     page: untrustedPayload("page", shown.text),
@@ -165,8 +163,6 @@ export function successData(
         ...more(call_id, shown.next_offset, shown.total),
       };
     }
-    case "browser_handover":
-      return { done: true, handed_back: true, hint: HANDED_BACK_HINT };
     case "browser_screenshot":
     case "computer_screenshot":
       return { shown_in_live_view: true, ...pick(out, ["width", "height", "redacted", "sha256"]) };
@@ -241,6 +237,10 @@ const STOP_MESSAGES: Readonly<Record<string, string>> = {
   stale: "The page changed since it was checked. Take a new snapshot and try again.",
   no_progress:
     "This step ran three times without changing the page. Do not repeat it. Try another control or another source, or hand the browser to the person.",
+  no_page_open:
+    "No page is open in this chat, so there is nothing to hand over. Open the page first. If it cannot be opened, tell the person what stops it.",
+  handover_declined:
+    "The person already said they do not want to do this step here. Finish what is possible without it and say what stays open.",
   nothing_to_continue:
     "There is no earlier reading with this continue_from here. Take a new snapshot or extract the page again.",
   no_device: "No device of this person offers this capability right now.",

@@ -57,6 +57,7 @@ export interface TakeoverRelay {
     user_id: string,
     signal: AbortSignal,
   ): AsyncGenerator<ViewerEvent>;
+  watched(command_id: string): boolean;
   end(command_id: string): void;
   size(): number;
 }
@@ -179,6 +180,7 @@ export function createTakeoverRelay(): TakeoverRelay {
       sessions.delete(command_id);
       finish(session.viewer, { type: "ended" });
     },
+    watched: (command_id) => sessions.has(command_id),
     size: () => sessions.size,
   };
 }

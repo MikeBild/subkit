@@ -10,10 +10,12 @@ import {
   BrowserPinSchema,
   browserCliPath,
   browserLayout,
+  browserMain,
   browserProcesses,
   browserTargetFor,
   CHROME_ARGS,
   chromeDownload,
+  devtoolsAddress,
   licenseMismatches,
   parsePidFile,
   parseProcessTable,
@@ -261,6 +263,28 @@ describe("process teardown model", () => {
     const lowGroup = parseProcessTable(` 8 1 /x --user-data-dir=${profile}`);
     expect(browserProcesses(lowGroup, { profile, daemon: null, self: 9 })).toEqual([8]);
     expect(browserProcesses(rows, { profile, daemon: 200, self: 200 })).not.toContain(200);
+  });
+
+  test("the address of the running Chrome comes from its own file only", () => {
+    expect(devtoolsAddress("9222\n/devtools/browser/ab-12\n")).toBe(
+      "ws://127.0.0.1:9222/devtools/browser/ab-12",
+    );
+    for (const text of [
+      "",
+      "9222",
+      "99999\n/devtools/browser/a",
+      "1\n/evil",
+      "1\n/devtools/browser/a/../x",
+    ])
+      expect(devtoolsAddress(text)).toBeNull();
+  });
+
+  test("the main process of a profile is the one without a type", () => {
+    const rows = parseProcessTable(
+      " 5 5 /c --type=renderer --user-data-dir=/p/a\n 6 5 /c --user-data-dir=/p/a\n 7 7 /c --user-data-dir=/p/b",
+    );
+    expect(browserMain(rows, "/p/a")).toBe(6);
+    expect(browserMain(rows, "/p/c")).toBeNull();
   });
 
   test("pid files hold one plausible pid", () => {

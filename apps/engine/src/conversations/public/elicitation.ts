@@ -70,6 +70,7 @@ export {
   releaseDraftCredentialNativeUrlElicitation,
 } from "../native-url-elicitation.ts";
 export { clearDraftCredential, setDraftCredential } from "../persistence/draft-credential-cache.ts";
+export { waitingHandoverOf } from "../persistence/handover.ts";
 export { answerElicitationAsPerson } from "../service/answer-elicitation.ts";
 export { respondElicitation } from "../service/elicit.ts";
 export {

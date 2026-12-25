@@ -89,8 +89,9 @@ describe("pair approval attention", () => {
 describe("the requester's own waiting item", () => {
   const attention = (items: AttentionItem[]) => ({ items }) as unknown as Attention;
 
-  test("does not count as something that needs you", () => {
-    expect(attentionBadge(attention([waiting()]))).toBeNull();
+  test("is a row of the inbox, so the badge counts it", () => {
+    expect(attentionBadge(attention([waiting()]))?.count).toBe(1);
+    expect(needsYouList([waiting()])).toEqual([]);
     expect(attentionBadge(attention([pair()]))?.count).toBe(1);
   });
 
@@ -107,8 +108,8 @@ describe("the requester's own waiting item", () => {
     const view = overviewView(data);
     const listed = view.kind === "items" ? view.items : [];
     expect(listed).toHaveLength(3);
-    expect(needsYouList(listed).length).toBe(attentionBadge(data)?.count ?? 0);
-    expect(attentionBadge(data)?.count).toBe(2);
+    expect(attentionBadge(data)?.count).toBe(listed.length);
+    expect(needsYouList(listed)).toHaveLength(2);
   });
 
   test("the chat finds it for its workflow and names who it waits for", () => {

@@ -1,3 +1,4 @@
+import { HANDOVER_CARD_KIND } from "@shared/device/handover-card.ts";
 import { and, desc, eq, gte, inArray, isNotNull, lt, notInArray, sql } from "drizzle-orm";
 import type { Executor } from "../../db/client.ts";
 import {
@@ -139,6 +140,7 @@ export async function loadCoverEvidence(
         eq(conversationElicitations.status, "resolved"),
         eq(conversationElicitations.decided_by_kind, "user"),
         inArray(conversationElicitations.tool_name, ANSWER_TOOLS),
+        sql`${conversationElicitations.input} ->> 'kind' IS DISTINCT FROM ${HANDOVER_CARD_KIND}`,
         gte(conversationElicitations.decided_at, oldest.created_at),
       ),
     )

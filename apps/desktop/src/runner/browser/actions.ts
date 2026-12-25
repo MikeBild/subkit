@@ -15,6 +15,7 @@ import {
   type BrowserStep,
   type BrowserWaitArgs,
   BrowserWaitArgsSchema,
+  browserPlaceOf,
 } from "@shared/device/browser.ts";
 import type {
   DeviceCommand,
@@ -270,6 +271,7 @@ function vaultRefusal(result: DeviceResult): string | null {
 export interface BrowserAdapter extends DeviceAdapter {
   capture(partition: string, signal: AbortSignal): Promise<LiveImage>;
   handedBack(partition: string | undefined, typed: readonly FieldValue[]): Promise<void>;
+  allowSitesOf(command: DeviceCommand): void;
 }
 
 type Call = (tool: string, input: Record<string, unknown>) => Promise<unknown>;
@@ -279,7 +281,7 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
   const redactedImage = async (call: Call, name: string, partition: string): Promise<Buffer> => {
     const scan = parseFieldScan(
       await call("agent_browser_eval", { script: FIELD_SCAN_SCRIPT }),
-      takenOver.has(partition) ? "every_field" : "private_fields",
+      takenOver.has(browserPlaceOf(partition).profile) ? "every_field" : "private_fields",
     );
     if (!scan.ok) failed("redaction_unavailable", "The screenshot could not be redacted.");
     if (scan.secure_focus) refused("secure_focus", detailFor("secure_focus"));
@@ -308,8 +310,9 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
   const seen = new Map<string, string>();
   const entered = new Map<string, PrivateValues>();
   const enteredIn = (partition: string): PrivateValues => {
-    const values = entered.get(partition) ?? privateValues();
-    entered.set(partition, values);
+    const { profile } = browserPlaceOf(partition);
+    const values = entered.get(profile) ?? privateValues();
+    entered.set(profile, values);
     return values;
   };
   const fieldsUnread = new Set<string>();
@@ -635,8 +638,13 @@ export function createBrowserAdapter(options: BrowserAdapterOptions): BrowserAda
     name: "agent-browser",
     version: options.version,
     kinds: BROWSER_KINDS,
+    allowSitesOf(command) {
+      const { boundary } = Object(command.args) as CommonArgs;
+      const rules = siteRulesFor(command, boundary?.sites, options.allowances());
+      options.setRules(rules ?? CLOSED_RULES);
+    },
     async handedBack(partition = DEFAULT_PARTITION, typed) {
-      takenOver.add(partition);
+      takenOver.add(browserPlaceOf(partition).profile);
       fieldsUnread.add(partition);
       snapshotUnread.add(partition);
       for (const { value, secret } of typed) rememberValue(enteredIn(partition), value, secret);

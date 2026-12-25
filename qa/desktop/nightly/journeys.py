@@ -1651,7 +1651,7 @@ journey(
     expected="SubKit Desktop does not store your password; the sign-in is a session as in the browser: no profile file "
              "or saved-login store holds a password, and after the relaunch the app is still signed in with its session.",
     basis=[(GUIDE, 26, "Store your password. The sign-in is a session as in the browser."),
-           (GUIDE, 87, "Change notifications and diagnostic sharing later in **Settings**"),
+           (GUIDE, 87, "Change this and diagnostic sharing any time in **Settings**"),
            (GUIDE, 80, "You read “Device registered” with the device name, the server and the status."),
            (COPY, 19, "Not signed in")],
     doc={"chapter": "subkit-desktop", "section": "what-subkit-desktop-is", "line": 26},

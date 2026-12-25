@@ -10,8 +10,11 @@ import { cockpitPushSubscriptions } from "../../db/schema/cockpit-push.ts";
 import { sessions, users } from "../../db/schema/identity.ts";
 import { endCockpitPushForSessions } from "../../identity/index.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
+import { usePushTestDns } from "../../test-helpers/push-dns.ts";
 import { resolveCockpitPushContext } from "../middleware/cockpit-installation.ts";
 import { browserSessionHeaders, createHttpTestServer, type HttpTestServer } from "./setup.ts";
+
+usePushTestDns();
 
 let server: HttpTestServer;
 beforeAll(async () => {
