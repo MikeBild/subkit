@@ -13,7 +13,10 @@ let openAiId = "";
 beforeAll(async () => {
   ctx = await createTestDb("web_search_connection");
   _resetConfigForTests();
-  await loadConfig({ env: { DATABASE_URL: ctx.url, NODE_ENV: "test" } });
+  await loadConfig({
+    env: { DATABASE_URL: ctx.url, NODE_ENV: "test" },
+    configPathOverride: "/nonexistent/subkit.config.json",
+  });
   tenantA = (await seedTenant(ctx.db)).id;
   tenantB = (await seedTenant(ctx.db)).id;
   const actor = (tenant_id: string) => ({
