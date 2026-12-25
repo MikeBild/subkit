@@ -43,11 +43,6 @@ export function participates(policy: Policy, resource: Participation): boolean {
     policy.adopted.includes(resource.id)
   );
 }
-/**
- * Whether the operational rows reach a connector: before the first save every connector follows
- * them, afterwards only connectors created later or adopted. The call decision
- * (`describeExternalCall`) and the effective-rule read both use this one answer.
- */
 export function connectorParticipation(
   policy: Policy & { revision: number },
   connector: Participation,
@@ -290,7 +285,6 @@ export async function describeExternalCall(
     base: connector?.base ?? null,
   };
 }
-/** The participation of one live connector of the workspace, or null when it does not exist. */
 export async function readConnectorParticipation(
   db: Executor,
   tenant: string,

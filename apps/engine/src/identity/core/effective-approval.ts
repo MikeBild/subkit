@@ -28,12 +28,6 @@ export interface EffectiveApproval<R extends ApprovalRule = ApprovalRule> {
 
 export type EffectiveTarget = Omit<ApprovalRuleTarget, "class">;
 
-/**
- * Whether the workspace's operational rows reach the target's connector. A connector created
- * before the rules were first saved and not adopted is "not_adopted": its calls follow the
- * built-in default (a write asks, a read runs), whatever its rows say. Egress rows reach every
- * connector, the same as in the call decision (`describeExternalCall`).
- */
 export type RuleParticipation = "governed" | "not_adopted";
 
 export function ruleLevel(rule: ApprovalRuleTarget): RuleLevel {
