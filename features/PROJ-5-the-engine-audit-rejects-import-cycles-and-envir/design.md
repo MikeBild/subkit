@@ -21,8 +21,8 @@ Two new checks in `apps/engine/scripts/audit-invariants.ts`, each with a pure co
   - any other cycle fails as new or grown (a new file joined, or two listed cycles merged);
   - a line with no cycle inside it fails as stale, so fixed cycles leave the list.
 - `--update-baseline` drops fixed cycles and tightens shrunk ones; `--accept-new` also admits new cycles (reviewed reset only), like the budget ratchets.
-- Failure text: short cycles are listed in full; for long ones (the existing 1041-file component) the message names the new files and the shortest loop through the first of them, which is what a person needs to break it.
-- The test pins the committed allowlist to at most its starting size (8 cycles, 1066 file entries), so it can only shrink.
+- Failure text: short cycles are listed in full; for long ones (the existing 1050-file component) the message names the new files and the shortest loop through the first of them, which is what a person needs to break it.
+- The test pins the committed allowlist to at most its starting size (8 cycles, 1075 file entries, re-baselined when main was merged in), so it can only shrink.
 
 ## env_read_locality (AC-4, AC-5)
 
