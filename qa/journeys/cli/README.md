@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 110 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 111 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -51,7 +51,7 @@
 | [cli-revoke-one-key-during-continuous-calls](cli-revoke-one-key-during-continuous-calls.md) | Revoke one credential used by a connected polling caller | automated |
 | [cli-route-one-read-to-another-engine](cli-route-one-read-to-another-engine.md) | Route a single health read to another engine | automated |
 | [cli-run-saved-workflow-with-local-document-input](cli-run-saved-workflow-with-local-document-input.md) | Deliver a local document as a named saved-workflow input | automated |
-| [cli-runtime-log-window-recovers-after-limit-overflow](cli-runtime-log-window-recovers-after-limit-overflow.md) | Recover a retained runtime log read after an over-limit request | spec only |
+| [cli-runtime-log-window-recovers-after-limit-overflow](cli-runtime-log-window-recovers-after-limit-overflow.md) | Recover a retained runtime log read after an over-limit request | automated |
 | [cli-share-existing-file-with-second-owner](cli-share-existing-file-with-second-owner.md) | Share one stored document with a second owning resource | spec only |
 | [cli-support-consume-documented-ndjson-logs](cli-support-consume-documented-ndjson-logs.md) | CLI-Logs als NDJSON verarbeiten | automated |
 | [cli-support-correlate-auth-incident-trace](cli-support-correlate-auth-incident-trace.md) | Abgewiesenen Authentifizierungsversuch im Log korrelieren | automated |

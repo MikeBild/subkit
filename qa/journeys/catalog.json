@@ -6949,6 +6949,22 @@
         "cli-run-saved-workflow-with-local-document-input"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-ui27-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/ui27/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-runtime-log-window-recovers-after-limit-overflow"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -7859,16 +7875,17 @@
       "given": "Signed v12.1.6 Linux CLI and Engine with isolated signed Compose services and synthetic data.",
       "action": "Request a diagnostic log window with limit 2001, then repeat at 2000. Compare the controlled log entry through a second administrator.",
       "expected": "Limit 2001 receives HTTP 400 bad_request and returns no log entries. Limit 2000 returns the controlled retained HTTP log entry, which an independent administrator can read back.",
-      "readback": "The invalid CLI and HTTP requests returned 400 bad_request. Both corrected requests returned HTTP 200 and showed the exact controlled path. The refused CLI request printed zero rows.",
+      "readback": "Live run on main (launcher-ui27-cli): subkit logs --limit 2001 --json made one log window request that answered HTTP 400 bad_request, exited 1 and printed no row; the reader's own limit 2001 request also answered 400 bad_request without entries. At limit 2000 the CLI exited 0 and printed the controlled http request.completed entry for the owner's workflow read, and the separately invited administrator read back the same entry (same timestamp and path) over HTTP.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round3.mjs",
-        "line": 173
+        "path": "qa/cli/ui27/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Limit 2001 receives HTTP 400 bad_request and returns no log entries. Limit 2000 returns the controlled retained HTTP log entry, which an independent administrator can read back."
-      ]
+      ],
+      "suite": "launcher-ui27-cli"
     },
     {
       "id": "cli-share-existing-file-with-second-owner",
