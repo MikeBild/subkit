@@ -1,4 +1,5 @@
 import { type LocalConfirmation, localConfirmationOf } from "@shared/device/confirmation.ts";
+import { handoverCardOf } from "@shared/device/handover-card.ts";
 import { finalRunLinkUrl } from "@shared/final-run-link.ts";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -33,6 +34,7 @@ import type { ResumedDecision } from "../loop/types.ts";
 import { applyElicitationOutcome } from "../persistence/apply-outcome.ts";
 import type { AutoPersistDispatch } from "../persistence/auto-persist/index.ts";
 import { transitionConversation } from "../persistence/conversation-status.ts";
+import { assertHandoverPerson } from "../persistence/handover.ts";
 import {
   confirmTransitionState,
   interpretConfirmDecision,
@@ -137,6 +139,13 @@ async function driveElicitation(
   const pendingRow = await getElicitation(p.tenant_id, p.elicitation_id, exec);
   if (!pendingRow || pendingRow.conversation_id !== p.conversation_id)
     throw new ElicitationNotFoundError(p.elicitation_id);
+  if (pendingRow.status === "pending")
+    await assertHandoverPerson(exec, {
+      tenant_id: p.tenant_id,
+      input: pendingRow.input,
+      principal: p.principal,
+      actor_id: p.actor_id,
+    });
   const linked = pendingRow.status === "pending" ? finalRunLinkUrl(pendingRow.input) : null;
   if (linked && interpretConfirmDecision(p.output) === "confirmed")
     throw new ElicitationValidationError(
@@ -304,7 +313,7 @@ async function settleElicitation(
     originatingToolCall = toolCall ?? null;
   }
 
-  if (originatingToolCall) {
+  if (originatingToolCall && handoverCardOf(resolved.input) === null) {
     const { recordTransition } = await import("../confirmation.ts");
     const to_state = confirmTransitionState(resolved.status, output);
     await recordTransition(exec, {

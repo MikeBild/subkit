@@ -22,6 +22,7 @@ function setup(answer: DeviceResult, start: () => Promise<boolean> = async () =>
     handedBack: async (partition, typed) =>
       void log.push(`handed back ${partition} ${typed.map((entry) => entry.value).join()}`.trim()),
     pause: async () => void log.push("pause"),
+    allowSitesOf: (current) => void log.push(`sites of ${current.command_id}`),
     takeover: () => ({
       start,
       input: () => "sent",
@@ -48,6 +49,7 @@ test("after the hand-back SubKit learns that, and nothing about the page", async
   expect(await run("browser.handover", { reason: "sign_in", partition: "p1" })).toEqual(back);
   expect(log).toEqual([
     "pause",
+    "sites of cmd-1",
     "opened",
     expect.stringContaining("person browser.handover"),
     "closed",
@@ -73,6 +75,7 @@ function waitingPerson(start: () => Promise<boolean>) {
     handover: handover.adapter,
     handedBack: async () => void log.push("handed back"),
     pause: async () => {},
+    allowSitesOf: () => {},
     takeover: (_partition, events) => ({
       start: () => start().finally(() => (lose = events.lost)),
       input: () => "sent",

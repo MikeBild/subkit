@@ -46,6 +46,7 @@ export function stepPhrase(
     case "branch":
       return { key: "workflowFlow.step.branch" };
     case "model":
+    case "web_search":
       return { key: "workflowFlow.step.model" };
     case "parallel":
       return { key: "workflowFlow.step.parallel", values: { count: essence.branches.length } };

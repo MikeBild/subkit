@@ -109,6 +109,14 @@ export function reconcileDraftSpec(
   ) {
     spec = { ...spec, origin: "chat" };
   }
+  const policyGoal = specText(goal) ?? specText(spec?.goal);
+  if (
+    next.empty_result_ok === undefined &&
+    policyGoal &&
+    /\bwatch(?:er|ers|ing)?\b|\bnotify only (?:when|if)\b/i.test(policyGoal)
+  ) {
+    next = { ...next, empty_result_ok: true };
+  }
   if (spec === (next.spec ?? null) && goal === next.goal) return next;
   const out: WorkflowDraftDocument = { ...next };
   if (goal === undefined) delete out.goal;

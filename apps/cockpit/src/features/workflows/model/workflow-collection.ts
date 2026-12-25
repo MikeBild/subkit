@@ -112,7 +112,9 @@ export function workflowChain(
       role,
     };
     const ai: FlowStep = { ...step, kind: "ai" };
-    return definition.essence.kind === "model" ? ai : step;
+    return definition.essence.kind === "model" || definition.essence.kind === "web_search"
+      ? ai
+      : step;
   });
   return [{ label: trigger, role: "trigger" }, ...steps];
 }

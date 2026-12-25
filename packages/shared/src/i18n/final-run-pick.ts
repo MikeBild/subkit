@@ -18,6 +18,8 @@ export const FINAL_RUN_CARD_COPY = {
     ready:
       "Ein Klick auf der Karte oder ein „ja“ speichert den Workflow, schaltet ihn im Echtbetrieb ein und startet den ersten Run.",
     rule: "Die Regel „{rule}“ deckt diesen Workflow, deshalb war kein Klick nötig. Was passiert ist, steht auf der Karte.",
+    unchanged:
+      "Version {version} ist live. Die Änderung erweitert nichts: gleiche Verbindungen, Schreibziele, Empfänger und Auslöser. Deshalb gilt deine bestehende Freigabe weiter, eine neue Bestätigung war nicht nötig.",
     question: "Speichern, im Echtbetrieb einschalten und einmal ausführen?",
     summary: "Speichern, einschalten und ausführen",
     linkText:
@@ -39,6 +41,8 @@ export const FINAL_RUN_CARD_COPY = {
     ready:
       "One click on the card or a “yes” saves the workflow, turns it on in production and starts the first run.",
     rule: "The rule “{rule}” covers this workflow, so no click was needed. The card shows what happened.",
+    unchanged:
+      "Version {version} is live. The change widens nothing: same connections, write targets, recipients and trigger. Your existing approval carries over, so no new confirmation was needed.",
     question: "Save, turn on in production and run once?",
     summary: "Save, turn on and run",
     linkText:
@@ -55,6 +59,10 @@ export const FINAL_RUN_CARD_COPY = {
     },
   },
 } as const;
+
+export function finalRunUnchangedText(locale: "de" | "en", version: number): string {
+  return FINAL_RUN_CARD_COPY[locale].unchanged.replace("{version}", String(version));
+}
 
 export function finalRunRuleText(locale: "de" | "en", rule: string): string {
   return FINAL_RUN_CARD_COPY[locale].rule.replace("{rule}", rule);

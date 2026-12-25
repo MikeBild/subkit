@@ -48,13 +48,14 @@ describe("model step output limit hint", () => {
   test("the research report schema without max_output_tokens warns about the default", () => {
     const result = validateWorkflowDef(workflow({}));
     expect(result.ok).toBe(true);
-    expect(result.warnings).toEqual([
+    const warnings = result.warnings?.filter((w) => w.rule_id === MODEL_OUTPUT_LIMIT_RULE);
+    expect(warnings).toEqual([
       expect.objectContaining({
         path: "steps.generate_report.max_output_tokens",
         rule_id: MODEL_OUTPUT_LIMIT_RULE,
       }),
     ]);
-    const message = result.warnings?.[0]?.message ?? "";
+    const message = warnings?.[0]?.message ?? "";
     expect(message).toContain("generate_report");
     expect(message).toContain("default of 1,024");
     expect(message).toContain("model_output_truncated");
@@ -69,7 +70,8 @@ describe("model step output limit hint", () => {
   });
 
   test("a limit of 8,000 fits the research report schema", () => {
-    expect(validateWorkflowDef(workflow({ max_output_tokens: 8000 })).warnings).toBe(undefined);
+    const result = validateWorkflowDef(workflow({ max_output_tokens: 8000 }));
+    expect(result.warnings?.filter((w) => w.rule_id === MODEL_OUTPUT_LIMIT_RULE) ?? []).toEqual([]);
   });
 
   test("the estimate stays between the limits of the real case", () => {

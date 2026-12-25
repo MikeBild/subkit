@@ -7,7 +7,7 @@ import { tenantWorkSnapshot } from "../../execution/tenant-work.ts";
 import { seedBuiltinRolesAndPermissions } from "../../rbac/seed.ts";
 import { testEnv } from "../../test-helpers/determinism/env.ts";
 import { waitFor } from "../../test-helpers/determinism/wait.ts";
-import { createMigrationDbFromUrl } from "../client.ts";
+import { databaseConnectionSettings, databasePoolOptions } from "../connection-options.ts";
 import { runMigrations } from "../migrate.ts";
 import type { EmbeddedMigration } from "../migrations/embedded.ts";
 import * as schema from "../schema/index.ts";
@@ -16,6 +16,71 @@ const { Client, Pool } = pg;
 
 export const TEST_DB_HOOK_TIMEOUT = 120_000;
 setDefaultTimeout(TEST_DB_HOOK_TIMEOUT);
+
+export const TEST_DB_CONNECT_TIMEOUT_MS = 10_000;
+export const TEST_DB_STATEMENT_TIMEOUT_MS = 30_000;
+export const TEST_DB_QUERY_TIMEOUT_MS = 45_000;
+
+export function testDbClientOptions(connectionString: string): pg.ClientConfig {
+  return {
+    connectionString,
+    connectionTimeoutMillis: TEST_DB_CONNECT_TIMEOUT_MS,
+    statement_timeout: TEST_DB_STATEMENT_TIMEOUT_MS,
+    query_timeout: TEST_DB_QUERY_TIMEOUT_MS,
+  };
+}
+
+function testMigrationPool(url: string): pg.Pool {
+  const pool = new Pool(
+    databasePoolOptions(
+      url,
+      {
+        ...databaseConnectionSettings(),
+        connect_timeout_ms: TEST_DB_CONNECT_TIMEOUT_MS,
+        statement_timeout_ms: TEST_DB_STATEMENT_TIMEOUT_MS,
+        query_timeout_ms: TEST_DB_QUERY_TIMEOUT_MS,
+      },
+      true,
+    ),
+  );
+  pool.on("error", () => {});
+  return pool;
+}
+
+const CLEANUP_STEP_DEADLINE_MS = {
+  "list fixture tenants": 10_000,
+  "wait for tenant background work": 30_000,
+  "connect admin client": 20_000,
+  "end pool": 20_000,
+  "terminate backends": 50_000,
+  "drop database": 50_000,
+  "end admin client": 20_000,
+} as const;
+type CleanupStep = keyof typeof CLEANUP_STEP_DEADLINE_MS;
+
+export async function boundedStep<T>(
+  scope: string,
+  step: string,
+  deadlineMs: number,
+  run: () => Promise<T>,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`${scope}: ${step} did not finish within ${deadlineMs} ms`)),
+      deadlineMs,
+    );
+  });
+  try {
+    return await Promise.race([run(), deadline]);
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith(`${scope}: ${step} `)) throw err;
+    const cause = err instanceof Error ? err.message : String(err);
+    throw new Error(`${scope}: ${step} failed: ${cause}`, { cause: err });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 let _preflightPromise: Promise<void> | null = null;
 async function preflightPostgres(adminUrl: string): Promise<void> {
@@ -62,7 +127,7 @@ export function isPidAlive(pid: number): boolean {
 }
 
 async function sweepOrphanTestDatabases(adminUrl: string): Promise<void> {
-  const admin = new Client({ connectionString: adminUrl });
+  const admin = new Client(testDbClientOptions(adminUrl));
   await admin.connect();
   try {
     const { rows } = await admin.query<{ datname: string }>(
@@ -120,7 +185,7 @@ export async function createTestDb(
   const adminUrl = getAdminUrl();
   await ensurePreflight(adminUrl);
   await ensureOrphanSweep(adminUrl);
-  const admin = new Client({ connectionString: adminUrl });
+  const admin = new Client(testDbClientOptions(adminUrl));
   await admin.connect();
   try {
     await admin.query(`DROP DATABASE IF EXISTS "${dbName}"`);
@@ -130,16 +195,16 @@ export async function createTestDb(
   }
 
   const url = rewriteDbName(adminUrl, dbName);
-  const migration = createMigrationDbFromUrl(url);
+  const migrationPool = testMigrationPool(url);
   try {
-    await runMigrations(migration.db, migrations);
+    await runMigrations(drizzle(migrationPool, { schema }), migrations);
   } finally {
-    await migration.pool.end();
+    await migrationPool.end();
   }
 
   const applicationUrl = new URL(url);
   applicationUrl.searchParams.set("options", "-c search_path=subkit,pg_catalog,public");
-  const pool = new Pool({ connectionString: applicationUrl.toString() });
+  const pool = new Pool(testDbClientOptions(applicationUrl.toString()));
   pool.on("error", () => {});
 
   const db = drizzle(pool, { schema });
@@ -147,41 +212,61 @@ export async function createTestDb(
   await seedBuiltinRolesAndPermissions(db);
 
   const cleanup = async () => {
-    const tenantRows = await db
-      .select({ id: schema.tenants.id })
-      .from(schema.tenants)
-      .catch(() => []);
-    await waitFor(() => tenantRows.every(({ id }) => tenantWorkSnapshot(id).in_flight === 0), {
-      tries: 5000,
-      sleepMs: 2,
-      label: "database fixture tenant background work",
+    const scope = `createTestDb cleanup of ${dbName}`;
+    const step = <T>(name: CleanupStep, run: () => Promise<T>) =>
+      boundedStep(scope, name, CLEANUP_STEP_DEADLINE_MS[name], run);
+    let stalled: Error | null = null;
+    const tenantRows = await step("list fixture tenants", () =>
+      db
+        .select({ id: schema.tenants.id })
+        .from(schema.tenants)
+        .catch(() => []),
+    ).catch((err: Error) => {
+      stalled = err;
+      return [];
     });
-    const admin2 = new Client({ connectionString: getAdminUrl() });
-    await admin2.connect();
+    await step("wait for tenant background work", () =>
+      waitFor(() => tenantRows.every(({ id }) => tenantWorkSnapshot(id).in_flight === 0), {
+        tries: 5000,
+        sleepMs: 2,
+        label: "database fixture tenant background work",
+      }),
+    );
+    const admin2 = new Client(testDbClientOptions(getAdminUrl()));
+    admin2.on("error", () => {});
+    await step("connect admin client", () => admin2.connect()).catch(async (err) => {
+      await admin2.end().catch(() => {});
+      throw err;
+    });
     try {
       const internalPool = pool as pg.Pool & {
         _clients?: pg.PoolClient[];
         _remove?: (client: pg.PoolClient, callback?: () => void) => void;
         _pulseQueue?: () => void;
       };
-      const endPromise = pool.end().catch(() => {});
-      const endedNormally = await Promise.race([
-        endPromise.then(() => true),
-        new Promise<false>((resolve) => setTimeout(() => resolve(false), 250)),
-      ]);
-      if (!endedNormally && internalPool._clients && internalPool._remove) {
-        for (const client of [...internalPool._clients]) internalPool._remove(client);
-        internalPool._pulseQueue?.();
-        await endPromise;
-      }
-      await admin2.query(
-        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()",
-        [dbName],
+      await step("end pool", async () => {
+        const endPromise = pool.end().catch(() => {});
+        const endedNormally = await Promise.race([
+          endPromise.then(() => true),
+          new Promise<false>((resolve) => setTimeout(() => resolve(false), 250)),
+        ]);
+        if (!endedNormally && internalPool._clients && internalPool._remove) {
+          for (const client of [...internalPool._clients]) internalPool._remove(client);
+          internalPool._pulseQueue?.();
+          await endPromise;
+        }
+      });
+      await step("terminate backends", () =>
+        admin2.query(
+          "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()",
+          [dbName],
+        ),
       );
-      await admin2.query(`DROP DATABASE IF EXISTS "${dbName}"`);
+      await step("drop database", () => admin2.query(`DROP DATABASE IF EXISTS "${dbName}"`));
     } finally {
-      await admin2.end();
+      await step("end admin client", () => admin2.end());
     }
+    if (stalled) throw stalled;
   };
 
   return { dbName, url: applicationUrl.toString(), pool, db, cleanup };

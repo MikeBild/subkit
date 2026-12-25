@@ -15,6 +15,7 @@ import { persistedWorkflowResource } from "../authoring-state/summary.ts";
 import { saveApprovalReadiness } from "../persistence/save-workflow-approval.ts";
 import { emitRecordedEvalSignals } from "../recorded-eval.ts";
 import { setConversationWorkflowTarget } from "../service/tool-state.ts";
+import { loadWebSearchCapabilityGaps } from "../web-search-capability.ts";
 import { buildDraftMutationPayload, buildGateError } from "./authoring-contract.ts";
 import type { ConversationTool, ToolContext, ToolResult } from "./index.ts";
 import { resolveSavedWorkflow } from "./open-workflow-draft.ts";
@@ -340,6 +341,11 @@ export const authorWorkflowTool: ConversationTool = {
     }
 
     const nextDraft = ctx.getDraft();
+    const webSearchGaps = await loadWebSearchCapabilityGaps(
+      ctx.db,
+      ctx.tenant_id,
+      result.definition,
+    );
     const sensitiveDefinition = result.definition.execution_privacy === "sensitive";
     const firstRead = result.recorded_eval.missing_evidence.find(
       (item) => item.next_action === "dry_run_step",
@@ -361,6 +367,8 @@ export const authorWorkflowTool: ConversationTool = {
           validation: result.validation,
           recorded_eval: result.recorded_eval,
           attempts: result.attempts,
+          connector_selection_notes: result.connector_selection_notes,
+          ...(webSearchGaps.length > 0 ? { web_search_gaps: webSearchGaps } : {}),
           ...(result.unresolved_connectors.length > 0
             ? { unresolved_connectors: result.unresolved_connectors }
             : {}),

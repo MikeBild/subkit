@@ -23,6 +23,7 @@ import type {
   StepWarning,
 } from "../../../types.ts";
 import { RequestError } from "../errors.ts";
+import { parseFeedResponse } from "../feed-response.ts";
 import { doOnePage } from "../http-attempt.ts";
 import { checkRequired } from "../shape.ts";
 import { egressScope, elapsed, type RequestDispatch } from "./context.ts";
@@ -216,9 +217,9 @@ export async function runHttpPages(x: HttpExchange): Promise<StepResult> {
           bytes_in: out.bytes_in,
         }))
       : await callPage();
-    let body = res.body;
+    let body = parseFeedResponse(p.step, res.body, res.status);
     try {
-      body = applyResponseFilters(p.step.response_filters, res.body);
+      body = applyResponseFilters(p.step.response_filters, body);
     } catch (err) {
       if (err instanceof ResponseFilterFailError) {
         throw new RequestError(err.message, "filter_fail");

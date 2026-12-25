@@ -95,3 +95,20 @@ describe("runTransformStep · silent-data-loss warnings", () => {
     expect(result.warnings ?? []).toHaveLength(0);
   });
 });
+
+test("AC-6: watcher policy permits empty matches but retains missing-value diagnostics", async () => {
+  const scope = { source: { data: [{ id: 1 }] } };
+  for (const [expression, warn] of [
+    ["return [];", false],
+    ["return null;", true],
+  ] as const) {
+    const result = await runTransformStep({
+      ctx: { ...ctx(scope), empty_result_ok: true },
+      step: { id: "matches", kind: "transform", language: "javascript", expression },
+      scope,
+      input: {},
+    });
+    expect(result.status).toBe("succeeded");
+    expect((result.warnings ?? []).some((w) => w.code === "transform_empty_extraction")).toBe(warn);
+  }
+});

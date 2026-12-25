@@ -177,12 +177,14 @@ export interface AttentionItem {
     consecutive_failures?: number;
     skills?: number;
     intake?: number;
+    intake_entries?: number;
     intake_by_category?: IntakeCategoryCount[];
     intake_categories_omitted?: number;
     knowledge_reviews?: number;
     missed_runs?: number;
   };
   since: string | null;
+  changed_at?: string;
   deadline: string | null;
   detail: string | null;
   waiting_on?: { user_id: string; name: string };
@@ -203,6 +205,7 @@ export interface AttentionVaultUse {
 export interface SnoozedAttentionItem extends AttentionItem {
   attention_key: string;
   snoozed_until: string;
+  dismissed?: true;
 }
 
 export interface AttentionV1 {
@@ -216,6 +219,8 @@ export interface AttentionV1 {
 
 export const SNOOZE_MAX_MS = 30 * 24 * 60 * 60 * 1000;
 export const DISMISS_FOREVER_MS = 100 * 365 * 24 * 60 * 60 * 1000;
+export const DISMISS_MS = 365 * 24 * 60 * 60 * 1000;
+export const DISMISS_UNDATED_MS = 7 * 24 * 60 * 60 * 1000;
 export const MORNING_BRIEF_OFFER_ID = "morning-brief-offer";
 const ONE_TIME_OFFER_IDS: ReadonlySet<string> = new Set([MORNING_BRIEF_OFFER_ID]);
 
@@ -227,6 +232,49 @@ export const ATTENTION_KEY_MAX = 300;
 export interface AttentionSnooze {
   readonly attention_key: string;
   readonly snoozed_until: Date;
+  readonly dismissed_state?: DismissedState | null;
+}
+
+export interface DismissedState {
+  readonly at: string | null;
+  readonly deadline: string | null;
+  readonly version: number | null;
+  readonly open: number;
+}
+
+type StatefulItem = Pick<
+  AttentionItem,
+  "since" | "changed_at" | "deadline" | "counts" | "approval"
+>;
+
+export function dismissedState(item: StatefulItem): DismissedState {
+  const { patches = 0, skills = 0, knowledge_reviews = 0, missed_runs = 0 } = item.counts;
+  return {
+    at: item.changed_at ?? item.since,
+    deadline: item.deadline,
+    version: item.approval?.version ?? null,
+    open: patches + skills + knowledge_reviews + missed_runs,
+  };
+}
+
+export function changedSinceDismissal(item: StatefulItem, before: DismissedState): boolean {
+  const current = dismissedState(item);
+  if (current.at !== null && (before.at === null || Date.parse(current.at) > Date.parse(before.at)))
+    return true;
+  return (
+    current.deadline !== before.deadline ||
+    current.version !== before.version ||
+    current.open > before.open
+  );
+}
+
+export function dismissUntil(attention_key: string, state: DismissedState, at: Date): Date {
+  const lasts = isOneTimeOffer(attention_key)
+    ? DISMISS_FOREVER_MS
+    : state.at === null && state.deadline === null
+      ? DISMISS_UNDATED_MS
+      : DISMISS_MS;
+  return new Date(at.getTime() + lasts);
 }
 
 export function attentionSnoozeKey(item: Pick<AttentionItem, "id" | "class" | "reason">): string {
@@ -251,18 +299,23 @@ export function splitSnoozed(
   snoozes: readonly AttentionSnooze[],
   at: Date,
 ): { items: AttentionItem[]; snoozed: SnoozedAttentionItem[] } {
-  const active = new Map<string, Date>();
+  const active = new Map<string, AttentionSnooze>();
   for (const snooze of snoozes)
-    if (snooze.snoozed_until.getTime() > at.getTime())
-      active.set(snooze.attention_key, snooze.snoozed_until);
+    if (snooze.snoozed_until.getTime() > at.getTime()) active.set(snooze.attention_key, snooze);
   const kept: AttentionItem[] = [];
   const snoozed: SnoozedAttentionItem[] = [];
   for (const item of items) {
     const attention_key = attentionSnoozeKey(item);
-    const until = active.get(attention_key);
-    if (!until) kept.push(item);
+    const snooze = active.get(attention_key);
+    const state = snooze?.dismissed_state ?? null;
+    if (!snooze || (state !== null && changedSinceDismissal(item, state))) kept.push(item);
     else if (!isOneTimeOffer(attention_key))
-      snoozed.push({ ...item, attention_key, snoozed_until: until.toISOString() });
+      snoozed.push({
+        ...item,
+        attention_key,
+        snoozed_until: snooze.snoozed_until.toISOString(),
+        ...(state !== null ? { dismissed: true as const } : {}),
+      });
   }
   return { items: kept, snoozed };
 }

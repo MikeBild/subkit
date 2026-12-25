@@ -41,6 +41,7 @@ export interface ShellIpcHost {
   openLiveView(): void;
   live(origin: string): CockpitLive | null;
   liveImage(origin: string): CockpitImage | null;
+  liveFrameWanted(origin: string): void;
   liveStop(origin: string, session: string): void;
   liveHandBack(origin: string, session: string): void;
   liveInput(origin: string, session: string, input: unknown): void;
@@ -66,6 +67,7 @@ export interface ShellIpcHost {
   updateDesktopSettings(patch: unknown): void;
   runUpdateAction(): Promise<void>;
   readonly allowances: LocalAllowances;
+  signOutSites(): Promise<void>;
   registerWorkspaceIpc(handle: IpcHandle): void;
 }
 
@@ -133,7 +135,12 @@ export function registerShellIpc(host: ShellIpcHost): void {
   handle(CONNECT_CHANNELS.submitReport, (input) => host.submitReport(reportInput(input)));
   handle(CONNECT_CHANNELS.openNotificationSettings, () => host.openNotificationSettings());
   handle(CONNECT_CHANNELS.openLogs, () => host.openLogs());
-  registerLocalIpc(handle, host.allowances, () => host.connectWindow());
+  registerLocalIpc(
+    handle,
+    host.allowances,
+    () => host.connectWindow(),
+    () => host.signOutSites(),
+  );
   host.registerWorkspaceIpc(handle);
   handle(CONNECT_CHANNELS.chooseWorkspace, (tenantId) =>
     host.chooseWorkspace(typeof tenantId === "string" && tenantId ? tenantId : null),
@@ -187,6 +194,10 @@ export function registerShellIpc(host: ShellIpcHost): void {
   ipcMain.handle(COCKPIT_CHANNELS.captureWindow, (event) =>
     fromCockpit(host, event) ? host.captureForCockpit() : null,
   );
+  ipcMain.on(COCKPIT_CHANNELS.liveFrameWanted, (event) => {
+    const profile = fromCockpit(host, event);
+    if (profile) host.liveFrameWanted(profile.serverOrigin);
+  });
   ipcMain.on(COCKPIT_CHANNELS.feedbackListening, (event, listening: unknown) => {
     if (fromCockpit(host, event)) host.feedbackListening(event.sender.id, listening === true);
   });

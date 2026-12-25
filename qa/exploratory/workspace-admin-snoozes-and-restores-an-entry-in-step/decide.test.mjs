@@ -105,20 +105,23 @@ for (const [name, mutate, expected] of deviations) {
   });
 }
 
-test('Inbox tracks connector identity independently of its intake count and preserves other MCP entries', () => {
+// Since #1703 (5f89c49ac, supersedes #1353) the Inbox rail count shows every active Inbox row,
+// so it follows the active get_attention items instead of staying at zero.
+test('Inbox tracks connector identity, counts every active row on the rail and preserves other MCP entries', () => {
   const observation = promised();
   observation.surface = 'inbox';
   observation.steps.api_restore_a = observation.steps.cockpit_restore;
   delete observation.steps.cockpit_restore;
   for (const snapshot of Object.values(observation.steps)) {
-    snapshot.badge = 0;
+    snapshot.badge = snapshot.mcp.items.length;
     snapshot.list = snapshot.list.filter(name => name !== OTHER);
     snapshot.snoozed_section = [];
   }
   assert.equal(decide(observation).status, 'passed');
   assert.equal(decide(observation, FLIPPED).status, 'failed');
   for (const mutate of [
-    step => { step.badge = 1; },
+    step => { step.badge = 0; },
+    step => { step.badge = 3; },
     step => { step.list = [B]; },
     step => { step.mcp.snoozed = [A]; },
     step => { step.mcp.items = [A]; },

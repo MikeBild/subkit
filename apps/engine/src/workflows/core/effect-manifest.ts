@@ -52,6 +52,7 @@ import {
   modelCallOf,
   modelCallThrough,
   sortModelCalls,
+  webSearchCallOf,
 } from "./model-call-effect.ts";
 import { definitionDigest, requestDigest, requestProtocolDriver } from "./request-protocol.ts";
 import { stepVaultUses, VAULT_USES_MAX } from "./vault-uses.ts";
@@ -377,6 +378,10 @@ export function compileWorkflowEffectManifest(raw: unknown): {
     }
     if (step.kind === "model") {
       modelCalls.push(modelCallOf(step));
+      continue;
+    }
+    if (step.kind === "web_search") {
+      modelCalls.push(webSearchCallOf(step));
       continue;
     }
     if (step.kind !== "request") continue;

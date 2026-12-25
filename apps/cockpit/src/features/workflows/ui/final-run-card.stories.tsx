@@ -52,7 +52,7 @@ const meta = {
   decorators: [
     withI18n,
     (Story) => (
-      <div className="w-[36rem] p-4">
+      <div className="w-[min(100%,36rem)] p-4">
         <Story />
       </div>
     ),
@@ -197,3 +197,59 @@ export const Confirmed: Story = {
 };
 
 export const ConfirmedEnglish: Story = { ...Confirmed, globals: { locale: "en" } };
+
+const turnedOn = receipt({
+  status: "completed",
+  run_input_available: false,
+  actions: { activate: true, grant, schedule: null },
+  result: {
+    workflow_id: "00000000-0000-4000-8000-000000000002",
+    authority_id: "00000000-0000-4000-8000-000000000003",
+    schedule_id: null,
+    saved: true,
+    activated: true,
+    granted: true,
+    pair_request_id: null,
+    approval_source: "click",
+    run: null,
+  },
+});
+
+export const DoneTurnedOn: Story = {
+  tags: ["visual"],
+  args: { state: "done", receipt: turnedOn },
+  play: async ({ canvasElement, globals }) => {
+    const canvas = within(canvasElement);
+    const environment = storyText(globals, "run.environment.prod");
+    await expect(
+      canvas.getByText(storyText(globals, "finalRun.done", { environment })),
+    ).toBeVisible();
+    await expect(canvas.queryAllByRole("button")).toHaveLength(0);
+    for (const id of ["approve", "decline", "pending", "run-now", "save-only"])
+      await expect(canvas.queryByTestId(`final-run-${id}`)).toBeNull();
+  },
+};
+
+export const DoneTurnedOnEnglish: Story = { ...DoneTurnedOn, globals: { locale: "en" } };
+
+export const YellowPreflight: Story = {
+  globals: { locale: "en" },
+  args: {
+    notes: {
+      modelUnchecked: false,
+      judgeGap: false,
+      scrapeFindings: [
+        {
+          target_url: "https://example.com/used-motorhomes",
+          message:
+            "Cannot verify robots.txt. Prepare the draft, then acknowledge this uncertainty on the final-run card.",
+        },
+      ],
+    },
+  },
+  play: async ({ canvas, userEvent, args }) => {
+    await expect(canvas.getByText(/Cannot verify robots.txt/)).toBeVisible();
+    await userEvent.click(canvas.getByTestId("final-run-run-now"));
+    await expect(args.onAct).toHaveBeenCalledWith("run");
+  },
+};

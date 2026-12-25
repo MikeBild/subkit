@@ -28,3 +28,11 @@ describe("asking to run a declined creation again", () => {
       expect(asksToRun(text)).toBe(false);
   });
 });
+
+test("AC-5: final-card notes retain the exact yellow findings for acknowledgment", async () => {
+  const { finalCardNotes } = await import("./final-run-open.ts");
+  const findings = [{ target_url: "https://example.com", message: "Cannot verify robots.txt." }];
+  expect(finalCardNotes("test", { session: { scrape_findings: findings } } as never)).toMatchObject(
+    { scrape_findings: findings },
+  );
+});

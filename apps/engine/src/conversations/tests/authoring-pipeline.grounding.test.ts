@@ -14,6 +14,7 @@ import {
   type ConnectorPreflightArgs,
   PREFLIGHT_BUDGET_MS,
 } from "../authoring-preflight.ts";
+import { authorWorkflowTool } from "../tools/author-workflow.ts";
 import {
   ctx,
   fetchCalls,
@@ -28,6 +29,66 @@ import {
 useAuthoringPipelineSetup();
 
 describe("runAuthoringPipeline — grounding", () => {
+  tw("AC-8: duplicate slug grounds only prod and discloses the automatic selection", async () => {
+    const inserted = await ctx.db
+      .insert(connectors)
+      .values([
+        {
+          tenant_id,
+          slug: "selection-mail",
+          display_name: "Selection mail dev",
+          driver: "http",
+          environment: "dev",
+          auth_type: "none",
+        },
+        {
+          tenant_id,
+          slug: "selection-mail",
+          display_name: "Selection mail prod",
+          driver: "http",
+          environment: "prod",
+          auth_type: "none",
+        },
+      ])
+      .returning();
+    const prod = inserted.find((c) => c.environment === "prod")!;
+    const preflights: string[] = [];
+    getMockProvider().generateOverrides.generate = () => VALID_DEF;
+    const result = await _withConnectorPreflightForTests(
+      async (args) => {
+        preflights.push(args.connector.id);
+        return null;
+      },
+      () =>
+        runAuthoringPipeline({
+          ctx: makeCtx(),
+          goal: "Fetch and shape repositories",
+          connector_ids: ["selection-mail"],
+        }),
+    );
+    expect(result.ok).toBe(true);
+    expect(preflights).toEqual([prod.id]);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.connector_selection_notes.join(" ")).toContain(prod.id);
+    const generated = getMockProvider().calls.find((c) => c.flow === "generate")!;
+    expect(generated.last_user).toContain(prod.id);
+    expect(generated.last_user).not.toContain(inserted.find((c) => c.environment === "dev")!.id);
+    const toolResult = await _withConnectorPreflightForTests(
+      async () => null,
+      () =>
+        authorWorkflowTool.execute(makeCtx(), {
+          goal: "Fetch and shape repositories",
+          connector_slugs: ["selection-mail"],
+        }),
+    );
+    expect(toolResult.ok).toBe(true);
+    expect(
+      (toolResult.data as { connector_selection_notes: string[] }).connector_selection_notes.join(
+        " ",
+      ),
+    ).toContain(prod.id);
+  });
+
   tw(
     "two connectors: pre-flight runs once per connector and both connectors' skills and quirks reach the generate context",
     async () => {
@@ -381,3 +442,18 @@ describe("runAuthoringPipeline — shared deadline / abort degradation (P2)", ()
     );
   });
 });
+
+tw(
+  "AC-6: a watcher goal automatically marks the generated draft even when the model omits the policy",
+  async () => {
+    getMockProvider().generateOverrides.generate = () => VALID_DEF;
+    const toolCtx = makeCtx();
+    const result = await runAuthoringPipeline({
+      ctx: toolCtx,
+      goal: "Watch for new repositories",
+      connector_ids: [],
+    });
+    expect(result.ok).toBe(true);
+    expect(toolCtx.getDraft().workflow.empty_result_ok).toBe(true);
+  },
+);

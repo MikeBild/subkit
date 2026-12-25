@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { UNTRUSTED_CONTENT_NOTE } from "@shared/untrusted-content.ts";
 import { and, eq } from "drizzle-orm";
 import { _resetConfigForTests, loadConfig, setConfigKey } from "../../config/loader.ts";
-import { llmUsage } from "../../db/schema/index.ts";
+import { executionSteps, llmUsage } from "../../db/schema/index.ts";
 import { getMockProvider } from "../../llm/mock-provider.ts";
 import { runExecution } from "../engine.ts";
 import { createEngineCtx, createWorkflowRow, type EngineTestCtx } from "./setup.ts";
@@ -177,6 +177,74 @@ describe("model step", () => {
     ]);
     expect(result.status).toBe("failed");
     expect(result.error?.code).toBe("model_output_invalid");
+  });
+
+  test("bug #1674: an answer over maxItems gets one corrective retry with the concrete error", async () => {
+    const digest = {
+      type: "object",
+      required: ["items"],
+      properties: { items: { type: "array", maxItems: 3, items: { type: "string" } } },
+    };
+    getMockProvider().generateOverrides.workflow_step = (last) =>
+      last.includes("at most 3 are allowed")
+        ? { items: ["a", "b", "c"] }
+        : { items: ["a", "b", "c", "d", "e"] };
+    const result = await run([
+      { id: "digest", kind: "model", prompt: "List the news.", output_schema: digest },
+    ]);
+
+    expect(result.status).toBe("succeeded");
+    expect(result.output).toEqual({ items: ["a", "b", "c"] });
+    const calls = getMockProvider().calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.last_user).toContain("items has 5 entries, at most 3 are allowed");
+    expect(calls[1]?.last_user).toContain("merge related entries");
+    const [row] = await ctx.testDb.db
+      .select({ retry_count: executionSteps.retry_count, output: executionSteps.output_preview })
+      .from(executionSteps)
+      .where(
+        and(
+          eq(executionSteps.execution_id, result.execution_id),
+          eq(executionSteps.step_key, "digest"),
+        ),
+      );
+    expect(row?.retry_count).toBe(1);
+    expect(JSON.stringify(row?.output)).toContain("model_output_corrected");
+    expect(JSON.stringify(row?.output)).toContain('"keyword":"maxItems"');
+  });
+
+  test("bug #1674: a second violation fails the step and records both attempts", async () => {
+    const digest = {
+      type: "object",
+      required: ["items"],
+      properties: { items: { type: "array", maxItems: 3, items: { type: "string" } } },
+    };
+    getMockProvider().generateOverrides.workflow_step = () => ({ items: ["a", "b", "c", "d"] });
+    const result = await run([
+      { id: "digest", kind: "model", prompt: "List the news.", output_schema: digest },
+    ]);
+
+    expect(result.status).toBe("failed");
+    expect(result.error?.code).toBe("model_output_invalid");
+    expect(getMockProvider().calls).toHaveLength(2);
+    const [row] = await ctx.testDb.db
+      .select({ retry_count: executionSteps.retry_count, error: executionSteps.error })
+      .from(executionSteps)
+      .where(
+        and(
+          eq(executionSteps.execution_id, result.execution_id),
+          eq(executionSteps.step_key, "digest"),
+        ),
+      );
+    expect(row?.retry_count).toBe(1);
+    expect(row?.error).toMatchObject({
+      code: "model_output_invalid",
+      details: {
+        attempts: 2,
+        first_attempt: { schema_violations: [{ path: "/items", keyword: "maxItems" }] },
+        schema_violations: [{ path: "/items", keyword: "maxItems" }],
+      },
+    });
   });
 
   test("a secret placeholder is refused before any call", async () => {

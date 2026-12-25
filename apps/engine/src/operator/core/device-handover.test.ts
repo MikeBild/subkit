@@ -39,6 +39,12 @@ test("a handover with neither chat nor run links to the devices", () => {
   expect(handover?.href).toBe("/cockpit/settings?area=devices");
 });
 
+test("a handover without a time limit has no deadline", () => {
+  const [handover] = projectHandovers([row({ deadline_at: null })]);
+  if (!handover) throw new Error("expected a handover");
+  expect(handoverAttentionItem(handover).deadline).toBeNull();
+});
+
 test("several handovers on one device fold into one entry with the earliest times", () => {
   const handovers = projectHandovers([
     row(),

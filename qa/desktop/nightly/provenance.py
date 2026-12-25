@@ -16,7 +16,7 @@ HARNESS_FILES = ("qa/desktop/nightly/provenance.py", "qa/desktop/nightly/driver.
 HARNESS_FILES += ("qa/desktop/nightly/update_source.py", "qa/release.py")
 HARNESS_FILES += tuple("qa/desktop/nightly/" + name for name in (
     "vault_browser.py", "vault_fixtures.py", "vault_model.py", "vault_session.py", "vault_verdicts.py", "vault_grammar.py",
-    "vault_native.py", "vault_trace.py", "vault_readback.py", "vault_chat.mjs", "vault_creation.mjs", "vault_late_approval.mjs", "vault_redaction.py",
+    "vault_native.py", "vault_trace.py", "vault_readback.py", "vault_chat.mjs", "vault_creation.mjs", "vault_handover.mjs", "vault_late_approval.mjs", "vault_redaction.py",
     "vault_reference.mjs", "vault_pixels.mjs", "vault_codes.mjs", "vault_snapshot.mjs", "vault_code_pair.mjs", "vault_payments.py", "vault_binding.py"))
 HARNESS_FILES += ("qa/lib/vault-values.mjs", "qa/lib/security-code-oracle.mjs", "qa/desktop/fixture_libpq.py", "qa/desktop/configure-runtime-oidc.sh",
                   "qa/desktop/bundled-server-oidc-fixture.sh", "qa/desktop/fixture-engine-supervisor.sh",

@@ -22,7 +22,6 @@ const meta = {
     phase: "live",
     image: { src: PAGE, width: 1280, height: 720, url: "https://shop.example/login" },
     onInput: fn(),
-    onHandBack: fn(),
     onReconnect: fn(),
   },
 } satisfies Meta<typeof TakeoverView>;
@@ -42,8 +41,22 @@ export const Enlarged: Story = {
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByTestId("chat-takeover-enlarge"));
     const dialog = within(await screen.findByRole("dialog"));
-    await userEvent.click(dialog.getByTestId("chat-live-hand-back"));
-    await expect(args.onHandBack).toHaveBeenCalledOnce();
+    await userEvent.click(dialog.getByTestId("chat-takeover-back"));
+    await expect(args.onInput).toHaveBeenCalledWith({ type: "back" });
+  },
+};
+
+export const ClickSendsPendingTextFirst: Story = {
+  play: async ({ canvas, args }) => {
+    const area = canvas.getByTestId<HTMLTextAreaElement>("chat-takeover-page");
+    area.value = "né";
+    await userEvent.click(area);
+    const sent = (args.onInput as ReturnType<typeof fn>).mock.calls.map(([input]) => input);
+    const text = sent.findIndex((input) => input.type === "text");
+    const down = sent.findIndex((input) => input.type === "pointer" && input.action === "down");
+    await expect(text).toBeGreaterThanOrEqual(0);
+    await expect(down).toBeGreaterThan(text);
+    await expect(area.value).toBe("");
   },
 };
 

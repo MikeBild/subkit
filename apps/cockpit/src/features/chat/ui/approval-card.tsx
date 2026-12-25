@@ -145,6 +145,7 @@ export function ChatApprovalCard({
         notes={{
           modelUnchecked: approval.modelUnchecked === true,
           judgeGap: approval.judgeGap === true,
+          scrapeFindings: approval.scrapeFindings ?? [],
         }}
         onDecline={() => onDecision(approval.id, false)}
         testId={testId}

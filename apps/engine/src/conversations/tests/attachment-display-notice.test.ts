@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { randomUUID } from "node:crypto";
 import { attachInlineForTest } from "../../files/test-helpers.ts";
+import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { appendMessage, buildUserContentParts } from "../persistence/index.ts";
 import { appendUserMessage, createConversation, getConversation } from "../service/index.ts";
 import { type ConversationTestCtx, createConversationTestCtx } from "./setup.ts";
+
+const nextId = createDeterministicUuidFactory(0xa77ac);
 
 const NOTICE = "[An attachment could not be added to this message. Attach it again.]";
 
@@ -69,7 +71,7 @@ describe("bug #1667: an attached image shows a literal [file]", () => {
 
   test("the transcript names an attachment that cannot be used instead of [file]", async () => {
     const conversation_id = await newConversation();
-    const foreign = `fid_${randomUUID()}`;
+    const foreign = `fid_${nextId()}`;
     await appendMessage(ctx.testDb.db, ctx.tenant_id, conversation_id, "user", {
       text: `what does this show? [file:${foreign}]`,
     });
@@ -108,7 +110,7 @@ describe("bug #1667: an attached image shows a literal [file]", () => {
 
   test("the model is told an attachment it cannot use was not attached", async () => {
     const conversation_id = await newConversation();
-    const foreign = `fid_${randomUUID()}`;
+    const foreign = `fid_${nextId()}`;
 
     const parts = await buildUserContentParts(
       ctx.testDb.db,

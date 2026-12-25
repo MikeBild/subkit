@@ -182,6 +182,9 @@ export const DocumentedEndpointSchema = z
       )
       .default([]),
     example_query: z.record(z.string(), z.string()).default({}),
+    request_body_schema: z.record(z.string(), z.unknown()).optional(),
+    response_schemas: z.record(z.string(), z.unknown()).optional(),
+    output_text_instructions: z.string().min(1).optional(),
   })
   .openapi("ConnectorTemplateDocumentedEndpoint");
 

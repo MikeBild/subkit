@@ -17,7 +17,9 @@ export type WorkflowStepKind =
   | "wait_for_event"
   | "branch"
   | "parallel"
-  | "model";
+  | "model"
+  | "web_search"
+  | "notify_once";
 
 export interface DomainStepBase {
   id: string;
@@ -88,6 +90,25 @@ export interface DomainModelStep extends DomainStepBase {
   max_output_tokens?: number | undefined;
 }
 
+export interface DomainWebSearchStep extends DomainStepBase {
+  kind: "web_search";
+  query: string;
+  instructions?: string | undefined;
+  output_schema: Record<string, unknown>;
+  connection: string;
+  model?: string | undefined;
+  max_results?: number | undefined;
+  allowed_domains?: string[] | undefined;
+}
+
+export interface DomainNotifyOnceStep extends DomainStepBase {
+  kind: "notify_once";
+  items_from: string;
+  key?: string | undefined;
+  ttl_days?: number | undefined;
+  commit_after: string;
+}
+
 export interface DomainWaitStep extends DomainStepBase {
   kind: "wait";
   duration_ms: number;
@@ -120,7 +141,9 @@ export type DomainStepDef =
   | DomainWaitForEventStep
   | DomainBranchStep
   | DomainParallelStep
-  | DomainModelStep;
+  | DomainModelStep
+  | DomainWebSearchStep
+  | DomainNotifyOnceStep;
 
 export interface DomainWorkflowRuntime {
   stdlib_version?: string | undefined;

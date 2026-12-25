@@ -48,6 +48,7 @@ export function shellIpcHost(core: ShellCore): ShellIpcHost {
     openLiveView: () => core.open(device.live.chatHref()),
     live: (origin) => device.live.cockpit(origin),
     liveImage: (origin) => device.live.cockpitImage(origin),
+    liveFrameWanted: (origin) => device.live.cockpitFrame(origin),
     liveStop: (origin, session) => device.live.cockpitStop(origin, session),
     liveInput: (origin, session, input) => device.live.cockpitInput(origin, session, input),
     liveHandBack: (origin, session) => device.live.cockpitHandBack(origin, session),
@@ -73,6 +74,7 @@ export function shellIpcHost(core: ShellCore): ShellIpcHost {
     sessionEnded: () => core.feed.refresh(),
     setLocale: (locale) => settings.setLocale(locale),
     allowances: device.local.allowances,
+    signOutSites: () => device.signOutSites(),
     registerWorkspaceIpc: (handle) => core.localWorkspace.registerIpc(handle),
   };
 }

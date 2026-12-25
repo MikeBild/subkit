@@ -5,7 +5,7 @@ export interface HandoverCommandRow {
   device_label: string;
   owner_user_id: string;
   claimed_at: Date;
-  deadline_at: Date;
+  deadline_at: Date | null;
   execution_id: string | null;
   conversation_id: string | null;
 }
@@ -16,7 +16,7 @@ export interface WaitingHandover {
   owner_user_id: string;
   steps: number;
   since: Date;
-  deadline: Date;
+  deadline: Date | null;
   href: string;
 }
 
@@ -28,6 +28,10 @@ function handoverHref(rows: readonly HandoverCommandRow[]): string {
   if (first.conversation_id) return `/cockpit/chat/${encodeURIComponent(first.conversation_id)}`;
   if (first.execution_id) return `/cockpit/runs/${encodeURIComponent(first.execution_id)}`;
   return DEVICES_HREF;
+}
+
+function earliest(dates: readonly Date[]): Date | null {
+  return dates.length > 0 ? new Date(Math.min(...dates.map((date) => date.getTime()))) : null;
 }
 
 export function projectHandovers(rows: readonly HandoverCommandRow[]): WaitingHandover[] {
@@ -44,7 +48,7 @@ export function projectHandovers(rows: readonly HandoverCommandRow[]): WaitingHa
         owner_user_id: first.owner_user_id,
         steps: group.length,
         since: new Date(Math.min(...group.map((row) => row.claimed_at.getTime()))),
-        deadline: new Date(Math.min(...group.map((row) => row.deadline_at.getTime()))),
+        deadline: earliest(group.flatMap((row) => row.deadline_at ?? [])),
         href: handoverHref(group),
       },
     ];
@@ -63,7 +67,7 @@ export function handoverAttentionItem(handover: WaitingHandover): AttentionItem 
     cause_class: null,
     counts: {},
     since: handover.since.toISOString(),
-    deadline: handover.deadline.toISOString(),
+    deadline: handover.deadline?.toISOString() ?? null,
     detail: `${handover.steps} ${handover.steps === 1 ? "step waits" : "steps wait"} for you to take over on this device`,
     actions: [{ verb: "open", href: handover.href, primary: true, permission: "device:read" }],
   };

@@ -27,6 +27,7 @@ export interface DeviceStepRecord {
   readonly uncertain?: boolean;
   readonly attempt?: string;
   readonly stalled?: boolean;
+  readonly declined?: boolean;
 }
 
 const LOOKING: ReadonlySet<string> = new Set([
@@ -64,9 +65,23 @@ export function attemptKey(
   ]);
 }
 
+export function handoverDeclined(
+  steps: readonly DeviceStepRecord[],
+  tool: string,
+  website: string | null,
+): boolean {
+  return steps.some(
+    (step) => step.tool === tool && step.declined === true && step.origin === website,
+  );
+}
+
+export function pageWasOpened(steps: readonly DeviceStepRecord[]): boolean {
+  return steps.some((step) => step.origin !== null);
+}
+
 export function isStuck(steps: readonly DeviceStepRecord[], attempt: string | null): boolean {
   if (attempt === null) return false;
-  const handed = steps.findIndex((step) => step.tool === "browser_handover");
+  const handed = steps.findIndex((step) => step.tool === "browser_handover" && !step.declined);
   const acting = (handed === -1 ? steps : steps.slice(0, handed))
     .filter((step) => step.attempt !== undefined)
     .slice(0, STALLED_LIMIT);

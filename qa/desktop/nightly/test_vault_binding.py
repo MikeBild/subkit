@@ -321,8 +321,10 @@ class FrameTest(unittest.TestCase):
     def test_requires_both_a_completed_handover_call_and_the_native_hand_back(self):
         pay = device("refused", "frame_origin_mismatch")
         calls = [{"tool": "browser_pay", "result": pay},
-                 {"tool": "browser_handover", "result": {"ok": True, "data": {"done": True}}}]
-        for actions, native, expected in ((calls, True, True), (calls, False, False), (calls[:1], True, False),
+                 {"tool": "browser_handover", "result": {"ok": True, "data": {"outcome": "handed_back", "done": True}}}]
+        skipped = [calls[0], {"tool": "browser_handover",
+                              "result": {"ok": True, "data": {"outcome": "continue_without", "done": False}}}]
+        for actions, native, expected in ((calls, True, True), (calls, False, False), (calls[:1], True, False), (skipped, True, False),
                                           (list(reversed(calls)), True, False)):
             rows = vbind.frame_handover([], [pay], hand_back=native, calls=actions)
             self.assertIs(rows[-1]["passed"], expected)

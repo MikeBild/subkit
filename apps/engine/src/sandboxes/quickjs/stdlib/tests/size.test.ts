@@ -6,7 +6,7 @@ const SIZE_CEILING_BYTES = 20_000;
 describe("sandbox core size budget", () => {
   test(`evaluated source length stays under ${SIZE_CEILING_BYTES} bytes`, () => {
     expect(STDLIB_CORE_SOURCE.length).toBeLessThan(SIZE_CEILING_BYTES);
-    expect(Object.keys(STDLIB_HELPER_SOURCES)).toHaveLength(9);
+    expect(Object.keys(STDLIB_HELPER_SOURCES)).toHaveLength(10);
     expect(
       Math.max(...Object.values(STDLIB_HELPER_SOURCES).map((source) => source.length)),
     ).toBeLessThan(1_000_000);

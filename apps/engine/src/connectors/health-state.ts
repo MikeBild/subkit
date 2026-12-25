@@ -5,6 +5,7 @@ import type { Db, Executor } from "../db/client.ts";
 import { writeEvent } from "../db/events.ts";
 import { logger } from "../logging/index.ts";
 import { invalidateTenantState } from "../operator/index.ts";
+import { emitResourceChange } from "../pubsub/index.ts";
 import {
   type ConnectorHealthChangedPayload,
   ConnectorHealthChangedPayloadSchema,
@@ -99,6 +100,12 @@ export async function setConnectorHealth(
         successor_uri: next.successor_uri ?? null,
         workflow_id: next.workflow_id ?? null,
       });
+    } else {
+      await emitResourceChange(tx, {
+        tenant_id: connector.tenant_id,
+        type: "connector.updated",
+        ids: { connector_id: connector.id },
+      });
     }
 
     await auditAwait(
@@ -140,6 +147,25 @@ export async function clearConnectorHealthOnSuccess(
   await setConnectorHealth(db, connector, {
     state: "ok",
     reason: "successful call — transient fault recovered",
+  });
+}
+
+export async function clearDegradedAfterProbe(
+  db: Db,
+  connector: {
+    id: string;
+    tenant_id: string;
+    slug: string;
+    health_state: string;
+    circuit_state: string;
+  },
+  probe: { ok: boolean; warning_only?: boolean | undefined },
+): Promise<void> {
+  if (!probe.ok || probe.warning_only) return;
+  if (connector.health_state !== "degraded" || connector.circuit_state === "open") return;
+  await setConnectorHealth(db, connector, {
+    state: "ok",
+    reason: "connection test answered — connector reachable again",
   });
 }
 

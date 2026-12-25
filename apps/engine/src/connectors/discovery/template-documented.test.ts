@@ -91,7 +91,12 @@ describe("open-meteo templates", () => {
     const documented = loadBuiltinTemplates()
       .filter((t) => t.documented_endpoints.length > 0)
       .map((t) => t.slug);
-    expect(documented.sort()).toEqual(["open-meteo", "open-meteo-geocoding"]);
+    expect(documented.sort()).toEqual([
+      "anthropic",
+      "open-meteo",
+      "open-meteo-geocoding",
+      "openai",
+    ]);
   });
 });
 

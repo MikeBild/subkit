@@ -1,1 +1,1 @@
-export { readWorkflowState, writeWorkflowState } from "./service.ts";
+export { readWorkflowState, updateWorkflowState, writeWorkflowState } from "./service.ts";

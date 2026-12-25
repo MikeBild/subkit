@@ -122,6 +122,7 @@ function stubBridge(
       setPersonalEnabled: (enabled) => Promise.resolve({ personal_enabled: enabled, items: [] }),
       addSite: () => Promise.resolve({ personal_enabled: false, items: [] }),
       addApp: () => Promise.resolve({ status: "cancelled" }),
+      signOutSites: () => Promise.resolve(),
     },
     checkPermissions: record("checkPermissions") as ConnectBridge["checkPermissions"],
     openPermissionSettings: record(

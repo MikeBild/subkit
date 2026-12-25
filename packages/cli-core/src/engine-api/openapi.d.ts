@@ -26118,6 +26118,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/conversations/{id}/takeover/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show the live page of a handover that waits in this conversation
+         * @description Starts the live page on the device for the person who owns the conversation and the device. The handover keeps waiting when the page is closed or lost; open it again at any time. Opening it again closes the page that was open before.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The device opens the page; join it with the takeover route */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            command_id: string;
+                        };
+                    };
+                };
+                /** @description Only the signed-in person in the web Cockpit may take over */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+                /** @description No takeover of this person is waiting in this conversation */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+                /** @description The device is offline, or the step has no live page */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/conversations/{id}/takeover/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close the live page and keep the handover waiting */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Closed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Only the signed-in person in the web Cockpit may take over */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+                /** @description No takeover of this person is waiting in this conversation */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TakeoverFailure"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/conversations/{id}/takeover": {
         parameters: {
             query?: never;
@@ -29017,6 +29146,67 @@ export interface paths {
                 };
                 /** @description snooze_in_past or snooze_too_long — the end lies in the past or more than 30 days ahead */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/attention/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide one attention item for the signed-in person until it changes
+         * @description Moves the item from `items` to `snoozed` in the attention list of this person only, and holds back its push notification. Other people still see it. The item returns as soon as it changes: a new failure, hold or status change, another version or deadline, more open proposals, or another class or reason. An item that carries neither a time nor a deadline returns after 7 days, any other after a year at the latest. `attention.unsnooze` shows it again at once. An item that is no longer listed answers with `snoozed: false`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DismissAttentionBody"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AttentionSnooze"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description person_required — only a person snoozes an attention item */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -36793,6 +36983,8 @@ export interface components {
             spec: components["schemas"]["WorkflowSpec"] | null;
         };
         WorkflowDraftDef: {
+            /** @description An empty match list is an expected watcher result. */
+            empty_result_ok?: boolean;
             name: string;
             product_id?: string;
             /** @enum {string} */
@@ -36816,7 +37008,7 @@ export interface components {
             output_transform?: string;
             output_transform_function?: string;
             response_filters?: components["schemas"]["ResponseFilter"][];
-            steps: (components["schemas"]["RequestStepOutput"] | components["schemas"]["TransformStepOutput"] | components["schemas"]["CallStepOutput"] | components["schemas"]["WaitStepOutput"] | components["schemas"]["WaitForEventStepOutput"] | components["schemas"]["BranchStepOutput"] | components["schemas"]["ParallelStepOutput"] | components["schemas"]["ModelStepOutput"])[];
+            steps: (components["schemas"]["WebSearchStepOutput"] | components["schemas"]["NotifyOnceStepOutput"] | components["schemas"]["RequestStepOutput"] | components["schemas"]["TransformStepOutput"] | components["schemas"]["CallStepOutput"] | components["schemas"]["WaitStepOutput"] | components["schemas"]["WaitForEventStepOutput"] | components["schemas"]["BranchStepOutput"] | components["schemas"]["ParallelStepOutput"] | components["schemas"]["ModelStepOutput"])[];
             timeout_ms?: number;
             /** @enum {string} */
             device_offline?: "wait" | "fail";
@@ -36838,9 +37030,118 @@ export interface components {
             /** @enum {string} */
             scope?: "FIELD" | "ITEM" | "ENTRY";
         };
+        WebSearchStep: {
+            /** @enum {string} */
+            kind: "web_search";
+            id: string;
+            /**
+             * @default fail
+             * @enum {string}
+             */
+            on_error?: "fail" | "continue";
+            data_selector?: string;
+            timeout_ms?: number;
+            for_each?: string;
+            for_each_concurrency?: number;
+            /** @description What to search the web for. Placeholders such as ${input.x} are filled in before the call. */
+            query: string;
+            /** @description How to read the search results and what to extract, for example scoring rules. Placeholders are filled in. */
+            instructions?: string;
+            /** @description JSON Schema the extracted answer must match. It must admit the step's empty value: [] for an array schema, null otherwise. */
+            output_schema: {
+                [key: string]: unknown;
+            };
+            /** @description Name (or id) of the workspace AI connection that runs the search. It must be an OpenAI or Anthropic connection. */
+            connection: string;
+            /** @description Model to use. Defaults to the provider's standard model. */
+            model?: string;
+            /** @description Upper bound for the number of results in an array answer. Defaults to 10. */
+            max_results?: number;
+            /** @description Only search these domains, for example ["tesla.com"]. */
+            allowed_domains?: string[];
+        };
+        WebSearchStepOutput: {
+            /** @enum {string} */
+            kind: "web_search";
+            id: string;
+            /**
+             * @default fail
+             * @enum {string}
+             */
+            on_error: "fail" | "continue";
+            data_selector?: string;
+            timeout_ms?: number;
+            for_each?: string;
+            for_each_concurrency?: number;
+            /** @description What to search the web for. Placeholders such as ${input.x} are filled in before the call. */
+            query: string;
+            /** @description How to read the search results and what to extract, for example scoring rules. Placeholders are filled in. */
+            instructions?: string;
+            /** @description JSON Schema the extracted answer must match. It must admit the step's empty value: [] for an array schema, null otherwise. */
+            output_schema: {
+                [key: string]: unknown;
+            };
+            /** @description Name (or id) of the workspace AI connection that runs the search. It must be an OpenAI or Anthropic connection. */
+            connection: string;
+            /** @description Model to use. Defaults to the provider's standard model. */
+            model?: string;
+            /** @description Upper bound for the number of results in an array answer. Defaults to 10. */
+            max_results?: number;
+            /** @description Only search these domains, for example ["tesla.com"]. */
+            allowed_domains?: string[];
+        };
+        NotifyOnceStep: {
+            /** @enum {string} */
+            kind: "notify_once";
+            id: string;
+            /**
+             * @default fail
+             * @enum {string}
+             */
+            on_error?: "fail" | "continue";
+            data_selector?: string;
+            timeout_ms?: number;
+            for_each?: string;
+            for_each_concurrency?: number;
+            /** @description Dot path to an earlier step's list of items, such as `score.data`. The step passes on only the items that were not sent within `ttl_days`. */
+            items_from: string;
+            /** @description Field that holds each item's stable key, such as `url` or `listing.id`. Without it the key is `id`, else `url`, else `link`. URLs are compared normalized. Items without a key are left out with a warning. */
+            key?: string;
+            /** @description How many days a sent item stays sent. Defaults to 180. */
+            ttl_days?: number;
+            /** @description Id of the later step that sends the new items, such as the Gmail send. Their keys are recorded only after that step succeeds, so a failed send is retried on the next run. */
+            commit_after: string;
+        };
+        NotifyOnceStepOutput: {
+            /** @enum {string} */
+            kind: "notify_once";
+            id: string;
+            /**
+             * @default fail
+             * @enum {string}
+             */
+            on_error: "fail" | "continue";
+            data_selector?: string;
+            timeout_ms?: number;
+            for_each?: string;
+            for_each_concurrency?: number;
+            /** @description Dot path to an earlier step's list of items, such as `score.data`. The step passes on only the items that were not sent within `ttl_days`. */
+            items_from: string;
+            /** @description Field that holds each item's stable key, such as `url` or `listing.id`. Without it the key is `id`, else `url`, else `link`. URLs are compared normalized. Items without a key are left out with a warning. */
+            key?: string;
+            /** @description How many days a sent item stays sent. Defaults to 180. */
+            ttl_days?: number;
+            /** @description Id of the later step that sends the new items, such as the Gmail send. Their keys are recorded only after that step succeeds, so a failed send is retried on the next run. */
+            commit_after: string;
+        };
         RequestStep: components["schemas"]["HttpRequestStep"] | components["schemas"]["GraphqlRequestStep"] | components["schemas"]["SqlRequestStep"] | components["schemas"]["S3RequestStep"] | components["schemas"]["SftpRequestStep"] | components["schemas"]["McpRequestStep"];
         RequestStepOutput: components["schemas"]["HttpRequestStepOutput"] | components["schemas"]["GraphqlRequestStepOutput"] | components["schemas"]["SqlRequestStepOutput"] | components["schemas"]["S3RequestStepOutput"] | components["schemas"]["SftpRequestStepOutput"] | components["schemas"]["McpRequestStepOutput"];
         HttpRequestStep: {
+            /**
+             * @description Parse RSS 2.0 or Atom into normalized feed items before response filters.
+             * @enum {string}
+             */
+            response_format?: "feed";
             /** @enum {string} */
             kind: "request";
             /** @enum {string} */
@@ -37013,6 +37314,11 @@ export interface components {
             mcp?: null;
         };
         HttpRequestStepOutput: {
+            /**
+             * @description Parse RSS 2.0 or Atom into normalized feed items before response filters.
+             * @enum {string}
+             */
+            response_format?: "feed";
             /** @enum {string} */
             kind: "request";
             /** @enum {string} */
@@ -39673,6 +39979,8 @@ export interface components {
             recipe?: components["schemas"]["RecipeOrigin"];
         };
         WorkflowDef: {
+            /** @description An empty match list is an expected watcher result. */
+            empty_result_ok?: boolean;
             name: string;
             product_id?: string;
             /** @enum {string} */
@@ -39696,7 +40004,7 @@ export interface components {
             output_transform?: string;
             output_transform_function?: string;
             response_filters?: components["schemas"]["ResponseFilter"][];
-            steps: (components["schemas"]["RequestStep"] | components["schemas"]["TransformStep"] | components["schemas"]["CallStep"] | components["schemas"]["WaitStep"] | components["schemas"]["WaitForEventStep"] | components["schemas"]["BranchStep"] | components["schemas"]["ParallelStep"] | components["schemas"]["ModelStep"])[];
+            steps: (components["schemas"]["WebSearchStep"] | components["schemas"]["NotifyOnceStep"] | components["schemas"]["RequestStep"] | components["schemas"]["TransformStep"] | components["schemas"]["CallStep"] | components["schemas"]["WaitStep"] | components["schemas"]["WaitForEventStep"] | components["schemas"]["BranchStep"] | components["schemas"]["ParallelStep"] | components["schemas"]["ModelStep"])[];
             timeout_ms?: number;
             /** @enum {string} */
             device_offline?: "wait" | "fail";
@@ -39709,6 +40017,8 @@ export interface components {
             caller_erasure?: "on_success";
         };
         WorkflowDefOutput: {
+            /** @description An empty match list is an expected watcher result. */
+            empty_result_ok?: boolean;
             name: string;
             product_id?: string;
             /** @enum {string} */
@@ -39732,7 +40042,7 @@ export interface components {
             output_transform?: string;
             output_transform_function?: string;
             response_filters?: components["schemas"]["ResponseFilter"][];
-            steps: (components["schemas"]["RequestStepOutput"] | components["schemas"]["TransformStepOutput"] | components["schemas"]["CallStepOutput"] | components["schemas"]["WaitStepOutput"] | components["schemas"]["WaitForEventStepOutput"] | components["schemas"]["BranchStepOutput"] | components["schemas"]["ParallelStepOutput"] | components["schemas"]["ModelStepOutput"])[];
+            steps: (components["schemas"]["WebSearchStepOutput"] | components["schemas"]["NotifyOnceStepOutput"] | components["schemas"]["RequestStepOutput"] | components["schemas"]["TransformStepOutput"] | components["schemas"]["CallStepOutput"] | components["schemas"]["WaitStepOutput"] | components["schemas"]["WaitForEventStepOutput"] | components["schemas"]["BranchStepOutput"] | components["schemas"]["ParallelStepOutput"] | components["schemas"]["ModelStepOutput"])[];
             timeout_ms?: number;
             /** @enum {string} */
             device_offline?: "wait" | "fail";
@@ -41558,6 +41868,13 @@ export interface components {
             example_query?: {
                 [key: string]: string;
             };
+            request_body_schema?: {
+                [key: string]: unknown;
+            };
+            response_schemas?: {
+                [key: string]: unknown;
+            };
+            output_text_instructions?: string;
         };
         ConnectorTemplateDocumentedEndpointOutput: {
             /** @enum {string} */
@@ -41578,6 +41895,13 @@ export interface components {
             example_query: {
                 [key: string]: string;
             };
+            request_body_schema?: {
+                [key: string]: unknown;
+            };
+            response_schemas?: {
+                [key: string]: unknown;
+            };
+            output_text_instructions?: string;
         };
         /** @default {} */
         OperatorQuirks: {
@@ -44883,11 +45207,19 @@ export interface components {
                          * @description Set when the local step pays with a card: approve the payment with POST /v1/vault/payments/{payment_id}/approve (CVV) instead of confirming here. Confirming without an approved payment pays nothing.
                          */
                         payment_id?: string;
+                        /** @description The step that waits for the person (kind device_handover). */
+                        handover?: {
+                            device_id: string;
+                            /** @enum {string} */
+                            capability: "browser" | "computer";
+                            reason: string;
+                            website: string | null;
+                        };
                         /**
-                         * @description Confirm kind of an ask_user_confirm question, as in the live prompt; drives the confirm card.
+                         * @description Kind of the question, as in the live prompt; drives the card.
                          * @enum {string}
                          */
-                        kind?: "save_workflow_draft" | "external_write" | "generic" | "authorization" | "partial_diff_approval" | "mcp_local_command" | "local_confirmation";
+                        kind?: "save_workflow_draft" | "external_write" | "generic" | "authorization" | "partial_diff_approval" | "mcp_local_command" | "local_confirmation" | "device_handover";
                         /** @description Changes the person approves one by one (kind partial_diff_approval), as in the live prompt. */
                         diffs?: {
                             label: string;
@@ -45425,6 +45757,10 @@ export interface components {
             environment: "dev" | "prod" | null;
             description: string;
             checks: string[];
+            scrape_findings?: {
+                target_url: string;
+                message: string;
+            }[];
             effects: {
                 step_id: string;
                 connector_name: string | null;
@@ -46281,7 +46617,7 @@ export interface components {
                 next_run_at: string | null;
             } | null;
             items: components["schemas"]["AttentionItem"][];
-            /** @description Items the caller snoozed. They are not in `items`, raise no push notification, and return when the snooze ends or the item changes class or reason. */
+            /** @description Items the caller snoozed or dismissed. They are not in `items`, raise no push notification, and return when the snooze ends or the item changes class or reason; a dismissed one also when it changes in any other way, such as a new failure. */
             snoozed: components["schemas"]["SnoozedAttentionItem"][];
         };
         AttentionItem: {
@@ -46342,6 +46678,8 @@ export interface components {
                 skills?: number;
                 /** @description Collected intake items (clips and session learnings) awaiting review. They are not knowledge or skills until a person confirms a proposal. */
                 intake?: number;
+                /** @description How many rows the Inbox shows for this intake: clips from one source share a row, support items and clips without a source have their own. */
+                intake_entries?: number;
                 /** @description The intake awaiting review per category, largest first. Counts only, never item contents; the counts sum to intake together with intake_categories_omitted. */
                 intake_by_category?: {
                     category: string;
@@ -46355,6 +46693,8 @@ export interface components {
                 missed_runs?: number;
             };
             since: string | null;
+            /** @description When a workflow last failed or was held. A dismissed item returns when it moves on. */
+            changed_at?: string;
             deadline: string | null;
             /** @description Residual engine wording, or null. Show it as the engine's wording. */
             detail: string | null;
@@ -46393,6 +46733,11 @@ export interface components {
             /** @description `<id>|<class>|<reason>`; pass it to attention.unsnooze. */
             attention_key: string;
             snoozed_until: string;
+            /**
+             * @description Present when the caller dismissed the item: it returns once it changes.
+             * @enum {boolean}
+             */
+            dismissed?: true;
         };
         AttentionSnooze: {
             attention_key: string;
@@ -46407,6 +46752,10 @@ export interface components {
              * @description When the item shows again.
              */
             until: string;
+        };
+        DismissAttentionBody: {
+            /** @description The item to hide: `<id>|<class>|<reason>` of an attention item. When the item changes class or reason it shows again. */
+            attention_key: string;
         };
         UnsnoozeAttentionBody: {
             /** @description The item to hide: `<id>|<class>|<reason>` of an attention item. When the item changes class or reason it shows again. */

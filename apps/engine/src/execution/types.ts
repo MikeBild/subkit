@@ -51,6 +51,7 @@ export interface RequestAuthoritySnapshot {
 }
 
 interface ExecutionContext {
+  empty_result_ok?: boolean;
   execution_privacy?: "sensitive" | undefined;
   prepared_workflow_references?: ResolvedAuthorityReference[];
   before_external_request?: (
@@ -110,7 +111,11 @@ export type StepWarningCode =
   | "graphql_partial_errors"
   | "mcp_remote_error"
   | "step_failed_continued"
-  | "held_preview_no_writes";
+  | "held_preview_no_writes"
+  | "web_search_empty_result"
+  | "notify_once_unkeyed"
+  | "notify_once_commit_failed"
+  | "model_output_corrected";
 
 export const HELD_PREVIEW_WARNING_CODE = "held_preview_no_writes" as const;
 

@@ -2,6 +2,20 @@ import { z } from "zod";
 import { DeviceSubBoundarySchema } from "./boundary.ts";
 
 export const BrowserPartitionSchema = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/);
+const SHARED_PROFILE = /^(p[0-9a-f]{16})-(c[a-z0-9]{1,45})$/;
+
+export interface BrowserPlace {
+  readonly profile: string;
+  readonly tab: string;
+}
+
+export function browserPlaceOf(partition: string): BrowserPlace {
+  const shared = SHARED_PROFILE.exec(partition);
+  return shared?.[1] && shared[2]
+    ? { profile: shared[1], tab: shared[2] }
+    : { profile: partition, tab: "" };
+}
+
 export const BrowserRefSchema = z.string().regex(/^@?e[0-9]{1,6}$/);
 
 const common = {

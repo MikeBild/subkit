@@ -158,6 +158,7 @@ export function buildStepContext(
     step_index,
     step_row_id,
     llm_budget: env.llmBudget,
+    empty_result_ok: env.resolved.def.empty_result_ok === true,
     run_writes: env.runWrites,
     clock: env.clock,
     ids: env.ids,

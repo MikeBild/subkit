@@ -177,7 +177,9 @@ describe("covered steps are dispatched and return their result", () => {
     );
     expect(result).toEqual({ ok: true, data: { done: true, origin: "https://shop.example.com" } });
     expect(seen).toEqual({
-      partition: `c-${conversation_id.replaceAll("-", "")}`,
+      partition: expect.stringMatching(
+        new RegExp(`^p[0-9a-f]{16}-c${conversation_id.replaceAll("-", "")}$`),
+      ),
       url: "https://shop.example.com",
     });
     expect((await commandRow(command_id))?.conversation_id).toBe(conversation_id);
@@ -328,9 +330,13 @@ describe("refusals and injected content", () => {
       result.ok ? (result.data as Record<string, unknown>) : {};
     const more = data(opened.result).more as { continue_from: string; offset: number };
     expect(more.continue_from).toBe(opened.tool_call_id);
+    expect(JSON.stringify(data(opened.result).page)).toContain("Offer 1000");
     const read = await invoke(conversation_id, "browser_snapshot", more, null);
-    expect(JSON.stringify(data(read.result).page)).toContain("Offer 1000");
+    expect(JSON.stringify(data(read.result).page)).toContain("Offer 2000");
     expect(await commandRow(read.command_id)).toBeUndefined();
+    const extracted = await invoke(conversation_id, "browser_extract", more, null);
+    expect(data(extracted.result).page).toEqual(data(read.result).page);
+    expect(await commandRow(extracted.command_id)).toBeUndefined();
     const clicked = await invoke(
       conversation_id,
       "browser_press",

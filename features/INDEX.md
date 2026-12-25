@@ -44,6 +44,8 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | PROJ-2 | Use glossary terms in engine chat replies | Spec ready | features/PROJ-2-engine-chat-glossary |
 | PROJ-3 | Browser and app use in SubKit Desktop work out of the box | Built | features/PROJ-3-device-browser-and-apps-out-of-the-box |
 | PROJ-4 | Take over the browser from the chat | Spec ready | features/PROJ-4-take-over-the-browser-in-the-chat |
+| PROJ-5 | A handover waits without a clock | Built | features/PROJ-5-a-handover-waits-without-a-clock |
+| PROJ-6 | One browser profile per person | Built | features/PROJ-6-one-browser-profile-per-person |
 | QA-10 | Automate 2 cli journeys | Spec ready | features/QA-10-automate-2-cli-journeys |
 | QA-12 | Automate 2 cli journeys | Spec ready | features/QA-12-automate-2-cli-journeys |
 | QA-13 | Automate 3 cli journeys | Spec ready | features/QA-13-automate-3-cli-journeys |
@@ -74,4 +76,7 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-14489 | Automate 3 cockpit journeys | Spec ready | features/QA-14489-automate-3-cockpit-journeys |
 | QA-14490 | Automate 3 mcp journeys | Spec ready | features/QA-14490-automate-3-mcp-journeys |
 | QA-14491 | Automate 2 http journeys | Spec ready | features/QA-14491-automate-2-http-journeys |
+| QA-14493 | Automate 3 mcp journeys | Spec ready | features/QA-14493-automate-3-mcp-journeys |
+| QA-14492 | Automate 3 cli journeys | Spec ready | features/QA-14492-automate-3-cli-journeys |
+| QA-14494 | Automate 2 http journeys | Spec ready | features/QA-14494-automate-2-http-journeys |
 | PROJ-5 | The engine audit rejects import cycles and environment reads outside the config layer | Spec ready | features/PROJ-5-the-engine-audit-rejects-import-cycles-and-envir |

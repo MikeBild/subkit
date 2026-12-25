@@ -65,6 +65,8 @@ async function openFinalRunCard(
   slug: string,
   input: unknown = DRY_RUN_INPUT,
   steps: Array<Record<string, unknown>> = TRANSFORM_STEPS,
+  findings: Array<{ target_url: string; message: string }> = [],
+  displayed = true,
 ) {
   const [conversation] = await srv.db
     .insert(conversations)
@@ -77,6 +79,7 @@ async function openFinalRunCard(
     withLatestPreview(
       withWorkflowInspection({
         ...createEmptyDraftDocument("workflow_authoring"),
+        session: { scrape_findings: findings },
         workflow: {
           name: slug,
           slug,
@@ -98,7 +101,11 @@ async function openFinalRunCard(
       conversation_id: conversation.id,
       tool_name: "ask_user_confirm",
       summary: "Save and run",
-      input: { question: "Save and run?", commit_intent: { kind: "save_workflow_draft" } },
+      input: {
+        question: "Save and run?",
+        commit_intent: { kind: "save_workflow_draft" },
+        ...(displayed ? { scrape_findings: findings } : {}),
+      },
       status: "pending",
     })
     .returning({ id: conversationElicitations.id });
@@ -327,4 +334,49 @@ test("a public test-only connector moves to production with the final run instea
   expect(receipt.public_connectors_to_promote).toEqual([
     expect.objectContaining({ connector_id: connector.id, display_name: "Open-Meteo" }),
   ]);
+});
+
+const SCRAPE_FINDINGS = [
+  { target_url: "https://example.com/cars", message: "Cannot verify robots.txt." },
+];
+
+test("AC-5: a final card that did not display yellow findings cannot turn on the workflow", async () => {
+  const headers = await browserSessionHeaders(srv, srv.userId);
+  const card = await openFinalRunCard(
+    "yellow-hidden",
+    DRY_RUN_INPUT,
+    TRANSFORM_STEPS,
+    SCRAPE_FINDINGS,
+    false,
+  );
+  const receipt = await prepareTurnOn(headers, card);
+  const done = await finalize(headers, card.conversationId, receipt, { start_run: true });
+  expect(done.status).toBe(409);
+  expect(JSON.stringify(done.body)).toContain("scrape_acknowledgment_required");
+  expect(
+    await auditRows("workflow.review_completed", "conversation_id", card.conversationId),
+  ).toHaveLength(0);
+});
+
+test("AC-5: explicit final-card approval audits the displayed yellow findings", async () => {
+  const headers = await browserSessionHeaders(srv, srv.userId);
+  const card = await openFinalRunCard(
+    "yellow-acknowledged",
+    DRY_RUN_INPUT,
+    TRANSFORM_STEPS,
+    SCRAPE_FINDINGS,
+  );
+  const receipt = await prepareTurnOn(headers, card);
+  const done = await finalize(headers, card.conversationId, receipt, { start_run: true });
+  expect(receipt).toMatchObject({ scrape_findings: SCRAPE_FINDINGS });
+  expect(done.status, JSON.stringify(done.body)).toBe(200);
+  const [audit] = await auditRows(
+    "workflow.review_completed",
+    "conversation_id",
+    card.conversationId,
+  );
+  expect(audit?.metadata).toMatchObject({
+    scrape_findings_acknowledged: SCRAPE_FINDINGS,
+    approval_source: "click",
+  });
 });

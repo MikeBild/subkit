@@ -7,6 +7,7 @@ export {
   stopListener,
 } from "./listener.ts";
 export {
+  emitAttentionChange,
   emitCredentialChange,
   emitIntakeItemChange,
   emitResourceChange,

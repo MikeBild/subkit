@@ -58,6 +58,7 @@ export class LiveUi {
   private state: LiveState = INITIAL_LIVE;
   private screenshot: Uint8Array | null = null;
   private screenshotAt: number | null = null;
+  private takeover: { command_id: string; frame: TakeoverFrame } | null = null;
   private origin: string | null = null;
   private shortcut = false;
   private shortcutFailed = false;
@@ -119,9 +120,19 @@ export class LiveUi {
   }
 
   takeoverFrame(commandId: string, frame: TakeoverFrame): void {
+    if (this.controlled() !== commandId) return;
+    this.takeover = { command_id: commandId, frame };
+    this.showTakeover();
+  }
+
+  cockpitFrame(origin: string): void {
+    if (this.origin === origin) this.showTakeover();
+  }
+
+  private showTakeover(): void {
     const { session_id } = this.state;
-    if (this.controlled() === commandId && this.origin !== null && session_id !== null)
-      this.hooks.onTakeoverFrame(this.origin, session_id, frame);
+    if (this.takeover !== null && this.origin !== null && session_id !== null)
+      this.hooks.onTakeoverFrame(this.origin, session_id, this.takeover.frame);
   }
 
   cockpitInput(origin: string, session: string, raw: unknown): void {
@@ -207,6 +218,7 @@ export class LiveUi {
   }
 
   private sync(): void {
+    if (this.takeover?.command_id !== this.controlled()) this.takeover = null;
     this.hooks.onActive(stopAvailable(this.state));
     if (overlayVisible(this.state)) this.overlay.show();
     else this.overlay.hide();

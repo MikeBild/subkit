@@ -5,6 +5,7 @@ import coreSource from "./helpers/core.js" with { type: "text" };
 import csvSource from "./helpers/csv.js" with { type: "text" };
 import dateSource from "./helpers/date.js" with { type: "text" };
 import diffSource from "./helpers/diff.js" with { type: "text" };
+import feedSource from "./helpers/feed.js" with { type: "text" };
 import moneySource from "./helpers/money.js" with { type: "text" };
 import schemaSource from "./helpers/schema.js" with { type: "text" };
 import templateSource from "./helpers/template.js" with { type: "text" };
@@ -12,6 +13,7 @@ import urlSource from "./helpers/url.js" with { type: "text" };
 import xmlSource from "./helpers/xml.js" with { type: "text" };
 export const STDLIB_CORE_SOURCE = coreSource as unknown as string;
 export const STDLIB_HELPER_SOURCES: Readonly<Record<string, string>> = Object.freeze({
+  feed: feedSource as unknown as string,
   money: moneySource as unknown as string,
   csv: csvSource as unknown as string,
   date: dateSource as unknown as string,
@@ -27,7 +29,7 @@ const lazyTools = `(function(){
   delete globalThis.__sk_helper_source__;
   const values = {};
   const tools = {};
-  for (const name of ["money","csv","date","schema","assert","url","xml","template","diff"]) {
+  for (const name of ["feed","money","csv","date","schema","assert","url","xml","template","diff"]) {
     Object.defineProperty(tools,name,{enumerable:true,get:function(){
       if (!Object.prototype.hasOwnProperty.call(values,name)) {
         (0,eval)(load(name));

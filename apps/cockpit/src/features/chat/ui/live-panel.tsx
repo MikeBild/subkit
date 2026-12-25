@@ -17,7 +17,6 @@ import {
   type LiveStatus,
   type LiveStepStatus,
 } from "../model/live-view";
-import { TakeoverView } from "./takeover-view";
 
 const SESSION: Record<LiveStatus, StatusState> = {
   running: "running",
@@ -108,6 +107,7 @@ function LiveSteps({ live }: { live: LiveSession }) {
             <span className="min-w-0 flex-1 truncate text-muted-foreground">
               {t(deviceStepKey(step.kind))}
               {step.kind === "browser.open" && step.host ? `: ${step.host}` : null}
+              {step.reason ? `: ${step.reason}` : null}
               {step.count > 1 ? ` (${t("chat.live.times", { count: step.count })})` : null}
             </span>
             {note ? (
@@ -130,6 +130,7 @@ export function ChatLivePanel({ view }: { view: LiveViewState }) {
   const title = live.page?.title ?? live.app;
   const host = hostOf(live.page?.url ?? null);
   const Icon = browser ? Globe : MonitorSmartphone;
+  const waiting = live.status === "handover";
   return (
     <section
       aria-label={t(browser ? "chat.live.title.browser" : "chat.live.title.app")}
@@ -144,7 +145,7 @@ export function ChatLivePanel({ view }: { view: LiveViewState }) {
           </SectionSubheading>
           {host ? <p className="truncate text-xs text-muted-foreground">{host}</p> : null}
         </div>
-        {live.stoppable ? (
+        {live.stoppable && !waiting ? (
           <Button size="sm" variant="outline" onClick={view.stop} data-testid="chat-live-stop">
             <Square className="size-3.5" aria-hidden />
             {t("chat.live.stop")}
@@ -168,22 +169,13 @@ export function ChatLivePanel({ view }: { view: LiveViewState }) {
             {t("chat.live.handoverEnded")}
           </p>
         ) : null}
-        {live.status === "handover" && view.handBack ? (
+        {waiting ? (
           <p className="mt-1.5 text-xs text-muted-foreground" data-testid="chat-live-handover-hint">
             {t("chat.live.handoverHint")}
           </p>
         ) : null}
       </div>
-      {view.takeover && view.handBack ? (
-        <TakeoverView {...view.takeover} onHandBack={view.handBack} />
-      ) : (
-        <LiveImage view={view} live={live} />
-      )}
-      {live.status === "handover" && view.handBack && !view.takeover ? (
-        <Button onClick={view.handBack} data-testid="chat-live-hand-back">
-          {t("chat.live.handBack")}
-        </Button>
-      ) : null}
+      {waiting ? null : <LiveImage view={view} live={live} />}
       {live.injection ? (
         <p className="flex items-start gap-2 text-xs text-warning-ink">
           <ShieldAlert className="size-4 shrink-0" aria-hidden />

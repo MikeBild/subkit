@@ -24,6 +24,17 @@ export class LocalConfirmationForbiddenError extends HttpError {
   }
 }
 
+export class HandoverForbiddenError extends HttpError {
+  constructor() {
+    super(
+      403,
+      "handover_forbidden",
+      "Only the person whose device waits can answer this. Nothing was changed.",
+    );
+    this.name = "HandoverForbiddenError";
+  }
+}
+
 export class LocalConfirmationExpiredError extends HttpError {
   constructor() {
     super(

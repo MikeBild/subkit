@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { BrowserStep } from "@shared/device/browser.ts";
+import { type BrowserStep, browserPlaceOf } from "@shared/device/browser.ts";
 import { CLOSED_RULES, type ProxySiteRules } from "@shared/local-policy/proxy-decision.ts";
 import pinJson from "../../../vendor/agent-browser.json";
 import type { BrowserAllowances } from "../../shared/local/browser-rules.ts";
@@ -13,6 +13,7 @@ import {
   browserLayout,
   browserTargetFor,
   DEFAULT_PARTITION,
+  STOP_CLOSE_MS,
 } from "../../shared/local/browser-runtime.ts";
 import type { RunnerBrowserConfig } from "../../shared/local/runner-port.ts";
 import {
@@ -26,6 +27,7 @@ import { type ClosedStreamClient, createClosedStreamClient } from "./closed-stre
 import { type FilteringProxy, type ProxyDecisionEvent, startFilteringProxy } from "./proxy.ts";
 import { createSessionLimit } from "./session-limit.ts";
 import { connectStream } from "./stream-socket.ts";
+import { createProfileTabs, type ProfileTabs } from "./tabs.ts";
 import { createTakeover, type Takeover } from "./takeover.ts";
 import type { TakeoverEvents } from "./takeover-handover.ts";
 import { closeBrowser } from "./teardown.ts";
@@ -47,6 +49,7 @@ export interface BrowserCapabilityOptions {
   readonly onDecision?: (event: ProxyDecisionEvent) => void;
 }
 
+const LOOK_MS = 3_000;
 const CALL_TIMEOUT_MS = 5 * 60 * 1000;
 
 export const nodeBrowserFiles: BrowserFiles = {
@@ -94,38 +97,53 @@ export function createBrowserCapability(
     return proxy;
   };
 
-  const clientFor = (partition: string, url: string): ClosedStreamClient => {
-    const known = clients.get(partition);
+  const clientFor = (profile: string, url: string): ClosedStreamClient => {
+    const known = clients.get(profile);
     if (known) return known;
     const client = createClosedStreamClient(
       createAgentBrowserProcess({
         command: [options.config.cli_path],
-        env: agentBrowserEnv({ layout, partition, proxy: url, path: process.env.PATH }),
+        env: agentBrowserEnv({ layout, partition: profile, proxy: url, path: process.env.PATH }),
         cwd: layout.root,
         version: options.config.version,
         timeoutMs: CALL_TIMEOUT_MS,
       }),
       Date.now,
     );
-    clients.set(partition, client);
+    clients.set(profile, client);
     return client;
   };
 
-  const directClient = (partition: string): AgentBrowserClient => ({
+  const directClient = (profile: string): AgentBrowserClient => ({
     async call(tool, args, signal) {
       const running = await proxyReady();
-      return clientFor(partition, running.url).call(tool, args, signal);
+      return clientFor(profile, running.url).call(tool, args, signal);
     },
   });
 
-  const sessions = createSessionLimit(options.config.max_sessions, (partition) =>
-    closeBrowser(directClient(partition), layout, partition),
-  );
+  const tabs = new Map<string, ProfileTabs>();
+  const tabsOf = (profile: string): ProfileTabs => {
+    const known = tabs.get(profile) ?? createProfileTabs(directClient(profile), Date.now);
+    tabs.set(profile, known);
+    return known;
+  };
+
+  const closeProfile = async (profile: string) => {
+    tabs.get(profile)?.closed();
+    sessions.closed(profile);
+    await closeBrowser(directClient(profile), layout, profile);
+  };
+
+  const sessions = createSessionLimit(options.config.max_sessions, async (profile) => {
+    tabs.get(profile)?.closed();
+    await closeBrowser(directClient(profile), layout, profile);
+  });
 
   const lazyClient = (partition: string): AgentBrowserClient => ({
     async call(tool, args, signal) {
-      await sessions.open(partition);
-      return directClient(partition).call(tool, args, signal);
+      const { profile, tab } = browserPlaceOf(partition);
+      await sessions.open(profile);
+      return tabsOf(profile).client(tab).call(tool, args, signal);
     },
   });
 
@@ -149,8 +167,9 @@ export function createBrowserCapability(
       rules = CLOSED_RULES;
       const running = proxy === null ? null : await proxy;
       running?.closeConnections();
-      sessions.closed(partition);
-      await closeBrowser(directClient(partition), layout, partition);
+      const { profile, tab } = browserPlaceOf(partition);
+      const alone = await tabsOf(profile).end(tab, AbortSignal.timeout(STOP_CLOSE_MS));
+      if (!alone) await closeProfile(profile);
     },
     ...(options.onStep ? { onStep: options.onStep } : {}),
     ...(options.tickets ? { tickets: options.tickets } : {}),
@@ -159,12 +178,7 @@ export function createBrowserCapability(
   const stop = async () => {
     rules = CLOSED_RULES;
     if (proxy !== null) (await proxy).closeConnections();
-    await Promise.all(
-      [...clients.keys()].map((partition) => {
-        sessions.closed(partition);
-        return closeBrowser(directClient(partition), layout, partition);
-      }),
-    );
+    await Promise.all([...clients.keys()].map(closeProfile));
   };
 
   return {
@@ -173,11 +187,19 @@ export function createBrowserCapability(
       allowances = { sites };
     },
     takeover(partition = DEFAULT_PARTITION, events) {
-      const stream = async () => clientFor(partition, (await proxyReady()).url).stream;
+      const { profile, tab } = browserPlaceOf(partition);
+      const stream = async () => clientFor(profile, (await proxyReady()).url).stream;
       return createTakeover({
         stream: {
-          open: async (signal) => (await stream()).open(signal),
-          close: async () => (await stream()).close(),
+          async open(signal) {
+            await sessions.open(profile);
+            if (!(await tabsOf(profile).show(tab, signal))) return null;
+            return (await stream()).open(signal);
+          },
+          async close() {
+            await (await stream()).close();
+            await tabsOf(profile).look(tab, AbortSignal.timeout(LOOK_MS));
+          },
           navigate: async (tool, signal) => (await stream()).navigate(tool, signal),
           focusedField: async (signal) => (await stream()).focusedField(signal),
         },

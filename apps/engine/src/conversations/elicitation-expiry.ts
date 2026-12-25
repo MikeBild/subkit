@@ -1,4 +1,5 @@
 import { localConfirmationOf } from "@shared/device/confirmation.ts";
+import { handoverCardOf } from "@shared/device/handover-card.ts";
 import { and, asc, eq, lt, sql } from "drizzle-orm";
 import { auditAwait } from "../audit/audit.ts";
 import { AuditAction } from "../audit/types.ts";
@@ -72,6 +73,8 @@ function expiryReasonFor(
 ): ElicitationExpiryReason {
   if (handle) return "approval_expired";
   if (localConfirmationOf(input) !== null) return "local_confirmation_expired";
+  if (handoverCardOf(input) !== null)
+    return input?.expires_at === undefined ? "handover_expired" : "handover_time_limit";
   if (input?.kind === DRAFT_CREDENTIAL_SETUP_KIND) return "credential_setup_expired";
   return "prompt_expired";
 }
@@ -218,6 +221,8 @@ export async function expireDueElicitations(
           confirmation: local,
           state: "expired",
         });
+      }
+      if (local || handoverCardOf(input)) {
         await deps?.continue_after_local?.({
           tenant_id: row.tenant_id,
           conversation_id: row.conversation_id,

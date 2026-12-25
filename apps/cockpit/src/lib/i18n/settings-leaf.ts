@@ -131,7 +131,7 @@ export const settingsLeafEn = {
   "settings.leaf.connectors.web_scraper.authoring.yellow_sitemap_threshold":
     "Web scraper · sitemap size for a warning",
   "settings.leaf.connectors.web_scraper.authoring.red_sitemap_threshold":
-    "Web scraper · sitemap size for refusal",
+    "Web scraper · sitemap size for scope advice",
   "settings.leaf.connectors.web_scraper.authoring.extract_too_large_yellow_pct":
     "Web scraper · oversized-page share for a warning",
   "settings.leaf.connectors.web_scraper.optimization.scan_cron":
@@ -298,7 +298,7 @@ export const settingsLeafDe: Record<keyof typeof settingsLeafEn, string> = {
   "settings.leaf.connectors.web_scraper.authoring.yellow_sitemap_threshold":
     "Web-Scraper · Sitemap-Größe für Warnung",
   "settings.leaf.connectors.web_scraper.authoring.red_sitemap_threshold":
-    "Web-Scraper · Sitemap-Größe für Ablehnung",
+    "Web-Scraper · Sitemap-Größe für Eingrenzung",
   "settings.leaf.connectors.web_scraper.authoring.extract_too_large_yellow_pct":
     "Web-Scraper · Anteil zu großer Seiten für Warnung",
   "settings.leaf.connectors.web_scraper.optimization.scan_cron":

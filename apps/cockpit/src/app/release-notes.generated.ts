@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "8b0c2a49ac128335dd79d454a5c225432d677d18",
+  "source": "a4d9f556acb9d969ed0bb8b99f59477182bcf0c5",
   "releases": [
     {
       "version": "v1.0.0",
@@ -3051,12 +3051,27 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
       "highlights": [
         "**Reopened conversations show an answer SubKit cannot give only once.** The fix from 14.18.7 now also covers conversations you open again later, not just replies as they arrive."
       ]
+    },
+    {
+      "version": "v14.18.9",
+      "notes": [],
+      "highlights": [
+        "**SubKit no longer offers its own advice as your next message.** When SubKit cannot help, its advice stays text for you to read, and the next-message suggestion is something you would actually say."
+      ]
     }
   ],
   "unpublished": {
-    "version": null,
+    "version": "14.19.0",
     "notes": [],
-    "highlights": null
+    "highlights": [
+      "**One inbox count everywhere.** The rail, the page title, the app icon and the menu bar of SubKit Desktop show the same number: the rows in your inbox. When you handle or fix something, it goes down right away.",
+      "**“Done” stays done.** An entry you mark as done disappears on all your devices and comes back only when something changes. An entry without a time comes back after 7 days. “Archive” brings it back earlier.",
+      "**SubKit waits for you in the chat.** When a website needs you, a card names the reason and waits for up to 7 days instead of ending after five minutes. You open the page, skip the step or stop.",
+      "**Sign in to a website once.** Your chats share the sign-ins of the SubKit browser on your computer, so you stay signed in for as long as the website allows. Tasks do not use them, and “Sign out everywhere” ends them all.",
+      "**Workflows that watch the web.** A workflow can search the web, read news feeds and send you each find only once. “Nothing new today” counts as a normal result.",
+      "**Fewer repeat confirmations.** A new version of a confirmed workflow asks again only when its effects grow.",
+      "**Steadier model steps.** When a model’s answer does not match the expected form, SubKit tries that step once more before the run fails."
+    ]
   },
   "highlights": {
     "12.1.0": [
@@ -3541,6 +3556,15 @@ export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpubl
     ],
     "14.18.9": [
       "**SubKit no longer offers its own advice as your next message.** When SubKit cannot help, its advice stays text for you to read, and the next-message suggestion is something you would actually say."
+    ],
+    "14.19.0": [
+      "**One inbox count everywhere.** The rail, the page title, the app icon and the menu bar of SubKit Desktop show the same number: the rows in your inbox. When you handle or fix something, it goes down right away.",
+      "**“Done” stays done.** An entry you mark as done disappears on all your devices and comes back only when something changes. An entry without a time comes back after 7 days. “Archive” brings it back earlier.",
+      "**SubKit waits for you in the chat.** When a website needs you, a card names the reason and waits for up to 7 days instead of ending after five minutes. You open the page, skip the step or stop.",
+      "**Sign in to a website once.** Your chats share the sign-ins of the SubKit browser on your computer, so you stay signed in for as long as the website allows. Tasks do not use them, and “Sign out everywhere” ends them all.",
+      "**Workflows that watch the web.** A workflow can search the web, read news feeds and send you each find only once. “Nothing new today” counts as a normal result.",
+      "**Fewer repeat confirmations.** A new version of a confirmed workflow asks again only when its effects grow.",
+      "**Steadier model steps.** When a model’s answer does not match the expected form, SubKit tries that step once more before the run fails."
     ]
   }
 };

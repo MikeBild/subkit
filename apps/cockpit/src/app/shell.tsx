@@ -9,7 +9,6 @@ import { ActionFailureHost, PageTitleContext } from "@/components/cockpit/patter
 import { ResponsiveWorkspace } from "@/components/cockpit/patterns/responsive-workspace";
 import { StatusStrip } from "@/components/cockpit/patterns/status-strip";
 import { FeedbackHost } from "@/features/feedback";
-import { attentionEntries } from "@/features/overview";
 import {
   InstallationFollowupPrompt,
   InstallationImportDialog,
@@ -26,7 +25,6 @@ import {
 } from "@/features/settings";
 import { clearFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
-import { inboxCount } from "./attention-model";
 import { AttentionNotice } from "./attention-notice";
 import { dockVisible } from "./chat-dock-model";
 import { DesktopStatusBanner } from "./desktop-status";
@@ -54,9 +52,9 @@ import { VersionNotice } from "./version-notice";
 
 function useInboxBadge(enabled: boolean): number {
   const session = useSession();
-  const { query, hidden } = useAttention(enabled ? session.permissions : []);
+  const { query, badge } = useAttention(enabled ? session.permissions : []);
   if (!enabled || query.isError) return 0;
-  return inboxCount(attentionEntries(query.data?.items ?? [], hidden));
+  return badge?.count ?? 0;
 }
 
 function ShellRail({ items, active }: { items: NavigationItem[]; active: string | null }) {

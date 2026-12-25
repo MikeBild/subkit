@@ -180,6 +180,53 @@ describe("final run card", () => {
   });
 });
 
+describe("bug #1699: a finished final-run card keeps dead approve/decline/pending controls", () => {
+  const result = (run: NonNullable<FinalRunReceipt["result"]>["run"], activated = true) => ({
+    workflow_id: "00000000-0000-4000-8000-000000000002",
+    authority_id: activated ? "00000000-0000-4000-8000-000000000003" : null,
+    schedule_id: null,
+    saved: true,
+    activated,
+    granted: activated,
+    pair_request_id: null,
+    approval_source: "click" as const,
+    run,
+  });
+  const cases = [
+    ["on", result({ state: "not_requested", execution_id: null, reason: null })],
+    ["saved", result(null, false)],
+    ["run_blocked", result({ state: "blocked", execution_id: null, reason: null })],
+    [
+      "running",
+      result({
+        state: "queued",
+        execution_id: "00000000-0000-4000-8000-000000000004",
+        reason: null,
+      }),
+    ],
+  ] as const;
+  for (const [kind, value] of cases)
+    for (const locale of ["de", "en"] as const)
+      test(`done (${kind}, ${locale}): only the outcome, no decision controls`, () => {
+        const done = receipt({
+          status: "completed",
+          actions: {
+            activate: value.activated,
+            grant: value.activated ? grant : null,
+            schedule: null,
+          },
+          result: value,
+        });
+        expect(finalRunOutcome(done)?.kind).toBe(kind);
+        const { html, text } = render("done", done, locale);
+        for (const id of ["approve", "decline", "pending", "run-now", "save-only", "retry"])
+          expect(html).not.toContain(`data-testid="card-${id}"`);
+        expect(html).not.toContain("<button");
+        expect(text).not.toMatch(/Einmal erlauben|Ablehnen|Wartet auf dich|Allow once|Deny/);
+        expect(html.includes('data-testid="card-run"')).toBe(kind === "running");
+      });
+});
+
 describe("final run model", () => {
   test("turning on bundles the suggested schedule unless a second person must approve", () => {
     const schedule = { cron: "0 7 * * *", timezone: "Europe/Berlin" };
@@ -277,4 +324,16 @@ describe("final run model", () => {
       expect(de[key]).toContain("du ");
     }
   });
+});
+
+test("AC-5: the final-run card displays yellow findings next to its confirmation", () => {
+  const { text } = render("ready", receipt(), "en", undefined, {
+    modelUnchecked: false,
+    judgeGap: false,
+    scrapeFindings: [
+      { target_url: "https://example.com/cars", message: "Cannot verify robots.txt." },
+    ],
+  } as FinalRunNotes);
+  expect(text).toContain("https://example.com/cars");
+  expect(text).toContain("Cannot verify robots.txt.");
 });
