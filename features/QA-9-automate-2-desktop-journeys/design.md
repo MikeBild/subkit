@@ -34,7 +34,12 @@
 
 ### Steps (native, Swift driver ops that exist today)
 
-1. Phase 0: sign in through the browser (continuation as in the sign-in case until "Device registered").
+1. Phase 0: sign in through the browser. The continuation after the browser sign-in follows what SubKit shows
+   (`journeys.onboarding_after_signin`): wait for “Allow notifications” or “Device registered”, probe whether the
+   notifications page is shown, and only then decline it and the Diagnostics page (steps marked `"when":
+   "notifications_page"`, run by `run.py` `run_continuation` in separate driver runs and recorded as `skipped`
+   otherwise). Then assert “Device registered”. These pages are setup, not a criterion: v14.18.6 goes straight to
+   “Step 4 of 4” / “Device registered”, and hosted run 51761157137 failed there although all criteria held.
 2. Phase 1 (relaunched, signed in): `tray_open` → capture the menu titles (`menu_signed_in`).
 3. `tray_press` the documented capture entry **Quick note …**, wait for “What do you want to capture?”,
    `type` a unique synthetic note `QA-9 capture <run id>`, `key` ⌘↩, then assert that the quick note window
@@ -87,6 +92,11 @@ criterion changes.
   result in the receipt under `readback`. Without either operator key source the case is skipped with the same reason as
   the other HTTP readback journeys (`skip_reason`), never `failed`. The receipt names the key source, never a key.
 - `{capture_text}`: a unique `QA-9 capture <hex>` per run, typed into the quick note.
+- Receipt rows: `Context.record(name, transcript, steps)` keeps each driver run with the steps it ran ("phase 0",
+  "phase 0 continued", "phase 1", "phase 1 reconnected"), and `driver_assertions(ctx.legs)` maps every asserting
+  step to its own transcript. Before, rows were looked up by position in `ctx.transcripts`, so the continued
+  transcript took phase 1's place and phase 1's passed steps showed as `not_run` (run 51761157137). The diagnosis
+  stage and the accessibility dump name the same legs.
 
 ## Audit
 
