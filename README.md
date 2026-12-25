@@ -494,6 +494,9 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| See one inbox count everywhere, and mark entries as done on all your devices until something changes | 14.19.0 |
+| Take over a website when it suits you: the request waits in the chat for up to 7 days, and you sign in to a site only once | 14.19.0 |
+| Build workflows that search the web, read news feeds and report each find only once | 14.19.0 |
 | Watch SubKit work in the browser right beside the chat, and take over the page yourself when a site needs you | 14.18.0 |
 | Answer a question from a task in the chat it came from, without the wait using up the time limit of the run | 14.18.0 |
 | Administrators decide whether deleting and revoking asks first, with “Ask” as the default | 14.17.0 |
