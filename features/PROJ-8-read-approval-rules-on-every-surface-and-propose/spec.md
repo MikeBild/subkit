@@ -17,15 +17,15 @@ Target: Settings
 - As a workspace owner, I want no AI client or API key to be able to loosen approval rules without a person confirming it in the browser.
 
 ## Acceptance criteria
-- AC-1: Administrators can read workspace approval rules and approval classes over MCP, HTTP with an API key or MCP OAuth token, the CLI and the Cockpit. All four return the same rules, revision and effective mode for the same workspace. Proof: one parity test reads through each surface and compares the results.
+- AC-1: Administrators can read workspace approval rules and approval classes over MCP, HTTP with an API key or MCP OAuth token, the CLI and the Cockpit. All four return the same rules, revision and effective mode for the same workspace. Proof: test apps/engine/src/mcp/tests/approval-rules-read.mcp.test.ts
 - AC-2: Reading the effective rule for one target (connector and action) returns the deciding row and its level (action, connector, driver or workspace) for both the operational class and Egress, the same on every surface.
 - AC-3: Over MCP, HTTP without a browser session and the CLI, a change to rules or approval classes is stored as a proposal and changes nothing yet. The answer is `409 approval_required` with `approval_id`, `approval_url` and a plain-language summary of the change; MCP and the CLI show the link.
 - AC-4: The approval page shows the proposed change as old mode → new mode per row, with who proposed it and from which surface. Only an administrator in a browser session can approve it. Approving applies it exactly like `PUT` from the Cockpit; declining discards it.
-- AC-5: An approved proposal writes the same `workspace.external_approvals_changed` or `workspace.approval_classes_changed` entry as a Cockpit change, plus the id of the proposal, the proposing actor and its surface. Proof: the parity test changes one rule through each surface and checks the same audit entry and the same decision for the next `call_connector`.
+- AC-5: An approved proposal writes the same `workspace.external_approvals_changed` or `workspace.approval_classes_changed` entry as a Cockpit change, plus the id of the proposal, the proposing actor and its surface, and the next connector call is decided by the new rule. Proof: test apps/engine/src/mcp/tests/approval-rules-approve.mcp.test.ts
 - AC-6: A proposal carries the revision it was made against. If the rules changed before approval, approving answers `409` and the page offers to propose again; nothing is applied.
 - AC-7: Invalid input is refused with the same error code on every surface (`422` unknown target, the same validation errors as `PUT`), before any proposal is stored.
-- AC-8: Non-administrators get the same refusal on every surface for reading and for proposing.
-- AC-9: The settings reference documents reading and proposing per surface in German and English.
+- AC-8: Non-administrators get `403 forbidden` with the same message on every surface for reading and for proposing.
+- AC-9: The settings reference shows reading and proposing per surface in German and English.
 
 ## Edge cases
 - A proposal that only tightens a rule (allow → ask) still needs the browser confirmation, so the path stays one and the same.
