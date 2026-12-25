@@ -77,6 +77,21 @@ describe("subkit settings approvals — human output", () => {
     expect(out).toMatch(/operational\s+ask decided by the action rule/);
     expect(out).toMatch(/egress\s+ask default, no rule matches/);
   });
+
+  test("a connector the rules do not reach yet says so instead of naming a rule", () => {
+    const out = plain(
+      formatEffectiveApproval({
+        tenant_id: C,
+        revision: 2,
+        target: { area: "http", connector_id: C, operation: "GET https://a.example/x" },
+        operational: { decided_by: "not_adopted", mode: "allow", level: null, rule: null },
+        egress: { decided_by: "default", mode: "ask", level: null, rule: null },
+      }),
+    );
+    expect(out).toMatch(
+      /operational\s+allow default, the rules do not reach this connector until it is adopted/,
+    );
+  });
 });
 
 describe("subkit settings approvals propose", () => {

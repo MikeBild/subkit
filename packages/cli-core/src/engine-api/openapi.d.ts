@@ -30846,7 +30846,7 @@ export interface paths {
         };
         /**
          * Read which approval rule decides one connector action, and at which level
-         * @description The row that decides the action for the operational class and for Egress, with its level (action, connector, driver or workspace). Without a matching row the default applies: Egress asks, a write asks, a read runs.
+         * @description The row that decides the action for the operational class and for Egress, with its level (action, connector, driver or workspace). Without a matching row the default applies: Egress asks, a write asks, a read runs. A connector that existed before the rules were first saved and was not adopted follows the default for the operational class (`decided_by: not_adopted`).
          */
         get: {
             parameters: {
@@ -47396,10 +47396,10 @@ export interface components {
             };
             operational: {
                 /**
-                 * @description rule: a stored row decides. default: no row matches and the built-in default applies.
+                 * @description rule: a stored row decides. default: no row matches and the built-in default applies. not_adopted: the connector existed before the rules were first saved and was not adopted, so the operational rows do not reach it and the built-in default applies (Egress rows reach every connector).
                  * @enum {string}
                  */
-                decided_by: "rule" | "default";
+                decided_by: "rule" | "default" | "not_adopted";
                 /** @enum {string} */
                 mode: "ask" | "allow";
                 /**
@@ -47421,10 +47421,10 @@ export interface components {
             };
             egress: {
                 /**
-                 * @description rule: a stored row decides. default: no row matches and the built-in default applies.
+                 * @description rule: a stored row decides. default: no row matches and the built-in default applies. not_adopted: the connector existed before the rules were first saved and was not adopted, so the operational rows do not reach it and the built-in default applies (Egress rows reach every connector).
                  * @enum {string}
                  */
-                decided_by: "rule" | "default";
+                decided_by: "rule" | "default" | "not_adopted";
                 /** @enum {string} */
                 mode: "ask" | "allow";
                 /**

@@ -46,9 +46,14 @@ export function formatApprovalClasses(classes: WorkspaceApprovalClasses): string
 
 function describeDecision(decision: Decision): string {
   const mode = decision.mode === "allow" ? pc.green("allow") : pc.yellow("ask");
-  return decision.decided_by === "rule"
-    ? `${mode} ${pc.dim(`decided by the ${decision.level} rule`)}`
-    : `${mode} ${pc.dim("default, no rule matches")}`;
+  switch (decision.decided_by) {
+    case "rule":
+      return `${mode} ${pc.dim(`decided by the ${decision.level} rule`)}`;
+    case "not_adopted":
+      return `${mode} ${pc.dim("default, the rules do not reach this connector until it is adopted")}`;
+    default:
+      return `${mode} ${pc.dim("default, no rule matches")}`;
+  }
 }
 
 export function formatEffectiveApproval(effective: WorkspaceEffectiveApproval): string {

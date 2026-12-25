@@ -10,6 +10,7 @@ import {
   lockApprovalWorkspace,
   operationWrites,
   type ProposalSurface,
+  readConnectorParticipation,
   readExternalPolicy,
   ruleRowChanges,
   sameAction,
@@ -295,9 +296,9 @@ const effectiveQuery = z.object({
 });
 const decision = z.object({
   decided_by: z
-    .enum(["rule", "default"])
+    .enum(["rule", "default", "not_adopted"])
     .describe(
-      "rule: a stored row decides. default: no row matches and the built-in default applies.",
+      "rule: a stored row decides. default: no row matches and the built-in default applies. not_adopted: the connector existed before the rules were first saved and was not adopted, so the operational rows do not reach it and the built-in default applies (Egress rows reach every connector).",
     ),
   mode: z.enum(["ask", "allow"]),
   level: z
@@ -344,10 +345,13 @@ export const getEffectiveApproval = defineOperation<EffectiveInput, EffectiveApp
     ]);
     const operation = target?.operation ?? null;
     const policy = await readExternalPolicy(scope.db, tenant);
+    const participation = await readConnectorParticipation(scope.db, tenant, policy, connector.id);
+    if (!participation) return reject.unprocessable("Unknown approval target");
     const decided = effectiveApproval(
       policy.rules,
       { area: connector.area, connector_id: connector.id, operation },
       operationWrites(connector.area, operation),
+      participation,
     );
     return {
       tenant_id: tenant,
@@ -364,7 +368,7 @@ export const getEffectiveApproval = defineOperation<EffectiveInput, EffectiveApp
     query: effectiveQuery,
     response: effectiveOutput,
     description:
-      "The row that decides the action for the operational class and for Egress, with its level (action, connector, driver or workspace). Without a matching row the default applies: Egress asks, a write asks, a read runs.",
+      "The row that decides the action for the operational class and for Egress, with its level (action, connector, driver or workspace). Without a matching row the default applies: Egress asks, a write asks, a read runs. A connector that existed before the rules were first saved and was not adopted follows the default for the operational class (`decided_by: not_adopted`).",
     errors: { 403: "Administrator required", 422: "Unknown target" },
     toInput: ({ query }) => query as EffectiveInput,
     toBody: (v) => v,

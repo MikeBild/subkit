@@ -20,6 +20,7 @@ import {
 } from "../../db/index.ts";
 import { askBeforeWritingFor } from "../ask-before-writing.ts";
 import { approvalRuleId, type DeclaredEffect, governingRule } from "../core/approval-rule-match.ts";
+import type { RuleParticipation } from "../core/effective-approval.ts";
 
 type Participation = { id: string; created_at: Date };
 type Policy = Pick<
@@ -41,6 +42,17 @@ export function participates(policy: Policy, resource: Participation): boolean {
     resource.created_at > policy.legacy_before ||
     policy.adopted.includes(resource.id)
   );
+}
+/**
+ * Whether the operational rows reach a connector: before the first save every connector follows
+ * them, afterwards only connectors created later or adopted. The call decision
+ * (`describeExternalCall`) and the effective-rule read both use this one answer.
+ */
+export function connectorParticipation(
+  policy: Policy & { revision: number },
+  connector: Participation,
+): RuleParticipation {
+  return policy.revision > 0 && !participates(policy, connector) ? "not_adopted" : "governed";
 }
 export function effectiveRule(rules: readonly ExternalApprovalRule[], action: Action) {
   return governingRule(rules, action)?.mode ?? null;
@@ -233,7 +245,7 @@ export async function describeExternalCall(
   if (
     call.connector_id
       ? !connector ||
-        (call.class !== "egress" && policy.revision > 0 && !participates(policy, connector))
+        (call.class !== "egress" && connectorParticipation(policy, connector) === "not_adopted")
       : !call.device_area && (!inWorkflow || !call.path)
   )
     return null;
@@ -277,6 +289,25 @@ export async function describeExternalCall(
     operation,
     base: connector?.base ?? null,
   };
+}
+/** The participation of one live connector of the workspace, or null when it does not exist. */
+export async function readConnectorParticipation(
+  db: Executor,
+  tenant: string,
+  policy: ExternalPolicy,
+  connectorId: string,
+): Promise<RuleParticipation | null> {
+  const [connector] = await db
+    .select({ id: connectors.id, created_at: connectors.created_at })
+    .from(connectors)
+    .where(
+      and(
+        eq(connectors.tenant_id, tenant),
+        eq(connectors.id, connectorId),
+        isNull(connectors.deleted_at),
+      ),
+    );
+  return connector ? connectorParticipation(policy, connector) : null;
 }
 export async function connectorBaseUrls(
   db: Executor,

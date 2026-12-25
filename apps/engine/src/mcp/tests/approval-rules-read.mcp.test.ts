@@ -17,6 +17,16 @@ let suite: McpTestSuite;
 let apiKey = "";
 let oauthToken = "";
 let connectorId = "";
+let legacyId = "";
+let upstreamRequests = 0;
+const upstream = Bun.serve({
+  hostname: "127.0.0.1",
+  port: 0,
+  fetch() {
+    upstreamRequests++;
+    return Response.json({ ok: true });
+  },
+});
 const OPERATION = "POST https://notes.example.test/api/notes";
 
 beforeAll(async () => {
@@ -46,6 +56,15 @@ beforeAll(async () => {
       base_url: "https://notes.example.test/api",
     })
   ).id;
+  legacyId = (
+    await suite.seedConnector({
+      slug: "legacy",
+      display_name: "Legacy",
+      driver: "http",
+      base_url: upstream.url.origin,
+      environment: "prod",
+    })
+  ).id;
   const cockpit = await browserSessionHeaders(suite.http, suite.http.userId);
   const saved = await fetch(`${suite.http.baseUrl}/v1/workspace/approval-rules`, {
     method: "PUT",
@@ -56,6 +75,7 @@ beforeAll(async () => {
       rules: [
         { area: "http", connector_id: connectorId, operation: null, mode: "allow" },
         { area: "http", connector_id: connectorId, operation: OPERATION, mode: "ask" },
+        { area: "http", connector_id: legacyId, operation: null, mode: "allow" },
         { class: "egress", area: "workspace", connector_id: null, operation: null, mode: "allow" },
       ],
       adopt: [connectorId],
@@ -70,6 +90,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  upstream.stop(true);
   await suite.cleanup();
 });
 
@@ -176,6 +197,51 @@ test("AC-2: the effective rule for one target names the deciding row and level o
   const viaCli = await cli(["effective", "--connector", connectorId, "--operation", "POST /notes"]);
   expect(viaCli).toMatchObject({ exitCode: 0, stderr: "" });
   expect(JSON.parse(viaCli.stdout)).toEqual(effective.body);
+}, 60_000);
+
+test("AC-2: for a connector the rules do not govern yet, every surface says so and matches the real call", async () => {
+  const effectiveFor = async (operation: string) => {
+    const query = `connector_id=${legacyId}&operation=${encodeURIComponent(operation)}`;
+    const res = await http(`/v1/workspace/approval-rules/effective?${query}`, bearer(apiKey));
+    expect(res.status).toBe(200);
+    const read = await mcp(oauthToken, { connector_id: legacyId, operation });
+    expect(read.effective).toEqual(res.body);
+    const viaCli = await cli(["effective", "--connector", legacyId, "--operation", operation]);
+    expect(viaCli).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(JSON.parse(viaCli.stdout)).toEqual(res.body);
+    return res.body;
+  };
+  const notAdopted = { decided_by: "not_adopted", level: null, rule: null };
+  expect(await effectiveFor("POST /entries")).toMatchObject({
+    operational: { ...notAdopted, mode: "ask" },
+    egress: { decided_by: "rule", mode: "allow", level: "workspace" },
+  });
+  expect(await effectiveFor("GET /entries")).toMatchObject({
+    operational: { ...notAdopted, mode: "allow" },
+  });
+
+  const client = await suite.connect();
+  try {
+    const call = async (method: string) => {
+      const result = await client.callTool({
+        name: "call_connector",
+        arguments: {
+          connector_id: legacyId,
+          method,
+          path: "/entries",
+          ...(method === "GET" ? {} : { body: {} }),
+        },
+      });
+      const content = result.content as Array<{ type: string; text?: string }>;
+      return JSON.parse(content[0]?.text ?? "{}") as { status?: string | number };
+    };
+    expect(await call("POST")).toMatchObject({ status: "needs_confirm" });
+    expect(upstreamRequests).toBe(0);
+    expect(await call("GET")).toMatchObject({ status: 200 });
+    expect(upstreamRequests).toBe(1);
+  } finally {
+    await client.close();
+  }
 }, 60_000);
 
 test("AC-2: an unknown target is refused with 422 on HTTP and MCP", async () => {

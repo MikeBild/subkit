@@ -134,7 +134,10 @@ test("AC-4: a member cannot approve a proposal; nothing is applied", async () =>
 });
 
 test("AC-4/AC-5: approving applies the change like the Cockpit and audits the proposal", async () => {
-  const proposal = await propose("/v1/workspace/approval-rules", rules(0, "allow"));
+  const proposal = await propose("/v1/workspace/approval-rules", {
+    ...rules(0, "allow"),
+    adopt: [connectorId],
+  });
   const approved = await decide(proposal.approval_url, "approve");
   expect(approved.status).toBe(200);
   expect(await read("/v1/workspace/approval-rules")).toMatchObject({
@@ -157,7 +160,9 @@ test("AC-4/AC-5: approving applies the change like the Cockpit and audits the pr
   const effective = await read(
     `/v1/workspace/approval-rules/effective?connector_id=${connectorId}&operation=${encodeURIComponent("POST /notes")}`,
   );
-  expect(effective).toMatchObject({ operational: { mode: "allow", level: "connector" } });
+  expect(effective).toMatchObject({
+    operational: { decided_by: "rule", mode: "allow", level: "connector" },
+  });
 });
 
 test("AC-6 and edge: of two proposals against one revision the second answers 409 and changes nothing", async () => {

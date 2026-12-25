@@ -25,12 +25,13 @@ New / changed
 type RuleLevel = "action" | "connector" | "driver" | "workspace";
 type EffectiveDecision =
   | { decided_by: "rule"; mode: "ask" | "allow"; level: RuleLevel; rule: ApprovalRule }
-  | { decided_by: "default"; mode: "ask" | "allow"; level: null; rule: null };
-effectiveApproval(rules, target: { area; connector_id; operation }, write: boolean)
+  | { decided_by: "default" | "not_adopted"; mode: "ask" | "allow"; level: null; rule: null };
+type RuleParticipation = "governed" | "not_adopted";
+effectiveApproval(rules, target: { area; connector_id; operation }, write: boolean, participation: RuleParticipation)
   -> { operational: EffectiveDecision; egress: EffectiveDecision }
 ruleLevel(rule: ApprovalRuleTarget): RuleLevel
 ```
-Defaults mirror `resolveExternalPolicy`: Egress asks without a rule; a direct write asks without a rule; a read is allowed.
+Defaults mirror `resolveExternalPolicy`: Egress asks without a rule; a direct write asks without a rule; a read is allowed. Participation comes from `connectorParticipation(policy, connector)` in `external-approval-policy.ts`, the same answer `describeExternalCall` uses: a connector created before the first save and not adopted is `not_adopted`, its operational class follows the default whatever its rows say; Egress rows reach every connector.
 
 Access (`workspace-approvals-access.ts`):
 ```ts
