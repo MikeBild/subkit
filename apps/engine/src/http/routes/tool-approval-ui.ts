@@ -543,7 +543,7 @@ ${review ? `<dt>${copy.attempts}</dt><dd>${escapeHtml(copy.attemptsValue.replace
   return portalPage(
     look,
     `${proposal ? `${pageHead({ title: copy.ruleChange.title, slot: "auth-heading", line: copy.ruleChange.intro, chip: { tone: "warning", word: copy.pending } })}${approvalChangeSection(proposal, copy)}` : pageHead({ title, slot: "auth-heading", line: durable ? copy.egressIntro : copy.intro, chip: { tone: "warning", word: copy.pending } })}
-<dl class="facts">${glance}</dl>${inputs}${boundRequests.length === 0 && !subject && !action ? `<p class="muted">${copy.unknownEffect}</p>` : ""}${why}
+<dl class="facts">${glance}</dl>${inputs}${boundRequests.length === 0 && !subject && !action && !proposal ? `<p class="muted">${copy.unknownEffect}</p>` : ""}${why}
 <details><summary>${copy.details}</summary><div class="stack">
 <p>${copy.contextNote}</p>
 <section class="stack" aria-labelledby="boundary-title"><h2 id="boundary-title">${copy.summary}</h2><dl class="facts">${bindingFacts}</dl></section>

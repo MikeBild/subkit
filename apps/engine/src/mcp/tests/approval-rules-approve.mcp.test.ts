@@ -109,6 +109,7 @@ test("AC-4: the approval page shows old mode → new mode, who proposed it and f
   );
   expect(html).toContain("Proposed by");
   expect(html).toContain("HTTP API");
+  expect(html).not.toContain("What this action reaches is not shown in advance.");
   const declined = await decide(proposal.approval_url, "decline");
   expect(declined.status).toBe(200);
   expect(await read("/v1/workspace/approval-rules")).toMatchObject({ revision: 0, rules: [] });
@@ -241,4 +242,61 @@ test("AC-5: a proposal from MCP applies the same way and names MCP as its surfac
   });
   const entry = await latestAudit(AuditAction.WORKSPACE_EXTERNAL_APPROVALS_CHANGED);
   expect(entry?.metadata).toMatchObject({ proposal_id: details.approval_id, proposed_via: "mcp" });
+});
+
+test("AC-5: after approval the next connector call is decided by the new rule", async () => {
+  let requests = 0;
+  const upstream = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch() {
+      requests++;
+      return Response.json({ ok: true, entry: "entry-proj-8" });
+    },
+  });
+  const client = await suite.connect();
+  try {
+    const ledger = await suite.seedConnector({
+      slug: "ledger",
+      display_name: "Ledger",
+      driver: "http",
+      base_url: upstream.url.origin,
+      environment: "prod",
+    });
+    const call = async () => {
+      const result = await client.callTool({
+        name: "call_connector",
+        arguments: { connector_id: ledger.id, method: "POST", path: "/entries", body: {} },
+      });
+      const content = result.content as Array<{ type: string; text?: string }>;
+      return JSON.parse(content[0]?.text ?? "{}") as { status?: string | number };
+    };
+    expect(await call()).toMatchObject({ status: "needs_confirm" });
+    expect(requests).toBe(0);
+
+    const current = (await read("/v1/workspace/approval-rules")) as {
+      revision: number;
+      rules: unknown[];
+    };
+    const proposal = await propose("/v1/workspace/approval-rules", {
+      expected_tenant_id: suite.http.tenantId,
+      revision: current.revision,
+      rules: [
+        ...current.rules,
+        { area: "http", connector_id: ledger.id, operation: null, mode: "allow" },
+      ],
+      adopt: [],
+    });
+    expect(await call()).toMatchObject({ status: "needs_confirm" });
+    expect(requests).toBe(0);
+
+    expect((await decide(proposal.approval_url, "approve")).status).toBe(200);
+    const after = await call();
+    expect(after.status).not.toBe("needs_confirm");
+    expect(after).toMatchObject({ status: 200, metadata: { connector_id: ledger.id } });
+    expect(requests).toBe(1);
+  } finally {
+    await client.close();
+    upstream.stop(true);
+  }
 });
