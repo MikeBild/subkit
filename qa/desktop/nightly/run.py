@@ -223,29 +223,99 @@ def language_diagnostics(transcripts):
     return {"source": "ax", "observations": observations, "first_failed_step": first_failed}
 
 
-def driver_assertions(transcripts: list[dict], phases: list[list[dict]]) -> list[dict]:
-    """Keep the driver's observations separate from the requested assertion text."""
+def driver_assertions(legs: list[tuple[str, dict, list[dict]]]) -> list[dict]:
+    """Keep the driver's observations separate from the requested assertion text.
+
+    Each leg is (name, transcript, steps) as the journey ran it (Context.record), so a continuation or a
+    reconnect transcript never shifts the rows of a later phase.
+    """
     assertions = []
-    for phase_index, phase in enumerate(phases):
-        transcript = transcripts[phase_index] if phase_index < len(transcripts) else {}
-        rows = {row.get("index"): row for row in transcript.get("steps", [])}
-        failed = transcript.get("failed_step")
+    for name, transcript, steps in legs:
+        rows = {row.get("index"): row for row in (transcript or {}).get("steps", [])}
+        failed = (transcript or {}).get("failed_step")
         if failed:
             rows[failed.get("index")] = failed
-        for index, step in enumerate(phase):
+        for index, step in enumerate(steps):
             if not step.get("assert"):
                 continue
             row = rows.get(index)
             detail = row.get("detail", {}) if row else {}
+            status = "not_run" if not row else "skipped" if row.get("skipped") else "passed" if row.get("ok") else "failed"
             assertions.append({
-                "name": f"driver phase {phase_index} step {index} ({step['op']})",
-                "passed": row.get("ok") if row else None,
-                "status": ("passed" if row.get("ok") else "failed") if row else "not_run",
+                "name": f"driver {name} step {index} ({step['op']})",
+                "passed": None if status in ("not_run", "skipped") else row.get("ok"),
+                "status": status,
                 "expected": step,
                 "channel": detail.get("source", "native-driver"),
                 "observed": detail if row else None,
             })
     return assertions
+
+
+def continuation_segments(steps: list[dict]) -> list[tuple[str | None, list[int]]]:
+    """Consecutive steps with the same `when` capture, in order: [(capture or None, step indices)]."""
+    segments: list[tuple[str | None, list[int]]] = []
+    for index, step in enumerate(steps):
+        when = step.get("when")
+        if segments and segments[-1][0] == when:
+            segments[-1][1].append(index)
+        else:
+            segments.append((when, [index]))
+    return segments
+
+
+def merge_continuation(steps: list[dict], runs: list[tuple[str | None, list[int], dict | None]]) -> dict:
+    """One transcript in the continuation's own step numbering from its driver runs (None = skipped segment)."""
+    if len(runs) == 1 and runs[0][0] is None and runs[0][2] is not None:
+        return runs[0][2]  # an unconditional continuation is one driver run, kept as the driver wrote it
+    merged: dict = {"status": "completed", "steps": [], "captures": {}}
+    for when, indices, transcript in runs:
+        if transcript is None:
+            merged["steps"] += [{"index": i, "op": steps[i]["op"], "ok": True, "assert": False, "skipped": True,
+                                 "detail": {"skipped": f"{when} was not shown"}, "seconds": 0} for i in indices]
+            continue
+        def renumber(row, indices=indices):
+            index = row.get("index")
+            return {**row, "index": indices[index]} if isinstance(index, int) and 0 <= index < len(indices) else row
+
+        merged["steps"] += [renumber(row) for row in transcript.get("steps", [])]
+        merged["captures"].update(transcript.get("captures", {}))
+        merged["harness_actions"] = merged.get("harness_actions", []) + transcript.get("harness_actions", [])
+        for key in ("schema_version", "pid", "accessibility_trusted", "started"):
+            if key in transcript:
+                merged.setdefault(key, transcript[key])
+        if "finished" in transcript:
+            merged["finished"] = transcript["finished"]
+        if transcript.get("status") != "completed":
+            merged["status"] = transcript.get("status", "missing")
+            if transcript.get("failed_step"):
+                merged["failed_step"] = renumber(transcript["failed_step"])
+            break
+    if not merged.get("harness_actions"):
+        merged.pop("harness_actions", None)
+    return merged
+
+
+def run_continuation(steps: list[dict], run_segment) -> dict:
+    """Run a continuation whose steps may depend on what SubKit shows.
+
+    Steps marked `"when": capture` run only when an earlier driver run of this continuation captured
+    `capture` as true (a `probe_text` step); otherwise they are recorded as skipped. `run_segment(position,
+    steps)` runs one driver invocation on the same process and returns its transcript.
+    """
+    segments = continuation_segments(steps)
+    captures: dict = {}
+    runs: list[tuple[str | None, list[int], dict | None]] = []
+    for position, (when, indices) in enumerate(segments):
+        if when is not None and captures.get(when) is not True:
+            runs.append((when, indices, None))
+            continue
+        transcript = run_segment(position, [{k: v for k, v in steps[i].items() if k != "when"} for i in indices])
+        captures.update(transcript.get("captures", {}))
+        runs.append((when, indices, transcript))
+        if transcript.get("status") != "completed":
+            break
+    return merge_continuation(steps, runs)
 
 
 def parse_log_lines(text: str, start_iso: str, end_iso: str) -> list[dict]:
@@ -293,6 +363,8 @@ class Context:
         self.app_log: list[dict] = []
         self.captures: dict = {}
         self.transcripts: list[dict] = []
+        # (name, transcript, steps) of every driver run in order; driver_assertions maps steps per leg.
+        self.legs: list[tuple[str, dict, list[dict]]] = []
         self.phase_starts: list[float] = []
         self.snapshots: list[dict] = []
         self.exited_by_itself = False
@@ -312,6 +384,11 @@ class Context:
         self.outage: dict = {}
         # The independent HTTP readback of either journey family.
         self.readback: dict = {}
+
+    def record(self, name: str, transcript: dict, steps: list[dict]):
+        """Keep one driver transcript together with the steps it ran."""
+        self.transcripts.append(transcript)
+        self.legs.append((name, transcript, steps))
 
     def engine_requests(self):
         return engine_requests_since(self.engine_log_offset)
@@ -767,7 +844,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                     harness_error = harness_error or f"unreadable transcript in phase {index}"
             elif not harness_error:
                 harness_error = f"driver wrote no transcript in phase {index}"
-            ctx.transcripts.append(transcript)
+            ctx.record(f"phase {index}", transcript, phase)
             ctx.captures.update(transcript.get("captures", {}))
             if "alive" in transcript.get("captures", {}):
                 ctx.alive_mid = transcript["captures"]["alive"] is True
@@ -786,16 +863,31 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                 if ctx.signin.get("status") == "observed_pending_relaunch" and journey.continuation:
                     cont_dir = work / "phase-0-continued"
                     cont_dir.mkdir()
-                    cont_script = cont_dir / "script.json"
-                    cont_script.write_text(json.dumps(substitute(journey.continuation, mapping), indent=1))
-                    try:
-                        subprocess.run([str(driver), str(process.pid), str(cont_script), str(cont_dir / "transcript.json"),
-                                        str(cont_dir)], timeout=max(5, deadline - time.time() - 8), capture_output=True,
-                                       env=driver_env(journey))
-                    except subprocess.TimeoutExpired:
+                    cont_steps = substitute(journey.continuation, mapping)
+                    single = len(continuation_segments(cont_steps)) == 1
+                    timed_out = []
+
+                    def run_segment(position, steps, cont_dir=cont_dir, single=single, pid=process.pid):
+                        # One driver run on the same process; a conditional continuation keeps one folder per run.
+                        directory = cont_dir if single else cont_dir / f"segment-{position}"
+                        directory.mkdir(exist_ok=True)
+                        (directory / "script.json").write_text(json.dumps(steps, indent=1))
+                        try:
+                            subprocess.run([str(driver), str(pid), str(directory / "script.json"),
+                                            str(directory / "transcript.json"), str(directory)],
+                                           timeout=max(5, deadline - time.time() - 8), capture_output=True,
+                                           env=driver_env(journey))
+                        except subprocess.TimeoutExpired:
+                            timed_out.append(position)
+                        path = directory / "transcript.json"
+                        return json.loads(path.read_text()) if path.exists() else {}
+
+                    continued = run_continuation(cont_steps, run_segment)
+                    if timed_out:
                         harness_error = "driver timed out after the browser sign-in"
-                    continued = json.loads((cont_dir / "transcript.json").read_text()) if (cont_dir / "transcript.json").exists() else {}
-                    ctx.transcripts.append(continued)
+                    if not single:
+                        (cont_dir / "transcript.json").write_text(json.dumps(continued, indent=1, ensure_ascii=False))
+                    ctx.record("phase 0 continued", continued, cont_steps)
                     ctx.captures.update(continued.get("captures", {}))
                     if journey.device_readback and continued.get("status") == "completed" and not harness_error:
                         ctx.readback = personal_browser.await_device(
@@ -861,7 +953,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
                 elif transcript.get("status") == "completed":
                     resumed = run_steps(driver, process.pid, work / "phase-1-reconnected", journey.engine_outage,
                                         deadline, driver_env(journey))
-                    ctx.transcripts.append(resumed)
+                    ctx.record("phase 1 reconnected", resumed, journey.engine_outage)
                     ctx.captures.update(resumed.get("captures", {}))
             exited = process.poll() is not None
             ctx.snapshots.append({name: ctx.read_json(name) for name in PROFILE_FILES})
@@ -922,12 +1014,12 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         if journey.local_stdio and not assertions and any(t.get("status") == "assertion_failed" for t in ctx.transcripts):
             harness_error = harness_error or "Desktop command assertion has no matching Engine or fixture readback"
         status, reason = classify(ctx.transcripts, assertions, blocked, harness_error)
-        assertions = driver_assertions(ctx.transcripts, phases) + assertions
+        assertions = driver_assertions(ctx.legs) + assertions
     except Exception as error:  # noqa: BLE001
         # A launcher/setup failure is harness evidence, not a product verdict. Keep it
         # inside the case boundary so cleanup, redaction and the on-disk receipt run.
         status, reason = "inconclusive", f"journey execution raised {type(error).__name__}: {error}"
-        assertions = driver_assertions(ctx.transcripts, phases)
+        assertions = driver_assertions(ctx.legs)
     finally:
         fixtures.close()
         if ctx.outage.get("stopped") and not ctx.outage.get("started"):
@@ -964,7 +1056,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         (work / "fixture-engine-requests.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     if status != "passed":
         # Accessibility dump of the failing step (texts the driver saw), for harness-vs-product review.
-        dumps = [{"phase": i, "failed_step": t.get("failed_step")} for i, t in enumerate(ctx.transcripts)
+        dumps = [{"phase": name, "failed_step": t.get("failed_step")} for name, t, _ in ctx.legs
                  if t.get("failed_step")]
         if dumps:
             (work / "accessibility-dump.json").write_text(json.dumps(dumps, indent=1, ensure_ascii=False) + "\n")
@@ -988,7 +1080,7 @@ def run_journey(journey, app: Path, executable: str, driver: Path, out: Path, ve
         result["language_diagnostics"] = language_diagnostics(ctx.transcripts)
     if journey.local_stdio and "stdio_ax_observation" in ctx.captures:
         result["stdio_ax_observation"] = ctx.captures["stdio_ax_observation"]
-    result["diagnosis"] = diagnosis_module.diagnose(result, ctx.transcripts, work)
+    result["diagnosis"] = diagnosis_module.diagnose(result, ctx.transcripts, work, [name for name, _, _ in ctx.legs])
     (work / "result.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
     return result
 

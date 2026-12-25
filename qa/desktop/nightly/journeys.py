@@ -1661,6 +1661,27 @@ journey(
     check=check_signin_is_session_without_password)
 
 
+def when(capture, steps):
+    """Steps run.py runs only when the driver captured `capture` as true earlier in the same continuation."""
+    return [{**step, "when": capture} for step in steps]
+
+
+def onboarding_after_signin():
+    """The end of first-run setup after the browser sign-in, driven by what SubKit shows.
+
+    Some releases ask about notifications and diagnostics before “Device registered”; v14.18.6 goes straight to
+    the final step (“Step 4 of 4”, “Device registered”, hosted run 51761157137). These pages are setup, not a
+    criterion: decline and assert them only when they are shown (run.py run_continuation), otherwise skip them.
+    """
+    decline = press("Not now", roles=["AXRadioButton", "AXButton"])
+    return [text("Allow notifications", "Device registered", timeout=30, assert_=True,
+                 label="setup resumed after the browser sign-in"),
+            {"op": "probe_text", "any": ["Allow notifications"], "timeout": 1, "as": "notifications_page"},
+            *when("notifications_page", [decline, press("Next"), text("Diagnostics", timeout=15, assert_=True),
+                                         decline, press("Next")]),
+            text("Device registered", timeout=30, assert_=True), shot("device-registered.png")]
+
+
 # QA-9: capture from the tray, find it in the Inbox and review it in a chat (owner answer on #1396: the
 # documented Inbox action "Review in chat", read back over HTTP with a person-owned reader key).
 COLLECT = "apps/engine/src/http/reference/collect-ideas-and-turn-them-into-knowledge-or-skills.en.md"
@@ -1708,11 +1729,7 @@ journey(
              text("{capture_text}", timeout=15, assert_=True, label="chat shows the item reference"),
              press("Send message", roles=["AXButton"], timeout=15), {"op": "sleep", "seconds": 3},
              shot("chat-with-reference.png")]],
-    continuation=[text("Allow notifications", timeout=30, assert_=True),
-                  press("Not now", roles=["AXRadioButton", "AXButton"]), press("Next"),
-                  text("Diagnostics", timeout=15, assert_=True),
-                  press("Not now", roles=["AXRadioButton", "AXButton"]), press("Next"),
-                  text("Device registered", timeout=30, assert_=True), shot("device-registered.png")],
+    continuation=onboarding_after_signin(),
     check=tray_capture.check_tray_capture)
 
 

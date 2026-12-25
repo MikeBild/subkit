@@ -1,0 +1,54 @@
+{
+ "accessibility_trusted": true,
+ "captures": {},
+ "failed_step": {
+  "assert": true,
+  "ax_texts": [
+   "Step 4 of 4",
+   "Device registered",
+   "Connected",
+   "localhost:49234 · 14.18.6",
+   "Open SubKit"
+  ],
+  "detail": {
+   "found": [],
+   "source": "ocr",
+   "visible": [
+    "Step 4 of 4",
+    "Device registered",
+    "Connected",
+    "localhost:49234 · 14.18.6",
+    "Open SubKit"
+   ]
+  },
+  "index": 0,
+  "ok": false,
+  "op": "wait_text",
+  "seconds": 30.2
+ },
+ "finished": "2026-12-25T03:11:33Z",
+ "pid": 4242,
+ "schema_version": 1,
+ "started": "2026-12-25T03:11:02Z",
+ "status": "assertion_failed",
+ "steps": [
+  {
+   "assert": true,
+   "detail": {
+    "found": [],
+    "source": "ocr",
+    "visible": [
+     "Step 4 of 4",
+     "Device registered",
+     "Connected",
+     "localhost:49234 · 14.18.6",
+     "Open SubKit"
+    ]
+   },
+   "index": 0,
+   "ok": false,
+   "op": "wait_text",
+   "seconds": 30.2
+  }
+ ]
+}

@@ -241,6 +241,166 @@ class ReviewTabStepTest(unittest.TestCase):
         self.assertIn(f'"kn.tab.review": "{tc.REVIEW_TAB}"', i18n)
         self.assertIn(f'"kn.inbox.reviewInChat": "{tc.REVIEW_IN_CHAT}"', i18n)
 
+# Hosted run 51761157137 (v14.18.6, a1ae2cd90): every criterion held, but the continued sign-in phase asserted
+# “Allow notifications” while the app already showed the final onboarding step, and the receipt listed the
+# phase-1 driver steps as not_run.
+RUN_51761157137 = HERE / "fixtures/hosted-nightly-desktop-v14.18.6-51761157137" / tc.CASE_ID
+
+
+def hosted(name):
+    return json.loads((RUN_51761157137 / name / "transcript.json").read_text())
+
+
+def matches(texts, wanted, contains=True):
+    return any(w == t or (contains and w.lower() in t.lower()) for t in texts for w in wanted)
+
+
+class FakeApp:
+    """The onboarding screens the driver sees: each screen is (texts, {pressed label: next screen})."""
+
+    def __init__(self, screens):
+        self.screens, self.at, self.runs = screens, 0, []
+
+    def run(self, steps):
+        """One driver invocation: the transcript shape of driver.swift (rows, first failing step, captures)."""
+        self.runs.append(steps)
+        rows, captures, failed = [], {}, None
+        for index, step in enumerate(steps):
+            texts, moves = self.screens[self.at]
+            wanted = step.get("any", [])
+            if step["op"] == "wait_text":
+                ok = matches(texts, wanted, step.get("contains", True))
+            elif step["op"] == "probe_text":
+                captures[step["as"]] = ok = matches(texts, wanted, step.get("contains", True))
+                ok = True
+            elif step["op"] == "press":
+                hit = next((w for w in wanted if w in moves), None)
+                ok = hit is not None
+                if ok:
+                    self.at = moves[hit]
+            else:
+                ok = True
+            row = {"index": index, "op": step["op"], "ok": ok, "assert": bool(step.get("assert")), "detail": {}}
+            rows.append(row)
+            if not ok and not step.get("optional"):
+                failed = {**row, "detail": {"visible": list(texts)}}
+                break
+        status = "completed" if failed is None else ("assertion_failed" if failed["assert"] else "step_failed")
+        return {"status": status, "steps": rows, "captures": captures, "pid": 4242,
+                **({"failed_step": failed} if failed else {})}
+
+
+FINAL_STEP = (hosted("phase-0-continued")["failed_step"]["detail"]["visible"], {})
+NOTIFICATIONS = (["Allow notifications", "Not now", "Next"], {"Not now": 0, "Next": 1})
+DIAGNOSTICS = (["Diagnostics", "Not now", "Next"], {"Not now": 1, "Next": 2})
+
+
+class ContinuedOnboardingTest(unittest.TestCase):
+    """The pages after the browser sign-in are setup, not a criterion: assert them only when SubKit shows them."""
+
+    def continuation(self):
+        return journeys.by_id()[tc.CASE_ID].continuation
+
+    def test_the_hosted_final_step_screen_still_fails_the_old_unconditional_pages(self):
+        # The replay's fake screen reproduces the hosted failure for the steps that ran in run 51761157137.
+        old = [journeys.text("Allow notifications", timeout=30, assert_=True)]
+        self.assertEqual(FakeApp([FINAL_STEP]).run(old)["status"], "assertion_failed")
+
+    def test_replay_of_run_51761157137_the_final_onboarding_step_completes_the_continuation(self):
+        app = FakeApp([FINAL_STEP])
+        continued = run.run_continuation(self.continuation(), lambda position, steps: app.run(steps))
+        self.assertEqual(continued["status"], "completed", continued.get("failed_step"))
+        pressed = [s for steps in app.runs for s in steps if s["op"] == "press"]
+        self.assertEqual(pressed, [], "no setup page may be pressed when SubKit does not show it")
+        skipped = [row for row in continued["steps"] if row.get("skipped")]
+        self.assertEqual({row["op"] for row in skipped}, {"press", "wait_text"})
+        self.assertEqual([row["index"] for row in continued["steps"]], list(range(len(self.continuation()))))
+        registered = [row for row in continued["steps"] if row["op"] == "wait_text" and not row.get("skipped")]
+        self.assertTrue(all(row["ok"] for row in registered))
+
+    def test_replay_of_run_51761157137_passes_the_journey_when_every_readback_held(self):
+        app = FakeApp([FINAL_STEP])
+        continued = run.run_continuation(self.continuation(), lambda position, steps: app.run(steps))
+        readbacks = [{"name": name, "passed": True} for name in ("tray titles", "capture in the Inbox", "chat reference")]
+        status, reason = run.classify([hosted("phase-0"), continued, hosted("phase-1")], readbacks, None, None)
+        self.assertEqual((status, reason), ("passed", "all steps and readbacks passed"))
+
+    def test_shown_notification_and_diagnostics_pages_are_declined_and_asserted(self):
+        app = FakeApp([NOTIFICATIONS, DIAGNOSTICS, FINAL_STEP])
+        continued = run.run_continuation(self.continuation(), lambda position, steps: app.run(steps))
+        self.assertEqual(continued["status"], "completed", continued.get("failed_step"))
+        self.assertFalse([row for row in continued["steps"] if row.get("skipped")])
+        self.assertEqual(app.at, 2)
+        names = [a["name"] for a in run.driver_assertions([("phase 0 continued", continued, self.continuation())])
+                 if a["status"] == "passed"]
+        self.assertIn("driver phase 0 continued step 4 (wait_text)", names)  # Diagnostics, asserted when shown
+
+    def test_a_shown_notifications_page_without_diagnostics_still_fails(self):
+        stuck = (["Allow notifications", "Not now", "Next"], {"Not now": 0, "Next": 0})
+        app = FakeApp([stuck])
+        continued = run.run_continuation(self.continuation(), lambda position, steps: app.run(steps))
+        self.assertEqual(continued["status"], "assertion_failed")
+        self.assertEqual(continued["failed_step"]["index"], 4)
+
+    def test_neither_page_nor_final_step_fails_at_the_first_step(self):
+        app = FakeApp([(["Waiting for confirmation in the browser"], {})])
+        continued = run.run_continuation(self.continuation(), lambda position, steps: app.run(steps))
+        self.assertEqual(continued["status"], "assertion_failed")
+        self.assertEqual(continued["failed_step"]["index"], 0)
+        self.assertEqual(len(app.runs), 1)
+
+
+class PhaseReceiptTest(unittest.TestCase):
+    """result.json maps each driver step to the transcript of its own phase, not to the n-th transcript."""
+
+    def recorded(self):
+        journey = journeys.by_id()[tc.CASE_ID]
+        context = run.Context(journey, Path(tempfile.mkdtemp()), "14.18.6", "test")
+        context.record("phase 0", hosted("phase-0"), journey.phases[0])
+        context.record("phase 0 continued", hosted("phase-0-continued"), journey.continuation)
+        context.record("phase 1", hosted("phase-1"), journey.phases[1])
+        return context
+
+    def test_replay_of_run_51761157137_reports_phase_1_steps_as_passed(self):
+        context = self.recorded()
+        self.assertEqual(len(context.transcripts), 3)
+        rows = {a["name"]: a for a in run.driver_assertions(context.legs)}
+        phase_1 = {name: row for name, row in rows.items() if name.startswith("driver phase 1 ")}
+        expected = [f"driver phase 1 step {i} (wait_text)" for i in (6, 13, 17, 20)]
+        self.assertEqual(sorted(phase_1), sorted(expected + ["driver phase 1 step 10 (absent_text)"]))
+        for name, row in phase_1.items():
+            with self.subTest(name):
+                self.assertEqual(row["status"], "passed")
+                self.assertIs(row["passed"], True)
+                self.assertIsNotNone(row["observed"])
+
+    def test_the_continued_phase_has_its_own_rows(self):
+        rows = {a["name"]: a for a in run.driver_assertions(self.recorded().legs)}
+        failed = rows["driver phase 0 continued step 0 (wait_text)"]
+        self.assertEqual(failed["status"], "failed")
+        self.assertIn("Device registered", failed["observed"]["visible"])
+
+    def test_a_skipped_setup_step_is_reported_as_skipped_not_failed(self):
+        app = FakeApp([FINAL_STEP])
+        journey = journeys.by_id()[tc.CASE_ID]
+        continued = run.run_continuation(journey.continuation, lambda position, steps: app.run(steps))
+        rows = run.driver_assertions([("phase 0 continued", continued, journey.continuation)])
+        diagnostics = next(a for a in rows if a["expected"].get("any") == ["Diagnostics"])
+        self.assertEqual(diagnostics["status"], "skipped")
+        self.assertIsNone(diagnostics["passed"])
+
+    def test_the_diagnosis_names_the_continued_phase(self):
+        import diagnosis
+        context = self.recorded()
+        result = {"id": tc.CASE_ID, "status": "failed", "assertions": []}
+        stage = diagnosis.diagnose(result, context.transcripts, None, [name for name, _, _ in context.legs])["stage"]
+        self.assertTrue(stage.startswith("phase 0 continued step 0 (wait_text"), stage)
+
+    def test_every_transcript_of_a_journey_is_recorded_with_its_steps(self):
+        source = (HERE / "run.py").read_text()
+        self.assertEqual(source.count("ctx.transcripts.append("), 0, "record transcripts with ctx.record(name, ...)")
+
+
 PERSON = "33333333-2222-4333-8444-555555555555"
 READER_KEY_ID = "44444444-2222-4333-8444-555555555555"
 SIGNIN_KEY = "sk_signin_bootstrap_secret"

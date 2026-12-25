@@ -1,0 +1,277 @@
+{
+ "accessibility_trusted": true,
+ "captures": {
+  "capture_at": "2026-12-25T03:12:10.000Z",
+  "chat_at": "2026-12-25T03:12:30.000Z",
+  "menu_signed_in": [
+   {
+    "enabled": true,
+    "title": "Open SubKit"
+   },
+   {
+    "enabled": true,
+    "title": "Inbox (1)"
+   },
+   {
+    "enabled": true,
+    "title": "Quick note …"
+   },
+   {
+    "enabled": true,
+    "title": ""
+   },
+   {
+    "enabled": true,
+    "title": "Report a problem…"
+   },
+   {
+    "enabled": true,
+    "title": "Pause for 1 hour"
+   },
+   {
+    "enabled": true,
+    "title": "Settings…"
+   },
+   {
+    "enabled": true,
+    "title": ""
+   },
+   {
+    "enabled": true,
+    "title": "Quit SubKit"
+   }
+  ]
+ },
+ "finished": "2026-12-25T03:12:45Z",
+ "pid": 4343,
+ "schema_version": 1,
+ "started": "2026-12-25T03:11:50Z",
+ "status": "completed",
+ "steps": [
+  {
+   "assert": false,
+   "detail": {},
+   "index": 0,
+   "label": "signed app window",
+   "ok": true,
+   "op": "attach",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 1,
+   "ok": true,
+   "op": "sleep",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 2,
+   "ok": true,
+   "op": "tray_open",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 3,
+   "ok": true,
+   "op": "screenshot",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 4,
+   "ok": true,
+   "op": "tray_close",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 5,
+   "ok": true,
+   "op": "tray_press",
+   "seconds": 0.5
+  },
+  {
+   "assert": true,
+   "detail": {
+    "found": [
+     "What do you want to capture?"
+    ],
+    "source": "ax"
+   },
+   "index": 6,
+   "label": "quick note window",
+   "ok": true,
+   "op": "wait_text",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 7,
+   "ok": true,
+   "op": "type",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {
+    "at": "2026-12-25T03:12:10.000Z"
+   },
+   "index": 8,
+   "ok": true,
+   "op": "mark",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 9,
+   "ok": true,
+   "op": "key",
+   "seconds": 0.5
+  },
+  {
+   "assert": true,
+   "detail": {
+    "present": []
+   },
+   "index": 10,
+   "label": "note sent, quick note window closed",
+   "ok": true,
+   "op": "absent_text",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 11,
+   "ok": true,
+   "op": "screenshot",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 12,
+   "ok": true,
+   "op": "tray_press",
+   "seconds": 0.5
+  },
+  {
+   "assert": true,
+   "detail": {
+    "found": [
+     "Select QA-9 capture 5fd7d1ae"
+    ],
+    "source": "ax"
+   },
+   "index": 13,
+   "label": "capture in the Inbox",
+   "ok": true,
+   "op": "wait_text",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 14,
+   "ok": true,
+   "op": "screenshot",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 15,
+   "ok": true,
+   "op": "press",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 16,
+   "label": "item opened, Review tab",
+   "ok": true,
+   "op": "press",
+   "seconds": 0.5
+  },
+  {
+   "assert": true,
+   "detail": {
+    "found": [
+     "Review in chat"
+    ],
+    "source": "ax"
+   },
+   "index": 17,
+   "label": "Review tab open",
+   "ok": true,
+   "op": "wait_text",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {
+    "at": "2026-12-25T03:12:30.000Z"
+   },
+   "index": 18,
+   "ok": true,
+   "op": "mark",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 19,
+   "ok": true,
+   "op": "press",
+   "seconds": 0.5
+  },
+  {
+   "assert": true,
+   "detail": {
+    "found": [
+     "QA-9 capture 5fd7d1ae"
+    ],
+    "source": "ax"
+   },
+   "index": 20,
+   "label": "chat shows the item reference",
+   "ok": true,
+   "op": "wait_text",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 21,
+   "ok": true,
+   "op": "press",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 22,
+   "ok": true,
+   "op": "sleep",
+   "seconds": 0.5
+  },
+  {
+   "assert": false,
+   "detail": {},
+   "index": 23,
+   "ok": true,
+   "op": "screenshot",
+   "seconds": 0.5
+  }
+ ]
+}
