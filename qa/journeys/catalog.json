@@ -6932,6 +6932,23 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14496-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14496/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "mcp-integration-audit-finds-http-edit-by-trace",
+        "mcp-integration-audit-isolates-subscription-resource"
+      ],
+      "cleanupReceipt": true
+    },
     "launcher-qa14492-cli": {
       "kind": "launcher",
       "platform": "linux-x64",
@@ -35777,13 +35794,14 @@
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-mcp-integration-audit, attempt shard-5/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:72-73,104-111. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-mcp-integration-audit, attempt shard-1/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:72-73,104-111. Reviewed readback: Bulk retest on v13.2.0 (runner suite launcher-mcp-integration-audit, attempt shard-5/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:72-73,104-111. Reviewed readback: {\"httpTrace\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"match\": {\"http\": [{\"action\": \"subscription.updated\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"ts\": \"2026-11-26T12:36:33.933Z\"}], \"mcp\": [{\"action\": \"subscription.updated\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"ts\": \"2026-11-26T12:36:33.933Z\"}]}}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-integration-audit/journey.mjs",
-        "line": 132
+        "path": "qa/mcp/qa14496/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The recorded trace of a subscription edit selects that exact event in MCP, with independent HTTP agreement."
-      ]
+      ],
+      "suite": "launcher-qa14496-mcp"
     },
     {
       "id": "mcp-integration-audit-isolates-subscription-resource",
@@ -35796,13 +35814,14 @@
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-mcp-integration-audit, attempt shard-5/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-91; apps/engine/src/http/routes/audit-log.ts:156-168. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-mcp-integration-audit, attempt shard-1/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-91; apps/engine/src/http/routes/audit-log.ts:156-168. Reviewed readback: Bulk retest on v13.2.0 (runner suite launcher-mcp-integration-audit, attempt shard-5/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-91; apps/engine/src/http/routes/audit-log.ts:156-168. Reviewed readback: {\"http\": [{\"action\": \"subscription.updated\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"ts\": \"2026-11-26T12:36:33.933Z\"}, {\"action\": \"subscription.created\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"fd83d5a2-7a69-4c35-ba4e-32404d8c7206\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"ca69e40eb3492618837924a521a968f9\", \"ts\": \"2026-11-26T12:36:33.908Z\"}], \"mcp\": [{\"action\": \"subscription.updated\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"ts\": \"2026-11-26T12:36:33.933Z\"}, {\"action\": \"subscription.created\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"fd83d5a2-7a69-4c35-ba4e-32404d8c7206\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"ca69e40eb3492618837924a521a968f9\", \"ts\": \"2026-11-26T12:36:33.908Z\"}]}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-integration-audit/journey.mjs",
-        "line": 102
+        "path": "qa/mcp/qa14496/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Selecting one subscription resource returns its creation and edit but excludes the other subscription."
-      ]
+      ],
+      "suite": "launcher-qa14496-mcp"
     },
     {
       "id": "mcp-integration-audit-reopens-exact-subscription-event",

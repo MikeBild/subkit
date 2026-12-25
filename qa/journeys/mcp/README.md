@@ -1,6 +1,6 @@
 # MCP journeys
 
-184 journeys, 151 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 153 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -87,8 +87,8 @@
 | [mcp-inspect-schedule-authority-without-granting-or-starting](mcp-inspect-schedule-authority-without-granting-or-starting.md) | Inspect schedule readiness without granting or starting anything | automated |
 | [mcp-integration-audit-compares-editors-by-actor](mcp-integration-audit-compares-editors-by-actor.md) | Filtering the integration ledger by actor selects only that actor’s changes, independently of subscription ID. | automated |
 | [mcp-integration-audit-excludes-entry-at-time-upper-bound](mcp-integration-audit-excludes-entry-at-time-upper-bound.md) | A UTC audit upper bound excludes the event exactly at that timestamp, and includes it when the bound advances. | automated |
-| [mcp-integration-audit-finds-http-edit-by-trace](mcp-integration-audit-finds-http-edit-by-trace.md) | The recorded trace of a subscription edit selects that exact event in MCP, with independent HTTP agreement. | spec only |
-| [mcp-integration-audit-isolates-subscription-resource](mcp-integration-audit-isolates-subscription-resource.md) | Selecting one subscription resource returns its creation and edit but excludes the other subscription. | spec only |
+| [mcp-integration-audit-finds-http-edit-by-trace](mcp-integration-audit-finds-http-edit-by-trace.md) | The recorded trace of a subscription edit selects that exact event in MCP, with independent HTTP agreement. | automated |
+| [mcp-integration-audit-isolates-subscription-resource](mcp-integration-audit-isolates-subscription-resource.md) | Selecting one subscription resource returns its creation and edit but excludes the other subscription. | automated |
 | [mcp-integration-audit-reopens-exact-subscription-event](mcp-integration-audit-reopens-exact-subscription-event.md) | MCP can reopen an event by its exact audit ID, retaining the resource and action without substituting another event. | spec only |
 | [mcp-integration-audit-selects-multiple-actions](mcp-integration-audit-selects-multiple-actions.md) | A comma-separated audit action filter returns the edit and deletion, excluding both creation events. | spec only |
 | [mcp-knowledge-detail-reconciles-persisted-workflow-binding](mcp-knowledge-detail-reconciles-persisted-workflow-binding.md) | Verify MCP identifies the independently saved workflow-specific context. | automated |
