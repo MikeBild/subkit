@@ -1,10 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { _resetConfigForTests, loadConfig } from "../../config/loader.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { createAiConnection } from "../../llm/index.ts";
 import { seedTenant } from "../../test-helpers/seed.ts";
 import { defaultWebSearchDeps } from "./web-search.ts";
 
+const configDir = mkdtempSync(join(tmpdir(), "subkit-web-search-"));
 let ctx: TestDb;
 let tenantA = "";
 let tenantB = "";
@@ -15,7 +19,7 @@ beforeAll(async () => {
   _resetConfigForTests();
   await loadConfig({
     env: { DATABASE_URL: ctx.url, NODE_ENV: "test" },
-    configPathOverride: "/nonexistent/subkit.config.json",
+    configPathOverride: join(configDir, "subkit.config.json"),
   });
   tenantA = (await seedTenant(ctx.db)).id;
   tenantB = (await seedTenant(ctx.db)).id;
@@ -41,6 +45,7 @@ beforeAll(async () => {
 afterAll(async () => {
   _resetConfigForTests();
   await ctx.cleanup();
+  rmSync(configDir, { recursive: true, force: true });
 });
 
 describe("web_search resolves its named AI connection in the workspace", () => {
