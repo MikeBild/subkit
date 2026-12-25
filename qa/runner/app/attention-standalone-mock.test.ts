@@ -21,7 +21,8 @@ test("bug #1707: the standalone attention engine starts with the mock opt-in in 
 source qa/lib/attention-runtime.sh
 QA_RUNTIME="$PROBE_DIR" QA_DATABASE_URL=postgres://synthetic MASTER_KEY=synthetic SUBKIT_BOOTSTRAP_KEY=synthetic
 store_env=(OBJECT_STORAGE_ENDPOINT=http://127.0.0.1:42000)
-attention_start_binary 42124 "$PROBE_DIR/engine" > "$PROBE_DIR/engine.env"`,
+attention_start_binary 42124 "$PROBE_DIR/engine" > "$PROBE_DIR/engine.env" &
+wait $!`,
       ],
       {
         env: {
@@ -53,6 +54,30 @@ attention_start_binary 42124 "$PROBE_DIR/engine" > "$PROBE_DIR/engine.env"`,
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+// A foreground call would exec over the launcher shell and leave `$!` pointing
+// elsewhere, so the runtime refuses it.
+test("bug #1707: the standalone engine start refuses to run in the foreground", async () => {
+  const child = Bun.spawn(
+    [
+      "bash",
+      "-c",
+      `source qa/lib/attention-runtime.sh
+QA_RUNTIME=/nonexistent/attention-runtime
+attention_start_binary 42126 /bin/true
+echo "launcher shell kept: $?"`,
+    ],
+    { stdout: "pipe", stderr: "pipe" },
+  );
+  const [stdout, stderr, status] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  expect(status).toBe(0);
+  expect(stdout.trim()).toBe("launcher shell kept: 1");
+  expect(stderr).toContain("must run in the background");
 });
 
 // Bug #1707 (acceptance round 2): the launcher backgrounds attention_start_binary
