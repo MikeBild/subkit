@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import {
   addNotifyOncePending,
+  isNotifyOnceLedgerKey,
   notifyOnceItemKey,
+  notifyOnceLedgerKey,
   notifyOnceStoredKey,
   readNotifyOnceLedger,
   recordNotifyOnce,
@@ -48,6 +50,31 @@ test("selection drops items sent within the TTL, repeats and items without a key
   expect(selection.keys).toEqual([notifyOnceStoredKey("b"), notifyOnceStoredKey("c")]);
   expect(selection.already_sent).toBe(1);
   expect(selection.unkeyed).toBe(1);
+});
+
+test("bug #1701: each notify_once step has its own reserved ledger key", () => {
+  expect(notifyOnceLedgerKey("fresh")).toBe("$notify_once:fresh");
+  expect(isNotifyOnceLedgerKey(notifyOnceLedgerKey("fresh"))).toBe(true);
+  expect(isNotifyOnceLedgerKey("$notify_once:")).toBe(true);
+  expect(isNotifyOnceLedgerKey("notify_once:fresh")).toBe(false);
+  expect(isNotifyOnceLedgerKey("cursor")).toBe(false);
+});
+
+test("bug #1701: pending commits of other send steps are kept, and junk state starts empty", () => {
+  const one = { step_id: "a", keys: ["k1"], ttl_days: 30 };
+  const two = { step_id: "b", keys: ["k2"], ttl_days: 30 };
+  const map = addNotifyOncePending(addNotifyOncePending([], "send", one), "send", two);
+  expect(map).toEqual({ send: [one, two] });
+  const both = addNotifyOncePending(map, "mail", one);
+  expect(both).toEqual({ send: [one, two], mail: [one] });
+  expect(map).toEqual({ send: [one, two] });
+  expect(takeNotifyOncePending(both, "send")).toEqual({
+    pending: [one, two],
+    rest: { mail: [one] },
+  });
+  expect(takeNotifyOncePending({ send: "broken" }, "send")).toEqual({ pending: [], rest: {} });
+  expect(takeNotifyOncePending(["send"], "send")).toEqual({ pending: [], rest: {} });
+  expect(takeNotifyOncePending(null, "send")).toEqual({ pending: [], rest: {} });
 });
 
 test("an unreadable ledger counts as empty", () => {

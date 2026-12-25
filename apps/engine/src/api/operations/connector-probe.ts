@@ -3,7 +3,7 @@ import { recordConnectorProbed } from "../../audit/recorders/connector.ts";
 import { AuditAction } from "../../audit/types.ts";
 import { withMcpConfigDefaults } from "../../connectors/config-schemas.ts";
 import { probeConnector } from "../../connectors/drivers/index.ts";
-import { draftConnectorView } from "../../connectors/index.ts";
+import { clearDegradedAfterProbe, draftConnectorView } from "../../connectors/index.ts";
 import { computeConnectorScopeDiff } from "../../connectors/oauth-scope-diff.ts";
 import { restoreMaskedConnectorSecrets } from "../../connectors/public-view.ts";
 import { getConnector, getConnectorForDefinition } from "../../connectors/service.ts";
@@ -99,6 +99,7 @@ export const testConnectorOperation = defineOperation<{ readonly id: string }, P
       connector,
       result,
     });
+    await clearDegradedAfterProbe(scope.db, connector, result);
     const scopeDiff = await computeConnectorScopeDiff(scope.db, scope.tenant_id, connector);
     return {
       ...result,

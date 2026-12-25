@@ -1,4 +1,4 @@
-import { and, eq, gt, lte } from "drizzle-orm";
+import { and, desc, eq, gt, lte } from "drizzle-orm";
 import { attentionSnoozes, type Executor } from "../../db/index.ts";
 import type { AttentionSnooze } from "../../operator/index.ts";
 
@@ -16,6 +16,7 @@ export async function activeSnoozes(
     .select({
       attention_key: attentionSnoozes.attention_key,
       snoozed_until: attentionSnoozes.snoozed_until,
+      dismissed_state: attentionSnoozes.dismissed_state,
     })
     .from(attentionSnoozes)
     .where(
@@ -25,6 +26,7 @@ export async function activeSnoozes(
         gt(attentionSnoozes.snoozed_until, at),
       ),
     )
+    .orderBy(desc(attentionSnoozes.created_at))
     .limit(500);
 }
 
@@ -51,6 +53,8 @@ export async function writeSnooze(
         user_id: owner.user_id,
         attention_key: snooze.attention_key,
         snoozed_until: snooze.snoozed_until,
+        dismissed_state: snooze.dismissed_state ?? null,
+        created_at: at,
       })
       .onConflictDoUpdate({
         target: [
@@ -58,7 +62,11 @@ export async function writeSnooze(
           attentionSnoozes.user_id,
           attentionSnoozes.attention_key,
         ],
-        set: { snoozed_until: snooze.snoozed_until, created_at: at },
+        set: {
+          snoozed_until: snooze.snoozed_until,
+          dismissed_state: snooze.dismissed_state ?? null,
+          created_at: at,
+        },
       });
   });
 }

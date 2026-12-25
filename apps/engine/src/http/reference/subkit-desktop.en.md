@@ -114,7 +114,7 @@ You set quiet hours in the app:
 2. Switch on **Quiet hours** and enter **From** and **To**. The presets are 22:00 and 07:00.
 3. If you like, switch on **Launch when you log in to your computer** and choose German, English or **Same as system** under **Language**.
 
-During quiet hours and during a pause SubKit keeps counting but shows no notifications. The one exception: when a browser step waits for you to take over, SubKit notifies you during quiet hours too, because the handover expires after a few minutes. During a pause it stays quiet. The menu then reads, for example, “Quiet hours until 07:00”. Times follow your personal time zone in the workspace. If you have not set one, SubKit uses the workspace time zone.
+During quiet hours and during a pause SubKit keeps counting but shows no notifications. The one exception: when a task run waits for you to take over a step, SubKit notifies you during quiet hours too, because the time of the run ends. In a chat SubKit waits until you are back. During a pause it stays quiet. The menu then reads, for example, “Quiet hours until 07:00”. Times follow your personal time zone in the workspace. If you have not set one, SubKit uses the workspace time zone.
 
 ### Quick note
 
@@ -193,7 +193,27 @@ On your Mac, the same rule applies as everywhere: your request decides what runs
 
 “When SubKit asks” explains the rule in full.
 
-When a page asks you to sign in, SubKit hands over to you. The live view reads “Your turn – sign in, then ‘Hand back to SubKit’”. Sign in yourself, then select **Hand back to SubKit**. SubKit does not act in the window while it is your turn.
+SubKit searches and reads public pages without you. When it cannot go on without you, for example because a page demands a sign-in, the chat shows the card “SubKit is waiting for you” with the reason. You decide how to go on:
+
+| Choice | What happens |
+| --- | --- |
+| **Open page** | You see the page live in the chat and work in it, for example to sign in. SubKit does not act or read along while the page is open. |
+| **Done, continue** | SubKit reads the page again and goes on. |
+| **Skip this step** | SubKit does what is possible without it and says what stays open. |
+| **Stop** | The request ends. |
+
+In a chat the card waits for up to 7 days, and you can also just write a message. In a task run it waits until shortly before the time of the run ends. After a pause of about 15 minutes SubKit loads the page again, and what was entered there before is gone.
+
+### Sign-ins in the SubKit browser
+
+SubKit uses a browser of its own on your Mac, not your Chrome or Safari. Your chats share its sign-ins, so you sign in to a website once and stay signed in for as long as the website allows. Each chat works in its own tab.
+
+- **Shopping carts are shared** as well when two chats use the same website.
+- **Tasks do not use these sign-ins.** Each task has a browser profile of its own.
+- **Being signed in allows nothing more.** SubKit still asks before it buys, sends or publishes.
+- **Another person or workspace** never sees your sign-ins.
+
+To end all sign-ins, open **Settings** › **Local capabilities** › **Websites** in SubKit Desktop and select **Sign out everywhere**. This also deletes the browser profiles of your tasks.
 
 A workflow step on your Mac needs its approval as every workflow step does. The approval names the Mac, the folders, websites and apps.
 
@@ -213,7 +233,7 @@ The status says what is going on:
 | **Running** | SubKit is working. |
 | **Waiting for you** | A step needs your decision. |
 | **Waiting until you stop typing** | You are typing on your Mac. SubKit waits so it does not type into your text. |
-| **Your turn – sign in, then “Hand back to SubKit”** | A sign-in is handed to you. |
+| **Your turn – then choose “Done, continue”** | SubKit needs you for a step on the page. The button is in the chat. |
 | **Stopped. Later steps won’t run.** | You stopped it. |
 | **Device unavailable** | The Mac lost its connection to the server. |
 | **Finished** | Everything is done. |

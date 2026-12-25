@@ -7,10 +7,10 @@ CLI journey. Generated from `qa/journeys/catalog.json`; edit the catalog, not th
 **Given:** Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.  
 **When:** Run a saved workflow with a named local document input and a separate dispatch marker. Read the execution independently and parse the receiver's multipart body.  
 **Read back through:** Signed Linux CLI and independent HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14492-cli`
 
 **Then (acceptance criteria):**
 
 1. A CLI local document becomes the workflow multipart part while the separately supplied marker survives.
 
-Harness: [`qa/cli/workflow-operations/journey.mjs`](../../../qa/cli/workflow-operations/journey.mjs)
+Harness: [`qa/cli/qa14492/cases.mjs`](../../../qa/cli/qa14492/cases.mjs)

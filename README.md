@@ -66,7 +66,7 @@
   <tr>
     <td width="25%" valign="top"><strong>1 · Describe.</strong><br />Say what should happen in your own words. The AI drafts a workflow with fixed steps.</td>
     <td width="25%" valign="top"><strong>2 · Try.</strong><br />A trial run reads for real and holds back every write. You see what it reads, writes and reaches.</td>
-    <td width="25%" valign="top"><strong>3 · Confirm once.</strong><br />One card saves it, turns it on and runs it. Confirm in the Cockpit or use a workspace rule. In Slack, Google Chat and Telegram, the button opens the card for its owner.</td>
+    <td width="25%" valign="top"><strong>3 · Confirm once.</strong><br />One card saves it, turns it on and runs it. Confirm in the Cockpit or use a workspace rule; from an AI client, open the card’s link. In Slack, Google Chat and Telegram, the button opens the card for its owner. A later change that widens nothing goes live without a new card.</td>
     <td width="25%" valign="top"><strong>4 · Run.</strong><br />On demand, on a schedule or by webhook, until you revoke it. Every run is recorded.</td>
   </tr>
 </table>
@@ -494,6 +494,9 @@ Every root command groups one concern: `gen`, `build`, `test`, `verify`, `qualit
 
 | What your team gets done | Since |
 | --- | --- |
+| See one inbox count everywhere, and mark entries as done on all your devices until something changes | 14.19.0 |
+| Take over a website when it suits you: the request waits in the chat for up to 7 days, and you sign in to a site only once | 14.19.0 |
+| Build workflows that search the web, read news feeds and report each find only once | 14.19.0 |
 | Watch SubKit work in the browser right beside the chat, and take over the page yourself when a site needs you | 14.18.0 |
 | Answer a question from a task in the chat it came from, without the wait using up the time limit of the run | 14.18.0 |
 | Administrators decide whether deleting and revoking asks first, with “Ask” as the default | 14.17.0 |

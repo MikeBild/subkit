@@ -3,6 +3,7 @@ export {
   attentionInboxItem,
   attentionKey,
   attentionKind,
+  canShowTomorrow,
   clipInboxItems,
   INBOX_KIND_ICON,
   INBOX_KINDS,
@@ -10,6 +11,7 @@ export {
   type InboxKind,
   inboxConfig,
   inboxDay,
+  snoozedInboxItem,
   sortByUrgency,
   tomorrowMorning,
 } from "./model/inbox-items";

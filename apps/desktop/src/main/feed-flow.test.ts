@@ -1,4 +1,6 @@
 import { expect, mock, test } from "bun:test";
+import { INBOX_ATTENTION, INBOX_ROWS } from "@shared/attention-entries.fixtures.ts";
+import { parseAttention } from "../shared/attention.ts";
 
 mock.module("electron", () => ({
   app: { getVersion: () => "14.4.0", isPackaged: false },
@@ -40,7 +42,7 @@ test("a completed refresh from another profile cannot change the active tray cou
   expect(rendered).toBe(0);
 });
 
-test("the tray counts the same needs-you entries as the cockpit badge", () => {
+test("the tray counts the same rows as the inbox", () => {
   const core = {
     store: { data: { activeProfileId: "workspace-a", settings: { notifications: false } } },
     state: { ...INITIAL_SESSION },
@@ -53,30 +55,10 @@ test("the tray counts the same needs-you entries as the cockpit badge", () => {
       onItems(profileId: string, items: unknown[], notify: [], summary: boolean): void;
     }
   ).onItems.bind(flow);
-  const entry = (id: string, kind: string, subject: string) => ({
-    id,
-    kind,
-    class: "failing",
-    severity: "urgent",
-    subject: { kind: "connector", id: subject },
-    subjectName: null,
-    reason: "degraded",
-    actions: [],
-  });
 
-  onItems(
-    "workspace-a",
-    [
-      entry("connector:1", "connector", "1"),
-      entry("connector:1#reauth", "connector", "1"),
-      entry("connector:2", "connector", "2"),
-      entry("pair:3", "pair_approval_waiting", "3"),
-    ],
-    [],
-    false,
-  );
+  onItems("workspace-a", parseAttention({ items: INBOX_ATTENTION }) ?? [], [], false);
 
-  expect(core.state.count).toBe(2);
+  expect(core.state.count).toBe(INBOX_ROWS);
 });
 
 test("a status notice is delivered only after someone opted in to notifications", () => {

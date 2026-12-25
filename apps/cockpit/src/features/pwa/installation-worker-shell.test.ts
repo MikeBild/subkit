@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import vm from "node:vm";
+import { INBOX_ATTENTION, INBOX_ROWS } from "@shared/attention-entries.fixtures.ts";
 import { workerSource } from "./worker-fixture";
 
 const source = workerSource("installation-worker.js");
@@ -382,10 +383,10 @@ describe("push in the installed app", () => {
     items: [
       {
         id: "connector:c1",
-        subject: { name: "Private CRM" },
+        subject: { kind: "connector", id: "c1", name: "Private CRM" },
         actions: [{ verb: "reauth", href: "/cockpit/connectors/c1", primary: true }],
       },
-      { id: "workflow:w1", subject: { name: "Payroll" }, actions: [] },
+      { id: "workflow:w1", subject: { kind: "workflow", id: "w1", name: "Payroll" }, actions: [] },
     ],
   };
 
@@ -440,6 +441,14 @@ describe("push in the installed app", () => {
       ],
     ]);
     expect(app.badges).toEqual(["flag"]);
+  });
+
+  test("the badge counts the same rows as the inbox", async () => {
+    const app = worker({
+      network: () => new Response(JSON.stringify({ items: INBOX_ATTENTION })),
+    });
+    await app.dispatch("push", push([]));
+    expect(app.badges).toEqual([INBOX_ROWS]);
   });
 
   test("nothing open any more clears the badge", async () => {

@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 226 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 228 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -39,8 +39,8 @@
 | [category-last-member-removal-invalidates-edit](category-last-member-removal-invalidates-edit.md) | Reject a category edit after its last object has been removed. | automated |
 | [category-purpose-preservation-survives-rename](category-purpose-preservation-survives-rename.md) | Keep the manual purpose and its provenance on an explicit preserve-purpose rename. | automated |
 | [category-reverse-rename-restores-original-name](category-reverse-rename-restores-original-name.md) | Undo a rename into its former name without duplicating a member. | automated |
-| [chat-composer-claim-entire-tray-without-selection](chat-composer-claim-entire-tray-without-selection.md) | Alle wartenden Anhänge ohne Einzelauswahl in einen Chat übernehmen | spec only |
-| [chat-composer-concurrent-claim-keeps-single-destination](chat-composer-concurrent-claim-keeps-single-destination.md) | Dieselbe wartende Datei bei paralleler Übernahme nur einem Chat zuordnen | spec only |
+| [chat-composer-claim-entire-tray-without-selection](chat-composer-claim-entire-tray-without-selection.md) | Claim all waiting attachments into one chat without selecting individual files | automated |
+| [chat-composer-concurrent-claim-keeps-single-destination](chat-composer-concurrent-claim-keeps-single-destination.md) | Assign the same waiting file to only one chat when it is claimed concurrently | automated |
 | [chat-composer-member-can-stage-while-system-principal-cannot](chat-composer-member-can-stage-while-system-principal-cannot.md) | Chat-Anhang auf menschliche Konten beschränken | spec only |
 | [chat-composer-recovers-pending-file-after-engine-restart](chat-composer-recovers-pending-file-after-engine-restart.md) | Wartenden Chat-Anhang nach einem Engine-Neustart übernehmen | spec only |
 | [chat-composer-reopen-files-in-newest-first-order](chat-composer-reopen-files-in-newest-first-order.md) | Wartende Dateien nach Wiederöffnen in der neuesten Reihenfolge sehen | spec only |
@@ -515,7 +515,7 @@
 | [workflow-readiness-paused-schedule-has-no-verdict](workflow-readiness-paused-schedule-has-no-verdict.md) | Suppress the readiness verdict on a paused schedule and restore it on resumption. | spec only |
 | [workflow-readiness-schedule-evaluates-configured-environment](workflow-readiness-schedule-evaluates-configured-environment.md) | Return the schedule review verdict for the configured environment. | spec only |
 | [workspace-admin-rejects-invalid-zone-without-changing-language](workspace-admin-rejects-invalid-zone-without-changing-language.md) | Reject an invalid workspace zone without changing the language | spec only |
-| [workspace-admin-sees-one-overview-refresh-per-event-burst](workspace-admin-sees-one-overview-refresh-per-event-burst.md) | The Inbox refreshes once per event burst while its rail counts only collected items (UI-16 shell contract; owner decision on #1353). | automated |
+| [workspace-admin-sees-one-overview-refresh-per-event-burst](workspace-admin-sees-one-overview-refresh-per-event-burst.md) | The Inbox refreshes once per event burst while its rail counts every row of the list (UI-16 shell contract; owner decision of 2026-12-24, supersedes #1353). | automated |
 | [workspace-admin-sees-retirement-boundaries-in-cockpit](workspace-admin-sees-retirement-boundaries-in-cockpit.md) | Declared by launcher-workspace-admin-sees-retirement-boundaries-in-cockpit | automated |
 | [workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit](workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit.md) | The administrator sees retirement and removal in the Cockpit Inbox. | automated |
 | [workspace-admin-snoozes-and-restores-an-entry-in-step](workspace-admin-snoozes-and-restores-an-entry-in-step.md) | The administrator can defer and restore connector incidents and verify each action. | automated |

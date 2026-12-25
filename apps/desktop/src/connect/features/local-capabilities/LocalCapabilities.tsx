@@ -21,7 +21,17 @@ import { StepFooter } from "@ui/molecules/step-footer";
 import { Tabs, TabsList, TabsTrigger } from "@ui/molecules/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@ui/molecules/toggle-group";
 import { ConfirmDialog } from "@ui/organisms/confirm-dialog";
-import { AppWindow, Cpu, Folder, Globe, Info, Laptop, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  AppWindow,
+  Cpu,
+  Folder,
+  Globe,
+  Info,
+  Laptop,
+  LogOut,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import {
   type AllowanceRow,
@@ -39,6 +49,13 @@ import type { Command, LocalPermission } from "../../domain/index.ts";
 
 const ROW_ICON = { folder: Folder, website: Globe, app: AppWindow } as const;
 const TAB_ICON = { folders: Folder, websites: Globe, apps: AppWindow, keepOut: ShieldCheck };
+
+const SIGN_OUT_HINT = {
+  idle: "local.signOut.hint",
+  busy: "local.signOut.busy",
+  done: "local.signOut.done",
+  failed: "local.signOut.failed",
+} as const;
 
 interface StatusProps {
   device: string;
@@ -275,6 +292,38 @@ function SupportedCapabilities(status: StatusProps) {
                 <span className="text-xs">{t("local.blocked")}</span>
               </div>
             ))}
+          </Panel>
+        )}
+        {tab === "websites" && (
+          <Panel className="px-3 py-1">
+            <SettingsRow
+              icon={LogOut}
+              label={t("local.signOut")}
+              hint={
+                <span role="status" data-testid="local-sign-out-status">
+                  {t(SIGN_OUT_HINT[local.signOut])}
+                </span>
+              }
+            >
+              <ConfirmDialog
+                destructive
+                testId="local-sign-out-confirm"
+                trigger={
+                  <Button
+                    data-testid="local-sign-out"
+                    variant="outline"
+                    size="sm"
+                    disabled={local.signOut === "busy"}
+                  >
+                    {t("local.signOut.action")}
+                  </Button>
+                }
+                title={t("local.signOut.title")}
+                consequence={t("local.signOut.body")}
+                confirmLabel={t("local.signOut.action")}
+                onConfirm={local.signOutSites}
+              />
+            </SettingsRow>
           </Panel>
         )}
         {tab === "websites" ? (

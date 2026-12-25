@@ -1,3 +1,9 @@
+export {
+  activateUnchangedVersion,
+  lockActiveWorkflowHead,
+  UNCHANGED_EFFECTS_REASON,
+  type UnchangedVersionRefusal,
+} from "./activate-unchanged-version.ts";
 export * from "./apply-boundary-proposals.ts";
 export {
   type AuthorityEffectChange,

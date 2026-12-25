@@ -5,6 +5,7 @@ import { createTestDb, type TestDb } from "../db/tests/setup.ts";
 import { seedConnector, seedTenant } from "../test-helpers/seed.ts";
 import {
   clearConnectorHealthOnSuccess,
+  clearDegradedAfterProbe,
   clearEndpointDeprecation,
   effectiveConnectorHealth,
   flagConnectorContractFailure,
@@ -44,6 +45,41 @@ async function healthChangedEvents() {
 }
 
 describe("setConnectorHealth", () => {
+  test("a clean connection test ends degraded, never a sign-in, an update or an open pause", async () => {
+    const c = await seedHealthConnector("hs-probe");
+    const after = async (
+      state: "degraded" | "needs_reauth" | "needs_update",
+      probe: { ok: boolean; warning_only?: boolean },
+      circuit_state = "closed",
+    ) => {
+      await setConnectorHealth(db.db, c, { state, reason: "seeded" });
+      await clearDegradedAfterProbe(db.db, { ...c, health_state: state, circuit_state }, probe);
+      return (await connectorRow(c.id)).health_state;
+    };
+    expect(await after("degraded", { ok: false })).toBe("degraded");
+    expect(await after("degraded", { ok: true, warning_only: true })).toBe("degraded");
+    expect(await after("degraded", { ok: true }, "open")).toBe("degraded");
+    expect(await after("degraded", { ok: true })).toBe("ok");
+    expect(await after("needs_reauth", { ok: true })).toBe("needs_reauth");
+    expect(await after("needs_update", { ok: true })).toBe("needs_update");
+  });
+
+  test("a recovery announces the connector once, so open inboxes drop the entry", async () => {
+    const c = await seedHealthConnector("hs-recovers");
+    const announced = async () =>
+      (
+        await db.db
+          .select({ payload: events.payload })
+          .from(events)
+          .where(and(eq(events.tenant_id, tenantId), eq(events.type, "connector.updated")))
+      ).filter((row) => (row.payload as { connector_id?: string }).connector_id === c.id).length;
+    await setConnectorHealth(db.db, c, { state: "degraded", reason: "vendor 5xx streak" });
+    const before = await announced();
+    await setConnectorHealth(db.db, c, { state: "ok", reason: "answered" });
+    await setConnectorHealth(db.db, c, { state: "ok", reason: "answered" });
+    expect((await announced()) - before).toBe(1);
+  });
+
   test("transition edge writes state + emits one notification event + one audit row", async () => {
     const c = await seedHealthConnector("hs-basic");
     const before = (await healthChangedEvents()).length;

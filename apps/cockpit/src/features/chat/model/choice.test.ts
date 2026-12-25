@@ -100,3 +100,28 @@ test("an answered multi-select question reads as answered like the other questio
   expect(isQuestionTool("list_workflows")).toBe(false);
   expect(isQuestionTool("run_workflow")).toBe(false);
 });
+
+test("a waiting handover is a card of its own, bound to its device step", () => {
+  const detail = fixture();
+  const handover = {
+    device_id: "d1",
+    capability: "browser",
+    reason: "Sign in to shop.example",
+    website: "https://shop.example",
+  };
+  detail.resume_summary!.pending_approval!.prompt = {
+    question: handover.reason,
+    kind: "device_handover",
+    handover,
+  } as never;
+  detail.tool_calls[0]!.tool = "browser_handover";
+  detail.tool_calls[0]!.created_at = "2026-12-24T10:00:00Z";
+  expect(chatChoice(detail)).toMatchObject({
+    id: "request",
+    toolCallId: "call",
+    question: handover.reason,
+    handover: { ...handover, askedAt: "2026-12-24T10:00:00Z", limited: false },
+  });
+  detail.resume_summary!.pending_approval!.prompt = { question: "x", kind: "device_handover" };
+  expect(chatChoice(detail)).toBeNull();
+});

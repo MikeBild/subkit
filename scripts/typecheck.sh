@@ -9,6 +9,11 @@ held=""
 
 export NODE_OPTIONS="${NODE_OPTIONS---max-old-space-size=6144}"
 
+# Use the repository's own compiler even when the install left no
+# node_modules/.bin on PATH (#1707).
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+export PATH="$repo/node_modules/.bin:$repo/node_modules/typescript/bin:$PATH"
+
 release() {
   [ -n "$held" ] && rm -rf "$held"
 }

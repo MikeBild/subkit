@@ -8,9 +8,21 @@ import {
   BrowserPressArgsSchema,
   BrowserStepSchema,
   BrowserWaitArgsSchema,
+  browserPlaceOf,
 } from "./browser.ts";
 
 describe("browser command arguments", () => {
+  test("a chat is a tab in the profile of its person, any other partition is a profile", () => {
+    const partition = `p${"0".repeat(16)}-c${"a".repeat(32)}`;
+    expect(browserPlaceOf(partition)).toEqual({
+      profile: `p${"0".repeat(16)}`,
+      tab: `c${"a".repeat(32)}`,
+    });
+    expect(BrowserPageArgsSchema.parse({ partition })).toEqual({ partition });
+    for (const alone of ["t-1", "c-1234", "default"])
+      expect(browserPlaceOf(alone)).toEqual({ profile: alone, tab: "" });
+  });
+
   test("open takes a URL, a partition and an optional workflow boundary", () => {
     const args = {
       url: "https://shop.example.com/",

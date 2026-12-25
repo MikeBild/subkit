@@ -25,6 +25,17 @@ export const CHANGE_ANNOUNCEMENTS: readonly ChangeAnnouncement[] = [
   },
   { type: "api_key.changed", prefixes: ["/v1/identity/api-keys"] },
   { type: "settings.changed", prefixes: ["/v1/settings", "/v1/secrets"] },
+  {
+    type: "attention.changed",
+    prefixes: [
+      "/v1/patch-candidates",
+      "/v1/skill-candidates",
+      "/v1/secret-approvals",
+      "/v1/workspace/spend-limit",
+      "/v1/identity/workspace/ai-access",
+      "/v1/identity/me/setup",
+    ],
+  },
 ];
 
 export function announcesChange(

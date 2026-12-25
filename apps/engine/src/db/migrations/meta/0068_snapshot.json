@@ -1,6 +1,6 @@
 {
-  "id": "86ae36f5-4721-45e1-9ffb-9a0455f01b70",
-  "prevId": "a658351b-898e-4c53-bd81-1dbd4d9e4c40",
+  "id": "9bc2d512-c2b2-4fc7-894f-b61e731c84c3",
+  "prevId": "86ae36f5-4721-45e1-9ffb-9a0455f01b70",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -300,6 +300,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "dismissed_state": {
+          "name": "dismissed_state",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

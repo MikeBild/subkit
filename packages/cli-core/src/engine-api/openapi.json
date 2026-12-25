@@ -45598,6 +45598,42 @@
                         "format": "uuid",
                         "description": "Set when the local step pays with a card: approve the payment with POST /v1/vault/payments/{payment_id}/approve (CVV) instead of confirming here. Confirming without an approved payment pays nothing."
                       },
+                      "handover": {
+                        "type": "object",
+                        "properties": {
+                          "device_id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "capability": {
+                            "type": "string",
+                            "enum": [
+                              "browser",
+                              "computer"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "website": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 2048
+                          }
+                        },
+                        "required": [
+                          "device_id",
+                          "capability",
+                          "reason",
+                          "website"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The step that waits for the person (kind device_handover)."
+                      },
                       "kind": {
                         "type": "string",
                         "enum": [
@@ -45607,9 +45643,10 @@
                           "authorization",
                           "partial_diff_approval",
                           "mcp_local_command",
-                          "local_confirmation"
+                          "local_confirmation",
+                          "device_handover"
                         ],
-                        "description": "Confirm kind of an ask_user_confirm question, as in the live prompt; drives the confirm card."
+                        "description": "Kind of the question, as in the live prompt; drives the card."
                       },
                       "diffs": {
                         "type": "array",
@@ -51638,7 +51675,7 @@
             "items": {
               "$ref": "#/components/schemas/SnoozedAttentionItem"
             },
-            "description": "Items the caller snoozed. They are not in `items`, raise no push notification, and return when the snooze ends or the item changes class or reason."
+            "description": "Items the caller snoozed or dismissed. They are not in `items`, raise no push notification, and return when the snooze ends or the item changes class or reason; a dismissed one also when it changes in any other way, such as a new failure."
           }
         },
         "required": [
@@ -51928,6 +51965,11 @@
                 "type": "integer",
                 "description": "Collected intake items (clips and session learnings) awaiting review. They are not knowledge or skills until a person confirms a proposal."
               },
+              "intake_entries": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "description": "How many rows the Inbox shows for this intake: clips from one source share a row, support items and clips without a source have their own."
+              },
               "intake_by_category": {
                 "type": "array",
                 "items": {
@@ -51970,6 +52012,10 @@
               "string",
               "null"
             ]
+          },
+          "changed_at": {
+            "type": "string",
+            "description": "When a workflow last failed or was held. A dismissed item returns when it moves on."
           },
           "deadline": {
             "type": [
@@ -52124,6 +52170,13 @@
               },
               "snoozed_until": {
                 "type": "string"
+              },
+              "dismissed": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ],
+                "description": "Present when the caller dismissed the item: it returns once it changes."
               }
             },
             "required": [
@@ -52173,6 +52226,21 @@
         "required": [
           "attention_key",
           "until"
+        ],
+        "additionalProperties": false
+      },
+      "DismissAttentionBody": {
+        "type": "object",
+        "properties": {
+          "attention_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "The item to hide: `<id>|<class>|<reason>` of an attention item. When the item changes class or reason it shows again."
+          }
+        },
+        "required": [
+          "attention_key"
         ],
         "additionalProperties": false
       },
@@ -91811,6 +91879,138 @@
         }
       }
     },
+    "/v1/conversations/{id}/takeover/open": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Show the live page of a handover that waits in this conversation",
+        "description": "Starts the live page on the device for the person who owns the conversation and the device. The handover keeps waiting when the page is closed or lost; open it again at any time. Opening it again closes the page that was open before.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The device opens the page; join it with the takeover route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "command_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "command_id"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the signed-in person in the web Cockpit may take over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No takeover of this person is waiting in this conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The device is offline, or the step has no live page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}/takeover/close": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Close the live page and keep the handover waiting",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the signed-in person in the web Cockpit may take over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No takeover of this person is waiting in this conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/conversations/{id}/takeover": {
       "post": {
         "tags": [
@@ -94930,6 +95130,61 @@
           },
           "422": {
             "description": "snooze_in_past or snooze_too_long — the end lies in the past or more than 30 days ahead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/attention/dismiss": {
+      "post": {
+        "tags": [
+          "operator"
+        ],
+        "summary": "Hide one attention item for the signed-in person until it changes",
+        "description": "Moves the item from `items` to `snoozed` in the attention list of this person only, and holds back its push notification. Other people still see it. The item returns as soon as it changes: a new failure, hold or status change, another version or deadline, more open proposals, or another class or reason. An item that carries neither a time nor a deadline returns after 7 days, any other after a year at the latest. `attention.unsnooze` shows it again at once. An item that is no longer listed answers with `snoozed: false`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissAttentionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionSnooze"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "person_required — only a person snoozes an attention item",
             "content": {
               "application/json": {
                 "schema": {

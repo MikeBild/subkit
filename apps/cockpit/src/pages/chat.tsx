@@ -44,6 +44,7 @@ import {
   draftFor,
   draftSeedFor,
   dropDraftSeed,
+  HandoverPageContext,
   historyPaused,
   openSupport,
   openSupportForm,
@@ -235,6 +236,7 @@ export function ChatPage() {
   const dialogs = useConversationDialogs({ activeId, startNew: () => startNew() });
   const current = detail.data?.conversation;
   const run = detail.data ? runMarker(detail.data.draft) : null;
+  const questions = useChatQuestions(detail.data);
   const liveId = activeId ?? turn.startedId;
   const liveView = useLiveView({
     conversationId: liveId,
@@ -242,6 +244,7 @@ export function ChatPage() {
     calls: detail.data?.tool_calls ?? NO_CALLS,
     running: turn.liveCalls,
     busy: turn.sendPending || decidePending,
+    waiting: questions.pendingChoice,
     stopTurn: turn.stop,
   });
   const hasDetails = Boolean(current) || liveView.live !== null;
@@ -255,7 +258,6 @@ export function ChatPage() {
   });
   const resume = detail.data?.resume_summary;
   const storedPlaybook = detail.data?.playbook ?? null;
-  const questions = useChatQuestions(detail.data);
   const { pendingDecision, pendingChoice, pendingForm, pendingText, clock, open } = questions;
   const { choiceOpen, formOpen, anyQuestion, playbookQuestions } = questions;
   const playbookActionTargetFor = (action: PlaybookAction | null) =>
@@ -668,59 +670,61 @@ export function ChatPage() {
               />
             </ReadingColumn>
           ) : null}
-          <ChatTranscript
-            turn={turn}
-            questions={questions}
-            lookups={lookups}
-            activeId={activeId}
-            messages={messages}
-            conversationFailed={conversationFailed}
-            conversationMissing={conversationMissing}
-            conversationLoading={conversationLoading}
-            onRetryLoad={() => void detail.refetch()}
-            startEmpty={selection.kind === "new" && Boolean(initialPrompt)}
-            showOptimistic={showOptimistic}
-            busy={busy}
-            decisionErrorFor={decisionErrorFor}
-            openStoredFile={openStoredFile}
-            playbookPlacement={playbookPlacement}
-            playbookSummary={playbookSummary}
-            dock={
-              <>
-                <ChatSupportArea
-                  activeId={activeId}
-                  title={current?.title ?? null}
-                  cards={cards}
-                  messages={messages}
-                  onReply={() => fillComposer(t("support.replyPrefill"))}
-                />
-                <QuestionDock
-                  turn={turn}
-                  activeId={activeId}
-                  busy={busy}
-                  status={status}
-                  decisionErrorFor={decisionErrorFor}
-                  unanchoredDecision={lookups.unanchored(pendingDecision)}
-                  unanchoredChoice={lookups.unanchored(pendingChoice)}
-                  unanchoredForm={lookups.unanchored(pendingForm)}
-                  showDraftConflict={showDraftConflict}
-                  liveTest={liveTest}
-                  showScheduleStep={showScheduleStep}
-                  heldTarget={heldTarget}
-                  targetWorkflowId={targetWorkflowId}
-                  unsaved={resume?.unsaved}
-                  readyAutomations={readyAutomations}
-                  readySchedules={readySchedules}
-                  questionOpen={Boolean(
-                    pendingDecision || pendingChoice || pendingForm || pendingText,
-                  )}
-                  playbookNextAction={Boolean(
-                    playbook?.next_action && playbookActionTargetFor(playbook.next_action),
-                  )}
-                />
-              </>
-            }
-          />
+          <HandoverPageContext value={liveView.page}>
+            <ChatTranscript
+              turn={turn}
+              questions={questions}
+              lookups={lookups}
+              activeId={activeId}
+              messages={messages}
+              conversationFailed={conversationFailed}
+              conversationMissing={conversationMissing}
+              conversationLoading={conversationLoading}
+              onRetryLoad={() => void detail.refetch()}
+              startEmpty={selection.kind === "new" && Boolean(initialPrompt)}
+              showOptimistic={showOptimistic}
+              busy={busy}
+              decisionErrorFor={decisionErrorFor}
+              openStoredFile={openStoredFile}
+              playbookPlacement={playbookPlacement}
+              playbookSummary={playbookSummary}
+              dock={
+                <>
+                  <ChatSupportArea
+                    activeId={activeId}
+                    title={current?.title ?? null}
+                    cards={cards}
+                    messages={messages}
+                    onReply={() => fillComposer(t("support.replyPrefill"))}
+                  />
+                  <QuestionDock
+                    turn={turn}
+                    activeId={activeId}
+                    busy={busy}
+                    status={status}
+                    decisionErrorFor={decisionErrorFor}
+                    unanchoredDecision={lookups.unanchored(pendingDecision)}
+                    unanchoredChoice={lookups.unanchored(pendingChoice)}
+                    unanchoredForm={lookups.unanchored(pendingForm)}
+                    showDraftConflict={showDraftConflict}
+                    liveTest={liveTest}
+                    showScheduleStep={showScheduleStep}
+                    heldTarget={heldTarget}
+                    targetWorkflowId={targetWorkflowId}
+                    unsaved={resume?.unsaved}
+                    readyAutomations={readyAutomations}
+                    readySchedules={readySchedules}
+                    questionOpen={Boolean(
+                      pendingDecision || pendingChoice || pendingForm || pendingText,
+                    )}
+                    playbookNextAction={Boolean(
+                      playbook?.next_action && playbookActionTargetFor(playbook.next_action),
+                    )}
+                  />
+                </>
+              }
+            />
+          </HandoverPageContext>
 
           <ChatComposerArea
             turn={turn}
