@@ -1,6 +1,6 @@
 # Features
 
-Next free ID: UI-27
+Next free ID: UI-28
 
 Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec ready, In progress, Built, Done.
 
@@ -79,3 +79,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-14493 | Automate 3 mcp journeys | Spec ready | features/QA-14493-automate-3-mcp-journeys |
 | QA-14492 | Automate 3 cli journeys | Spec ready | features/QA-14492-automate-3-cli-journeys |
 | QA-14494 | Automate 2 http journeys | Spec ready | features/QA-14494-automate-2-http-journeys |
+| UI-27 | Automate 1 cli journeys | Spec ready | features/UI-27-automate-1-cli-journeys |
