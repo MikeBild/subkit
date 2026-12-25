@@ -13,11 +13,11 @@ Target: Principles
 - As a maintainer, I want the audit to fail on an environment read outside the config layer, so that configuration stays in one validated place.
 
 ## Acceptance criteria
-- AC-1: A new check finds strongly connected components in the runtime import graph of `apps/engine/src`. Type-only imports (`import type`, `export type`) are ignored. Dynamic `import()` counts. Proof: a fixture with a two-file cycle fails the check, and the same fixture with `import type` passes.
+- AC-1: A new check finds strongly connected components in the runtime import graph of `apps/engine/src`. Type-only imports (`import type`, `export type`) are ignored. Dynamic `import()` counts. Proof: test apps/engine/scripts/__tests__/import-cycles.test.ts#a two-file runtime cycle fails and is reported in import order; test apps/engine/scripts/__tests__/import-cycles.test.ts#the same fixture passes when one side imports only types
 - AC-2: The check reports every cycle as the list of files in import order.
 - AC-3: Cycles that exist today go into a new allowlist `scripts/audit/allowlists/import-cycles.txt`, one cycle per line. A test makes sure the allowlist can only shrink (same pattern as the existing budget lists).
-- AC-4: A second check fails on any read of the process environment in `apps/engine/src` outside `src/env.ts`, `src/config/` and test files. It catches `process.env.X`, `process.env[...]`, destructuring from `process.env`, `Bun.env`, `globalThis.process.env`, and `env` imported from the built-in `process` module under either of its import names. Proof: one fixture line per form, each fails the check.
-- AC-5: Both checks parse the TypeScript syntax tree; they do not use regular expressions on source text.
+- AC-4: A second check fails on any read of the process environment in `apps/engine/src` outside `src/env.ts`, `src/config/` and test files. It catches `process.env.X`, `process.env[...]`, destructuring from `process.env`, `Bun.env`, `globalThis.process.env`, and `env` imported from the built-in `process` module under either of its import names. Proof: test apps/engine/scripts/__tests__/env-reads.test.ts#a fixture with one line per form fails once on every line
+- AC-5: `bun run audit` reports the same hits for code that only mentions `process.env` in a comment or string, because both checks read the TypeScript syntax tree instead of matching text with regular expressions.
 - AC-6: `bun run audit` stays under its current runtime plus 5 s on CI.
 
 ## Edge cases
