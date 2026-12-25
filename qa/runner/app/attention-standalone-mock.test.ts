@@ -35,17 +35,12 @@ wait $!`,
         stderr: "pipe",
       },
     );
-    const [stderr, status] = await Promise.all([
-      new Response(child.stderr).text(),
-      child.exited,
-    ]);
+    const [stderr, status] = await Promise.all([new Response(child.stderr).text(), child.exited]);
     expect(status, stderr).toBe(0);
-    const env = (await readFile(join(dir, "engine.env"), "utf8"))
-      .trim()
-      .split("\n");
-    expect(env.filter((line) => line.startsWith("SUBKIT_ALLOW_MOCK="))).toEqual(
-      ["SUBKIT_ALLOW_MOCK=1"],
-    );
+    const env = (await readFile(join(dir, "engine.env"), "utf8")).trim().split("\n");
+    expect(env.filter((line) => line.startsWith("SUBKIT_ALLOW_MOCK="))).toEqual([
+      "SUBKIT_ALLOW_MOCK=1",
+    ]);
     expect(env).toContain("PORT=42124");
     expect(env).toContain("SUBKIT_DEPLOYMENT_MODE=server");
     expect(env).toContain("NODE_ENV=production");
@@ -89,10 +84,7 @@ test("bug #1707: teardown stops the long-lived standalone engine the launcher tr
   try {
     const results = join(dir, "results");
     const engine = join(dir, "engine");
-    await writeFile(
-      engine,
-      `#!/bin/sh\necho $$ > "${dir}/engine.pid"\nexec sleep 60\n`,
-    );
+    await writeFile(engine, `#!/bin/sh\necho $$ > "${dir}/engine.pid"\nexec sleep 60\n`);
     await chmod(engine, 0o755);
     const child = Bun.spawn(
       [
@@ -126,11 +118,7 @@ attention_cleanup`,
     expect(probePid).toBeGreaterThan(0);
     expect(stdout.trim()).toBe(`tracked=${probePid}`);
     expect(status, stderr).toBe(0);
-    expect(
-      JSON.parse(
-        await readFile(join(results, "process-teardown.json"), "utf8"),
-      ),
-    ).toEqual({
+    expect(JSON.parse(await readFile(join(results, "process-teardown.json"), "utf8"))).toEqual({
       remaining_processes: 0,
     });
     expect(isAlive(probePid)).toBe(false);
@@ -149,9 +137,7 @@ function isAlive(pid: number): boolean {
   }
   try {
     const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
-    return (
-      stat.slice(stat.lastIndexOf(")") + 2, stat.lastIndexOf(")") + 3) !== "Z"
-    );
+    return stat.slice(stat.lastIndexOf(")") + 2, stat.lastIndexOf(")") + 3) !== "Z";
   } catch {
     return false;
   }
