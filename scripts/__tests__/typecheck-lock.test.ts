@@ -31,7 +31,11 @@ describe("typecheck slots", () => {
     try {
       const run = Bun.spawnSync(["bash", "scripts/typecheck.sh", "tsc", "--version"], {
         cwd: ROOT,
-        env: { HOME: process.env.HOME ?? tmpdir(), PATH: "/usr/local/bin:/usr/bin:/bin", SUBKIT_TYPECHECK_LOCK_DIR: locks },
+        env: {
+          HOME: process.env.HOME ?? tmpdir(),
+          PATH: "/usr/local/bin:/usr/bin:/bin",
+          SUBKIT_TYPECHECK_LOCK_DIR: locks,
+        },
         stdout: "pipe",
         stderr: "pipe",
       });

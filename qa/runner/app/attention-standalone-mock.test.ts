@@ -31,7 +31,9 @@ attention_start_binary 42124 "$PROBE_DIR/engine" > "$PROBE_DIR/engine.env"`,
     const [stderr, status] = await Promise.all([new Response(child.stderr).text(), child.exited]);
     expect(status, stderr).toBe(0);
     const env = (await readFile(join(dir, "engine.env"), "utf8")).trim().split("\n");
-    expect(env.filter((line) => line.startsWith("SUBKIT_ALLOW_MOCK="))).toEqual(["SUBKIT_ALLOW_MOCK=1"]);
+    expect(env.filter((line) => line.startsWith("SUBKIT_ALLOW_MOCK="))).toEqual([
+      "SUBKIT_ALLOW_MOCK=1",
+    ]);
     expect(env).toContain("PORT=42124");
     expect(env).toContain("SUBKIT_DEPLOYMENT_MODE=server");
     expect(env).toContain("NODE_ENV=production");
