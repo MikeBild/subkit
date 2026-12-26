@@ -20,7 +20,7 @@ import { collectImports } from "../audit/imports.ts";
 const src = "apps/engine/src/";
 const REPO = join(import.meta.dir, "../../../..");
 const BASELINE_CYCLES = 8;
-const BASELINE_FILES = 1075;
+const BASELINE_FILES = 1083;
 
 function graphOf(files: Record<string, string>): ImportGraph {
   const paths = Object.keys(files).map((name) => `${src}${name}`);
