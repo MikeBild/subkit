@@ -233,6 +233,7 @@ export const workflowReviewEn = {
   "finalRun.promotes.other": "Moves {count} public Connectors to production: {names}",
   "finalRunLink.page": "Confirm the final run",
   "finalRunLink.title": "Save, turn on in production and run once?",
+  "finalRunLink.titleTurnOn": "Save and turn on in production?",
   "finalRunLink.intro": "Your choice applies only to the workflow linked in your chat.",
   "finalRunLink.loading": "Opening the card.",
   "finalRunLink.missing": "This link has no card. Open it again from the message you got.",
@@ -495,6 +496,7 @@ export const workflowReviewDe: Record<keyof typeof workflowReviewEn, string> = {
     "Übernimmt {count} öffentliche Konnektoren in den Echtbetrieb: {names}",
   "finalRunLink.page": "Finalen Run bestätigen",
   "finalRunLink.title": "Speichern, im Echtbetrieb einschalten und einmal ausführen?",
+  "finalRunLink.titleTurnOn": "Speichern und im Echtbetrieb einschalten?",
   "finalRunLink.intro": "Deine Entscheidung gilt nur für den im Chat verlinkten Workflow.",
   "finalRunLink.loading": "Die Karte wird geöffnet.",
   "finalRunLink.missing":

@@ -2,7 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { type Catalog, parseCatalog } from "./catalog.ts";
 import { jobDatabaseUrl, prependPath } from "./environment.ts";
 import { selectEvidence } from "./evidence.ts";
-import { nextSpecNumber, pickJourneys, renderSpec, requestSummary, specPath } from "./grow.ts";
+import {
+  nextSpecNumber,
+  pickJourneys,
+  renderSpec,
+  requestSummary,
+  specPath,
+  withoutPassCondition,
+} from "./grow.ts";
 import { assessSuite, observedText } from "./outcome.ts";
 import { profileFor, selectSuites, shard } from "./plan.ts";
 import {
@@ -48,8 +55,18 @@ const catalog: Catalog = parseCatalog({
     { id: "b-one", surface: "mcp", status: "known-failing", suite: "http-b" },
     { id: "d-one", surface: "desktop", status: "automated", suite: "desktop" },
     { id: "s-one", surface: "cli", status: "spec-only", criteria: ["Shows the version"] },
-    { id: "s-two", surface: "cockpit", status: "spec-only" },
-    { id: "s-three", surface: "cockpit", status: "spec-only" },
+    {
+      id: "s-two",
+      surface: "cockpit",
+      status: "spec-only",
+      criteria: ["The list shows the entry"],
+    },
+    {
+      id: "s-three",
+      surface: "cockpit",
+      status: "spec-only",
+      criteria: ["The list shows the entry"],
+    },
   ],
 });
 
@@ -373,6 +390,20 @@ describe("grow", () => {
     expect(batches).toEqual([
       { id: "QA-7", surface: "cockpit", journeys: [catalog.journeys[5]!, catalog.journeys[6]!] },
     ]);
+  });
+  test("leaves out journeys whose criteria only repeat the goal", () => {
+    const journey = (id: string, extra: object) =>
+      ({ id, surface: "cli", status: "spec-only", goal: "Reopen the report", ...extra }) as const;
+    const goalOnly = journey("goal-only", { criteria: ["Reopen  the report"] });
+    const verifiable = journey("verifiable", { criteria: ["The report has 96 bytes"] });
+    const expected = journey("expected", { expected: "Returns 409" });
+    const mixed = { ...catalog, journeys: [goalOnly, verifiable, expected] };
+    const request = { total: 9, perSpec: 9, nextNumber: 1, claimed: new Set<string>() };
+    expect(pickJourneys(mixed, request)[0]!.journeys.map((j) => j.id)).toEqual([
+      "verifiable",
+      "expected",
+    ]);
+    expect(withoutPassCondition(mixed).map((j) => j.id)).toEqual(["goal-only"]);
   });
   test("renders a spec and a factory issue that names it", () => {
     const [batch] = pickJourneys(catalog, {

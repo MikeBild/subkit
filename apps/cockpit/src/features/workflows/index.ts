@@ -44,6 +44,7 @@ export {
   templateSignIn,
 } from "./model/create-template-model";
 export { cronWords } from "./model/cron-words";
+export type { FinalRunChoice } from "./model/final-run";
 export {
   type RunStepRecord,
   type RunStepVocabulary,
@@ -78,7 +79,7 @@ export {
 } from "./ui/create-from-template";
 export { DiffCard, DiffCardSkeleton, FocusedDiff } from "./ui/diff-card";
 export { type ConnectorEnvironment, EnvironmentChip } from "./ui/environment-chip";
-export { FinalRunCard, FinalRunCardView } from "./ui/final-run-card";
+export { FinalRunCard, FinalRunCardView, type FinalRunTitle } from "./ui/final-run-card";
 export { PreparedChanges } from "./ui/prepared-changes";
 export { RunWorkflowDialog } from "./ui/run-workflow-dialog";
 export { workflowSchedulesQuery } from "./ui/schedule-auto-pause";

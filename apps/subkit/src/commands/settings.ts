@@ -6,6 +6,7 @@ import { resolveProfile } from "../config.ts";
 import type { EngineClient } from "../engine-client.ts";
 import { runSettingsApp } from "../settings-ui/index.ts";
 import { engineCommandArgs, makeClientFromArgs, withCommandErrors } from "./command-runtime.ts";
+import { settingsApprovalsCommand } from "./settings-approvals.ts";
 
 const commonArgs = {
   ...engineCommandArgs,
@@ -257,7 +258,7 @@ export const settingsCommand = defineCommand({
   meta: {
     name: "settings",
     description:
-      "List, read, write, or interactively configure engine settings (secrets always masked)",
+      "List, read, write, or interactively configure engine settings (secrets always masked); read workspace approval rules",
   },
   subCommands: {
     list: listCommand,
@@ -265,5 +266,6 @@ export const settingsCommand = defineCommand({
     set: setCommand,
     configure: configureCommand,
     "discover-local-models": discoverLocalModelsCommand,
+    approvals: settingsApprovalsCommand,
   },
 });

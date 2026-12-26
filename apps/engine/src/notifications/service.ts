@@ -2,8 +2,8 @@ import type { CardElement } from "chat";
 import { and, eq } from "drizzle-orm";
 import { audit } from "../audit/audit.ts";
 import { AuditAction } from "../audit/types.ts";
-import { deliver as chatDeliver } from "../chat/dispatcher.ts";
 import type { ChannelGateway as ChatAdapter } from "../chat/gateway.ts";
+import { deliver as chatDeliver } from "../chat/outbound.ts";
 import type { ChatDelivery, OutboundSendResult } from "../chat/types.ts";
 import type { Db } from "../db/client.ts";
 import {

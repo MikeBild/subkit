@@ -10,7 +10,8 @@ import {
   users,
 } from "../../db/schema/index.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
-import { deliver, handleChatEvent } from "../dispatcher.ts";
+import { handleChatEvent } from "../dispatcher.ts";
+import { deliver } from "../outbound.ts";
 import type { ChatEvent } from "../types.ts";
 import { ctx, detBytes, FakeSlackAdapter, setupChatDispatcher } from "./dispatcher-fixtures.ts";
 

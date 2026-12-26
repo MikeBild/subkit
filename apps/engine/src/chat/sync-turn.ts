@@ -4,9 +4,10 @@ import { withSystemScope } from "../db/index.ts";
 import { chatWorkspaces } from "../db/schema/index.ts";
 import { logger } from "../logging/index.ts";
 import { markChatEventSeen } from "./dedup.ts";
-import { deliverChatReply, handleChatEvent } from "./dispatcher.ts";
+import { handleChatEvent } from "./dispatcher.ts";
 import { formatChatText } from "./format/outbound-format.ts";
 import type { ChannelGateway as ChatAdapter } from "./gateway.ts";
+import { deliverReplyText, type EnqueueChatReply } from "./reply-delivery.ts";
 import type { ChatEvent, ChatPlatform } from "./types.ts";
 
 export type ChatSyncResult =
@@ -23,8 +24,10 @@ export async function runChatTurnSync(args: {
   adapter: ChatAdapter;
   event: ChatEvent;
   timeoutMs: number;
+  enqueueReply?: EnqueueChatReply;
 }): Promise<ChatSyncResult> {
   const { db, adapter, event, timeoutMs } = args;
+  const replyQueue = args.enqueueReply ? { enqueueReply: args.enqueueReply } : {};
 
   //    tenant-filter:exempt — platform/workspace_id lookup pre-tenant.
   const [workspace] = await withSystemScope(db, "chat workspace lookup by platform id", (tx) =>
@@ -50,7 +53,9 @@ export async function runChatTurnSync(args: {
     if (!fresh) return { deliver: "acked" };
   }
 
-  const turnP = handleChatEvent({ db, adapter }, event, { replyDelivery: "capture" });
+  const turnP = handleChatEvent({ db, adapter, ...replyQueue }, event, {
+    replyDelivery: "capture",
+  });
   const winner = await Promise.race([
     turnP.then((o) => ({ kind: "done" as const, o })),
     sleep(timeoutMs).then(() => ({ kind: "timeout" as const })),
@@ -71,14 +76,16 @@ export async function runChatTurnSync(args: {
   turnP
     .then((o) => {
       if (!o.approval_sent && o.reply_text != null) {
-        return deliverChatReply(adapter, event.platform, {
-          tenant_id: workspace.tenant_id,
-          workspace_id: event.workspace_id,
-          channel_id: event.channel_id,
-          ...(event.thread_id ? { thread_id: event.thread_id } : {}),
-          kind: "message",
-          text: o.reply_text,
-        });
+        return deliverReplyText(
+          { adapter, ...replyQueue },
+          {
+            tenant_id: workspace.tenant_id,
+            workspace_id: event.workspace_id,
+            channel_id: event.channel_id,
+            ...(event.thread_id ? { thread_id: event.thread_id } : {}),
+          },
+          o.reply_text,
+        );
       }
       return undefined;
     })

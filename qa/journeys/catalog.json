@@ -6949,6 +6949,24 @@
         "cli-run-saved-workflow-with-local-document-input"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14486-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14486/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-reopen-observation-after-disconnected-workflow-follow",
+        "cli-replace-file-at-inline-byte-cap-preserving-history",
+        "cli-resave-identical-workflow-definition-without-version-rotation"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -7650,13 +7668,14 @@
       "readback": "The initial follower exited nonzero without a terminal event. The original execution finished successfully and a fresh tail returned one terminal succeeded event. Independent HTTP showed one saved execution.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/resume-and-names.mjs",
-        "line": null
+        "path": "qa/cli/qa14486/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Losing the original CLI stream cannot cancel the execution. A new tail process can read its terminal event."
-      ]
+      ],
+      "suite": "launcher-qa14486-cli"
     },
     {
       "id": "cli-reopen-transformed-business-output",
@@ -7681,13 +7700,14 @@
       "readback": "HTTP 200 confirmed the replacement. The exact 5,242,880 bytes and original historical bytes independently matched their SHA-256 hashes.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round3.mjs",
-        "line": 130
+        "path": "qa/cli/qa14486/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Replacing a file with exactly 5 MiB succeeds on its original ID. The current bytes match the replacement and the earlier version still returns the original bytes."
-      ]
+      ],
+      "suite": "launcher-qa14486-cli"
     },
     {
       "id": "cli-resave-identical-workflow-definition-without-version-rotation",
@@ -7700,13 +7720,14 @@
       "readback": "The identical submission preserved the sole revision and checksum. One transform change appended exactly one new revision and retained the previous checksum and workflow ID.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round3.mjs",
-        "line": 88
+        "path": "qa/cli/qa14486/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Reapplying the exact same definition retains its workflow ID and ordered history. Editing a transform creates exactly one new version on that same workflow."
-      ]
+      ],
+      "suite": "launcher-qa14486-cli"
     },
     {
       "id": "cli-reserve-fixed-workflow-id-for-admin",

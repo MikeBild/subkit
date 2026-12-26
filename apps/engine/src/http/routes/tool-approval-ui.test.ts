@@ -456,3 +456,38 @@ for (const locale of ["de", "en"] as const) {
     expect(visibleText(second)).not.toContain("Invoice sync <b>");
   });
 }
+
+for (const locale of ["de", "en"] as const) {
+  test(`${locale} an approval rule proposal never shows the generic reach line`, () => {
+    const copy = approvalCopy(locale);
+    const html = buildApprovalDecisionHtml(
+      {
+        ...view,
+        tool: "workspace_approval_change",
+        workflow_slug: null,
+        execution_mode: null,
+        preview: {
+          would_write: [],
+          approval_change: {
+            change: {
+              kind: "classes",
+              base: { runs: "ask" },
+              next: { runs: "allow" },
+              changes: [{ class: "runs", from: "ask", to: "allow" }],
+            },
+            summary: "runs: ask → allow",
+            proposed_by: { id: "user", label: "admin@example.test" },
+            proposed_via: "cli",
+            labels: { runs: "runs" },
+          },
+        },
+      },
+      "grant",
+      { email: "operator@example.test" },
+      "csrf",
+      { locale, scheme: null },
+    );
+    expect(html).toContain('data-testid="rule-change"');
+    expect(visibleText(html)).not.toContain(copy.unknownEffect);
+  });
+}

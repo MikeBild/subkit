@@ -3293,7 +3293,34 @@ Every action that runs without asking is recorded as `approval.skipped_by_policy
 
 Inside a new workflow, a public connector without a sign-in needs no step of its own: it moves to production together with the confirmation of the workflow, and the final card names it. Only a direct `promote_connector` call outside such a confirmation follows **Changes to connectors**.
 
-Over the HTTP API, administrators read the setting with `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` takes either `{"profile": "careful" | "standard" | "quick"}` or `{"classes": {...}}` with `ask` or `allow` for each of `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` and `delete_revoke`. Both routes need an administrator browser session.
+Over the HTTP API, administrators read the setting with `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` takes either `{"profile": "careful" | "standard" | "quick"}` or `{"classes": {...}}` with `ask` or `allow` for each of `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` and `delete_revoke`. Reading works with any administrator credential. A change applies at once only from an administrator browser session; from any other credential it becomes a proposal (see below).
+
+### Read the rules from an AI client, the terminal or the API
+
+Administrators read the workspace rules and **How often SubKit asks** on every surface. Every surface returns the same rules, the same revision and the same modes as **Settings → Team & costs → Rules**.
+
+| Surface | Read the rules | Which rule decides one action |
+|---|---|---|
+| Cockpit | **Settings → Team & costs → Rules** | **Your rules** |
+| AI client (MCP, admin mode) | `subkit_approval_rules` | `subkit_approval_rules` with `connector_id` and `operation` |
+| Terminal | `subkit settings approvals rules` and `subkit settings approvals classes` | `subkit settings approvals effective --connector <id> --operation "POST /v1/messages"` |
+| HTTP API (API key, MCP OAuth token or browser session) | `GET /v1/workspace/approval-rules` and `GET /v1/workspace/approval-classes` | `GET /v1/workspace/approval-rules/effective?connector_id=<id>&operation=POST%20/v1/messages` |
+
+The effective rule names the row that decides the action and its level: `action`, `connector`, `driver` or `workspace`, once for the operational rules and once for Egress. Without a matching row, `decided_by` is `default`: Egress asks, a write asks and a read runs. For a connector that existed before the rules were first saved and was not adopted, the operational answer is `decided_by: not_adopted` with no row: its calls follow the same default whatever its rows say, until you adopt it. Egress rows reach it all the same. An action relative to the connector, such as `POST /v1/messages`, is read as the full URL on the connector's origin. An unknown connector answers `422`. Anyone who is not an administrator gets `403 forbidden` on every surface.
+
+### Propose a change from an AI client, the terminal or the API
+
+An AI client or an API key never changes approval rules on its own. From MCP, the CLI or HTTP without a browser session, a change is checked like a change in the Cockpit and stored as a proposal. Nothing changes yet. The answer is `409 approval_required` with `approval_id`, `approval_url` and a plain-language `summary`, for example `Rule for Notes: ask → allow without asking`. An administrator opens the link in the browser and approves or declines the proposal.
+
+| Surface | Propose a change |
+|---|---|
+| AI client (MCP, admin mode) | `subkit_propose_approval_change` with `rules` (the complete new list and the `revision` you read) or `classes` (`{"profile": "quick"}` or `{"classes": {...}}`). The answer contains the link. |
+| Terminal | `subkit settings approvals propose rules rules.json` (`{"revision": 3, "rules": [...], "adopt": []}`) or `subkit settings approvals propose classes --profile quick` or `--set runs=allow`. The command prints the link and ends with exit code 3. |
+| HTTP API (API key or MCP OAuth token) | `PUT /v1/workspace/approval-rules` or `PUT /v1/workspace/approval-classes` with the same body as from the Cockpit. |
+
+A proposal that only tightens a rule needs the same confirmation. Invalid input is refused before anything is stored, with the same answer as in the Cockpit: `422` for an unknown target, `400` for a body that does not match, and `409 conflict` when the `revision` is no longer current. A proposal nobody decides expires like every other approval after 24 hours.
+
+The approval page shows each changed rule as old mode → new mode, who proposed the change and from which surface. Only an administrator of the workspace, signed in in the browser, can approve it; approving applies the change exactly like **Save rules** in the Cockpit, and declining discards it. The audit trail records the same `workspace.external_approvals_changed` or `workspace.approval_classes_changed` entry as a change in the Cockpit, plus `proposal_id`, `proposed_by` and `proposed_via` (`mcp`, `cli` or `http`). A proposal carries the revision it was made against: if the rules changed in the meantime, for example because another proposal was approved first, approving answers `409`, nothing is applied, and the page links to the rules so you can propose the change again. If a connector the proposal names was deleted, approving answers `422`.
 
 ### The approval link from an AI client
 
@@ -5242,7 +5269,7 @@ Both are in the Cockpit under **Settings** and apply to the whole engine, withou
 
 | Setting | Shown in the Cockpit as | Default | Effect |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.18.9`. |
+| `server.desktop_min_version` | **Minimum desktop app version** | `0.1.0` | Published as `clients.desktop.min_version`. Format: three numbers such as `14.19.0`. |
 | `server.desktop_dev_callback` | **Accept desktop development builds** | `false` | Also accepts `subkit-dev://callback` as a target. Outside `NODE_ENV=production` this applies without the setting. |
 
 This is how you raise the minimum version:
@@ -5259,7 +5286,7 @@ The app and the engine both enforce the minimum version. The app checks the publ
 | Confirmation page, when shown and when submitted | The same page with `426`. No code is issued. |
 | `POST /v1/identity/desktop-session` | `426` with the code `desktop_app_outdated`. The sign-in code is not consumed. The app shows “This version of the app is too old for this server. …” |
 
-A pre-release such as `14.18.9-beta.1` counts as older than `14.18.9`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
+A pre-release such as `14.19.0-beta.1` counts as older than `14.19.0`. The check applies to new sign-ins: an older app that is already signed in keeps its session until it expires or you revoke the device. The app names its version itself; the limit keeps honest older apps out and does not replace access control.
 
 Leave `server.desktop_dev_callback` switched off in production. Development builds are called “SubKit Dev”, use the scheme `subkit-dev://` and are meant only for developing the app.
 
@@ -5648,7 +5675,7 @@ Query parameters of `GET /v1/identity/desktop-login/start`:
 | `device_id` | A UUID the app creates once per server profile. |
 | `device_label` | 1 to 64 characters without control characters. |
 | `redirect_uri` | Optional: `subkit://callback` or, where accepted, `subkit-dev://callback`. |
-| `app_version` | The version of the app such as `14.18.9`, also with a pre-release tag such as `14.18.9-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
+| `app_version` | The version of the app such as `14.19.0`, also with a pre-release tag such as `14.19.0-beta.1`. Without it, or below `server.desktop_min_version`, the engine answers `426`. |
 
 Body of `POST /v1/identity/desktop-session`: `code` (43 characters), `code_verifier` (43 to 128 characters), `app_version` and optionally `state`. The answer is `200` with `installation_id`, `cockpit_path` and `created`, and it sets the session cookie.
 
@@ -5729,7 +5756,7 @@ An action that ran in chat without a question is written as `tool_policy.confirm
 
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `server.desktop_min_version` | Version such as `14.18.9` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
+| `server.desktop_min_version` | Version such as `14.19.0` | `0.1.0` | Oldest SubKit Desktop version this engine accepts. Published as `clients.desktop.min_version` and enforced by the engine at the desktop sign-in (`426 desktop_app_outdated`). |
 | `server.desktop_dev_callback` | `true` or `false` | `false` | Also accept `subkit-dev://callback` as a sign-in target, for development builds. |
 
 Both also appear in the generated settings reference. The thresholds for schedules, rules and notices are fixed and have no setting: backoff from 3 failures, pause at 5, history for 90 days, rules for 90 days with 20 runs a day, before an approval ends a notice in the overview 7 days before, with push also on devices, and a notification through channels and rules 3 days before.
@@ -6801,7 +6828,7 @@ The `requires` column names the permission that shows a command in
 | `subkit schedules` | `workflow:read` | Scheduled workflow runs | `create`, `delete`, `list`, `pause`, `resume`, `update` |
 | `subkit self-healing` | `workflow:write` | Trigger and review proactive drift scans (admin) | `list`, `scan`, `show` |
 | `subkit sessions` | — | Manage locally-cached conversation sessions | `ls`, `rename`, `rm`, `search`, `show` |
-| `subkit settings` | `settings:read` | List, read, write, or interactively configure engine settings (secrets always masked) | `configure`, `discover-local-models`, `get`, `list`, `set` |
+| `subkit settings` | `settings:read` | List, read, write, or interactively configure engine settings (secrets always masked); read workspace approval rules | `approvals`, `configure`, `discover-local-models`, `get`, `list`, `set` |
 | `subkit show` | — | Show cached metadata for a session by id or alias | — |
 | `subkit skill-candidates` | `skill:read` | Manage skill candidates | `approve`, `get`, `list`, `reject` |
 | `subkit skills` | `skill:read` | Manage skills | `activate`, `archive`, `author`, `create`, `delete`, `discover-mcp`, `edit`, `export`, `get`, `history`, `import`, `list`, `patch`, `preview`, `publish`, `publish-mcp`, `restore`, `revise`, `sync`, `unpublish-mcp` |
@@ -8440,7 +8467,13 @@ Show cached metadata for a session by id or alias
 
 ### `subkit settings`
 
-List, read, write, or interactively configure engine settings (secrets always masked)
+List, read, write, or interactively configure engine settings (secrets always masked); read workspace approval rules
+
+#### `subkit settings approvals`
+
+Read workspace approval rules, how often SubKit asks and the effective rule; propose changes
+
+_No arguments._
 
 #### `subkit settings configure`
 

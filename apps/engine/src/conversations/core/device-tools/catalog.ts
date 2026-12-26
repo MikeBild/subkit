@@ -121,7 +121,7 @@ export const DEVICE_TOOL_SPECS: readonly DeviceToolSpec[] = [
     "browser",
     "browser.fill",
     "browser",
-    "Type text into a field, or choose options in a select field. Returns what changed and a new snapshot_id. SubKit never types into password, one-time code or card fields." +
+    "Type text into a field, or choose options in a select field. Returns what changed and a new snapshot_id. Text with line breaks needs mode fill. SubKit never types into password, one-time code or card fields." +
       CHECK_BEFORE_REPEAT,
     {
       ref: BROWSER_REF,
@@ -281,7 +281,7 @@ export const DEVICE_TOOL_SPECS: readonly DeviceToolSpec[] = [
     "computer",
     "computer.type",
     "computer",
-    `Type text into a field.${CHECK_BEFORE_REPEAT}`,
+    `Type text into a field, without line breaks or tabs.${CHECK_BEFORE_REPEAT}`,
     {
       ref: COMPUTER_REF,
       text: z.string().max(10_000),

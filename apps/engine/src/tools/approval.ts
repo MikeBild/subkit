@@ -16,6 +16,7 @@ import { isUuid } from "../utils/index.ts";
 import { type ApprovalAction, captureApprovalAction } from "./approval-action.ts";
 import { approvalOwnerFilter } from "./approval-owner.ts";
 import {
+  type ApprovalChangePreview,
   type ApprovalPreview,
   buildApprovalPreview,
   decryptPreview,
@@ -150,6 +151,7 @@ interface RequestApprovalInput
   readonly args: Record<string, unknown>;
   readonly preview?: { readonly would_write?: unknown } | undefined;
   readonly approval_class?: ApprovalClass | null;
+  readonly approval_change?: ApprovalChangePreview;
 }
 
 interface RequestedApproval {
@@ -192,6 +194,7 @@ export async function requestApproval(input: RequestApprovalInput): Promise<Requ
     ...(prepared ? { prepared_workflow: prepared } : {}),
     ...(direct ? { direct_connector: direct } : {}),
     ...(subject ? { subject } : {}),
+    ...(input.approval_change ? { approval_change: input.approval_change } : {}),
     action,
   };
   const encPreview = encryptApprovalPreview(principal.tenant_id, approval_id, preview);

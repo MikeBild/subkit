@@ -484,6 +484,13 @@
       "when": 1798087646536,
       "tag": "0068_attention_dismissals",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798191245323,
+      "tag": "0069_vault_stock_inventory",
+      "breakpoints": true
     }
   ]
 }
