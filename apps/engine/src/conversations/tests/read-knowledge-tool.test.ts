@@ -98,6 +98,19 @@ describe("read_knowledge tool", () => {
     expect(data.next_offset).toBeUndefined();
   });
 
+  test("PROJ-12 AC-1: every chunk carries its id and stored fingerprint", async () => {
+    const result = await readKnowledgeTool.execute(toolCtx(), { knowledge_source_id: sourceId });
+    const { chunks } = result.data as { chunks: { id: string; fingerprint: string }[] };
+    const stored = await ctx.testDb.db.query.knowledgeChunks.findMany({
+      where: (c, { eq }) => eq(c.knowledge_source_id, sourceId),
+      columns: { id: true, fingerprint: true },
+    });
+    expect(chunks.map(({ id, fingerprint }) => ({ id, fingerprint }))).toEqual(
+      expect.arrayContaining(stored),
+    );
+    expect(chunks).toHaveLength(stored.length);
+  });
+
   test("path narrows to one file; unknown path yields a typed error", async () => {
     const hit = await readKnowledgeTool.execute(toolCtx(), {
       knowledge_source_id: sourceId,

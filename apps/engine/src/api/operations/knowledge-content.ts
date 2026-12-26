@@ -86,7 +86,7 @@ export const searchKnowledgeOperation = defineOperation<SearchFilter, KnowledgeS
     query: SearchKnowledgeQuery,
     response: SearchResultSchema,
     toInput: ({ query }) => searchFilterFromQuery(query as SearchQuery),
-    toBody: (hits) => ({ hits }),
+    toBody: (hits) => ({ hits: hits.map(({ fingerprint: _fingerprint, ...hit }) => hit) }),
   },
 });
 
@@ -165,7 +165,7 @@ export const listKnowledgeChunksOperation = defineOperation<
       knowledge_source_id: result.source.id,
       name: result.source.name,
       chunk_count: result.source.chunk_count,
-      items: result.chunks,
+      items: result.chunks.map(({ id: _id, fingerprint: _fingerprint, ...chunk }) => chunk),
     }),
   },
 });

@@ -145,6 +145,8 @@ export interface KnowledgeSearchHit {
   snippet: string;
   rank: number;
   fetched_at: string | null;
+  /** Stored fingerprint of the chunk (`knowledge_chunks.fingerprint`). */
+  fingerprint: string;
 }
 
 export interface KnowledgeIngestResult {
@@ -269,6 +271,8 @@ export interface KnowledgeBundleUpsertResult {
 }
 
 export interface KnowledgeChunkView {
+  id: string;
+  fingerprint: string;
   ordinal: number;
   title: string | null;
   path: string | null;

@@ -239,6 +239,8 @@ export async function listKnowledgeChunks(
 
   const rows = await db
     .select({
+      id: knowledgeChunks.id,
+      fingerprint: knowledgeChunks.fingerprint,
       ordinal: knowledgeChunks.ordinal,
       title: knowledgeChunks.title,
       path: knowledgeChunks.path,

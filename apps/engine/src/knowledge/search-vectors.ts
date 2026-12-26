@@ -37,6 +37,7 @@ type WinnerRow = {
   path: string | null;
   fetched_at: Date | string | null;
   content: string;
+  fingerprint: string;
 };
 
 function rowsOf<T>(out: unknown): T[] {
@@ -120,7 +121,8 @@ async function loadWinners(
         kc.title,
         kc.path,
         COALESCE(ks.last_refreshed_at, ks.updated_at) AS fetched_at,
-        kc.content AS content
+        kc.content AS content,
+        kc.fingerprint AS fingerprint
       FROM knowledge_chunks kc
       JOIN knowledge_sources ks ON ks.id = kc.knowledge_source_id
       WHERE kc.tenant_id = ${tenant_id}
@@ -175,6 +177,7 @@ export async function fuseKnowledgeWithVectors(
       title: row.title,
       path: row.path,
       snippet: bestPassage(row.content, p.query),
+      fingerprint: row.fingerprint,
       rank: candidate.score,
       fetched_at:
         row.fetched_at instanceof Date
