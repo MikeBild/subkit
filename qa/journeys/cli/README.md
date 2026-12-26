@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 110 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 113 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -39,10 +39,10 @@
 | [cli-package-transfer-and-reconcile-local-changes](cli-package-transfer-and-reconcile-local-changes.md) | Transfer a workspace package and preserve a local change | automated |
 | [cli-recover-from-wrong-workflow-input-type](cli-recover-from-wrong-workflow-input-type.md) | Correct a wrong workflow input type after a refusal | automated |
 | [cli-rename-file-at-openapi-unicode-length-limit](cli-rename-file-at-openapi-unicode-length-limit.md) | Recover a valid Unicode file name at the exact character limit | automated |
-| [cli-reopen-observation-after-disconnected-workflow-follow](cli-reopen-observation-after-disconnected-workflow-follow.md) | Recover live workflow observation after a stream interruption | spec only |
+| [cli-reopen-observation-after-disconnected-workflow-follow](cli-reopen-observation-after-disconnected-workflow-follow.md) | Recover live workflow observation after a stream interruption | automated |
 | [cli-reopen-transformed-business-output](cli-reopen-transformed-business-output.md) | Reopen the final transformed dispatch report in a fresh CLI process | spec only |
-| [cli-replace-file-at-inline-byte-cap-preserving-history](cli-replace-file-at-inline-byte-cap-preserving-history.md) | Replace a file at the exact inline byte cap and retain its earlier content | spec only |
-| [cli-resave-identical-workflow-definition-without-version-rotation](cli-resave-identical-workflow-definition-without-version-rotation.md) | Reapply a repository definition without rotating the workflow version | spec only |
+| [cli-replace-file-at-inline-byte-cap-preserving-history](cli-replace-file-at-inline-byte-cap-preserving-history.md) | Replace a file at the exact inline byte cap and retain its earlier content | automated |
+| [cli-resave-identical-workflow-definition-without-version-rotation](cli-resave-identical-workflow-definition-without-version-rotation.md) | Reapply a repository definition without rotating the workflow version | automated |
 | [cli-reserve-fixed-workflow-id-for-admin](cli-reserve-fixed-workflow-id-for-admin.md) | Reserve operator-chosen workflow UUIDs for administrators | spec only |
 | [cli-result-download-list-distinguishes-uploaded-input](cli-result-download-list-distinguishes-uploaded-input.md) | Den erzeugten Workflow-Beleg über die CLI vom Eingabeanhang unterscheiden | spec only |
 | [cli-retain-last-complete-local-copy-during-interrupted-download](cli-retain-last-complete-local-copy-during-interrupted-download.md) | Preserve the last complete local export when refreshing it over an interrupted connection | spec only |

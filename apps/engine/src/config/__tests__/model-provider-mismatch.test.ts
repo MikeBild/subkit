@@ -52,7 +52,7 @@ describe("saving a model of another provider family", () => {
       const err = await rejection(path, "claude-sonnet-4-6");
       expect(err).toBeInstanceOf(ValidationError);
       expect((err as ValidationError).message).toContain("anthropic model");
-      expect((err as ValidationError).message).toContain("gpt-4.1-mini");
+      expect((err as ValidationError).message).toContain("gpt-6-luna");
     }
     expect(getConfig().llm.model).toBe("");
   });

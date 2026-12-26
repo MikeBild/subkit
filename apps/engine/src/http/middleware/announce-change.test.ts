@@ -84,6 +84,7 @@ describe("list change announcements", () => {
     expect((await hono.request("/v1/rbac/groups", { method: "POST" })).status).toBe(201);
     expect(await changesSince(before)).toEqual([
       "api_key.changed",
+      "attention.changed",
       "settings.changed",
       "rbac.changed",
     ]);

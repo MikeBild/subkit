@@ -62,7 +62,9 @@ describe("connector create → probe → call (HTTP)", () => {
       ],
       adopt: [],
     };
-    expect((await api.put("/v1/workspace/approval-rules", approval)).status).toBe(403);
+    const proposed = await api.put("/v1/workspace/approval-rules", approval);
+    expect(proposed.status).toBe(409);
+    expect(proposed.body).toMatchObject({ code: "approval_required" });
     const saved = await fetch(`${env.baseUrl}/v1/workspace/approval-rules`, {
       method: "PUT",
       headers: await browserSessionHeaders(env, env.personas.admin.userId),
