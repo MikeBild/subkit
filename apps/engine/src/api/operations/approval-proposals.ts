@@ -1,12 +1,16 @@
 import { AUDIT_SOURCE_HEADER } from "@shared/audit-source.ts";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../../auth/index.ts";
+import { type Executor, toolApprovals, withTenantScope } from "../../db/index.ts";
 import {
   type ApprovalChange,
+  type OpenRuleProposal,
+  openProposalsByRule,
   type ProposalSurface,
   ruleTargetLabel,
   summarizeApprovalChange,
 } from "../../identity/index.ts";
-import { requestApproval } from "../../tools/index.ts";
+import { decryptPreview, requestApproval } from "../../tools/index.ts";
 import { type OperationScope, type Rejection, reject } from "./index.ts";
 
 export const WORKSPACE_APPROVAL_CHANGE_TOOL = "workspace_approval_change";
@@ -70,5 +74,50 @@ export async function proposeApprovalChange(
       change,
     },
     "approval_required",
+  );
+}
+
+export async function readOpenRuleProposals(
+  db: Executor,
+  tenant_id: string,
+): Promise<Record<string, OpenRuleProposal[]>> {
+  const rows = await withTenantScope(db, tenant_id, (tx) =>
+    tx
+      .select({
+        id: toolApprovals.id,
+        tenant_id: toolApprovals.tenant_id,
+        expires_at: toolApprovals.expires_at,
+        preview_ciphertext: toolApprovals.preview_ciphertext,
+        preview_iv: toolApprovals.preview_iv,
+        preview_auth_tag: toolApprovals.preview_auth_tag,
+      })
+      .from(toolApprovals)
+      .where(
+        and(
+          eq(toolApprovals.tenant_id, tenant_id),
+          eq(toolApprovals.tool, WORKSPACE_APPROVAL_CHANGE_TOOL),
+          isNull(toolApprovals.granted_at),
+          isNull(toolApprovals.declined_at),
+          isNull(toolApprovals.consumed_at),
+          gt(toolApprovals.expires_at, sql`now()`),
+        ),
+      )
+      .orderBy(toolApprovals.created_at),
+  );
+  return openProposalsByRule(
+    rows.flatMap((row) => {
+      const proposal = decryptPreview(row)?.approval_change;
+      return proposal
+        ? [
+            {
+              approval_id: row.id,
+              expires_at: new Date(row.expires_at).toISOString(),
+              proposed_via: proposal.proposed_via,
+              summary: proposal.summary,
+              change: proposal.change as ApprovalChange,
+            },
+          ]
+        : [];
+    }),
   );
 }

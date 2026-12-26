@@ -54748,6 +54748,37 @@
               ]
             },
             "description": "Per rule id: calls the row held for approval and let through in the last 7 days, this workspace only."
+          },
+          "proposals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "approval_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expires_at": {
+                    "type": "string"
+                  },
+                  "proposed_via": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "approval_id",
+                  "expires_at",
+                  "proposed_via",
+                  "summary"
+                ]
+              }
+            },
+            "description": "Per rule id: open change proposals that name the row, oldest first."
           }
         },
         "required": [

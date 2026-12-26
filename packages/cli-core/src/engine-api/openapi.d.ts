@@ -47390,6 +47390,16 @@ export interface components {
                     allowed: number;
                 };
             };
+            /** @description Per rule id: open change proposals that name the row, oldest first. */
+            proposals?: {
+                [key: string]: {
+                    /** Format: uuid */
+                    approval_id: string;
+                    expires_at: string;
+                    proposed_via: string;
+                    summary: string;
+                }[];
+            };
         };
         WorkspaceEffectiveApproval: {
             /** Format: uuid */

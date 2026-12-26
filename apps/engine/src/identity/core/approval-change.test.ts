@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { classChanges, ruleRowChanges, summarizeApprovalChange } from "./approval-change.ts";
+import {
+  type ApprovalChange,
+  classChanges,
+  openProposalsByRule,
+  ruleRowChanges,
+  summarizeApprovalChange,
+} from "./approval-change.ts";
 import type { ApprovalRule } from "./approval-rule-match.ts";
 
 const C = "11111111-1111-4111-8111-111111111111";
@@ -70,5 +76,45 @@ describe("AC-3/AC-4: a proposal reads as old mode → new mode per row", () => {
         changes: [],
       }),
     ).toBe("No change to the current rules");
+  });
+});
+
+describe("PROJ-9 AC-7: open proposals on the rows they change", () => {
+  const change = (rule_ids: string[]): ApprovalChange => ({
+    kind: "rules",
+    base_revision: 1,
+    rules: [],
+    adopt: [],
+    changes: rule_ids.map((rule_id) => ({
+      rule_id,
+      class: "operational",
+      area: "http",
+      connector_id: null,
+      operation: null,
+      from: "default",
+      to: "ask",
+    })),
+  });
+  const proposal = (approval_id: string) => ({
+    approval_id,
+    expires_at: "2026-12-27T00:00:00.000Z",
+    proposed_via: "mcp",
+    summary: "s",
+  });
+
+  test("a proposal shows on every row its change names, several proposals in order", () => {
+    expect(
+      openProposalsByRule([
+        { ...proposal("a"), change: change(["http|*|*", "workspace|*|*"]) },
+        { ...proposal("b"), change: change(["http|*|*"]) },
+        {
+          ...proposal("c"),
+          change: { kind: "classes", base: {}, next: {}, changes: [] },
+        },
+      ]),
+    ).toEqual({
+      "http|*|*": [proposal("a"), proposal("b")],
+      "workspace|*|*": [proposal("a")],
+    });
   });
 });

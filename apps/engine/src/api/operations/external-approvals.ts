@@ -16,7 +16,11 @@ import {
   sameAction,
   saveExternalPolicy,
 } from "../../identity/index.ts";
-import { isBrowserSession, proposeApprovalChange } from "./approval-proposals.ts";
+import {
+  isBrowserSession,
+  proposeApprovalChange,
+  readOpenRuleProposals,
+} from "./approval-proposals.ts";
 import { defineOperation, isRejection, type Rejection, reject } from "./index.ts";
 import { readingAdministrator } from "./workspace-approvals-access.ts";
 
@@ -96,6 +100,20 @@ const output = z
       .describe(
         "Per rule id: calls the row held for approval and let through in the last 7 days, this workspace only.",
       ),
+    proposals: z
+      .record(
+        z.string(),
+        z.array(
+          z.object({
+            approval_id: z.string().uuid(),
+            expires_at: z.string(),
+            proposed_via: z.string(),
+            summary: z.string(),
+          }),
+        ),
+      )
+      .optional()
+      .describe("Per rule id: open change proposals that name the row, oldest first."),
   })
   .openapi("WorkspaceExternalApprovals");
 export const RulesUpdateSchema = z.object({
@@ -112,7 +130,10 @@ export const getExternalApprovals = defineOperation<null, View>({
   handler: async (scope) => {
     const person = readingAdministrator(scope.principal, scope.tenant_id);
     if (isRejection(person)) return person;
-    return externalPolicyView(scope.db, scope.tenant_id);
+    return {
+      ...(await externalPolicyView(scope.db, scope.tenant_id)),
+      proposals: await readOpenRuleProposals(scope.db, scope.tenant_id),
+    };
   },
   http: {
     method: "get",

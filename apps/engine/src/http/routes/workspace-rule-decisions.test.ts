@@ -170,3 +170,36 @@ test("AC-6: every saved rule change, Always allow included, tells open Cockpits 
   );
   expect((await changes()).length).toBe(before + 1);
 });
+
+test("AC-7: an open change proposal is returned on the row its change names", async () => {
+  const read = async () =>
+    (await (
+      await fetch(`${ctx.baseUrl}/v1/workspace/approval-rules`, { headers: headers() })
+    ).json()) as {
+      revision: number;
+      rules: unknown[];
+      proposals?: Record<string, { approval_id: string; proposed_via: string }[]>;
+    };
+  const current = await read();
+  const ruleId = `egress|http|${connectorId}|*`;
+  const proposed = await fetch(`${ctx.baseUrl}/v1/workspace/approval-rules`, {
+    method: "PUT",
+    headers: headers(),
+    body: JSON.stringify({
+      expected_tenant_id: ctx.tenantId,
+      revision: current.revision,
+      adopt: [],
+      rules: [
+        ...current.rules,
+        { class: "egress", area: "http", connector_id: connectorId, operation: null, mode: "ask" },
+      ],
+    }),
+  });
+  expect(proposed.status).toBe(409);
+  const { details } = (await proposed.json()) as { details: { approval_id: string } };
+  const after = await read();
+  expect(after.proposals?.[ruleId]).toEqual([
+    expect.objectContaining({ approval_id: details.approval_id, proposed_via: "http" }),
+  ]);
+  expect(after.proposals?.[`http|${connectorId}|*`]).toBeUndefined();
+});

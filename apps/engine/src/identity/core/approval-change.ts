@@ -106,3 +106,22 @@ export function summarizeApprovalChange(
     lines.push(`Apply the rules to ${change.adopt.length} existing resource(s)`);
   return lines.length > 0 ? lines.join("; ") : "No change to the current rules";
 }
+
+export interface OpenRuleProposal {
+  readonly approval_id: string;
+  readonly expires_at: string;
+  readonly proposed_via: string;
+  readonly summary: string;
+}
+
+export function openProposalsByRule(
+  items: readonly (OpenRuleProposal & { readonly change: ApprovalChange })[],
+): Record<string, OpenRuleProposal[]> {
+  const byRule: Record<string, OpenRuleProposal[]> = {};
+  for (const { change, ...proposal } of items) {
+    if (change.kind !== "rules") continue;
+    for (const row of change.changes)
+      byRule[row.rule_id] = [...(byRule[row.rule_id] ?? []), proposal];
+  }
+  return byRule;
+}
