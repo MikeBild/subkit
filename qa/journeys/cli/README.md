@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 110 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 113 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -43,9 +43,9 @@
 | [cli-reopen-transformed-business-output](cli-reopen-transformed-business-output.md) | Reopen the final transformed dispatch report in a fresh CLI process | spec only |
 | [cli-replace-file-at-inline-byte-cap-preserving-history](cli-replace-file-at-inline-byte-cap-preserving-history.md) | Replace a file at the exact inline byte cap and retain its earlier content | spec only |
 | [cli-resave-identical-workflow-definition-without-version-rotation](cli-resave-identical-workflow-definition-without-version-rotation.md) | Reapply a repository definition without rotating the workflow version | spec only |
-| [cli-reserve-fixed-workflow-id-for-admin](cli-reserve-fixed-workflow-id-for-admin.md) | Reserve operator-chosen workflow UUIDs for administrators | spec only |
-| [cli-result-download-list-distinguishes-uploaded-input](cli-result-download-list-distinguishes-uploaded-input.md) | Den erzeugten Workflow-Beleg über die CLI vom Eingabeanhang unterscheiden | spec only |
-| [cli-retain-last-complete-local-copy-during-interrupted-download](cli-retain-last-complete-local-copy-during-interrupted-download.md) | Preserve the last complete local export when refreshing it over an interrupted connection | spec only |
+| [cli-reserve-fixed-workflow-id-for-admin](cli-reserve-fixed-workflow-id-for-admin.md) | Reserve operator-chosen workflow UUIDs for administrators | automated |
+| [cli-result-download-list-distinguishes-uploaded-input](cli-result-download-list-distinguishes-uploaded-input.md) | Distinguish the generated workflow result file from the uploaded input attachment through the CLI | automated |
+| [cli-retain-last-complete-local-copy-during-interrupted-download](cli-retain-last-complete-local-copy-during-interrupted-download.md) | Preserve the last complete local export when refreshing it over an interrupted connection | automated |
 | [cli-retire-active-profile-and-continue-in-surviving-workspace](cli-retire-active-profile-and-continue-in-surviving-workspace.md) | Aktives CLI-Profil entfernen und mit dem verbleibenden Workspace weiterarbeiten | automated |
 | [cli-retire-saved-engine-profile](cli-retire-saved-engine-profile.md) | Gespeichertes CLI-Profil gezielt entfernen | automated |
 | [cli-revoke-one-key-during-continuous-calls](cli-revoke-one-key-during-continuous-calls.md) | Revoke one credential used by a connected polling caller | automated |
