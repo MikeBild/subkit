@@ -18,7 +18,7 @@ import {
   withTenantScope,
   workflows,
 } from "../../db/index.ts";
-import { emitResourceChange } from "../../pubsub/resource-changes.ts";
+import { emitResourceChange } from "../../pubsub/index.ts";
 import { askBeforeWritingFor } from "../ask-before-writing.ts";
 import { approvalRuleId, type DeclaredEffect, governingRule } from "../core/approval-rule-match.ts";
 import type { RuleParticipation } from "../core/effective-approval.ts";

@@ -7,15 +7,6 @@ export type RuleDecisionCounts = Readonly<Record<string, RuleDecisionCount>>;
 
 export const RULE_DECISION_WINDOW_DAYS = 7;
 
-const WORKSPACE_RULE_CLASSES = new Set(["egress", "read", "write"]);
-
-export function heldRuleId(
-  reason: { readonly class: string; readonly rule_id: string } | undefined,
-): string | null {
-  if (!reason || !WORKSPACE_RULE_CLASSES.has(reason.class) || !reason.rule_id) return null;
-  return reason.rule_id;
-}
-
 export function ruleDecisionCounts(
   rows: readonly { rule_id: string; outcome: string; count: number }[],
 ): RuleDecisionCounts {

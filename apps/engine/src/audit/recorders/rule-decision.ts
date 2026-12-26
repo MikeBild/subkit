@@ -1,7 +1,6 @@
-import type { Executor } from "../../db/client.ts";
 import { auditAwait } from "../audit.ts";
 import { AuditAction, type AuditActorType } from "../types.ts";
-import type { RecordedEntry } from "./types.ts";
+import type { RecordedEntry, RecorderBase } from "./types.ts";
 
 export type RuleOutcome = "held" | "allowed";
 
@@ -15,7 +14,7 @@ export interface RecordRuleDecisionParams {
 
 export async function recordRuleDecision(
   p: RecordRuleDecisionParams,
-  executor?: Executor,
+  executor?: RecorderBase["executor"],
 ): Promise<RecordedEntry> {
   return auditAwait(
     {
@@ -27,6 +26,34 @@ export async function recordRuleDecision(
       resource_id: p.rule_id,
       result: "success",
       metadata: { rule_id: p.rule_id, outcome: p.outcome },
+    },
+    executor,
+  );
+}
+
+const WORKSPACE_RULE_CLASSES = new Set(["egress", "read", "write"]);
+
+export function heldRuleId(
+  reason: { readonly class: string; readonly rule_id: string } | undefined,
+): string | null {
+  if (!reason || !WORKSPACE_RULE_CLASSES.has(reason.class) || !reason.rule_id) return null;
+  return reason.rule_id;
+}
+
+export async function recordHeldRule(
+  executor: RecorderBase["executor"],
+  principal: { readonly tenant_id: string; readonly id: string; readonly kind: string },
+  reason: { readonly class: string; readonly rule_id: string } | undefined,
+): Promise<void> {
+  const rule_id = heldRuleId(reason);
+  if (!rule_id) return;
+  await recordRuleDecision(
+    {
+      tenant_id: principal.tenant_id,
+      actor_id: principal.id,
+      actor_type: principal.kind === "user" ? "user" : "system_account",
+      rule_id,
+      outcome: "held",
     },
     executor,
   );

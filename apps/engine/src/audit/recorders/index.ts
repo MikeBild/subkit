@@ -78,8 +78,10 @@ export {
   recordToolPolicyConfirmationRequired,
 } from "./policy.ts";
 export {
+  heldRuleId,
   type RecordRuleDecisionParams,
   type RuleOutcome,
+  recordHeldRule,
   recordRuleDecision,
 } from "./rule-decision.ts";
 export type { AuditOutcome, RecordedEntry, RecorderBase } from "./types.ts";

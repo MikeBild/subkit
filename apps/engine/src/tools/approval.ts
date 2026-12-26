@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { ApprovalClass } from "@shared/approval-classes.ts";
 import { and, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { auditAwait } from "../audit/audit.ts";
-import { recordRuleDecision } from "../audit/recorders/rule-decision.ts";
+import { recordHeldRule } from "../audit/index.ts";
 import { AuditAction } from "../audit/types.ts";
 import type { ResolvedPrincipal } from "../auth/types.ts";
 import { approvalClassFor } from "../conversations/public/policy.ts";
@@ -12,7 +12,6 @@ import { type ScopedTx, withTenantScope } from "../db/index.ts";
 import { toolApprovals } from "../db/schema/index.ts";
 import { authorizationContextFromPrincipal } from "../execution/authorization-context.ts";
 import { callerFromPrincipal } from "../execution/caller-context.ts";
-import { heldRuleId } from "../identity/core/rule-decisions.ts";
 import { logger } from "../logging/index.ts";
 import { isUuid } from "../utils/index.ts";
 import { type ApprovalAction, captureApprovalAction } from "./approval-action.ts";
@@ -264,19 +263,7 @@ export async function requestApproval(input: RequestApprovalInput): Promise<Requ
       },
       tx,
     );
-    const heldBy = heldRuleId(input.confirmation_reason);
-    if (heldBy) {
-      await recordRuleDecision(
-        {
-          tenant_id: principal.tenant_id,
-          actor_id: principal.id,
-          actor_type: actorTypeOf(principal),
-          rule_id: heldBy,
-          outcome: "held",
-        },
-        tx,
-      );
-    }
+    await recordHeldRule(tx, principal, input.confirmation_reason);
 
     return { approval_url: minted.ok ? minted.url : null };
   });
