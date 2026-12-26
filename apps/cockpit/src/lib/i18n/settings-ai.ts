@@ -56,7 +56,7 @@ export const settingsAiEn = {
   "settings.ai.model.defaultHelp":
     "{provider} chooses. If the provider changes its default model, it changes here too.",
   "settings.ai.model.custom": "Enter another model by name",
-  "settings.ai.model.customPlaceholder": "e.g. gpt-4.1-mini",
+  "settings.ai.model.customPlaceholder": "e.g. gpt-6-luna",
   "settings.ai.fallback.question": "Fallback if {provider} fails",
   "settings.ai.fallback.toggle": "Use a replacement provider",
   "settings.ai.fallback.off": "If {provider} fails, the step stops with an error message.",
@@ -150,7 +150,7 @@ export const settingsAiDe: Record<keyof typeof settingsAiEn, string> = {
   "settings.ai.model.defaultHelp":
     "{provider} wählt selbst. Wechselt der Anbieter sein Standardmodell, wechselt es hier mit.",
   "settings.ai.model.custom": "Anderes Modell per Namen eingeben",
-  "settings.ai.model.customPlaceholder": "z. B. gpt-4.1-mini",
+  "settings.ai.model.customPlaceholder": "z. B. gpt-6-luna",
   "settings.ai.fallback.question": "Ersatz, falls {provider} ausfällt",
   "settings.ai.fallback.toggle": "Ersatzanbieter verwenden",
   "settings.ai.fallback.off":

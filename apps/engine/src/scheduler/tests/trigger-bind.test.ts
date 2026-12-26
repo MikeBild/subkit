@@ -78,6 +78,22 @@ describe("scheduler trigger bind/unbind helpers", () => {
     ).rejects.toThrow();
   });
 
+  test("bindFromWorkflow rejects an unknown time zone instead of storing a schedule that never fires", async () => {
+    await expect(
+      bindFromWorkflow(ctx.engine.testDb.db, {
+        tenant_id: ctx.engine.tenantId,
+        workflow_id: workflowId,
+        trigger: { kind: "schedule", cron: "0 9 * * *", tz: "Europe/Berln" },
+        actor_id: null,
+      }),
+    ).rejects.toMatchObject({ code: "invalid_timezone" });
+    const rows = await ctx.engine.testDb.db
+      .select()
+      .from(workflowsSchedules)
+      .where(eq(workflowsSchedules.workflow_id, workflowId));
+    expect(rows).toHaveLength(0);
+  });
+
   test("bindFromWorkflow updates timezone in place when changed", async () => {
     await bindFromWorkflow(ctx.engine.testDb.db, {
       tenant_id: ctx.engine.tenantId,

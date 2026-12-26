@@ -17,8 +17,8 @@ export type CatalogModelProvider = WorkspaceAiProvider;
 
 export const RECOMMENDED_MODELS: Readonly<Record<CatalogModelProvider, string>> = Object.freeze({
   anthropic: "claude-sonnet-5",
-  openai: "gpt-4.1-mini",
-  gemini: "gemini-2.5-flash",
+  openai: "gpt-6-luna",
+  gemini: "gemini-3.5-flash-lite",
 });
 
 export type DefaultModelRole = "primary" | "fallback" | "light";
@@ -33,12 +33,12 @@ export const DEFAULT_MODELS: Readonly<
   }),
   openai: Object.freeze({
     primary: RECOMMENDED_MODELS.openai,
-    fallback: RECOMMENDED_MODELS.openai,
+    fallback: "gpt-6.1-terra",
     light: RECOMMENDED_MODELS.openai,
   }),
   gemini: Object.freeze({
     primary: RECOMMENDED_MODELS.gemini,
-    fallback: RECOMMENDED_MODELS.gemini,
+    fallback: "gemini-3.8-flash",
     light: RECOMMENDED_MODELS.gemini,
   }),
 });

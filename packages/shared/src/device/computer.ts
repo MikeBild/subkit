@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { DeviceSubBoundarySchema } from "./boundary.ts";
-import { HandoverReasonSchema } from "./browser.ts";
+import { HandoverReasonSchema, pressesNoKey, TYPED_KEYS_REFUSAL } from "./browser.ts";
 
 export const COMPUTER_REF_PATTERN = /^@s[a-z0-9]{1,64}:e[1-9][0-9]{0,6}$/;
 export const COMPUTER_WINDOW_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/;
@@ -36,7 +36,7 @@ export const ComputerRefArgsSchema = z
   .object({ window_id: windowId, ref, state_hash: stateHash, boundary })
   .strict();
 export const ComputerTypeArgsSchema = ComputerRefArgsSchema.extend({
-  text: utf8Max(COMPUTER_TEXT_MAX_BYTES),
+  text: utf8Max(COMPUTER_TEXT_MAX_BYTES).refine(pressesNoKey, TYPED_KEYS_REFUSAL),
 }).strict();
 export const ComputerSetValueArgsSchema = ComputerRefArgsSchema.extend({
   value: utf8Max(COMPUTER_VALUE_MAX_BYTES),

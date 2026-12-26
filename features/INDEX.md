@@ -80,3 +80,7 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-14492 | Automate 3 cli journeys | Spec ready | features/QA-14492-automate-3-cli-journeys |
 | QA-14494 | Automate 2 http journeys | Spec ready | features/QA-14494-automate-2-http-journeys |
 | QA-14496 | Automate 2 mcp journeys | Spec ready | features/QA-14496-automate-2-mcp-journeys |
+| QA-14486 | Automate 4 cli journeys | Spec ready | features/QA-14486-automate-4-cli-journeys |
+| PROJ-8 | Read approval rules on every surface and propose changes that an administrator confirms in the browser | Spec ready | features/PROJ-8-read-approval-rules-on-every-surface-and-propose |
+| PROJ-11 | The engine audit rejects import cycles and environment reads outside the config layer | Spec ready | features/PROJ-11-the-engine-audit-rejects-import-cycles-and-envir |
+| PROJ-7 | A late scheduled result delivered to the chat says why, and agent task schedules report missed runs | Spec ready | features/PROJ-7-a-late-scheduled-result-delivered-to-the-chat-sa |

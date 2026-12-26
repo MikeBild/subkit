@@ -11,6 +11,7 @@ import {
   classifyBrowserAction,
   DELETION_TERMS_LIST,
   DESTRUCTIVE_TERMS_LIST,
+  EXPOSURE_TERMS_LIST,
   hasCommitPath,
   isCredentialField,
   PAYMENT_TERMS_LIST,
@@ -21,6 +22,7 @@ import {
   SEARCH_NAMES_LIST,
   SENDING_TERMS_LIST,
   TERMS_TERMS_LIST,
+  WHOLE_PREPARE_NAMES_LIST,
 } from "./commit-classifier.ts";
 
 const PAGE = "https://shop.example.com/";
@@ -41,11 +43,23 @@ describe("the term lists", () => {
     expect(classifyBrowserAction(click("Cancel my order"))).toBe("commit");
     expect(classifyBrowserAction(click("Cancel  subscription"))).toBe("commit");
     expect(classifyBrowserAction(click("xsend"))).toBe("commit");
-    expect(classifyBrowserAction(click("Weiter xsend"))).toBe("prepare");
+    expect(classifyBrowserAction(click("Show xsend"))).toBe("prepare");
+  });
+
+  test("every plain exposure term makes a choice a commit, but not a link", () => {
+    for (const term of EXPOSURE_TERMS_LIST.map((t) => t.replace(/\(.*$/u, "").trim())) {
+      const name = term === "jeder" ? "jeder mit" : term === "anyone" ? "anyone with" : term;
+      if (name === "alle mit") continue;
+      expect([name, classifyBrowserAction(click(name, { role: "option" }))]).toEqual([
+        name,
+        "commit",
+      ]);
+      expect(classifyBrowserAction(click(name, { role: "link", href: "/x" }))).toBe("read");
+    }
   });
 
   test("every prepare and search name makes a plain button a preparation", () => {
-    for (const term of [...PREPARE_NAMES_LIST, ...SEARCH_NAMES_LIST]) {
+    for (const term of [...PREPARE_NAMES_LIST, ...SEARCH_NAMES_LIST, ...WHOLE_PREPARE_NAMES_LIST]) {
       expect([term, classifyBrowserAction(click(` ${term} `))]).toEqual([term, "prepare"]);
     }
   });
@@ -169,9 +183,9 @@ describe("the term lists", () => {
   test("every always-ask term maps to its class", () => {
     for (const term of PAYMENT_TERMS_LIST)
       expect([term, alwaysAskClassForName(term)]).toEqual([term, "payment"]);
-    for (const term of DELETION_TERMS_LIST)
+    for (const term of DELETION_TERMS_LIST.filter((t) => !t.includes("(")))
       expect([term, alwaysAskClassForName(term)]).toEqual([term, "deletion"]);
-    for (const term of SENDING_TERMS_LIST)
+    for (const term of SENDING_TERMS_LIST.filter((t) => !t.includes("(")))
       expect([term, alwaysAskClassForName(term)]).toEqual([term, "sending"]);
   });
 

@@ -44,8 +44,14 @@ export async function changeApprovalClasses(
     readonly tenant_id: string;
     readonly next: ApprovalClassModes | ApprovalProfile;
     readonly actor_id: string;
+    readonly expected?: Readonly<Record<string, "ask" | "allow">>;
+    readonly provenance?: Readonly<Record<string, string>>;
   },
-): Promise<{ readonly modes: ApprovalClassModes; readonly changed: boolean }> {
+): Promise<{
+  readonly modes: ApprovalClassModes;
+  readonly changed: boolean;
+  readonly stale?: true;
+}> {
   return db.transaction(async (tx) => {
     const [tenant] = await tx
       .select({ modes: tenants.approval_classes })
@@ -55,6 +61,14 @@ export async function changeApprovalClasses(
       .limit(1);
     if (!tenant) throw new ApprovalClassesError("tenant_not_found");
     const before = approvalModes(tenant.modes);
+    const expected = change.expected;
+    if (
+      expected &&
+      Object.entries(before).some(
+        ([id, mode]) => expected[id] !== undefined && expected[id] !== mode,
+      )
+    )
+      return { modes: before, changed: false, stale: true };
     const next =
       typeof change.next === "string"
         ? profileModes(change.next, before)
@@ -76,7 +90,7 @@ export async function changeApprovalClasses(
         result: "success",
         before: { approval_classes: before },
         after: { approval_classes: next },
-        metadata: { policy: APPROVAL_CLASSES_POLICY },
+        metadata: { policy: APPROVAL_CLASSES_POLICY, ...(change.provenance ?? {}) },
       },
       tx,
     );

@@ -9,7 +9,7 @@ import { loadActiveConventions } from "../skills/conventions.ts";
 import { type ConsistencyContext, consistencyLintWarnings } from "./consistency-lint.ts";
 import type { ConnectorBaseUrls } from "./graphql-conversion.ts";
 import { listActiveWorkflowRefs } from "./prior-workflows.ts";
-import { WorkflowDefSchema } from "./types.ts";
+import { isIanaTimeZone, type WorkflowDef, WorkflowDefSchema } from "./types.ts";
 import { type ValidateOptions, type ValidationError, validateWorkflowDef } from "./validator.ts";
 
 export async function loadTenantWorkflowHeaderPolicies(
@@ -240,14 +240,28 @@ export async function validateTenantWorkflowDefForInput(
   return { ...result, ok: false, errors: [...result.errors, ...issues] };
 }
 
-export function validateTenantWorkflowDefForSave(
+export function scheduleTimeZoneIssues(workflow: WorkflowDef | undefined): ValidationError[] {
+  const trigger = workflow?.trigger;
+  if (trigger?.kind !== "schedule" || isIanaTimeZone(trigger.tz)) return [];
+  return [
+    {
+      path: "trigger.tz",
+      message: `"${trigger.tz}" is not a known IANA time zone, so the schedule would never fire; use a name such as Europe/Berlin or UTC`,
+    },
+  ];
+}
+
+export async function validateTenantWorkflowDefForSave(
   input: unknown,
   tenantId: string,
   db: Executor,
   options: Pick<ValidateOptions, "destinationTier"> = {},
 ) {
-  return validateTenantWorkflowDefForInput(input, tenantId, db, {
+  const result = await validateTenantWorkflowDefForInput(input, tenantId, db, {
     ...options,
     lintJavascript: true,
   });
+  const issues = scheduleTimeZoneIssues(result.workflow);
+  if (issues.length === 0) return result;
+  return { ...result, ok: false, errors: [...result.errors, ...issues] };
 }

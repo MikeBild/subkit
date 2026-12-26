@@ -39,6 +39,8 @@ describe("computer argument schemas", () => {
       }).success,
     ).toBe(false);
     expect(ComputerTypeArgsSchema.safeParse({ ...base, text: "a\0b" }).success).toBe(false);
+    for (const text of ["a\n", "a\tb", "a\r"])
+      expect(ComputerTypeArgsSchema.safeParse({ ...base, text }).success).toBe(false);
   });
 
   test("scroll, select and key arguments are bounded and strict", () => {

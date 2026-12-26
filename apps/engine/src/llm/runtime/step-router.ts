@@ -96,6 +96,25 @@ const ANTHROPIC_LADDER: UpgradeLadder = {
 
 const OPENAI_LADDER: UpgradeLadder = {
   oneUp: {
+    "gpt-4o-mini": "gpt-6.1-terra",
+    "gpt-4o": "gpt-6.1-terra",
+    "gpt-4-turbo": "gpt-6.1-terra",
+    "gpt-6-luna": "gpt-6.1-terra",
+    "gpt-6.1-terra": "gpt-6.2-sol",
+  },
+  top: {
+    "gpt-4o-mini": "gpt-6.2-sol",
+    "gpt-4o": "gpt-6.2-sol",
+    "gpt-4-turbo": "gpt-6.2-sol",
+    "gpt-4.1": "gpt-6.2-sol",
+    "gpt-6-luna": "gpt-6.2-sol",
+    "gpt-6.1-terra": "gpt-6.2-sol",
+    "gpt-6.2-sol": "gpt-6.2-sol",
+  },
+};
+
+const AZURE_LADDER: UpgradeLadder = {
+  oneUp: {
     "gpt-4o-mini": "gpt-4o",
     "gpt-4o": "gpt-4.1",
     "gpt-4-turbo": "gpt-4o",
@@ -113,16 +132,19 @@ const OPENAI_LADDER: UpgradeLadder = {
 
 const GEMINI_LADDER: UpgradeLadder = {
   oneUp: {
-    "gemini-1.5-flash": "gemini-1.5-pro",
-    "gemini-2.0-flash": "gemini-2.5-pro",
-    "gemini-2.5-flash": "gemini-2.5-pro",
+    "gemini-1.5-flash": "gemini-3.8-flash",
+    "gemini-2.0-flash": "gemini-3.8-flash",
+    "gemini-2.5-flash": "gemini-3.8-flash",
+    "gemini-3.5-flash-lite": "gemini-3.8-flash",
   },
   top: {
-    "gemini-1.5-flash": "gemini-2.5-pro",
-    "gemini-1.5-pro": "gemini-2.5-pro",
-    "gemini-2.0-flash": "gemini-2.5-pro",
-    "gemini-2.5-flash": "gemini-2.5-pro",
-    "gemini-2.5-pro": "gemini-2.5-pro",
+    "gemini-1.5-flash": "gemini-3.8-flash",
+    "gemini-1.5-pro": "gemini-3.8-flash",
+    "gemini-2.0-flash": "gemini-3.8-flash",
+    "gemini-2.5-flash": "gemini-3.8-flash",
+    "gemini-2.5-pro": "gemini-3.8-flash",
+    "gemini-3.5-flash-lite": "gemini-3.8-flash",
+    "gemini-3.8-flash": "gemini-3.8-flash",
   },
 };
 
@@ -132,7 +154,7 @@ const LADDERS: Partial<Record<LlmProviderKind, UpgradeLadder>> = {
   vertex: ANTHROPIC_LADDER,
   gateway: ANTHROPIC_LADDER,
   openai: OPENAI_LADDER,
-  azure: OPENAI_LADDER,
+  azure: AZURE_LADDER,
   gemini: GEMINI_LADDER,
 };
 

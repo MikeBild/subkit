@@ -86,6 +86,7 @@ import sql0065ConnectorAuthorityProbeBaseline from "./0065_connector_authority_p
 import sql0066ScheduleDraftConversation from "./0066_schedule_draft_conversation.sql" with { type: "text" };
 import sql0067TaskRunSetupConfirmation from "./0067_task_run_setup_confirmation.sql" with { type: "text" };
 import sql0068AttentionDismissals from "./0068_attention_dismissals.sql" with { type: "text" };
+import sql0069VaultStockInventory from "./0069_vault_stock_inventory.sql" with { type: "text" };
 import journalMeta from "./meta/_journal.json" with { type: "json" };
 
 interface JournalEntry {
@@ -179,6 +180,7 @@ const SQL_BY_TAG: Record<string, string> = {
   "0066_schedule_draft_conversation": sql0066ScheduleDraftConversation,
   "0067_task_run_setup_confirmation": sql0067TaskRunSetupConfirmation,
   "0068_attention_dismissals": sql0068AttentionDismissals,
+  "0069_vault_stock_inventory": sql0069VaultStockInventory,
 };
 
 const journal = journalMeta as unknown as Journal;

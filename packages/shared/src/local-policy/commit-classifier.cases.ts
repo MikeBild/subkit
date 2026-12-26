@@ -76,6 +76,11 @@ export const DELETION_BUTTONS = [
   "Entfernen",
   "Verwerfen",
   "Papierkorb leeren",
+  "Move to trash",
+  "Move to bin",
+  "Move 3 items to the trash",
+  "In den Papierkorb",
+  "Close account",
 ] as const;
 
 export const SENDING_BUTTONS = [
@@ -100,6 +105,8 @@ export const SENDING_BUTTONS = [
   "Veröffentlichen",
   "Posten",
   "Einreichen",
+  "Go live",
+  "Live schalten",
 ] as const;
 
 export const OTHER_COMMIT_BUTTONS = [
@@ -155,6 +162,13 @@ export const OTHER_COMMIT_BUTTONS = [
   "Ja",
   "Yes",
   "Continue anyway",
+  "Leave group",
+  "Gruppe verlassen",
+  "Close deal",
+  "Open to everyone",
+  "Next: activate plan",
+  "Select winner",
+  "Mehr Speicher freischalten",
   "",
 ] as const;
 
@@ -162,6 +176,8 @@ export const PREPARE_BUTTONS = [
   "Add to cart",
   "In den Warenkorb",
   "Zum Warenkorb",
+  "Weiter einkaufen",
+  "Continue shopping",
   "Merken",
   "Compare",
   "Filter",
@@ -180,6 +196,13 @@ export const PREPARE_BUTTONS = [
   "Cancel",
   "Abbrechen",
   "Open menu",
+  "Go",
+  "Los",
+  "Close dialog",
+  "Next page",
+  "Next month",
+  "Weiter →",
+  "Mehr …",
   "Menü öffnen",
   "Expand",
   "Details",
@@ -454,7 +477,67 @@ export const BROWSER_ACTION_CASES: readonly BrowserActionCase[] = [
   ),
   make("role-tab", { action: "click", role: "tab", name: "Bewertungen" }, "prepare"),
   make("role-option", { action: "click", role: "option", name: "Blau" }, "prepare"),
-  make("role-menuitem", { action: "click", role: "menuitem", name: "Profil" }, "prepare"),
+  make("role-option-public", { action: "click", role: "option", name: "Public" }, "commit"),
+  make(
+    "role-option-anyone",
+    { action: "click", role: "option", name: "Anyone with the link" },
+    "commit",
+    "sending",
+  ),
+  make("role-option-country", { action: "click", role: "option", name: "Germany" }, "prepare"),
+  make(
+    "role-option-publication",
+    { action: "click", role: "option", name: "Publications" },
+    "prepare",
+  ),
+  make("radio-public", { action: "check", role: "radio", name: "Public" }, "commit"),
+  make("role-menuitem", { action: "click", role: "menuitem", name: "Zoom in" }, "prepare"),
+  make(
+    "role-menuitem-submenu",
+    { action: "click", role: "menuitem", name: "Profil", expands: true },
+    "prepare",
+  ),
+  make(
+    "role-menuitem-unknown",
+    { action: "click", role: "menuitem", name: "Make owner" },
+    "commit",
+  ),
+  make(
+    "role-menuitemradio-unknown",
+    { action: "click", role: "menuitemradio", name: "Owner" },
+    "commit",
+  ),
+  make(
+    "role-menuitem-trash",
+    { action: "click", role: "menuitem", name: "Move to trash" },
+    "commit",
+    "deletion",
+  ),
+  make(
+    "link-script-hash",
+    { action: "click", role: "link", name: "Start now", href: "https://shop.example.com/page#" },
+    "commit",
+  ),
+  make(
+    "link-script-hash-known",
+    { action: "click", role: "link", name: "Show more", href: "#" },
+    "prepare",
+  ),
+  make(
+    "link-script-hash-path",
+    { action: "click", role: "link", name: "Show more", href: "/items/1/delete#" },
+    "commit",
+  ),
+  make(
+    "link-accept-path",
+    { action: "click", role: "link", name: "Hier klicken", href: "/invite/7/accept" },
+    "commit",
+  ),
+  make(
+    "link-public-page",
+    { action: "click", role: "link", name: "Public holidays", href: "/holidays" },
+    "read",
+  ),
   make(
     "role-menuitem-delete",
     { action: "click", role: "menuitem", name: "Delete" },

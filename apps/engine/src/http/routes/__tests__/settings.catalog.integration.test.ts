@@ -45,9 +45,9 @@ describe("GET /v1/settings/catalog/models", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as CatalogBody;
     expect(body.currency).toBe("USD");
-    expect(body.models.find((m) => m.model === "gpt-4.1-mini")).toMatchObject({
+    expect(body.models.find((m) => m.model === "gpt-6-luna")).toMatchObject({
       provider: "openai",
-      display_name: "GPT-4.1 mini",
+      display_name: "GPT-6 Luna",
       price_source: "catalog",
       badges: { recommended: true },
     });
@@ -75,7 +75,7 @@ describe("GET /v1/settings/catalog/models", () => {
     const put = await authedFetch(`/v1/settings/tokens.prices?tenant=${otherTenant!.id}`, {
       method: "PUT",
       body: JSON.stringify({
-        value: [{ model: "gpt-4.1-mini", input_per_mtok: 0.01, output_per_mtok: 0.02 }],
+        value: [{ model: "gpt-6-luna", input_per_mtok: 0.01, output_per_mtok: 0.02 }],
       }),
     });
     expect(put.status).toBe(200);
@@ -83,14 +83,14 @@ describe("GET /v1/settings/catalog/models", () => {
     const priceOf = async (res: Response) => {
       expect(res.status).toBe(200);
       const body = (await res.json()) as CatalogBody;
-      return body.models.find((m) => m.model === "gpt-4.1-mini");
+      return body.models.find((m) => m.model === "gpt-6-luna");
     };
     expect(
       await priceOf(await authedFetch(`/v1/settings/catalog/models?tenant=${otherTenant!.id}`)),
     ).toMatchObject({ price_source: "override", input_per_mtok: 0.01 });
     expect(
       await priceOf(await authedFetch(`/v1/settings/catalog/models?tenant=${server.tenantId}`)),
-    ).toMatchObject({ price_source: "catalog", input_per_mtok: 0.4 });
+    ).toMatchObject({ price_source: "catalog", input_per_mtok: 0.1 });
     expect(await priceOf(await authedFetch("/v1/settings/catalog/models"))).toMatchObject({
       price_source: "catalog",
     });

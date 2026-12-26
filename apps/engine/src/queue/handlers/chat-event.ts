@@ -6,10 +6,17 @@ import {
   ChatMessageDeniedMetadataSchema,
   SYSTEM_TENANT_ID,
 } from "../../audit/index.ts";
-import type { ChatAdapterRegistry } from "../../chat/index.ts";
+import type {
+  ChannelGateway,
+  ChatAdapterRegistry,
+  ChatPlatform,
+  ChatReplyJob,
+} from "../../chat/index.ts";
 import {
   buildGoogleChatAdapterFromConfig,
   ChatEventJobSchema,
+  ChatReplyJobSchema,
+  deliverDeferredReply,
   ensureChatRegistryHydrated,
   ensureDmAutoRegistration,
   findTelegramBot,
@@ -21,11 +28,12 @@ import {
 } from "../../chat/index.ts";
 import { getConfig } from "../../config/index.ts";
 import type { Db } from "../../db/index.ts";
-import { chatWorkspaces, withSystemScope } from "../../db/index.ts";
+import { chatWorkspaces, withSystemScope, withTenantScope } from "../../db/index.ts";
 import { beginTenantWork } from "../../execution/index.ts";
 import { assertTenantActive } from "../../identity/index.ts";
 import { log, logger } from "../../logging/index.ts";
 import { tryAcquire } from "../../notifications/index.ts";
+import { chatReplyEnqueuer } from "../chat-reply.ts";
 import { CHAT_EVENT_QUEUE, type ChatEventJob } from "../queues.ts";
 
 interface RegisterChatEventOptions {
@@ -34,8 +42,82 @@ interface RegisterChatEventOptions {
   chatRegistry: ChatAdapterRegistry;
 }
 
+async function adapterFor(
+  opts: Pick<RegisterChatEventOptions, "db" | "chatRegistry">,
+  tenant_id: string,
+  at: { platform: ChatPlatform; workspace_id: string },
+): Promise<ChannelGateway> {
+  const { db, chatRegistry } = opts;
+  const key = { tenant_id, platform: at.platform, workspace_id: at.workspace_id };
+  let adapter = chatRegistry.get(key);
+  if (at.platform === "telegram" && adapter instanceof TelegramGateway) {
+    const botId = at.workspace_id.split(":", 1)[0] ?? "";
+    const bot = await withSystemScope(db, "check current Telegram adapter", (tx) =>
+      findTelegramBot(tx, tenant_id, botId),
+    );
+    if (!bot || bot.vault_item_id !== adapter.vault_item_id) adapter = null;
+  }
+  if (!adapter) {
+    await ensureChatRegistryHydrated(db, chatRegistry, { force: true });
+    adapter = chatRegistry.get(key);
+  }
+  if (!adapter) {
+    throw new Error(
+      `chat.event: no adapter registered for tenant=${tenant_id} platform=${at.platform} workspace=${at.workspace_id}`,
+    );
+  }
+  return adapter;
+}
+
+async function deliverQueuedReply(
+  job: Job<unknown>,
+  data: ChatReplyJob,
+  opts: RegisterChatEventOptions,
+): Promise<void> {
+  const { db } = opts;
+  const { platform, target } = data.reply;
+  const [workspace] = await withTenantScope(db, data.tenant_id, (tx) =>
+    tx
+      .select({ id: chatWorkspaces.id })
+      .from(chatWorkspaces)
+      .where(
+        and(
+          eq(chatWorkspaces.tenant_id, data.tenant_id),
+          eq(chatWorkspaces.platform, platform),
+          eq(chatWorkspaces.workspace_id, target.workspace_id),
+        ),
+      )
+      .limit(1),
+  );
+  if (!workspace) return;
+  const finishTenantWork = beginTenantWork(data.tenant_id);
+  try {
+    await assertTenantActive(data.tenant_id, db);
+    const adapter = await adapterFor(opts, data.tenant_id, {
+      platform,
+      workspace_id: target.workspace_id,
+    });
+    const status = await deliverDeferredReply(
+      { db, adapter, enqueueReply: chatReplyEnqueuer(() => opts.boss) },
+      workspace.id,
+      data,
+    );
+    log.queue.job.completed({
+      msg: "chat reply delivery completed",
+      queue: CHAT_EVENT_QUEUE,
+      job_id: job.id,
+      platform,
+      status,
+    });
+  } finally {
+    finishTenantWork();
+  }
+}
+
 async function handleOne(job: Job<ChatEventJob>, opts: RegisterChatEventOptions): Promise<void> {
   const { db, chatRegistry } = opts;
+  const queued = ChatReplyJobSchema.safeParse(job.data);
+  if (queued.success) return deliverQueuedReply(job, queued.data, opts);
   const validation = ChatEventJobSchema.safeParse(job.data);
   if (!validation.success) {
     logger.warn({
@@ -173,6 +255,7 @@ async function handleOne(job: Job<ChatEventJob>, opts: RegisterChatEventOptions)
   const finishTenantWork = beginTenantWork(workspace.tenant_id);
   try {
     await assertTenantActive(workspace.tenant_id, db);
+    const adapter = await adapterFor(opts, workspace.tenant_id, event);
     if (event.event_key) {
       const fresh = await markChatEventSeen(db, {
         tenant_id: workspace.tenant_id,
@@ -211,31 +294,11 @@ async function handleOne(job: Job<ChatEventJob>, opts: RegisterChatEventOptions)
       }
     }
 
-    const key = {
-      tenant_id: workspace.tenant_id,
-      platform: event.platform,
-      workspace_id: event.workspace_id,
-    };
-    let adapter = chatRegistry.get(key);
-    if (event.platform === "telegram" && adapter instanceof TelegramGateway) {
-      const botId = event.workspace_id.split(":", 1)[0] ?? "";
-      const bot = await withSystemScope(db, "check current Telegram adapter", (tx) =>
-        findTelegramBot(tx, workspace.tenant_id, botId),
-      );
-      if (!bot || bot.vault_item_id !== adapter.vault_item_id) adapter = null;
-    }
-    if (!adapter) {
-      await ensureChatRegistryHydrated(db, chatRegistry, { force: true });
-      adapter = chatRegistry.get(key);
-    }
-    if (!adapter) {
-      throw new Error(
-        `chat.event: no adapter registered for tenant=${workspace.tenant_id} platform=${event.platform} workspace=${event.workspace_id}`,
-      );
-    }
-
     try {
-      const outcome = await handleChatEvent({ db, adapter }, event);
+      const outcome = await handleChatEvent(
+        { db, adapter, enqueueReply: chatReplyEnqueuer(() => opts.boss) },
+        event,
+      );
       log.queue.job.completed({
         msg: "chat.event job completed",
         queue: CHAT_EVENT_QUEUE,
