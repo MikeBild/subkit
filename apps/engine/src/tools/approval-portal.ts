@@ -1,11 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
 import { decryptSecret, encryptSecret } from "../crypto/index.ts";
 import type { Db, Executor } from "../db/client.ts";
 import { withSystemScope, withTenantScope } from "../db/index.ts";
 import { systemAccounts, toolApprovals, users } from "../db/schema/index.ts";
 import { CallerContextSchema } from "../execution/caller-context.ts";
 import { sha256Hex } from "../identity/api-key.ts";
+import type { ApprovalChange, ProposalSurface } from "../identity/index.ts";
 import { engineUrlFromConfig } from "../llm/runtime-context.ts";
 import { logger } from "../logging/index.ts";
 import { type ApprovalAction, ApprovalActionSchema } from "./approval-action.ts";
@@ -53,8 +55,59 @@ export interface ApprovalWouldWrite {
   readonly url: string | null;
 }
 
+const Mode = z.enum(["ask", "allow"]);
+const ModeOrDefault = z.enum(["ask", "allow", "default"]);
+const RuleRow = z.object({
+  class: z.literal("egress").optional(),
+  area: z.string(),
+  connector_id: z.string().nullable(),
+  operation: z.string().nullable(),
+  mode: Mode,
+});
+const ApprovalChangeSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("rules"),
+    base_revision: z.number().int(),
+    rules: z.array(RuleRow),
+    adopt: z.array(z.string()),
+    changes: z.array(
+      z.object({
+        rule_id: z.string(),
+        class: z.enum(["operational", "egress"]),
+        area: z.string(),
+        connector_id: z.string().nullable(),
+        operation: z.string().nullable(),
+        from: ModeOrDefault,
+        to: ModeOrDefault,
+      }),
+    ),
+  }),
+  z.object({
+    kind: z.literal("classes"),
+    base: z.record(z.string(), Mode),
+    next: z.record(z.string(), Mode),
+    changes: z.array(z.object({ class: z.string(), from: Mode, to: Mode })),
+  }),
+]);
+const ApprovalChangePreviewSchema = z.object({
+  change: ApprovalChangeSchema,
+  summary: z.string(),
+  proposed_by: z.object({ id: z.string(), label: z.string() }),
+  proposed_via: z.enum(["mcp", "cli", "http"]),
+  labels: z.record(z.string(), z.string()),
+});
+
+export interface ApprovalChangePreview {
+  readonly change: ApprovalChange;
+  readonly summary: string;
+  readonly proposed_by: { readonly id: string; readonly label: string };
+  readonly proposed_via: ProposalSurface;
+  readonly labels: Readonly<Record<string, string>>;
+}
+
 export interface ApprovalPreview {
   readonly would_write: readonly ApprovalWouldWrite[];
+  readonly approval_change?: ApprovalChangePreview;
   readonly prepared_workflow?: PreparedWorkflowBinding;
   readonly direct_connector?: DirectConnectorBinding;
   readonly subject?: ApprovalSubject;
@@ -252,17 +305,20 @@ export function decryptPreview(row: {
       direct_connector?: unknown;
       subject?: unknown;
       action?: unknown;
+      approval_change?: unknown;
     };
     const binding = PreparedWorkflowBindingSchema.safeParse(parsed.prepared_workflow);
     const direct = DirectConnectorBindingSchema.safeParse(parsed.direct_connector);
     const subject = ApprovalSubjectSchema.safeParse(parsed.subject);
     const action = ApprovalActionSchema.safeParse(parsed.action);
+    const change = ApprovalChangePreviewSchema.safeParse(parsed.approval_change);
     return {
       would_write: normalizeWouldWrite(parsed.would_write),
       ...(binding.success ? { prepared_workflow: binding.data } : {}),
       ...(direct.success ? { direct_connector: direct.data } : {}),
       ...(subject.success ? { subject: subject.data } : {}),
       ...(action.success ? { action: action.data } : {}),
+      ...(change.success ? { approval_change: change.data } : {}),
     };
   } catch (err) {
     logger.error({

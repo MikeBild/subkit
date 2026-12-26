@@ -4,6 +4,7 @@ import { tenants } from "../db/schema/index.ts";
 import { localModelTools } from "../identity/local-model-probe.ts";
 import { workspaceAccessFor } from "../llm/runtime/workspace-access.ts";
 import type { TenantReader } from "./attention-readers.ts";
+import { readRetiringModels } from "./model-retirement-attention.ts";
 
 export const AI_SETTINGS_HREF = "/cockpit/settings?area=ai";
 
@@ -55,7 +56,7 @@ export function aiAttentionReason(input: {
   return input.tools().then((tools) => (tools === false ? "model_tools_missing" : null));
 }
 
-export const readAiAccess: TenantReader = async (db, tenantId) => {
+export const readAiAccess: TenantReader = async (db, tenantId, now) => {
   const [tenant] = await db
     .select({ origin: tenants.origin })
     .from(tenants)
@@ -74,5 +75,8 @@ export const readAiAccess: TenantReader = async (db, tenantId) => {
     tools: async () =>
       route || access.provider !== "openai" ? tools : localModelTools(db, tenantId, access.model),
   });
-  return reason ? [settingsItem(tenantId, reason)] : [];
+  if (reason === "ai_access_missing" || reason === "ai_test_responses")
+    return [settingsItem(tenantId, reason)];
+  const retiring = await readRetiringModels(db, tenantId, access.provider, now);
+  return [...(reason ? [settingsItem(tenantId, reason)] : []), ...retiring];
 };

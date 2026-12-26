@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import { FINAL_RUN_CARD_PATH, FINAL_RUN_LINK_TOOL } from "@shared/final-run-link.ts";
+import {
+  applyApprovalProposal,
+  isRejection,
+  WORKSPACE_APPROVAL_CHANGE_TOOL,
+} from "../../api/index.ts";
 import { cockpitInstallationIdFromPath } from "../../auth/index.ts";
 import { getConfig } from "../../config/loader.ts";
 import {
@@ -40,10 +45,12 @@ import { approvalCopy, approvalDenialCopy } from "./tool-approval-copy.ts";
 import {
   answeredResult,
   buildApprovalDecisionHtml,
+  type DecisionResult,
   decidedResult,
   decisionResultPage,
   expiredResult,
   problemResult,
+  WORKSPACE_APPROVALS_HREF,
 } from "./tool-approval-ui.ts";
 
 function sha256Hex(value: string): string {
@@ -149,6 +156,51 @@ async function answeredPage(db: Db, view: ApprovalPortalView, look: PageLook) {
     db,
   );
   return decisionResultPage(look, answeredResult(view, look, conversationId));
+}
+
+async function applyProposalOnApprove(
+  db: Db,
+  view: ApprovalPortalView,
+  approver_id: string,
+  look: PageLook,
+): Promise<DecisionResult | null> {
+  const words = approvalCopy(look.locale).ruleChange;
+  const rules = { href: WORKSPACE_APPROVALS_HREF, label: words.openRules };
+  if (!(await isEgressAdministrator(db, view.tenant_id, approver_id)))
+    return {
+      ...problemResult(look, { title: words.adminOnlyTitle, sentence: words.adminOnly }),
+      status: 403,
+    };
+  const proposal = view.preview?.approval_change;
+  if (view.state !== "pending" || !proposal) return null;
+  const outcome = await applyApprovalProposal(db, {
+    tenant_id: view.tenant_id,
+    approval_id: view.approval_id,
+    approver_id,
+    proposal,
+  });
+  if (!isRejection(outcome)) return null;
+  logger.warn({
+    module: "tool_approvals",
+    action: "approval.portal.proposal_not_applied",
+    msg: "an approved workspace approval proposal could not be applied",
+    approval_id: view.approval_id,
+    tenant_id: view.tenant_id,
+    user_id: approver_id,
+    error_code: outcome.code,
+  });
+  if (outcome.status === 409)
+    return {
+      ...problemResult(look, { title: words.staleTitle, sentence: words.stale }),
+      next: words.staleNext,
+      status: 409,
+      action: rules,
+    };
+  return {
+    ...problemResult(look, { title: words.invalidTitle, sentence: outcome.message }),
+    status: 422,
+    action: rules,
+  };
 }
 
 export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
@@ -328,6 +380,14 @@ export function registerToolApprovalRoutes(app: OpenAPIHono<AppEnv>): void {
         problemResult(look, { sentence: taskRunRefusalCopy(refusal, look.locale) }),
       );
       return c.body(html, status, HTML_HEADERS);
+    }
+
+    if (decision === "approve" && view.tool === WORKSPACE_APPROVAL_CHANGE_TOOL) {
+      const refused = await applyProposalOnApprove(db, view, granted_by_user_id, look);
+      if (refused) {
+        const { html, status } = decisionResultPage(look, refused);
+        return c.body(html, status, HTML_HEADERS);
+      }
     }
 
     const inRunTrace = <T>(work: () => Promise<T>): Promise<T> =>

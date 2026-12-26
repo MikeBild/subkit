@@ -61,13 +61,28 @@ export type BrowserPressArgs = z.infer<typeof BrowserPressArgsSchema>;
 
 export const BROWSER_TEXT_MAX = 10_000;
 
+export const TYPED_KEYS_REFUSAL =
+  "Typed text cannot contain line breaks or tabs, because they press Enter or Tab. Set the whole value instead, or press the key as its own step.";
+
+export function pressesNoKey(text: string): boolean {
+  return !/[\n\r\t]/u.test(text);
+}
+
 export const BrowserFillArgsSchema = z.discriminatedUnion("mode", [
   z
     .object({
       ...common,
-      mode: z.enum(["fill", "type"]),
+      mode: z.literal("fill"),
       ref: BrowserRefSchema,
       text: z.string().max(BROWSER_TEXT_MAX),
+    })
+    .strict(),
+  z
+    .object({
+      ...common,
+      mode: z.literal("type"),
+      ref: BrowserRefSchema,
+      text: z.string().max(BROWSER_TEXT_MAX).refine(pressesNoKey, TYPED_KEYS_REFUSAL),
     })
     .strict(),
   z

@@ -77,6 +77,15 @@ describe("browser command arguments", () => {
     ).toBe(false);
   });
 
+  test("typed text cannot press Enter or Tab, a whole value may span lines", () => {
+    for (const text of ["Ada\n", "a\tb", "a\r"]) {
+      expect(BrowserFillArgsSchema.safeParse({ mode: "type", ref: "e1", text }).success).toBe(
+        false,
+      );
+      expect(BrowserFillArgsSchema.safeParse({ mode: "fill", ref: "e1", text }).success).toBe(true);
+    }
+  });
+
   test("wait is bounded, extract and download name their target", () => {
     expect(BrowserWaitArgsSchema.parse({ for: "load" })).toEqual({ for: "load", state: "load" });
     expect(BrowserWaitArgsSchema.safeParse({ for: "ms", ms: 30_001 }).success).toBe(false);
