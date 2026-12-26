@@ -263,6 +263,10 @@ const MESSAGES = {
     de: "Der Zeitplan wurde nach wiederholten Fehlern pausiert.",
     en: "The schedule was paused after repeated failures.",
   },
+  "notify.reason.schedule_timezone_invalid": {
+    de: "Der Zeitplan startet nie, weil seine Zeitzone unbekannt ist.",
+    en: "The schedule never starts because its time zone is unknown.",
+  },
   "notify.reason.schedule_runs_missed": {
     de: "Geplante Runs sind ausgefallen.",
     en: "Planned runs did not happen.",
@@ -342,6 +346,10 @@ const MESSAGES = {
   "notify.reason.ai_access_missing": {
     de: "Der KI-Zugang fehlt.",
     en: "The AI access is missing.",
+  },
+  "notify.reason.model_retiring": {
+    de: "Der Anbieter schaltet ein KI-Modell ab, das du nutzt.",
+    en: "The provider is shutting down an AI model you use.",
   },
   "notify.reason.model_tools_missing": {
     de: "Das lokale Modell kann keine Aktionen ausführen.",

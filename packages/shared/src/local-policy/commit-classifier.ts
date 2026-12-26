@@ -1,4 +1,5 @@
 import { holdsHiddenValue } from "../device/hidden-value.ts";
+import { CLOSE_ACCOUNT_WORDS_DE, EXPOSURE_WORDS_DE } from "../i18n/click-words.ts";
 import { CONSENT_FILLER_WORDS } from "../i18n/consent-words.ts";
 
 export type BrowserActionClass = "read" | "prepare" | "commit";
@@ -151,8 +152,25 @@ export const COMMIT_TERMS_LIST: readonly string[] = [
   "aktualisier",
   "übernehmen",
   "zurücksetzen",
+  "move (?:[\\p{L}\\p{N}]+ ){0,3}to (?:the )?(?:trash|bin)(?!\\p{L})",
+  "in den papierkorb",
+  "leave(?!\\p{L})",
+  "verlassen",
+  "austreten",
+  "go live(?!\\p{L})",
+  "live schalten",
+  "close (?:my |the |your |this )?account",
+  ...CLOSE_ACCOUNT_WORDS_DE,
 ];
 const COMMIT_TERMS = words(COMMIT_TERMS_LIST);
+
+export const EXPOSURE_TERMS_LIST: readonly string[] = [
+  "public(?!\\p{L})",
+  "anyone (?:with|on|can)(?!\\p{L})",
+  "everyone(?!\\p{L})",
+  ...EXPOSURE_WORDS_DE,
+];
+const EXPOSURE_TERMS = words(EXPOSURE_TERMS_LIST);
 
 export const DESTRUCTIVE_TERMS_LIST: readonly string[] = [
   "delete",
@@ -284,15 +302,7 @@ export const CONSENT_SPOILERS_LIST: readonly string[] = [
 const CONSENT_SPOILERS = words(CONSENT_SPOILERS_LIST);
 const PRICE = /(?:[€$£]|\b(?:eur|usd|gbp|chf)\b)\s*\d|\d\s*(?:[€$£]|(?:eur|usd|gbp|chf|euro)\b)/u;
 
-export const SEARCH_NAMES_LIST: readonly string[] = [
-  "search",
-  "suche",
-  "suchen",
-  "find",
-  "finden",
-  "go",
-  "los",
-];
+export const SEARCH_NAMES_LIST: readonly string[] = ["search", "suche", "suchen", "find", "finden"];
 const SEARCH_NAMES = words(SEARCH_NAMES_LIST);
 
 export const PREPARE_NAMES_LIST: readonly string[] = [
@@ -303,6 +313,8 @@ export const PREPARE_NAMES_LIST: readonly string[] = [
   "warenkorb",
   "einkaufswagen",
   "add to bag",
+  "weiter einkaufen",
+  "continue shopping",
   "merken",
   "wishlist",
   "merkliste",
@@ -313,25 +325,7 @@ export const PREPARE_NAMES_LIST: readonly string[] = [
   "sortier",
   "show",
   "anzeigen",
-  "more",
-  "mehr",
-  "less",
-  "weniger",
   "load more",
-  "next",
-  "weiter",
-  "previous",
-  "zurück",
-  "back",
-  "vorherige",
-  "nächste",
-  "close",
-  "schließen",
-  "dismiss",
-  "cancel",
-  "abbrechen",
-  "open",
-  "öffnen",
   "expand",
   "collapse",
   "ausklappen",
@@ -349,10 +343,67 @@ export const PREPARE_NAMES_LIST: readonly string[] = [
   "hilfe",
   "copy",
   "kopieren",
+];
+const PREPARE_NAMES = words(PREPARE_NAMES_LIST);
+
+export const WHOLE_PREPARE_NAMES_LIST: readonly string[] = [
+  "go",
+  "los",
+  "next",
+  "weiter",
+  "previous",
+  "zurück",
+  "back",
+  "vorherige",
+  "nächste",
+  "close",
+  "schließen",
+  "dismiss",
+  "cancel",
+  "abbrechen",
+  "open",
+  "öffnen",
+  "more",
+  "mehr",
+  "less",
+  "weniger",
   "select",
   "auswählen",
 ];
-const PREPARE_NAMES = words(PREPARE_NAMES_LIST);
+const HARMLESS_OBJECTS_LIST: readonly string[] = [
+  "dialog",
+  "window",
+  "popup",
+  "panel",
+  "sidebar",
+  "tab",
+  "banner",
+  "page",
+  "step",
+  "slide",
+  "image",
+  "month",
+  "week",
+  "day",
+  "results",
+  "options",
+  "fenster",
+  "seitenleiste",
+  "leiste",
+  "hinweis",
+  "seite",
+  "schritt",
+  "bild",
+  "monat",
+  "woche",
+  "tag",
+  "ergebnisse",
+  "optionen",
+];
+const WHOLE_PREPARE_NAMES = new RegExp(
+  `^(?:(?:the|this|den|das|die|dieses|diesen|diese) )?(?:(?:${HARMLESS_OBJECTS_LIST.join("|")}) )?(?:${WHOLE_PREPARE_NAMES_LIST.join("|")})(?: (?:(?:the|this) )?(?:${HARMLESS_OBJECTS_LIST.join("|")}))?[\\s.…›»→>]*$`,
+  "u",
+);
 
 export const PREPARE_ROLES: ReadonlySet<string> = new Set([
   "tab",
@@ -366,8 +417,6 @@ export const PREPARE_ROLES: ReadonlySet<string> = new Set([
   "slider",
   "spinbutton",
   "listbox",
-  "menuitemradio",
-  "menuitemcheckbox",
   "scrollbar",
 ]);
 
@@ -386,6 +435,9 @@ export const COMMIT_PATH_SEGMENTS: readonly string[] = [
   "order",
   "purchase",
   "confirm",
+  "accept",
+  "approve",
+  "activate",
   "abmelden",
   "loeschen",
   "löschen",
@@ -394,7 +446,7 @@ export const COMMIT_PATH_SEGMENTS: readonly string[] = [
 ];
 
 const COMMIT_PATH = new RegExp(
-  `(?:^|[/_\\-.?=&])(?:${COMMIT_PATH_SEGMENTS.join("|")})(?:$|[/_\\-.?=&])`,
+  `(?:^|[/_\\-.?=&])(?:${COMMIT_PATH_SEGMENTS.join("|")})(?:$|[/_\\-.?=&#])`,
 );
 
 export const PREPARE_KEYS: ReadonlySet<string> = new Set([
@@ -429,6 +481,10 @@ export function hasCommitPath(url: string): boolean {
   return COMMIT_PATH.test(url.toLowerCase());
 }
 
+function runsScript(href: string): boolean {
+  return /#!?$/u.test(href);
+}
+
 function classifyLink(target: BrowserActionTarget, name: string): BrowserActionClass {
   const href = (target.href ?? "").trim();
   if (href === "" || /^javascript:/i.test(href)) return "commit";
@@ -456,7 +512,7 @@ function classifyCheck(
   name: string,
   role: string,
 ): BrowserActionClass {
-  if (TERMS_TERMS.test(name)) return "commit";
+  if (TERMS_TERMS.test(name) || EXPOSURE_TERMS.test(name)) return "commit";
   const container = holdsHiddenValue(target.container) ? "" : text(target.container);
   if (CONSENT_TERMS.test(`${name} ${container}`)) return "prepare";
   return role === "switch" ? "commit" : "prepare";
@@ -497,6 +553,10 @@ function isConsentChoice(target: BrowserActionTarget, name: string): boolean {
   return !CONSENT_SPOILERS.test(container) && !PRICE.test(container);
 }
 
+function isHarmlessName(name: string): boolean {
+  return SEARCH_NAMES.test(name) || PREPARE_NAMES.test(name) || WHOLE_PREPARE_NAMES.test(name);
+}
+
 function classifyClick(
   target: BrowserActionTarget,
   name: string,
@@ -505,11 +565,12 @@ function classifyClick(
   if (isConsentChoice(target, name)) return "prepare";
   if (isSearchContext(target, role) && isGetMethod(target.form_method)) return "prepare";
   if (COMMIT_TERMS.test(name)) return "commit";
-  if (role === "link" || (target.href ?? "") !== "") return classifyLink(target, name);
+  const href = (target.href ?? "").trim();
+  if (href !== "" ? !runsScript(href) : role === "link") return classifyLink(target, name);
+  if (EXPOSURE_TERMS.test(name) || hasCommitPath(href)) return "commit";
   if (submitsForm(target, role)) return classifyFormSubmit(target);
-  if (PREPARE_ROLES.has(role) || role === "menuitem") return "prepare";
-  if (target.expands === true) return "prepare";
-  return SEARCH_NAMES.test(name) || PREPARE_NAMES.test(name) ? "prepare" : "commit";
+  if (PREPARE_ROLES.has(role) || target.expands === true) return "prepare";
+  return isHarmlessName(name) ? "prepare" : "commit";
 }
 
 function classifyKey(target: BrowserActionTarget, name: string, role: string): BrowserActionClass {
@@ -583,6 +644,10 @@ export const DELETION_TERMS_LIST: readonly string[] = [
   "entfern",
   "verwerfen",
   "papierkorb leeren",
+  "move (?:[\\p{L}\\p{N}]+ ){0,3}to (?:the )?(?:trash|bin)(?!\\p{L})",
+  "in den papierkorb",
+  "close (?:my |the |your |this )?account",
+  ...CLOSE_ACCOUNT_WORDS_DE,
 ];
 const DELETION_TERMS = words(DELETION_TERMS_LIST);
 
@@ -607,6 +672,10 @@ export const SENDING_TERMS_LIST: readonly string[] = [
   "veröffentlich",
   "posten",
   "einreichen",
+  "go live(?!\\p{L})",
+  "live schalten",
+  "anyone with(?!\\p{L})",
+  "make public(?!\\p{L})",
 ];
 const SENDING_TERMS = words(SENDING_TERMS_LIST);
 

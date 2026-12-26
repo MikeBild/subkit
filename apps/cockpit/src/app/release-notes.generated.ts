@@ -3,7 +3,7 @@ export type ReleaseNotes = { version: string; notes: string[]; highlights: strin
 export type PendingNotes = { version: string | null; notes: string[]; highlights: string[] | null };
 
 export const RELEASE_HISTORY: { source: string; releases: ReleaseNotes[]; unpublished: PendingNotes; highlights: Record<string, string[]> } = {
-  "source": "b682e2a6ea1c915864dc965317e5d5892286ad37",
+  "source": "a4d9f556acb9d969ed0bb8b99f59477182bcf0c5",
   "releases": [
     {
       "version": "v1.0.0",

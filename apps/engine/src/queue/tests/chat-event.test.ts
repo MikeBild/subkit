@@ -5,7 +5,13 @@ import { SYSTEM_TENANT_ID } from "../../audit/types.ts";
 import { ChatAdapterRegistry } from "../../chat/registry.ts";
 import type { ChatDelivery, ChatEvent, ChatPlatform } from "../../chat/types.ts";
 import { auditLog } from "../../db/schema/audit.ts";
-import { chatEventsSeen, chatIdentities, chatWorkspaces, users } from "../../db/schema/index.ts";
+import {
+  chatEventsSeen,
+  chatIdentities,
+  chatWorkspaces,
+  conversationMessages,
+  users,
+} from "../../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../../db/tests/setup.ts";
 import { resetMockProvider } from "../../llm/mock-provider.ts";
 import { builtinRoleId } from "../../rbac/roles.ts";
@@ -22,7 +28,14 @@ const detBytes = (n: number): Buffer => Buffer.from(nextHex(n), "hex");
 class RecordingSlackAdapter {
   readonly platform: ChatPlatform = "slack";
   sends: ChatDelivery[] = [];
+  refused: ChatDelivery[] = [];
+  refuseNext = false;
   async send(d: ChatDelivery) {
+    if (this.refuseNext) {
+      this.refuseNext = false;
+      this.refused.push(d);
+      throw new Error("the channel is unreachable");
+    }
     this.sends.push(d);
     return { platform_message_id: `m-${this.sends.length}` };
   }
@@ -156,6 +169,36 @@ describe("queue: chat.event worker", () => {
       await new Promise((r) => setTimeout(r, 100)); // allow-wall-clock: poll cadence
     }
     expect(replayRow).toBeTruthy();
+  }, 90_000);
+
+  test("a reply the channel refuses once is delivered later, without a second turn", async () => {
+    adapter.refuseNext = true;
+    await boss.send(CHAT_EVENT_QUEUE, {
+      event: {
+        platform: "slack",
+        workspace_id: "T_HANDLER",
+        channel_id: "C_REFUSED",
+        thread_id: "1700000006.000100",
+        user_id: "U_HANDLER",
+        kind: "mention",
+        text: "<@UBOT> say hi once",
+        event_key: "Ev_REFUSED_1",
+        raw: {},
+      } satisfies ChatEvent,
+    });
+    const delivered = () => adapter.sends.filter((d) => d.channel_id === "C_REFUSED");
+    // allow-wall-clock: real-time polling for the deferred delivery
+    const deadline = Date.now() + 60_000;
+    while (Date.now() < deadline && delivered().length === 0)
+      await new Promise((r) => setTimeout(r, 100)); // allow-wall-clock: poll cadence
+    await new Promise((r) => setTimeout(r, 500)); // allow-wall-clock: settle for a (wrong) second send
+    expect(adapter.refused).toHaveLength(1);
+    expect(delivered().map((d) => d.text)).toEqual([adapter.refused[0]?.text]);
+    const turns = await testDb.db
+      .select()
+      .from(conversationMessages)
+      .where(eq(conversationMessages.role, "user"));
+    expect(turns.filter((m) => JSON.stringify(m.content).includes("say hi once"))).toHaveLength(1);
   }, 90_000);
 
   test("unknown workspace: drops job + writes SYSTEM_TENANT_ID denied audit", async () => {

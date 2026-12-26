@@ -6,6 +6,7 @@ import {
   type ChatEvent,
   type ChatPlatform,
   type ChatSyncResult,
+  type EnqueueChatReply,
   ensureChatRegistryHydrated,
   runChatTurnSync,
   slackRoutingKey,
@@ -19,12 +20,14 @@ import type { AppEnv } from "../openapi.ts";
 interface ChatRoutesDeps {
   registry: ChatAdapterRegistry;
   enqueue?: (job: { event: ChatEvent }) => Promise<void>;
+  enqueueReply?: EnqueueChatReply;
   systemTenantId?: string;
   runSyncTurn?: (args: {
     db: Db;
     adapter: ChannelGateway;
     event: ChatEvent;
     timeoutMs: number;
+    enqueueReply?: EnqueueChatReply;
   }) => Promise<ChatSyncResult>;
 }
 
@@ -103,7 +106,13 @@ async function ingest(
     ) {
       const runSync = deps.runSyncTurn ?? runChatTurnSync;
       const timeoutMs = getConfig().platform.googlechat.sync_turn_timeout_ms;
-      const sync = await runSync({ db, adapter: gateway, event, timeoutMs });
+      const sync = await runSync({
+        db,
+        adapter: gateway,
+        event,
+        timeoutMs,
+        ...(deps.enqueueReply ? { enqueueReply: deps.enqueueReply } : {}),
+      });
       if (sync.deliver === "sync") {
         syncReply = json({ text: sync.text });
         return;
