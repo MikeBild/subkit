@@ -7002,6 +7002,23 @@
         "cli-retain-last-complete-local-copy-during-interrupted-download"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14498-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14498/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-vault-reveal-requires-confirmation-and-audits",
+        "cli-workflow-result-prefers-declared-markdown-over-fallback"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -8100,16 +8117,17 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Add a synthetic value via stdin. Attempt reveal without confirmation, then explicitly confirm and read item activity and audit history over HTTP.",
       "expected": "A secret is masked in metadata, reveal without confirmation discloses nothing and adds no reveal event, and the confirmed reveal records exactly one correlated event.",
-      "readback": "HTTP metadata withheld the value. Refusal returned no secret and no reveal event. The confirmed value matched and HTTP returned one reveal in item activity and one matching audit entry.",
+      "readback": "Live run on main (launcher-qa14498-cli): vault add from stdin printed no value and the independent administrator read HTTP metadata naming only the token field. vault reveal without --yes exited 1, printed no value and sent no reveal request; item activity and the audit log held no reveal. The confirmed reveal printed the stored value, and HTTP then returned exactly one reveal in item activity and the same single audit entry, recorded for the CLI caller and their API key within the reveal.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/lifecycle/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14498/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A secret is masked in metadata, reveal without confirmation discloses nothing and adds no reveal event, and the confirmed reveal records exactly one correlated event."
-      ]
+      ],
+      "suite": "launcher-qa14498-cli"
     },
     {
       "id": "cli-workflow-result-prefers-declared-markdown-over-fallback",
@@ -8119,16 +8137,17 @@
       "given": "Signed v12.1.6 Linux CLI and Engine with isolated signed Compose services and synthetic data.",
       "action": "Run an approved workflow with a declared text/markdown field and a competing result_markdown field, then reopen the stored report through a separate authenticated HTTP identity.",
       "expected": "When a successful run emits both a declared text/markdown field and result_markdown, the stored report is the declared field.",
-      "readback": "The CLI saw both fields in the execution output. The independent HTTP reader saw the declared multilingual text as the stored Markdown result with no truncation.",
+      "readback": "Live run on main (launcher-qa14498-cli): the CLI run output carried both the declared summary and result_markdown. The separately invited administrator reopened the succeeded run over HTTP and read the declared multilingual summary as result_markdown with result_markdown_truncated false; executions result --json showed the same text.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round4.mjs",
-        "line": 111
+        "path": "qa/cli/qa14498/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "When a successful run emits both a declared text/markdown field and result_markdown, the stored report is the declared field."
-      ]
+      ],
+      "suite": "launcher-qa14498-cli"
     },
     {
       "id": "connector-cli-maintain-saved-metadata",

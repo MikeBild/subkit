@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 116 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 118 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -60,8 +60,8 @@
 | [cli-support-repair-setup-and-confirm-new-diagnosis](cli-support-repair-setup-and-confirm-new-diagnosis.md) | Setup-Blocker beheben und Diagnose neu verifizieren | automated |
 | [cli-switch-active-profile-route-colliding-workflow](cli-switch-active-profile-route-colliding-workflow.md) | Aktives CLI-Profil bei gleichen Workflow-Namen sicher wechseln | automated |
 | [cli-vault-attach-documented-comma-separated-headers](cli-vault-attach-documented-comma-separated-headers.md) | Configure two separate named credential headers with the documented comma format | spec only |
-| [cli-vault-reveal-requires-confirmation-and-audits](cli-vault-reveal-requires-confirmation-and-audits.md) | Reveal a Vault value only after confirmation and audit that reveal | spec only |
-| [cli-workflow-result-prefers-declared-markdown-over-fallback](cli-workflow-result-prefers-declared-markdown-over-fallback.md) | Store the declared Markdown result when a fallback field is also present | spec only |
+| [cli-vault-reveal-requires-confirmation-and-audits](cli-vault-reveal-requires-confirmation-and-audits.md) | Reveal a Vault value only after confirmation and audit that reveal | automated |
+| [cli-workflow-result-prefers-declared-markdown-over-fallback](cli-workflow-result-prefers-declared-markdown-over-fallback.md) | Store the declared Markdown result when a fallback field is also present | automated |
 | [connector-cli-maintain-saved-metadata](connector-cli-maintain-saved-metadata.md) | Connector-Metadaten per CLI pflegen | spec only |
 | [cross-cli-connector-delete-preserves-similarly-named-sibling](cross-cli-connector-delete-preserves-similarly-named-sibling.md) | Remove the selected connector by ID and retain a similarly named sibling | automated |
 | [cross-cli-connector-disable-enable-keeps-configuration](cross-cli-connector-disable-enable-keeps-configuration.md) | Pause and resume one connector without replacing its saved configuration | automated |
