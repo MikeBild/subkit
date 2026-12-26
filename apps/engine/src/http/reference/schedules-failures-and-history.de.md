@@ -150,6 +150,8 @@ Gut zu wissen:
 - Wiederholt sich derselbe Grund, fasst SubKit die Termine in einem Eintrag zusammen. „Steht für 12 Termine“ nennt die Zahl.
 - Der Verlauf reicht 90 Tage zurück. Ältere Einträge löscht SubKit.
 - Ein Zeitplan, der häufiger als einmal pro Minute läuft, schreibt für pünktliche Runs keinen Eintrag. Ein nachgeholter Run, der verpasste Zeiten vertritt, wird trotzdem erfasst.
+- Geplante Zeiten eines Workflows oder einer Aufgabe, die seit dem letzten erfolgreichen geplanten Run übersprungen oder gehalten wurden, erscheinen als ein Punkt im **Eingang**, mit ihrer Zahl und ihren Gründen. Der Punkt verschwindet nach dem nächsten erfolgreichen geplanten Run. Ein pausierter Zeitplan, eine pausierte Aufgabe oder ein gescheiterter Run zeigt stattdessen seinen eigenen Punkt.
+- Ein verspäteter geplanter Run sagt das auch dort, wo er dich als Chat-Benachrichtigung oder im lokalen Eingang von `subkit` erreicht: „Run erfolgreich“ und „Ergebnis liegt vor“ tragen denselben Satz wie der Run, zum Beispiel „3 Stunden später als geplant gelaufen. 2 frühere geplante Runs sind darin zusammengefasst.“, in der Sprache des Workspace.
 
 ### Eine Freigabe erneuern, bevor sie endet
 

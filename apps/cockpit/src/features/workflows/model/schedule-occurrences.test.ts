@@ -25,6 +25,10 @@ const REASONS = [
   "grant_required",
   "grant_expired",
   "previous_run_active",
+  "grant_exhausted",
+  "grant_fingerprint_mismatch",
+  "owner_unavailable",
+  "ai_access_missing",
 ];
 
 describe("schedule occurrences", () => {

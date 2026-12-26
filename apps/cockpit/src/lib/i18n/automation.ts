@@ -159,6 +159,14 @@ export const automationEn = {
   "scheduleHistory.reason.grant_expired":
     "On hold: the standing permission has ended. Renew it and the schedule runs again.",
   "scheduleHistory.reason.previous_run_active": "Skipped: the previous run was still going.",
+  "scheduleHistory.reason.grant_exhausted":
+    "On hold: the standing permission has no runs left. Extend it and the schedule runs again.",
+  "scheduleHistory.reason.grant_fingerprint_mismatch":
+    "On hold: the task changed since its standing permission was given. Give it again and the schedule runs again.",
+  "scheduleHistory.reason.owner_unavailable":
+    "On hold: the person who owns the task is no longer available. An admin can hand it over.",
+  "scheduleHistory.reason.ai_access_missing":
+    "On hold: no AI provider is set up. Set one up and the schedule runs again.",
   "scheduleAutoPause.title": "Schedule paused automatically",
   "scheduleAutoPause.body": "{count} failures in a row with the same cause, no run since {date}.",
   "scheduleAutoPause.meansApproval": "Renew the approval, then resume.",
@@ -369,6 +377,14 @@ export const automationDe: Record<keyof typeof automationEn, string> = {
     "Angehalten: Die Dauererlaubnis ist abgelaufen. Erneuere sie, dann läuft der Zeitplan weiter.",
   "scheduleHistory.reason.previous_run_active":
     "Übersprungen: Der vorherige Run war noch nicht fertig.",
+  "scheduleHistory.reason.grant_exhausted":
+    "Angehalten: Die Dauererlaubnis hat keine Runs mehr übrig. Erweitere sie, dann läuft der Zeitplan weiter.",
+  "scheduleHistory.reason.grant_fingerprint_mismatch":
+    "Angehalten: Die Aufgabe wurde seit der Dauererlaubnis geändert. Erteile sie neu, dann läuft der Zeitplan weiter.",
+  "scheduleHistory.reason.owner_unavailable":
+    "Angehalten: Die Person, der die Aufgabe gehört, ist nicht mehr verfügbar. Eine Administratorin oder ein Administrator kann sie übergeben.",
+  "scheduleHistory.reason.ai_access_missing":
+    "Angehalten: Es ist kein KI-Anbieter eingerichtet. Richte einen ein, dann läuft der Zeitplan weiter.",
   "scheduleAutoPause.title": "Zeitplan automatisch pausiert",
   "scheduleAutoPause.body":
     "{count} Fehlschläge in Folge mit derselben Ursache, seit {date} kein Run.",

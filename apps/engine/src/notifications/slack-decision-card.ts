@@ -7,10 +7,7 @@ import {
   safeCockpitPath,
   tenantLanguage,
 } from "../chat/index.ts";
-import {
-  type SlackDecisionCopy,
-  slackDecisionCopy,
-} from "../chat/public/decision-copy.ts";
+import { type SlackDecisionCopy, slackDecisionCopy } from "../chat/public/decision-copy.ts";
 import { getConfig } from "../config/index.ts";
 import type { Db } from "../db/index.ts";
 import { readLateRunNote } from "./late-run-note.ts";

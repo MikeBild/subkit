@@ -298,6 +298,56 @@ export async function readMissedScheduleRuns(
   }));
 }
 
+export interface MissedTaskRuns {
+  readonly task_id: string;
+  readonly count: number;
+  readonly since: string;
+  readonly reasons: readonly string[];
+}
+
+export async function readMissedTaskRuns(
+  db: Db,
+  tenant_id: string,
+  task_ids: readonly string[],
+): Promise<Map<string, MissedTaskRuns>> {
+  if (task_ids.length === 0) return new Map();
+  const result = await db.execute(sql`
+    SELECT missed.task_id, SUM(missed.skipped_count)::int AS count, MIN(missed.due_at) AS since,
+           array_remove(array_agg(DISTINCT missed.reason_code), NULL) AS reasons
+      FROM subkit.schedule_occurrences AS missed
+     WHERE missed.tenant_id = ${tenant_id}
+       AND missed.task_id IN (${sql.join(
+         task_ids.map((id) => sql`${id}::uuid`),
+         sql`, `,
+       )})
+       AND missed.state IN ('skipped', 'held')
+       AND missed.reason_code IS DISTINCT FROM 'calendar_weekend'
+       AND missed.reason_code IS DISTINCT FROM 'calendar_skip_date'
+       AND NOT EXISTS (
+         SELECT 1 FROM subkit.task_runs AS later
+          WHERE later.tenant_id = missed.tenant_id
+            AND later.task_id = missed.task_id
+            AND later.trigger <> 'manual'
+            AND later.state IN ('result_ready', 'completed')
+            AND later.created_at > missed.last_due_at)
+     GROUP BY missed.task_id
+  `);
+  return new Map(
+    result.rows.map((row) => {
+      const task_id = String(row.task_id);
+      return [
+        task_id,
+        {
+          task_id,
+          count: Number(row.count),
+          since: new Date(String(row.since)).toISOString(),
+          reasons: Array.isArray(row.reasons) ? row.reasons.map(String).sort() : [],
+        },
+      ] as const;
+    }),
+  );
+}
+
 export interface OccurrenceRun {
   readonly outcome: OccurrenceRunOutcome | null;
   readonly failure: OccurrenceRunFailure | null;

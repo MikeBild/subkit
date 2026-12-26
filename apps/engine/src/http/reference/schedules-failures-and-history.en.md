@@ -150,6 +150,8 @@ Good to know:
 - When the same reason repeats, SubKit merges the scheduled times into one entry. “Stands for 12 scheduled times” names the number.
 - The history goes back 90 days. SubKit deletes older entries.
 - A schedule that runs more often than once a minute writes no entry for runs on time. A catch-up run that stands in for missed times is still recorded.
+- Scheduled times of a workflow or a task that were skipped or held since its last successful scheduled run appear as one item in the **Inbox**, with their number and reasons. The item goes away after the next successful scheduled run. A paused schedule, a paused task or a run that failed shows its own item instead.
+- A late scheduled run says so where it reaches you as a chat notification or in the local inbox of `subkit`: “run succeeded” and “result ready” carry the same sentence as the run, for example “Ran 3 hours later than planned. 2 earlier planned runs were merged into this one.”, in the language of the workspace.
 
 ### Renew an approval before it ends
 

@@ -352,6 +352,25 @@ const inboxListArgs = {
   json: { type: "boolean", description: "JSON output" },
 } as const;
 
+const INBOX_COLUMNS = ["id", "severity", "actionable", "event_type", "created_at"] as const;
+
+function lateRunNote(payload: unknown): string | null {
+  if (!payload || typeof payload !== "object") return null;
+  const note = (payload as { late_run?: unknown }).late_run;
+  return typeof note === "string" && note.length > 0 ? note : null;
+}
+
+export function inboxTable<T extends { event_payload?: unknown }>(
+  items: readonly T[],
+): { columns: readonly string[]; rows: Record<string, unknown>[] } {
+  const notes = items.map((item) => lateRunNote(item.event_payload));
+  if (notes.every((note) => note === null)) return { columns: INBOX_COLUMNS, rows: [...items] };
+  return {
+    columns: [...INBOX_COLUMNS, "note"],
+    rows: items.map((item, index) => ({ ...item, note: notes[index] ?? "" })),
+  };
+}
+
 async function runInboxList(args: {
   all?: boolean | undefined;
   unread?: boolean | undefined;
@@ -362,7 +381,11 @@ async function runInboxList(args: {
   const client = makeClient();
   try {
     const { items, cursor } = await client.getNotificationInbox(buildInboxQuery(args));
-    emitList(!!args.json, ["id", "severity", "actionable", "event_type", "created_at"], items);
+    if (args.json) emitList(true, INBOX_COLUMNS, items);
+    else {
+      const table = inboxTable(items);
+      emitList(false, table.columns, table.rows);
+    }
     setNotificationInboxCursor(cursor);
   } catch (err) {
     reportCommandError(err, { json: Boolean(args.json) });

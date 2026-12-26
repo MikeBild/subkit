@@ -204,7 +204,7 @@ function occurrencesOf(text: string | undefined, sentence: string): number {
   return (text ?? "").split(sentence).length - 1;
 }
 
-async function deliverTo(platform: "slack" | "teams", event: NotificationEvent) {
+async function deliverTo(event: NotificationEvent) {
   // The channel row decides the platform; the fake adapter only records what is sent.
   const adapter = new FakeAdapter();
   const result = await dispatchEvent(
@@ -218,23 +218,23 @@ async function deliverTo(platform: "slack" | "teams", event: NotificationEvent) 
 describe("AC-1: a late scheduled run says so in the chat", () => {
   test("a merged late workflow run carries the sentence once, an on-time run none", async () => {
     await chatRule("teams");
-    const late = await deliverTo("teams", succeeded(lateExecution));
+    const late = await deliverTo(succeeded(lateExecution));
     expect(occurrencesOf(late.text, EN_SENTENCE)).toBe(1);
     expect(late.text).toContain("execution.succeeded");
     expect(late.notification?.event_payload).toMatchObject({ late_run: EN_SENTENCE });
 
-    const onTime = await deliverTo("teams", succeeded(onTimeExecution));
+    const onTime = await deliverTo(succeeded(onTimeExecution));
     expect(onTime.text).not.toContain("later than planned");
     expect(onTime.notification?.event_payload).not.toHaveProperty("late_run");
 
-    const manual = await deliverTo("teams", succeeded(manualExecution));
+    const manual = await deliverTo(succeeded(manualExecution));
     expect(manual.text).not.toContain("later than planned");
   }, 60_000);
 
   test("the sentence is in the workspace language", async () => {
     await setLanguage("de");
     await chatRule("slack");
-    const late = await deliverTo("slack", succeeded(lateExecution));
+    const late = await deliverTo(succeeded(lateExecution));
     expect(occurrencesOf(late.text, DE_SENTENCE)).toBe(1);
     expect(late.text).not.toContain("later than planned");
   }, 60_000);
@@ -247,13 +247,13 @@ describe("AC-1: a late scheduled run says so in the chat", () => {
       payload: { task_run_id: lateTaskRun, task_id, trigger: "cron" },
     };
     await chatRule("slack");
-    const slack = await deliverTo("slack", event);
+    const slack = await deliverTo(event);
     expect(occurrencesOf(JSON.stringify(slack.card), EN_SENTENCE)).toBe(1);
     expect(slack.text).not.toContain(EN_SENTENCE);
 
     await ctx.db.delete(notificationRules);
     await chatRule("teams");
-    const teams = await deliverTo("teams", event);
+    const teams = await deliverTo(event);
     expect(teams.card).toBeUndefined();
     expect(occurrencesOf(teams.text, EN_SENTENCE)).toBe(1);
   }, 60_000);
@@ -294,7 +294,7 @@ describe("AC-1: a late scheduled run says so in the chat", () => {
   test("the sentence survives the deletion of the schedule", async () => {
     await ctx.db.delete(workflowsSchedules).where(eq(workflowsSchedules.id, schedule_id));
     await chatRule("teams");
-    const late = await deliverTo("teams", succeeded(lateExecution));
+    const late = await deliverTo(succeeded(lateExecution));
     expect(occurrencesOf(late.text, EN_SENTENCE)).toBe(1);
   }, 60_000);
 

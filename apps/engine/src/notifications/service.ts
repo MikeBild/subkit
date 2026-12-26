@@ -13,6 +13,7 @@ import {
 } from "../db/schema/notifications.ts";
 import { logger } from "../logging/index.ts";
 import { canPass, onFailure, onSuccess } from "./circuit-breaker.ts";
+import { readLateRunNote, withLateRunNote } from "./late-run-note.ts";
 import {
   type MatchedRule,
   matchRules,
@@ -22,7 +23,6 @@ import {
   severityMeets,
 } from "./matcher.ts";
 import { tryAcquire } from "./rate-limit.ts";
-import { readLateRunNote, withLateRunNote } from "./late-run-note.ts";
 import { LATE_RUN_CARD_EVENTS, slackDecisionBlocks } from "./slack-decision-card.ts";
 
 export interface NotificationAdapter {

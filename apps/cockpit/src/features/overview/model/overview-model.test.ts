@@ -586,6 +586,21 @@ describe("the primary action of an expiry or a paused schedule", () => {
     expect(de(actionLabelKey(act(open), paused))).toBe("Freigabe erneuern");
     expect(attentionTarget(act(open), paused)).toBe(`/workflows/${W}#workflow-automation`);
   });
+
+  test("missed planned runs name the workflow first and end with one full stop", () => {
+    const missed = item({
+      reason: "schedule_runs_missed",
+      since: null,
+      counts: { missed_runs: 3 },
+      detail: "failure_backoff, input_required",
+    });
+    expect(sentenceText(attentionSentence(missed, en, NOW))).toMatch(
+      /^The workflow “Monatsbericht” missed 3 planned runs\. .*[^.]\.$/,
+    );
+    expect(sentenceText(attentionSentence(missed, de, NOW))).toMatch(
+      /^Der Workflow „Monatsbericht“ hat 3 geplante Runs verpasst\. .*[^.]\.$/,
+    );
+  });
 });
 
 describe("setup offers", () => {

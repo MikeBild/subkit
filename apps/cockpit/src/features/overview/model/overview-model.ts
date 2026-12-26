@@ -357,7 +357,8 @@ export function attentionSentence(
           const key = occurrenceReasonKey(code);
           return key ? [t(key)] : [];
         })
-        .join(" ");
+        .join(" ")
+        .replace(/\.$/, "");
       const lead = t(count > 1 ? "overview.reason.schedule_runs_missedCount" : reasonKey, {
         subject,
         count,
