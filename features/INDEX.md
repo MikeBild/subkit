@@ -82,3 +82,4 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-14486 | Automate 4 cli journeys | Spec ready | features/QA-14486-automate-4-cli-journeys |
 | PROJ-8 | Read approval rules on every surface and propose changes that an administrator confirms in the browser | Spec ready | features/PROJ-8-read-approval-rules-on-every-surface-and-propose |
 | PROJ-11 | The engine audit rejects import cycles and environment reads outside the config layer | Spec ready | features/PROJ-11-the-engine-audit-rejects-import-cycles-and-envir |
+| PROJ-9 | Show every approval rule in one Rules table with its use in the last 7 days | Spec ready | features/PROJ-9-show-every-approval-rule-in-one-rules-table-with |
