@@ -16,6 +16,7 @@ export function registerLocalIpc(
   handle: IpcHandle,
   allowances: LocalAllowances,
   window: () => BrowserWindow | null,
+  signOutSites: () => Promise<void>,
 ): void {
   handle(CONNECT_CHANNELS.localListAllowances, () => allowances.view());
   handle(CONNECT_CHANNELS.localPickFolder, (options) =>
@@ -32,4 +33,5 @@ export function registerLocalIpc(
     allowances.addSite(z.string().min(1).max(2048).parse(origin)),
   );
   handle(CONNECT_CHANNELS.localAddApp, () => allowances.pickApp(window()));
+  handle(CONNECT_CHANNELS.localSignOutSites, () => signOutSites());
 }

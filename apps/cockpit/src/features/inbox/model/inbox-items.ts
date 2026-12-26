@@ -9,6 +9,8 @@ import {
   attentionSentence,
   attentionTarget,
   entryActions,
+  isOneTimeOffer,
+  type SnoozedAttentionItem,
   sentenceText,
 } from "@/features/overview";
 import type { Translate, TranslationKey } from "@/lib/i18n";
@@ -55,6 +57,7 @@ export const SUPPORT_CATEGORY = "support";
 
 export type InboxSource =
   | { type: "attention"; item: AttentionItem }
+  | { type: "snoozed"; item: SnoozedAttentionItem }
   | { type: "clips"; clips: readonly IntakeClip[] };
 
 export interface InboxItem {
@@ -127,6 +130,28 @@ export function attentionInboxItem(
       : null,
     source: { type: "attention", item },
   };
+}
+
+export function snoozedInboxItem(
+  item: SnoozedAttentionItem,
+  t: Translate,
+  now: number,
+  dateTime: (value: string) => string,
+): InboxItem {
+  return {
+    ...attentionInboxItem(item, t, now),
+    id: `snoozed:${item.attention_key}`,
+    status: undefined,
+    detail: item.dismissed
+      ? t("ibx.untilChanged")
+      : t("overview.snoozed.until", { date: dateTime(item.snoozed_until) }),
+    action: null,
+    source: { type: "snoozed", item },
+  };
+}
+
+export function canShowTomorrow(item: Pick<InboxItem, "source">): boolean {
+  return item.source.type === "attention" && !isOneTimeOffer(item.source.item);
 }
 
 export function clipSource(clip: Pick<IntakeClip, "original_snapshot">): string | null {

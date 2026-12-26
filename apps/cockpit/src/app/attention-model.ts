@@ -30,11 +30,3 @@ export function withoutHidden(hidden: Hidden, id: string): Hidden {
   next.delete(id);
   return next;
 }
-
-export function inboxCount(
-  items: readonly { reason: string; counts: { intake?: number | null } }[],
-): number {
-  return items
-    .filter((item) => item.reason === "intake_collected")
-    .reduce((sum, item) => sum + Math.max(1, item.counts.intake ?? 1), 0);
-}

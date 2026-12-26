@@ -430,5 +430,17 @@
         "source": "https://spdx.org/licenses/MIT.html"
       }
     ]
+  },
+  {
+    "name": "@nodable/entities",
+    "version": "3.1.0",
+    "files": [
+      {
+        "path": "@nodable__entities__LICENSE.txt",
+        "sha256": "750cb3fb6362804957ef52caaf9b5c824015be44d494637330d7cd8834d31d40",
+        "source": "https://github.com/nodable/val-parsers/blob/ac48e7ea591da372be023a481875c747535812b3/LICENSE"
+      }
+    ],
+    "qualification": "Version-bound notice source; legal distribution approval remains separate."
   }
 ]

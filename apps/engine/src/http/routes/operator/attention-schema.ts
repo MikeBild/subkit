@@ -96,6 +96,14 @@ const AttentionItem = z
         .describe(
           "Collected intake items (clips and session learnings) awaiting review. They are not knowledge or skills until a person confirms a proposal.",
         ),
+      intake_entries: z
+        .number()
+        .int()
+        .positive()
+        .optional()
+        .describe(
+          "How many rows the Inbox shows for this intake: clips from one source share a row, support items and clips without a source have their own.",
+        ),
       intake_by_category: z
         .array(z.object({ category: z.string(), count: z.number().int().positive() }))
         .optional()
@@ -124,6 +132,12 @@ const AttentionItem = z
         ),
     }),
     since: z.string().nullable(),
+    changed_at: z
+      .string()
+      .optional()
+      .describe(
+        "When a workflow last failed or was held. A dismissed item returns when it moves on.",
+      ),
     deadline: z.string().nullable(),
     detail: z
       .string()
@@ -177,10 +191,14 @@ export const AttentionV1Schema = z
             .string()
             .describe("`<id>|<class>|<reason>`; pass it to attention.unsnooze."),
           snoozed_until: z.string(),
+          dismissed: z
+            .literal(true)
+            .optional()
+            .describe("Present when the caller dismissed the item: it returns once it changes."),
         }).openapi("SnoozedAttentionItem"),
       )
       .describe(
-        "Items the caller snoozed. They are not in `items`, raise no push notification, and return when the snooze ends or the item changes class or reason.",
+        "Items the caller snoozed or dismissed. They are not in `items`, raise no push notification, and return when the snooze ends or the item changes class or reason; a dismissed one also when it changes in any other way, such as a new failure.",
       ),
   })
   .openapi("AttentionV1");

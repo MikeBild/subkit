@@ -1,3 +1,4 @@
+import { handoverCardOf } from "@shared/device/handover-card.ts";
 import { isFinalRunCard } from "@shared/typed-reply.ts";
 import type { WorkspaceLanguage } from "@shared/workspace-language.ts";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
@@ -206,7 +207,10 @@ export async function getConversation(
   );
   const closedChoices = new Map(
     answeredElicitations.flatMap((answer) =>
-      CHOICE_TOOLS.has(answer.tool_name) && answer.tool_call_id && answer.status !== "resolved"
+      CHOICE_TOOLS.has(answer.tool_name) &&
+      handoverCardOf(answer.input) === null &&
+      answer.tool_call_id &&
+      answer.status !== "resolved"
         ? [[answer.tool_call_id, answer] as const]
         : [],
     ),

@@ -1,4 +1,9 @@
 import { type LocalConfirmation, localConfirmationOf } from "@shared/device/confirmation.ts";
+import {
+  HANDOVER_CARD_KIND,
+  type HandoverCard,
+  handoverCardOf,
+} from "@shared/device/handover-card.ts";
 import { refreshDraftSummary, WORKFLOW_BINDING_TOOL } from "./authoring-state/index.ts";
 import type { ResumeFormField } from "./resume-form.ts";
 import { resumeFormFields } from "./resume-form.ts";
@@ -454,6 +459,7 @@ export function pendingPrompt(
     kind?: string;
     diffs?: ConfirmDiff[];
     device?: LocalConfirmation;
+    handover?: HandoverCard;
     payment_id?: string;
   };
 } {
@@ -470,6 +476,7 @@ export function pendingPrompt(
   const confirmKind = confirm && typeof value.kind === "string" ? value.kind : undefined;
   const diffs = confirm ? confirmDiffs(value.diffs) : undefined;
   const device = confirm ? localConfirmationOf(value) : null;
+  const handover = handoverCardOf(value);
   const paymentId = device ? pendingPaymentId(value.target) : null;
   let authorizationUrl: string | undefined;
   if (intent?.kind === "oauth_completed" && typeof value.authorization_url === "string") {
@@ -499,6 +506,7 @@ export function pendingPrompt(
       ...(confirmKind ? { kind: confirmKind } : {}),
       ...(diffs ? { diffs } : {}),
       ...(device ? { device } : {}),
+      ...(handover ? { kind: HANDOVER_CARD_KIND, handover } : {}),
       ...(paymentId ? { payment_id: paymentId } : {}),
     },
   };

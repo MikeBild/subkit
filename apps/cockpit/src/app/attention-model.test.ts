@@ -6,13 +6,7 @@ import {
   entrySnapshot,
 } from "@/features/overview";
 import { item, NOW } from "@/features/overview/model/overview-model-fixtures";
-import {
-  attentionView,
-  canReadAttention,
-  inboxCount,
-  withHidden,
-  withoutHidden,
-} from "./attention-model";
+import { attentionView, canReadAttention, withHidden, withoutHidden } from "./attention-model";
 import { ATTENTION_READ_PERMISSIONS } from "./navigation";
 
 describe("attention model", () => {
@@ -30,22 +24,6 @@ describe("attention model", () => {
     expect(withHidden(hidden, "a1", "snap-2").get("a1")).toBe("snap-2");
     expect(withoutHidden(hidden, "missing")).toBe(hidden);
     expect(withoutHidden(hidden, "a1").size).toBe(0);
-  });
-});
-
-describe("inboxCount", () => {
-  test("counts the collected inbox entries the overview already knows", () => {
-    expect(
-      inboxCount([
-        { reason: "intake_collected", counts: { intake: 8 } },
-        { reason: "failing", counts: {} },
-      ]),
-    ).toBe(8);
-  });
-
-  test("an entry without a count stands for one, no entry for none", () => {
-    expect(inboxCount([{ reason: "intake_collected", counts: {} }])).toBe(1);
-    expect(inboxCount([])).toBe(0);
   });
 });
 

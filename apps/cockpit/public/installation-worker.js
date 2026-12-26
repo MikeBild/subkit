@@ -167,7 +167,19 @@ function attentionSteps(attention) {
 }
 
 function openAttentionCount(attention) {
-  return Array.isArray(attention?.items) ? attention.items.length : null;
+  if (!Array.isArray(attention?.items)) return null;
+  const seen = new Set();
+  let count = 0;
+  for (const item of attention.items) {
+    const key = item?.subject ? `${item.subject.kind}:${item.subject.id}` : item?.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    count +=
+      item?.reason === "intake_collected"
+        ? Math.max(1, item.counts?.intake_entries ?? item.counts?.intake ?? 1)
+        : 1;
+  }
+  return count;
 }
 
 async function attentionDetails(targets) {

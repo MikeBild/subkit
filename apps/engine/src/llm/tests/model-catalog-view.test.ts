@@ -38,8 +38,8 @@ describe("modelCatalogView", () => {
     }
     expect(models.filter((m) => m.badges.recommended).map((m) => m.model)).toEqual([
       "claude-sonnet-5",
-      "gemini-2.5-flash",
-      "gpt-4.1-mini",
+      "gemini-3.5-flash-lite",
+      "gpt-6-luna",
     ]);
   });
 
@@ -84,7 +84,7 @@ describe("modelCatalogView", () => {
       expect(entry.price_source).toBe("catalog");
     }
     const recommended = eur.models.filter((m) => m.badges.recommended).map((m) => m.model);
-    expect(recommended).toEqual(["claude-sonnet-5", "gemini-2.5-flash", "gpt-4.1-mini"]);
+    expect(recommended).toEqual(["claude-sonnet-5", "gemini-3.5-flash-lite", "gpt-6-luna"]);
   });
 
   test("an own price in another currency replaces only that model's unpriced entry", () => {

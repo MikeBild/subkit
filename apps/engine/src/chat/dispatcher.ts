@@ -25,7 +25,7 @@ import {
 import type { RunLoopResult } from "../conversations/types.ts";
 import type { Db } from "../db/index.ts";
 import { chatIdentities, chatSessions, chatWorkspaces, withSystemScope } from "../db/index.ts";
-import { errorFields, log, logger } from "../logging/index.ts";
+import { errorFields, logger } from "../logging/index.ts";
 import { tryAcquire } from "../notifications/index.ts";
 import { recordChatDelivery } from "../observability/index.ts";
 import { instrument } from "../observability/runtime-telemetry.ts";
@@ -55,8 +55,14 @@ import type { Acknowledgement, ChannelGateway } from "./gateway.ts";
 import { HostedChatOwnershipRequired, requiresHostedChatOwnership } from "./hosted-ownership.ts";
 import { CHANNEL_NOTICES, type ChannelNotices } from "./i18n/channel-notices.ts";
 import { intakeReviewHandoff } from "./intake-handoff.ts";
-import { rememberCardMessage } from "./persistence/card-messages.ts";
+import { sendTracked } from "./outbound.ts";
 import { resolveChatPrincipal } from "./principal.ts";
+import {
+  deferChatReply,
+  deliverReplyText,
+  type EnqueueChatReply,
+  postTurnCard,
+} from "./reply-delivery.ts";
 import { chatThreadVisibility } from "./thread-visibility.ts";
 import { acknowledge, keepTyping } from "./turn-feedback.ts";
 
@@ -69,16 +75,13 @@ import { CHAT_RATES, type ChatEvent, type ChatPlatform } from "./types.ts";
 export interface DispatcherDeps {
   db: Db;
   adapter: ChannelGateway;
+  enqueueReply?: EnqueueChatReply;
 }
 
 interface ChatUsageContext {
   tenantId: string | null;
   actorId: string | null;
   sessionId: string | null;
-}
-
-interface SendOptions {
-  skipRateLimit?: boolean;
 }
 
 function consumeInteractiveSlot(
@@ -102,83 +105,6 @@ function consumeInteractiveSlot(
       retry_after_ms: gate.retryAfterMs,
     });
   }
-}
-
-async function sendTracked(
-  adapter: ChannelGateway,
-  platform: string,
-  delivery: Parameters<ChannelGateway["send"]>[0],
-  opts: SendOptions = {},
-): Promise<{ platform_message_id: string }> {
-  const platformRate = CHAT_RATES[platform as ChatPlatform]?.per_minute;
-  if (!opts.skipRateLimit && platformRate && platformRate > 0) {
-    const gate = tryAcquire(
-      {
-        tenant_id: delivery.tenant_id,
-        workspace_id: delivery.workspace_id,
-        channel_id: delivery.channel_id,
-      },
-      platformRate,
-      1,
-    );
-    if (!gate.ok) {
-      recordChatDelivery({ platform, status: "rate_limited" });
-      logger.warn({
-        module: "chat",
-        action: "outbound.rate_limited",
-        msg: "chat adapter send rate-limited by token bucket",
-        platform,
-        tenant_id: delivery.tenant_id,
-        workspace_id: delivery.workspace_id,
-        channel: delivery.channel_id,
-        per_minute: platformRate,
-        retry_after_ms: gate.retryAfterMs,
-      });
-      return { platform_message_id: "rate_limited" };
-    }
-  }
-  const outgoing = delivery;
-  try {
-    const out = await instrument({
-      module: "chat",
-      action: "outbound.send",
-      fields: { platform, channel: outgoing.channel_id, tenant_id: outgoing.tenant_id },
-      fn: () => adapter.send(outgoing),
-    });
-    recordChatDelivery({ platform, status: "delivered" });
-    log.chat.outbound.delivered({
-      platform,
-      channel: delivery.channel_id,
-      platform_message_id: out.platform_message_id,
-    });
-    return out;
-  } catch (err) {
-    recordChatDelivery({ platform, status: "failed" });
-    logger.error({
-      module: "chat",
-      action: "outbound.failed",
-      msg: "chat adapter send failed",
-      platform,
-      channel: delivery.channel_id,
-      ...errorFields(err),
-    });
-    throw err;
-  }
-}
-
-export async function deliver(
-  adapter: ChannelGateway,
-  delivery: Parameters<ChannelGateway["send"]>[0],
-): Promise<{ platform_message_id: string }> {
-  return await sendTracked(adapter, adapter.platform, delivery, { skipRateLimit: true });
-}
-
-export async function deliverChatReply(
-  adapter: ChannelGateway,
-  platform: string,
-  delivery: Parameters<ChannelGateway["send"]>[0],
-): Promise<{ platform_message_id: string }> {
-  return await sendTracked(adapter, platform, delivery);
 }
 
 export function extractAssistantText(outcome: RunLoopResult): string | null {
@@ -887,11 +813,7 @@ async function deliverTurn(
         approval_sent: false,
         reply_text: turn.failure.message,
       };
-    await sendTracked(adapter, ev.platform, {
-      ...replyTarget(ev, tenant_id),
-      kind: "message",
-      text: turn.failure.message,
-    });
+    await deliverReplyText(deps, replyTarget(ev, tenant_id), turn.failure.message);
     return { status: "ok", conversation_id, approval_sent: false, reply_text: null };
   }
   const outcome = turn.outcome;
@@ -905,25 +827,28 @@ async function deliverTurn(
     });
     consumeInteractiveSlot(ev.platform, replyTarget(ev, tenant_id));
     try {
-      if (card && adapter.postCard) {
-        const posted = await adapter.postCard(replyTarget(ev, tenant_id), card);
-        await rememberCardMessage(db, {
-          tenant_id,
-          card_id: card.id,
+      await postTurnCard(
+        { db, adapter },
+        {
+          target: replyTarget(ev, tenant_id),
           workspace_row_id: scope.workspace_row_id,
-          thread_id: posted.thread_id ?? ev.channel_id,
-          message_id: posted.platform_message_id,
-        });
-      } else
-        await adapter.send({
-          ...replyTarget(ev, tenant_id),
-          kind: "message",
-          text: card?.question ?? card?.summary ?? scope.notices.inputRequired,
-        });
-      recordChatDelivery({ platform: ev.platform, status: "delivered" });
+          card,
+          fallback: scope.notices.inputRequired,
+        },
+      );
     } catch (err) {
-      recordChatDelivery({ platform: ev.platform, status: "failed" });
-      throw err;
+      await deferChatReply(
+        deps,
+        {
+          tenant_id,
+          platform: ev.platform,
+          target: replyTarget(ev, tenant_id),
+          content: card
+            ? { kind: "card", conversation_id, card_id: card.id }
+            : { kind: "text", text: scope.notices.inputRequired },
+        },
+        err,
+      );
     }
     approval_sent = true;
   } else {
@@ -946,18 +871,13 @@ async function deliverTurn(
     if (opts.replyDelivery === "capture") {
       captured_reply_text = handoff ? `${baseReply}\n\n${handoff}` : baseReply;
     } else if (streamed) {
-      if (handoff)
-        await sendTracked(adapter, ev.platform, {
-          ...replyTarget(ev, tenant_id),
-          kind: "message",
-          text: handoff,
-        });
+      if (handoff) await deliverReplyText(deps, replyTarget(ev, tenant_id), handoff);
     } else {
-      await sendTracked(adapter, ev.platform, {
-        ...replyTarget(ev, tenant_id),
-        kind: "message",
-        text: handoff ? `${baseReply}\n\n${handoff}` : baseReply,
-      });
+      await deliverReplyText(
+        deps,
+        replyTarget(ev, tenant_id),
+        handoff ? `${baseReply}\n\n${handoff}` : baseReply,
+      );
     }
     if (opts.replyDelivery !== "capture")
       await deliverResultFiles(deps, ev, scope, conversation_id, outcome);

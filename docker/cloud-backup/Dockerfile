@@ -5,4 +5,5 @@ COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 COPY backup.ts restore.ts /opt/subkit-backup/
 USER postgres
 WORKDIR /tmp
+EXPOSE 8080
 CMD ["bun", "/opt/subkit-backup/backup.ts", "--daemon"]

@@ -28,6 +28,18 @@ export type EngineRestartAccepted = Schemas["EngineRestartAccepted"];
 export type AiSetup = Schemas["AiSetup"];
 export type AiSetupTarget = NonNullable<AiSetup["selection"]["primary"]>;
 export type SpendLimit = Schemas["SpendLimit"];
+export type WorkspaceApprovalRules = Schemas["WorkspaceExternalApprovals"];
+export type WorkspaceApprovalClasses = Schemas["WorkspaceApprovalClasses"];
+export type WorkspaceEffectiveApproval = Schemas["WorkspaceEffectiveApproval"];
+export interface WorkspaceApprovalRulesProposal {
+  expected_tenant_id: string;
+  revision: number;
+  rules: WorkspaceApprovalRules["rules"];
+  adopt: string[];
+}
+export type WorkspaceApprovalClassesProposal =
+  | { profile: "careful" | "standard" | "quick" }
+  | { classes: WorkspaceApprovalClasses["classes"] };
 
 export const settingsMethods = {
   async getAiSetup(this: EngineClient, refresh = false): Promise<AiSetup> {
@@ -186,5 +198,45 @@ export const settingsMethods = {
       body,
     });
     return data as SettingPutResult;
+  },
+  async getWorkspaceApprovalRules(this: EngineClient): Promise<WorkspaceApprovalRules> {
+    const { data } = await this.api.GET("/v1/workspace/approval-rules", {});
+    return data as WorkspaceApprovalRules;
+  },
+
+  async getWorkspaceApprovalClasses(this: EngineClient): Promise<WorkspaceApprovalClasses> {
+    const { data } = await this.api.GET("/v1/workspace/approval-classes", {});
+    return data as WorkspaceApprovalClasses;
+  },
+
+  async getEffectiveApproval(
+    this: EngineClient,
+    target: { connector_id: string; operation?: string },
+  ): Promise<WorkspaceEffectiveApproval> {
+    const { data } = await this.api.GET("/v1/workspace/approval-rules/effective", {
+      params: { query: target },
+    });
+    return data as WorkspaceEffectiveApproval;
+  },
+  async proposeWorkspaceApprovalRules(
+    this: EngineClient,
+    body: WorkspaceApprovalRulesProposal,
+  ): Promise<WorkspaceApprovalRules> {
+    const { data } = await this.api.PUT("/v1/workspace/approval-rules", {
+      headers: { [AUDIT_SOURCE_HEADER]: SUBKIT_CLI_AUDIT_SOURCE },
+      body: body as never,
+    });
+    return data as WorkspaceApprovalRules;
+  },
+
+  async proposeWorkspaceApprovalClasses(
+    this: EngineClient,
+    body: WorkspaceApprovalClassesProposal,
+  ): Promise<WorkspaceApprovalClasses> {
+    const { data } = await this.api.PUT("/v1/workspace/approval-classes", {
+      headers: { [AUDIT_SOURCE_HEADER]: SUBKIT_CLI_AUDIT_SOURCE },
+      body: body as never,
+    });
+    return data as WorkspaceApprovalClasses;
   },
 };

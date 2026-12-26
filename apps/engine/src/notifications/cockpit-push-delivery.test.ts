@@ -6,6 +6,7 @@ import { type NotificationSchedulePreference, userSetupPreferences } from "../db
 import { createHttpTestServer, type HttpTestServer } from "../http/tests/setup.ts";
 import type { AttentionItem } from "../operator/core/attention.ts";
 import { createDeterministicUuidFactory } from "../test-helpers/determinism/ids.ts";
+import { usePushTestDns } from "../test-helpers/push-dns.ts";
 import {
   type CockpitPushFixture,
   createCockpitPushFixtures,
@@ -22,6 +23,8 @@ const MONDAY_BEFORE = new Date("2026-11-23T07:59:00Z");
 const MONDAY_START = new Date("2026-11-23T08:00:00Z");
 const OFFICE = { mode: "working_hours" as const, from: "09:00", to: "17:00" };
 const MINUTE = 60_000;
+
+usePushTestDns();
 
 let ctx: HttpTestServer;
 let fixtures: ReturnType<typeof createCockpitPushFixtures>;

@@ -103,6 +103,7 @@ export const MODEL_PRICE_CATALOG: readonly CatalogModelPrice[] = Object.freeze([
   anthropic("claude-fable-5-1", 10, 50, 0.25),
   anthropic("claude-fable-5-2", 8, 40, 0.2),
   anthropic("claude-sonnet-5-5", 2, 10, 0.1),
+  anthropic("claude-sonnet-5-6", 2, 10, 0.1),
   {
     ...anthropic("claude-haiku-5-5", 0.1, 0.5, 0.01),
     long_context: {
@@ -170,6 +171,7 @@ export const MODEL_PRICE_CATALOG: readonly CatalogModelPrice[] = Object.freeze([
   gemini("gemini-4-carbon", 4, 20, 0.2),
   gemini("gemini-4-neon", 3, 15, 0.15),
   gemini("gemini-4-hydrogen", 1.5, 7.5, 0.075),
+  gemini("gemini-3.8-flash", 1.5, 7.5, 0.15),
   gemini("gemini-3.5-flash-lite", 0.3, 2.5, 0.03),
   {
     ...gemini("gemini-3.1-pro-preview", 2, 12, 0.2),

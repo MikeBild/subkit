@@ -9,6 +9,7 @@ import { sessions, tenants, users } from "../db/schema/identity.ts";
 import { createHttpTestServer, type HttpTestServer } from "../http/tests/setup.ts";
 import { builtinRoleId } from "../rbac/roles.ts";
 import { getTestNow } from "../test-helpers/determinism/clock.ts";
+import { usePushTestDns } from "../test-helpers/push-dns.ts";
 import { revokeCockpitInstallation } from "./cockpit-installations.ts";
 import {
   COCKPIT_PUSH_IDLE_MAX_MS,
@@ -25,6 +26,8 @@ import { cockpitPushFixtures, HOUR_MS, recordingSender, SUBJECT } from "./cockpi
 import { deactivateUser } from "./provisioning.ts";
 
 const NEUTRAL_PAYLOAD = JSON.stringify({ type: "attention" });
+
+usePushTestDns();
 
 let ctx: HttpTestServer;
 

@@ -1,0 +1,1 @@
+ALTER TABLE "attention_snoozes" ADD COLUMN "dismissed_state" jsonb;

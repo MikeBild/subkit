@@ -35,6 +35,8 @@ export function defaultConfig(): SubkitConfig {
 }
 
 export function configDir(): string {
+  const override = process.env.SUBKIT_HOME;
+  if (override && override.length > 0) return override;
   return join(homedir(), ".subkit");
 }
 

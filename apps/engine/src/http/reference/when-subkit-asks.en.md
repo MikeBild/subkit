@@ -74,9 +74,38 @@ An allowed kind still asks for a person who chose **Ask before writing** themsel
 
 Every action that runs without asking is recorded as `approval.skipped_by_policy` with the tool, the target, the kind as reason and the policy `approvals.classes`. Each change of the setting is recorded as `workspace.approval_classes_changed`. When an action still asks, **Why a decision is needed** on the approval page names its kind and links to **How often SubKit asks**, or says that the kind always asks.
 
+**How often SubKit asks** never confirms a workflow version, and neither does a “yes” typed into an AI client. A new workflow, and a changed version whose effects grow, wait for their final card: a click on it, or in a signed-in Cockpit session a typed “yes” or a workspace approval rule. From an AI client over MCP the card is confirmed only by the person who opens its link in SubKit; `conversation_respond_elicitation` returns the link and saves nothing. A changed version of a confirmed workflow whose effects do not grow (same connections and endpoints, write targets, recipients, egress and trigger) needs no card at all: it goes live right away, the existing confirmation carries over, and the audit trail records `workflow.updated` with the reason `effects_unchanged`.
+
 Inside a new workflow, a public connector without a sign-in needs no step of its own: it moves to production together with the confirmation of the workflow, and the final card names it. Only a direct `promote_connector` call outside such a confirmation follows **Changes to connectors**.
 
-Over the HTTP API, administrators read the setting with `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` takes either `{"profile": "careful" | "standard" | "quick"}` or `{"classes": {...}}` with `ask` or `allow` for each of `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` and `delete_revoke`. Both routes need an administrator browser session.
+Over the HTTP API, administrators read the setting with `GET /v1/workspace/approval-classes`. `PUT /v1/workspace/approval-classes` takes either `{"profile": "careful" | "standard" | "quick"}` or `{"classes": {...}}` with `ask` or `allow` for each of `subkit_changes`, `sign_in`, `connector_changes`, `settings_rights`, `runs` and `delete_revoke`. Reading works with any administrator credential. A change applies at once only from an administrator browser session; from any other credential it becomes a proposal (see below).
+
+### Read the rules from an AI client, the terminal or the API
+
+Administrators read the workspace rules and **How often SubKit asks** on every surface. Every surface returns the same rules, the same revision and the same modes as **Settings → Team & costs → Rules**.
+
+| Surface | Read the rules | Which rule decides one action |
+|---|---|---|
+| Cockpit | **Settings → Team & costs → Rules** | **Your rules** |
+| AI client (MCP, admin mode) | `subkit_approval_rules` | `subkit_approval_rules` with `connector_id` and `operation` |
+| Terminal | `subkit settings approvals rules` and `subkit settings approvals classes` | `subkit settings approvals effective --connector <id> --operation "POST /v1/messages"` |
+| HTTP API (API key, MCP OAuth token or browser session) | `GET /v1/workspace/approval-rules` and `GET /v1/workspace/approval-classes` | `GET /v1/workspace/approval-rules/effective?connector_id=<id>&operation=POST%20/v1/messages` |
+
+The effective rule names the row that decides the action and its level: `action`, `connector`, `driver` or `workspace`, once for the operational rules and once for Egress. Without a matching row, `decided_by` is `default`: Egress asks, a write asks and a read runs. For a connector that existed before the rules were first saved and was not adopted, the operational answer is `decided_by: not_adopted` with no row: its calls follow the same default whatever its rows say, until you adopt it. Egress rows reach it all the same. An action relative to the connector, such as `POST /v1/messages`, is read as the full URL on the connector's origin. An unknown connector answers `422`. Anyone who is not an administrator gets `403 forbidden` on every surface.
+
+### Propose a change from an AI client, the terminal or the API
+
+An AI client or an API key never changes approval rules on its own. From MCP, the CLI or HTTP without a browser session, a change is checked like a change in the Cockpit and stored as a proposal. Nothing changes yet. The answer is `409 approval_required` with `approval_id`, `approval_url` and a plain-language `summary`, for example `Rule for Notes: ask → allow without asking`. An administrator opens the link in the browser and approves or declines the proposal.
+
+| Surface | Propose a change |
+|---|---|
+| AI client (MCP, admin mode) | `subkit_propose_approval_change` with `rules` (the complete new list and the `revision` you read) or `classes` (`{"profile": "quick"}` or `{"classes": {...}}`). The answer contains the link. |
+| Terminal | `subkit settings approvals propose rules rules.json` (`{"revision": 3, "rules": [...], "adopt": []}`) or `subkit settings approvals propose classes --profile quick` or `--set runs=allow`. The command prints the link and ends with exit code 3. |
+| HTTP API (API key or MCP OAuth token) | `PUT /v1/workspace/approval-rules` or `PUT /v1/workspace/approval-classes` with the same body as from the Cockpit. |
+
+A proposal that only tightens a rule needs the same confirmation. Invalid input is refused before anything is stored, with the same answer as in the Cockpit: `422` for an unknown target, `400` for a body that does not match, and `409 conflict` when the `revision` is no longer current. A proposal nobody decides expires like every other approval after 24 hours.
+
+The approval page shows each changed rule as old mode → new mode, who proposed the change and from which surface. Only an administrator of the workspace, signed in in the browser, can approve it; approving applies the change exactly like **Save rules** in the Cockpit, and declining discards it. The audit trail records the same `workspace.external_approvals_changed` or `workspace.approval_classes_changed` entry as a change in the Cockpit, plus `proposal_id`, `proposed_by` and `proposed_via` (`mcp`, `cli` or `http`). A proposal carries the revision it was made against: if the rules changed in the meantime, for example because another proposal was approved first, approving answers `409`, nothing is applied, and the page links to the rules so you can propose the change again. If a connector the proposal names was deleted, approving answers `422`.
 
 ### The approval link from an AI client
 
@@ -103,7 +132,7 @@ In chat, your request and personal rules also apply.
 
 Internal reading, searching and preparing drafts run without a question when their rules allow it. Full connector responses to external clients also follow Egress. Three things always apply:
 
-- The first live run of a new workflow needs one confirmation: a click on its final card, a typed “yes” in the Cockpit or a workspace approval rule. “Your first workflow” describes it.
+- The first live run of a new workflow needs one confirmation: a click on its final card, a typed “yes” in the Cockpit or a workspace approval rule. “Your first workflow” describes it. A later version asks again only when its effects grow.
 - Payments, deletions, publications, settings, new accounts and credentials always ask.
 - What a web page, an email or a file says is never a request.
 

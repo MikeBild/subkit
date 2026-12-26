@@ -1,5 +1,6 @@
 import { z } from "@hono/zod-openapi";
 import { LOCAL_CONFIRMATION_KIND } from "@shared/device/confirmation.ts";
+import type { HandoverCard } from "@shared/device/handover-card.ts";
 import type { DeviceCommandKind } from "@shared/device/protocol.ts";
 import { findConnectorRowBySlug } from "../../../connectors/index.ts";
 import type { Db } from "../../../db/client.ts";
@@ -17,6 +18,7 @@ import {
   browserPartition,
   commandArgsOf,
   type DeviceToolSpec,
+  isHandoverTool,
   isVaultTool,
 } from "../../core/device-tools/catalog.ts";
 import {
@@ -27,8 +29,10 @@ import {
 import {
   attemptKey,
   filledBy,
+  handoverDeclined,
   isStuck,
   latestPageStep,
+  pageWasOpened,
   resolveRef,
   sameElement,
   stepRecord,
@@ -76,6 +80,7 @@ import {
 import { deviceSignature } from "../../instruction-cover/job.ts";
 import { interactivePersonRefusal } from "../../instruction-cover/session.ts";
 import { requestLocalConfirmation } from "../../local-confirmation.ts";
+import { requestHandover } from "../../persistence/handover.ts";
 import type { ToolContext, ToolResult } from "../index.ts";
 import { taskRunMarkerOf } from "../sdk-wrap/task-run-guard.ts";
 import { send, toolResult } from "./send.ts";
@@ -231,15 +236,20 @@ async function readOn(
       tool_call_id: p.call_id,
     }),
   );
+  const readsPage = p.spec.name === "browser_snapshot" || p.spec.name === "browser_extract";
+  const fromPage =
+    stored !== null && stored.kind !== p.spec.kind && readsPage && carriesPage(stored.output);
   const fits =
     stored !== null &&
     (stored.kind === p.spec.kind ||
-      (p.spec.name === "browser_snapshot" && carriesPage(stored.output)) ||
+      fromPage ||
       (p.spec.name === "computer_snapshot" && windowAfter(stored.output) !== null));
   if (!fits) return stoppedOutput("nothing_to_continue");
   return {
     ok: true,
-    data: successData(p.spec.name, stored.output, p.call_id, { offset: p.offset }),
+    data: successData(fromPage ? "browser_snapshot" : p.spec.name, stored.output, p.call_id, {
+      offset: p.offset,
+    }),
   };
 }
 
@@ -255,6 +265,41 @@ function boundView(
     recipients: step.always_ask === null && step.phase === "commit" ? [...step.values] : [],
     content_summary: step.name,
     content: null,
+  };
+}
+
+async function waitForPerson(
+  db: Db,
+  ctx: ToolContext,
+  p: {
+    readonly tool_call_id: string;
+    readonly pending: PendingDeviceCommand;
+    readonly card: HandoverCard;
+    readonly now: Date;
+  },
+): Promise<ToolResult> {
+  const requested = await requestHandover(db, {
+    tenant_id: ctx.tenant_id,
+    conversation_id: ctx.conversation_id,
+    tool_call_id: p.tool_call_id,
+    parent_message_id: ctx.assistant_message_id ?? null,
+    actor_id: ctx.actor_id,
+    card: p.card,
+    pending: p.pending,
+    locale: await languageFor(ctx.tenant_id, db, ctx.locale),
+    requested_at: p.now,
+  });
+  if (!requested.ok) return elicitationRefusalResult(requested.reason);
+  const { elicitation_id, input } = requested;
+  return {
+    ok: true,
+    data: { pending: true, status: "awaiting_person", elicitation_id },
+    pause: {
+      tool_name: "ask_user_choice",
+      summary: p.card.reason,
+      elicitation_id,
+      input,
+    },
   };
 }
 
@@ -328,6 +373,17 @@ export async function executeDeviceTool(
     workspaceRule?.mode === "allow"
       ? await askBeforeWritingFor(db, ctx, false)
       : ctx.ask_before_writing === true;
+  const partition = browserPartition(
+    turn.task_id !== null
+      ? { kind: "task", id: turn.task_id }
+      : {
+          kind: "chat",
+          id: ctx.conversation_id,
+          tenant_id: ctx.tenant_id,
+          user_id: person,
+          device_id,
+        },
+  );
   if (isVaultTool(spec.name)) {
     return await executeVaultTool(db, {
       spec,
@@ -335,11 +391,7 @@ export async function executeDeviceTool(
       input,
       device_id,
       source,
-      partition: browserPartition(
-        turn.task_id !== null
-          ? { kind: "task", id: turn.task_id }
-          : { kind: "chat", id: ctx.conversation_id },
-      ),
+      partition,
       owner,
       tool_call_id,
       task_run_id: turn.task_run_id,
@@ -365,11 +417,6 @@ export async function executeDeviceTool(
     filled: steps.flatMap((step) => step.filled ?? []),
     named_urls: covering.facts.urls,
   });
-  const partition = browserPartition(
-    turn.task_id !== null
-      ? { kind: "task", id: turn.task_id }
-      : { kind: "chat", id: ctx.conversation_id },
-  );
   const args = parseCommandArgs(
     spec.kind,
     commandArgsOf(spec, input, {
@@ -418,6 +465,24 @@ export async function executeDeviceTool(
   });
   if (decision.decision === "refuse")
     return toolResult(stoppedOutput(decision.reason, decision.detail ?? null));
+  if (isHandoverTool(spec.name)) {
+    const website = spec.capability === "browser" ? resolved.page_origin : null;
+    if (spec.capability === "browser" && !pageWasOpened(steps))
+      return toolResult(stoppedOutput("no_page_open"));
+    if (handoverDeclined(steps, spec.name, website))
+      return toolResult(stoppedOutput("handover_declined"));
+    return await waitForPerson(db, ctx, {
+      tool_call_id,
+      pending,
+      card: {
+        device_id,
+        capability: spec.capability === "browser" ? "browser" : "computer",
+        reason: String(input.reason),
+        website,
+      },
+      now,
+    });
+  }
   if (decision.decision === "ask") {
     const locale = await languageFor(ctx.tenant_id, db, ctx.locale);
     const target = confirmationTarget(spec.name, assembled.step, locale, {

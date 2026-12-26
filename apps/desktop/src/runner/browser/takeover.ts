@@ -13,6 +13,9 @@ import {
   streamMessages,
 } from "./takeover-wire.ts";
 
+export const FIRST_IMAGE_MS = 10_000;
+export const FIRST_IMAGE_ATTEMPTS = 3;
+
 export interface StreamSocket {
   send(message: string): void;
   close(): void;
@@ -33,6 +36,7 @@ export interface TakeoverOptions {
   frame(frame: TakeoverFrame): void;
   lost(): void;
   now(): number;
+  readonly first_image_ms?: number;
 }
 
 export type InputAnswer = "sent" | "not_ready" | "too_fast" | "ended";
@@ -51,6 +55,7 @@ export function createTakeover(options: TakeoverOptions): Takeover {
   let url: string | null = null;
   let held: PointerButton | null = null;
   let ended: Promise<void> | null = null;
+  let waiting: ReturnType<typeof setTimeout> | undefined;
   let budget = { second: 0, used: 0 };
 
   const tooFast = () => {
@@ -62,20 +67,41 @@ export function createTakeover(options: TakeoverOptions): Takeover {
 
   const receive = (current: StreamSocket, data: unknown) => {
     const event = streamEvent(data);
-    if (event === null || ended !== null) return;
+    if (event === null || ended !== null || socket !== current) return;
     if (event.type === "url") {
       url = event.url.slice(0, 2000);
       return;
     }
     if (event.type === "frame") {
+      clearTimeout(waiting);
       size = event.size;
       options.frame({ seq: event.seq, jpeg: event.jpeg, ...event.size, url });
     }
     current.send(JSON.stringify({ type: "ack", seq: event.seq }));
   };
 
+  const connect = (url: string, attempt: number) => {
+    const current = options.connect(url);
+    socket = current;
+    current.onMessage((data) => receive(current, data));
+    current.onClose(() => {
+      if (ended !== null || socket !== current) return;
+      clearTimeout(waiting);
+      size = null;
+      options.lost();
+    });
+    waiting = setTimeout(() => {
+      if (ended !== null || socket !== current) return;
+      socket = null;
+      current.close();
+      if (attempt < FIRST_IMAGE_ATTEMPTS) connect(url, attempt + 1);
+      else options.lost();
+    }, options.first_image_ms ?? FIRST_IMAGE_MS);
+  };
+
   const end = () => {
     ended ??= (async () => {
+      clearTimeout(waiting);
       abort.abort();
       socket?.close();
       socket = null;
@@ -92,16 +118,7 @@ export function createTakeover(options: TakeoverOptions): Takeover {
         await options.stream.close();
         return false;
       }
-      const current = options.connect(
-        `ws://127.0.0.1:${port}/?pacing=ack&maxFps=${TAKEOVER_MAX_FPS}`,
-      );
-      socket = current;
-      current.onMessage((data) => receive(current, data));
-      current.onClose(() => {
-        if (ended !== null) return;
-        size = null;
-        options.lost();
-      });
+      connect(`ws://127.0.0.1:${port}/?pacing=ack&maxFps=${TAKEOVER_MAX_FPS}`, 1);
       return true;
     },
     input(input) {

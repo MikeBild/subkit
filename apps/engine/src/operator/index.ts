@@ -1,6 +1,12 @@
+export { buildAttention } from "./attention.ts";
 export {
   ATTENTION_KEY_MAX,
   type AttentionSnooze,
+  attentionSnoozeKey,
+  type DismissedState,
+  dismissedState,
+  dismissUntil,
+  isOneTimeOffer,
   planSnooze,
   SNOOZE_MAX_MS,
   type SnoozePlan,

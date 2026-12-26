@@ -11,7 +11,7 @@ import {
   workflows,
   workflowsSchedules,
 } from "../db/schema/index.ts";
-import { listDueKnowledgeReviews } from "../knowledge/index.ts";
+import { intakeSourceHost, listDueKnowledgeReviews } from "../knowledge/index.ts";
 import { readSpend } from "../llm/accounting/spend.ts";
 import { listPendingSecretVersions } from "../runtime-config/pending-secrets.ts";
 import { nextScheduleFire } from "../scheduler/next-fire.ts";
@@ -347,6 +347,11 @@ function minIso(values: ReadonlyArray<string | null | undefined>): string | null
   return present.sort()[0] ?? null;
 }
 
+function maxIso(values: ReadonlyArray<string | null | undefined>): string | null {
+  const present = values.filter((value): value is string => typeof value === "string");
+  return present.sort().at(-1) ?? null;
+}
+
 function workflowItem(fact: WorkflowFacts): Candidate {
   const failures = fact.groups.reduce((sum, group) => sum + group.count, 0);
   const patches = fact.patches?.count ?? 0;
@@ -436,6 +441,9 @@ function workflowItem(fact: WorkflowFacts): Candidate {
     });
   }
 
+  const changedAt = approval
+    ? null
+    : maxIso([fact.held?.observed_at, ...fact.groups.map((group) => group.last_seen)]);
   const counts: AttentionItem["counts"] = {};
   if (failures > 0) counts.failures = failures;
   if (fact.consecutiveFailures !== undefined)
@@ -472,6 +480,7 @@ function workflowItem(fact: WorkflowFacts): Candidate {
             ...fact.groups.map((group) => group.first_seen),
             fact.patches?.oldest.toISOString(),
           ]),
+      ...(changedAt ? { changed_at: changedAt } : {}),
       deadline: approval?.deadline ?? null,
       detail: fact.held ? heldDetail(fact.held.reason_code) : (lead?.cause ?? null),
       actions,
@@ -659,6 +668,7 @@ export const INTAKE_CATEGORY_LIMIT = 10;
 
 export function intakeCandidates(
   rows: ReadonlyArray<{ category: string; count: number; oldest: Date | string | null }>,
+  entries?: number,
 ): Candidate[] {
   const categories = rows
     .map((row) => ({ category: row.category, count: Number(row.count) }))
@@ -695,6 +705,7 @@ export function intakeCandidates(
         cause_class: null,
         counts: {
           intake: count,
+          ...(entries === undefined ? {} : { intake_entries: entries }),
           intake_by_category: listed,
           ...(omitted > 0 ? { intake_categories_omitted: omitted } : {}),
         },
@@ -714,7 +725,18 @@ export function intakeCandidates(
   ];
 }
 
+const SUPPORT_CATEGORY = "support";
+
 const readIntake: TenantReader = async (db, tenantId) => {
+  const awaiting = inArray(intakeItems.state, ["collected", "reviewing"]);
+  const host = intakeSourceHost();
+  const bundled = sql`${intakeItems.category} <> ${SUPPORT_CATEGORY} and ${host} is not null`;
+  const [shown] = await db
+    .select({
+      entries: sql<number>`(count(*) filter (where not (${bundled})) + count(distinct ${host}) filter (where ${bundled}))::int`,
+    })
+    .from(intakeItems)
+    .where(and(eq(intakeItems.tenant_id, tenantId), awaiting));
   const rows = await db
     .select({
       category: intakeItems.category,
@@ -722,14 +744,9 @@ const readIntake: TenantReader = async (db, tenantId) => {
       oldest: sql<Date | null>`min(${intakeItems.created_at})`,
     })
     .from(intakeItems)
-    .where(
-      and(
-        eq(intakeItems.tenant_id, tenantId),
-        inArray(intakeItems.state, ["collected", "reviewing"]),
-      ),
-    )
+    .where(and(eq(intakeItems.tenant_id, tenantId), awaiting))
     .groupBy(intakeItems.category);
-  return intakeCandidates(rows);
+  return intakeCandidates(rows, shown?.entries);
 };
 
 function signalItem(signal: RiskSignal): Candidate {

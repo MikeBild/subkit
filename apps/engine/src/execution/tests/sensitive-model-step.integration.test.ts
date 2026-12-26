@@ -216,6 +216,7 @@ describe("a failed model step of a sensitive run says why without showing the da
       model: { schema_violations: [{ path: "/items/0/title", keyword: "maxLength" }] },
     });
     expect(outcome.error_code).toBe("model_output_invalid");
+    expect(outcome.cause_class).toBe("model_output_mismatch");
     expect(outcome.model?.schema_violations).toEqual([
       { path: "/items/0/title", keyword: "maxLength" },
     ]);

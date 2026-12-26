@@ -51,6 +51,27 @@ describe("after the person handed the browser back", () => {
     expect(JSON.stringify(output)).toContain("is valid");
   });
 
+  test("what was typed in one chat stays hidden in every chat of the person", async () => {
+    const chat = (name: string, person = "0") => `p${person.repeat(16)}-c${name.repeat(32)}`;
+    const { adapter } = setup(
+      { url: "https://shop.example.com/account", title: "Account" },
+      {
+        extra: {
+          agent_browser_snapshot: () =>
+            ok({ snapshot: '- StaticText "Signed in: me@example.org"' }),
+        },
+      },
+    );
+    await adapter.handedBack(chat("a"), [{ value: "me@example.org", secret: false }]);
+    const seen = async (partition: string) =>
+      JSON.stringify(
+        outputOf(await adapter.execute(command("browser.snapshot", { partition }), live())),
+      );
+    expect(await seen(chat("a"))).not.toContain("me@example.org");
+    expect(await seen(chat("b"))).not.toContain("me@example.org");
+    expect(await seen(chat("a", "1"))).toContain("me@example.org");
+  });
+
   test("a value that has left the page is known from typing", async () => {
     const { adapter } = setup(
       { url: "https://shop.example.com/step-2", title: "me@example.org" },

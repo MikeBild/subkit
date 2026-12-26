@@ -1,4 +1,5 @@
 import { localConfirmationOf } from "@shared/device/confirmation.ts";
+import { handoverCardOf } from "@shared/device/handover-card.ts";
 import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../auth/types.ts";
 import {
@@ -209,7 +210,8 @@ async function openQuestion(
   if (!latest) return null;
   if (latest.status === "pending") return inputOf(latest).commit_intent ? "approval" : "question";
   if (latest.status !== "timeout") return null;
-  if (localConfirmationOf(latest.input) !== null) return null;
+  if (localConfirmationOf(latest.input) !== null || handoverCardOf(latest.input) !== null)
+    return null;
   const [later] = await db
     .select({ id: conversationTurns.id })
     .from(conversationTurns)

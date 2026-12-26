@@ -1,15 +1,26 @@
 import { describe, expect, test } from "bun:test";
 import {
   anthropicWebSearchRequest,
+  classifyWebSearchHttp,
   normalizeResultUrl,
   openAiWebSearchRequest,
   parseAnthropicWebSearchResponse,
   parseOpenAiWebSearchResponse,
+  parseWebSearchResponse,
   settleWebSearch,
+  WEB_SEARCH_CAPABILITY_MISSING,
+  WEB_SEARCH_CONNECTION_MISSING,
   WEB_SEARCH_OUTPUT_INVALID,
   WEB_SEARCH_OUTPUT_SCHEMA_INVALID,
+  WEB_SEARCH_PROVIDER_ERROR,
   WEB_SEARCH_RATE_LIMITED,
   WEB_SEARCH_TIMEOUT,
+  webSearchConnectionGap,
+  webSearchProviderFor,
+  webSearchQueryText,
+  webSearchRequest,
+  webSearchStepOutput,
+  webSearchUsage,
 } from "./web-search.ts";
 
 const listingSchema = {
@@ -134,6 +145,16 @@ describe("settling a web search", () => {
     expect(settled.output).toEqual(items.slice(0, 2));
   });
 
+  test("bug #1701: a schema-valid object answer is returned whole, max_results does not cut it", () => {
+    const settled = settleWebSearch({
+      schema: offerSchema,
+      maxResults: 0,
+      transport: ok('{"offers_zero_percent":true}'),
+    });
+    expect(settled.output).toEqual({ offers_zero_percent: true });
+    expect(settled.warning).toBeNull();
+  });
+
   test("returns the declared empty value with a warning for unparsable text", () => {
     const settled = settleWebSearch({
       schema: listingSchema,
@@ -237,5 +258,180 @@ describe("provider requests", () => {
     expect(request.body.messages).toEqual([{ role: "user", content: input.query }]);
     expect(request.body.max_tokens).toBe(1024);
     expect(String(request.body.system)).toContain("answer []");
+  });
+});
+
+describe("bug #1701: provider choice and connection gaps", () => {
+  test("only OpenAI and Anthropic connections can search the web", () => {
+    expect(webSearchProviderFor("openai")).toBe("openai");
+    expect(webSearchProviderFor("anthropic")).toBe("anthropic");
+    expect(webSearchProviderFor("ollama")).toBeNull();
+    expect(webSearchProviderFor("")).toBeNull();
+  });
+
+  test("a connection that does not exist is named as missing", () => {
+    const gap = webSearchConnectionGap("search-ai", null);
+    expect(gap?.code).toBe(WEB_SEARCH_CONNECTION_MISSING);
+    expect(gap?.message).toContain('"search-ai", which does not exist in this workspace');
+    expect(gap?.message).toContain("Settings › AI");
+  });
+
+  test("a connection of a kind that cannot search is named with its kind", () => {
+    const gap = webSearchConnectionGap("Local", { name: "Local", kind: "ollama" });
+    expect(gap?.code).toBe(WEB_SEARCH_CAPABILITY_MISSING);
+    expect(gap?.message).toContain('"Local" (ollama) cannot search the web');
+  });
+
+  test("a capable connection has no gap", () => {
+    expect(webSearchConnectionGap("GPT", { name: "GPT", kind: "openai" })).toBeNull();
+    expect(webSearchConnectionGap("Claude", { name: "Claude", kind: "anthropic" })).toBeNull();
+  });
+});
+
+describe("bug #1701: requests and responses by provider", () => {
+  const input = {
+    model: "m",
+    query: "camper vans",
+    instructions: "List offers.",
+    schema: listingSchema,
+    maxResults: 3,
+    allowedDomains: [] as string[],
+    maxOutputTokens: 512,
+  };
+
+  test("each provider gets its own request shape", () => {
+    expect(webSearchRequest("openai", input)).toEqual(openAiWebSearchRequest(input));
+    expect(webSearchRequest("openai", input).path).toBe("/responses");
+    expect(webSearchRequest("anthropic", input)).toEqual(anthropicWebSearchRequest(input));
+    expect(webSearchRequest("anthropic", input).path).toBe("/messages");
+  });
+
+  test("Anthropic caps the number of searches between 1 and 10", () => {
+    const maxUses = (maxResults: number) =>
+      (anthropicWebSearchRequest({ ...input, maxResults }).body.tools as { max_uses: number }[])[0]
+        ?.max_uses;
+    expect(maxUses(0)).toBe(1);
+    expect(maxUses(50)).toBe(10);
+  });
+
+  test("each provider's body is read with its own parser", () => {
+    const openAi = {
+      output: [{ type: "message", content: [{ type: "output_text", text: "[]" }] }],
+    };
+    const anthropic = { content: [{ type: "text", text: "null" }] };
+    expect(parseWebSearchResponse("openai", openAi).text).toBe("[]");
+    expect(parseWebSearchResponse("openai", anthropic).text).toBe("");
+    expect(parseWebSearchResponse("anthropic", anthropic).text).toBe("null");
+    expect(parseWebSearchResponse("anthropic", openAi).text).toBe("");
+  });
+
+  test("usage counts only positive, finite token numbers", () => {
+    expect(webSearchUsage({ usage: { input_tokens: 12, output_tokens: 3 } })).toEqual({
+      input_tokens: 12,
+      output_tokens: 3,
+    });
+    expect(webSearchUsage({ usage: { input_tokens: -1, output_tokens: "3" } })).toEqual({
+      input_tokens: 0,
+      output_tokens: 0,
+    });
+    expect(webSearchUsage(null)).toEqual({ input_tokens: 0, output_tokens: 0 });
+    expect(webSearchUsage({ usage: [] })).toEqual({ input_tokens: 0, output_tokens: 0 });
+  });
+});
+
+describe("bug #1701: classifying the provider's HTTP answer", () => {
+  test("429 is a rate limit, 408 and 504 are timeouts", () => {
+    expect(classifyWebSearchHttp("openai", 429, {})).toEqual({
+      kind: "transport",
+      transport: { kind: "rate_limited" },
+    });
+    for (const status of [408, 504])
+      expect(classifyWebSearchHttp("anthropic", status, {})).toEqual({
+        kind: "transport",
+        transport: { kind: "timeout" },
+      });
+  });
+
+  test("a 2xx answer is parsed for the provider", () => {
+    const outcome = classifyWebSearchHttp("anthropic", 200, {
+      content: [{ type: "text", text: "[]" }],
+      usage: { input_tokens: 4, output_tokens: 1 },
+    });
+    expect(outcome).toEqual({
+      kind: "transport",
+      transport: {
+        kind: "ok",
+        response: { text: "[]", citations: [], searches: 0, tokens: 5 },
+      },
+    });
+  });
+
+  test("any other status fails with the provider's message, cut to 300 characters", () => {
+    expect(classifyWebSearchHttp("openai", 401, { error: { message: "bad key" } })).toEqual({
+      kind: "failed",
+      code: WEB_SEARCH_PROVIDER_ERROR,
+      status: 401,
+      message: "The web search provider answered HTTP 401: bad key",
+    });
+    const long = classifyWebSearchHttp("openai", 500, { error: { message: "x".repeat(400) } });
+    expect(long).toMatchObject({
+      kind: "failed",
+      message: `The web search provider answered HTTP 500: ${"x".repeat(300)}`,
+    });
+    expect(classifyWebSearchHttp("openai", 502, "Bad Gateway")).toMatchObject({
+      kind: "failed",
+      message: "The web search provider answered HTTP 502",
+    });
+    expect(classifyWebSearchHttp("openai", 400, { error: { message: 7 } })).toMatchObject({
+      message: "The web search provider answered HTTP 400",
+    });
+  });
+});
+
+describe("bug #1701: step output and query text", () => {
+  test("the step output carries the data, the citations and the search count", () => {
+    expect(
+      webSearchStepOutput({
+        output: [{ title: "A", url: "https://a.example" }],
+        citations: [{ url: "https://a.example", title: "A" }],
+        searches: 2,
+        tokens: 99,
+        warning: null,
+      }),
+    ).toEqual({
+      data: [{ title: "A", url: "https://a.example" }],
+      citations: [{ url: "https://a.example", title: "A" }],
+      searches: 2,
+    });
+  });
+
+  const tokenAt = (template: string, raw: string) => {
+    const start = template.indexOf(raw);
+    return { raw, span: { start, end: start + raw.length } };
+  };
+
+  test("placeholders are filled in as plain text and whitespace is collapsed", () => {
+    const template = "Offers for  ${input.model}\n in ${input.region} max ${input.limit}";
+    const tokens = ["${input.model}", "${input.region}", "${input.limit}"].map((raw) =>
+      tokenAt(template, raw),
+    );
+    const values = new Map<string, unknown>([
+      ["${input.model}", "Model Y"],
+      ["${input.region}", { country: "DE" }],
+      ["${input.limit}", 5],
+    ]);
+    expect(webSearchQueryText(template, tokens, values)).toBe(
+      'Offers for Model Y in {"country":"DE"} max 5',
+    );
+  });
+
+  test("an unknown token stays as written, undefined becomes null, $${ stays literal", () => {
+    const template = " cost $${price} for ${input.a} and ${input.b} ";
+    const tokens = [tokenAt(template, "${input.a}"), tokenAt(template, "${input.b}")];
+    const values = new Map<string, unknown>([["${input.b}", undefined]]);
+    expect(webSearchQueryText(template, tokens, values)).toBe(
+      "cost ${price} for ${input.a} and null",
+    );
+    expect(webSearchQueryText("plain   query", [], new Map())).toBe("plain query");
   });
 });

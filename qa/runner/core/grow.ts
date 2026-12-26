@@ -13,6 +13,20 @@ export interface GrowRequest {
   readonly claimed: ReadonlySet<string>;
 }
 
+const clean = (value: string | undefined): string => (value ?? "").replace(/\s+/g, " ").trim();
+
+export function hasPassCondition(journey: Journey): boolean {
+  const goal = clean(journey.goal);
+  return [...(journey.criteria ?? []), journey.expected].some(
+    (text) => clean(text) !== "" && clean(text) !== goal,
+  );
+}
+
+export const withoutPassCondition = (catalog: Catalog): readonly Journey[] =>
+  catalog.journeys.filter(
+    (journey) => journey.status === "spec-only" && !hasPassCondition(journey),
+  );
+
 export function pickJourneys(catalog: Catalog, request: GrowRequest): readonly GrowBatch[] {
   const pools = new Map<Surface, Journey[]>(
     SURFACES.map((surface) => [
@@ -21,6 +35,7 @@ export function pickJourneys(catalog: Catalog, request: GrowRequest): readonly G
         (journey) =>
           journey.surface === surface &&
           journey.status === "spec-only" &&
+          hasPassCondition(journey) &&
           !request.claimed.has(journey.id),
       ),
     ]),
@@ -57,8 +72,6 @@ export function pickJourneys(catalog: Catalog, request: GrowRequest): readonly G
 
 export const specPath = (batch: GrowBatch): string =>
   `features/${batch.id}-automate-${batch.surface}-journeys/spec.md`;
-
-const clean = (value: string | undefined): string => (value ?? "").replace(/\s+/g, " ").trim();
 
 export function renderSpec(batch: GrowBatch): string {
   const sections = batch.journeys.map((journey, index) => {

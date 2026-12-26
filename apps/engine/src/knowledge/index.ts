@@ -30,6 +30,7 @@ export {
   type IntakeCollectionPage,
   type IntakeCollectionParams,
   type IntakeFacets,
+  intakeSourceHost,
   listIntakeCollection,
 } from "./persistence/intake-collection.ts";
 export { type DueKnowledgeReviews, listDueKnowledgeReviews } from "./review-due.ts";

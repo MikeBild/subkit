@@ -30,6 +30,10 @@ describe("frames of the live stream", () => {
     for (const key of [["intake"], ["attention"]]) expect(keys).toContain(JSON.stringify(key));
   });
 
+  test("an entry handled in another window refreshes the attention list", () => {
+    expect(keysForEvent("attention.changed")).toContainEqual(["attention"]);
+  });
+
   test("a run change refreshes the active runs of the top bar", () => {
     const keys = keysForEvent("execution.started").map((key) => JSON.stringify(key));
     expect(keys).toContain(JSON.stringify(["runs"]));

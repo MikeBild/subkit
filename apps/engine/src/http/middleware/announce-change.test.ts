@@ -27,6 +27,10 @@ function app() {
   hono.get("/v1/identity/api-keys", (c) => c.json({ items: [] }));
   hono.patch("/v1/settings/:path", (c) => c.json({ ok: true }));
   hono.post("/v1/rbac/can", (c) => c.json({ allow: true }));
+  hono.post("/v1/patch-candidates/:id/reject", (c) => c.json({ ok: true }));
+  hono.post("/v1/skill-candidates/:id/reject", (c) => c.json({ ok: true }));
+  hono.post("/v1/secret-approvals/:name/:version/approve", (c) => c.json({ ok: true }));
+  hono.put("/v1/workspace/spend-limit", (c) => c.json({ ok: true }));
   hono.post("/v1/rbac/groups", (c) => c.json({ ok: true }, 201));
   return hono;
 }
@@ -80,9 +84,23 @@ describe("list change announcements", () => {
     expect((await hono.request("/v1/rbac/groups", { method: "POST" })).status).toBe(201);
     expect(await changesSince(before)).toEqual([
       "api_key.changed",
+      "attention.changed",
       "settings.changed",
       "rbac.changed",
     ]);
+  });
+
+  test("deciding a proposal, a secret or the spending limit announces the attention list", async () => {
+    const before = await lastEventId();
+    const hono = app();
+    for (const [method, path] of [
+      ["POST", "/v1/patch-candidates/p/reject"],
+      ["POST", "/v1/skill-candidates/s/reject"],
+      ["POST", "/v1/secret-approvals/key/2/approve"],
+      ["PUT", "/v1/workspace/spend-limit"],
+    ] as const)
+      expect((await hono.request(path, { method })).status).toBe(200);
+    expect(await changesSince(before)).toEqual(Array(4).fill("attention.changed"));
   });
 
   test("the permission check is a read even though it is a POST", () => {

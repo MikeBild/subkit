@@ -60,9 +60,17 @@ export function webTakeoverPort(conversationId: string): WebTakeoverPort {
   };
 }
 
-export async function handBackTakeover(conversationId: string): Promise<void> {
-  await apiRequest(pathOf(conversationId, "/hand-back"), {
+export async function openTakeoverPage(conversationId: string): Promise<void> {
+  await apiRequest(pathOf(conversationId, "/open"), {
     method: "POST",
     headers: { "x-subkit-client": "cockpit" },
+  });
+}
+
+export async function closeTakeoverPage(conversationId: string): Promise<void> {
+  await apiRequest(pathOf(conversationId, "/close"), {
+    method: "POST",
+    headers: { "x-subkit-client": "cockpit" },
+    keepalive: true,
   });
 }

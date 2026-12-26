@@ -6556,6 +6556,23 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14494-chat-composer": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/chat-composer/qa14494/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "chat-composer-claim-entire-tray-without-selection",
+        "chat-composer-concurrent-claim-keeps-single-destination"
+      ],
+      "cleanupReceipt": true
+    },
     "http-operator-caller-turn-conflict": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -6894,6 +6911,60 @@
         "mcp-file-picker-counts-multibyte-content-bytes",
         "mcp-file-picker-presents-upload-media-type",
         "mcp-file-resource-read-records-client-source"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14493-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14493/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "mcp-health-resource-matches-independent-operator-digest",
+        "mcp-integration-audit-compares-editors-by-actor",
+        "mcp-integration-audit-excludes-entry-at-time-upper-bound"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14492-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14492/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-revoke-one-key-during-continuous-calls",
+        "cli-route-one-read-to-another-engine",
+        "cli-run-saved-workflow-with-local-document-input"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14486-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14486/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-reopen-observation-after-disconnected-workflow-follow",
+        "cli-replace-file-at-inline-byte-cap-preserving-history",
+        "cli-resave-identical-workflow-definition-without-version-rotation"
       ],
       "cleanupReceipt": true
     }
@@ -7597,13 +7668,14 @@
       "readback": "The initial follower exited nonzero without a terminal event. The original execution finished successfully and a fresh tail returned one terminal succeeded event. Independent HTTP showed one saved execution.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/resume-and-names.mjs",
-        "line": null
+        "path": "qa/cli/qa14486/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Losing the original CLI stream cannot cancel the execution. A new tail process can read its terminal event."
-      ]
+      ],
+      "suite": "launcher-qa14486-cli"
     },
     {
       "id": "cli-reopen-transformed-business-output",
@@ -7628,13 +7700,14 @@
       "readback": "HTTP 200 confirmed the replacement. The exact 5,242,880 bytes and original historical bytes independently matched their SHA-256 hashes.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round3.mjs",
-        "line": 130
+        "path": "qa/cli/qa14486/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Replacing a file with exactly 5 MiB succeeds on its original ID. The current bytes match the replacement and the earlier version still returns the original bytes."
-      ]
+      ],
+      "suite": "launcher-qa14486-cli"
     },
     {
       "id": "cli-resave-identical-workflow-definition-without-version-rotation",
@@ -7647,13 +7720,14 @@
       "readback": "The identical submission preserved the sole revision and checksum. One transform change appended exactly one new revision and retained the previous checksum and workflow ID.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round3.mjs",
-        "line": 88
+        "path": "qa/cli/qa14486/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Reapplying the exact same definition retains its workflow ID and ordered history. Editing a transform creates exactly one new version on that same workflow."
-      ]
+      ],
+      "suite": "launcher-qa14486-cli"
     },
     {
       "id": "cli-reserve-fixed-workflow-id-for-admin",
@@ -7746,35 +7820,37 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Poll with a persistent HTTP client, revoke one of two keys via CLI, and repeat reads on the retained socket.",
       "expected": "Revocation stops the next requests from an already connected polling client while a sibling credential retains access.",
-      "readback": "The target polled twice with 200, then twice with 401 on the retained connection after revoke. The sibling still returned 200 and HTTP inventory confirmed the target was inactive.",
+      "readback": "Live run on main (launcher-qa14492-cli): the target key polled 200 twice, then 401 twice on the same retained keep-alive connection after apikeys revoke. The sibling key still polled 200 on its own connection and the independent reader's key inventory showed the target revoked and the sibling active.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/lifecycle/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14492/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Revocation stops the next requests from an already connected polling client while a sibling credential retains access."
-      ]
+      ],
+      "suite": "launcher-qa14492-cli"
     },
     {
       "id": "cli-route-one-read-to-another-engine",
       "surface": "cli",
-      "persona": "CLI-Betreiber",
-      "goal": "Einzelne Statusabfrage an eine andere Umgebung richten",
-      "given": "Temporäre Konfiguration und zwei isolierte simulierte HTTP-Engines; keine echten Konten oder Provider.",
+      "persona": "CLI operator",
+      "goal": "Route a single health read to another engine",
+      "given": "Temporary configuration and two isolated simulated HTTP engines; no real accounts or providers.",
       "action": "Read health with --profile secondary, then start a new CLI process and read health without override.",
       "expected": "A single health read reaches the explicitly selected engine. The next unqualified read reaches the original active engine.",
-      "readback": "Each of six HTTP requests per invocation reached primary, secondary, primary respectively. Each command exited 0.",
-      "channel": "Signierte Linux-CLI und Loopback-HTTP",
+      "readback": "Live run on main (launcher-qa14492-cli): every request of health --json --profile secondary reached only the secondary simulated engine; the next unqualified health --json in a new CLI process reached only primary. Each command exited 0 with health status ok.",
+      "channel": "Signed Linux CLI and loopback HTTP",
       "source": {
-        "path": "qa/cli/profile-boundaries.py",
-        "line": null
+        "path": "qa/cli/qa14492/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A single health read reaches the explicitly selected engine. The next unqualified read reaches the original active engine."
-      ]
+      ],
+      "suite": "launcher-qa14492-cli"
     },
     {
       "id": "cli-run-saved-workflow-with-local-document-input",
@@ -7784,16 +7860,17 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Run a saved workflow with a named local document input and a separate dispatch marker. Read the execution independently and parse the receiver's multipart body.",
       "expected": "A CLI local document becomes the workflow multipart part while the separately supplied marker survives.",
-      "readback": "The execution succeeded and retained route-43. The receiver decoded route-43 and recorded the identical SHA-256 of the original binary document.",
+      "readback": "Live run on main (launcher-qa14492-cli): workflows run --input-file document=<local file> succeeded and the independent reader saw the execution keep marker route-43 and a file reference. The receiver parsed one multipart body whose document part had the identical SHA-256 of the local binary file and whose marker part was route-43.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14492/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A CLI local document becomes the workflow multipart part while the separately supplied marker survives."
-      ]
+      ],
+      "suite": "launcher-qa14492-cli"
     },
     {
       "id": "cli-runtime-log-window-recovers-after-limit-overflow",
@@ -24944,32 +25021,42 @@
       "id": "chat-composer-claim-entire-tray-without-selection",
       "surface": "http",
       "persona": "Workspace member",
-      "goal": "Alle wartenden Anhänge ohne Einzelauswahl in einen Chat übernehmen",
+      "goal": "Claim all waiting attachments into one chat without selecting individual files",
       "given": "Signed v12.1.6 Engine in Managed Cloud, synthetic workspace and independent HTTP credential.",
-      "action": "Alle wartenden Anhänge ohne Einzelauswahl in einen Chat übernehmen",
+      "action": "Claim all waiting attachments into one chat without selecting individual files",
       "expected": "A claim that omits ids links every waiting file to the chosen chat and empties the member's tray while a second untouched chat remains empty.",
-      "readback": "{\"status\":200,\"pending\":[],\"destination\":[[\"fid_3ee6f302-2a2f-4842-843d-6ee7e91c002d\",\"Übergabe.txt\"],[\"fid_63fbb12e-21b5-4a4e-96d8-3d2a4f614212\",\"東京.txt\"],[\"fid_761b01f7-5a54-4a4c-aedb-7f0d2d6652f8\",\"handoff.txt\"]],\"sibling\":[],\"expected_links\":[[\"fid_3ee6f302-2a2f-4842-843d-6ee7e91c002d\",\"Übergabe.txt\"],[\"fid_63fbb12e-21b5-4a4e-96d8-3d2a4f614212\",\"東京.txt\"],[\"fid_761b01f7-5a54-4a4c-aedb-7f0d2d6652f8\",\"handoff.txt\"]],\"files\":[{\"id\":\"fid_3ee6f302-2a2f-4842-843d-6ee7e91c002d\",\"expected\":\"e0c61720ca68e30675a1eae7f0acf79da30e64cc2e4e135ac9c4aa25b4a065d1\",\"actual\":\"e0c61720ca68e30675a1eae7f0acf79da30e64cc2e4e135ac9c4aa25b4a065d1\"},{\"id\":\"fid_63fbb12e-21b5-4a4e-96d8-3d2a4f614212\",\"expected\":\"6e26eb971024ac1a0694f11249265d24348c17f988e8b5f2d3169f74162dbb7a\",\"actual\":\"6e26eb971024ac1a0694f11249265d24348c17f988e8b5f2d3169f74162dbb7a\"},{\"id\":\"fid_761b01f7-5a54-4a4c-aedb-7f0d2d6652f8\",\"expected\":\"cf987a8d806be7748ea664a10716c3ae92f8e01896ac0e283efcde30a35383e3\",\"actual\":\"cf987a8d806be7748ea664a10716c3ae92f8e01896ac0e283efcde30a35383e3\"}]}",
+      "readback": "Live run on main (launcher-qa14494-chat-composer): the claim without ids answered 200. The member's independent reader key then saw an empty tray, the chosen chat listing exactly the three staged files (handoff.txt, 東京 notes.txt, São Paulo résumé.txt) with digests equal to the staged bytes, and the second chat listing none.",
       "channel": "Documented HTTP API",
       "source": {
-        "path": "qa/chat-package23/r2.mjs",
-        "line": 14
+        "path": "qa/chat-composer/qa14494/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A claim that omits ids links every waiting file to the chosen chat and empties the member's tray while a second untouched chat remains empty."
-      ]
+      ],
+      "suite": "launcher-qa14494-chat-composer"
     },
     {
       "id": "chat-composer-concurrent-claim-keeps-single-destination",
       "surface": "http",
       "persona": "Workspace member",
-      "goal": "Dieselbe wartende Datei bei paralleler Übernahme nur einem Chat zuordnen",
+      "goal": "Assign the same waiting file to only one chat when it is claimed concurrently",
+      "given": "A disposable SubKit installation built from the subject under test",
+      "action": "Assign the same waiting file to only one chat when it is claimed concurrently",
+      "expected": "The same waiting file is assigned to only one chat when it is claimed concurrently.",
+      "readback": "Live run on main (launcher-qa14494-chat-composer): in a sequential control and five concurrent trials exactly one claim answered 200 and the other 404 not_found (the second credential won two trials). The independent reader saw the file in the winning chat only, the losing chat empty, the tray empty and the listed digest equal to the staged bytes.",
       "channel": "HTTP",
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Dieselbe wartende Datei bei paralleler Übernahme nur einem Chat zuordnen"
+        "The same waiting file is assigned to only one chat when it is claimed concurrently."
       ],
-      "issue": 710
+      "issue": 710,
+      "source": {
+        "path": "qa/chat-composer/qa14494/journey.mjs",
+        "line": 1
+      },
+      "suite": "launcher-qa14494-chat-composer"
     },
     {
       "id": "chat-composer-member-can-stage-while-system-principal-cannot",
@@ -33983,11 +34070,11 @@
       "surface": "http",
       "suite": "launcher-workspace-admin-sees-one-overview-refresh-per-event-burst",
       "status": "automated",
-      "goal": "The Inbox refreshes once per event burst while its rail counts only collected items (UI-16 shell contract; owner decision on #1353).",
+      "goal": "The Inbox refreshes once per event burst while its rail counts every row of the list (UI-16 shell contract; owner decision of 2026-12-24, supersedes #1353).",
       "criteria": [
         "One successful GET /v1/attention per burst, at least 450 ms after its last event; at most one per 2 seconds during a continuous stream, with at most one trailing refresh.",
-        "The visible nav-intake-count counts only intake_collected items (hidden at zero), never revisits an older value, and equals the collected-item count in the independent reader readback.",
-        "The complete settled Inbox list, including connector entries, individual clips and source groups, equals independent GET /v1/attention and GET /v1/intake/items readbacks; restoring a connector changes the list without increasing the collected-item rail count."
+        "The visible nav-intake-count counts every row of the Inbox (hidden at zero), never revisits an older value, and equals the number of rows in the independent reader readbacks.",
+        "The complete settled Inbox list, including connector entries, individual clips and source groups, equals independent GET /v1/attention and GET /v1/intake/items readbacks; restoring a connector raises the list and the rail count by one."
       ]
     },
     {
@@ -34016,7 +34103,7 @@
       "status": "automated",
       "goal": "The administrator can defer and restore connector incidents and verify each action.",
       "criteria": [
-        "After each change, the Inbox shows the active connector rows, and MCP lists each incident as active or snoozed. Deferring a connector leaves the intake count unchanged.",
+        "After each change, the Inbox shows the active connector rows, and MCP lists each incident as active or snoozed. The intake counter counts every active Inbox row, so deferring a connector lowers it by one and restoring it raises it again (owner decision of 2026-12-24 in #1703, supersedes #1353).",
         "The API defers and restores the first incident. For the second, Show again tomorrow confirms the selection and sets the deadline to 08:00 the following day in the browser’s local time. Restoring it through the API makes it visible again.",
         "On releases with the historical Overview, the Snoozed section supports Show again and the connector action offers a three-hour snooze.",
         "A 31-day snooze is refused without changing the state. Four successful audit events must match the two incident keys and the four request traces."
@@ -35571,13 +35658,14 @@
       "readback": "{\"direct\": {\"all_clear\": true, \"failure_groups\": [], \"headline\": \"All clear \\u2014 nothing needs your attention.\", \"patch_candidates\": {\"items\": [], \"open\": 0}, \"window_hours\": 24}, \"label\": \"Operator health digest\", \"media\": \"application/json\", \"wire\": {\"all_clear\": true, \"failure_groups\": [], \"headline\": \"All clear \\u2014 nothing needs your attention.\", \"patch_candidates\": {\"items\": [], \"open\": 0}, \"window_hours\": 24}}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-index/journey.mjs",
-        "line": 112
+        "path": "qa/mcp/qa14493/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The advertised operator digest resource provides the same health summary as the independent HTTP API."
-      ]
+      ],
+      "suite": "launcher-qa14493-mcp"
     },
     {
       "id": "mcp-identify-development-connector",
@@ -35670,13 +35758,14 @@
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-mcp-integration-audit, attempt shard-5/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-99. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-mcp-integration-audit, attempt shard-1/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-99. Reviewed readback: Bulk retest on v13.2.0 (runner suite launcher-mcp-integration-audit, attempt shard-5/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-99. Reviewed readback: {\"first\": {\"http\": [{\"action\": \"subscription.deleted\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"94c51221-3132-4f4f-a763-e290902d7f2a\", \"resource_id\": \"4009d4c4-75da-4a9b-a9d8-3758e4e8591e\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"d3c7a3ae88cf7791be48d4a120b6970d\", \"ts\": \"2026-11-26T12:36:33.946Z\"}, {\"action\": \"subscription.created\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"fd83d5a2-7a69-4c35-ba4e-32404d8c7206\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"ca69e40eb3492618837924a521a968f9\", \"ts\": \"2026-11-26T12:36:33.908Z\"}], \"mcp\": [{\"action\": \"subscription.deleted\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"94c51221-3132-4f4f-a763-e290902d7f2a\", \"resource_id\": \"4009d4c4-75da-4a9b-a9d8-3758e4e8591e\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"d3c7a3ae88cf7791be48d4a120b6970d\", \"ts\": \"2026-11-26T12:36:33.946Z\"}, {\"action\": \"subscription.created\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"fd83d5a2-7a69-4c35-ba4e-32404d8c7206\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"ca69e40eb3492618837924a521a968f9\", \"ts\": \"2026-11-26T12:36:33.908Z\"}]}, \"second\": {\"http\": [{\"action\": \"subscription.updated\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"ts\": \"2026-11-26T12:36:33.933Z\"}, {\"action\": \"subscription.created\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"f864ae3d-e31e-4971-acb6-59e7bce02b0e\", \"resource_id\": \"4009d4c4-75da-4a9b-a9d8-3758e4e8591e\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"20e77be29d19219b7337384e2296d264\", \"ts\": \"2026-11-26T12:36:33.921Z\"}], \"mcp\": [{\"action\": \"subscription.updated\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"ts\": \"2026-11-26T12:36:33.933Z\"}, {\"action\": \"subscription.created\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"f864ae3d-e31e-4971-acb6-59e7bce02b0e\", \"resource_id\": \"4009d4c4-75da-4a9b-a9d8-3758e4e8591e\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"20e77be29d19219b7337384e2296d264\", \"ts\": \"2026-11-26T12:36:33.921Z\"}]}}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-integration-audit/journey.mjs",
-        "line": 110
+        "path": "qa/mcp/qa14493/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Filtering the integration ledger by actor selects only that actor’s changes, independently of subscription ID."
-      ]
+      ],
+      "suite": "launcher-qa14493-mcp"
     },
     {
       "id": "mcp-integration-audit-excludes-entry-at-time-upper-bound",
@@ -35689,13 +35778,14 @@
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-mcp-integration-audit, attempt shard-5/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-73,108-111. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-mcp-integration-audit, attempt shard-1/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-73,108-111. Reviewed readback: Bulk retest on v13.2.0 (runner suite launcher-mcp-integration-audit, attempt shard-5/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-73,108-111. Reviewed readback: {\"editId\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"exclusive\": {\"http\": [{\"action\": \"subscription.created\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"fd83d5a2-7a69-4c35-ba4e-32404d8c7206\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"ca69e40eb3492618837924a521a968f9\", \"ts\": \"2026-11-26T12:36:33.908Z\"}], \"mcp\": [{\"action\": \"subscription.created\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"fd83d5a2-7a69-4c35-ba4e-32404d8c7206\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"ca69e40eb3492618837924a521a968f9\", \"ts\": \"2026-11-26T12:36:33.908Z\"}]}, \"later\": {\"http\": [{\"action\": \"subscription.updated\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"ts\": \"2026-11-26T12:36:33.933Z\"}, {\"action\": \"subscription.created\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"fd83d5a2-7a69-4c35-ba4e-32404d8c7206\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"ca69e40eb3492618837924a521a968f9\", \"ts\": \"2026-11-26T12:36:33.908Z\"}], \"mcp\": [{\"action\": \"subscription.updated\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"ts\": \"2026-11-26T12:36:33.933Z\"}, {\"action\": \"subscription.created\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"fd83d5a2-7a69-4c35-ba4e-32404d8c7206\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"ca69e40eb3492618837924a521a968f9\", \"ts\": \"2026-11-26T12:36:33.908Z\"}]}}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-integration-audit/journey.mjs",
-        "line": 143
+        "path": "qa/mcp/qa14493/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A UTC audit upper bound excludes the event exactly at that timestamp, and includes it when the bound advances."
-      ]
+      ],
+      "suite": "launcher-qa14493-mcp"
     },
     {
       "id": "mcp-integration-audit-finds-http-edit-by-trace",
