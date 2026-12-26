@@ -127,6 +127,7 @@ export {
   fetchAiConnection,
   isLocalModelServer,
 } from "./runtime/connection-transport.ts";
+export { omitKnowledgeInHistory } from "./runtime/context-assembler/knowledge-in-history.ts";
 export * from "./runtime/context-assembler.ts";
 export {
   CREATION_DONE_TOOLS,

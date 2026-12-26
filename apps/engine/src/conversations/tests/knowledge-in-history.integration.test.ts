@@ -10,8 +10,6 @@ import {
   createConversationWithTurn,
 } from "./setup.ts";
 
-// PROJ-12: knowledge a chat already returned is not preloaded again.
-
 const SOURCE = "Refund Handbook";
 const HEADING = `## Knowledge: ${SOURCE}`;
 const MARK = "finance desk";
@@ -42,7 +40,6 @@ async function newConversation(): Promise<string> {
   return conv.conversation.id;
 }
 
-/** Runs one chat turn and returns the system prompt and the full wire prompt of its first call. */
 async function turn(conversation_id: string, message: string) {
   const mock = getMockProvider();
   const start = mock.calls.length;

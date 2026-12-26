@@ -1,4 +1,5 @@
 import type { ModelMessage } from "ai";
+import { knowledgeInHistory } from "../../knowledge/index.ts";
 import {
   actorFields,
   checkAndDecrement,
@@ -6,13 +7,11 @@ import {
   countModelMessagesTokens,
 } from "../../llm/accounting/index.ts";
 import { LlmContextTooLarge, LlmSpendLimitReached } from "../../llm/errors.ts";
-import { chatHistoryWithoutTools } from "../../llm/index.ts";
-import { omitKnowledgeInHistory } from "../../llm/runtime/context-assembler/knowledge-in-history.ts";
+import { chatHistoryWithoutTools, omitKnowledgeInHistory } from "../../llm/index.ts";
 import { recordConversationBudgetReport } from "../../llm/runtime/conversation-budget-report.ts";
 import { logger } from "../../logging/index.ts";
 import { recordLlmSpendLimitReached } from "../../observability/instrumentation.ts";
 import { timePhase, timePhaseAsync } from "../../observability/runtime-telemetry.ts";
-import { knowledgeInHistory } from "../core/knowledge-in-history.ts";
 import { turnTokenEstimate } from "../core/loop.ts";
 import { compactConversation } from "../service/compact.ts";
 import { exampleDestinationGuidance } from "./destination-guidance.ts";
@@ -20,7 +19,6 @@ import { appendVolatileSystemContext, conversationMessages, recordFailedUsage } 
 import type { AssembledPrompt, TurnBase } from "./types.ts";
 
 export interface TurnPreflight {
-  /** The turn prompt for the history that is sent: knowledge already in it is not preloaded. */
   prompt: AssembledPrompt;
   messages: ModelMessage[];
   estimatedPromptTokens: number;

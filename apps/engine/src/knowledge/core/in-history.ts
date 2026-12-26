@@ -1,11 +1,31 @@
-import type { ModelMessage } from "ai";
-import { type KnowledgeRef, knowledgeRef } from "../../knowledge/index.ts";
+import { type KnowledgeRef, knowledgeRef } from "./grounding.ts";
 
 const KNOWLEDGE_TOOLS: ReadonlySet<string> = new Set(["search_knowledge", "read_knowledge"]);
 const TEXT_FIELDS = ["snippet", "content"] as const;
 const OMITTED_STUB = "[omitted:";
 
 type JsonRecord = Record<string, unknown>;
+
+export interface HistoryMessage {
+  readonly role: string;
+  readonly content: unknown;
+}
+
+interface ToolResultPart {
+  readonly type: "tool-result";
+  readonly toolName: string;
+  readonly output: { readonly type: string; readonly value?: unknown };
+}
+
+function isToolResult(part: unknown): part is ToolResultPart {
+  return (
+    isRecord(part) &&
+    part.type === "tool-result" &&
+    typeof part.toolName === "string" &&
+    isRecord(part.output) &&
+    typeof part.output.type === "string"
+  );
+}
 
 function isRecord(value: unknown): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -35,17 +55,12 @@ function collect(value: unknown, into: Set<KnowledgeRef>): void {
   for (const child of Object.values(value)) collect(child, into);
 }
 
-/**
- * The knowledge chunks that `search_knowledge` and `read_knowledge` results in the given
- * history show whole: every entry that still carries its id, fingerprint and text after the
- * output cap. Entries the cap replaced or dropped, and elided results, do not count.
- */
-export function knowledgeInHistory(messages: readonly ModelMessage[]): ReadonlySet<KnowledgeRef> {
+export function knowledgeInHistory(messages: readonly HistoryMessage[]): ReadonlySet<KnowledgeRef> {
   const refs = new Set<KnowledgeRef>();
   for (const message of messages) {
     if (message.role !== "tool" || !Array.isArray(message.content)) continue;
     for (const part of message.content) {
-      if (part.type !== "tool-result" || !KNOWLEDGE_TOOLS.has(part.toolName)) continue;
+      if (!isToolResult(part) || !KNOWLEDGE_TOOLS.has(part.toolName)) continue;
       if (part.output.type === "json") collect(part.output.value, refs);
     }
   }

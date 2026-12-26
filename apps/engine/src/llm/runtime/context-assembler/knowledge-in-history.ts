@@ -19,11 +19,6 @@ function replaceSection(system: string, text: string, by: string | null): string
   return `${system.slice(0, at)}${replacement}${system.slice(at + needle.length)}`;
 }
 
-/**
- * The prompt without the preloaded knowledge chunks the history already shows (same chunk id
- * and stored fingerprint). The first left-out section becomes one line that counts them. The
- * given prompt is not changed; without a match it is returned as is.
- */
 export function omitKnowledgeInHistory<P extends EnhancedPrompt>(
   prompt: P,
   present: ReadonlySet<KnowledgeRef>,

@@ -13,6 +13,7 @@ export {
   partitionPreload,
   withinTokenBudget,
 } from "./core/grounding.ts";
+export { type HistoryMessage, knowledgeInHistory } from "./core/in-history.ts";
 export { assistantIntakeRequestId } from "./core/intake-policy.ts";
 export { bestPassage } from "./core/passage.ts";
 export { fuseByReciprocalRank } from "./core/rank-fusion.ts";

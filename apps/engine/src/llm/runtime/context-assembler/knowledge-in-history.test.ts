@@ -58,7 +58,8 @@ function prompt(chunks: IncludedKnowledgeChunk[]): EnhancedPrompt {
   };
 }
 
-const LINE = (n: number) => `${n} matching knowledge passages are already in this conversation above.`;
+const LINE = (n: number) =>
+  `${n} matching knowledge passages are already in this conversation above.`;
 
 describe("omitKnowledgeInHistory", () => {
   test("AC-1/AC-2: a chunk already in the history leaves the preload and one line says so", () => {
@@ -87,7 +88,10 @@ describe("omitKnowledgeInHistory", () => {
   });
 
   test("AC-2: the line counts every passage left out, once", () => {
-    const after = omitKnowledgeInHistory(prompt([A, B]), new Set([knowledgeRef(A), knowledgeRef(B)]));
+    const after = omitKnowledgeInHistory(
+      prompt([A, B]),
+      new Set([knowledgeRef(A), knowledgeRef(B)]),
+    );
     expect(after.system).toBe(`BASE SYSTEM\n\n${LINE(2)}\n\nTAIL\nappended note`);
     expect(after.system.split(LINE(2))).toHaveLength(2);
     expect(after.included_knowledge_chunks).toEqual([]);

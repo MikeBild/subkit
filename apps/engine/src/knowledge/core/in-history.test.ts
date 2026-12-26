@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { ModelMessage } from "ai";
-import { knowledgeRef } from "../../knowledge/index.ts";
+import { buildElidedToolOutputStub } from "../../conversations/tool-output-elision.ts";
+import { replayedToolOutput } from "../../conversations/tools/sdk-wrap/model-output.ts";
 import { truncateForLlm } from "../../tools/truncate.ts";
-import { buildElidedToolOutputStub } from "../tool-output-elision.ts";
-import { replayedToolOutput } from "../tools/sdk-wrap/model-output.ts";
-import { knowledgeInHistory } from "./knowledge-in-history.ts";
+import { knowledgeRef } from "./grounding.ts";
+import { knowledgeInHistory } from "./in-history.ts";
 
 const FP = (n: number) => n.toString(16).padStart(64, "0");
 
@@ -50,7 +50,10 @@ describe("knowledgeInHistory", () => {
     });
     expect(output).toHaveProperty("untrusted_begin");
     expect(knowledgeInHistory(toolTurn("search_knowledge", output))).toEqual(
-      new Set([knowledgeRef({ id: "c1", fingerprint: FP(1) }), knowledgeRef({ id: "c2", fingerprint: FP(2) })]),
+      new Set([
+        knowledgeRef({ id: "c1", fingerprint: FP(1) }),
+        knowledgeRef({ id: "c2", fingerprint: FP(2) }),
+      ]),
     );
   });
 
@@ -60,7 +63,14 @@ describe("knowledgeInHistory", () => {
       data: {
         source: { id: "s1", name: "Policies", slug: "policies", chunk_count: 1 },
         chunks: [
-          { id: "c3", fingerprint: FP(3), ordinal: 0, title: null, path: null, content: "Full text." },
+          {
+            id: "c3",
+            fingerprint: FP(3),
+            ordinal: 0,
+            title: null,
+            path: null,
+            content: "Full text.",
+          },
         ],
       },
     });
@@ -101,7 +111,10 @@ describe("knowledgeInHistory", () => {
     const truncated = truncateForLlm({ ok: true, data: { chunks } }, undefined, { store: false });
     expect(truncated.truncated).toBe(true);
     expect(knowledgeInHistory(toolTurn("read_knowledge", truncated.data)).size).toBe(0);
-    const partly = { ok: true, data: { chunks: [{ ...chunks[0], content: "[omitted: 5000 chars]" }] } };
+    const partly = {
+      ok: true,
+      data: { chunks: [{ ...chunks[0], content: "[omitted: 5000 chars]" }] },
+    };
     expect(knowledgeInHistory(toolTurn("read_knowledge", partly)).size).toBe(0);
   });
 

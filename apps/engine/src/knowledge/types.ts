@@ -145,7 +145,6 @@ export interface KnowledgeSearchHit {
   snippet: string;
   rank: number;
   fetched_at: string | null;
-  /** Stored fingerprint of the chunk (`knowledge_chunks.fingerprint`). */
   fingerprint: string;
 }
 

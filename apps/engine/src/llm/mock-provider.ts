@@ -42,7 +42,6 @@ class MockProvider {
   toolChoices: Array<{ type: string; toolName?: string } | undefined> = [];
   toolPalettes: Array<Array<{ name: string; description: string }>> = [];
   cachePrefixes: string[] = [];
-  /** Full wire prompt (system and history) of every converse call, in call order. */
   prompts: unknown[] = [];
   failureByModel: Map<string, MockFailure> = new Map();
   generateOverrides: Partial<Record<LlmFlow, (last: string) => unknown>> = {};
