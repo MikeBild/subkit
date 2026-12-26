@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 import { scheduleOccurrences, taskGrants, taskRuns, tasks, tenants } from "../db/schema/index.ts";
 import { createTestDb, type TestDb } from "../db/tests/setup.ts";
 import { readTaskAttention, type TaskAttentionScope, taskAttentionHref } from "./task-attention.ts";
@@ -188,6 +189,16 @@ describe("AC-2: missed planned runs of an agent task need attention once", () =>
     });
     await missed(chosen, "2026-11-21T09:00:00.000Z", "held", "ai_access_missing", 2);
     expect(await itemFor(adminScope(), chosen)).toBeNull();
+  });
+});
+
+describe("a task without a schedule", () => {
+  test("reports no missed runs once its schedule is removed", async () => {
+    const task = await seedScheduledTask();
+    await missed(task, "2026-11-21T09:00:00.000Z", "held", "ai_access_missing", 2);
+    expect((await itemFor(ownerScope(), task))?.reason).toBe("schedule_runs_missed");
+    await ctx.db.update(tasks).set({ schedule_cron: null }).where(eq(tasks.id, task));
+    expect(await itemFor(ownerScope(), task)).toBeNull();
   });
 });
 

@@ -106,6 +106,10 @@ function candidateOf(task: TaskRow, finding: Finding): Candidate {
   };
 }
 
+function scheduledAndRunning(task: TaskRow): boolean {
+  return task.paused_at === null && (task.schedule_cron !== null || task.schedule_run_at !== null);
+}
+
 export function missedRunsFinding(missed: MissedTaskRuns): Finding {
   return {
     reason: "schedule_runs_missed",
@@ -198,7 +202,7 @@ export const readTaskAttention: TaskAttentionReader = async (db, scope, now) => 
     readMissedTaskRuns(
       db,
       scope.tenant_id,
-      visible.flatMap((task) => (task.paused_at === null ? [task.id] : [])),
+      visible.flatMap((task) => (scheduledAndRunning(task) ? [task.id] : [])),
     ),
   ]);
 
@@ -253,6 +257,7 @@ export const readTaskAttention: TaskAttentionReader = async (db, scope, now) => 
           )
         : null;
     const grantStatus = grant ? taskGrantStatus(grant, task.fingerprint, now) : null;
+    const missed = missedRuns.get(task.id);
 
     let finding: Finding | null = null;
     if (
@@ -332,8 +337,8 @@ export const readTaskAttention: TaskAttentionReader = async (db, scope, now) => 
         deadline: grant.valid_until,
         detail: null,
       };
-    } else if (task.paused_at === null && missedRuns.has(task.id)) {
-      finding = missedRunsFinding(missedRuns.get(task.id) as MissedTaskRuns);
+    } else if (missed && scheduledAndRunning(task)) {
+      finding = missedRunsFinding(missed);
     }
     if (finding) candidates.push(candidateOf(task, finding));
   }
