@@ -1,5 +1,5 @@
 import { Skeleton } from "@ui/atoms/skeleton";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/api/client";
 import { Button, Loadable, SectionSubheading } from "@/components/cockpit/patterns";
 import { useI18n } from "@/lib/i18n-context";
@@ -11,16 +11,15 @@ import {
   httpRuleTarget,
   ruleCoverageLines,
 } from "./external-approvals-model";
+import { type RuleProposalLink, RulesTable, ruleControlId } from "./rules-table";
+import { rulesTableRows, type TableRow } from "./rules-table-model";
 import { type Rule, useExternalApprovals } from "./use-external-approvals";
-
-type Target = Omit<Rule, "mode">;
 
 const PANEL = "mt-6 flex flex-col gap-3";
 export const EXTERNAL_APPROVALS_ANCHOR = "external-approvals";
 const HELP = "text-sm text-muted-foreground";
 const SEARCH = "w-full rounded-md border bg-background px-3 py-2 text-sm";
 const RULE_ROW = "flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b py-2";
-const RULE_SELECT = "min-w-0 rounded-md border bg-background px-2 py-1 text-sm";
 
 export function ExternalApprovalsSkeleton({ rows = 4 }: { rows?: number }) {
   return (
@@ -171,19 +170,36 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
   const [extra, setExtra] = useState<Record<string, string[]>>({});
   const [search, setSearch] = useState("");
   const [invalid, setInvalid] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [highlighted, setHighlighted] = useState<string | null>(null);
+  const [unknownRule, setUnknownRule] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const linked = useRef(false);
+  const loaded = view !== undefined;
   useEffect(() => {
-    if (!view) return;
+    if (!loaded || linked.current) return;
+    linked.current = true;
     const ruleId = new URLSearchParams(window.location.search).get("rule_id");
     if (!ruleId) return;
     const control = document.getElementById(`approval-rule-${encodeURIComponent(ruleId)}`);
-    if (!control) return;
-    for (let parent = control.parentElement; parent; parent = parent.parentElement) {
-      if (parent instanceof HTMLDetailsElement) parent.open = true;
+    if (!control) {
+      setUnknownRule(true);
+      return;
     }
-    setEditing(true);
-    control.focus();
-  }, [view]);
+    control.closest("tr")?.scrollIntoView?.({ block: "center" });
+    control.focus({ preventScroll: true });
+    setHighlighted(ruleId);
+  }, [loaded]);
+  useEffect(() => {
+    if (!highlighted) return;
+    const clear = () => setHighlighted(null);
+    const options = { once: true, capture: true } as const;
+    document.addEventListener("pointerdown", clear, options);
+    document.addEventListener("keydown", clear, options);
+    return () => {
+      document.removeEventListener("pointerdown", clear, options);
+      document.removeEventListener("keydown", clear, options);
+    };
+  }, [highlighted]);
   if (!view)
     return query.isError ? (
       <p role="status">{t("workspace.approvals.loadFailed")}</p>
@@ -193,64 +209,186 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
       </Loadable>
     );
   const current = draft ?? { revision: view.revision, rules: view.rules, adopt: [] };
-  const singleRow = (label: string, target: Target) => {
-    const matches = (r: Rule) =>
-      r.class === target.class &&
-      r.area === target.area &&
-      r.connector_id === target.connector_id &&
-      r.operation === target.operation;
-    const selected = current.rules.find(matches);
-    const parents = [
-      ...(target.operation ? [{ ...target, operation: null }] : []),
-      ...(target.connector_id ? [{ ...target, connector_id: null, operation: null }] : []),
-      { class: target.class, area: "workspace", connector_id: null, operation: null },
-    ];
-    const inherited = parents
-      .map((parent) =>
-        current.rules.find(
-          (r) =>
-            r.class === target.class &&
-            r.area === parent.area &&
-            r.connector_id === parent.connector_id &&
-            r.operation === parent.operation,
-        ),
-      )
-      .find(Boolean);
-    const standard =
-      inherited?.mode === "allow" && target.area !== "workspace"
-        ? t("workspace.approvals.inheritAllow")
-        : target.class === "egress"
-          ? t("workspace.approvals.egressDefaultAsk")
-          : t("workspace.approvals.inheritAsk");
+  const rows = rulesTableRows(
+    view,
+    Object.fromEntries(
+      view.catalog.map((c) => [c.id, [...(extra[c.id] ?? []), ...(toolsByConnector[c.id] ?? [])]]),
+    ),
+    search,
+  );
+  const proposals: Record<string, RuleProposalLink> = {};
+  const connectorOf = (row: TableRow) =>
+    row.level === "connector"
+      ? view.catalog.find((c) => c.id === row.target.connector_id)
+      : undefined;
+  const rowLabel = (row: TableRow): string => {
+    if (row.level === "workspace") return t("workspace.approvals.workspace");
+    if (row.level === "driver") return areaName(row.target.area);
+    if (row.level === "connector" && row.connector)
+      return `${row.connector.name} · ${t(`apps.environment.${row.connector.environment as "dev" | "prod"}`)}`;
+    return row.target.operation ?? "";
+  };
+  const areaName = (area: string): string =>
+    (
+      ({
+        postgres: "SQL",
+        local_browser: t("workspace.approvals.browser"),
+        local_files: t("workspace.approvals.files"),
+        local_computer: t("workspace.approvals.computer"),
+      }) as Record<string, string>
+    )[area] ?? area.toUpperCase();
+  const connectorTools = (c: (typeof view.catalog)[number]): ReactNode => {
+    const legacyConnector = view.legacy.some((r) => r.id === c.id);
+    if (!legacyConnector && c.area !== "http" && c.area !== "mcp") return null;
     return (
-      <label key={label} className={RULE_ROW}>
-        <span className="min-w-0 flex-1 basis-32 break-words">{label}</span>
-        <select
-          id={`approval-rule-${encodeURIComponent(approvalRuleId(target))}`}
-          className={RULE_SELECT}
-          aria-label={label}
-          disabled={save.isPending}
-          value={selected?.mode ?? "default"}
-          onChange={(e) => {
-            const rules = current.rules.filter((r) => !matches(r));
-            const mode = e.target.value;
-            if (mode === "allow" || mode === "ask") rules.push({ ...target, mode });
-            setDraft({ ...current, rules });
-          }}
-        >
-          <option value="default">{standard}</option>
-          <option value="ask">{t("workspace.approvals.ask")}</option>
-          <option value="allow">{t("workspace.approvals.allow")}</option>
-        </select>
-      </label>
+      <div className="flex flex-col gap-1">
+        {legacyConnector && (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              disabled={save.isPending}
+              checked={current.adopt.includes(c.id)}
+              onChange={(e) =>
+                setDraft({
+                  ...current,
+                  adopt: e.target.checked
+                    ? [...current.adopt, c.id]
+                    : current.adopt.filter((id) => id !== c.id),
+                })
+              }
+            />
+            {t("workspace.approvals.adoptConnector")}
+          </label>
+        )}
+        {c.area === "http" && (
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              className="min-w-40 flex-1 rounded-md border bg-background px-2 py-1 text-sm"
+              aria-label={`${t("workspace.approvals.httpTarget")} · ${c.name}`}
+              aria-invalid={invalid === c.id ? true : undefined}
+              aria-describedby={
+                invalid === c.id ? `external-approvals-target-error-${c.id}` : undefined
+              }
+              placeholder="POST /…"
+              title={`POST ${c.origin ?? "https://example.com"}/…`}
+              value={manual[c.id] ?? ""}
+              onChange={(e) => {
+                setManual({ ...manual, [c.id]: e.target.value });
+                if (invalid === c.id) setInvalid(null);
+              }}
+            />
+            <Button
+              data-testid="external-approvals-add-action"
+              variant="outline"
+              size="sm"
+              type="button"
+              disabled={!manual[c.id]?.trim()}
+              onClick={() => {
+                const value = httpRuleTarget(manual[c.id] ?? "", c.origin);
+                if (!value) {
+                  setInvalid(c.id);
+                  return;
+                }
+                setExtra({ ...extra, [c.id]: [...(extra[c.id] ?? []), value] });
+                setManual({ ...manual, [c.id]: "" });
+              }}
+            >
+              {t("workspace.approvals.add")}
+            </Button>
+            {invalid === c.id ? (
+              <p
+                id={`external-approvals-target-error-${c.id}`}
+                role="alert"
+                className="basis-full text-sm text-destructive"
+                data-testid="external-approvals-target-error"
+              >
+                {t("workspace.approvals.httpTargetInvalid", {
+                  origin: c.origin ?? "https://example.com",
+                })}
+              </p>
+            ) : null}
+          </div>
+        )}
+        {c.area === "mcp" && (
+          <div>
+            <Button
+              data-testid="external-approvals-load-tools"
+              variant="outline"
+              size="sm"
+              type="button"
+              disabled={inspect.isPending}
+              onClick={() => inspect.mutate(c.id)}
+            >
+              {t("workspace.approvals.loadTools")}
+            </Button>
+          </div>
+        )}
+        {inspect.isError && inspect.variables === c.id && (
+          <p role="alert">{t("workspace.approvals.toolsFailed")}</p>
+        )}
+      </div>
     );
   };
-  const row = (label: string, target: Target) => (
-    <div key={approvalRuleId(target)}>
-      {singleRow(label, target)}
-      {singleRow(`${t("workspace.approvals.egress")} · ${label}`, { ...target, class: "egress" })}
-    </div>
-  );
+  const legacyPicker =
+    view.legacy.length > 0 ? (
+      <>
+        <label>
+          <input
+            type="checkbox"
+            checked={selectLegacy}
+            disabled={save.isPending}
+            onChange={(e) => {
+              setSelectLegacy(e.target.checked);
+              if (!e.target.checked && draft) setDraft({ ...draft, adopt: [] });
+            }}
+          />{" "}
+          {t("workspace.approvals.adopt")}
+        </label>
+        {selectLegacy && (
+          <fieldset disabled={save.isPending}>
+            <Button
+              data-testid="external-approvals-select-existing"
+              variant="outline"
+              size="sm"
+              type="button"
+              onClick={() =>
+                setDraft({
+                  ...current,
+                  adopt:
+                    current.adopt.length === view.legacy.length ? [] : view.legacy.map((r) => r.id),
+                })
+              }
+            >
+              {current.adopt.length === view.legacy.length
+                ? t("workspace.approvals.clear")
+                : t("workspace.approvals.all")}
+            </Button>
+            {view.legacy.map((r) => (
+              <label key={r.id} className="block">
+                <input
+                  type="checkbox"
+                  checked={current.adopt.includes(r.id)}
+                  onChange={(e) =>
+                    setDraft({
+                      ...current,
+                      adopt: e.target.checked
+                        ? [...current.adopt, r.id]
+                        : current.adopt.filter((id) => id !== r.id),
+                    })
+                  }
+                />{" "}
+                {r.name} ·{" "}
+                {r.kind === "task"
+                  ? t("workspace.approvals.task")
+                  : r.kind === "workflow"
+                    ? t("scope.workflow")
+                    : t("scope.connector")}
+              </label>
+            ))}
+          </fieldset>
+        )}
+      </>
+    ) : null;
   const displayedRules = view.rules.some((r) => r.class === "egress" && r.area === "workspace")
     ? view.rules
     : [
@@ -284,225 +422,69 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
           setDraft({ ...current, adopt: [...new Set([...current.adopt, ...ids])] });
         }}
       />
-      <details
-        className="group"
-        open={editing || undefined}
-        onToggle={(e) => setEditing(e.currentTarget.open)}
-        data-testid="external-approvals-editor"
-      >
-        <summary
-          className="cursor-pointer py-2 text-sm font-medium"
-          data-testid="external-approvals-edit"
-        >
-          {t("approvalSettings.rules.edit")}
-        </summary>
-        <div className="flex flex-col gap-3 pt-2">
-          <p className={HELP}>{t("workspace.approvals.help")}</p>
-          <p className={HELP}>{t("workspace.approvals.egressHelp")}</p>
-          <input
-            className={SEARCH}
-            type="search"
-            aria-label={t("workspace.approvals.search")}
-            placeholder={t("workspace.approvals.searchPlaceholder")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+      <div className="flex flex-col gap-3" data-testid="external-approvals-editor">
+        <SectionSubheading>{t("approvalSettings.rules.edit")}</SectionSubheading>
+        <p className={HELP}>{t("workspace.approvals.help")}</p>
+        <p className={HELP}>{t("workspace.approvals.egressHelp")}</p>
+        <input
+          ref={searchRef}
+          className={SEARCH}
+          type="search"
+          aria-label={t("workspace.approvals.search")}
+          aria-describedby="approval-rules-search-hint"
+          placeholder={t("workspace.approvals.searchPlaceholder")}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            const first = rows.find((row) => row.match);
+            if (!first) return;
+            setHighlighted(approvalRuleId(first.target));
+            document.getElementById(ruleControlId(first.target))?.focus();
+          }}
+          data-testid="approval-rules-search"
+        />
+        <p id="approval-rules-search-hint" className="text-xs text-muted-foreground">
+          {t("approvalSettings.table.searchHint")}
+        </p>
+        {unknownRule ? (
+          <p role="status" className={HELP} data-testid="approval-rules-unknown-rule">
+            {t("approvalSettings.table.unknownRule")}
+          </p>
+        ) : null}
+        {view.catalog.length === 0 ? (
+          <p className={HELP} data-testid="approval-rules-no-connectors">
+            {t("approvalSettings.table.noConnectors")}
+          </p>
+        ) : null}
+        {rows.length === 0 ? (
+          <p role="status" className={HELP} data-testid="approval-rules-no-match">
+            {t("approvalSettings.table.noMatch", { term: search.trim() })}
+          </p>
+        ) : (
+          <RulesTable
+            entries={rows.map((row) => ({
+              row,
+              label: rowLabel(row),
+              extra: connectorOf(row) ? connectorTools(connectorOf(row)!) : null,
+            }))}
+            rules={current.rules}
+            decisions={view.decisions ?? {}}
+            proposals={proposals}
+            highlighted={highlighted}
+            disabled={save.isPending}
+            onChoose={(target, choice) => {
+              const rules = current.rules.filter(
+                (r) => approvalRuleId(r) !== approvalRuleId(target),
+              );
+              if (choice !== "inherit") rules.push({ ...target, mode: choice } as Rule);
+              setDraft({ ...current, rules });
+            }}
           />
-          {row(t("workspace.approvals.workspace"), {
-            area: "workspace",
-            connector_id: null,
-            operation: null,
-          })}
-          {view.areas.map((area) => (
-            <div key={area}>
-              {row(
-                (
-                  {
-                    postgres: "SQL",
-                    local_browser: t("workspace.approvals.browser"),
-                    local_files: t("workspace.approvals.files"),
-                    local_computer: t("workspace.approvals.computer"),
-                  } as Record<string, string>
-                )[area] ?? area.toUpperCase(),
-                { area, connector_id: null, operation: null },
-              )}
-              {view.catalog
-                .filter((c) => c.area === area)
-                .map((c) => {
-                  const term = search.trim().toLowerCase();
-                  const all = c.name.toLowerCase().includes(term);
-                  const ops = [
-                    ...new Set([
-                      ...c.operations,
-                      ...(extra[c.id] ?? []),
-                      ...(toolsByConnector[c.id] ?? []),
-                    ]),
-                  ]
-                    .sort()
-                    .filter((op) => all || op.toLowerCase().includes(term));
-                  if (!all && !ops.length) return null;
-                  return (
-                    <details key={c.id} open={term ? true : undefined} className="pl-3">
-                      <summary className="cursor-pointer py-2 text-sm font-medium">
-                        {c.name} · {t(`apps.environment.${c.environment}`)}
-                      </summary>
-                      {view.legacy.some((r) => r.id === c.id) && (
-                        <label className="flex items-center gap-2 text-sm">
-                          <input
-                            type="checkbox"
-                            disabled={save.isPending}
-                            checked={current.adopt.includes(c.id)}
-                            onChange={(e) =>
-                              setDraft({
-                                ...current,
-                                adopt: e.target.checked
-                                  ? [...current.adopt, c.id]
-                                  : current.adopt.filter((id) => id !== c.id),
-                              })
-                            }
-                          />
-                          {t("workspace.approvals.adoptConnector")}
-                        </label>
-                      )}
-                      {row(t("workspace.approvals.connector"), {
-                        area,
-                        connector_id: c.id,
-                        operation: null,
-                      })}
-                      {area === "http" && (
-                        <div className="flex flex-wrap items-center gap-2 py-2">
-                          <input
-                            className="min-w-48 flex-1 rounded-md border bg-background px-2 py-1 text-sm"
-                            aria-label={t("workspace.approvals.httpTarget")}
-                            aria-invalid={invalid === c.id ? true : undefined}
-                            aria-describedby={
-                              invalid === c.id
-                                ? `external-approvals-target-error-${c.id}`
-                                : undefined
-                            }
-                            placeholder="POST /…"
-                            title={`POST ${c.origin ?? "https://example.com"}/…`}
-                            value={manual[c.id] ?? ""}
-                            onChange={(e) => {
-                              setManual({ ...manual, [c.id]: e.target.value });
-                              if (invalid === c.id) setInvalid(null);
-                            }}
-                          />
-                          <Button
-                            data-testid="external-approvals-add-action"
-                            variant="outline"
-                            size="sm"
-                            type="button"
-                            disabled={!manual[c.id]?.trim()}
-                            onClick={() => {
-                              const value = httpRuleTarget(manual[c.id] ?? "", c.origin);
-                              if (!value) {
-                                setInvalid(c.id);
-                                return;
-                              }
-                              setExtra({ ...extra, [c.id]: [...(extra[c.id] ?? []), value] });
-                              setManual({ ...manual, [c.id]: "" });
-                            }}
-                          >
-                            {t("workspace.approvals.add")}
-                          </Button>
-                          {invalid === c.id ? (
-                            <p
-                              id={`external-approvals-target-error-${c.id}`}
-                              role="alert"
-                              className="basis-full text-sm text-destructive"
-                              data-testid="external-approvals-target-error"
-                            >
-                              {t("workspace.approvals.httpTargetInvalid", {
-                                origin: c.origin ?? "https://example.com",
-                              })}
-                            </p>
-                          ) : null}
-                        </div>
-                      )}
-                      {area === "mcp" && (
-                        <Button
-                          data-testid="external-approvals-load-tools"
-                          variant="outline"
-                          size="sm"
-                          type="button"
-                          disabled={inspect.isPending}
-                          onClick={() => inspect.mutate(c.id)}
-                        >
-                          {t("workspace.approvals.loadTools")}
-                        </Button>
-                      )}
-                      {inspect.isError && inspect.variables === c.id && (
-                        <p role="alert">{t("workspace.approvals.toolsFailed")}</p>
-                      )}
-                      {ops.map((op) => row(op, { area, connector_id: c.id, operation: op }))}
-                    </details>
-                  );
-                })}
-            </div>
-          ))}
-          {view.legacy.length > 0 && (
-            <>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={selectLegacy}
-                  disabled={save.isPending}
-                  onChange={(e) => {
-                    setSelectLegacy(e.target.checked);
-                    if (!e.target.checked && draft) setDraft({ ...draft, adopt: [] });
-                  }}
-                />{" "}
-                {t("workspace.approvals.adopt")}
-              </label>
-              {selectLegacy && (
-                <fieldset disabled={save.isPending}>
-                  <Button
-                    data-testid="external-approvals-select-existing"
-                    variant="outline"
-                    size="sm"
-                    type="button"
-                    onClick={() =>
-                      setDraft({
-                        ...current,
-                        adopt:
-                          current.adopt.length === view.legacy.length
-                            ? []
-                            : view.legacy.map((r) => r.id),
-                      })
-                    }
-                  >
-                    {current.adopt.length === view.legacy.length
-                      ? t("workspace.approvals.clear")
-                      : t("workspace.approvals.all")}
-                  </Button>
-                  {view.legacy.map((r) => (
-                    <label key={r.id} className="block">
-                      <input
-                        type="checkbox"
-                        checked={current.adopt.includes(r.id)}
-                        onChange={(e) =>
-                          setDraft({
-                            ...current,
-                            adopt: e.target.checked
-                              ? [...current.adopt, r.id]
-                              : current.adopt.filter((id) => id !== r.id),
-                          })
-                        }
-                      />{" "}
-                      {r.name} ·{" "}
-                      {r.kind === "task"
-                        ? t("workspace.approvals.task")
-                        : r.kind === "workflow"
-                          ? t("scope.workflow")
-                          : t("scope.connector")}
-                    </label>
-                  ))}
-                </fieldset>
-              )}
-            </>
-          )}
-        </div>
-      </details>
+        )}
+        {legacyPicker}
+      </div>
       {draft ? (
         <Button
           data-testid="external-approvals-save"
