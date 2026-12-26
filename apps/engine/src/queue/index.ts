@@ -1,6 +1,7 @@
 export { enqueueApprovalElicitationResume, enqueueElicitationResume } from "./approval-resume.ts";
 export * from "./boss.ts";
 export { createBoss, disposeBoss, getBoss, startBoss, stopBoss } from "./boss.ts";
+export { chatReplyEnqueuer } from "./chat-reply.ts";
 export {
   AGENT_SESSION_ANALYZE_QUEUE,
   type AgentSessionAnalyzeJob,
