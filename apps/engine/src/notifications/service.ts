@@ -22,7 +22,8 @@ import {
   severityMeets,
 } from "./matcher.ts";
 import { tryAcquire } from "./rate-limit.ts";
-import { slackDecisionBlocks } from "./slack-decision-card.ts";
+import { readLateRunNote, withLateRunNote } from "./late-run-note.ts";
+import { LATE_RUN_CARD_EVENTS, slackDecisionBlocks } from "./slack-decision-card.ts";
 
 export interface NotificationAdapter {
   readonly platform?: string;
@@ -187,14 +188,34 @@ function auditOutcome(
   }
 }
 
-async function decisionCard(db: Db, event: NotificationEvent): Promise<CardElement | null> {
+async function decisionCard(
+  db: Db,
+  event: NotificationEvent,
+  lateRunNote: string | null,
+): Promise<CardElement | null> {
   try {
-    return await slackDecisionBlocks(db, event);
+    return await slackDecisionBlocks(db, event, undefined, lateRunNote);
   } catch (err) {
     logger.warn({
       module: "notifications",
       action: "slack_decision_card.failed",
       msg: "could not build the Slack decision card; the plain notification is sent instead",
+      tenant_id: event.tenant_id,
+      event_type: event.type,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return null;
+  }
+}
+
+async function lateRunNote(db: Db, event: NotificationEvent): Promise<string | null> {
+  try {
+    return await readLateRunNote(db, event);
+  } catch (err) {
+    logger.warn({
+      module: "notifications",
+      action: "late_run_note.failed",
+      msg: "could not read whether the run was late; the notification is sent without the note",
       tenant_id: event.tenant_id,
       event_type: event.type,
       error: err instanceof Error ? err.message : String(err),
@@ -213,6 +234,11 @@ export async function dispatchEvent(
   const rules = await matchRules(db, event.tenant_id, event);
   const result: DispatchResult = { matched: rules.length, delivered: 0, outcomes: [] };
   if (rules.length === 0) return result;
+  let note: Promise<string | null> | null = null;
+  const lateNote = () => {
+    note ??= lateRunNote(db, event);
+    return note;
+  };
 
   for (const rule of rules) {
     let channel: NotificationChannelRow;
@@ -363,8 +389,9 @@ export async function dispatchEvent(
       continue;
     }
 
-    const card = channel.platform === "slack" ? await decisionCard(db, event) : null;
-    const delivery: ChatDelivery = {
+    const runNote = await lateNote();
+    const card = channel.platform === "slack" ? await decisionCard(db, event, runNote) : null;
+    const plain: ChatDelivery = {
       tenant_id: event.tenant_id,
       workspace_id: channel.workspace_id,
       channel_id: channel.channel_id,
@@ -377,6 +404,11 @@ export async function dispatchEvent(
         event_payload: (event.payload ?? null) as Record<string, unknown> | null,
       },
     };
+    const delivery = withLateRunNote(
+      plain,
+      runNote,
+      card !== null && LATE_RUN_CARD_EVENTS.has(event.type),
+    );
 
     try {
       const sendResult: OutboundSendResult =

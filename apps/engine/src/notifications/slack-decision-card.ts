@@ -1,4 +1,3 @@
-import { latenessText } from "@shared/schedule-lateness.ts";
 import type { CardElement } from "chat";
 import {
   absoluteLink,
@@ -10,13 +9,14 @@ import {
 } from "../chat/index.ts";
 import {
   type SlackDecisionCopy,
-  type SlackDecisionLocale,
   slackDecisionCopy,
 } from "../chat/public/decision-copy.ts";
 import { getConfig } from "../config/index.ts";
 import type { Db } from "../db/index.ts";
-import { readRunOccurrences } from "../scheduler/public/missed-runs.ts";
+import { readLateRunNote } from "./late-run-note.ts";
 import type { NotificationEvent } from "./matcher.ts";
+
+export const LATE_RUN_CARD_EVENTS = new Set(["task_run.result_ready"]);
 
 const CARD_EVENTS = new Set([
   "task_run.waiting",
@@ -46,29 +46,11 @@ function configuredBaseUrl(): string {
 
 type CardFacts = Omit<PendingDecisionCard, "copy" | "link">;
 
-async function lateRunLine(
-  db: Db,
-  tenant_id: string,
-  task_run_id: string,
-  copy: SlackDecisionCopy,
-  locale: SlackDecisionLocale,
-): Promise<string | null> {
-  const run = (await readRunOccurrences(db, tenant_id, { task_run_ids: [task_run_id] })).get(
-    task_run_id,
-  );
-  if (run?.state !== "ran_late" || !run.started_at) return null;
-  return copy.ranLate(
-    latenessText(run.planned_at, run.started_at, locale),
-    run.reason_code === "computer_asleep",
-    run.skipped_count,
-  );
-}
-
 async function cardFacts(
   db: Db,
   event: NotificationEvent,
   copy: SlackDecisionCopy,
-  locale: SlackDecisionLocale,
+  lateRunNote: string | null,
 ): Promise<CardFacts | null> {
   const payload = event.payload ?? null;
   const taskRunId = field(payload, "task_run_id");
@@ -99,7 +81,7 @@ async function cardFacts(
     const held = await heldTaskRun(db, event.tenant_id, taskRunId);
     return {
       title: copy.resultReadyTitle(held?.task_name ?? null),
-      detail: await lateRunLine(db, event.tenant_id, taskRunId, copy, locale),
+      detail: lateRunNote,
       kind: "task_run",
       subject_id: taskRunId,
       decidable: false,
@@ -125,11 +107,16 @@ export async function slackDecisionBlocks(
   db: Db,
   event: NotificationEvent,
   publicBaseUrl: string = configuredBaseUrl(),
+  lateRunNote?: string | null,
 ): Promise<CardElement | null> {
   if (!CARD_EVENTS.has(event.type)) return null;
   const locale = (await tenantLanguage(db, event.tenant_id)) === "de" ? "de" : "en";
   const copy = slackDecisionCopy(locale);
-  const facts = await cardFacts(db, event, copy, locale);
+  const note =
+    lateRunNote === undefined && LATE_RUN_CARD_EVENTS.has(event.type)
+      ? await readLateRunNote(db, event)
+      : (lateRunNote ?? null);
+  const facts = await cardFacts(db, event, copy, note);
   if (!facts) return null;
   return pendingDecisionCard({
     ...facts,
