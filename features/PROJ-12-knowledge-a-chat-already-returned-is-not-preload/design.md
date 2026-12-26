@@ -10,8 +10,8 @@
   - `llm/types.ts` `IncludedKnowledgeChunk` and `context-assembler/loaders.ts` `loadKnowledgeChunks`: carry `fingerprint`.
   - `conversations/loop/preflight.ts`: after the history that is sent is final (text-only pruning and auto-compaction included), the turn prompt is the assembled prompt without the knowledge already in that history. `preflightTurn` returns this prompt; `loop/index.ts` uses it for the attempt.
 - **New**
-  - `conversations/core/knowledge-in-history.ts` (pure): `knowledgeInHistory(messages)` reads the chunk refs from `search_knowledge` / `read_knowledge` tool results.
-  - `llm/runtime/context-assembler/knowledge-in-history.ts` (pure): `omitKnowledgeInHistory(prompt, refs)` removes the preloaded sections and adds the count line.
+  - `knowledge/core/in-history.ts` (pure, exported from `knowledge/index.ts`): `knowledgeInHistory(messages)` reads the chunk refs from `search_knowledge` / `read_knowledge` tool results.
+  - `llm/runtime/context-assembler/knowledge-in-history.ts` (pure, exported from `llm/index.ts`): `omitKnowledgeInHistory(prompt, refs)` removes the preloaded sections and adds the count line.
 
 ## Types and functions
 
@@ -39,7 +39,7 @@ const knowledgeAlreadyAboveLine = (n: number) =>
 
 ## Test plan
 
-- Unit `conversations/core/knowledge-in-history.test.ts`: refs from framed `search_knowledge` and `read_knowledge` results; other tools ignored; entries with an `[omitted: …]` field or cut by `truncateForLlm` (real output of the cap) do not count; elided stub counts nothing.
+- Unit `knowledge/core/in-history.test.ts`: refs from framed `search_knowledge` and `read_knowledge` results; other tools ignored; entries with an `[omitted: …]` field or cut by `truncateForLlm` (real output of the cap) do not count; elided stub counts nothing.
 - Unit `llm/runtime/context-assembler/knowledge-in-history.test.ts`: AC-2 line with N, section removed from `system` and `system_sections`, token counts; AC-4 different fingerprint or id keeps the chunk; no match keeps the prompt identical.
 - Integration `conversations/tests/knowledge-in-history.integration.test.ts` (real turns, mock model):
   - AC-1: turn 1 calls `search_knowledge`, turn 2 asks a question whose preload returns the same chunk; the turn-2 system has no preloaded section for it and has the AC-2 line, and the chunk appears once in what is sent.
