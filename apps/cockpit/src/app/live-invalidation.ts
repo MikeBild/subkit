@@ -124,6 +124,8 @@ const SETTINGS: QueryKey[] = [
   ["admin", "apps"],
 ];
 
+const APPROVAL_RULES: QueryKey[] = [["external-approvals"], ["workspace-approval-classes"]];
+
 const AUDIT: QueryKey = ["audit"];
 
 const ATTENTION: QueryKey[] = [["attention"]];
@@ -156,6 +158,7 @@ export const LIVE_RULES: readonly LiveRule[] = [
   { prefix: "rbac.", keys: RBAC },
   { prefix: "api_key.", keys: API_KEYS },
   { prefix: "settings.", keys: SETTINGS },
+  { prefix: "approval_rules.changed", keys: APPROVAL_RULES },
 ];
 
 function matches(rule: LiveRule, type: string): boolean {

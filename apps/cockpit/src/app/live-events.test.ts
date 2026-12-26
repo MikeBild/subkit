@@ -30,6 +30,12 @@ describe("frames of the live stream", () => {
     for (const key of [["intake"], ["attention"]]) expect(keys).toContain(JSON.stringify(key));
   });
 
+  test("PROJ-9 AC-6: a rule saved elsewhere, such as Always allow on an approval card, refreshes the Rules table", () => {
+    const keys = keysForEvent("approval_rules.changed").map((key) => JSON.stringify(key));
+    expect(keys).toContain(JSON.stringify(["external-approvals"]));
+    expect(keys).toContain(JSON.stringify(["workspace-approval-classes"]));
+  });
+
   test("an entry handled in another window refreshes the attention list", () => {
     expect(keysForEvent("attention.changed")).toContainEqual(["attention"]);
   });
