@@ -6949,6 +6949,22 @@
         "cli-run-saved-workflow-with-local-document-input"
       ],
       "cleanupReceipt": true
+    },
+    "launcher-qa14495-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14495/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-share-existing-file-with-second-owner"
+      ],
+      "cleanupReceipt": true
     }
   },
   "journeys": [
@@ -7881,13 +7897,14 @@
       "readback": "Both HTTP owner-scoped inventories contained the same file ID. The tenant inventory had one stored object, and its content hash matched the synthetic original.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14495/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Attach one existing file to two real resources without duplicating the object or changing its bytes."
-      ]
+      ],
+      "suite": "launcher-qa14495-cli"
     },
     {
       "id": "cli-support-consume-documented-ndjson-logs",
