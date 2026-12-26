@@ -42,6 +42,8 @@ class MockProvider {
   toolChoices: Array<{ type: string; toolName?: string } | undefined> = [];
   toolPalettes: Array<Array<{ name: string; description: string }>> = [];
   cachePrefixes: string[] = [];
+  /** Full wire prompt (system and history) of every converse call, in call order. */
+  prompts: unknown[] = [];
   failureByModel: Map<string, MockFailure> = new Map();
   generateOverrides: Partial<Record<LlmFlow, (last: string) => unknown>> = {};
   conversePlans: Map<string, ConverseMockStep[]> = new Map();
@@ -60,6 +62,7 @@ class MockProvider {
     this.toolChoices = [];
     this.toolPalettes = [];
     this.cachePrefixes = [];
+    this.prompts = [];
     this.converseCursors = new Map();
     this.cacheSeenKey = new Set();
     this.defaultCriticPassWarned = false;

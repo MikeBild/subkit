@@ -36,3 +36,31 @@ export function withinTokenBudget<T extends { tokens: number }>(
   }
   return kept;
 }
+
+declare const knowledgeRefBrand: unique symbol;
+/** One stored version of one chunk: chunk id plus its stored fingerprint. */
+export type KnowledgeRef = string & { readonly [knowledgeRefBrand]: true };
+
+export function knowledgeRef(chunk: { id: string; fingerprint: string }): KnowledgeRef {
+  return `${chunk.id}:${chunk.fingerprint}` as KnowledgeRef;
+}
+
+export interface PreloadPartition<T> {
+  kept: T[];
+  omitted: T[];
+}
+
+/** Splits preloaded chunks into those still needed and those already in the history. */
+export function partitionPreload<T extends { id: string; fingerprint: string }>(
+  chunks: readonly T[],
+  present: ReadonlySet<KnowledgeRef>,
+): PreloadPartition<T> {
+  const kept: T[] = [];
+  const omitted: T[] = [];
+  for (const chunk of chunks) (present.has(knowledgeRef(chunk)) ? omitted : kept).push(chunk);
+  return { kept, omitted };
+}
+
+export function knowledgeAlreadyAboveLine(count: number): string {
+  return `${count} matching knowledge passages are already in this conversation above.`;
+}

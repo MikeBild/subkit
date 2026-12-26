@@ -156,7 +156,7 @@ async function runLoopAdmitted(p: RunLoopParams): Promise<RunLoopResult> {
         palette.tools.ask_user_form
           ? "ask_user_form"
           : palette.preferredTool,
-      prompt,
+      prompt: preflight.prompt,
       contextCap: preflight.contextCap,
       estimatedPromptTokens: preflight.estimatedPromptTokens,
       stopWhen: turnStopConditions(base.budget, base.creationRequest !== null),

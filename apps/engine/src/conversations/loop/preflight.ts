@@ -7,10 +7,12 @@ import {
 } from "../../llm/accounting/index.ts";
 import { LlmContextTooLarge, LlmSpendLimitReached } from "../../llm/errors.ts";
 import { chatHistoryWithoutTools } from "../../llm/index.ts";
+import { omitKnowledgeInHistory } from "../../llm/runtime/context-assembler/knowledge-in-history.ts";
 import { recordConversationBudgetReport } from "../../llm/runtime/conversation-budget-report.ts";
 import { logger } from "../../logging/index.ts";
 import { recordLlmSpendLimitReached } from "../../observability/instrumentation.ts";
 import { timePhase, timePhaseAsync } from "../../observability/runtime-telemetry.ts";
+import { knowledgeInHistory } from "../core/knowledge-in-history.ts";
 import { turnTokenEstimate } from "../core/loop.ts";
 import { compactConversation } from "../service/compact.ts";
 import { exampleDestinationGuidance } from "./destination-guidance.ts";
@@ -18,6 +20,8 @@ import { appendVolatileSystemContext, conversationMessages, recordFailedUsage } 
 import type { AssembledPrompt, TurnBase } from "./types.ts";
 
 export interface TurnPreflight {
+  /** The turn prompt for the history that is sent: knowledge already in it is not preloaded. */
+  prompt: AssembledPrompt;
   messages: ModelMessage[];
   estimatedPromptTokens: number;
   contextCap: number;
@@ -71,11 +75,14 @@ export async function preflightTurn(
       "The latest input contains a known example destination. If supplied for delivery, ask the user which real destination should replace it. In the question, name the example email address or hostname that needs replacing; omit credentials and URL paths. Use the question card before service discovery, draft or preview. Keep the other supplied inputs. Examples given for documentation or explanation need no correction.",
     );
   }
+  const forHistory = (sent: ModelMessage[]) =>
+    omitKnowledgeInHistory(prompt, knowledgeInHistory(sent));
+  let turnPrompt = forHistory(messages);
   let messageTokens = timePhase("converse.count_message_tokens", () =>
     countModelMessagesTokens(messages),
   );
   let { estimatedPromptTokens, estimated } = turnTokenEstimate(
-    prompt.token_counts.total,
+    turnPrompt.token_counts.total,
     messageTokens,
     budget,
   );
@@ -83,8 +90,8 @@ export async function preflightTurn(
   const contextCap = route.targets ? route.context_cap : contextCapFor(seedModel);
   recordConversationBudgetReport(p.tenant_id, p.conversation_id, {
     cap_tokens: Math.min(route.context_cap, contextCap),
-    total_tokens: prompt.token_counts.total,
-    dropped_sections: prompt.dropped_sections,
+    total_tokens: turnPrompt.token_counts.total,
+    dropped_sections: turnPrompt.dropped_sections,
     assembled_at: new Date().toISOString(),
   });
   if (estimatedPromptTokens > contextCap) {
@@ -100,10 +107,11 @@ export async function preflightTurn(
     );
     if (compaction.messages_collapsed > 0) {
       messages = await history();
+      turnPrompt = forHistory(messages);
       messageTokens = countModelMessagesTokens(messages);
       const before = estimatedPromptTokens;
       ({ estimatedPromptTokens, estimated } = turnTokenEstimate(
-        prompt.token_counts.total,
+        turnPrompt.token_counts.total,
         messageTokens,
         budget,
       ));
@@ -131,14 +139,14 @@ export async function preflightTurn(
         estimated_prompt_tokens: estimatedPromptTokens,
         context_cap: contextCap,
         message_tokens: messageTokens,
-        prompt_breakdown: prompt.token_counts,
+        prompt_breakdown: turnPrompt.token_counts,
         compacted: compaction.messages_collapsed > 0,
       });
       throw new LlmContextTooLarge("llm_context_too_large", {
         estimated_prompt_tokens: estimatedPromptTokens,
         context_cap: contextCap,
         message_tokens: messageTokens,
-        prompt_total: prompt.token_counts.total,
+        prompt_total: turnPrompt.token_counts.total,
         model: seedModel,
         remediation: "compact_or_resume",
       });
@@ -147,6 +155,7 @@ export async function preflightTurn(
 
   if (!route.funded_trial) await reserveBudget(base, estimated, estimatedPromptTokens);
   return {
+    prompt: turnPrompt,
     messages,
     estimatedPromptTokens,
     contextCap,

@@ -5,7 +5,14 @@ export * from "./bundle.ts";
 export * from "./bundle-service.ts";
 export * from "./catalog.ts";
 export * from "./content.ts";
-export { knowledgePreloadPlan, withinTokenBudget } from "./core/grounding.ts";
+export {
+  type KnowledgeRef,
+  knowledgeAlreadyAboveLine,
+  knowledgePreloadPlan,
+  knowledgeRef,
+  partitionPreload,
+  withinTokenBudget,
+} from "./core/grounding.ts";
 export { assistantIntakeRequestId } from "./core/intake-policy.ts";
 export { bestPassage } from "./core/passage.ts";
 export { fuseByReciprocalRank } from "./core/rank-fusion.ts";
