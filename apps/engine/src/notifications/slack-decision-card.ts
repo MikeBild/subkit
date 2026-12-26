@@ -111,7 +111,7 @@ export async function slackDecisionBlocks(
   const copy = slackDecisionCopy(locale);
   const note =
     lateRunNote === undefined && LATE_RUN_CARD_EVENTS.has(event.type)
-      ? await readLateRunNote(db, event)
+      ? await readLateRunNote(db, event, tenantLanguage)
       : (lateRunNote ?? null);
   const facts = await cardFacts(db, event, copy, note);
   if (!facts) return null;

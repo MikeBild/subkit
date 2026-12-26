@@ -1,5 +1,4 @@
 import { latenessText } from "@shared/schedule-lateness.ts";
-import { tenantLanguage } from "../chat/index.ts";
 import { type SlackDecisionLocale, slackDecisionCopy } from "../chat/public/decision-copy.ts";
 import type { Db } from "../db/index.ts";
 import { type RunOccurrence, readRunOccurrences } from "../scheduler/public/missed-runs.ts";
@@ -38,15 +37,20 @@ export function lateRunSentence(
   );
 }
 
-export async function readLateRunNote(db: Db, event: NotificationEvent): Promise<string | null> {
+export type WorkspaceLanguage = (db: Db, tenant_id: string) => Promise<SlackDecisionLocale>;
+
+export async function readLateRunNote(
+  db: Db,
+  event: NotificationEvent,
+  workspaceLanguage: WorkspaceLanguage,
+): Promise<string | null> {
   const subject = lateRunSubject(event);
   if (!subject) return null;
   const runId = "execution_ids" in subject ? subject.execution_ids[0] : subject.task_run_ids[0];
   const runs = await readRunOccurrences(db, event.tenant_id, subject);
   const run = runs.get(runId);
   if (!run) return null;
-  const locale = (await tenantLanguage(db, event.tenant_id)) === "de" ? "de" : "en";
-  return lateRunSentence(run, locale);
+  return lateRunSentence(run, await workspaceLanguage(db, event.tenant_id));
 }
 
 interface NotedDelivery {

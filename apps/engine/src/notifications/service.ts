@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { audit } from "../audit/audit.ts";
 import { AuditAction } from "../audit/types.ts";
 import type { ChannelGateway as ChatAdapter } from "../chat/gateway.ts";
+import { tenantLanguage } from "../chat/index.ts";
 import { deliver as chatDeliver } from "../chat/outbound.ts";
 import type { ChatDelivery, OutboundSendResult } from "../chat/types.ts";
 import type { Db } from "../db/client.ts";
@@ -210,7 +211,7 @@ async function decisionCard(
 
 async function lateRunNote(db: Db, event: NotificationEvent): Promise<string | null> {
   try {
-    return await readLateRunNote(db, event);
+    return await readLateRunNote(db, event, tenantLanguage);
   } catch (err) {
     logger.warn({
       module: "notifications",
