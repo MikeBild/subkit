@@ -652,6 +652,7 @@ export async function bindFromWorkflow(
     skip_dates: input.trigger.skip_dates ?? [],
   };
   const tz = input.trigger.tz;
+  assertTimeZone(tz);
 
   const existingRows = await db
     .select()

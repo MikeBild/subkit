@@ -1,4 +1,7 @@
-import { classifyPersistedFailure, type PREVIEW_CLASSIFICATIONS } from "../execution/index.ts";
+import {
+  classifyPersistedFailure,
+  type PREVIEW_CLASSIFICATIONS,
+} from "../execution/public/failure-class.ts";
 
 export const OCCURRENCE_RUN_OUTCOMES = ["running", "succeeded", "failed", "aborted"] as const;
 export type OccurrenceRunOutcome = (typeof OCCURRENCE_RUN_OUTCOMES)[number];

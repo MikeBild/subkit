@@ -83,9 +83,9 @@ describe("routeUp / routeTop ladder", () => {
   });
 
   it("routes through OpenAI tiers", () => {
-    expect(routeUp("openai", "gpt-4o-mini")).toBe("gpt-4o");
-    expect(routeUp("openai", "gpt-4o")).toBe("gpt-4.1");
-    expect(routeTop("openai", "gpt-4o-mini")).toBe("gpt-4.1");
+    expect(routeUp("openai", "gpt-6-luna")).toBe("gpt-6.1-terra");
+    expect(routeUp("openai", "gpt-4o-mini")).toBe("gpt-6.1-terra");
+    expect(routeTop("openai", "gpt-4o-mini")).toBe("gpt-6.2-sol");
   });
 
   it("strips provider prefixes before lookup", () => {
@@ -94,7 +94,7 @@ describe("routeUp / routeTop ladder", () => {
 
   it("strips date suffixes before lookup", () => {
     expect(routeUp("anthropic", "claude-haiku-4-5-20251001")).toBe("claude-sonnet-4-6");
-    expect(routeUp("openai", "gpt-4o-2024-11-20")).toBe("gpt-4.1");
+    expect(routeUp("openai", "gpt-4o-2024-11-20")).toBe("gpt-6.1-terra");
   });
 
   it("covers the older Claude 3.5 line", () => {
@@ -103,12 +103,12 @@ describe("routeUp / routeTop ladder", () => {
   });
 
   it("covers gpt-4-turbo", () => {
-    expect(routeUp("openai", "gpt-4-turbo")).toBe("gpt-4o");
+    expect(routeUp("openai", "gpt-4-turbo")).toBe("gpt-6.1-terra");
   });
 
-  it("covers gemini 1.5 + 2.0 + 2.5 lines", () => {
-    expect(routeUp("gemini", "gemini-1.5-flash")).toBe("gemini-1.5-pro");
-    expect(routeUp("gemini", "gemini-2.0-flash")).toBe("gemini-2.5-pro");
+  it("covers the retired gemini lines and the current default", () => {
+    expect(routeUp("gemini", "gemini-2.0-flash")).toBe("gemini-3.8-flash");
+    expect(routeUp("gemini", "gemini-3.5-flash-lite")).toBe("gemini-3.8-flash");
   });
 
   it("identity for providers without a ladder", () => {

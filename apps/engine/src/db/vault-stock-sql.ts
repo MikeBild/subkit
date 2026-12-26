@@ -1,6 +1,6 @@
 interface StockColumn {
   name: string;
-  kind: "bytes" | "sensitive" | "request_proof" | "dispatch_proof";
+  kind: "bytes" | "envelope" | "sensitive" | "request_proof" | "dispatch_proof";
 }
 
 const bytes = (...names: string[]): StockColumn[] => names.map((name) => ({ name, kind: "bytes" }));
@@ -11,6 +11,9 @@ export const VAULT_STOCK_INVENTORY = [
     columns: bytes("config_ciphertext", "config_iv", "config_auth_tag"),
   },
   { table: "chat_workspaces", columns: bytes("bot_ciphertext", "bot_iv", "bot_auth_tag") },
+  { table: "cockpit_push_keys", columns: bytes("ciphertext", "iv", "auth_tag") },
+  { table: "cockpit_push_subscriptions", columns: bytes("ciphertext", "iv", "auth_tag") },
+  { table: "engine_settings", columns: [{ name: "value", kind: "envelope" }] },
   {
     table: "execution_steps",
     columns: [
@@ -26,6 +29,21 @@ export const VAULT_STOCK_INVENTORY = [
       { name: "sensitive_result", kind: "sensitive" },
       { name: "tool_approval_dispatches", kind: "dispatch_proof" },
     ],
+  },
+  {
+    table: "personal_note_sources",
+    columns: bytes("quote_ciphertext", "quote_iv", "quote_auth_tag"),
+  },
+  {
+    table: "personal_notes",
+    columns: bytes(
+      "text_ciphertext",
+      "text_iv",
+      "text_auth_tag",
+      "abstract_ciphertext",
+      "abstract_iv",
+      "abstract_auth_tag",
+    ),
   },
   {
     table: "subscriptions",
@@ -61,6 +79,10 @@ export const VAULT_STOCK_INVENTORY = [
     ),
   },
   {
+    table: "vault_secret_tickets",
+    columns: bytes("payload_ciphertext", "payload_iv", "payload_auth_tag"),
+  },
+  {
     table: "webhooks_inbound",
     columns: bytes("secret_ciphertext", "secret_iv", "secret_auth_tag"),
   },
@@ -74,6 +96,9 @@ export const VAULT_STOCK_TABLES: readonly string[] = VAULT_STOCK_INVENTORY.map(
 export function vaultStockColumnPredicate(column: StockColumn, jsonCompatible = true): string {
   const value = `stock."${column.name}"`;
   if (column.kind === "bytes" || !jsonCompatible) return `${value} IS NOT NULL`;
+  if (column.kind === "envelope") {
+    return `(${value} IS NOT NULL AND jsonb_path_exists(${value}, '$.** ? (exists(@.ciphertext) && exists(@.iv) && exists(@.auth_tag))'))`;
+  }
   if (column.kind === "sensitive") {
     return `(${value} IS NOT NULL AND (jsonb_path_exists(${value}, '$.** ? (@."$sensitive" == true)') OR jsonb_path_exists(${value}, '$.** ? (exists(@.ciphertext) && exists(@.iv) && exists(@.auth_tag))')))`;
   }

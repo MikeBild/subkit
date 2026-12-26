@@ -5,11 +5,14 @@ import {
   authProviderConfigs,
   chatWorkspaces,
   connectors,
+  engineSettings,
   executionSteps,
   executions,
+  personalNotes,
   subscriptions,
   tenants,
   toolApprovals,
+  users,
   vaultItems,
   webhooksInbound,
   workflowRunState,
@@ -22,6 +25,7 @@ import {
   VAULT_STOCK_INVENTORY,
   VAULT_STOCK_TABLES,
 } from "../../db/vault-stock-sql.ts";
+import { builtinRoleId } from "../../rbac/roles.ts";
 import { FROZEN_NOW } from "../../test-helpers/determinism/clock.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
 import { waitFor } from "../../test-helpers/determinism/wait.ts";
@@ -299,6 +303,69 @@ test("shipped stock detection matches the declared stock inventory", async () =>
     "SELECT prosrc AS source FROM pg_catalog.pg_proc WHERE oid='subkit.vault_non_registry_stock_present()'::regprocedure",
   );
   expect(shipped.rows[0]?.source.trim()).toBe(renderVaultStockSql().split("$$")[1]?.trim());
+});
+
+const REGISTRY_TABLES = ["runtime_secret_versions"];
+
+test("every encrypted column of the schema is part of the inventory", async () => {
+  const columns = await ctx.pool.query<{ table: string; column: string }>(
+    `SELECT table_name AS "table", column_name AS "column" FROM information_schema.columns
+     WHERE table_schema='subkit' AND data_type='bytea' AND column_name ~ '(^|_)(ciphertext|iv|auth_tag)$'`,
+  );
+  const declared = new Set(
+    VAULT_STOCK_INVENTORY.flatMap((stock) =>
+      stock.columns.map((column) => `${stock.table}.${column.name}`),
+    ),
+  );
+  const missing = columns.rows
+    .filter((row) => !REGISTRY_TABLES.includes(row.table))
+    .map((row) => `${row.table}.${row.column}`)
+    .filter((name) => !declared.has(name));
+  expect(columns.rows.length).toBeGreaterThan(20);
+  expect(missing).toEqual([]);
+});
+
+test("a single personal note refuses settings-only rewrap", async () => {
+  await ctx.db.transaction(async (tx) => {
+    const user_id = uuid();
+    await tx.insert(users).values({
+      id: user_id,
+      tenant_id: tenantId,
+      email: "note@stock.test",
+      role_id: await builtinRoleId(tx, "admin"),
+    });
+    const [note] = await tx
+      .insert(personalNotes)
+      .values({
+        tenant_id: tenantId,
+        user_id,
+        area: "preferences",
+        slug: "stock-note",
+        origin: "stated",
+        text_ciphertext: envelope.ciphertext,
+        text_iv: envelope.iv,
+        text_auth_tag: envelope.auth_tag,
+      })
+      .returning({ id: personalNotes.id });
+    if (!note) throw new Error("missing note fixture");
+    await expectRefused(tx);
+    await tx.delete(personalNotes).where(eq(personalNotes.id, note.id));
+    expect(await present(tx)).toBe(false);
+  });
+});
+
+test("the broker's stored private key refuses, other engine settings do not", async () => {
+  await ctx.db.transaction(async (tx) => {
+    await tx.insert(engineSettings).values({ key: "stock.plain", value: { iv: "a plain word" } });
+    expect(await present(tx)).toBe(false);
+    await tx.insert(engineSettings).values({
+      key: "stock.broker",
+      value: { instance_id: "i", private_key: { ciphertext: "a", iv: "b", auth_tag: "c" } },
+    });
+    await expectRefused(tx);
+    await tx.delete(engineSettings).where(eq(engineSettings.key, "stock.broker"));
+    await tx.delete(engineSettings).where(eq(engineSettings.key, "stock.plain"));
+  });
 });
 
 test("stock inventory remains lexical and covers every fixed declared table", () => {
