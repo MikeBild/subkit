@@ -31,6 +31,11 @@ card does not already carry it. No new result delivery.
   the task twin of `readMissedScheduleRuns`.
 - **Changed** `operator/task-attention.ts`: lowest-priority finding
   `schedule_runs_missed` for a task with missed runs.
+- **Changed** Cockpit: the task reason codes (`grant_exhausted`, `grant_fingerprint_mismatch`,
+  `owner_unavailable`, `ai_access_missing`) get a sentence in both languages, so the item names
+  its reasons; the missed-runs sentence names the subject first and ends with one full stop.
+- **Changed** `subkit notifications inbox list`: a `note` column appears when an entry
+  carries `late_run`.
 
 ## Types and functions
 
@@ -70,7 +75,7 @@ Count = sum of `skipped_count`, reasons = distinct reason codes.
 
 ## Test plan
 
-- `notifications/tests/late-run-note.test.ts` (DB):
+- `notifications/tests/late-run-dispatch.test.ts` (DB):
   - AC-1: a `ran_late`/`merged_missed` scheduler execution delivered to a non-Slack chat
     carries the sentence once, in the workspace language; an on-time run carries none.
   - AC-1: Slack `task_run.result_ready` keeps the sentence in the card only; a non-Slack
@@ -79,8 +84,8 @@ Count = sum of `skipped_count`, reasons = distinct reason codes.
     on-time one.
   - Edge: the sentence survives deleting the schedule.
   - AC-3: an occurrence of another tenant gives no sentence.
-- `late-run-note` pure unit tests for `lateRunSubject` / `lateRunSentence`.
-- `operator/tests/task-missed-attention.test.ts` (DB):
+- `notifications/late-run-note.test.ts`: pure tests for `lateRunSubject`, `lateRunSentence`, `withLateRunNote`.
+- `operator/task-missed-attention.int.test.ts` (DB):
   - AC-2: one item with count, reasons and link for many missed occurrences;
     calendar exclusions are none; the next successful scheduled run clears it;
     a failed latest run or a paused task gives no missed item.
