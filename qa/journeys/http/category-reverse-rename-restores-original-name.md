@@ -7,10 +7,10 @@ Engine HTTP API journey. Generated from `qa/journeys/catalog.json`; edit the cat
 **Given:** Managed Cloud isolated signed Engine and PostgreSQL, synthetic writer and independent reader.  
 **When:** Rename a category and rename it back into its original name.  
 **Read back through:** HTTP  
-**Status:** spec only, waiting for a harness
+**Status:** automated · suite `launcher-qa14491-http-catalog`
 
 **Then (acceptance criteria):**
 
 1. A rename can be reversed into its former name, keeping the original member ID without a duplicate.
 
-Harness: [`qa/exploratory/category-edit-recovery/journey.mjs`](../../../qa/exploratory/category-edit-recovery/journey.mjs)
+Harness: [`qa/http-catalog/qa14491/journey.mjs`](../../../qa/http-catalog/qa14491/journey.mjs)

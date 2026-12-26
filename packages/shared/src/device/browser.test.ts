@@ -8,9 +8,21 @@ import {
   BrowserPressArgsSchema,
   BrowserStepSchema,
   BrowserWaitArgsSchema,
+  browserPlaceOf,
 } from "./browser.ts";
 
 describe("browser command arguments", () => {
+  test("a chat is a tab in the profile of its person, any other partition is a profile", () => {
+    const partition = `p${"0".repeat(16)}-c${"a".repeat(32)}`;
+    expect(browserPlaceOf(partition)).toEqual({
+      profile: `p${"0".repeat(16)}`,
+      tab: `c${"a".repeat(32)}`,
+    });
+    expect(BrowserPageArgsSchema.parse({ partition })).toEqual({ partition });
+    for (const alone of ["t-1", "c-1234", "default"])
+      expect(browserPlaceOf(alone)).toEqual({ profile: alone, tab: "" });
+  });
+
   test("open takes a URL, a partition and an optional workflow boundary", () => {
     const args = {
       url: "https://shop.example.com/",
@@ -63,6 +75,15 @@ describe("browser command arguments", () => {
       BrowserFillArgsSchema.safeParse({ mode: "fill", ref: "e1", text: "x".repeat(10_001) })
         .success,
     ).toBe(false);
+  });
+
+  test("typed text cannot press Enter or Tab, a whole value may span lines", () => {
+    for (const text of ["Ada\n", "a\tb", "a\r"]) {
+      expect(BrowserFillArgsSchema.safeParse({ mode: "type", ref: "e1", text }).success).toBe(
+        false,
+      );
+      expect(BrowserFillArgsSchema.safeParse({ mode: "fill", ref: "e1", text }).success).toBe(true);
+    }
   });
 
   test("wait is bounded, extract and download name their target", () => {

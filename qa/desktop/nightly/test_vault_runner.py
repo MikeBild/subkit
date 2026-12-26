@@ -467,6 +467,28 @@ class NativeActionOrderTest(unittest.TestCase):
         self.assertEqual(events, ["poll", "poll", "person handed back", "poll"])
 
 
+class HandoverCardTest(unittest.TestCase):
+    def handle(self, answers):
+        chat = native.ChatHandle(None, str(uuid4()))
+        self.asked = []
+        def ask(request, deadline, what):
+            self.asked.append(next(iter(request)))
+            return answers.pop(0)
+        chat.ask = ask
+        return chat
+
+    def test_the_person_opens_the_page_and_answers_the_card_in_the_chat(self):
+        chat = self.handle([{"opened": True}, {"finished": True}])
+        self.assertTrue(chat.open_handover(0))
+        self.assertTrue(chat.finish_handover(0))
+        self.assertEqual(self.asked, ["open_handover", "finish_handover"])
+
+    def test_no_confirmed_page_or_answer_is_not_a_pass(self):
+        chat = self.handle([{}, {}])
+        self.assertFalse(chat.open_handover(0))
+        self.assertFalse(chat.finish_handover(0))
+
+
 class ExpiryWaitTest(unittest.TestCase):
     def handle(self, statuses, approve):
         payment = str(uuid4())

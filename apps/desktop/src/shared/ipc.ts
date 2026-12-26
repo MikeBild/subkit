@@ -69,6 +69,7 @@ export const CONNECT_CHANNELS = {
   localSetPersonalEnabled: "connect:local-set-personal-enabled",
   localAddSite: "connect:local-add-site",
   localAddApp: "connect:local-add-app",
+  localSignOutSites: "connect:local-sign-out-sites",
 } as const;
 
 export const COCKPIT_CHANNELS = {
@@ -92,6 +93,7 @@ export const COCKPIT_CHANNELS = {
   liveStop: "cockpit:live-stop",
   liveHandBack: "cockpit:live-hand-back",
   liveFrame: "cockpit:live-frame",
+  liveFrameWanted: "cockpit:live-frame-wanted",
   liveInput: "cockpit:live-input",
 } as const;
 
@@ -275,6 +277,7 @@ export interface LocalBridge {
   setPersonalEnabled(enabled: boolean): Promise<AllowancesView>;
   addSite(origin: string): Promise<AllowancesView>;
   addApp(): Promise<PickFolderResult>;
+  signOutSites(): Promise<void>;
 }
 
 export interface ConnectBridge {

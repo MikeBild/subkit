@@ -32,7 +32,7 @@ describe("bug #1582: the factory affected check fits a build budget", () => {
   });
 
   test("bug #1621: each test runs from the working directory testInvocation picks", () => {
-    const script = read("scripts/affected-tests.ts");
-    expect(script).toContain("testInvocation(file)");
+    expect(read("scripts/affected-tests.ts")).toContain("runAffectedTest(REPO, file)");
+    expect(read("scripts/lib/affected-test-run.ts")).toContain("testInvocation(file)");
   });
 });

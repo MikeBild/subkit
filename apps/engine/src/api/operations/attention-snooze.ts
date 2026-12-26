@@ -1,7 +1,17 @@
 import { z } from "@hono/zod-openapi";
-import { snoozeAttention, unsnoozeAttention } from "../../attention-snoozes/index.ts";
+import {
+  dismissAttention,
+  snoozeAttention,
+  unsnoozeAttention,
+} from "../../attention-snoozes/index.ts";
 import { AuditAction } from "../../audit/index.ts";
-import { ATTENTION_KEY_MAX, SNOOZE_MAX_MS } from "../../operator/index.ts";
+import {
+  ATTENTION_KEY_MAX,
+  attentionSnoozeKey,
+  buildAttention,
+  dismissedState,
+  SNOOZE_MAX_MS,
+} from "../../operator/index.ts";
 import { now } from "../../utils/index.ts";
 import {
   defineOperation,
@@ -13,6 +23,7 @@ import {
 
 const TAGS = ["operator"] as const;
 export const ATTENTION_SNOOZE_PATH = "/v1/attention/snooze";
+export const ATTENTION_DISMISS_PATH = "/v1/attention/dismiss";
 export const ATTENTION_UNSNOOZE_PATH = "/v1/attention/unsnooze";
 
 const AttentionKey = z
@@ -31,6 +42,11 @@ export const SnoozeAttentionBody = z
   .strict()
   .openapi("SnoozeAttentionBody");
 
+export const DismissAttentionBody = z
+  .object({ attention_key: AttentionKey })
+  .strict()
+  .openapi("DismissAttentionBody");
+
 export const UnsnoozeAttentionBody = z
   .object({ attention_key: AttentionKey })
   .strict()
@@ -45,6 +61,7 @@ export const AttentionSnoozeSchema = z
   .openapi("AttentionSnooze");
 
 type SnoozeInput = z.infer<typeof SnoozeAttentionBody>;
+type DismissInput = z.infer<typeof DismissAttentionBody>;
 type UnsnoozeInput = z.infer<typeof UnsnoozeAttentionBody>;
 type SnoozeResult = z.infer<typeof AttentionSnoozeSchema>;
 
@@ -105,6 +122,41 @@ export const snoozeAttentionOperation = defineOperation<SnoozeInput, SnoozeResul
       422: "snooze_in_past or snooze_too_long — the end lies in the past or more than 30 days ahead",
     },
     toInput: ({ json }) => json as SnoozeInput,
+    toBody: (result) => result,
+  },
+});
+
+export const dismissAttentionOperation = defineOperation<DismissInput, SnoozeResult>({
+  id: "attention.dismiss",
+  summary: "Hide one attention item for the signed-in person until it changes",
+  permission: null,
+  effect: "write",
+  audit: AuditAction.ATTENTION_DISMISSED,
+  async handler(scope, input) {
+    const principal = person(scope);
+    if (isRejection(principal)) return principal;
+    const at = new Date(now());
+    const attention = await buildAttention(scope.db, principal, { now: at });
+    const item = attention.items.find((entry) => attentionSnoozeKey(entry) === input.attention_key);
+    if (!item) return { attention_key: input.attention_key, snoozed: false, until: null };
+    const until = await dismissAttention(
+      scope.db,
+      { tenant_id: scope.tenant_id, user_id: principal.id },
+      { attention_key: input.attention_key, state: dismissedState(item) },
+      at,
+    );
+    return { attention_key: input.attention_key, snoozed: true, until: until.toISOString() };
+  },
+  http: {
+    method: "post",
+    path: ATTENTION_DISMISS_PATH,
+    tags: TAGS,
+    description:
+      "Moves the item from `items` to `snoozed` in the attention list of this person only, and holds back its push notification. Other people still see it. The item returns as soon as it changes: a new failure, hold or status change, another version or deadline, more open proposals, or another class or reason. An item that carries neither a time nor a deadline returns after 7 days, any other after a year at the latest. `attention.unsnooze` shows it again at once. An item that is no longer listed answers with `snoozed: false`.",
+    body: DismissAttentionBody,
+    response: AttentionSnoozeSchema,
+    errors: ERRORS,
+    toInput: ({ json }) => json as DismissInput,
     toBody: (result) => result,
   },
 });

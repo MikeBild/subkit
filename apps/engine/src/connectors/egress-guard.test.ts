@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { Executor } from "../db/client.ts";
 import { replaceTestEnv, testEnv } from "../test-helpers/determinism/env.ts";
+import { internetDnsTripwire } from "../test-helpers/push-dns.ts";
 import {
+  _installEgressLookupForTests,
+  _withEgressLookupForTests,
   _withEgressTenantOriginForTests,
   assertEgressAllowed,
   assertEgressAllowedResolved,
   EgressBlockedError,
   isPrivateOrLoopback,
+  resolveAllowedEgressAddresses,
 } from "./egress-guard.ts";
 
 const originOverrideExec = {} as Executor;
@@ -447,5 +451,31 @@ describe("OAuth endpoint transport", () => {
         "local_target_outside_connector",
       );
     });
+  }
+});
+
+test("bug #1613: a process-wide test lookup answers outside the caller's async context and restores", async () => {
+  const tripwire = internetDnsTripwire();
+  const restore = _installEgressLookupForTests(async () => [
+    { address: "93.184.216.34", family: 4 },
+  ]);
+  try {
+    await expect(
+      resolveAllowedEgressAddresses("https://push.example.test/", { mode: "strict" }),
+    ).resolves.toEqual([{ address: "93.184.216.34", family: 4 }]);
+    await expect(
+      _withEgressLookupForTests(
+        async () => [{ address: "93.184.216.35", family: 4 }],
+        () => resolveAllowedEgressAddresses("https://push.example.test/", { mode: "strict" }),
+      ),
+    ).resolves.toEqual([{ address: "93.184.216.35", family: 4 }]);
+    restore();
+    await expect(
+      resolveAllowedEgressAddresses("https://push.example.test/", { mode: "strict" }),
+    ).rejects.toThrow("dns_resolution_failed");
+    expect(tripwire.hosts).toEqual(["push.example.test"]);
+  } finally {
+    restore();
+    tripwire.restore();
   }
 });

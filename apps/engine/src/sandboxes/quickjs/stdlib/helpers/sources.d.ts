@@ -47,3 +47,8 @@ declare module "*/helpers/xml.js" {
   const source: string;
   export default source;
 }
+
+declare module "*/helpers/feed.js" {
+  const source: string;
+  export default source;
+}

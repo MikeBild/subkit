@@ -1,3 +1,9 @@
+export {
+  activateUnchangedVersion,
+  lockActiveWorkflowHead,
+  UNCHANGED_EFFECTS_REASON,
+  type UnchangedVersionRefusal,
+} from "./activate-unchanged-version.ts";
 export * from "./apply-boundary-proposals.ts";
 export {
   type AuthorityEffectChange,
@@ -63,6 +69,10 @@ export {
   MODEL_OUTPUT_LIMIT_RULE,
   modelOutputLimitWarnings,
 } from "./core/model-output-limit-lint.ts";
+export {
+  MODEL_PROMPT_LIMIT_RULE,
+  modelPromptLimitWarnings,
+} from "./core/model-prompt-limit-lint.ts";
 export { modelStepPlaceholderRefusal, modelStepPlaceholders } from "./core/model-step-checks.ts";
 export { type PlaceholderKind, parsePlaceholders } from "./core/placeholder-parser.ts";
 export {
@@ -71,6 +81,15 @@ export {
   workflowSpecDigest,
 } from "./core/spec.ts";
 export { walkStrings } from "./core/walk-strings.ts";
+export {
+  WEB_SEARCH_STEP_OUTPUT_TOKENS,
+  type WebSearchEmptyValue,
+  type WebSearchSchemaAdmission,
+  webSearchEmptyValue,
+  webSearchPlaceholderRefusal,
+  webSearchSchemaAdmission,
+  webSearchStepPlaceholders,
+} from "./core/web-search-step-checks.ts";
 export { readDatabaseNow } from "./database-clock.ts";
 export * from "./destination-placeholders.ts";
 export * from "./draft-schemas.ts";

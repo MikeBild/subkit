@@ -306,3 +306,12 @@ describe("state and summary normalization", () => {
     expect(draft.summary?.last_action).toBe("kept");
   });
 });
+
+test("AC-5: yellow findings survive draft persistence normalization", () => {
+  const findings = [{ target_url: "https://example.com", message: "Cannot verify robots.txt." }];
+  const draft = createEmptyDraftDocument(now);
+  expect(
+    normalizeDraftDocument(now, { ...draft, session: { scrape_findings: findings } }).session
+      ?.scrape_findings,
+  ).toEqual(findings);
+});

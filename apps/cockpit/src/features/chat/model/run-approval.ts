@@ -1,5 +1,5 @@
 import type { ToolPart } from "@/components/ai-elements/tool";
-import { asToolPart, toolNameOf, toolPartVerdict } from "./tool-parts";
+import { asToolPart, toolNameOf, toolPartVerdict, withToolResult } from "./tool-parts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RUN_TOOLS = new Set(["run_task", "get_task_run"]);
@@ -90,7 +90,10 @@ export function repeatedAbstentions(
   messages.forEach((message, index) => {
     if (message.role !== "assistant") return;
     const tools = message.parts
-      .map((part) => asToolPart(part))
+      .map((part) => {
+        const called = asToolPart(part);
+        return called ? withToolResult(called, message.parts) : null;
+      })
       .filter((tool): tool is ToolPart => tool !== null && abstained(tool));
     if (tools.length === 0) return;
     const following = messages.slice(index);

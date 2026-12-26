@@ -55,6 +55,7 @@ async function conversationWithDraft(
   slug: string,
   status: "active" | "awaiting_input",
   steps: Array<Record<string, unknown>> = TRANSFORM,
+  findings: Array<{ target_url: string; message: string }> = [],
 ) {
   const [conversation] = await srv.db
     .insert(conversations)
@@ -67,6 +68,7 @@ async function conversationWithDraft(
     withLatestPreview(
       withWorkflowInspection({
         ...createEmptyDraftDocument("workflow_authoring"),
+        session: { scrape_findings: findings },
         workflow: {
           name: slug,
           slug,
@@ -401,3 +403,39 @@ for (const askFirst of [true, false]) {
     await srv.db.delete(externalApprovalPolicies);
   });
 }
+
+test("AC-5: a workspace rule cannot acknowledge yellow findings for the user", async () => {
+  const headers = await browserSessionHeaders(srv, srv.userId);
+  await srv.db.delete(externalApprovalPolicies);
+  await srv.db.insert(externalApprovalPolicies).values({
+    tenant_id: srv.tenantId,
+    revision: 3,
+    rules: [{ area: "http", connector_id: null, operation: `POST ${SEND_URL}`, mode: "allow" }],
+    adopted: [],
+  });
+  const findings = [{ target_url: "https://example.com", message: "Cannot verify robots.txt." }];
+  const conversation_id = await conversationWithDraft(
+    "yellow-rule-held",
+    "active",
+    [{ id: "send", kind: "request", method: "POST", url: SEND_URL, body: {} }],
+    findings,
+  );
+  getMockProvider().setConversePlan(conversation_id, [
+    { tool: "save_workflow_draft", args: {} },
+    { text: "Review the yellow findings on the final card." },
+  ]);
+  const reply = await say(conversation_id, "Prepare the workflow.", headers);
+  expect(reply.status, JSON.stringify(reply.body)).toBe(200);
+  expect(await audited("workflow.review_completed", "conversation_id", conversation_id)).toEqual(
+    [],
+  );
+  const cards = await pendingCards(conversation_id);
+  expect(cards).toHaveLength(1);
+  expect(cards[0]?.input).toMatchObject({ scrape_findings: findings });
+  const workflow = await savedWorkflow("yellow-rule-held");
+  if (workflow) {
+    const effects = await effectsOf(workflow.id, conversation_id);
+    expect(effects.authorities).toHaveLength(0);
+    expect(effects.runs).toHaveLength(0);
+  }
+});

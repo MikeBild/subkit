@@ -61,6 +61,23 @@ Skills, Wissensquellen, Einträge im **Eingang** und Dateien, die Markdown entha
 2. Wähle unter **Ansicht** zwischen **Darstellung** und **Markdown**. **Darstellung** zeigt den formatierten Text, **Markdown** den Quelltext zum Lesen und Kopieren.
 3. Bei längeren Dokumenten springst du über **Inhalt** zu einer Überschrift. Das Inhaltsverzeichnis erscheint ab drei Überschriften, wenn die Spalte breit genug ist.
 
+### Einen Eintrag erledigen
+
+Die Zahl neben **Eingang** ist überall gleich: in der Leiste links, im Seitentitel, am App-Symbol und in der Menüleiste der Desktop-App. Sie zählt die Zeilen deines Eingangs.
+
+1. Öffne den **Eingang**.
+2. Wähle einen oder mehrere Einträge und dann **Erledigen**.
+3. Der Eintrag verschwindet auf allen deinen Geräten und jede Zahl sinkt.
+
+Gut zu wissen:
+
+- **Erledigen** behebt die Ursache nicht. Ein Fehler oder eine Freigabe kommt zurück, sobald sich etwas ändert, zum Beispiel bei einem neuen Fehlschlag. Ein Eintrag ohne Zeitangabe kommt nach 7 Tagen zurück.
+- Behebst du die Ursache, verschwindet der Eintrag von selbst, zum Beispiel nach einer Freigabe oder wenn **Verbindung testen** wieder gelingt.
+- Andere Personen sehen den Eintrag weiter.
+- Unter **Archiv** holst du ihn mit **Wieder anzeigen** zurück.
+- Über die HTTP-API erledigt `POST /v1/attention/dismiss` mit `attention_key` einen Eintrag. `POST /v1/attention/unsnooze` zeigt ihn wieder.
+- Das Audit-Log hält fest, wer einen Eintrag erledigt hat.
+
 ### Einen Eintrag morgen wieder zeigen
 
 Nicht jeder Eintrag im **Eingang** muss sofort erledigt werden. Du kannst einen bis morgen früh ausblenden. Das ändert nur deine eigene Liste.
@@ -71,6 +88,7 @@ Nicht jeder Eintrag im **Eingang** muss sofort erledigt werden. Du kannst einen 
 
 Gut zu wissen:
 
+- Gesammelte Clips lassen sich nicht auf morgen verschieben. Bei ihnen fehlt die Aktion.
 - Ein ausgeblendeter Eintrag schickt dir keine Push-Benachrichtigung.
 - Er kommt früher zurück, wenn er dich aus einem anderen Grund braucht.
 - Über die HTTP-API blendet `POST /v1/attention/snooze` mit `attention_key` und `until` einen Eintrag für höchstens 30 Tage aus. `POST /v1/attention/unsnooze` zeigt ihn wieder. `GET /v1/attention` listet ausgeblendete Einträge unter `snoozed`.

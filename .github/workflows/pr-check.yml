@@ -105,8 +105,9 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: |
-          bun scripts/affected-tests.ts --list --depth 3 "$BASE_REV...HEAD" | grep -E '\.test\.tsx?$' > graph.txt || true
-          git grep -lE 'readdirSync|globSync|new Glob|readdir\(' -- '*.test.ts' '*.test.tsx' > scans.txt || true
+          set -eo pipefail
+          bun scripts/affected-tests.ts --list --depth 3 "$BASE_REV...HEAD" | awk '/\.test\.tsx?$/' > graph.txt
+          { git grep -lE 'readdirSync|globSync|new Glob|readdir\(' -- '*.test.ts' '*.test.tsx' || [ "$?" -eq 1 ]; } > scans.txt
           # These two consumers must agree on the same delivery schedule.
           printf '%s\n' apps/engine/src/http/routes/cockpit-events.test.ts apps/engine/src/notifications/cockpit-push-attention.test.ts > delivery-tests.txt
           sort -u graph.txt scans.txt delivery-tests.txt > affected.txt
@@ -120,7 +121,8 @@ jobs:
       - name: Coverage floor of the changed source files
         if: matrix.shard == 1
         run: |
-          changed=$(git diff --name-only --diff-filter=AMR "$BASE_REV...HEAD" -- 'apps/*.ts' 'packages/*.ts' | grep -vE '\.test\.tsx?$' || true)
+          set -eo pipefail
+          changed=$(git diff --name-only --diff-filter=AMR "$BASE_REV...HEAD" -- 'apps/*.ts' 'packages/*.ts' | awk '!/\.test\.tsx?$/')
           [ -z "$changed" ] && { echo "no changed source files"; exit 0; }
           bun apps/engine/scripts/check-coverage-floor.ts --changed-files $changed
       - name: Run the shard and compare failures with the base commit

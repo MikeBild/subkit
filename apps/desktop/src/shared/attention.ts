@@ -2,7 +2,7 @@ import type { components } from "@cli-core/engine-api/openapi";
 import { attentionEntries } from "@shared/attention-entries.ts";
 import { type Locale, t } from "./i18n.ts";
 
-export { attentionEntries, needsYouCount } from "@shared/attention-entries.ts";
+export { attentionEntries, inboxEntryCount } from "@shared/attention-entries.ts";
 
 type ApiAttentionItem = components["schemas"]["AttentionItem"];
 type ApiAttentionAction = components["schemas"]["AttentionAction"];
@@ -22,7 +22,9 @@ export type AttentionItem = Pick<ApiAttentionItem, "id" | "class" | "severity" |
   subject?: { kind: string; id: string } | null;
   subjectName: string | null;
   reason: string;
+  counts?: { intake?: number; intake_entries?: number };
   since?: string | null;
+  deadline?: string | null;
   actions: AttentionAction[];
   vault?: VaultFacts | null;
 };
@@ -73,6 +75,17 @@ export function formatVaultAmount(facts: VaultFacts, locale: Locale): string | n
   }
 }
 
+function parseCounts(raw: unknown): NonNullable<AttentionItem["counts"]> {
+  const counts = record(raw);
+  const read = (key: "intake" | "intake_entries") => {
+    const value = counts?.[key];
+    return typeof value === "number" && Number.isSafeInteger(value) && value > 0
+      ? { [key]: value }
+      : {};
+  };
+  return { ...read("intake"), ...read("intake_entries") };
+}
+
 function parseItem(raw: unknown): AttentionItem | null {
   const item = record(raw);
   if (!item || typeof item.id !== "string" || !item.id || item.id.length > 256) return null;
@@ -97,7 +110,9 @@ function parseItem(raw: unknown): AttentionItem | null {
         : null,
     subjectName: typeof name === "string" && name.trim() ? name.trim().slice(0, 120) : null,
     reason: typeof item.reason === "string" ? item.reason : "",
+    counts: parseCounts(item.counts),
     since: typeof item.since === "string" ? item.since : null,
+    deadline: typeof item.deadline === "string" ? item.deadline : null,
     actions,
     vault: parseVault(item.vault),
   };
@@ -186,6 +201,7 @@ const REASON_KEYS = {
   version_needs_repair: "notify.reason.version_needs_repair",
   approval_expiring: "notify.reason.approval_expiring",
   schedule_auto_paused: "notify.reason.schedule_auto_paused",
+  schedule_timezone_invalid: "notify.reason.schedule_timezone_invalid",
   schedule_runs_missed: "notify.reason.schedule_runs_missed",
   scheduler_stale: "notify.reason.scheduler_stale",
   failing: "notify.reason.failing",
@@ -206,6 +222,7 @@ const REASON_KEYS = {
   spend_limit_unset: "notify.reason.spend_limit_unset",
   ai_test_responses: "notify.reason.ai_test_responses",
   ai_access_missing: "notify.reason.ai_access_missing",
+  model_retiring: "notify.reason.model_retiring",
   model_tools_missing: "notify.reason.model_tools_missing",
   risk_critical: "notify.reason.risk_critical",
   task_run_failed: "notify.reason.task_run_failed",
@@ -390,7 +407,7 @@ export function planNotifications(input: NotificationPlanInput): NotificationPla
   const fresh = input.items.filter((item) => !known.has(notifiedKey(item)));
   const hinted = input.hintId ? fresh.filter((item) => item.id === input.hintId) : [];
   const passesQuietHours = (item: AttentionItem) =>
-    input.paused !== true && item.reason === HANDOVER_REASON;
+    input.paused !== true && item.reason === HANDOVER_REASON && Boolean(item.deadline);
   if (input.delivery === "held") {
     const waiting = fresh.filter(passesQuietHours);
     return {

@@ -2,6 +2,20 @@ import { z } from "zod";
 import { DeviceSubBoundarySchema } from "./boundary.ts";
 
 export const BrowserPartitionSchema = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/);
+const SHARED_PROFILE = /^(p[0-9a-f]{16})-(c[a-z0-9]{1,45})$/;
+
+export interface BrowserPlace {
+  readonly profile: string;
+  readonly tab: string;
+}
+
+export function browserPlaceOf(partition: string): BrowserPlace {
+  const shared = SHARED_PROFILE.exec(partition);
+  return shared?.[1] && shared[2]
+    ? { profile: shared[1], tab: shared[2] }
+    : { profile: partition, tab: "" };
+}
+
 export const BrowserRefSchema = z.string().regex(/^@?e[0-9]{1,6}$/);
 
 const common = {
@@ -47,13 +61,28 @@ export type BrowserPressArgs = z.infer<typeof BrowserPressArgsSchema>;
 
 export const BROWSER_TEXT_MAX = 10_000;
 
+export const TYPED_KEYS_REFUSAL =
+  "Typed text cannot contain line breaks or tabs, because they press Enter or Tab. Set the whole value instead, or press the key as its own step.";
+
+export function pressesNoKey(text: string): boolean {
+  return !/[\n\r\t]/u.test(text);
+}
+
 export const BrowserFillArgsSchema = z.discriminatedUnion("mode", [
   z
     .object({
       ...common,
-      mode: z.enum(["fill", "type"]),
+      mode: z.literal("fill"),
       ref: BrowserRefSchema,
       text: z.string().max(BROWSER_TEXT_MAX),
+    })
+    .strict(),
+  z
+    .object({
+      ...common,
+      mode: z.literal("type"),
+      ref: BrowserRefSchema,
+      text: z.string().max(BROWSER_TEXT_MAX).refine(pressesNoKey, TYPED_KEYS_REFUSAL),
     })
     .strict(),
   z

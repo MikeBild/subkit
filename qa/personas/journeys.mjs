@@ -162,7 +162,8 @@ const journeys = {
         const label = locale === 'en' ? 'Inbox' : 'Eingang';
         const inbox = page.getByTestId('nav-intake');
         await inbox.waitFor();
-        assert.equal((await inbox.innerText()).trim(), label);
+        // The rail item carries the shared inbox count badge since #1703 (5f89c49ac).
+        assert.match((await inbox.innerText()).trim(), new RegExp(`^${label}(?:\\s*\\d+)?$`));
         await inbox.click();
         await page.waitForURL(/\/cockpit\/intake\/?$/);
         const title = page.getByTestId('inbox-page').getByRole('heading', { level: 1 });

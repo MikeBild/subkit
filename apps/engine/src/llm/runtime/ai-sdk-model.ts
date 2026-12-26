@@ -59,6 +59,9 @@ const MODEL_CONTEXT_LENGTHS: Record<string, number> = {
   "claude-opus-4-8": 200_000,
   "gpt-4o": 128_000,
   "gpt-4.1": 1_047_000,
+  "gpt-6-luna": 1_050_000,
+  "gpt-6.1-terra": 1_050_000,
+  "gpt-6.2-sol": 1_050_000,
   "o1-preview": 200_000,
   "o1-mini": 128_000,
 };
@@ -69,7 +72,7 @@ export function knownContextModelIds(): string[] {
 
 export function isReasoningModel(modelId: string): boolean {
   const bare = modelId.trim().split(/[:/]/).pop() ?? modelId;
-  return /^(o\d|gpt-5)/i.test(bare);
+  return /^(o\d|gpt-[56])/i.test(bare);
 }
 
 function contextLengthFor(modelId: string): number {

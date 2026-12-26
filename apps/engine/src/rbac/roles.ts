@@ -188,7 +188,8 @@ export async function listRolePermissions(
         eq(rolePermissions.role_id, role_id),
         or(isNull(rolesTable.tenant_id), eq(rolesTable.tenant_id, tenant_id)),
       ),
-    );
+    )
+    .orderBy(sql`${permissionsTable.name} collate "C"`);
   return rows.map((r) => r.name);
 }
 
@@ -281,7 +282,7 @@ export async function tenantRolePermissions(db: Db, tenant_id: string) {
     .innerJoin(rolePermissions, eq(rolePermissions.role_id, rolesTable.id))
     .innerJoin(permissionsTable, eq(permissionsTable.id, rolePermissions.permission_id))
     .where(or(isNull(rolesTable.tenant_id), eq(rolesTable.tenant_id, tenant_id)))
-    .orderBy(permissionsTable.name);
+    .orderBy(sql`${permissionsTable.name} collate "C"`);
   const result = new Map<string, string[]>();
   for (const row of rows) {
     const permissions = result.get(row.role_id) ?? [];

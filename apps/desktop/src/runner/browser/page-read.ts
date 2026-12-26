@@ -151,6 +151,8 @@ const EXPLAINED: readonly (readonly [RegExp, Explained])[] = [
 const CODE_DETAIL: Readonly<Record<string, string>> = {
   browser_timeout: "The page took too long to answer.",
   outcome_unknown: "The browser did not say whether the step ran. Read the page before going on.",
+  page_changed:
+    "The page changed since it was last read. Nothing was done. Take a snapshot and use its references.",
   browser_missing: "The SubKit browser did not start.",
   browser_unreadable: "The SubKit browser gave no answer.",
   browser_version: "The SubKit browser does not match this version of SubKit Desktop.",

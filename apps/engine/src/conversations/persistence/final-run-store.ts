@@ -7,6 +7,7 @@ import {
   type Db,
   type Executor,
   workflows,
+  workflowsSchedules,
 } from "../../db/index.ts";
 import { transitionConversation } from "./conversation-status.ts";
 import { appendMessage, insertToolCall, updateToolCallOutput } from "./index.ts";
@@ -222,4 +223,22 @@ export async function rewriteFinalRunCardText(
         eq(conversationMessages.role, "assistant"),
       ),
     );
+}
+
+export async function holdsDraftSchedule(
+  db: Executor,
+  tenant_id: string,
+  conversation_id: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: workflowsSchedules.id })
+    .from(workflowsSchedules)
+    .where(
+      and(
+        eq(workflowsSchedules.tenant_id, tenant_id),
+        eq(workflowsSchedules.draft_conversation_id, conversation_id),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
 }

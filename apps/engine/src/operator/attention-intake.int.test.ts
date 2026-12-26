@@ -82,7 +82,11 @@ describe("attention — detected proposals and collected intake", () => {
     expect(intake[0]).toMatchObject({
       id: "intake",
       class: "decide",
-      counts: { intake: 2, intake_by_category: [{ category: "blog-de", count: 2 }] },
+      counts: {
+        intake: 2,
+        intake_entries: 2,
+        intake_by_category: [{ category: "blog-de", count: 2 }],
+      },
       actions: [
         { verb: "review", href: "/cockpit/intake?category=all", permission: "intake:read" },
       ],
@@ -93,5 +97,34 @@ describe("attention — detected proposals and collected intake", () => {
     expect(attentionLine(entry)).toBe(
       "- [decide] intake_items: intake collected (2 collected items to review, by category: blog-de 2)",
     );
+  });
+
+  test("clips from one source count as the one row the inbox shows, support items stay apart", async () => {
+    const clip = (n: number, source_url: string, category = "blog-de") => ({
+      ...collected(`clip ${n}`, "collected", n),
+      category,
+      original_snapshot: {
+        title: `clip ${n}`,
+        captured_at: "2026-10-10T07:00:00.000Z",
+        body: "Body",
+        origin: "capture" as const,
+        source_url,
+      },
+    });
+    await testDb.db
+      .insert(intakeItems)
+      .values([
+        clip(11, "https://www.heise.de/1"),
+        clip(12, "https://heise.de/2", "notes"),
+        clip(13, "https://github.com/a"),
+        clip(14, "https://heise.de/3", "support"),
+        clip(15, "https://heise.de/4", "support"),
+      ]);
+    invalidateAttention(tenant_id);
+    const attention = await buildAttention(testDb.db, adminPrincipal(tenant_id));
+    expect(attention.items.find((item) => item.id === "intake")?.counts).toMatchObject({
+      intake: 7,
+      intake_entries: 6,
+    });
   });
 });

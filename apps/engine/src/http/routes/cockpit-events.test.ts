@@ -468,6 +468,33 @@ describe("cockpitStreamConds", () => {
     expect(await heard(["audit:read"])).toEqual([]);
   });
 
+  test("a handled attention entry reaches only the person who handled it, without their id", async () => {
+    const mine = "0a000000-0000-4000-8000-000000000001";
+    const colleague = "0a000000-0000-4000-8000-000000000002";
+    const first = await emit(tenantA, "resource.lifecycle", "attention.changed", { user_id: mine });
+    const heard = async (
+      permissions: string[],
+      viewer?: { task_owner_id: string | null; viewer_id?: string | null },
+    ) => {
+      const conds = cockpitStreamConds(tenantA, new Set(permissions), viewer);
+      if (!conds) return 0;
+      const rows = await ctx.db
+        .select({ id: events.id })
+        .from(events)
+        .where(and(...conds));
+      return rows.filter((row) => row.id >= first).length;
+    };
+    expect(await heard([], { task_owner_id: mine, viewer_id: mine })).toBe(1);
+    expect(await heard(["audit:read"], { task_owner_id: null, viewer_id: mine })).toBe(1);
+    expect(await heard(["audit:read"], { task_owner_id: null, viewer_id: colleague })).toBe(0);
+    expect(await heard(["audit:read"], { task_owner_id: colleague, viewer_id: colleague })).toBe(0);
+    expect(await heard(["audit:read"])).toBe(0);
+    expect(projectCockpitPayload({ user_id: mine })).toEqual({});
+    await emit(tenantA, "resource.lifecycle", "attention.changed", {});
+    expect(await heard([], { task_owner_id: colleague, viewer_id: colleague })).toBe(1);
+    expect(await heard(["audit:read"], { task_owner_id: null, viewer_id: colleague })).toBe(1);
+  });
+
   test("members receive only their own task changes with their personal delivery state at each quiet-hours boundary", async () => {
     const own = await seedTask(tenantA, TASK_OWNER);
     const theirs = await seedTask(tenantA, COLLEAGUE);

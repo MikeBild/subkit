@@ -1,7 +1,14 @@
+import { HANDOVER_CARD_KIND } from "@shared/device/handover-card.ts";
 import { and, eq, gt, inArray, isNotNull, isNull, lte, min, sql } from "drizzle-orm";
 import type { ResolvedPrincipal } from "../auth/types.ts";
 import type { Db } from "../db/client.ts";
-import { deviceCommands, deviceRunners, deviceWaits, executions } from "../db/schema/index.ts";
+import {
+  conversationElicitations,
+  deviceCommands,
+  deviceRunners,
+  deviceWaits,
+  executions,
+} from "../db/schema/index.ts";
 import {
   DEVICE_ONLINE_WINDOW_MS,
   WAIT_ATTENTION_AFTER_MS,
@@ -12,6 +19,7 @@ import { hasBuiltinAdminRole } from "../rbac/index.ts";
 import type { TenantFacts } from "./attention-readers.ts";
 import { type AttentionItem, compareAttentionItems } from "./core/attention.ts";
 import {
+  type HandoverCommandRow,
   handoverAttentionItem,
   projectHandovers,
   type WaitingHandover,
@@ -163,43 +171,88 @@ export async function permissionGaps(db: Db, tenant_id: string): Promise<Permiss
   });
 }
 
+async function waitingHandoverCards(
+  db: Db,
+  tenant_id: string,
+  now: Date,
+): Promise<HandoverCommandRow[]> {
+  const rows = await db
+    .select({
+      device_id: deviceRunners.id,
+      device_label: deviceRunners.device_label,
+      owner_user_id: deviceRunners.owner_user_id,
+      claimed_at: conversationElicitations.created_at,
+      expires_at: conversationElicitations.expires_at,
+      limited: sql<boolean>`${conversationElicitations.input} ? 'expires_at'`,
+      conversation_id: conversationElicitations.conversation_id,
+    })
+    .from(conversationElicitations)
+    .innerJoin(
+      deviceRunners,
+      and(
+        eq(deviceRunners.tenant_id, conversationElicitations.tenant_id),
+        sql`${deviceRunners.id}::text = ${conversationElicitations.input} -> 'handover' ->> 'device_id'`,
+        isNull(deviceRunners.revoked_at),
+      ),
+    )
+    .where(
+      and(
+        eq(conversationElicitations.tenant_id, tenant_id),
+        eq(conversationElicitations.status, "pending"),
+        sql`${conversationElicitations.input} ->> 'kind' = ${HANDOVER_CARD_KIND}`,
+        gt(conversationElicitations.expires_at, now),
+      ),
+    )
+    .limit(100);
+  return rows.map(({ limited, expires_at, ...row }) => ({
+    ...row,
+    execution_id: null,
+    deadline_at: limited ? expires_at : null,
+  }));
+}
+
 export async function waitingHandovers(
   db: Db,
   tenant_id: string,
   now: Date,
 ): Promise<WaitingHandover[]> {
-  const rows = await db
-    .select({
-      device_id: deviceCommands.device_id,
-      device_label: deviceRunners.device_label,
-      owner_user_id: deviceRunners.owner_user_id,
-      claimed_at: deviceCommands.claimed_at,
-      deadline_at: deviceCommands.deadline_at,
-      execution_id: deviceCommands.execution_id,
-      conversation_id: deviceCommands.conversation_id,
-    })
-    .from(deviceCommands)
-    .innerJoin(
-      deviceRunners,
-      and(
-        eq(deviceRunners.tenant_id, deviceCommands.tenant_id),
-        eq(deviceRunners.id, deviceCommands.device_id),
-      ),
-    )
-    .where(
-      and(
-        eq(deviceCommands.tenant_id, tenant_id),
-        eq(deviceCommands.state, "claimed"),
-        inArray(deviceCommands.kind, [...HANDOVER_COMMAND_KINDS]),
-        isNotNull(deviceCommands.claimed_at),
-        gt(deviceCommands.deadline_at, now),
-        isNull(deviceRunners.revoked_at),
-      ),
-    )
-    .limit(100);
-  return projectHandovers(
-    rows.flatMap((row) => (row.claimed_at ? [{ ...row, claimed_at: row.claimed_at }] : [])),
-  );
+  const [commands, cards] = await Promise.all([
+    db
+      .select({
+        device_id: deviceCommands.device_id,
+        device_label: deviceRunners.device_label,
+        owner_user_id: deviceRunners.owner_user_id,
+        claimed_at: deviceCommands.claimed_at,
+        deadline_at: deviceCommands.deadline_at,
+        execution_id: deviceCommands.execution_id,
+        conversation_id: deviceCommands.conversation_id,
+      })
+      .from(deviceCommands)
+      .innerJoin(
+        deviceRunners,
+        and(
+          eq(deviceRunners.tenant_id, deviceCommands.tenant_id),
+          eq(deviceRunners.id, deviceCommands.device_id),
+        ),
+      )
+      .where(
+        and(
+          eq(deviceCommands.tenant_id, tenant_id),
+          eq(deviceCommands.state, "claimed"),
+          inArray(deviceCommands.kind, [...HANDOVER_COMMAND_KINDS]),
+          isNotNull(deviceCommands.execution_id),
+          isNotNull(deviceCommands.claimed_at),
+          gt(deviceCommands.deadline_at, now),
+          isNull(deviceRunners.revoked_at),
+        ),
+      )
+      .limit(100),
+    waitingHandoverCards(db, tenant_id, now),
+  ]);
+  return projectHandovers([
+    ...commands.flatMap((row) => (row.claimed_at ? [{ ...row, claimed_at: row.claimed_at }] : [])),
+    ...cards,
+  ]);
 }
 
 export async function withDeviceFacts(

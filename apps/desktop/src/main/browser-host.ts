@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createWriteStream, existsSync } from "node:fs";
-import { chmod, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -50,7 +50,12 @@ export interface BrowserHost {
   runtime(): BrowserRuntime | null;
   installChrome(signal: AbortSignal): Promise<BrowserRuntime>;
   killAll(): Promise<number[]>;
+  signOutEverywhere(): Promise<void>;
+  removeUnused(now: number): Promise<string[]>;
 }
+
+const SINGLE_CHAT_PROFILE = /^c-[a-z0-9]+$/;
+export const UNUSED_PROFILE_MS = 30 * 24 * 60 * 60_000;
 
 export class ChromeInstallError extends Error {}
 
@@ -100,6 +105,17 @@ export function createBrowserHost(options: BrowserHostOptions): BrowserHost {
   const runtime = (): BrowserRuntime | null =>
     layout !== null && ready() ? { cli_path: options.cliPath, version: pin.version, layout } : null;
 
+  const profilesOf = (): Promise<string[]> =>
+    layout === null ? Promise.resolve([]) : readdir(layout.profiles).catch(() => []);
+
+  const killAll = async () => {
+    if (layout === null) return [];
+    const killed: number[] = [];
+    for (const profile of await profilesOf())
+      killed.push(...(await killBrowserSession(layout, profile, teardown)));
+    return killed;
+  };
+
   const prepareFolders = async (current: BrowserLayout) => {
     for (const folder of [
       current.root,
@@ -144,13 +160,30 @@ export function createBrowserHost(options: BrowserHostOptions): BrowserHost {
       if (!installed) throw new ChromeInstallError("Chrome for Testing is incomplete.");
       return installed;
     },
-    async killAll() {
+    killAll,
+    async signOutEverywhere() {
+      if (layout === null) return;
+      await killAll();
+      for (const profile of await profilesOf())
+        await rm(join(layout.profiles, profile), {
+          recursive: true,
+          force: true,
+          maxRetries: 5,
+          retryDelay: 200,
+        });
+    },
+    async removeUnused(now) {
       if (layout === null) return [];
-      const partitions = await readdir(layout.profiles).catch(() => [] as string[]);
-      const killed: number[] = [];
-      for (const partition of partitions)
-        killed.push(...(await killBrowserSession(layout, partition, teardown)));
-      return killed;
+      const removed: string[] = [];
+      for (const profile of await profilesOf()) {
+        if (!SINGLE_CHAT_PROFILE.test(profile)) continue;
+        const folder = join(layout.profiles, profile);
+        const used = await stat(folder).catch(() => null);
+        if (used === null || now - used.mtimeMs < UNUSED_PROFILE_MS) continue;
+        await rm(folder, { recursive: true, force: true });
+        removed.push(profile);
+      }
+      return removed;
     },
   };
 }

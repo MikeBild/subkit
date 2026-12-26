@@ -83,6 +83,13 @@ class Journey:
     # Stop the fixture Engine (QA_SIGNIN_ENGINE_CONTROL stop) before phase 1, start it again after
     # phase 1 and run these steps on the same process while it reconnects.
     engine_outage: list = field(default_factory=list)
+    # QA-14480: after the continuation the person asks the chat to read a window of an app that is not
+    # allowed and answers the Desktop's ask with "allow" or "decline" (app_ask.py); HTTP readback of the device.
+    app_ask: str | None = None
+    # QA-14485: "terminal" asks the chat to type into Terminal (terminal_ask.py); "relaunch" runs the allow leg,
+    # then phase 1 relaunches the app and asks the chat to use the app again (relaunch_ask.py).
+    # QA-14485: a chat browser step keeps a page open while the person adds a website (website_runner.py).
+    website_runner: bool = False
 
 
 # ---------------------------------------------------------------- steps
@@ -1647,7 +1654,7 @@ journey(
     expected="SubKit Desktop does not store your password; the sign-in is a session as in the browser: no profile file "
              "or saved-login store holds a password, and after the relaunch the app is still signed in with its session.",
     basis=[(GUIDE, 26, "Store your password. The sign-in is a session as in the browser."),
-           (GUIDE, 87, "Change notifications and diagnostic sharing later in **Settings**"),
+           (GUIDE, 87, "Change this and diagnostic sharing any time in **Settings**"),
            (GUIDE, 80, "You read “Device registered” with the device name, the server and the status."),
            (COPY, 19, "Not signed in")],
     doc={"chapter": "subkit-desktop", "section": "what-subkit-desktop-is", "line": 26},
@@ -2112,6 +2119,135 @@ journey(
     continuation=[*REGISTERED, *LOCAL, *ENABLE_LOCAL, tab("Websites"), {"op": "sleep", "seconds": 2},
                   shot("personal-on-no-website.png")],
     check=check_personal_browser)
+
+
+# ------------------------------------------------- the app ask in the chat (QA-14480)
+# Signs in to the bundled Engine fixture and switches on personal use. The runner (run.py) then opens one
+# window of a signed third-party app, lets a scripted model read it from a Cockpit chat and answers the
+# Desktop's ask through Accessibility (app_ask.py). Readback: the Engine's tool results, local-allowances.json
+# and GET /v1/devices allowance_counts.app.
+
+import app_ask  # noqa: E402
+
+APP_ASK_BASIS = [(GUIDE, 149, "| **Apps** | Reads and uses buttons and fields in an app window, types and takes "
+                              "redacted screenshots. | Apps, chosen one by one |"),
+                 (COPY, 738, "en: \"Allow SubKit to use “{app}”?\","),
+                 (COPY, 744, '"askApp.allow": { de: "Erlauben", en: "Allow" },'),
+                 (COPY, 745, '"askApp.deny": { de: "Nicht erlauben", en: "Don’t allow" },')]
+PERSONAL_ON = [*REGISTERED, *LOCAL, *ENABLE_LOCAL, {"op": "sleep", "seconds": 3}, shot("personal-on.png")]
+
+
+def check_app_ask(ctx):
+    return [signed_in(ctx), *app_ask.verdicts(ctx.journey.app_ask, ctx.app_ask or {"error": "the chat did not run"},
+                                              ctx.read_json("local-allowances.json"))]
+
+
+journey(
+    id="desktop-allow-app-from-ask-then-step-runs",
+    title="Allowing an app in the ask lets the retried chat step run",
+    persona="Desktop user who lets SubKit act on their Mac from the chat",
+    action="Sign in, switch on Let chat and tasks use this Mac, ask the chat to read a window of an app that is "
+           "not allowed, select Allow in the ask; the chat retries.",
+    expected="The ask names the app; after Allow the retried step reads the window and the app is allowed with its "
+             "bundle id and team id.",
+    basis=APP_ASK_BASIS,
+    signin_fixture=True, app_ask="allow", timeout=420,
+    phases=[SIGNED_IN],
+    continuation=PERSONAL_ON,
+    check=check_app_ask)
+
+
+journey(
+    id="desktop-decline-app-ask-nothing-done",
+    title="Declining the app ask leaves the app untouched",
+    persona="Desktop user who lets SubKit act on their Mac from the chat",
+    action="Sign in, switch on Let chat and tasks use this Mac, ask the chat to use an app that is not allowed, "
+           "select Don’t allow.",
+    expected="The app is not added and every step on its window is refused with nothing sent.",
+    basis=APP_ASK_BASIS,
+    signin_fixture=True, app_ask="decline", timeout=420,
+    phases=[SIGNED_IN],
+    continuation=PERSONAL_ON,
+    check=check_app_ask)
+
+
+# ------------------------------------------------- QA-14485: Terminal, a new website, a relaunch
+# The same given as the QA-14480 app-ask journeys above. Readbacks: the Engine's tool results, local-allowances.json,
+# GET /v1/devices allowance_counts and (website) the account-wide app log and a page server of the harness.
+
+import relaunch_ask  # noqa: E402
+import terminal_ask  # noqa: E402
+import website_runner  # noqa: E402
+
+TERMINAL_BASIS = [(GUIDE, 161, "Some things are always blocked and cannot be allowed: SubKit itself, security prompts "
+                               "and sign-in windows, password managers, crypto wallets, banking and payments, terminals "
+                               "and shells, scripts and automation, System Settings and installers, remote support and "
+                               "the Finder."),
+                  (COPY, 738, "en: \"Allow SubKit to use “{app}”?\",")]
+WEBSITE_BASIS = [(GUIDE, 157, "**Websites**: enter an origin, for example `https://shop.example.com:8443` or an address "
+                              "in your local network, without a path, and select **Add**."),
+                 (GUIDE, 188, "- **Reading and preparing run without a question.** Opening a page, reading a file, "
+                              "taking a screenshot, scrolling and selecting.")]
+RELAUNCHED = [attach(), {"op": "sleep", "seconds": 8}, shot("relaunched.png")]
+
+
+def check_terminal_ask(ctx):
+    return [signed_in(ctx), *terminal_ask.verdicts(ctx.app_ask or {"error": "the chat did not run"},
+                                                   ctx.read_json("local-allowances.json"))]
+
+
+def check_relaunch_ask(ctx):
+    again = ctx.app_ask_again or {"error": "the chat after the relaunch did not run"}
+    return [signed_in(ctx), *relaunch_ask.verdicts(ctx.app_ask or {}, again,
+                                                   ctx.read_json_after_phase(0, "local-allowances.json"),
+                                                   again.get("allowances"))]
+
+
+def check_website_runner(ctx):
+    return [signed_in(ctx), *website_runner.verdicts(ctx.website or {"error": "the chat did not run"}, ctx.app_log,
+                                                     ctx.read_json("local-allowances.json"))]
+
+
+journey(
+    id="desktop-terminal-never-asked",
+    title="Terminal is never offered in the ask",
+    persona="Desktop user who lets SubKit act on their Mac from the chat",
+    action="Sign in, switch on Let chat and tasks use this Mac, ask the chat to type into Terminal while Terminal "
+           "has a window.",
+    expected="The step is refused as a blocked app and no ask appears; the allowances stay unchanged.",
+    basis=TERMINAL_BASIS,
+    signin_fixture=True, app_ask="terminal", timeout=420,
+    phases=[SIGNED_IN],
+    continuation=PERSONAL_ON,
+    check=check_terminal_ask)
+
+
+journey(
+    id="desktop-new-website-keeps-runner-running",
+    title="Allowing a website keeps an open chat browser session running",
+    persona="Desktop user who lets SubKit act on their Mac from the chat",
+    action="Sign in, switch on Let chat and tasks use this Mac; while a chat browser step has a page open, add a "
+           "website under Websites; the chat opens that website next.",
+    expected="The runner keeps running and the open page stays open; the new website applies to the next step.",
+    basis=WEBSITE_BASIS,
+    signin_fixture=True, website_runner=True, timeout=600,
+    phases=[SIGNED_IN],
+    continuation=[*PERSONAL_ON, tab("Websites"), {"op": "sleep", "seconds": 2}, shot("websites-empty.png")],
+    check=check_website_runner)
+
+
+journey(
+    id="desktop-allowed-app-survives-relaunch",
+    title="An app allowed from the ask is still allowed after a relaunch",
+    persona="Desktop user who lets SubKit act on their Mac from the chat",
+    action="Sign in, switch on Let chat and tasks use this Mac, allow an app from the ask, quit and relaunch SubKit "
+           "Desktop, ask the chat to use the app again.",
+    expected="The app is listed under Apps after the relaunch and the step runs without a new ask.",
+    basis=APP_ASK_BASIS,
+    signin_fixture=True, app_ask="relaunch", timeout=600,
+    phases=[SIGNED_IN, RELAUNCHED],
+    continuation=PERSONAL_ON,
+    check=check_relaunch_ask)
 
 
 def by_id():

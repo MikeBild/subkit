@@ -16,6 +16,7 @@ import type { Candidate } from "../operator/attention-readers.ts";
 import { attentionSnoozeKey } from "../operator/core/attention.ts";
 import { spendCandidates } from "../operator/spend-attention.ts";
 import { createDeterministicUuidFactory } from "../test-helpers/determinism/ids.ts";
+import { usePushTestDns } from "../test-helpers/push-dns.ts";
 import {
   type CockpitPushFixture,
   createCockpitPushFixtures,
@@ -27,6 +28,8 @@ import {
 } from "./cockpit-push-attention.ts";
 
 const SUBJECT = "https://subkit.example";
+usePushTestDns();
+
 let ctx: HttpTestServer;
 const at = new Date("2026-11-30T12:00:00Z");
 let fixtures: ReturnType<typeof createCockpitPushFixtures>;

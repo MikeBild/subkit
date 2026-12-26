@@ -1,3 +1,4 @@
+import { handoverCardOf } from "@shared/device/handover-card.ts";
 import { typedReply } from "@shared/typed-reply.ts";
 import { and, eq } from "drizzle-orm";
 import { auditAwait } from "../../audit/audit.ts";
@@ -14,6 +15,7 @@ import { resolveAttachmentSlugsInText } from "../attachments.ts";
 import { clearDeniedIntentOnNewMessage } from "../declined-intent.ts";
 import { withholdPaymentData } from "../payment-data-guard.ts";
 import { captureDraftCredentialFromChatText } from "../persistence/auto-persist/credential-cache.ts";
+import { ANSWERED_IN_CHAT } from "../persistence/handover.ts";
 import { appendMessage } from "../persistence/index.ts";
 import type { ConversationReference } from "../references.ts";
 import type { ConversationMessageOrigin } from "../task-run-continuation.ts";
@@ -53,7 +55,9 @@ export async function appendUserMessage(
   if (!conv) throw new Error("conversation not found");
   await assertConversationWriter(exec, p);
   {
-    const { listElicitationsForConversation } = await import("../elicitations.ts");
+    const { listElicitationsForConversation, resolveElicitationAndReactivate } = await import(
+      "../elicitations.ts"
+    );
     const open = (
       await listElicitationsForConversation(p.tenant_id, p.conversation_id, exec)
     ).filter((elicitation) => elicitation.status === "pending");
@@ -69,6 +73,20 @@ export async function appendUserMessage(
           input: pending.input,
         },
         reply.kind === "answer" ? reply.output : null,
+      );
+    }
+    if (pending && !p.origin && handoverCardOf(pending.input) !== null) {
+      await resolveElicitationAndReactivate(
+        {
+          tenant_id: p.tenant_id,
+          conversation_id: p.conversation_id,
+          id: pending.id,
+          output: null,
+          decided_by: p.actor_id ? { id: p.actor_id, kind: p.principal?.kind ?? "user" } : null,
+          status: "cancelled",
+          reason: ANSWERED_IN_CHAT,
+        },
+        exec,
       );
     }
   }

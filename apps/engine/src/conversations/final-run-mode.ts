@@ -12,6 +12,7 @@ import {
   finalRunDraftDigest,
   hasWorkflowEdit,
 } from "./final-run-draft.ts";
+import { activateUnchangedRevision, UNCHANGED_EFFECTS_REASON } from "./final-run-unchanged.ts";
 import { detectUserIntent } from "./intent-detector.ts";
 import { workflowDefFromDraft } from "./persistence/commit-workflow.ts";
 import { reviewedRunInput } from "./persistence/workflow-review-run.ts";
@@ -101,6 +102,11 @@ export async function finalRunCardMode(p: {
 const TURN_ON_MESSAGE =
   "The reviewed draft is ready for confirmation. After your reply the engine shows its one final card: one click saves it and turns it on in production; it then runs at its next trigger. Do not call run_workflow, review_workflow_automation or ask_user_confirm for it. Reply in the user's language in one short sentence with the trial result and that the card below finishes it.";
 
+export const UNCHANGED_REVISION_ACTIVATED = "activated_effects_unchanged";
+
+const UNCHANGED_MESSAGE =
+  "The changed version is live now. Its effects did not grow against the confirmed version (same connections, write targets, recipients and trigger), so the existing approval carried over and no final card is needed. Nothing ran now; it runs at its next trigger. Do not call run_workflow, review_workflow_automation or ask_user_confirm for it. Reply in the user's language in one short sentence: which version is live and that no new confirmation was needed.";
+
 export async function finalRunCardPromise(p: {
   db: Db;
   tenant_id: string;
@@ -119,6 +125,26 @@ export async function finalRunCardPromise(p: {
   if (p.active && !(await hasWorkflowEdit(p.db, p.tenant_id, p.draft, p.workflow_id))) return null;
   const mode = await finalRunCardMode(p);
   if (!mode) return null;
+  if (p.active && p.principal) {
+    const unchanged = await activateUnchangedRevision(p.db, {
+      tenant_id: p.tenant_id,
+      conversation_id: p.conversation_id,
+      workflow_id: p.workflow_id,
+      principal: p.principal,
+    });
+    if (unchanged.kind === "activated")
+      return {
+        status: UNCHANGED_REVISION_ACTIVATED,
+        reason: UNCHANGED_EFFECTS_REASON,
+        workflow_id: unchanged.workflow_id,
+        current_version_id: unchanged.workflow_version_id,
+        previous_version_id: unchanged.previous_version_id,
+        draft_version_id: null,
+        version: unchanged.version,
+        message: UNCHANGED_MESSAGE,
+        next_best_actions: [],
+      };
+  }
   return {
     ...FINAL_RUN_CARD_FOLLOWS,
     ...(mode === "turn_on" ? { message: TURN_ON_MESSAGE } : {}),

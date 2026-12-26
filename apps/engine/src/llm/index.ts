@@ -42,6 +42,7 @@ export {
   CATALOG_MODEL_PROVIDERS,
   type CatalogModelEntry,
   type CatalogModelProvider,
+  DEFAULT_MODELS,
   MODEL_BADGE_OUTPUT_PRICE,
   type ModelCatalogView,
   modelCatalogView,
@@ -55,6 +56,7 @@ export {
   MODEL_PRICE_CATALOG,
   MODEL_PRICE_CATALOG_CURRENCY,
 } from "./model-price-catalog.ts";
+export { type ModelRetirement, modelRetirement } from "./model-retirements.ts";
 export { hostsNamedInHistory, hostsOpenedInTurn } from "./output-guard/named-hosts.ts";
 export {
   bindAiConnectionToWorkspaceCredential,
@@ -120,7 +122,11 @@ export {
   readModelList,
 } from "./runtime/connection-model-response.ts";
 export { type ConnectionQuote, costOfConnectionCalls } from "./runtime/connection-pricing.ts";
-export { isLocalModelServer } from "./runtime/connection-transport.ts";
+export {
+  aiConnectionEndpoint,
+  fetchAiConnection,
+  isLocalModelServer,
+} from "./runtime/connection-transport.ts";
 export * from "./runtime/context-assembler.ts";
 export {
   CREATION_DONE_TOOLS,
@@ -129,6 +135,7 @@ export {
 } from "./runtime/creation-deliverable.ts";
 export * from "./runtime/invoke.ts";
 export * from "./runtime/model-init.ts";
+export { envOpenAiWireApi } from "./runtime/openai-language-model.ts";
 export { isBusinessDecisionTool } from "./runtime/permitted-remedy.ts";
 export {
   loadPilotLanguageModel,

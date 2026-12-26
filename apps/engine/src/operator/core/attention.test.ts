@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 import {
   APPROVAL_NEEDED_REASONS,
@@ -13,6 +13,10 @@ import {
   attentionSnoozeKey,
   compareAttentionItems,
   DISMISS_FOREVER_MS,
+  DISMISS_MS,
+  DISMISS_UNDATED_MS,
+  dismissedState,
+  dismissUntil,
   heldAttentionReason,
   needsApproval,
   planSnooze,
@@ -72,6 +76,7 @@ test("attention schema publishes its stable sources, reasons, and subject kinds"
     "approval_expiring",
     "schedule_auto_paused",
     "schedule_runs_missed",
+    "schedule_timezone_invalid",
     "scheduler_stale",
     "failing",
     "patch_proposed",
@@ -92,6 +97,7 @@ test("attention schema publishes its stable sources, reasons, and subject kinds"
     "ai_access_missing",
     "ai_test_responses",
     "model_tools_missing",
+    "model_retiring",
     "risk_critical",
     "task_run_failed",
     "task_result_ready",
@@ -367,4 +373,61 @@ test("a snooze that ended, or one for another class or reason, hides nothing", (
   ])
     expect(splitSnoozed(items, [snooze], at)).toEqual({ items, snoozed: [] });
   expect(splitSnoozed(items, [], at)).toEqual({ items, snoozed: [] });
+});
+
+describe("a dismissed item", () => {
+  const dated = { ...item("a"), since: "2026-12-20T08:00:00.000Z" };
+  const key = attentionSnoozeKey(dated);
+  const split = (now: AttentionItem, before: AttentionItem = dated) =>
+    splitSnoozed(
+      [now],
+      [
+        {
+          attention_key: key,
+          snoozed_until: later(60_000),
+          dismissed_state: dismissedState(before),
+        },
+      ],
+      at,
+    );
+
+  test("stays hidden while nothing changes, also when old failures leave the window", () => {
+    expect(split(dated).items).toEqual([]);
+    expect(split(dated).snoozed[0]).toMatchObject({ id: "a", dismissed: true });
+    const failing = { ...dated, counts: { failures: 5 }, changed_at: "2026-12-22T08:00:00.000Z" };
+    const fewer = { ...failing, since: "2026-12-21T08:00:00.000Z", counts: { failures: 2 } };
+    expect(split(fewer, failing).items).toEqual([]);
+  });
+
+  test("returns on a new failure, status change, version, deadline or proposal", () => {
+    const approval = { version: 1, environment: "prod" as const };
+    for (const [now, before] of [
+      [{ ...dated, changed_at: "2026-12-23T08:00:00.000Z" }, dated],
+      [{ ...dated, since: "2026-12-23T08:00:00.000Z" }, dated],
+      [
+        { ...dated, approval: { ...approval, version: 2 } },
+        { ...dated, approval },
+      ],
+      [
+        { ...dated, deadline: "2027-01-01T00:00:00.000Z" },
+        { ...dated, deadline: null },
+      ],
+      [{ ...dated, counts: { patches: 1 } }, dated],
+    ] as const)
+      expect(split(now, before).items).toEqual([now]);
+  });
+
+  test("lasts a year with a time to compare, a week without one", () => {
+    const undated = { ...dated, since: null, deadline: null };
+    expect(dismissUntil(key, dismissedState(dated), at)).toEqual(later(DISMISS_MS));
+    expect(dismissUntil(key, dismissedState(undated), at)).toEqual(later(DISMISS_UNDATED_MS));
+  });
+
+  test("a one-time offer never comes back, with or without a time to compare", () => {
+    const offer = "morning-brief-offer|decide|morning_brief_offer";
+    for (const since of [null, dated.since])
+      expect(dismissUntil(offer, dismissedState({ ...dated, since }), at)).toEqual(
+        later(DISMISS_FOREVER_MS),
+      );
+  });
 });

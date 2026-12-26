@@ -18,6 +18,7 @@ import {
   type FinalRunState,
   finalRunActions,
   finalRunConfirmedBy,
+  finalRunMain,
   finalRunOptions,
   finalRunOutcome,
   sameEffects,
@@ -35,7 +36,10 @@ const BLOCK_KEYS = {
 export interface FinalRunNotes {
   modelUnchecked: boolean;
   judgeGap: boolean;
+  scrapeFindings?: Array<{ target_url: string; message: string }>;
 }
+
+export type FinalRunTitle = ReactNode | ((main: FinalRunChoice | null) => ReactNode);
 
 const NO_NOTES: FinalRunNotes = { modelUnchecked: false, judgeGap: false };
 
@@ -58,7 +62,7 @@ export function FinalRunCardView({
   choice: FinalRunChoice | null;
   message?: string | undefined;
   locked?: boolean;
-  title: ReactNode;
+  title: FinalRunTitle;
   footnote?: ReactNode;
   notes?: FinalRunNotes;
   onAct: (choice: FinalRunChoice) => void;
@@ -93,7 +97,7 @@ export function FinalRunCardView({
       ? t("finalRun.confirmedByRule", { name: confirmedBy.name })
       : t("finalRun.confirmedTyped")
     : null;
-  const main: FinalRunChoice = options?.canRun === false && options.canTurnOn ? "turn_on" : "run";
+  const main = finalRunMain(options);
   const mainLabel =
     main === "run"
       ? t("finalRun.runNow")
@@ -108,7 +112,9 @@ export function FinalRunCardView({
         >
           {t("chat.liveTest.openRun")}
         </a>
-      ) : null
+      ) : (
+        false
+      )
     ) : state === "error" ? (
       <>
         <Button size="sm" onClick={onRetry} data-testid={`${testId}-retry`}>
@@ -160,8 +166,13 @@ export function FinalRunCardView({
     <ToolApprovalCard
       testId={testId}
       icon={Wrench}
-      title={title}
-      onDecision={(allow) => (allow ? onAct("run") : onDecline())}
+      title={typeof title === "function" ? title(receipt ? main : null) : title}
+      status={state === "done" ? "allowed" : "pending"}
+      onDecision={(allow) => {
+        if (state === "done") return;
+        if (allow) onAct("run");
+        else onDecline();
+      }}
       actions={actions}
       footnote={footnote}
       rows={
@@ -237,6 +248,11 @@ export function FinalRunCardView({
             <p className="text-muted-foreground" data-testid={`${testId}-first-run`}>
               {t(receipt.run_input_available ? "finalRun.firstRun" : "finalRun.noRunInput")}
             </p>
+            {(receipt.scrape_findings ?? notes.scrapeFindings)?.map((finding) => (
+              <p role="note" className="break-words" key={finding.target_url}>
+                {finding.target_url}: {finding.message}
+              </p>
+            ))}
             {notes.modelUnchecked ? (
               <p role="note" data-testid={`${testId}-model-trust`}>
                 {t("finalRun.modelUnchecked")}
@@ -289,7 +305,7 @@ export function FinalRunCard({
   elicitationId: string;
   active: boolean;
   locked?: boolean;
-  title: ReactNode;
+  title: FinalRunTitle;
   footnote?: ReactNode;
   notes?: FinalRunNotes;
   onDecline: () => void;

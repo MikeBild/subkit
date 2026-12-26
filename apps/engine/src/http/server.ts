@@ -25,6 +25,7 @@ import {
   AGENT_SESSION_ANALYZE_QUEUE,
   type AgentSessionAnalyzeJob,
 } from "../queue/handlers/agent-session-analyze.ts";
+import { chatReplyEnqueuer } from "../queue/index.ts";
 import { CHAT_EVENT_QUEUE, type ChatEventJob } from "../queue/queues.ts";
 import { clientIpMiddleware } from "./client-ip.ts";
 import { registerCockpitRoutes } from "./cockpit.ts";
@@ -167,7 +168,7 @@ export interface CreateAppOptions {
   chatRegistry?: ChatAdapterRegistry;
   chatEnqueue?: (job: ChatEventJob) => Promise<void>;
   agentSessionEnqueue?: (job: AgentSessionAnalyzeJob) => Promise<void>;
-  rateLimit?: { max?: number; windowMs?: number };
+  rateLimit?: { max?: number; windowMs?: number; assets?: { max?: number; windowMs?: number } };
   seedWorkspace?: (tenant_id: string, db: Db) => Promise<void>;
   localWorkspace?: LocalWorkspace;
   cloudBrokerProviders?: CloudBrokerProviders;
@@ -410,6 +411,7 @@ export function createApp(opts: CreateAppOptions): OpenAPIHono<AppEnv> {
   registerRequestHookRoutes(app);
   const chatRegistry = opts.chatRegistry ?? new ChatAdapterRegistry();
   registerChatRoutes(app, {
+    enqueueReply: chatReplyEnqueuer(() => opts.boss ?? getBoss()),
     registry: chatRegistry,
     enqueue:
       opts.chatEnqueue ??

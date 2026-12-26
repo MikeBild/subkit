@@ -16,7 +16,6 @@ import {
 import {
   Bubble,
   BubbleContent,
-  Button,
   Message,
   MessageContent,
   TechnicalDetails,
@@ -36,7 +35,11 @@ import {
   workflowResultLink,
   workflowRunKind,
 } from "@/lib/tool-presentation";
-import { type ConversationAttachment, splitFileSentinels } from "../api/attachments";
+import {
+  type ConversationAttachment,
+  localizeAttachmentNotice,
+  splitFileSentinels,
+} from "../api/attachments";
 import {
   type ChatApproval,
   type ChatApprovalOptions,
@@ -134,11 +137,9 @@ export function ChatMessage({
   actions,
   runApprovalFor = () => null,
   repeatedAbstention = () => null,
-  onSuggest,
 }: {
   runApprovalFor?: (toolCallId: string) => RunRef | null;
   repeatedAbstention?: (toolCallId: string) => AbstentionRepeat | null;
-  onSuggest?: (text: string) => void;
   items?: readonly FoldedItem[];
   actions?: ReactNode;
   conversationId?: string;
@@ -308,7 +309,10 @@ export function ChatMessage({
           />
         );
       const split = from === "user" ? splitFileSentinels(raw) : { text: raw, fileIds: [] };
-      const text = split.text;
+      const text =
+        from === "user"
+          ? localizeAttachmentNotice(split.text, t("chat.attachment.unavailable"))
+          : split.text;
       const mentions = from === "user" ? referencesFromPart(group.part) : null;
       const files =
         split.fileIds.length > 0 ? (
@@ -551,21 +555,7 @@ export function ChatMessage({
             <p className="text-xs font-medium text-muted-foreground">
               {t("tool.cannotHelp.suggestion")}
             </p>
-            {onSuggest ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-auto min-h-8 justify-start whitespace-normal py-1.5 text-left text-sm"
-                aria-label={t("tool.cannotHelp.useSuggestion", { text: suggestion })}
-                data-testid={`${testId}-suggestion-use`}
-                onClick={() => onSuggest(suggestion)}
-              >
-                {suggestion}
-              </Button>
-            ) : (
-              <p className="text-sm">{suggestion}</p>
-            )}
+            <p className="text-sm">{suggestion}</p>
           </div>
         ) : null}
         {target ? <RunApprovalCard target={target} testId={`${testId}-approval`} /> : null}

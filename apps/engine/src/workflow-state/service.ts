@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { decryptSecret, encryptSecret } from "../crypto/index.ts";
 import type { Executor } from "../db/client.ts";
 import { withTenantScope } from "../db/index.ts";
@@ -93,4 +93,20 @@ export async function writeWorkflowState(
         },
       }),
   );
+}
+
+export async function updateWorkflowState(
+  db: Executor,
+  p: { tenant_id: string; workflow_id: string; key: string },
+  next: (current: unknown) => unknown,
+): Promise<unknown> {
+  return withTenantScope(db, p.tenant_id, async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtextextended(${aad(p.tenant_id, p.workflow_id, p.key)}, 0))`,
+    );
+    const current = await readWorkflowState(tx, p.tenant_id, p.workflow_id, p.key);
+    const value = next(current?.value);
+    await writeWorkflowState(tx, { ...p, value });
+    return value;
+  });
 }

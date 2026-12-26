@@ -52,29 +52,29 @@ describe("openai with an empty model", () => {
     await useLlm(OPENAI);
     const route = await resolveModelRoute(TENANT, noTenantRow);
     expect(route.provider).toBe("openai");
-    expect(route.primary).toBe("gpt-4.1-mini");
-    expect(route.fallback).toBe("gpt-4.1-mini");
+    expect(route.primary).toBe("gpt-6-luna");
+    expect(route.fallback).toBe("gpt-6.1-terra");
     const status = globalLlmStatus();
-    expect(status.default_primary).toBe("gpt-4.1-mini");
-    expect(status.default_fallback).toBe("gpt-4.1-mini");
+    expect(status.default_primary).toBe("gpt-6-luna");
+    expect(status.default_fallback).toBe("gpt-6.1-terra");
     expect(status.configuration_error).toBeNull();
   });
 
-  test("elevated flows stay on the openai default", async () => {
+  test("elevated flows stay on openai and move one tier up", async () => {
     await useLlm(OPENAI);
     const route = await resolveModelRoute(TENANT, noTenantRow);
     for (const flow of ["judge", "generate", "converse"] as const) {
       const elevated = applyFlowModelElevation(route, flow);
-      expect(elevated.primary).toBe("gpt-4.1-mini");
+      expect(elevated.primary).toBe(flow === "converse" ? "gpt-6-luna" : "gpt-6.1-terra");
       noClaude([elevated.primary, elevated.fallback]);
     }
   });
 
   test("model initialisation picks the openai default", async () => {
     await useLlm(OPENAI);
-    expect((await initializeModel()).modelId).toBe("gpt-4.1-mini");
-    expect((await initializeModel({ defaultModel: "" })).modelId).toBe("gpt-4.1-mini");
-    expect(new AiSdkModel({}).modelId).toBe("gpt-4.1-mini");
+    expect((await initializeModel()).modelId).toBe("gpt-6-luna");
+    expect((await initializeModel({ defaultModel: "" })).modelId).toBe("gpt-6-luna");
+    expect(new AiSdkModel({}).modelId).toBe("gpt-6-luna");
   });
 
   test("a model of another family is never sent to openai", async () => {
@@ -83,7 +83,7 @@ describe("openai with an empty model", () => {
       defaultModel: "claude-sonnet-4-6",
       modelOverride: "claude-sonnet-4-6",
     });
-    expect(resolved.modelId).toBe("gpt-4.1-mini");
+    expect(resolved.modelId).toBe("gpt-6-luna");
   });
 
   test("a stale anthropic fallback and suggestion model fall back to the openai default", async () => {
@@ -93,18 +93,18 @@ describe("openai with an empty model", () => {
       suggestion_model: "claude-haiku-4-5",
     });
     const route = await resolveModelRoute(TENANT, noTenantRow);
-    expect(route.fallback).toBe("gpt-4.1-mini");
-    expect(applyFlowModelElevation(route, "judge").primary).toBe("gpt-4.1-mini");
-    expect(suggestionModelFor(route, "claude-haiku-4-5")).toBe("gpt-4.1-mini");
-    expect(suggestionModelFor(route, "")).toBe("gpt-4.1-mini");
-    expect(probeModel("openai")).toBe("gpt-4.1-mini");
+    expect(route.fallback).toBe("gpt-6.1-terra");
+    expect(applyFlowModelElevation(route, "judge").primary).toBe("gpt-6.1-terra");
+    expect(suggestionModelFor(route, "claude-haiku-4-5")).toBe("gpt-6-luna");
+    expect(suggestionModelFor(route, "")).toBe("gpt-6-luna");
+    expect(probeModel("openai")).toBe("gpt-6-luna");
   });
 
   test("an elevated route carrying a foreign fallback still dispatches the openai default", async () => {
     await useLlm(OPENAI);
     const route = {
       tenant_id: TENANT,
-      primary: "gpt-4.1-mini",
+      primary: "gpt-6-luna",
       fallback: "claude-opus-4-7",
       provider: "openai",
       fallback_provider: "openai",
@@ -116,7 +116,7 @@ describe("openai with an empty model", () => {
       defaultModel: elevated.primary,
       modelOverride: elevated.primary,
     });
-    expect(resolved.modelId).toBe("gpt-4.1-mini");
+    expect(resolved.modelId).toBe("gpt-6-luna");
   });
 
   test("a compatible endpoint uses its configured model for chat, fallback and suggestions", async () => {
@@ -209,7 +209,7 @@ describe("summaries", () => {
     const summarize = applyFlowEnvOverrides(route, "summarize");
     expect(summarize.provider).toBe("openai");
     expect(summarize.primary).toBe("gpt-4.1-nano");
-    expect(applyFlowEnvOverrides(route, "converse").primary).toBe("gpt-4.1-mini");
+    expect(applyFlowEnvOverrides(route, "converse").primary).toBe("gpt-6-luna");
   });
 
   test("another summary provider without a model uses that provider's default", async () => {

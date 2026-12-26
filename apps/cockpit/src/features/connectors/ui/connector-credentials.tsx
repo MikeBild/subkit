@@ -31,6 +31,7 @@ import { reportFailure } from "@/lib/action-failure";
 import { useI18n } from "@/lib/i18n-context";
 import { type ConnectionItem, connectionStateKey } from "../model/connections-model";
 import {
+  connectionChoiceState,
   credentialBody,
   offersConnectionChoice,
   offersKeyReplacement,
@@ -39,6 +40,12 @@ import {
 } from "../model/connector-detail-model";
 
 type CredentialBody = components["schemas"]["CredentialBody"];
+
+export interface ConnectorSignInAction {
+  start(): void;
+  pending: boolean;
+  serviceName: string | null;
+}
 
 export function useConnectorCredential(connectorId: string | null) {
   return useQuery({
@@ -66,6 +73,7 @@ function CredentialSheet({
   headerNames,
   storedAt,
   choosesConnection,
+  signIn,
 }: {
   open: boolean;
   onOpenChange(open: boolean): void;
@@ -75,6 +83,7 @@ function CredentialSheet({
   headerNames: readonly string[];
   storedAt: string | null;
   choosesConnection: boolean;
+  signIn: ConnectorSignInAction | null;
 }) {
   const { t, dateTime } = useI18n();
   const client = useQueryClient();
@@ -89,6 +98,15 @@ function CredentialSheet({
   const header = typedHeader ?? headerNames[0] ?? "";
   const connections = useConnections(open && choosesConnection);
   const items = connections.data?.items ?? [];
+  const choice = choosesConnection
+    ? connectionChoiceState({
+        loading: connections.isPending,
+        failed: connections.isError,
+        connections: items.length,
+        canSignIn: signIn !== null,
+      })
+    : null;
+  const applies = choice === null || choice === "choose";
   const replacesKey = offersKeyReplacement(authType);
   const close = () => {
     setSecret("");
@@ -137,24 +155,47 @@ function CredentialSheet({
       closeTestId="connector-credential-sheet-close"
     >
       <div className="flex flex-col gap-4">
-        <p className="text-sm">
-          {t(
-            choosesConnection
-              ? "connectorPage.credentials.connectionLine"
-              : "connectorPage.credentials.replaceLine",
-          )}
-        </p>
-        {choosesConnection ? (
+        {choice === null || choice === "choose" ? (
+          <p className="text-sm">
+            {t(
+              choosesConnection
+                ? "connectorPage.credentials.connectionLine"
+                : "connectorPage.credentials.replaceLine",
+            )}
+          </p>
+        ) : null}
+        {choice === "loading" ? (
+          <div aria-busy="true" data-testid="connector-connection-loading">
+            <span className="sr-only">{t("platform.inProgress")}</span>
+            <Skeleton className="h-10 w-full sm:h-8" />
+          </div>
+        ) : null}
+        {choice === "failed" ? (
+          <DataState
+            state="error"
+            line={t("connections.loadFailed")}
+            error={connections.error}
+            onRetry={() => void connections.refetch()}
+            testId="connector-connection"
+          />
+        ) : null}
+        {choice === "sign-in" ? (
+          <p className="text-sm" data-testid="connector-credential-no-connection">
+            {t("connectorCredentials.signInLine")}
+          </p>
+        ) : null}
+        {choice === "no-way" ? (
+          <p className="text-sm" data-testid="connector-credential-no-connection">
+            {t("connectorCredentials.noConnectionNextStep")}
+          </p>
+        ) : null}
+        {choice === "choose" ? (
           <SelectField
             id="connector-connection"
             label={t("connectorCredentials.choose")}
             value={chosen}
             onChange={setChosen}
-            help={
-              items.length === 0
-                ? t("connectorCredentials.noConnections")
-                : t("connectorCredentials.chooseHint")
-            }
+            help={t("connectorCredentials.chooseHint")}
             options={[
               { value: "", label: t("connectorCredentials.choosePlaceholder") },
               ...items.map((item) => ({
@@ -210,15 +251,28 @@ function CredentialSheet({
           <Button variant="ghost" onClick={close} data-testid="connector-credential-cancel">
             {t("common.cancel")}
           </Button>
-          <Button
-            onClick={submit}
-            disabled={save.isPending}
-            data-testid={
-              choosesConnection ? "connector-connection-apply" : "connector-credential-save"
-            }
-          >
-            {t("connectorPage.credentials.replace")}
-          </Button>
+          {choice === "sign-in" && signIn ? (
+            <Button
+              onClick={signIn.start}
+              pending={signIn.pending}
+              data-testid="connector-credential-sign-in"
+            >
+              {signIn.serviceName
+                ? t("connectorCredentials.signInWith", { name: signIn.serviceName })
+                : t("connectorPage.connectAccount")}
+            </Button>
+          ) : null}
+          {applies ? (
+            <Button
+              onClick={submit}
+              disabled={save.isPending}
+              data-testid={
+                choosesConnection ? "connector-connection-apply" : "connector-credential-save"
+              }
+            >
+              {t("connectorPage.credentials.replace")}
+            </Button>
+          ) : null}
         </div>
         {headerNames.length > 0 || storedAt ? (
           <TechnicalDetails testId="connector-credential-technical">
@@ -255,6 +309,7 @@ export function ConnectorCredentials({
   replacing,
   onReplacing,
   providerUrl = null,
+  signIn = null,
 }: {
   connectorId: string;
   connectorName: string;
@@ -266,6 +321,7 @@ export function ConnectorCredentials({
   replacing: boolean;
   onReplacing(open: boolean): void;
   providerUrl?: string | null;
+  signIn?: ConnectorSignInAction | null;
 }) {
   const { t, dateTime } = useI18n();
   const summary = useConnectorCredential(connectorId);
@@ -357,6 +413,7 @@ export function ConnectorCredentials({
           headerNames={headerNames}
           storedAt={current?.updated_at ?? null}
           choosesConnection={choosesConnection}
+          signIn={signIn}
         />
       ) : null}
     </section>

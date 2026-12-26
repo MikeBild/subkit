@@ -18,6 +18,7 @@ Target: Shell
 - AC-5: Escape or a click outside closes a popover, and focus returns to its trigger. Proof: story packages/ui/src/organisms/account-menu.stories.tsx#EscapeReturnsFocus; story packages/ui/src/organisms/command-palette.stories.tsx#EscapeCloses
 - AC-6: Every page except the chat shows the chat dock, and sending from it opens the chat with the page context such as `@workflow`. Proof: journey chat-first-07-chat-dock-and-form-make-same-change; test apps/cockpit/src/app/chat-dock-model.test.ts#shows on every page except the chat; test apps/cockpit/src/app/chat-dock-model.test.ts#sending opens a new conversation with the text and the page context; test apps/cockpit/src/app/chat-dock-journey.test.tsx#sending from a page starts the conversation with the page context
 - AC-7: Toasts are announced with `role=status`. Proof: story packages/ui/src/organisms/sonner.stories.tsx#AnnouncedAsStatus
+- AC-8: The rail, the hand icon in the header, the inbox title, the app badge and the desktop menu bar show the same number: the rows of the inbox. This owner decision of 2026-12-24 supersedes the collected-only rail count of #1353. Proof: test apps/cockpit/src/app/inbox-counters-journey.test.tsx#title, rail and header show the number of listed rows; test apps/cockpit/src/features/pwa/installation-worker-shell.test.ts#the badge counts the same rows as the inbox; test apps/desktop/src/main/feed-flow.test.ts#the tray counts the same rows as the inbox
 
 ## Edge cases
 

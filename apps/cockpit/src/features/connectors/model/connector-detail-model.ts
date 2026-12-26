@@ -126,6 +126,20 @@ export function offersConnectionChoice(authType: string | null, credentialMode: 
   return authType === "oauth2" || credentialMode === "connection";
 }
 
+export type ConnectionChoiceState = "loading" | "failed" | "choose" | "sign-in" | "no-way";
+
+export function connectionChoiceState(p: {
+  loading: boolean;
+  failed: boolean;
+  connections: number;
+  canSignIn: boolean;
+}): ConnectionChoiceState {
+  if (p.connections > 0) return "choose";
+  if (p.failed) return "failed";
+  if (p.loading) return "loading";
+  return p.canSignIn ? "sign-in" : "no-way";
+}
+
 export function offersKeyReplacement(authType: string | null): boolean {
   return authType === "header" || authType === "bearer" || authType === "signed_jwt";
 }

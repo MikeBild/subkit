@@ -206,7 +206,16 @@ test("edge: without PostgreSQL the black-box suite exits 77 with a blocked verdi
     });
     expect(result.exitCode, result.stderr.toString()).toBe(77);
     const receipt = await Bun.file(join(evidence, "cases.json")).json();
+    // QA-14480 added the browser journeys to the same suite; they run first.
     expect(receipt.cases).toEqual([
+      expect.objectContaining({
+        id: "desktop-chat-opens-public-website-with-no-allowed-sites",
+        status: "blocked",
+      }),
+      expect.objectContaining({
+        id: "desktop-private-address-refused-without-ask",
+        status: "blocked",
+      }),
       expect.objectContaining({ id: OFFLINE_ID, status: "blocked" }),
       expect.objectContaining({ id: PAYMENT_ID, status: "blocked" }),
     ]);

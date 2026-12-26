@@ -61,13 +61,10 @@ function capabilityGapSuggestion(
     if (ev.type !== "tool_result" || ev.tool !== "cannot_help") continue;
     const data = (
       ev.output as {
-        data?: { abstained?: unknown; missing_capability?: unknown; suggest_alternative?: unknown };
+        data?: { abstained?: unknown; missing_capability?: unknown };
       } | null
     )?.data;
     if (data?.abstained !== true) continue;
-    if (typeof data.suggest_alternative === "string" && data.suggest_alternative.trim()) {
-      return data.suggest_alternative.trim();
-    }
     if (typeof data.missing_capability === "string" && data.missing_capability.trim()) {
       return suggestionForCapability(data.missing_capability.trim(), locale);
     }

@@ -1,6 +1,6 @@
 # MCP journeys
 
-184 journeys, 141 automated. Generated from `qa/journeys/catalog.json`.
+184 journeys, 151 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -49,15 +49,15 @@
 | [mcp-connector-doc-search-requires-connector-context](mcp-connector-doc-search-requires-connector-context.md) | An unbound connector-doc search asks for a connector, while an explicit product-doc search still works without a connector. | automated |
 | [mcp-connector-empty-config-has-no-config-placeholders](mcp-connector-empty-config-has-no-config-placeholders.md) | An unconfigured connector has no config tokens, while a configured control lists its timeout token. | automated |
 | [mcp-connector-picker-forgets-deleted-destination](mcp-connector-picker-forgets-deleted-destination.md) | A removed integration stops appearing in the resource picker while its sibling remains discoverable. | automated |
-| [mcp-connector-picker-keeps-category-with-summary](mcp-connector-picker-keeps-category-with-summary.md) | Connector picker entries label the category without replacing the integration’s saved summary. | spec only |
-| [mcp-connector-picker-reflects-display-name-change](mcp-connector-picker-reflects-display-name-change.md) | Changing an integration display name updates its MCP picker title at the same URI. | spec only |
+| [mcp-connector-picker-keeps-category-with-summary](mcp-connector-picker-keeps-category-with-summary.md) | Connector picker entries label the category without replacing the integration’s saved summary. | automated |
+| [mcp-connector-picker-reflects-display-name-change](mcp-connector-picker-reflects-display-name-change.md) | Changing an integration display name updates its MCP picker title at the same URI. | automated |
 | [mcp-workflow-declared-schedule-is-unbound](mcp-workflow-declared-schedule-is-unbound.md) | A declared schedule without a binding is reported as declared_unbound while an ordinary workflow has a request trigger. | automated |
 | [mcp-connector-rename-retains-identity](mcp-connector-rename-retains-identity.md) | Renaming a synthetic connector changes its display name across MCP and HTTP while retaining its connector ID and slug. | automated |
 | [mcp-connector-resource-reopens-exact-saved-connection-metadata](mcp-connector-resource-reopens-exact-saved-connection-metadata.md) | Read the synthetic connector resource and reconcile its saved non-secret metadata with a second HTTP operator. | automated |
 | [mcp-connector-summary-preserves-full-detail](mcp-connector-summary-preserves-full-detail.md) | The catalog limits a long connector description to 300 characters with an ellipsis while detail retains the original. | automated |
-| [mcp-connector-template-resolves-inventory-uri](mcp-connector-template-resolves-inventory-uri.md) | The advertised Connector template resolves a saved integration and exposes its existing identifier. | spec only |
+| [mcp-connector-template-resolves-inventory-uri](mcp-connector-template-resolves-inventory-uri.md) | The advertised Connector template resolves a saved integration and exposes its existing identifier. | automated |
 | [mcp-connector-uncategorized-block-discovery](mcp-connector-uncategorized-block-discovery.md) | A connector saved without a category appears in the other block, and filtering by the returned block excludes a categorized peer. | automated |
-| [mcp-connector-unknown-category-returns-empty-inventory](mcp-connector-unknown-category-returns-empty-inventory.md) | An empty category returns no connectors and a populated control category still returns its connector. | spec only |
+| [mcp-connector-unknown-category-returns-empty-inventory](mcp-connector-unknown-category-returns-empty-inventory.md) | An empty category returns no connectors and a populated control category still returns its connector. | automated |
 | [mcp-enumerates-inbound-hooks-with-independent-active-states](mcp-enumerates-inbound-hooks-with-independent-active-states.md) | Find active and inactive inbound endpoints from MCP | automated |
 | [mcp-enumerates-paused-and-active-outbound-subscriptions](mcp-enumerates-paused-and-active-outbound-subscriptions.md) | Reopen active and paused outbound subscriptions from MCP | automated |
 | [mcp-execution-detail-keeps-output-contract-verdict](mcp-execution-detail-keeps-output-contract-verdict.md) | Match the structured verdict from independent HTTP after a valid workflow output | automated |
@@ -66,10 +66,10 @@
 | [mcp-execution-list-empty-workflow-reports-zero-total](mcp-execution-list-empty-workflow-reports-zero-total.md) | Return a genuine empty run history for a persisted workflow that never ran | automated |
 | [mcp-execution-list-intersects-workflow-and-outcome](mcp-execution-list-intersects-workflow-and-outcome.md) | Constrain inspection to one workflow and one terminal outcome | automated |
 | [mcp-execution-window-respects-offset-and-exclusive-end](mcp-execution-window-respects-offset-and-exclusive-end.md) | Honor the exact inclusive start and exclusive stop over different offsets | automated |
-| [mcp-file-picker-counts-multibyte-content-bytes](mcp-file-picker-counts-multibyte-content-bytes.md) | The picker presents the actual byte count of a non-ASCII text file rather than a character count. | spec only |
-| [mcp-file-picker-presents-upload-media-type](mcp-file-picker-presents-upload-media-type.md) | The picker advertises the stored CSV media type and title rather than the generic file-template media type. | spec only |
+| [mcp-file-picker-counts-multibyte-content-bytes](mcp-file-picker-counts-multibyte-content-bytes.md) | The picker presents the actual byte count of a non-ASCII text file rather than a character count. | automated |
+| [mcp-file-picker-presents-upload-media-type](mcp-file-picker-presents-upload-media-type.md) | The picker advertises the stored CSV media type and title rather than the generic file-template media type. | automated |
 | [mcp-file-resource-picker-drops-deleted-uri-keeps-sibling](mcp-file-resource-picker-drops-deleted-uri-keeps-sibling.md) | Refresh MCP resource inventory after a file deletion and verify a neighboring file is still offered. | automated |
-| [mcp-file-resource-read-records-client-source](mcp-file-resource-read-records-client-source.md) | An MCP file read is audited as a download attributed to MCP, and browsing the picker alone does not create a download record. | spec only |
+| [mcp-file-resource-read-records-client-source](mcp-file-resource-read-records-client-source.md) | An MCP file read is audited as a download attributed to MCP, and browsing the picker alone does not create a download record. | automated |
 | [mcp-file-resource-reopens-replaced-bytes-at-stable-uri](mcp-file-resource-reopens-replaced-bytes-at-stable-uri.md) | Reopen the same MCP resource after the original bytes are replaced. | automated |
 | [mcp-file-resource-returns-localized-markdown-as-text](mcp-file-resource-returns-localized-markdown-as-text.md) | Read an uploaded localized Markdown file as text rather than as a binary blob. | automated |
 | [mcp-file-resource-title-reflects-rename-at-stable-uri](mcp-file-resource-title-reflects-rename-at-stable-uri.md) | Observe the renamed file title at its existing resource URI after a separate HTTP metadata edit. | automated |
@@ -80,13 +80,13 @@
 | [mcp-find-connector-folds-accented-display-name](mcp-find-connector-folds-accented-display-name.md) | An ASCII case-insensitive search finds the connector whose saved display name includes a diacritic. | automated |
 | [mcp-find-connector-ranks-identity-before-description](mcp-find-connector-ranks-identity-before-description.md) | A connector matching the search in its name ranks ahead of a connector matching only in its description. | automated |
 | [mcp-find-connector-wildcard-reports-truncated-total](mcp-find-connector-wildcard-reports-truncated-total.md) | With a wildcard query and a limit of one, the tool reports the full filtered total and marks the response as truncated. | automated |
-| [mcp-health-resource-matches-independent-operator-digest](mcp-health-resource-matches-independent-operator-digest.md) | The advertised operator digest resource provides the same health summary as the independent HTTP API. | spec only |
+| [mcp-health-resource-matches-independent-operator-digest](mcp-health-resource-matches-independent-operator-digest.md) | The advertised operator digest resource provides the same health summary as the independent HTTP API. | automated |
 | [mcp-identify-development-connector](mcp-identify-development-connector.md) | Entwicklungs-Connector eindeutig identifizieren | automated |
 | [mcp-inbound-inventory-drops-only-deleted-binding](mcp-inbound-inventory-drops-only-deleted-binding.md) | Removing an inbound binding over HTTP removes only that binding from the existing MCP inventory. | automated |
 | [mcp-inbound-slug-collision-preserves-original-binding](mcp-inbound-slug-collision-preserves-original-binding.md) | Reusing an inbound slug for a different workflow returns a conflict and MCP still points to the original binding. | automated |
 | [mcp-inspect-schedule-authority-without-granting-or-starting](mcp-inspect-schedule-authority-without-granting-or-starting.md) | Inspect schedule readiness without granting or starting anything | automated |
-| [mcp-integration-audit-compares-editors-by-actor](mcp-integration-audit-compares-editors-by-actor.md) | Filtering the integration ledger by actor selects only that actor’s changes, independently of subscription ID. | spec only |
-| [mcp-integration-audit-excludes-entry-at-time-upper-bound](mcp-integration-audit-excludes-entry-at-time-upper-bound.md) | A UTC audit upper bound excludes the event exactly at that timestamp, and includes it when the bound advances. | spec only |
+| [mcp-integration-audit-compares-editors-by-actor](mcp-integration-audit-compares-editors-by-actor.md) | Filtering the integration ledger by actor selects only that actor’s changes, independently of subscription ID. | automated |
+| [mcp-integration-audit-excludes-entry-at-time-upper-bound](mcp-integration-audit-excludes-entry-at-time-upper-bound.md) | A UTC audit upper bound excludes the event exactly at that timestamp, and includes it when the bound advances. | automated |
 | [mcp-integration-audit-finds-http-edit-by-trace](mcp-integration-audit-finds-http-edit-by-trace.md) | The recorded trace of a subscription edit selects that exact event in MCP, with independent HTTP agreement. | spec only |
 | [mcp-integration-audit-isolates-subscription-resource](mcp-integration-audit-isolates-subscription-resource.md) | Selecting one subscription resource returns its creation and edit but excludes the other subscription. | spec only |
 | [mcp-integration-audit-reopens-exact-subscription-event](mcp-integration-audit-reopens-exact-subscription-event.md) | MCP can reopen an event by its exact audit ID, retaining the resource and action without substituting another event. | spec only |

@@ -25,6 +25,8 @@ import {
   MODEL_OUTPUT_TRUNCATED,
   MODEL_PROVIDER_ERROR,
   type ModelStepFailure,
+  modelStepCorrection,
+  modelStepFirstAttempt,
   modelStepFrameText,
   modelStepOutcome,
   modelStepTokenEstimate,
@@ -32,6 +34,8 @@ import {
 } from "../core/model-step.ts";
 import { resolveScopeForJsonata } from "../jsonata-bindings.ts";
 import type { StepResult, StepRunContext } from "../types.ts";
+
+type ModelTurn = { role: "user" | "assistant"; content: string };
 
 interface RunModelStepParams {
   ctx: StepRunContext;
@@ -42,10 +46,10 @@ interface RunModelStepParams {
 const SPEND_LIMIT_MESSAGE =
   "This month's AI budget is reached, so this model step did not run. Raise the limit or continue this month under Settings › Usage, then run the workflow again.";
 
-function failed(start: number, now: number, failure: ModelStepFailure): StepResult {
+function failed(start: number, now: number, failure: ModelStepFailure, retryCount = 0): StepResult {
   return {
     status: "failed",
-    retry_count: 0,
+    retry_count: retryCount,
     duration_ms: Math.max(0, now - start),
     error: {
       code: failure.code,
@@ -189,13 +193,15 @@ export async function runModelStep(p: RunModelStepParams): Promise<StepResult> {
     p.step.timeout_ms !== undefined
       ? setTimeout(() => timeout.abort("timeout"), p.step.timeout_ms)
       : undefined;
-  try {
-    p.ctx.llm_budget.checkPreCall(modelStepTokenEstimate([system, userText], maxOutputTokens));
+  const call = async (turns: ModelTurn[]) => {
+    p.ctx.llm_budget.checkPreCall(
+      modelStepTokenEstimate([system, ...turns.map((turn) => turn.content)], maxOutputTokens),
+    );
     const answer = await invoke(
       {
         flow: "workflow_step",
         tenant_id: p.ctx.tenant_id,
-        user_turns: [{ role: "user", content: userText }],
+        user_turns: turns,
         ...(system ? { system } : {}),
         max_output_tokens: maxOutputTokens,
         output_json_schema: p.step.output_schema,
@@ -216,19 +222,62 @@ export async function runModelStep(p: RunModelStepParams): Promise<StepResult> {
       cache_read_tokens: answer.usage.cache_read_tokens,
       cache_creation_tokens: answer.usage.cache_creation_tokens,
     });
-    const outcome = modelStepOutcome(answer, p.step.output_schema);
-    if (!outcome.ok) return failed(start, clock.now(), outcome.failure);
+    return answer;
+  };
+  let retryCount = 0;
+  try {
+    const turns: ModelTurn[] = [{ role: "user", content: userText }];
+    const first = await call(turns);
+    const firstOutcome = modelStepOutcome(first, p.step.output_schema);
+    if (firstOutcome.ok) {
+      return {
+        status: "succeeded",
+        output: firstOutcome.output,
+        retry_count: 0,
+        duration_ms: Math.max(0, clock.now() - start),
+      };
+    }
+    const correction = modelStepCorrection(first, p.step.output_schema);
+    if (correction === null) return failed(start, clock.now(), firstOutcome.failure);
+    const firstAttempt = modelStepFirstAttempt(firstOutcome.failure);
+    retryCount = 1;
+    const second = await call([
+      ...turns,
+      { role: "assistant", content: first.text || JSON.stringify(first.object) },
+      { role: "user", content: correction },
+    ]);
+    const outcome = modelStepOutcome(second, p.step.output_schema);
+    if (!outcome.ok) {
+      return failed(
+        start,
+        clock.now(),
+        {
+          ...outcome.failure,
+          details: { ...outcome.failure.details, attempts: 2, first_attempt: firstAttempt },
+        },
+        retryCount,
+      );
+    }
     return {
       status: "succeeded",
       output: outcome.output,
-      retry_count: 0,
+      retry_count: retryCount,
       duration_ms: Math.max(0, clock.now() - start),
+      warnings: [
+        {
+          code: "model_output_corrected",
+          identifier: p.step.id,
+          message:
+            "The model's first answer did not match the step's output_schema. The step asked once more with the validation error and the second answer matched. State the schema's limits in the prompt to avoid the extra call.",
+          details: { attempts: 2, first_attempt: firstAttempt },
+        },
+      ],
     };
   } catch (err) {
     if (timeout.signal.aborted) {
       return {
         status: "timed_out",
-        retry_count: 0,
+        retry_count: retryCount,
         duration_ms: Math.max(0, clock.now() - start),
         error: {
           code: "model_step_timeout",
@@ -239,14 +288,14 @@ export async function runModelStep(p: RunModelStepParams): Promise<StepResult> {
     if (p.ctx.signal.aborted) {
       return {
         status: "aborted",
-        retry_count: 0,
+        retry_count: retryCount,
         duration_ms: Math.max(0, clock.now() - start),
         error: { code: "aborted", message: "the run was stopped" },
       };
     }
     const failure = invokeFailure(err, maxOutputTokens);
     if (!failure) throw err;
-    return failed(start, clock.now(), failure);
+    return failed(start, clock.now(), failure, retryCount);
   } finally {
     if (timer) clearTimeout(timer);
   }

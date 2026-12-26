@@ -12,14 +12,24 @@ import {
   interactivePersonRefusal,
   turnSurfaceFromClientHeader,
 } from "../../../conversations/public/authoring.ts";
+import { waitingHandoverOf } from "../../../conversations/public/elicitation.ts";
 import type { Db } from "../../../db/index.ts";
-import { singleEngineInstance, takeoverRelay, viewerTakeover } from "../../../devices/index.ts";
+import {
+  closeHandoverViews,
+  deviceIsOnline,
+  openHandoverView,
+  singleEngineInstance,
+  takeoverRelay,
+  viewerTakeover,
+} from "../../../devices/index.ts";
+import { errorFields, logger } from "../../../logging/index.ts";
 import { requireAuth } from "../../middleware/auth.ts";
 import type { AppEnv } from "../../openapi.ts";
 import { streamShutdownSignal } from "../../stream-shutdown.ts";
 import { streamTenantSSE } from "../../tenant-stream.ts";
 
 const RECHECK_MS = 5_000;
+const REJOIN_MS = 15_000;
 
 const Failure = z
   .object({ code: z.string(), message: z.string().optional() })
@@ -46,6 +56,36 @@ const ViewerParam = ConversationParam.extend({
     .openapi({ param: { name: "viewer_id", in: "path" } }),
 });
 const Ok = z.object({ ok: z.literal(true) });
+
+const openRoute = createRoute({
+  method: "post",
+  path: "/v1/conversations/{id}/takeover/open",
+  tags: ["conversations"],
+  summary: "Show the live page of a handover that waits in this conversation",
+  description:
+    "Starts the live page on the device for the person who owns the conversation and the device. The handover keeps waiting when the page is closed or lost; open it again at any time. Opening it again closes the page that was open before.",
+  request: { params: ConversationParam },
+  responses: {
+    200: {
+      description: "The device opens the page; join it with the takeover route",
+      content: { "application/json": { schema: z.object({ command_id: z.string() }) } },
+    },
+    ...failures,
+    409: failure("The device is offline, or the step has no live page"),
+  },
+});
+
+const closeRoute = createRoute({
+  method: "post",
+  path: "/v1/conversations/{id}/takeover/close",
+  tags: ["conversations"],
+  summary: "Close the live page and keep the handover waiting",
+  request: { params: ConversationParam },
+  responses: {
+    200: { description: "Closed", content: { "application/json": { schema: Ok } } },
+    ...failures,
+  },
+});
 
 const joinRoute = createRoute({
   method: "post",
@@ -157,7 +197,60 @@ async function recheck(
   return target?.command_id === command_id;
 }
 
+async function closeAbandonedView(
+  db: Db,
+  person: Person,
+  conversation_id: string,
+  command_id: string,
+): Promise<void> {
+  if (takeoverRelay.watched(command_id)) return;
+  const waiting = await waitingHandoverOf(db, { ...person, conversation_id });
+  if (!waiting) return;
+  const { tool_call_id, card } = waiting;
+  await closeHandoverViews(
+    db,
+    { tenant_id: person.tenant_id, device_id: card.device_id, tool_call_id },
+    command_id,
+  );
+}
+
 export function registerTakeoverRoutes(app: OpenAPIHono<AppEnv>): void {
+  app.openapi(openRoute, async (c) => {
+    const person = personOf(c);
+    if (!person) return c.json(NOT_A_PERSON, 403);
+    const db = c.get("db");
+    const conversation_id = c.req.valid("param").id;
+    const waiting = await waitingHandoverOf(db, { ...person, conversation_id });
+    if (!waiting) return c.json(NOT_FOUND, 404);
+    const { card, pending, tool_call_id } = waiting;
+    if (card.capability !== "browser") return c.json({ code: "no_live_page" }, 409);
+    const device = { tenant_id: person.tenant_id, device_id: card.device_id };
+    if (!(await deviceIsOnline(db, device))) return c.json({ code: "device_offline" }, 409);
+    const command_id = await openHandoverView(db, {
+      ...device,
+      tool_call_id,
+      owner: pending.owner,
+      args: pending.args,
+      now: new Date(),
+    });
+    return c.json({ command_id }, 200);
+  });
+
+  app.openapi(closeRoute, async (c) => {
+    const person = personOf(c);
+    if (!person) return c.json(NOT_A_PERSON, 403);
+    const db = c.get("db");
+    const conversation_id = c.req.valid("param").id;
+    const waiting = await waitingHandoverOf(db, { ...person, conversation_id });
+    if (!waiting) return c.json(NOT_FOUND, 404);
+    await closeHandoverViews(db, {
+      tenant_id: person.tenant_id,
+      device_id: waiting.card.device_id,
+      tool_call_id: waiting.tool_call_id,
+    });
+    return c.json({ ok: true as const }, 200);
+  });
+
   app.openapi(joinRoute, async (c) => {
     const person = personOf(c);
     if (!person) return c.json(NOT_A_PERSON, 403);
@@ -246,6 +339,17 @@ export function registerTakeoverRoutes(app: OpenAPIHono<AppEnv>): void {
         }
       } finally {
         clearInterval(timer);
+        setTimeout(() => {
+          closeAbandonedView(db, person, conversation_id, command_id).catch((error: unknown) => {
+            logger.warn({
+              module: "conversation",
+              action: "handover_view.close_failed",
+              msg: "the live page of a waiting handover could not be closed",
+              conversation_id,
+              ...errorFields(error),
+            });
+          });
+        }, REJOIN_MS).unref();
       }
     });
   });

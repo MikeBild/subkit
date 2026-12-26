@@ -1,6 +1,7 @@
 import type { Executor } from "../db/client.ts";
 import { type ListWorkflowsOptions, WORKFLOW_LIST_MAX_LIMIT } from "./catalog-view.ts";
 import type { DomainStepDef, DomainWorkflowDef } from "./domain-types.ts";
+import { type EndpointEvidence, loadEndpointEvidence } from "./persistence/endpoint-evidence.ts";
 import type { WorkflowView } from "./view.ts";
 import { listWorkflows } from "./workflow-queries.ts";
 
@@ -12,6 +13,7 @@ export interface PriorWorkflowRef {
   trigger_summary: string;
   step_topology: Array<{ kind: string; connector_id?: string; action?: string }>;
   output_keys: string[];
+  endpoint_evidence?: EndpointEvidence[];
 }
 
 interface FindSimilarActiveIntent {
@@ -184,6 +186,7 @@ export async function findSimilarActive(
   const { rows: candidates } = await listWorkflows(tenant_id, opts, db);
   if (candidates.length === 0) return [];
 
+  const evidence = await loadEndpointEvidence(tenant_id, candidates, db);
   const queryTokens = new Set(tokenisePriorWorkflowText(intent.query));
   const intentConnectorIds = new Set(intent.connector_ids);
 
@@ -195,6 +198,8 @@ export async function findSimilarActive(
   for (const view of candidates) {
     if (intent.exclude_workflow_id && view.id === intent.exclude_workflow_id) continue;
     const ref = projectPriorWorkflowRef(view);
+    const endpoints = evidence.get(view.id);
+    if (endpoints) ref.endpoint_evidence = endpoints;
     const score = scorePriorWorkflow(
       ref,
       queryTokens,

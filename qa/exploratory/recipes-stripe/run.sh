@@ -53,17 +53,8 @@ QA_RELEASE_TAG=$(jq -er .tag <<< "$QA_RELEASE") || fail "the subject names no re
 export QA_RELEASE_TAG
 GITHUB_OUTPUT="$QA_RUNTIME/release-output" python3 qa/release.py resolve ||
   fail "qa/release.py resolve could not resolve $QA_RELEASE_TAG"
-python3 - "$QA_RUNTIME/release-output" <<'RELEASE' || fail "release provenance of $QA_RELEASE_TAG differs from the runner subject"
-import json
-import os
-from pathlib import Path
-import sys
-
-resolved = next(line.removeprefix("release=") for line in Path(sys.argv[1]).read_text().splitlines()
-                if line.startswith("release="))
-if json.loads(resolved) != json.loads(os.environ["QA_RELEASE"]):
-    raise SystemExit("Stripe suite release provenance differs from the signed runner release")
-RELEASE
+provenance=$(python3 qa/lib/release_provenance.py "$QA_RUNTIME/release-output" 2>&1) ||
+  fail "release provenance of $QA_RELEASE_TAG differs from the runner subject: ${provenance##*$'\n'}"
 # A main subject is tagged v<version>-main.<sha>; its CLI and engine print the plain version.
 version=$(jq -er .version <<< "$QA_RELEASE") || fail "the subject names no version"
 export SUBKIT_IMAGE=$(jq -r .engine_image <<< "$QA_RELEASE")

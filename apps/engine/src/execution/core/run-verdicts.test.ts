@@ -182,6 +182,7 @@ describe("sensitive admission decisions", () => {
     expect(sensitiveRunUnsupported([{ kind: "wait_for_event" }], {})).toBe(true);
     expect(sensitiveRunUnsupported([{ kind: "request", state_write: {} }], {})).toBe(true);
     expect(sensitiveRunUnsupported([{ kind: "request", state_read: {} }], {})).toBe(true);
+    expect(sensitiveRunUnsupported([{ kind: "notify_once" }], {})).toBe(true);
     expect(
       sensitiveRunUnsupported([{ kind: "request" }, { kind: "transform", state_write: {} }], {}),
     ).toBe(false);

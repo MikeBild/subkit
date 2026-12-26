@@ -50,8 +50,9 @@ class CatalogTest(unittest.TestCase):
     def test_ids_unique_and_baseline_size(self):
         catalog = journeys.by_id()
         self.assertGreaterEqual(len(catalog), 40)
-        # QA-14476 adds desktop-personal-on-installs-browser.
-        self.assertLessEqual(len(catalog), 54 + 14 + 3)
+        # QA-14476 adds desktop-personal-on-installs-browser; QA-9 the tray capture journey; QA-14480 the allow
+        # and decline app-ask journeys; QA-14485 the Terminal, new-website and relaunch journeys.
+        self.assertLessEqual(len(catalog), 54 + 14 + 5 + 3)
         self.assertEqual({j.vault_plan for j in catalog.values() if j.vault_plan},
                          {"sign-in", "ask-first", "ticket", "redaction", "pay", "lookalike", "no-login",
                           "binding", "pay-expiry", "pay-drop", "pay-injection", "pay-injection-model", "pay-frame"})
@@ -71,6 +72,9 @@ class CatalogTest(unittest.TestCase):
                 shots = [s for p in journey.phases for s in p if s["op"] == "screenshot"]
                 self.assertTrue(shots, "a screenshot after the action is required")
                 limit = 420 if journey.signin_fixture else 330 if journey.update_from_previous else 120
+                if journey.website_runner or journey.app_ask == "relaunch":
+                    # QA-14485: the browser runtime download (up to 240 s) or a second launch with a second chat.
+                    limit = 600
                 if journey.vault_plan:
                     # Only the multi-chat binding case and the one 15-minute approval wait (AC-6) go beyond.
                     limit = journeys.VAULT_TIMEOUTS.get(journey.vault_plan, 420)

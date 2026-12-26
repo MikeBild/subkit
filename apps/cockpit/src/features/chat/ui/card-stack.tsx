@@ -19,6 +19,8 @@ const EXPIRY_KEYS: ReadonlyMap<string, TranslationKey> = new Map([
   ["approval_expired", "card.expiredDeadline"],
   ["credential_setup_expired", "card.expiredDeadline"],
   ["local_confirmation_expired", "card.expiredDeadline"],
+  ["handover_expired", "card.expiredDeadline"],
+  ["handover_time_limit", "card.expiredDeadline"],
   ["approval_abandoned", "card.expiredUnanswered"],
 ]);
 

@@ -37,6 +37,7 @@ export interface LiveStep {
   id: string;
   kind: DeviceCommandKind;
   host: string | null;
+  reason?: string;
   status: LiveStepStatus;
 }
 
@@ -86,7 +87,11 @@ function stepOf(value: unknown): LiveStep[] {
   const kind = DeviceCommandKindSchema.safeParse(step?.kind);
   const status = oneOf(STEP_STATUSES, step?.status);
   if (id === null || !kind.success || status === null) return [];
-  return [{ id, kind: kind.data, host: hostOf(text(step?.target, 2000)), status }];
+  const target = text(step?.target, 2000);
+  const reason = kind.data.endsWith(".handover") ? target : null;
+  return [
+    { id, kind: kind.data, host: hostOf(target), ...(reason === null ? {} : { reason }), status },
+  ];
 }
 
 export function parseLive(value: unknown): LiveSession | null {
@@ -164,6 +169,12 @@ export function desktopLiveBridgeOf(candidate: unknown): DesktopLiveBridge | nul
   };
 }
 
+export function handoverEndedWithoutYou(live: LiveSession): boolean {
+  if (live.status === "handover") return false;
+  const last = live.steps.filter((step) => step.kind.endsWith(".handover")).at(-1);
+  return last?.status === "failed";
+}
+
 export interface LiveStepGroup extends LiveStep {
   count: number;
 }
@@ -215,6 +226,7 @@ function callStatus(call: DeviceCall): LiveStepStatus {
   if (call.outcome === "ok") return "done";
   if (outputWasStopped(call.output)) return "stopped";
   if (call.outcome === "error") return "failed";
+  if (call.outcome === "expired" && call.tool.endsWith("_handover")) return "failed";
   if (call.outcome === "denied" || call.outcome === "expired") return "refused";
   return call.confirmation_state === "pending" ? "waiting" : "running";
 }
@@ -247,7 +259,14 @@ export function liveFromCalls(
     if (kind === null) continue;
     page = callPage(call) ?? page;
     const host = hostOf(text(bag(call.input)?.url, 2000)) ?? hostOf(page?.url ?? null);
-    steps.push({ id: call.id, kind, host, status: callStatus(call) });
+    const reason = kind.endsWith(".handover") ? text(bag(call.input)?.reason) : null;
+    steps.push({
+      id: call.id,
+      kind,
+      host,
+      ...(reason === null ? {} : { reason }),
+      status: callStatus(call),
+    });
   }
   for (const call of running) {
     const kind = deviceKindOf(call.toolName);

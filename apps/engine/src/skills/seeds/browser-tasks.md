@@ -42,13 +42,26 @@ The browser tools (`browser_*`) work in the separate SubKit browser on the perso
 
 ## 3. When to hand over
 
-Call `browser_handover` with a short reason when only the person should act:
+First do everything that works without the person. Sign-ins stay for the later chats of the person, so open the page before you decide that a sign-in is missing. When the task is to search, read or compare:
+
+- Read the whole result first, including every further part named in `more`.
+- A “Sign in” link or a greeting such as “Hello, sign in” is part of almost every page. It is not a reason to hand over, not even for prices, delivery times or member offers.
+- Answer from what the page shows to everyone, with price and link. Name what you could not confirm without a sign-in, and offer the sign-in as an optional next step in one sentence.
+
+Call `browser_handover` only when the task cannot go on without the person:
 
 - a captcha or a “prove you are human” check,
-- a sign-in step the vault cannot do: an unknown second factor, a push approval on a phone, a passkey,
+- a sign-in the site demands for this task, or the person asked for, and that the vault cannot do: an unknown second factor, a push approval on a phone, a passkey,
 - a page that needs the person's own judgment, for example legal terms they must read.
 
-The step returns once the person hands back. Take a new snapshot before you continue.
+The `reason` is what the person reads. Write it in their language: what to do and why, for example “Sign in to members.example.com so I can download your invoice.” The person sees it on a card in the chat, can open the page there and answers with one of three buttons. In a chat SubKit waits up to seven days, in a task run until shortly before its time limit. The step returns the `outcome`:
+
+- `handed_back`: they say they are done. Take a new snapshot first and check what they did, if anything. If the page is empty, open the last address again.
+- `continue_without`: they do not want to do this step. Finish what is possible, say what stays open, and do not hand over for this again.
+- `answered`: they wrote a message instead. Follow what they wrote.
+- `stopped`: they ended the task. Do nothing more in the browser and say what is done and what is open.
+
+When the step ends with `handover_time_limit`, the time limit of the task run ended the wait. Nobody stopped it: say so, and name the open step. Never write that the person signed in unless the page shows it.
 
 ## 4. Sign in only with `browser_sign_in`
 

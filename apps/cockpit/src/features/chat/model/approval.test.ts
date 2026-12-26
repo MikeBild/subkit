@@ -478,3 +478,11 @@ test("a support report is its own card, never a second “allow once” decision
   };
   expect(chatApproval(detail)).toBeNull();
 });
+
+test("AC-5: yellow findings reach the card and malformed entries are excluded", () => {
+  const detail = fixture();
+  const call = detail.tool_calls[0] as { input: Record<string, unknown> };
+  const finding = { target_url: "https://example.com", message: "Cannot verify robots.txt." };
+  call.input = { ...call.input, scrape_findings: [finding, null, { target_url: 7 }] };
+  expect(chatApproval(detail)?.scrapeFindings).toEqual([finding]);
+});

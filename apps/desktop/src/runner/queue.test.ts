@@ -79,11 +79,16 @@ describe("createRunnerQueue", () => {
     expect(settled[0]?.result).toMatchObject({ status: "refused", code: "stopped" });
   });
 
-  test("aborts a command at its deadline", async () => {
+  test("a handover that reaches its deadline is not said to be stopped, other steps still abort", async () => {
     const { queue, settled } = harness(slow);
     queue.submit(command("a", { deadline_at: soon(1) }));
     await queue.idle();
-    expect(settled).toEqual([{ command_id: "a", result: { status: "stopped" } }]);
+    queue.submit(command("b", { deadline_at: soon(1), kind: "browser.handover" }));
+    await queue.idle();
+    expect(settled.map((item) => item.result)).toMatchObject([
+      { status: "stopped" },
+      { status: "failed", code: "handover_timed_out" },
+    ]);
   });
 
   test("cancel aborts the running command", async () => {

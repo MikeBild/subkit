@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { attentionEntries, needsYouCount, needsYouEntries } from "./attention-entries.ts";
+import { INBOX_ATTENTION, INBOX_ROWS } from "./attention-entries.fixtures.ts";
+import {
+  attentionEntries,
+  inboxEntryCount,
+  needsYouCount,
+  needsYouEntries,
+} from "./attention-entries.ts";
 
 describe("attention entries", () => {
   test("keeps the first entry for each subject in source order", () => {
@@ -39,5 +45,21 @@ describe("needs-you entries", () => {
   test("counts exactly the entries it lists", () => {
     expect(needsYouCount(items)).toBe(4);
     expect(needsYouCount([])).toBe(0);
+  });
+});
+
+describe("inbox entry count", () => {
+  test("counts every row of the inbox: one per subject, waiting ones and each collected row", () => {
+    expect(inboxEntryCount(INBOX_ATTENTION)).toBe(INBOX_ROWS);
+    expect(inboxEntryCount([])).toBe(0);
+  });
+
+  test("an older server without the row count falls back to the clips, then to one", () => {
+    const intake = (counts?: { intake?: number }) => [
+      { id: "intake", reason: "intake_collected", counts },
+    ];
+    expect(inboxEntryCount(intake({ intake: 4 }))).toBe(4);
+    expect(inboxEntryCount(intake({}))).toBe(1);
+    expect(inboxEntryCount(intake())).toBe(1);
   });
 });

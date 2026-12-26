@@ -17,12 +17,17 @@ When SubKit needs the person in the browser, for example to sign in, the live pa
 - AC-5: The engine only relays sealed messages: a test password typed in the web Cockpit appears in no request body, database row, log line, audit entry, event or model input in readable form.
 - AC-6: A message that was changed, repeated or reordered is dropped by the device and does not reach the page.
 - AC-7: When the connection of the web Cockpit drops, the command keeps waiting, the panel shows “Reconnect”, and no input is sent again after the reconnect.
-- AC-8: “Hand back to SubKit” ends the takeover, closes the local image stream, and the tool result says that the person handed back, without any page content. SubKit needs a new snapshot before its next step.
+- AC-8: “Done, continue” ends the takeover, closes the local image stream, and the tool result says that the person handed back, without any page content. SubKit needs a new snapshot before its next step.
 - AC-9: A new chat message and “Stop” both end the takeover, and later input is refused.
 - AC-10: While the person is in control, a browser command of SubKit returns `person_in_control` without touching the page, and no image is taken for SubKit.
 - AC-11: With an older SubKit Desktop the panel shows the status, the steps and the hint to hand back on the device, and no controls.
 - AC-12: After a takeover, however it ended, a snapshot of the page shows a placeholder where the person typed, and the returned page address contains no credentials, fragment or sensitive query value.
 - AC-13: When a task run hands over, the chat of that run shows the live page, and the live view link of SubKit Desktop opens that chat.
+- AC-14: The panel names the reason for the handover. It says “Your turn” only once an image is shown, and “Opening the page” until then.
+- AC-15: A page that stands still sends a single image. A chat that opens the panel after that image still shows it.
+- AC-16: Without a first image SubKit Desktop reconnects after 10 seconds, three attempts in total, and then ends the takeover with `handover_unavailable`.
+- AC-17: A handover that reaches its deadline ends with `handover_timed_out`. It is never reported as stopped by the person.
+- AC-18: A search or comparison on public pages needs no handover, even when the page shows a “Sign in” link.
 
 ## Security
 

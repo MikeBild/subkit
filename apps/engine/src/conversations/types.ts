@@ -268,6 +268,7 @@ export interface AuthoringState {
 }
 
 export interface WorkflowDraftDocument {
+  empty_result_ok?: boolean;
   service_package_source?: {
     package_id: string;
     package_version: string;
@@ -415,6 +416,7 @@ export interface DraftDocument {
   latest_preview?: WorkflowDraftPreviewSummary | null;
   state?: AuthoringState;
   session?: {
+    scrape_findings?: Array<{ target_url: string; message: string }>;
     playground?: boolean | null;
     setup_sample?: {
       job: import("@shared/setup-jobs.ts").SetupJob;

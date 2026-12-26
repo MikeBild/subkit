@@ -35,7 +35,7 @@ export { getDriverFetch } from "./drivers/fetch-seam.ts";
 export { executeConnectorHttpRequest, FETCH_DEADLINE_MS } from "./drivers/http.ts";
 export * from "./drivers/index.ts";
 export { resolveUrl } from "./drivers/resolve-url.ts";
-export { readBodyCapped } from "./drivers/response-body.ts";
+export { HttpRequestInvalidError, readBodyCapped } from "./drivers/response-body.ts";
 export {
   executeSftpRequest,
   SftpConnectorError,
@@ -108,6 +108,7 @@ export {
 } from "./template-resolver.ts";
 export * from "./template-service.ts";
 export * from "./template-url-match.ts";
+export { matchTemplateByUrl } from "./template-url-match.ts";
 export * from "./templates.ts";
 export { findConnectorRowBySlug } from "./tool-lookups.ts";
 export * from "./types.ts";

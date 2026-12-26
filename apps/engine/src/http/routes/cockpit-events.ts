@@ -24,7 +24,7 @@ async function cockpitStreamPermissions(
   db: Db,
   principal: ResolvedPrincipal,
 ): Promise<Set<string>> {
-  const wanted = [...new Set(COCKPIT_STREAM_FAMILIES.map((family) => family.permission))];
+  const wanted = [...new Set(COCKPIT_STREAM_FAMILIES.flatMap((family) => family.permission ?? []))];
   const decisions = await Promise.all(
     wanted.map(async (permission) => ({
       permission,

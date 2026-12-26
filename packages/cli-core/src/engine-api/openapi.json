@@ -13569,6 +13569,10 @@
       "WorkflowDraftDef": {
         "type": "object",
         "properties": {
+          "empty_result_ok": {
+            "type": "boolean",
+            "description": "An empty match list is an expected watcher result."
+          },
           "name": {
             "type": "string",
             "minLength": 1
@@ -13646,6 +13650,12 @@
             "type": "array",
             "items": {
               "oneOf": [
+                {
+                  "$ref": "#/components/schemas/WebSearchStepOutput"
+                },
+                {
+                  "$ref": "#/components/schemas/NotifyOnceStepOutput"
+                },
                 {
                   "$ref": "#/components/schemas/RequestStepOutput"
                 },
@@ -13751,6 +13761,304 @@
           "pattern"
         ]
       },
+      "WebSearchStep": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "web_search"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "on_error": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "continue"
+            ],
+            "default": "fail"
+          },
+          "data_selector": {
+            "type": "string"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "for_each": {
+            "type": "string"
+          },
+          "for_each_concurrency": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What to search the web for. Placeholders such as ${input.x} are filled in before the call."
+          },
+          "instructions": {
+            "type": "string",
+            "minLength": 1,
+            "description": "How to read the search results and what to extract, for example scoring rules. Placeholders are filled in."
+          },
+          "output_schema": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "JSON Schema the extracted answer must match. It must admit the step's empty value: [] for an array schema, null otherwise."
+          },
+          "connection": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Name (or id) of the workspace AI connection that runs the search. It must be an OpenAI or Anthropic connection."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model to use. Defaults to the provider's standard model."
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Upper bound for the number of results in an array answer. Defaults to 10."
+          },
+          "allowed_domains": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 100,
+            "description": "Only search these domains, for example [\"tesla.com\"]."
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "query",
+          "output_schema",
+          "connection"
+        ]
+      },
+      "WebSearchStepOutput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "web_search"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "on_error": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "continue"
+            ],
+            "default": "fail"
+          },
+          "data_selector": {
+            "type": "string"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "for_each": {
+            "type": "string"
+          },
+          "for_each_concurrency": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What to search the web for. Placeholders such as ${input.x} are filled in before the call."
+          },
+          "instructions": {
+            "type": "string",
+            "minLength": 1,
+            "description": "How to read the search results and what to extract, for example scoring rules. Placeholders are filled in."
+          },
+          "output_schema": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "JSON Schema the extracted answer must match. It must admit the step's empty value: [] for an array schema, null otherwise."
+          },
+          "connection": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Name (or id) of the workspace AI connection that runs the search. It must be an OpenAI or Anthropic connection."
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model to use. Defaults to the provider's standard model."
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Upper bound for the number of results in an array answer. Defaults to 10."
+          },
+          "allowed_domains": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 100,
+            "description": "Only search these domains, for example [\"tesla.com\"]."
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "query",
+          "output_schema",
+          "connection",
+          "on_error"
+        ]
+      },
+      "NotifyOnceStep": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "notify_once"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "on_error": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "continue"
+            ],
+            "default": "fail"
+          },
+          "data_selector": {
+            "type": "string"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "for_each": {
+            "type": "string"
+          },
+          "for_each_concurrency": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items_from": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Dot path to an earlier step's list of items, such as `score.data`. The step passes on only the items that were not sent within `ttl_days`."
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Field that holds each item's stable key, such as `url` or `listing.id`. Without it the key is `id`, else `url`, else `link`. URLs are compared normalized. Items without a key are left out with a warning."
+          },
+          "ttl_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650,
+            "description": "How many days a sent item stays sent. Defaults to 180."
+          },
+          "commit_after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the later step that sends the new items, such as the Gmail send. Their keys are recorded only after that step succeeds, so a failed send is retried on the next run."
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "items_from",
+          "commit_after"
+        ]
+      },
+      "NotifyOnceStepOutput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "notify_once"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "on_error": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "continue"
+            ],
+            "default": "fail"
+          },
+          "data_selector": {
+            "type": "string"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "for_each": {
+            "type": "string"
+          },
+          "for_each_concurrency": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items_from": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Dot path to an earlier step's list of items, such as `score.data`. The step passes on only the items that were not sent within `ttl_days`."
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Field that holds each item's stable key, such as `url` or `listing.id`. Without it the key is `id`, else `url`, else `link`. URLs are compared normalized. Items without a key are left out with a warning."
+          },
+          "ttl_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650,
+            "description": "How many days a sent item stays sent. Defaults to 180."
+          },
+          "commit_after": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Id of the later step that sends the new items, such as the Gmail send. Their keys are recorded only after that step succeeds, so a failed send is retried on the next run."
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "items_from",
+          "commit_after",
+          "on_error"
+        ]
+      },
       "RequestStep": {
         "oneOf": [
           {
@@ -13798,6 +14106,13 @@
       "HttpRequestStep": {
         "type": "object",
         "properties": {
+          "response_format": {
+            "type": "string",
+            "enum": [
+              "feed"
+            ],
+            "description": "Parse RSS 2.0 or Atom into normalized feed items before response filters."
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -14459,6 +14774,13 @@
       "HttpRequestStepOutput": {
         "type": "object",
         "properties": {
+          "response_format": {
+            "type": "string",
+            "enum": [
+              "feed"
+            ],
+            "description": "Parse RSS 2.0 or Atom into normalized feed items before response filters."
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -24431,6 +24753,10 @@
       "WorkflowDef": {
         "type": "object",
         "properties": {
+          "empty_result_ok": {
+            "type": "boolean",
+            "description": "An empty match list is an expected watcher result."
+          },
           "name": {
             "type": "string",
             "minLength": 1
@@ -24508,6 +24834,12 @@
             "type": "array",
             "items": {
               "oneOf": [
+                {
+                  "$ref": "#/components/schemas/WebSearchStep"
+                },
+                {
+                  "$ref": "#/components/schemas/NotifyOnceStep"
+                },
                 {
                   "$ref": "#/components/schemas/RequestStep"
                 },
@@ -24577,6 +24909,10 @@
       "WorkflowDefOutput": {
         "type": "object",
         "properties": {
+          "empty_result_ok": {
+            "type": "boolean",
+            "description": "An empty match list is an expected watcher result."
+          },
           "name": {
             "type": "string",
             "minLength": 1
@@ -24654,6 +24990,12 @@
             "type": "array",
             "items": {
               "oneOf": [
+                {
+                  "$ref": "#/components/schemas/WebSearchStepOutput"
+                },
+                {
+                  "$ref": "#/components/schemas/NotifyOnceStepOutput"
+                },
                 {
                   "$ref": "#/components/schemas/RequestStepOutput"
                 },
@@ -31805,6 +32147,18 @@
               "type": "string"
             },
             "default": {}
+          },
+          "request_body_schema": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "response_schemas": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "output_text_instructions": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
@@ -31880,6 +32234,18 @@
               "type": "string"
             },
             "default": {}
+          },
+          "request_body_schema": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "response_schemas": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "output_text_instructions": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
@@ -45232,6 +45598,42 @@
                         "format": "uuid",
                         "description": "Set when the local step pays with a card: approve the payment with POST /v1/vault/payments/{payment_id}/approve (CVV) instead of confirming here. Confirming without an approved payment pays nothing."
                       },
+                      "handover": {
+                        "type": "object",
+                        "properties": {
+                          "device_id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "capability": {
+                            "type": "string",
+                            "enum": [
+                              "browser",
+                              "computer"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "website": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 2048
+                          }
+                        },
+                        "required": [
+                          "device_id",
+                          "capability",
+                          "reason",
+                          "website"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The step that waits for the person (kind device_handover)."
+                      },
                       "kind": {
                         "type": "string",
                         "enum": [
@@ -45241,9 +45643,10 @@
                           "authorization",
                           "partial_diff_approval",
                           "mcp_local_command",
-                          "local_confirmation"
+                          "local_confirmation",
+                          "device_handover"
                         ],
-                        "description": "Confirm kind of an ask_user_confirm question, as in the live prompt; drives the confirm card."
+                        "description": "Kind of the question, as in the live prompt; drives the card."
                       },
                       "diffs": {
                         "type": "array",
@@ -47564,6 +47967,24 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "scrape_findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "target_url": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target_url",
+                "message"
+              ]
             }
           },
           "effects": {
@@ -51254,7 +51675,7 @@
             "items": {
               "$ref": "#/components/schemas/SnoozedAttentionItem"
             },
-            "description": "Items the caller snoozed. They are not in `items`, raise no push notification, and return when the snooze ends or the item changes class or reason."
+            "description": "Items the caller snoozed or dismissed. They are not in `items`, raise no push notification, and return when the snooze ends or the item changes class or reason; a dismissed one also when it changes in any other way, such as a new failure."
           }
         },
         "required": [
@@ -51351,6 +51772,7 @@
               "approval_expiring",
               "schedule_auto_paused",
               "schedule_runs_missed",
+              "schedule_timezone_invalid",
               "scheduler_stale",
               "failing",
               "patch_proposed",
@@ -51371,6 +51793,7 @@
               "ai_access_missing",
               "ai_test_responses",
               "model_tools_missing",
+              "model_retiring",
               "risk_critical",
               "task_run_failed",
               "task_result_ready",
@@ -51544,6 +51967,11 @@
                 "type": "integer",
                 "description": "Collected intake items (clips and session learnings) awaiting review. They are not knowledge or skills until a person confirms a proposal."
               },
+              "intake_entries": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "description": "How many rows the Inbox shows for this intake: clips from one source share a row, support items and clips without a source have their own."
+              },
               "intake_by_category": {
                 "type": "array",
                 "items": {
@@ -51586,6 +52014,10 @@
               "string",
               "null"
             ]
+          },
+          "changed_at": {
+            "type": "string",
+            "description": "When a workflow last failed or was held. A dismissed item returns when it moves on."
           },
           "deadline": {
             "type": [
@@ -51740,6 +52172,13 @@
               },
               "snoozed_until": {
                 "type": "string"
+              },
+              "dismissed": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ],
+                "description": "Present when the caller dismissed the item: it returns once it changes."
               }
             },
             "required": [
@@ -51789,6 +52228,21 @@
         "required": [
           "attention_key",
           "until"
+        ],
+        "additionalProperties": false
+      },
+      "DismissAttentionBody": {
+        "type": "object",
+        "properties": {
+          "attention_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "The item to hide: `<id>|<class>|<reason>` of an attention item. When the item changes class or reason it shows again."
+          }
+        },
+        "required": [
+          "attention_key"
         ],
         "additionalProperties": false
       },
@@ -91191,6 +91645,138 @@
         }
       }
     },
+    "/v1/conversations/{id}/takeover/open": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Show the live page of a handover that waits in this conversation",
+        "description": "Starts the live page on the device for the person who owns the conversation and the device. The handover keeps waiting when the page is closed or lost; open it again at any time. Opening it again closes the page that was open before.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The device opens the page; join it with the takeover route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "command_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "command_id"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the signed-in person in the web Cockpit may take over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No takeover of this person is waiting in this conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The device is offline, or the step has no live page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}/takeover/close": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Close the live page and keep the handover waiting",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the signed-in person in the web Cockpit may take over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No takeover of this person is waiting in this conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeoverFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/conversations/{id}/takeover": {
       "post": {
         "tags": [
@@ -94310,6 +94896,61 @@
           },
           "422": {
             "description": "snooze_in_past or snooze_too_long — the end lies in the past or more than 30 days ahead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/attention/dismiss": {
+      "post": {
+        "tags": [
+          "operator"
+        ],
+        "summary": "Hide one attention item for the signed-in person until it changes",
+        "description": "Moves the item from `items` to `snoozed` in the attention list of this person only, and holds back its push notification. Other people still see it. The item returns as soon as it changes: a new failure, hold or status change, another version or deadline, more open proposals, or another class or reason. An item that carries neither a time nor a deadline returns after 7 days, any other after a year at the latest. `attention.unsnooze` shows it again at once. An item that is no longer listed answers with `snoozed: false`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissAttentionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionSnooze"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "person_required — only a person snoozes an attention item",
             "content": {
               "application/json": {
                 "schema": {

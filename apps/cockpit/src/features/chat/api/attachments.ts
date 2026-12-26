@@ -1,4 +1,5 @@
 import type { components } from "@cli-core/engine-api/openapi";
+import { ATTACHMENT_UNAVAILABLE_NOTICE } from "@shared/attachment-notice.ts";
 import { fileRefusal, formatBytes } from "@shared/file-kinds.ts";
 import { apiCall } from "@/api/call";
 import type { Conversation, ConversationTarget } from "@/api/client";
@@ -111,6 +112,10 @@ export function messageWithAttachments(text: string, slugs: readonly string[]): 
 }
 
 const SENTINEL = /\[file:(fid_[0-9a-f-]{36})\]/g;
+
+export function localizeAttachmentNotice(text: string, notice: string): string {
+  return text.replaceAll(ATTACHMENT_UNAVAILABLE_NOTICE, notice);
+}
 
 export function splitFileSentinels(text: string): { text: string; fileIds: string[] } {
   const fileIds: string[] = [];

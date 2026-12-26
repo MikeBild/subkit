@@ -24,7 +24,10 @@ let args = {};
 try {
   args = JSON.parse(readFileSync(0, 'utf8') || '{}');
 } catch { /* no arguments */ }
-appendFileSync(state.log, JSON.stringify({ at: new Date().toISOString(), tool, args: Object.keys(args).sort() }) + '\n');
+// The origin a page is opened at is logged, too (never a path, query or field value).
+const originOf = url => { try { return new URL(String(url)).origin; } catch { return null; } };
+appendFileSync(state.log, JSON.stringify({ at: new Date().toISOString(), tool, args: Object.keys(args).sort(),
+  ...(tool === 'agent_browser_open' ? { origin: originOf(args.url) } : {}) }) + '\n');
 
 const done = data => answer({ success: true, data, error: null, code: null });
 if (tool === 'agent_browser_stream_disable') done({ streaming: false });

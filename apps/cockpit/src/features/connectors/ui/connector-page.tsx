@@ -494,6 +494,15 @@ export function ConnectorPage({
               providerUrl={
                 probe.data && !probe.data.ok ? (probe.data.provider_action_url ?? null) : null
               }
+              signIn={
+                signInRoute === null
+                  ? null
+                  : {
+                      start: () => oauthStart.mutate(),
+                      pending: oauthStart.isPending,
+                      serviceName: template?.name ?? null,
+                    }
+              }
             />
           ) : null}
           {(authType === "oauth2" || credential.data?.mode === "connection") &&

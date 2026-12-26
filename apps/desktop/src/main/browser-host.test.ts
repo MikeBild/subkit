@@ -4,15 +4,22 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { BrowserPin } from "../shared/local/browser-runtime.ts";
-import { BROWSER_PIN, ChromeInstallError, createBrowserHost } from "./browser-host.ts";
+import {
+  BROWSER_PIN,
+  ChromeInstallError,
+  createBrowserHost,
+  UNUSED_PROFILE_MS,
+} from "./browser-host.ts";
 
 const work = mkdtempSync(join(tmpdir(), "subkit-bh-"));
 afterAll(() => rmSync(work, { recursive: true, force: true }));
@@ -65,6 +72,8 @@ function host(name: string, body: Uint8Array, extra: { platform?: string } = {})
       readText: async () => null,
       processes: async () => [],
       kill: () => {},
+      requestClose: () => {},
+      running: () => false,
       remove: async () => {},
     },
   });
@@ -111,6 +120,34 @@ describe("browser host", () => {
     await expect(browser.installChrome(new AbortController().signal)).rejects.toBeInstanceOf(
       ChromeInstallError,
     );
+  });
+
+  test("signing out everywhere deletes every profile and keeps the browser", async () => {
+    const { browser, dataDir } = host("signout", ZIP);
+    await browser.installChrome(new AbortController().signal);
+    const profiles = join(dataDir, "browser/profiles");
+    for (const name of ["p1-shared", "t-task", "c-chat"]) {
+      mkdirSync(join(profiles, name, "Default"), { recursive: true });
+      writeFileSync(join(profiles, name, "Default/Cookies"), "session");
+    }
+    await browser.signOutEverywhere();
+    expect(readdirSync(profiles)).toEqual([]);
+    expect(browser.state()).toBe("ready");
+  });
+
+  test("only profiles of single chats that were unused for 30 days are removed", async () => {
+    const { browser, dataDir } = host("unused", ZIP);
+    const profiles = join(dataDir, "browser/profiles");
+    const now = Date.parse("2026-12-24T10:00:00Z");
+    const used = new Date(now);
+    const old = new Date(now - UNUSED_PROFILE_MS - 60_000);
+    for (const name of ["c-old", "c-new", "t-old", "p0-old"]) {
+      mkdirSync(join(profiles, name), { recursive: true });
+      utimesSync(join(profiles, name), used, used);
+    }
+    for (const name of ["c-old", "t-old", "p0-old"]) utimesSync(join(profiles, name), old, old);
+    expect(await browser.removeUnused(now)).toEqual(["c-old"]);
+    expect(readdirSync(profiles).sort()).toEqual(["c-new", "p0-old", "t-old"]);
   });
 
   test("killAll sweeps every partition profile", async () => {

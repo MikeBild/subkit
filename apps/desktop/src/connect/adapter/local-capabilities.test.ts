@@ -36,6 +36,10 @@ function bridge(calls: unknown[]): LocalBridge {
       calls.push(["site", origin]);
       return Promise.resolve(view);
     },
+    signOutSites: () => {
+      calls.push(["sign out"]);
+      return Promise.resolve();
+    },
     addApp: () => {
       calls.push(["app"]);
       return Promise.resolve({ status: "added", id: "com.apple.Numbers", view });
@@ -78,6 +82,12 @@ describe("local capabilities port", () => {
     });
     expect(await port.addApp?.()).toMatchObject({ status: "added", id: "com.apple.Numbers" });
     expect(calls).toEqual([["site", "https://shop.example.com"], ["app"]]);
+  });
+
+  test("signing out of websites goes to the device", async () => {
+    const calls: unknown[] = [];
+    await createLocalCapabilities({ local: bridge(calls) }).signOutSites();
+    expect(calls).toEqual([["sign out"]]);
   });
 
   test("without a device bridge a mock starts empty and keeps an origin once", async () => {

@@ -22,6 +22,10 @@ export function finalRunOptions(receipt: FinalRunReceipt): FinalRunOptions {
   };
 }
 
+export function finalRunMain(options: FinalRunOptions | null): FinalRunChoice {
+  return options?.canRun === false && options.canTurnOn ? "turn_on" : "run";
+}
+
 export function finalRunActions(
   receipt: FinalRunReceipt,
   pair: boolean,

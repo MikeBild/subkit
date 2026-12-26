@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import type { Job } from "pg-boss";
+import { _drainAuditWritesForTests } from "../../../audit/audit.ts";
 import {
   _withEgressLookupForTests,
   _withEgressTenantOriginForTests,
@@ -160,6 +161,7 @@ test("runtime failures expose a stable error without destination or request-body
         }),
       );
       expect(result?.error).toBe("network_error");
+      await _drainAuditWritesForTests(ctx.db);
       const entries = await ctx.db
         .select()
         .from(auditLog)

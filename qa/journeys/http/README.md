@@ -1,6 +1,6 @@
 # Engine HTTP API journeys
 
-521 journeys, 220 automated. Generated from `qa/journeys/catalog.json`.
+521 journeys, 228 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -33,14 +33,14 @@
 | [auditor-scopes-mixed-resource-category-to-selected-types](auditor-scopes-mixed-resource-category-to-selected-types.md) | Select audit entries of two resource types together | automated |
 | [auditor-traces-api-origin-through-queue-execution](auditor-traces-api-origin-through-queue-execution.md) | Trace the API origin of a run the queue executed | automated |
 | [berlin-booking-cutoff](berlin-booking-cutoff.md) | Resolve a booking cutoff across the Berlin daylight-saving change | automated |
-| [branding-administrator-rejects-over-limit-pixel-count](branding-administrator-rejects-over-limit-pixel-count.md) | Protect the published logo at the four-megapixel limit | spec only |
-| [catalog-category-open-intake-counters-track-review-transition](catalog-category-open-intake-counters-track-review-transition.md) | Track collected and reviewing counters after moving one inbox item into review. | spec only |
-| [category-alias-normalization-collapses-equivalent-labels](category-alias-normalization-collapses-equivalent-labels.md) | Avoid duplicate aliases for equivalent Unicode spellings and letter case. | spec only |
-| [category-last-member-removal-invalidates-edit](category-last-member-removal-invalidates-edit.md) | Reject a category edit after its last object has been removed. | spec only |
-| [category-purpose-preservation-survives-rename](category-purpose-preservation-survives-rename.md) | Keep the manual purpose and its provenance on an explicit preserve-purpose rename. | spec only |
-| [category-reverse-rename-restores-original-name](category-reverse-rename-restores-original-name.md) | Undo a rename into its former name without duplicating a member. | spec only |
-| [chat-composer-claim-entire-tray-without-selection](chat-composer-claim-entire-tray-without-selection.md) | Alle wartenden Anhänge ohne Einzelauswahl in einen Chat übernehmen | spec only |
-| [chat-composer-concurrent-claim-keeps-single-destination](chat-composer-concurrent-claim-keeps-single-destination.md) | Dieselbe wartende Datei bei paralleler Übernahme nur einem Chat zuordnen | spec only |
+| [branding-administrator-rejects-over-limit-pixel-count](branding-administrator-rejects-over-limit-pixel-count.md) | Protect the published logo at the four-megapixel limit | automated |
+| [catalog-category-open-intake-counters-track-review-transition](catalog-category-open-intake-counters-track-review-transition.md) | Track collected and reviewing counters after moving one inbox item into review. | automated |
+| [category-alias-normalization-collapses-equivalent-labels](category-alias-normalization-collapses-equivalent-labels.md) | Avoid duplicate aliases for equivalent Unicode spellings and letter case. | automated |
+| [category-last-member-removal-invalidates-edit](category-last-member-removal-invalidates-edit.md) | Reject a category edit after its last object has been removed. | automated |
+| [category-purpose-preservation-survives-rename](category-purpose-preservation-survives-rename.md) | Keep the manual purpose and its provenance on an explicit preserve-purpose rename. | automated |
+| [category-reverse-rename-restores-original-name](category-reverse-rename-restores-original-name.md) | Undo a rename into its former name without duplicating a member. | automated |
+| [chat-composer-claim-entire-tray-without-selection](chat-composer-claim-entire-tray-without-selection.md) | Claim all waiting attachments into one chat without selecting individual files | automated |
+| [chat-composer-concurrent-claim-keeps-single-destination](chat-composer-concurrent-claim-keeps-single-destination.md) | Assign the same waiting file to only one chat when it is claimed concurrently | automated |
 | [chat-composer-member-can-stage-while-system-principal-cannot](chat-composer-member-can-stage-while-system-principal-cannot.md) | Chat-Anhang auf menschliche Konten beschränken | spec only |
 | [chat-composer-recovers-pending-file-after-engine-restart](chat-composer-recovers-pending-file-after-engine-restart.md) | Wartenden Chat-Anhang nach einem Engine-Neustart übernehmen | spec only |
 | [chat-composer-reopen-files-in-newest-first-order](chat-composer-reopen-files-in-newest-first-order.md) | Wartende Dateien nach Wiederöffnen in der neuesten Reihenfolge sehen | spec only |
@@ -515,7 +515,7 @@
 | [workflow-readiness-paused-schedule-has-no-verdict](workflow-readiness-paused-schedule-has-no-verdict.md) | Suppress the readiness verdict on a paused schedule and restore it on resumption. | spec only |
 | [workflow-readiness-schedule-evaluates-configured-environment](workflow-readiness-schedule-evaluates-configured-environment.md) | Return the schedule review verdict for the configured environment. | spec only |
 | [workspace-admin-rejects-invalid-zone-without-changing-language](workspace-admin-rejects-invalid-zone-without-changing-language.md) | Reject an invalid workspace zone without changing the language | spec only |
-| [workspace-admin-sees-one-overview-refresh-per-event-burst](workspace-admin-sees-one-overview-refresh-per-event-burst.md) | The Inbox refreshes once per event burst while its rail counts only collected items (UI-16 shell contract; owner decision on #1353). | automated |
+| [workspace-admin-sees-one-overview-refresh-per-event-burst](workspace-admin-sees-one-overview-refresh-per-event-burst.md) | The Inbox refreshes once per event burst while its rail counts every row of the list (UI-16 shell contract; owner decision of 2026-12-24, supersedes #1353). | automated |
 | [workspace-admin-sees-retirement-boundaries-in-cockpit](workspace-admin-sees-retirement-boundaries-in-cockpit.md) | Declared by launcher-workspace-admin-sees-retirement-boundaries-in-cockpit | automated |
 | [workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit](workspace-admin-sees-retiring-endpoint-then-gone-in-cockpit.md) | The administrator sees retirement and removal in the Cockpit Inbox. | automated |
 | [workspace-admin-snoozes-and-restores-an-entry-in-step](workspace-admin-snoozes-and-restores-an-entry-in-step.md) | The administrator can defer and restore connector incidents and verify each action. | automated |

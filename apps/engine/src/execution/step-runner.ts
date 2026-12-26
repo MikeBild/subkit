@@ -6,8 +6,21 @@ import { AuditAction } from "../audit/types.ts";
 import type { Db, Executor } from "../db/index.ts";
 import { type ResolvedFile, SPOOL_THRESHOLD_BYTES, walkAndResolve } from "../files/resolver.ts";
 import { log, logger } from "../logging/index.ts";
-import { readWorkflowState, writeWorkflowState } from "../workflow-state/index.ts";
+import {
+  readWorkflowState,
+  updateWorkflowState,
+  writeWorkflowState,
+} from "../workflow-state/index.ts";
 import type { StepDef } from "../workflows/types.ts";
+import { SYSTEM_CLOCK } from "./clock.ts";
+import {
+  NOTIFY_ONCE_COMMIT_FAILED,
+  NOTIFY_ONCE_PENDING_SCOPE,
+  notifyOnceLedgerKey,
+  readNotifyOnceLedger,
+  recordNotifyOnce,
+  takeNotifyOncePending,
+} from "./core/notify-once.ts";
 import { resolveMultipartInput } from "./multipart-input.ts";
 import { maybeOffload, previewOf } from "./offload.ts";
 import { applySelector } from "./selectors.ts";
@@ -15,12 +28,14 @@ import { finalizeStepRow } from "./state.ts";
 import { planStateWrite, stateValueKind } from "./state-write-plan.ts";
 import { runBranchStep } from "./steps/branch.ts";
 import { runModelStep } from "./steps/model.ts";
+import { runNotifyOnceStep } from "./steps/notify-once.ts";
 import { runParallelStep } from "./steps/parallel.ts";
 import { runRequestStep } from "./steps/request.ts";
 import { runTransformStep } from "./steps/transform.ts";
 import { runWaitStep } from "./steps/wait.ts";
 import { runWaitForEventStep } from "./steps/wait-for-event.ts";
-import type { StepResult, StepRunContext } from "./types.ts";
+import { runWebSearchStep } from "./steps/web-search.ts";
+import { hasHeldOutput, type StepResult, type StepRunContext, type StepWarning } from "./types.ts";
 
 export interface RunStepOutcome {
   result: StepResult;
@@ -131,6 +146,68 @@ export async function persistStepResultOutput(
     ...(params.expected_statuses ? { expected_statuses: params.expected_statuses } : {}),
   });
   return offload;
+}
+
+async function commitNotifyOnce(
+  ctx: StepRunContext,
+  scope: Record<string, unknown>,
+  result: StepResult,
+): Promise<StepResult> {
+  const { pending, rest } = takeNotifyOncePending(scope[NOTIFY_ONCE_PENDING_SCOPE], ctx.step.id);
+  if (pending.length === 0) return result;
+  scope[NOTIFY_ONCE_PENDING_SCOPE] = rest;
+  if (result.status !== "succeeded" || hasHeldOutput(result) || ctx.hold_writes === true) {
+    return result;
+  }
+  const now = new Date((ctx.clock ?? SYSTEM_CLOCK).now());
+  const warnings: StepWarning[] = [];
+  for (const entry of pending) {
+    const audit = {
+      tenant_id: ctx.tenant_id,
+      actor_type: "system" as const,
+      action: AuditAction.STATE_WRITE,
+      resource_type: "workflow",
+      resource_id: ctx.workflow_id,
+    };
+    const metadata = {
+      execution_id: ctx.execution_id,
+      step_id: ctx.step.id,
+      notify_once_step: entry.step_id,
+      recorded: entry.keys.length,
+    };
+    try {
+      if (entry.keys.length > 0) {
+        await updateWorkflowState(
+          ctx.db,
+          {
+            tenant_id: ctx.tenant_id,
+            workflow_id: ctx.workflow_id,
+            key: notifyOnceLedgerKey(entry.step_id),
+          },
+          (current) =>
+            recordNotifyOnce({
+              ledger: readNotifyOnceLedger(current),
+              keys: entry.keys,
+              now,
+              ttl_days: entry.ttl_days,
+            }),
+        );
+      }
+      await auditAwait({ ...audit, result: "success", metadata }, ctx.db);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      await auditAwait({ ...audit, result: "error", reason: message, metadata }, ctx.db);
+      warnings.push({
+        code: NOTIFY_ONCE_COMMIT_FAILED,
+        identifier: entry.step_id,
+        message: `The send succeeded, but notify_once "${entry.step_id}" could not record its ${entry.keys.length} key(s), so the next run may send these items again.`,
+        details: { notify_once_step: entry.step_id, keys: entry.keys.length },
+      });
+    }
+  }
+  return warnings.length > 0
+    ? { ...result, warnings: [...(result.warnings ?? []), ...warnings] }
+    : result;
 }
 
 export async function applyRequestStateWrite(
@@ -400,6 +477,12 @@ export async function runStep(
     case "model":
       result = await runModelStep({ ctx, step, scope });
       break;
+    case "web_search":
+      result = await runWebSearchStep({ ctx, step, scope });
+      break;
+    case "notify_once":
+      result = await runNotifyOnceStep({ ctx, step, scope });
+      break;
     case "call":
       result =
         (await supersededCall(ctx)) ?? (await callRunner({ ctx, step, scope, workflowInput }));
@@ -432,6 +515,8 @@ export async function runStep(
       };
     }
   }
+
+  result = await commitNotifyOnce(ctx, scope, result);
 
   if (result.status === "succeeded") {
     log.execution.step.completed({

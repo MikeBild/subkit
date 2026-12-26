@@ -293,6 +293,7 @@ export async function prepareWorkflowReview(
       elicitation_id: elicitation.id,
       conversation_draft_id: draft?.id ?? null,
       conversation_draft_digest: workflowJsonDigest(source),
+      scrape_findings: source?.session?.scrape_findings ?? [],
       workflow_name: String(workflow.name),
       workflow_slug: typeof workflow.slug === "string" ? workflow.slug : null,
       reviewed_version_number: null,
@@ -570,6 +571,7 @@ export async function finalizeConfirmedReview(
           id: conversationElicitations.id,
           tool_call_id: conversationElicitations.tool_call_id,
           expires_at: conversationElicitations.expires_at,
+          input: conversationElicitations.input,
         })
         .from(conversationElicitations)
         .where(
@@ -599,6 +601,21 @@ export async function finalizeConfirmedReview(
       if (workflowJsonDigest(trigger_state) !== workflowJsonDigest(snapshot.trigger_state ?? []))
         fail("workflow_review_stale", "affected triggers changed; prepare the review again");
       const fullDraft = latest as DraftDocument;
+      const scrapeFindings = fullDraft.session?.scrape_findings ?? [];
+      if (!input.save_only && scrapeFindings.length > 0) {
+        const displayed = isRecord(elicitation.input)
+          ? elicitation.input.scrape_findings
+          : undefined;
+        if (
+          approval_source === "rule" ||
+          workflowJsonDigest(displayed ?? []) !== workflowJsonDigest(scrapeFindings)
+        )
+          fail(
+            "scrape_acknowledgment_required",
+            "Review the yellow scrape findings on a new final-run card and explicitly confirm before turning on this workflow.",
+          );
+      }
+
       let savedDraft = fullDraft;
       const ctx: ToolContext = {
         db: tx,
@@ -858,6 +875,9 @@ export async function finalizeConfirmedReview(
             schedule_id,
             pair_request_id,
             saved_only: input.save_only === true,
+            ...(!input.save_only && scrapeFindings.length > 0
+              ? { scrape_findings_acknowledged: scrapeFindings }
+              : {}),
             approval_source,
             ...(approval_rule
               ? {
@@ -880,6 +900,9 @@ export async function finalizeConfirmedReview(
             receipt_id: receipt.id,
             workflow_id,
             saved_only: input.save_only === true,
+            ...(!input.save_only && scrapeFindings.length > 0
+              ? { scrape_findings_acknowledged: scrapeFindings }
+              : {}),
             approval_source,
             ...(approval_rule ? { approval_rule: { name: approval_rule.name } } : {}),
           },

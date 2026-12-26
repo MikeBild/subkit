@@ -9,17 +9,7 @@ export QA_RUNTIME=$(mktemp -d "${TMPDIR:-/tmp}/subkit-recipes.XXXXXXXX")
 trap 'rm -rf -- "$QA_RUNTIME"' EXIT
 export QA_RELEASE_TAG=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["tag"])' "$QA_RELEASE")
 GITHUB_OUTPUT="$QA_RUNTIME/release-output" python3 qa/release.py resolve
-python3 - "$QA_RUNTIME/release-output" <<'RELEASE'
-import json
-import os
-from pathlib import Path
-import sys
-
-resolved = next(line.removeprefix("release=") for line in Path(sys.argv[1]).read_text().splitlines()
-                if line.startswith("release="))
-if json.loads(resolved) != json.loads(os.environ["QA_RELEASE"]):
-    raise SystemExit("Google Chat suite release provenance differs from the signed runner release")
-RELEASE
+python3 qa/lib/release_provenance.py "$QA_RUNTIME/release-output"
 export SUBKIT_IMAGE=$(jq -r .engine_image <<< "$QA_RELEASE")
 export SUBKIT_BOOTSTRAP_KEY=$(openssl rand -hex 32)
 export SUBKIT_DB_PASSWORD=$(openssl rand -hex 24)

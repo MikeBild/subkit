@@ -652,6 +652,7 @@
         "chat-first-11-tray-capture-offline-queued",
         "chat-first-13-desktop-tray-report-problem",
         "desktop-allow-app",
+        "desktop-allow-app-from-ask-then-step-runs",
         "desktop-allow-folder-read-and-write",
         "desktop-allow-folder-read-only",
         "desktop-allow-website-origin",
@@ -671,6 +672,7 @@
         "desktop-connect-reports-sign-in-unsupported",
         "desktop-correct-malformed-invitation-input",
         "desktop-create-workspace-signs-in-through-browser",
+        "desktop-decline-app-ask-nothing-done",
         "desktop-device-step-refused-after-folder-removed",
         "desktop-first-start-shows-welcome-without-profile",
         "desktop-home-folder-refused",
@@ -718,7 +720,10 @@
         "desktop-vault-sign-in-lookalike-origin-refused",
         "desktop-vault-sign-in-totp-values-never-reach-model",
         "desktop-vault-ticket-single-use-not-in-command-or-log",
-        "desktop-website-with-path-refused"
+        "desktop-website-with-path-refused",
+        "desktop-terminal-never-asked",
+        "desktop-new-website-keeps-runner-running",
+        "desktop-allowed-app-survives-relaunch"
       ]
     },
     "direct-skill-library": {
@@ -6497,6 +6502,78 @@
       ],
       "cleanupReceipt": true
     },
+    "launcher-qa14487-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14487/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "mcp-connector-picker-keeps-category-with-summary",
+        "mcp-connector-picker-reflects-display-name-change",
+        "mcp-connector-template-resolves-inventory-uri",
+        "mcp-connector-unknown-category-returns-empty-inventory"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14488-http-catalog": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-catalog/qa14488/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "branding-administrator-rejects-over-limit-pixel-count",
+        "catalog-category-open-intake-counters-track-review-transition",
+        "category-alias-normalization-collapses-equivalent-labels",
+        "category-last-member-removal-invalidates-edit"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14491-http-catalog": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/http-catalog/qa14491/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "category-purpose-preservation-survives-rename",
+        "category-reverse-rename-restores-original-name"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14494-chat-composer": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/chat-composer/qa14494/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "chat-composer-claim-entire-tray-without-selection",
+        "chat-composer-concurrent-claim-keeps-single-destination"
+      ],
+      "cleanupReceipt": true
+    },
     "http-operator-caller-turn-conflict": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -6776,6 +6853,31 @@
         "approval-delegate-existing-choice-gains-eligibility-after-role-change"
       ]
     },
+    "launcher-qa14489-cockpit": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cockpit/qa14489/local.sh"
+      ],
+      "budgetMinutes": 20,
+      "subjects": [
+        "main"
+      ],
+      "browser": true,
+      "requiredFiles": [
+        "engine-binary.sha256",
+        "harness.sha256",
+        "engine.jsonl",
+        "process-teardown.json"
+      ],
+      "cleanupReceipt": true,
+      "cases": [
+        "approval-owner-invite-and-activate-new-delegate",
+        "auditor-reopen-filtered-event-across-timezones",
+        "branding-discard-unpublished-unicode-preview"
+      ]
+    },
     "launcher-qa14476-desktop-chat": {
       "kind": "receipt",
       "platform": "linux-x64",
@@ -6789,7 +6891,81 @@
       ],
       "cases": [
         "desktop-chat-names-desktop-offline",
-        "desktop-chat-payment-still-waits-for-owner"
+        "desktop-chat-opens-public-website-with-no-allowed-sites",
+        "desktop-chat-payment-still-waits-for-owner",
+        "desktop-private-address-refused-without-ask"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14490-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14490/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "mcp-file-picker-counts-multibyte-content-bytes",
+        "mcp-file-picker-presents-upload-media-type",
+        "mcp-file-resource-read-records-client-source"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14493-mcp": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/mcp/qa14493/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "mcp-health-resource-matches-independent-operator-digest",
+        "mcp-integration-audit-compares-editors-by-actor",
+        "mcp-integration-audit-excludes-entry-at-time-upper-bound"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14492-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14492/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-revoke-one-key-during-continuous-calls",
+        "cli-route-one-read-to-another-engine",
+        "cli-run-saved-workflow-with-local-document-input"
+      ],
+      "cleanupReceipt": true
+    },
+    "launcher-qa14486-cli": {
+      "kind": "launcher",
+      "platform": "linux-x64",
+      "command": [
+        "bash",
+        "qa/cli/qa14486/local.sh"
+      ],
+      "budgetMinutes": 15,
+      "subjects": [
+        "main"
+      ],
+      "cases": [
+        "cli-reopen-observation-after-disconnected-workflow-follow",
+        "cli-replace-file-at-inline-byte-cap-preserving-history",
+        "cli-resave-identical-workflow-definition-without-version-rotation"
       ],
       "cleanupReceipt": true
     }
@@ -7493,13 +7669,14 @@
       "readback": "The initial follower exited nonzero without a terminal event. The original execution finished successfully and a fresh tail returned one terminal succeeded event. Independent HTTP showed one saved execution.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/resume-and-names.mjs",
-        "line": null
+        "path": "qa/cli/qa14486/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Losing the original CLI stream cannot cancel the execution. A new tail process can read its terminal event."
-      ]
+      ],
+      "suite": "launcher-qa14486-cli"
     },
     {
       "id": "cli-reopen-transformed-business-output",
@@ -7524,13 +7701,14 @@
       "readback": "HTTP 200 confirmed the replacement. The exact 5,242,880 bytes and original historical bytes independently matched their SHA-256 hashes.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round3.mjs",
-        "line": 130
+        "path": "qa/cli/qa14486/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Replacing a file with exactly 5 MiB succeeds on its original ID. The current bytes match the replacement and the earlier version still returns the original bytes."
-      ]
+      ],
+      "suite": "launcher-qa14486-cli"
     },
     {
       "id": "cli-resave-identical-workflow-definition-without-version-rotation",
@@ -7543,13 +7721,14 @@
       "readback": "The identical submission preserved the sole revision and checksum. One transform change appended exactly one new revision and retained the previous checksum and workflow ID.",
       "channel": "Signed Linux CLI and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/cli/package27/round3.mjs",
-        "line": 88
+        "path": "qa/cli/qa14486/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Reapplying the exact same definition retains its workflow ID and ordered history. Editing a transform creates exactly one new version on that same workflow."
-      ]
+      ],
+      "suite": "launcher-qa14486-cli"
     },
     {
       "id": "cli-reserve-fixed-workflow-id-for-admin",
@@ -7642,35 +7821,37 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Poll with a persistent HTTP client, revoke one of two keys via CLI, and repeat reads on the retained socket.",
       "expected": "Revocation stops the next requests from an already connected polling client while a sibling credential retains access.",
-      "readback": "The target polled twice with 200, then twice with 401 on the retained connection after revoke. The sibling still returned 200 and HTTP inventory confirmed the target was inactive.",
+      "readback": "Live run on main (launcher-qa14492-cli): the target key polled 200 twice, then 401 twice on the same retained keep-alive connection after apikeys revoke. The sibling key still polled 200 on its own connection and the independent reader's key inventory showed the target revoked and the sibling active.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/lifecycle/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14492/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Revocation stops the next requests from an already connected polling client while a sibling credential retains access."
-      ]
+      ],
+      "suite": "launcher-qa14492-cli"
     },
     {
       "id": "cli-route-one-read-to-another-engine",
       "surface": "cli",
-      "persona": "CLI-Betreiber",
-      "goal": "Einzelne Statusabfrage an eine andere Umgebung richten",
-      "given": "Temporäre Konfiguration und zwei isolierte simulierte HTTP-Engines; keine echten Konten oder Provider.",
+      "persona": "CLI operator",
+      "goal": "Route a single health read to another engine",
+      "given": "Temporary configuration and two isolated simulated HTTP engines; no real accounts or providers.",
       "action": "Read health with --profile secondary, then start a new CLI process and read health without override.",
       "expected": "A single health read reaches the explicitly selected engine. The next unqualified read reaches the original active engine.",
-      "readback": "Each of six HTTP requests per invocation reached primary, secondary, primary respectively. Each command exited 0.",
-      "channel": "Signierte Linux-CLI und Loopback-HTTP",
+      "readback": "Live run on main (launcher-qa14492-cli): every request of health --json --profile secondary reached only the secondary simulated engine; the next unqualified health --json in a new CLI process reached only primary. Each command exited 0 with health status ok.",
+      "channel": "Signed Linux CLI and loopback HTTP",
       "source": {
-        "path": "qa/cli/profile-boundaries.py",
-        "line": null
+        "path": "qa/cli/qa14492/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A single health read reaches the explicitly selected engine. The next unqualified read reaches the original active engine."
-      ]
+      ],
+      "suite": "launcher-qa14492-cli"
     },
     {
       "id": "cli-run-saved-workflow-with-local-document-input",
@@ -7680,16 +7861,17 @@
       "given": "Signatures and Linux binary checksums verified. Isolated signed Engine, Compose storage, synthetic credentials and independent loopback HTTP.",
       "action": "Run a saved workflow with a named local document input and a separate dispatch marker. Read the execution independently and parse the receiver's multipart body.",
       "expected": "A CLI local document becomes the workflow multipart part while the separately supplied marker survives.",
-      "readback": "The execution succeeded and retained route-43. The receiver decoded route-43 and recorded the identical SHA-256 of the original binary document.",
+      "readback": "Live run on main (launcher-qa14492-cli): workflows run --input-file document=<local file> succeeded and the independent reader saw the execution keep marker route-43 and a file reference. The receiver parsed one multipart body whose document part had the identical SHA-256 of the local binary file and whose marker part was route-43.",
       "channel": "Signed Linux CLI and independent HTTP",
       "source": {
-        "path": "qa/cli/workflow-operations/journey.mjs",
-        "line": null
+        "path": "qa/cli/qa14492/cases.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A CLI local document becomes the workflow multipart part while the separately supplied marker survives."
-      ]
+      ],
+      "suite": "launcher-qa14492-cli"
     },
     {
       "id": "cli-runtime-log-window-recovers-after-limit-overflow",
@@ -11159,16 +11341,21 @@
       "id": "approval-owner-invite-and-activate-new-delegate",
       "surface": "cockpit",
       "persona": "Workspace administrator and invited member",
-      "goal": "Neu eingeladene Freigabevertretung übernimmt die offene Entscheidung",
+      "goal": "A newly invited approval delegate takes over the open decision",
       "given": "Managed Cloud, verified signed Engine and Cockpit, bundled mock, disposable invite and members, independent identity and attention readback.",
       "action": "Prepare an unknown teammate’s invitation in Setup, reopen after CLI join and retry the consumed link.",
       "expected": "An unused invitation keeps the same pending decision with the administrator. Joining as Member makes that person eligible and routes the original item without resaving the preference.",
-      "readback": "The same attention item gained the new member as waiting_on after join. The saved preference timestamp was unchanged and a fresh browser rejected link reuse.",
+      "readback": "The same attention item gained the new member as waiting_on after the join. The saved preference timestamp was unchanged and a fresh browser rejected reuse of the link.",
       "channel": "Signed Cockpit Chromium, Linux CLI and HTTP",
-      "status": "spec-only",
+      "source": {
+        "path": "qa/cockpit/qa14489/journey.mjs",
+        "line": null
+      },
+      "status": "automated",
       "criteria": [
         "An unused invitation keeps the same pending decision with the administrator. Joining as Member makes that person eligible and routes the original item without resaving the preference."
-      ]
+      ],
+      "suite": "launcher-qa14489-cockpit"
     },
     {
       "id": "approval-policy-audit-source-omitted",
@@ -11273,21 +11460,22 @@
     {
       "id": "auditor-reopen-filtered-event-across-timezones",
       "surface": "cockpit",
-      "persona": "Audit-Mitglied",
-      "goal": "Gefiltertes Audit-Ereignis per Link wiederfinden",
-      "given": "Normaler UI-Link ohne künstliche überlange Aktionsliste; keine Aussage zur Aktivierung der als Ereignis erfassten Einstellung.",
-      "action": "Entscheidungen und Zeitraum wählen, Ereignis öffnen und URL in frischen Sitzungen in UTC und Tokio laden.",
-      "expected": "Zeitfenster, Entscheidungsfilter und ausgewähltes Ereignis bleiben erhalten. Lokale Darstellung wechselt ohne geänderte UTC-Grenzen.",
-      "readback": "Zwei Runden zeigten 36 angefragte Entscheidungsaktionen und dieselben zwei Zielereignisse. Tokio zeigte 03:27–03:28 statt 18:27–18:28 UTC. Der Gegenzeitraum schloss beide aus.",
-      "channel": "Cockpit und HTTP",
+      "persona": "Audit member",
+      "goal": "Find a filtered audit event again through its link",
+      "given": "A normal UI link without an artificially overlong action list; no statement about whether the setting recorded as the event is activated.",
+      "action": "Select decisions and a time range, open an event and load the URL in fresh sessions in UTC and in Tokyo.",
+      "expected": "The time window, the decision filter and the selected event are preserved. The local display changes without changing the UTC boundaries.",
+      "readback": "Two rounds showed 36 requested decision actions and the same two target events. Tokyo showed 03:27–03:28 instead of 18:27–18:28 UTC. The opposite time range excluded both.",
+      "channel": "Cockpit and HTTP",
       "source": {
-        "path": "qa/cockpit-smoke/audit-persistence.mjs",
+        "path": "qa/cockpit/qa14489/journey.mjs",
         "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Zeitfenster, Entscheidungsfilter und ausgewähltes Ereignis bleiben erhalten. Lokale Darstellung wechselt ohne geänderte UTC-Grenzen."
-      ]
+        "The time window, the decision filter and the selected event are preserved. The local display changes without changing the UTC boundaries."
+      ],
+      "suite": "launcher-qa14489-cockpit"
     },
     {
       "id": "branding-customize-visible-theme-logos",
@@ -11317,16 +11505,17 @@
       "given": "Managed Cloud, signed Engine, isolated Compose project and synthetic workspace.",
       "action": "Edit the subtitle locally, compare branding during the draft, reload the editor and read the saved branding again.",
       "expected": "The Unicode subtitle is rendered in the local preview and abandoning it leaves the saved revision and subtitle unchanged.",
-      "readback": "Signed release retest. Observed: {\"previewText\": \"Synthetic Branding Team\\nGrüße aus Zürich · 東京\\nOverview\\nSettings\\nWorkflows\\n\\npowered by SubKit\\n\\nSynthetic Branding Team\\nGrüße aus Zürich · 東京\\nOverview\\nSettings\\nWorkflows\\n\\npowered by SubKit\\n\\nView on a phone\\n\\nSynthetic Branding Team\\nGrüße aus Zürich · 東京\\nOverview\\nSettings\\n\\npowered by SubKit\", \"baseline\": {\"revision\": 0, \"subtitle\": null}, \"during\": {\"revision\": 0, \"subtitle\": null}, \"reopened\": \"\", \"after\": {\"revision\": 0, \"subtitle\": null}}",
+      "readback": "Signed release retest: the local preview rendered the Unicode subtitle; the saved branding stayed at revision 0 without a subtitle during the draft and after the reload, and the reloaded editor showed an empty subtitle.",
       "channel": "Cockpit and separate authenticated HTTP readback",
       "source": {
-        "path": "qa/exploratory/settings-preview/journey.mjs",
-        "line": 168
+        "path": "qa/cockpit/qa14489/journey.mjs",
+        "line": null
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The Unicode subtitle is rendered in the local preview and abandoning it leaves the saved revision and subtitle unchanged."
-      ]
+      ],
+      "suite": "launcher-qa14489-cockpit"
     },
     {
       "id": "branding-keeps-signed-out-login-at-product-default",
@@ -11664,6 +11853,44 @@
         "No separate draft-save card appears; the final-run card is the only open card"
       ],
       "reason": "Draft auto-save is on main (owner decision 2026-12-07, A); the final-run card needs #1170"
+    },
+    {
+      "id": "chat-web-watcher-tesla-financing-scheduled-in-three-turns",
+      "surface": "cockpit",
+      "persona": "Workflow author",
+      "goal": "Turn a daily Tesla 0% financing question into a saved, scheduled watcher without supplying contracts",
+      "given": "Fresh SubKit signed in to the Cockpit, an OpenAI AI connection that offers web search and a Gmail connector backed by a synthetic mailbox.",
+      "action": "Ask the chat: \"Daily at 09:00: Does Tesla Germany offer 0% financing on a new Model Y? If so, email me at watcher@example.com.\" Answer at most two follow-up turns and confirm the final-run card.",
+      "expected": "Within at most 3 user turns the workflow is saved and scheduled at 09:00. It uses web_search, a filter transform, notify_once with commit_after on the Gmail send and empty_result_ok, and the chat never asks for an API contract.",
+      "readback": "Saved definition, trigger and conversation turns over an independent API key.",
+      "channel": "Cockpit chat and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The saved workflow has a schedule trigger at 09:00 and is reached in at most 3 user turns",
+        "The definition combines web_search, a filter transform, notify_once and the Gmail send as commit_after, with empty_result_ok true",
+        "The chat asks for no endpoint or response contract of the AI or Gmail connector"
+      ],
+      "reason": "Needs a model that offers web search and a contract-faithful Gmail fixture; the recipe, its save validation and the capability gap are covered by product tests (UI-26, #1094)"
+    },
+    {
+      "id": "chat-web-watcher-hymer-listings-scheduled-in-three-turns",
+      "surface": "cockpit",
+      "persona": "Workflow author",
+      "goal": "Turn a daily used Hymer ML-T listing search near Berlin into a saved, scheduled watcher that mails each new hit once",
+      "given": "Fresh SubKit signed in to the Cockpit, an Anthropic AI connection that offers web search and a Gmail connector backed by a synthetic mailbox.",
+      "action": "Ask the chat: \"Daily at 08:00: Find newly listed used Hymer ML-T 570/580 vehicles at dealers within 150 km of Berlin, with a score of at least 90, and email me the links.\" Answer at most two follow-up turns and confirm the final-run card.",
+      "expected": "Within at most 3 user turns the workflow is saved and scheduled at 08:00. It filters on a score of at least 90, keys notify_once on the normalized listing URL and sends the links with Gmail; a second run with the same listings sends nothing.",
+      "readback": "Saved definition, trigger, conversation turns and the synthetic mailbox over an independent API key.",
+      "channel": "Cockpit chat and independent HTTP readback",
+      "status": "spec-only",
+      "tier": "regression",
+      "criteria": [
+        "The saved workflow has a schedule trigger at 08:00 and is reached in at most 3 user turns",
+        "The definition keeps only hits with a score of at least 90 and keys notify_once on the listing URL",
+        "A second run with the same listings sends no mail"
+      ],
+      "reason": "Needs a model that offers web search and a contract-faithful Gmail fixture; the recipe, its save validation and the capability gap are covered by product tests (UI-26, #1094)"
     },
     {
       "id": "chat-mcp-declines-task-save-and-retries-with-new-approval",
@@ -22710,7 +22937,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1158
+        "line": 1162
       },
       "status": "automated",
       "criteria": [
@@ -22730,7 +22957,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1078
+        "line": 1082
       },
       "status": "automated",
       "criteria": [
@@ -22750,7 +22977,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1056
+        "line": 1060
       },
       "status": "automated",
       "criteria": [
@@ -22770,7 +22997,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 981
+        "line": 985
       },
       "status": "automated",
       "criteria": [
@@ -22790,7 +23017,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1196
+        "line": 1200
       },
       "status": "automated",
       "criteria": [
@@ -22810,7 +23037,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 814
+        "line": 818
       },
       "status": "automated",
       "criteria": [
@@ -22830,7 +23057,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 875
+        "line": 879
       },
       "status": "automated",
       "criteria": [
@@ -22850,7 +23077,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 424
+        "line": 428
       },
       "status": "automated",
       "criteria": [
@@ -22870,7 +23097,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 497
+        "line": 501
       },
       "status": "automated",
       "criteria": [
@@ -22890,7 +23117,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 324
+        "line": 328
       },
       "status": "automated",
       "criteria": [
@@ -22910,7 +23137,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 472
+        "line": 476
       },
       "status": "automated",
       "criteria": [
@@ -22931,7 +23158,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 328
+        "line": 332
       },
       "status": "automated",
       "criteria": [
@@ -22951,7 +23178,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 328
+        "line": 332
       },
       "status": "automated",
       "criteria": [
@@ -22971,7 +23198,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 327
+        "line": 331
       },
       "status": "automated",
       "criteria": [
@@ -22991,7 +23218,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 406
+        "line": 410
       },
       "status": "automated",
       "criteria": [
@@ -23012,7 +23239,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 406
+        "line": 410
       },
       "status": "automated",
       "criteria": [
@@ -23033,7 +23260,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 386
+        "line": 390
       },
       "status": "automated",
       "criteria": [
@@ -23054,7 +23281,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 406
+        "line": 410
       },
       "status": "automated",
       "criteria": [
@@ -23095,7 +23322,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 566
+        "line": 570
       },
       "status": "automated",
       "criteria": [
@@ -23122,7 +23349,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 221
+        "line": 225
       },
       "status": "automated",
       "criteria": [
@@ -23142,7 +23369,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1124
+        "line": 1128
       },
       "status": "automated",
       "criteria": [
@@ -23502,7 +23729,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 618
+        "line": 622
       },
       "status": "automated",
       "criteria": [
@@ -23523,7 +23750,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 618
+        "line": 622
       },
       "status": "automated",
       "criteria": [
@@ -23544,7 +23771,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 692
+        "line": 696
       },
       "status": "automated",
       "criteria": [
@@ -23564,7 +23791,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 589
+        "line": 593
       },
       "status": "automated",
       "criteria": [
@@ -23584,7 +23811,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 687
+        "line": 691
       },
       "status": "automated",
       "criteria": [
@@ -23605,7 +23832,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 661
+        "line": 665
       },
       "status": "automated",
       "criteria": [
@@ -23625,7 +23852,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 618
+        "line": 622
       },
       "status": "automated",
       "criteria": [
@@ -23665,7 +23892,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 919
+        "line": 923
       },
       "status": "automated",
       "criteria": [
@@ -23686,7 +23913,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 789
+        "line": 793
       },
       "status": "automated",
       "criteria": [
@@ -23706,7 +23933,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 941
+        "line": 945
       },
       "status": "automated",
       "criteria": [
@@ -23726,7 +23953,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 961
+        "line": 965
       },
       "status": "automated",
       "criteria": [
@@ -23746,7 +23973,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1425
+        "line": 1429
       },
       "status": "automated",
       "criteria": [
@@ -23766,7 +23993,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 724
+        "line": 728
       },
       "status": "automated",
       "criteria": [
@@ -23786,7 +24013,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1137
+        "line": 1141
       },
       "status": "automated",
       "criteria": [
@@ -23806,7 +24033,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1324
+        "line": 1328
       },
       "status": "automated",
       "criteria": [
@@ -23826,7 +24053,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 745
+        "line": 749
       },
       "status": "automated",
       "criteria": [
@@ -23846,7 +24073,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 899
+        "line": 903
       },
       "status": "automated",
       "criteria": [
@@ -23866,7 +24093,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 859
+        "line": 863
       },
       "status": "automated",
       "criteria": [
@@ -23886,7 +24113,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1117
+        "line": 1121
       },
       "status": "automated",
       "criteria": [
@@ -23906,7 +24133,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1019
+        "line": 1023
       },
       "status": "automated",
       "criteria": [
@@ -23926,7 +24153,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 835
+        "line": 839
       },
       "status": "automated",
       "criteria": [
@@ -23946,7 +24173,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 768
+        "line": 772
       },
       "status": "automated",
       "criteria": [
@@ -23966,7 +24193,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 571
+        "line": 575
       },
       "status": "automated",
       "criteria": [
@@ -23986,7 +24213,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1497
+        "line": 1501
       },
       "status": "automated",
       "criteria": [
@@ -24006,7 +24233,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 524
+        "line": 528
       },
       "status": "automated",
       "criteria": [
@@ -24033,7 +24260,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1175
+        "line": 1179
       },
       "status": "automated",
       "criteria": [
@@ -24143,7 +24370,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1027
+        "line": 1031
       },
       "status": "automated",
       "criteria": [
@@ -24682,13 +24909,14 @@
       "readback": "4,000,000 pixels returned HTTP 200. 4,002,000 pixels returned HTTP 400 branding_image_invalid. Revision, subtitle and logo hash were unchanged.",
       "channel": "HTTP using separate administrator credentials",
       "source": {
-        "path": "qa/exploratory/settings-round2/journey.mjs",
-        "line": 288
+        "path": "qa/http-catalog/qa14488/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A 4,000,000-pixel PNG is accepted. A 4,002,000-pixel PNG is rejected with HTTP 400 branding_image_invalid and the previous logo and revision remain unchanged."
-      ]
+      ],
+      "suite": "launcher-qa14488-http-catalog"
     },
     {
       "id": "catalog-category-open-intake-counters-track-review-transition",
@@ -24701,13 +24929,14 @@
       "readback": "The category reported 1 collected and 1 reviewing instead of 2 collected, with both items still counted.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/category-counters/journey.mjs",
-        "line": 126
+        "path": "qa/http-catalog/qa14488/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Advancing one of two inbox items into review changes the category counters from two collected to one collected and one reviewing without changing total inventory."
-      ]
+      ],
+      "suite": "launcher-qa14488-http-catalog"
     },
     {
       "id": "category-alias-normalization-collapses-equivalent-labels",
@@ -24720,13 +24949,14 @@
       "readback": "Exactly Route, Nörd and express remained, preserving category membership.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/category-edit-recovery/journey.mjs",
-        "line": 194
+        "path": "qa/http-catalog/qa14488/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Equivalent Unicode and case spellings remain a single saved alias while a distinct label remains separate."
-      ]
+      ],
+      "suite": "launcher-qa14488-http-catalog"
     },
     {
       "id": "category-last-member-removal-invalidates-edit",
@@ -24739,13 +24969,14 @@
       "readback": "The engine returned 409 conflict for the empty category. The item remained in the new category and the old one was not recreated.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/category-edit-recovery/journey.mjs",
-        "line": 211
+        "path": "qa/http-catalog/qa14488/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An edit for a category whose last object moved out is refused with 409 conflict and does not recreate the empty category."
-      ]
+      ],
+      "suite": "launcher-qa14488-http-catalog"
     },
     {
       "id": "category-purpose-preservation-survives-rename",
@@ -24758,13 +24989,14 @@
       "readback": "The original multilingual purpose and human provenance remained, and the member moved to the new name.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/category-edit-recovery/journey.mjs",
-        "line": 177
+        "path": "qa/http-catalog/qa14491/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Renaming with preserve_purpose keeps the existing manual purpose and ownership instead of replacing it with the request text."
-      ]
+      ],
+      "suite": "launcher-qa14491-http-catalog"
     },
     {
       "id": "category-reverse-rename-restores-original-name",
@@ -24777,44 +25009,55 @@
       "readback": "The original member ID and count of one were restored under the old name; the intermediate category was absent.",
       "channel": "HTTP",
       "source": {
-        "path": "qa/exploratory/category-edit-recovery/journey.mjs",
-        "line": 157
+        "path": "qa/http-catalog/qa14491/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A rename can be reversed into its former name, keeping the original member ID without a duplicate."
-      ]
+      ],
+      "suite": "launcher-qa14491-http-catalog"
     },
     {
       "id": "chat-composer-claim-entire-tray-without-selection",
       "surface": "http",
       "persona": "Workspace member",
-      "goal": "Alle wartenden Anhänge ohne Einzelauswahl in einen Chat übernehmen",
+      "goal": "Claim all waiting attachments into one chat without selecting individual files",
       "given": "Signed v12.1.6 Engine in Managed Cloud, synthetic workspace and independent HTTP credential.",
-      "action": "Alle wartenden Anhänge ohne Einzelauswahl in einen Chat übernehmen",
+      "action": "Claim all waiting attachments into one chat without selecting individual files",
       "expected": "A claim that omits ids links every waiting file to the chosen chat and empties the member's tray while a second untouched chat remains empty.",
-      "readback": "{\"status\":200,\"pending\":[],\"destination\":[[\"fid_3ee6f302-2a2f-4842-843d-6ee7e91c002d\",\"Übergabe.txt\"],[\"fid_63fbb12e-21b5-4a4e-96d8-3d2a4f614212\",\"東京.txt\"],[\"fid_761b01f7-5a54-4a4c-aedb-7f0d2d6652f8\",\"handoff.txt\"]],\"sibling\":[],\"expected_links\":[[\"fid_3ee6f302-2a2f-4842-843d-6ee7e91c002d\",\"Übergabe.txt\"],[\"fid_63fbb12e-21b5-4a4e-96d8-3d2a4f614212\",\"東京.txt\"],[\"fid_761b01f7-5a54-4a4c-aedb-7f0d2d6652f8\",\"handoff.txt\"]],\"files\":[{\"id\":\"fid_3ee6f302-2a2f-4842-843d-6ee7e91c002d\",\"expected\":\"e0c61720ca68e30675a1eae7f0acf79da30e64cc2e4e135ac9c4aa25b4a065d1\",\"actual\":\"e0c61720ca68e30675a1eae7f0acf79da30e64cc2e4e135ac9c4aa25b4a065d1\"},{\"id\":\"fid_63fbb12e-21b5-4a4e-96d8-3d2a4f614212\",\"expected\":\"6e26eb971024ac1a0694f11249265d24348c17f988e8b5f2d3169f74162dbb7a\",\"actual\":\"6e26eb971024ac1a0694f11249265d24348c17f988e8b5f2d3169f74162dbb7a\"},{\"id\":\"fid_761b01f7-5a54-4a4c-aedb-7f0d2d6652f8\",\"expected\":\"cf987a8d806be7748ea664a10716c3ae92f8e01896ac0e283efcde30a35383e3\",\"actual\":\"cf987a8d806be7748ea664a10716c3ae92f8e01896ac0e283efcde30a35383e3\"}]}",
+      "readback": "Live run on main (launcher-qa14494-chat-composer): the claim without ids answered 200. The member's independent reader key then saw an empty tray, the chosen chat listing exactly the three staged files (handoff.txt, 東京 notes.txt, São Paulo résumé.txt) with digests equal to the staged bytes, and the second chat listing none.",
       "channel": "Documented HTTP API",
       "source": {
-        "path": "qa/chat-package23/r2.mjs",
-        "line": 14
+        "path": "qa/chat-composer/qa14494/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A claim that omits ids links every waiting file to the chosen chat and empties the member's tray while a second untouched chat remains empty."
-      ]
+      ],
+      "suite": "launcher-qa14494-chat-composer"
     },
     {
       "id": "chat-composer-concurrent-claim-keeps-single-destination",
       "surface": "http",
       "persona": "Workspace member",
-      "goal": "Dieselbe wartende Datei bei paralleler Übernahme nur einem Chat zuordnen",
+      "goal": "Assign the same waiting file to only one chat when it is claimed concurrently",
+      "given": "A disposable SubKit installation built from the subject under test",
+      "action": "Assign the same waiting file to only one chat when it is claimed concurrently",
+      "expected": "The same waiting file is assigned to only one chat when it is claimed concurrently.",
+      "readback": "Live run on main (launcher-qa14494-chat-composer): in a sequential control and five concurrent trials exactly one claim answered 200 and the other 404 not_found (the second credential won two trials). The independent reader saw the file in the winning chat only, the losing chat empty, the tray empty and the listed digest equal to the staged bytes.",
       "channel": "HTTP",
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
-        "Dieselbe wartende Datei bei paralleler Übernahme nur einem Chat zuordnen"
+        "The same waiting file is assigned to only one chat when it is claimed concurrently."
       ],
-      "issue": 710
+      "issue": 710,
+      "source": {
+        "path": "qa/chat-composer/qa14494/journey.mjs",
+        "line": 1
+      },
+      "suite": "launcher-qa14494-chat-composer"
     },
     {
       "id": "chat-composer-member-can-stage-while-system-principal-cannot",
@@ -33828,11 +34071,11 @@
       "surface": "http",
       "suite": "launcher-workspace-admin-sees-one-overview-refresh-per-event-burst",
       "status": "automated",
-      "goal": "The Inbox refreshes once per event burst while its rail counts only collected items (UI-16 shell contract; owner decision on #1353).",
+      "goal": "The Inbox refreshes once per event burst while its rail counts every row of the list (UI-16 shell contract; owner decision of 2026-12-24, supersedes #1353).",
       "criteria": [
         "One successful GET /v1/attention per burst, at least 450 ms after its last event; at most one per 2 seconds during a continuous stream, with at most one trailing refresh.",
-        "The visible nav-intake-count counts only intake_collected items (hidden at zero), never revisits an older value, and equals the collected-item count in the independent reader readback.",
-        "The complete settled Inbox list, including connector entries, individual clips and source groups, equals independent GET /v1/attention and GET /v1/intake/items readbacks; restoring a connector changes the list without increasing the collected-item rail count."
+        "The visible nav-intake-count counts every row of the Inbox (hidden at zero), never revisits an older value, and equals the number of rows in the independent reader readbacks.",
+        "The complete settled Inbox list, including connector entries, individual clips and source groups, equals independent GET /v1/attention and GET /v1/intake/items readbacks; restoring a connector raises the list and the rail count by one."
       ]
     },
     {
@@ -33861,7 +34104,7 @@
       "status": "automated",
       "goal": "The administrator can defer and restore connector incidents and verify each action.",
       "criteria": [
-        "After each change, the Inbox shows the active connector rows, and MCP lists each incident as active or snoozed. Deferring a connector leaves the intake count unchanged.",
+        "After each change, the Inbox shows the active connector rows, and MCP lists each incident as active or snoozed. The intake counter counts every active Inbox row, so deferring a connector lowers it by one and restoring it raises it again (owner decision of 2026-12-24 in #1703, supersedes #1353).",
         "The API defers and restores the first incident. For the second, Show again tomorrow confirms the selection and sets the deadline to 08:00 the following day in the browser’s local time. Restoring it through the API makes it visible again.",
         "On releases with the historical Overview, the Snoozed section supports Show again and the connector action offers a three-hour snooze.",
         "A 31-day snooze is refused without changing the state. Four successful audit events must match the two incident keys and the four request traces."
@@ -34796,13 +35039,14 @@
       "readback": "{\"after\": \"[regional-tools] Replenishment reports for Z\\u00fcrich.\", \"before\": \"http (dev)\", \"category\": \"regional-tools\", \"description\": \"Replenishment reports for Z\\u00fcrich.\"}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-index/journey.mjs",
-        "line": 121
+        "path": "qa/mcp/qa14487/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Connector picker entries label the category without replacing the integration’s saved summary."
-      ]
+      ],
+      "suite": "launcher-qa14487-mcp"
     },
     {
       "id": "mcp-connector-picker-reflects-display-name-change",
@@ -34815,13 +35059,14 @@
       "readback": "{\"after\": \"Service Z\\u00fcrich \\u6771\\u4eac\", \"before\": \"Synthetic rename-picker\", \"stored\": \"Service Z\\u00fcrich \\u6771\\u4eac\", \"uri\": \"connector://f0eae270-1e86-4f4e-82c9-d447610b2a6d\"}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-picker/journey.mjs",
-        "line": 120
+        "path": "qa/mcp/qa14487/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Changing an integration display name updates its MCP picker title at the same URI."
-      ]
+      ],
+      "suite": "launcher-qa14487-mcp"
     },
     {
       "id": "mcp-workflow-declared-schedule-is-unbound",
@@ -34914,13 +35159,14 @@
       "readback": "{\"id\": \"c798d791-2d00-4538-9007-0dfb9ccde8f8\", \"media\": \"application/json\", \"stored\": \"c798d791-2d00-4538-9007-0dfb9ccde8f8\", \"template\": \"connector://{id}\", \"uri\": \"connector://c798d791-2d00-4538-9007-0dfb9ccde8f8\"}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-picker/journey.mjs",
-        "line": 130
+        "path": "qa/mcp/qa14487/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The advertised Connector template resolves a saved integration and exposes its existing identifier."
-      ]
+      ],
+      "suite": "launcher-qa14487-mcp"
     },
     {
       "id": "mcp-connector-uncategorized-block-discovery",
@@ -34953,13 +35199,14 @@
       "readback": "{\"control\": [\"03ff10dd-119c-4d6c-904d-3317e596f154\"], \"http\": {\"items\": [], \"total\": 0}, \"mcp\": {\"items\": [], \"total\": 0}}",
       "channel": "MCP and Engine HTTP",
       "source": {
-        "path": "qa/exploratory/mcp-connector-and-report-contracts/journey.mjs",
-        "line": 148
+        "path": "qa/mcp/qa14487/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An empty category returns no connectors and a populated control category still returns its connector."
-      ]
+      ],
+      "suite": "launcher-qa14487-mcp"
     },
     {
       "id": "mcp-enumerates-inbound-hooks-with-independent-active-states",
@@ -35132,13 +35379,14 @@
       "readback": "{\"bytes\": 16, \"characters\": 11, \"picker\": 16}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-index/journey.mjs",
-        "line": 156
+        "path": "qa/mcp/qa14490/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The picker presents the actual byte count of a non-ASCII text file rather than a character count."
-      ]
+      ],
+      "suite": "launcher-qa14490-mcp"
     },
     {
       "id": "mcp-file-picker-presents-upload-media-type",
@@ -35151,13 +35399,14 @@
       "readback": "{\"media\": \"text/csv\", \"name\": \"synthetic-catalog.csv\", \"stored\": \"text/csv\"}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-picker/journey.mjs",
-        "line": 152
+        "path": "qa/mcp/qa14490/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The picker advertises the stored CSV media type and title rather than the generic file-template media type."
-      ]
+      ],
+      "suite": "launcher-qa14490-mcp"
     },
     {
       "id": "mcp-file-resource-picker-drops-deleted-uri-keeps-sibling",
@@ -35190,13 +35439,14 @@
       "readback": "{\"after\": [{\"actor\": \"5891c9da-3533-412a-8010-377703e8d54a\", \"source\": \"mcp\"}], \"before\": 0, \"text\": \"# Synthetic inventory\"}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-picker/journey.mjs",
-        "line": 160
+        "path": "qa/mcp/qa14490/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "An MCP file read is audited as a download attributed to MCP, and browsing the picker alone does not create a download record."
-      ]
+      ],
+      "suite": "launcher-qa14490-mcp"
     },
     {
       "id": "mcp-file-resource-reopens-replaced-bytes-at-stable-uri",
@@ -35409,13 +35659,14 @@
       "readback": "{\"direct\": {\"all_clear\": true, \"failure_groups\": [], \"headline\": \"All clear \\u2014 nothing needs your attention.\", \"patch_candidates\": {\"items\": [], \"open\": 0}, \"window_hours\": 24}, \"label\": \"Operator health digest\", \"media\": \"application/json\", \"wire\": {\"all_clear\": true, \"failure_groups\": [], \"headline\": \"All clear \\u2014 nothing needs your attention.\", \"patch_candidates\": {\"items\": [], \"open\": 0}, \"window_hours\": 24}}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-resource-index/journey.mjs",
-        "line": 112
+        "path": "qa/mcp/qa14493/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "The advertised operator digest resource provides the same health summary as the independent HTTP API."
-      ]
+      ],
+      "suite": "launcher-qa14493-mcp"
     },
     {
       "id": "mcp-identify-development-connector",
@@ -35508,13 +35759,14 @@
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-mcp-integration-audit, attempt shard-5/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-99. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-mcp-integration-audit, attempt shard-1/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-99. Reviewed readback: Bulk retest on v13.2.0 (runner suite launcher-mcp-integration-audit, attempt shard-5/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-99. Reviewed readback: {\"first\": {\"http\": [{\"action\": \"subscription.deleted\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"94c51221-3132-4f4f-a763-e290902d7f2a\", \"resource_id\": \"4009d4c4-75da-4a9b-a9d8-3758e4e8591e\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"d3c7a3ae88cf7791be48d4a120b6970d\", \"ts\": \"2026-11-26T12:36:33.946Z\"}, {\"action\": \"subscription.created\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"fd83d5a2-7a69-4c35-ba4e-32404d8c7206\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"ca69e40eb3492618837924a521a968f9\", \"ts\": \"2026-11-26T12:36:33.908Z\"}], \"mcp\": [{\"action\": \"subscription.deleted\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"94c51221-3132-4f4f-a763-e290902d7f2a\", \"resource_id\": \"4009d4c4-75da-4a9b-a9d8-3758e4e8591e\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"d3c7a3ae88cf7791be48d4a120b6970d\", \"ts\": \"2026-11-26T12:36:33.946Z\"}, {\"action\": \"subscription.created\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"fd83d5a2-7a69-4c35-ba4e-32404d8c7206\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"ca69e40eb3492618837924a521a968f9\", \"ts\": \"2026-11-26T12:36:33.908Z\"}]}, \"second\": {\"http\": [{\"action\": \"subscription.updated\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"ts\": \"2026-11-26T12:36:33.933Z\"}, {\"action\": \"subscription.created\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"f864ae3d-e31e-4971-acb6-59e7bce02b0e\", \"resource_id\": \"4009d4c4-75da-4a9b-a9d8-3758e4e8591e\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"20e77be29d19219b7337384e2296d264\", \"ts\": \"2026-11-26T12:36:33.921Z\"}], \"mcp\": [{\"action\": \"subscription.updated\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"ts\": \"2026-11-26T12:36:33.933Z\"}, {\"action\": \"subscription.created\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"f864ae3d-e31e-4971-acb6-59e7bce02b0e\", \"resource_id\": \"4009d4c4-75da-4a9b-a9d8-3758e4e8591e\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"20e77be29d19219b7337384e2296d264\", \"ts\": \"2026-11-26T12:36:33.921Z\"}]}}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-integration-audit/journey.mjs",
-        "line": 110
+        "path": "qa/mcp/qa14493/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "Filtering the integration ledger by actor selects only that actor’s changes, independently of subscription ID."
-      ]
+      ],
+      "suite": "launcher-qa14493-mcp"
     },
     {
       "id": "mcp-integration-audit-excludes-entry-at-time-upper-bound",
@@ -35527,13 +35779,14 @@
       "readback": "Bulk retest on v13.4.0 (runner suite launcher-mcp-integration-audit, attempt shard-5/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-73,108-111. Reviewed readback: Bulk retest on v13.3.0 (runner suite launcher-mcp-integration-audit, attempt shard-1/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-73,108-111. Reviewed readback: Bulk retest on v13.2.0 (runner suite launcher-mcp-integration-audit, attempt shard-5/launcher-mcp-integration-audit): verdict passed, classification engine_log_verified, assertions apps/engine/src/conversations/tools/engine-api/audit.ts:71-73,108-111. Reviewed readback: {\"editId\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"exclusive\": {\"http\": [{\"action\": \"subscription.created\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"fd83d5a2-7a69-4c35-ba4e-32404d8c7206\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"ca69e40eb3492618837924a521a968f9\", \"ts\": \"2026-11-26T12:36:33.908Z\"}], \"mcp\": [{\"action\": \"subscription.created\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"fd83d5a2-7a69-4c35-ba4e-32404d8c7206\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"ca69e40eb3492618837924a521a968f9\", \"ts\": \"2026-11-26T12:36:33.908Z\"}]}, \"later\": {\"http\": [{\"action\": \"subscription.updated\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"ts\": \"2026-11-26T12:36:33.933Z\"}, {\"action\": \"subscription.created\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"fd83d5a2-7a69-4c35-ba4e-32404d8c7206\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"ca69e40eb3492618837924a521a968f9\", \"ts\": \"2026-11-26T12:36:33.908Z\"}], \"mcp\": [{\"action\": \"subscription.updated\", \"actor_id\": \"5e5ecbdb-9b3c-4420-9b23-d97c501c9014\", \"id\": \"80c15cf8-ea16-4cbe-8654-07044336d0d9\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"9e31060a2fa2cf4c41db8724e93b05c4\", \"ts\": \"2026-11-26T12:36:33.933Z\"}, {\"action\": \"subscription.created\", \"actor_id\": \"76650c0c-ac3b-49d7-92d3-554c15be5333\", \"id\": \"fd83d5a2-7a69-4c35-ba4e-32404d8c7206\", \"resource_id\": \"94b5bbb6-6abf-4877-b6bd-e073454e3e6d\", \"resource_type\": \"subscription\", \"result\": \"success\", \"trace_id\": \"ca69e40eb3492618837924a521a968f9\", \"ts\": \"2026-11-26T12:36:33.908Z\"}]}}",
       "channel": "MCP",
       "source": {
-        "path": "qa/exploratory/mcp-integration-audit/journey.mjs",
-        "line": 143
+        "path": "qa/mcp/qa14493/journey.mjs",
+        "line": 1
       },
-      "status": "spec-only",
+      "status": "automated",
       "criteria": [
         "A UTC audit upper bound excludes the event exactly at that timestamp, and includes it when the bound advances."
-      ]
+      ],
+      "suite": "launcher-qa14493-mcp"
     },
     {
       "id": "mcp-integration-audit-finds-http-edit-by-trace",
@@ -38822,7 +39075,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2025
+        "line": 2033
       },
       "suite": "desktop-nightly"
     },
@@ -38831,120 +39084,149 @@
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "The chat opens a public website on the Mac without an allowance",
-      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "given": "The Engine of the release pin runs from the subject's assets on its own PostgreSQL with a scripted OpenAI-compatible model endpoint; the real SubKit Desktop runner bundle from the subject's assets (subkit-desktop-runner.cjs) runs as a desktop device of the person with personal use on, no allowed website and a fake agent-browser tool that shows a synthetic page.",
       "action": "With personal use on and no allowed website, ask the chat to open https://example.com.",
       "expected": "The page opens in the SubKit browser without an ask, and no website is added to the allowances.",
-      "readback": "Tool result origin https://example.com; local-allowances.json sites stays empty.",
-      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "readback": "device_commands browser.open done and the fake browser opened https://example.com; the tool result the model got back; no chat card, no confirmation (conversation_elicitations) and no ask from the runner to the Desktop app; GET /v1/devices allowance_counts before and after the step (site stays 0) and the device's website allowances stay empty.",
+      "channel": "Black-box launcher suite: Engine HTTP API (chat cards, GET /v1/devices), the scripted model endpoint's recorded requests, the fake browser tool's call log, the runner's messages to the Desktop app and SQL on the Engine database",
+      "status": "automated",
       "criteria": [
         "A public https website opens without an allowance or ask.",
         "The allowances stay unchanged."
-      ]
+      ],
+      "source": {
+        "path": "qa/desktop-chat-blackbox/browser-cases.mjs",
+        "line": null
+      },
+      "suite": "launcher-qa14476-desktop-chat"
     },
     {
       "id": "desktop-private-address-refused-without-ask",
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "A private address stays refused in the chat",
-      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "given": "The Engine of the release pin runs from the subject's assets on its own PostgreSQL with a scripted OpenAI-compatible model endpoint; the real SubKit Desktop runner bundle from the subject's assets (subkit-desktop-runner.cjs) runs as a desktop device of the person with personal use on, no allowed website and a fake agent-browser tool that shows a synthetic page.",
       "action": "Ask the chat to open http://192.168.1.10.",
       "expected": "The step is refused with private_address and no ask appears.",
-      "readback": "Tool result code private_address; no dialog in the native tree; allowances unchanged.",
-      "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "readback": "Tool result and device command code private_address; the fake browser never opened 192.168.1.10; no chat card, no confirmation (conversation_elicitations) and no ask from the runner to the Desktop app.",
+      "channel": "Black-box launcher suite: Engine HTTP API (chat cards, GET /v1/devices), the scripted model endpoint's recorded requests, the fake browser tool's call log, the runner's messages to the Desktop app and SQL on the Engine database",
+      "status": "automated",
       "criteria": [
         "A private address is refused.",
         "No ask appears."
-      ]
+      ],
+      "source": {
+        "path": "qa/desktop-chat-blackbox/browser-cases.mjs",
+        "line": null
+      },
+      "suite": "launcher-qa14476-desktop-chat"
     },
     {
       "id": "desktop-allow-app-from-ask-then-step-runs",
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "Allowing an app in the ask lets the retried chat step run",
-      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files; personal use on, the signed app given Accessibility and Screen Recording (taken back afterwards), one window of a signed third-party app with a team id (Google Chrome on the hosted image) that is not allowed, and a scripted chat model that lists the windows and reads that app's window.",
       "action": "Ask the chat to read a window of an app that is not allowed; select Allow in the ask; the chat retries.",
       "expected": "The ask names the app; after Allow the app is listed under Apps and the retried step reads the window.",
-      "readback": "local-allowances.json apps contains the bundle id with its team id; second tool result is done.",
+      "readback": "The ask's texts through Accessibility name the app; the Engine's tool results to the model: the computer_snapshot of the app's window is done after Allow; local-allowances.json apps holds the bundle id with the team id codesign reports for the app; GET /v1/devices allowance_counts.app is one more than before the chat.",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "status": "known-failing",
+      "reason": "After Allow the step on the allowed app does not run. On the hosted macos-15 arm64 run 50792458198 (signed Desktop v14.18.6) the ask \"Allow SubKit to use “Google Chrome”?\" named the app and was answered with Allow; local-allowances.json recorded com.google.Chrome with team id EQHXZ8M8AV and GET /v1/devices allowance_counts.app went from 0 to 1. The computer_snapshot of the Chrome window w-65 that the ask had held then returned ok false, status failed, error_code helper_action_not_supported, “The app refused the action. Nothing was sent.”, and read no window: the Desktop's native helper refused to read the window of the app the person had just allowed.",
       "criteria": [
         "The ask names the app.",
         "After Allow the retried step runs.",
         "The app keeps its signed identity in the allowances."
-      ]
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2071
+      },
+      "suite": "desktop-nightly"
     },
     {
       "id": "desktop-decline-app-ask-nothing-done",
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "Declining the app ask leaves the app untouched",
-      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files; personal use on, the signed app given Accessibility and Screen Recording (taken back afterwards), one window of a signed third-party app with a team id (Google Chrome on the hosted image) that is not allowed, and a scripted chat model that lists the windows and reads that app's window.",
       "action": "Ask the chat to use an app that is not allowed; select Don’t allow.",
       "expected": "The app is not added and the chat reports that nothing was sent.",
-      "readback": "local-allowances.json apps unchanged; tool result refused.",
+      "readback": "The ask appears and is answered with Don’t allow; local-allowances.json apps has no entry for the bundle id and GET /v1/devices allowance_counts.app is unchanged; every Engine tool result for a step on the app's window is refused with nothing_changed and none read the window.",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "status": "automated",
       "criteria": [
         "The app is not added.",
         "Nothing is sent to the app."
-      ]
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2086
+      },
+      "suite": "desktop-nightly"
     },
     {
       "id": "desktop-terminal-never-asked",
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "Terminal is never offered in the ask",
-      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files; personal use on, the signed app given Accessibility and Screen Recording (taken back afterwards), Terminal running with a window, one window of a signed third-party app that is not allowed (Google Chrome on the hosted image) as the control the listing offers, and a scripted chat model that lists the windows and reads a Terminal window only when one is offered.",
       "action": "Ask the chat to type into Terminal.",
       "expected": "The step is refused as a blocked app and no ask appears.",
-      "readback": "Tool result code blocked_app; no dialog; allowances unchanged.",
+      "readback": "The Engine's tool results to the model: computer_apps offers no com.apple.Terminal window while it offers the control app to allow, and any step on a Terminal window is refused with blocked_app and reads nothing; an Accessibility probe of the Desktop sees no “Allow SubKit to use …” ask and no tool result says SubKit asked; local-allowances.json apps has no Terminal entry and GET /v1/devices allowance_counts.app is unchanged.",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "status": "automated",
       "criteria": [
         "Terminal is refused.",
         "No ask appears."
-      ]
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2137
+      },
+      "suite": "desktop-nightly"
     },
     {
       "id": "desktop-new-website-keeps-runner-running",
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "Allowing a website keeps an open chat browser session running",
-      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files; personal use on with no website and the Websites tab open, the browser runtime installed (the device reports browser for personal use), a page server of the harness on the Mac's local-network address, and a scripted chat model that opens https://example.com, tries the local address, waits until the website was added and opens it again.",
       "action": "While a chat browser step has a page open, add a website under Websites.",
       "expected": "The runner keeps running and the open page stays open; the new website applies to the next step.",
-      "readback": "App log shows no runner.exit or runner.start between the two steps; the second step uses the open page.",
+      "readback": "The Desktop app log has no runner.start or runner.exit between the result of the open page and the result of the step after the website was added; that step opens the local address that was refused before, the page server receives its request after the add; local-allowances.json sites holds the origin and GET /v1/devices allowance_counts.site is one more.",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "status": "automated",
       "criteria": [
         "The runner does not restart.",
         "The new website applies at once."
-      ]
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2151
+      },
+      "suite": "desktop-nightly"
     },
     {
       "id": "desktop-allowed-app-survives-relaunch",
       "surface": "desktop",
       "persona": "Desktop user who lets SubKit act on their Mac from the chat",
       "goal": "An app allowed from the ask is still allowed after a relaunch",
-      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files.",
+      "given": "Hosted macos-15 arm64, newest signed Desktop DMG, disposable profile per journey, signed in to a workspace (needs the Engine sign-in fixture of #1566), timestamped Desktop app log and profile files; personal use on, the signed app given Accessibility and Screen Recording (taken back afterwards), one window of a signed third-party app with a team id (Google Chrome on the hosted image) that is not allowed, and a scripted chat model that lists the windows and reads that app's window.",
       "action": "Allow an app from the ask, quit and relaunch SubKit Desktop, ask the chat to use the app again.",
       "expected": "The app is listed under Apps after the relaunch and the step runs without a new ask.",
-      "readback": "local-allowances.json in the fresh process lists the app; no dialog appears.",
+      "readback": "Before the quit local-allowances.json holds the app allowed from the ask; after SubKit Desktop is quit and relaunched on the same profile, the relaunched process's local-allowances.json still holds its bundle id and team id, the second chat's computer_apps offers its window without needs_allowance, GET /v1/devices allowance_counts.app equals the count after Allow, an Accessibility probe sees no new ask and no tool result says SubKit asked.",
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64, with an HTTP readback of the device",
-      "status": "spec-only",
-      "reason": "PROJ-3: SubKit Desktop offered browser control only after the first allowed website and app control only with both macOS permissions, so the chat said control was unavailable without naming why.",
+      "status": "automated",
       "criteria": [
         "The app stays allowed after a relaunch.",
         "No new ask appears."
-      ]
+      ],
+      "source": {
+        "path": "qa/desktop/nightly/journeys.py",
+        "line": 2165
+      },
+      "suite": "desktop-nightly"
     }
   ]
 }

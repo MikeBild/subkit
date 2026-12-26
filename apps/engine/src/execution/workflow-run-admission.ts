@@ -52,7 +52,11 @@ async function heldModelSteps(
   input: z.infer<typeof schema>,
   resolved: { workflow_version_id: string; def: { steps: ReadonlyArray<{ kind: string }> } },
 ): Promise<{ model_step_ids: string[]; unresolved_call_ids: string[] }> {
-  if (!resolved.def.steps.some((step) => step.kind === "model" || step.kind === "call"))
+  if (
+    !resolved.def.steps.some(
+      (step) => step.kind === "model" || step.kind === "web_search" || step.kind === "call",
+    )
+  )
     return { model_step_ids: [], unresolved_call_ids: [] };
   const preview = await previewWorkflowAuthority(
     {

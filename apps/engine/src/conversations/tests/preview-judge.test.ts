@@ -330,3 +330,81 @@ describe("preview judge · dry_run_workflow wiring", () => {
     expect(getMockProvider().calls.filter((c) => c.flow === "judge")).toHaveLength(1);
   });
 });
+
+test("AC-6: a clarified current goal invalidates a verdict for the same definition", async () => {
+  const definition = WorkflowDefSchema.parse({
+    name: "watcher",
+    steps: [{ id: "result", kind: "transform", expression: "return [];" }],
+  });
+  const params = {
+    tenant_id: ctx.tenant_id,
+    conversation_id: uuid(),
+    db: ctx.testDb.db,
+    definition,
+    steps: definition.steps as unknown as Array<Record<string, unknown>>,
+    run_steps: [],
+    final_output: [],
+    prior_breaker: null,
+  };
+  getMockProvider().generateOverrides.judge = () => FAILED_VERDICT;
+  const first = await runPreviewJudgeGate({ ...params, goal: "Output the raw body" });
+  getMockProvider().generateOverrides.judge = () => ({
+    verdict: "passes",
+    reason: "No new matches today",
+    missing: [],
+  });
+  const next = await runPreviewJudgeGate({
+    ...params,
+    goal: "Watch for new listings; notify only when matches exist",
+    prior_breaker: first.nextJudgeBreaker ?? null,
+  });
+  expect(next.judgeOutcome?.verdict).toBe("passes");
+  const calls = getMockProvider().calls.filter((c) => c.flow === "judge");
+  expect(calls).toHaveLength(2);
+  expect(JSON.stringify(calls[1])).toContain("Watch for new listings");
+  expect(JSON.stringify(calls[1])).not.toContain("Output the raw body");
+  await runPreviewJudgeGate({
+    ...params,
+    goal: "Watch for new listings; notify only when matches exist",
+    prior_breaker: next.nextJudgeBreaker ?? null,
+  });
+  expect(getMockProvider().calls.filter((c) => c.flow === "judge")).toHaveLength(2);
+});
+
+test("AC-6: the judge receives the declared watcher policy with current acceptance criteria", async () => {
+  getMockProvider().generateOverrides.judge = () => ({
+    verdict: "passes",
+    reason: "No new matches",
+    missing: [],
+  });
+  const base = wrongContentDraft("watcher-preview", "Watch for new listings");
+  base.workflow.empty_result_ok = true;
+  const toolCtx = makeCtx(base);
+  await dryRunWorkflowTool.execute(toolCtx, { input: null });
+  const calls = getMockProvider().calls.filter((c) => c.flow === "judge");
+  expect(calls).toHaveLength(1);
+  expect(JSON.stringify(calls[0])).toContain("empty_result_ok: true");
+});
+
+test("AC-6: the full preview carries watcher policy to transform execution", async () => {
+  getMockProvider().generateOverrides.judge = () => ({
+    verdict: "passes",
+    reason: "No new matches",
+    missing: [],
+  });
+  const draft = wrongContentDraft("watcher-empty-runtime", "Watch for new listings");
+  draft.workflow.empty_result_ok = true;
+  draft.workflow.steps = [
+    { id: "source", kind: "transform", expression: "return [{id: 1}];" },
+    { id: "matches", kind: "transform", expression: "return [];" },
+  ];
+  const toolCtx = makeCtx(draft);
+  const result = await dryRunWorkflowTool.execute(toolCtx, { input: null });
+  expect(result.ok).toBe(true);
+  expect((result.data as JudgeEnvelope).judge?.verdict).toBe("passes");
+  expect(
+    toolCtx
+      .current()
+      .latest_preview?.warnings?.some((w) => w.code === "transform_empty_extraction") ?? false,
+  ).toBe(false);
+});

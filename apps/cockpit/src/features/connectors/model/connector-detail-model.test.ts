@@ -8,6 +8,7 @@ import { CATALOGS, type TranslationKey, translate } from "@/lib/i18n";
 import {
   asInspect,
   asRuntime,
+  connectionChoiceState,
   connectorConfiguredRuntime,
   connectorConfiguredTimeout,
   connectorFigures,
@@ -106,6 +107,30 @@ describe("replacing a key", () => {
     expect(offersConnectionChoice("oauth2", null)).toBe(true);
     expect(offersConnectionChoice("bearer", "connection")).toBe(true);
     expect(offersConnectionChoice("header", "header")).toBe(false);
+  });
+});
+
+describe("bug #1669: the connection choice when replacing credentials", () => {
+  const choice = (p: Partial<Parameters<typeof connectionChoiceState>[0]>) =>
+    connectionChoiceState({ loading: false, failed: false, connections: 0, canSignIn: true, ...p });
+
+  test("lists connections whenever there are some", () => {
+    expect(choice({ connections: 2 })).toBe("choose");
+    expect(choice({ connections: 1, canSignIn: false })).toBe("choose");
+  });
+
+  test("offers the provider sign-in instead of an empty picker", () => {
+    expect(choice({ connections: 0 })).toBe("sign-in");
+  });
+
+  test("names the next step when there is neither a connection nor a sign-in", () => {
+    expect(choice({ connections: 0, canSignIn: false })).toBe("no-way");
+  });
+
+  test("waits for the list and reports a failed load before deciding", () => {
+    expect(choice({ loading: true })).toBe("loading");
+    expect(choice({ failed: true })).toBe("failed");
+    expect(choice({ loading: true, failed: true })).toBe("failed");
   });
 });
 

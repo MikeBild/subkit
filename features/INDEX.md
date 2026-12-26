@@ -44,6 +44,8 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | PROJ-2 | Use glossary terms in engine chat replies | Spec ready | features/PROJ-2-engine-chat-glossary |
 | PROJ-3 | Browser and app use in SubKit Desktop work out of the box | Built | features/PROJ-3-device-browser-and-apps-out-of-the-box |
 | PROJ-4 | Take over the browser from the chat | Spec ready | features/PROJ-4-take-over-the-browser-in-the-chat |
+| PROJ-5 | A handover waits without a clock | Built | features/PROJ-5-a-handover-waits-without-a-clock |
+| PROJ-6 | One browser profile per person | Built | features/PROJ-6-one-browser-profile-per-person |
 | QA-10 | Automate 2 cli journeys | Spec ready | features/QA-10-automate-2-cli-journeys |
 | QA-12 | Automate 2 cli journeys | Spec ready | features/QA-12-automate-2-cli-journeys |
 | QA-13 | Automate 3 cli journeys | Spec ready | features/QA-13-automate-3-cli-journeys |
@@ -64,7 +66,18 @@ Specs follow [features/README.md](README.md). Status is one of Roadmap, Spec rea
 | QA-14479 | Automate 3 http journeys | Spec ready | features/QA-14479-automate-3-http-journeys |
 | QA-14476 | Automate 3 desktop journeys | Spec ready | features/QA-14476-automate-3-desktop-journeys |
 | QA-14477 | Automate 3 cli journeys | Spec ready | features/QA-14477-automate-3-cli-journeys |
+| QA-14480 | Automate 4 desktop journeys | Spec ready | features/QA-14480-automate-4-desktop-journeys |
 | QA-14482 | Automate 4 mcp journeys | Spec ready | features/QA-14482-automate-4-mcp-journeys |
 | QA-14483 | Automate 3 http journeys | Spec ready | features/QA-14483-automate-3-http-journeys |
 | QA-14484 | Automate 3 cockpit journeys | Spec ready | features/QA-14484-automate-3-cockpit-journeys |
 | QA-14481 | Automate 4 cli journeys | Spec ready | features/QA-14481-automate-4-cli-journeys |
+| QA-14485 | Automate 3 desktop journeys | Spec ready | features/QA-14485-automate-3-desktop-journeys |
+| QA-14487 | Automate 4 mcp journeys | Spec ready | features/QA-14487-automate-4-mcp-journeys |
+| QA-14488 | Automate 4 http journeys | Spec ready | features/QA-14488-automate-4-http-journeys |
+| QA-14489 | Automate 3 cockpit journeys | Spec ready | features/QA-14489-automate-3-cockpit-journeys |
+| QA-14490 | Automate 3 mcp journeys | Spec ready | features/QA-14490-automate-3-mcp-journeys |
+| QA-14491 | Automate 2 http journeys | Spec ready | features/QA-14491-automate-2-http-journeys |
+| QA-14493 | Automate 3 mcp journeys | Spec ready | features/QA-14493-automate-3-mcp-journeys |
+| QA-14492 | Automate 3 cli journeys | Spec ready | features/QA-14492-automate-3-cli-journeys |
+| QA-14494 | Automate 2 http journeys | Spec ready | features/QA-14494-automate-2-http-journeys |
+| QA-14486 | Automate 4 cli journeys | Spec ready | features/QA-14486-automate-4-cli-journeys |

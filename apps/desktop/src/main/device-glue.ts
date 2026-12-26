@@ -158,6 +158,13 @@ export class DeviceGlue {
     this.local.load();
     this.personalWas = this.local.allowances.personalEnabled();
     this.installBrowserWhenNeeded();
+    this.browserHost
+      .removeUnused(Date.now())
+      .catch((error) => this.options.onError("browser.profiles", error));
+  }
+
+  signOutSites(): Promise<void> {
+    return this.browserHost.signOutEverywhere();
   }
 
   liveShown(): boolean {

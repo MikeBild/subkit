@@ -3,6 +3,7 @@ import {
   type DeviceCall,
   desktopLiveBridgeOf,
   groupSteps,
+  handoverEndedWithoutYou,
   liveFromCalls,
   parseLive,
   shouldOpenLive,
@@ -137,4 +138,56 @@ test("without the desktop app the steps come from the conversation", () => {
     liveFromCalls("c", calls, [{ callId: "4", toolName: "browser_press", done: false }], true)
       ?.steps,
   ).toHaveLength(2);
+});
+
+test("a handover that ran into a time limit did not happen, a declined one is done", () => {
+  const status = (outcome: string) =>
+    liveFromCalls(
+      "c",
+      [{ id: "1", tool: "browser_handover", output: {}, confirmation_state: null, outcome }],
+      [],
+      false,
+    )?.steps[0]?.status;
+  expect(status("expired")).toBe("failed");
+  expect(status("ok")).toBe("done");
+});
+
+test("bug #1668: a handover that failed is said to have ended without the person", () => {
+  const live = parseLive(RAW);
+  if (!live) throw new Error("no live session");
+  const handover = (status: "waiting" | "failed" | "done") => ({
+    id: "h",
+    kind: "browser.handover" as const,
+    host: "shop.example",
+    status,
+  });
+  const read = {
+    id: "r",
+    kind: "browser.snapshot" as const,
+    host: "shop.example",
+    status: "done" as const,
+  };
+  expect(handoverEndedWithoutYou({ ...live, steps: [handover("failed"), read] })).toBe(true);
+  expect(
+    handoverEndedWithoutYou({ ...live, status: "finished", steps: [handover("failed")] }),
+  ).toBe(true);
+  expect(handoverEndedWithoutYou({ ...live, steps: [handover("done"), read] })).toBe(false);
+  expect(
+    handoverEndedWithoutYou({ ...live, status: "handover", steps: [handover("waiting")] }),
+  ).toBe(false);
+  expect(
+    handoverEndedWithoutYou({
+      ...live,
+      steps: [handover("failed"), { ...handover("done"), id: "h2" }],
+    }),
+  ).toBe(false);
+  expect(handoverEndedWithoutYou(live)).toBe(false);
+});
+
+test("a handover keeps the reason the person needs to read", () => {
+  const reason = "Sign in to members.example.com so I can download your invoice.";
+  const step = { id: "h", kind: "browser.handover", status: "waiting", target: reason };
+  const live = parseLive({ ...(RAW as object), status: "handover", steps: [step] });
+  expect(live?.steps[0]).toMatchObject({ host: null, reason });
+  expect(live?.steps.at(-1)?.reason).toBe(reason);
 });

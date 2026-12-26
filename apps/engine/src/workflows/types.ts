@@ -582,6 +582,10 @@ function rejectRowCount(s: RowCountChecked, ctx: z.RefinementCtx, message: strin
 
 export const HttpRequestStepSchema = z
   .object({
+    response_format: z
+      .literal("feed")
+      .optional()
+      .describe("Parse RSS 2.0 or Atom into normalized feed items before response filters."),
     kind: z.literal("request"),
     protocol: z.literal("http").optional(),
     ...baseStep,
@@ -1032,7 +1036,72 @@ export const ModelStepSchema = z
   })
   .openapi("ModelStep");
 
+export const WebSearchStepSchema = z
+  .object({
+    kind: z.literal("web_search"),
+    ...baseStep,
+    query: z.string().min(1).openapi({
+      description:
+        "What to search the web for. Placeholders such as ${input.x} are filled in before the call.",
+    }),
+    instructions: z.string().min(1).optional().openapi({
+      description:
+        "How to read the search results and what to extract, for example scoring rules. Placeholders are filled in.",
+    }),
+    output_schema: z.record(z.string(), z.unknown()).openapi({
+      description:
+        "JSON Schema the extracted answer must match. It must admit the step's empty value: [] for an array schema, null otherwise.",
+    }),
+    connection: z.string().min(1).openapi({
+      description:
+        "Name (or id) of the workspace AI connection that runs the search. It must be an OpenAI or Anthropic connection.",
+    }),
+    model: z.string().min(1).optional().openapi({
+      description: "Model to use. Defaults to the provider's standard model.",
+    }),
+    max_results: z.number().int().min(1).max(50).optional().openapi({
+      description: "Upper bound for the number of results in an array answer. Defaults to 10.",
+    }),
+    allowed_domains: z.array(z.string().min(1)).max(100).optional().openapi({
+      description: 'Only search these domains, for example ["tesla.com"].',
+    }),
+  })
+  .openapi("WebSearchStep");
+
+export const NOTIFY_ONCE_STEP_DEFAULT_TTL_DAYS = 180;
+export const NOTIFY_ONCE_STEP_MAX_TTL_DAYS = 3650;
+
+export const NotifyOnceStepSchema = z
+  .object({
+    kind: z.literal("notify_once"),
+    ...baseStep,
+    items_from: z.string().min(1).openapi({
+      description:
+        "Dot path to an earlier step's list of items, such as `score.data`. The step passes on only the items that were not sent within `ttl_days`.",
+    }),
+    key: z.string().min(1).optional().openapi({
+      description:
+        "Field that holds each item's stable key, such as `url` or `listing.id`. Without it the key is `id`, else `url`, else `link`. URLs are compared normalized. Items without a key are left out with a warning.",
+    }),
+    ttl_days: z
+      .number()
+      .int()
+      .min(1)
+      .max(NOTIFY_ONCE_STEP_MAX_TTL_DAYS)
+      .optional()
+      .openapi({
+        description: `How many days a sent item stays sent. Defaults to ${NOTIFY_ONCE_STEP_DEFAULT_TTL_DAYS}.`,
+      }),
+    commit_after: z.string().min(1).openapi({
+      description:
+        "Id of the later step that sends the new items, such as the Gmail send. Their keys are recorded only after that step succeeds, so a failed send is retried on the next run.",
+    }),
+  })
+  .openapi("NotifyOnceStep");
+
 export const StepSchema = z.discriminatedUnion("kind", [
+  WebSearchStepSchema,
+  NotifyOnceStepSchema,
   RequestStepSchema,
   TransformStepSchema,
   CallStepSchema,
@@ -1184,6 +1253,10 @@ export type CallerDailyLimit = z.infer<typeof CallerDailyLimitSchema>;
 export type ExecutionGuards = z.infer<typeof ExecutionGuardsSchema>;
 
 const _baseWorkflowDefSchema = z.object({
+  empty_result_ok: z
+    .boolean()
+    .optional()
+    .describe("An empty match list is an expected watcher result."),
   name: z.string().min(1),
   product_id: z
     .string()
@@ -1303,6 +1376,8 @@ export type StepDef = z.infer<typeof StepSchema>;
 export type RequestStep = z.infer<typeof RequestStepSchema>;
 export type TransformStep = z.infer<typeof TransformStepSchema>;
 export type ModelStep = z.infer<typeof ModelStepSchema>;
+export type WebSearchStep = z.infer<typeof WebSearchStepSchema>;
+export type NotifyOnceStep = z.infer<typeof NotifyOnceStepSchema>;
 export type CallStep = z.infer<typeof CallStepSchema>;
 export type WaitStep = z.infer<typeof WaitStepSchema>;
 export type WaitForEventStep = z.infer<typeof WaitForEventStepSchema>;

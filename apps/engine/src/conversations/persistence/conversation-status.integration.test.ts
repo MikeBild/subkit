@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { conversations, tenants } from "../../db/schema/index.ts";
+import { conversations, events, tenants } from "../../db/schema/index.ts";
 import { createTestDb, TEST_DB_HOOK_TIMEOUT, type TestDb } from "../../db/tests/setup.ts";
 import { FROZEN_NOW } from "../../test-helpers/determinism/clock.ts";
 import { createDeterministicUuidFactory } from "../../test-helpers/determinism/ids.ts";
@@ -108,5 +108,27 @@ describe("transitionConversation", () => {
     expect(first?.status).toBe("abandoned");
     expect(second?.status).toBe("abandoned");
     expect(await cancelConversation(tenant_id, nextUuid(), null, ctx.db, "system")).toBe(null);
+  });
+
+  test("only entering or leaving a question tells the owner's windows", async () => {
+    const owner_id = nextUuid();
+    const id = await conversationIn(tenant_id, "active");
+    await ctx.db.update(conversations).set({ owner_id }).where(eq(conversations.id, id));
+    const told = async () =>
+      (
+        await ctx.db
+          .select({ payload: events.payload })
+          .from(events)
+          .where(and(eq(events.tenant_id, tenant_id), eq(events.type, "attention.changed")))
+      ).map((row) => row.payload);
+    const to = (status: "active" | "awaiting_input") =>
+      transitionConversation(ctx.db, { tenant_id, conversation_id: id, to: status });
+    await to("active");
+    expect(await told()).toEqual([]);
+    await to("awaiting_input");
+    await to("awaiting_input");
+    expect(await told()).toEqual([{ user_id: owner_id }]);
+    await to("active");
+    expect(await told()).toHaveLength(2);
   });
 });

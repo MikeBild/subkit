@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { CONVERSATION_REFERENCE_TYPES } from "@shared/conversation-reference.ts";
 import { LOCAL_CONFIRMATION_KIND, LOCAL_CONFIRMATION_PROMPT } from "@shared/device/confirmation.ts";
+import { HANDOVER_CARD_KIND, HANDOVER_PROMPT } from "@shared/device/handover-card.ts";
 import { SETUP_JOBS } from "@shared/setup-jobs.ts";
 import { resolveEngineUrl } from "../../../config/index.ts";
 import {
@@ -219,12 +220,11 @@ export const ConversationDetailSchema = z
                 subjects: z.array(z.string()).optional(),
                 transfer_bytes: z.number().int().positive().optional(),
                 ...LOCAL_CONFIRMATION_PROMPT,
+                ...HANDOVER_PROMPT,
                 kind: z
-                  .enum([...CONFIRM_PROMPT_KINDS, LOCAL_CONFIRMATION_KIND])
+                  .enum([...CONFIRM_PROMPT_KINDS, LOCAL_CONFIRMATION_KIND, HANDOVER_CARD_KIND])
                   .optional()
-                  .describe(
-                    "Confirm kind of an ask_user_confirm question, as in the live prompt; drives the confirm card.",
-                  ),
+                  .describe("Kind of the question, as in the live prompt; drives the card."),
                 diffs: z
                   .array(z.object({ label: z.string(), preview: z.string().optional() }))
                   .optional()

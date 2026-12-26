@@ -49,6 +49,7 @@ interface JudgeAcceptance {
 }
 
 interface JudgePreviewParams {
+  empty_result_ok?: boolean;
   goal: string;
   acceptance?: JudgeAcceptance | null;
   definition_summary: string;
@@ -223,6 +224,11 @@ function buildJudgePrompt(params: JudgePreviewParams, language: WorkspaceLanguag
     ...renderFinalOutputSection(params),
     "",
     "Verdict rules:",
+    ...(params.empty_result_ok
+      ? [
+          "empty_result_ok: true — an empty match list is a valid watcher outcome (nothing new today). Do not fail or mark partial solely for zero matches. Continue to judge execution errors, incorrect filters, and other unmet criteria.",
+        ]
+      : []),
     '- "passes": the output satisfies the goal. Minor cosmetic differences are fine — EXCEPT output format (see below).',
     '- "partial": the output mostly satisfies the goal, but something the goal explicitly asks for is missing or empty.',
     '- "failed": the output does not satisfy the goal.',
@@ -232,7 +238,7 @@ function buildJudgePrompt(params: JudgePreviewParams, language: WorkspaceLanguag
           "- HELD PREVIEW: outbound writes are intentionally held and must never be described as already sent. A complete `held_request` is evidence of the intended destination and payload: judge those against the delivery and content criteria, and do not list delivery as missing merely because the request was held. Still report missing or empty destination/payload fields.",
         ]
       : []),
-    "- Judge CONTENT, not cosmetic style. An empty value where the goal requires data is never a pass.",
+    "- Judge CONTENT, not cosmetic style. An empty value where the goal requires data is never a pass, except an empty match list with empty_result_ok: true.",
     '- NAMED-FIELD COMPLETENESS: every field, column, or property the goal EXPLICITLY names must be present in the output. A table missing a column the goal listed, or an object missing a key the goal asked for, is at most "partial", never "passes" — list each absent named field in `missing`. Concretely: if the goal names four columns and the output table\'s header row carries only two of them, that is "partial" (the other two are missing) — do NOT pass it just because the rows present look well-formed. (Only judge fields the goal actually names; do not invent requirements. An EMPTY result set — zero data rows — is exempt: there is no data for the columns to carry.)',
     '- CRITERIA/FILTER CONSISTENCY: if the goal restricts the result to a subset (any "only X" / "where Y" / "by <whom>" / "in <category>" qualifier), the output must not contain items whose own values VISIBLY CONTRADICT that restriction — that means the filter was not applied → "failed". Concretely: if the goal asks only for items in a particular state and an output row plainly shows the OPPOSITE state, the filter was not applied → "failed", even if the table itself is well-formed. Judge only against restrictions the goal states and values visible in the output; an unverifiable count (the goal asks for N and fewer are shown, with no way to know how many exist) is NOT a violation on its own.',
     '- OUTPUT FORMAT IS PART OF THE GOAL when the goal names one. If the goal asks for "a markdown table", "CSV", "an HTML body", or "a bulleted list", the rendered output MUST be in that exact format (a markdown table needs a header row, a `| --- |` separator, and one row per record). Correct data returned in the wrong shape (e.g. a JSON array when a markdown table was asked for) is "partial", NOT "passes" — list the missing format in `missing`.',

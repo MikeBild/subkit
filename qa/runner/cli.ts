@@ -20,6 +20,8 @@ import {
 } from "./core/desktop-retest.ts";
 import { checkFeatures } from "./core/feature-check.ts";
 import {
+  blockedByEnvironment,
+  blockedReport,
   journeysForTier,
   selectSuites,
   shard,
@@ -305,7 +307,7 @@ async function commandRun(args: string[]) {
   const trigger = (values.trigger ?? "manual") as TriggerKind;
   const runId = process.env.GITHUB_RUN_ID ?? `local-${Date.now()}`;
   const retest = retestOf(values.retest);
-  const reports = await runSuites(
+  const ran = await runSuites(
     {
       repo: REPO,
       catalog,
@@ -334,6 +336,21 @@ async function commandRun(args: string[]) {
     },
     { sofakit: sofakitFromEnv(), github: githubFromEnv(), log },
   );
+  // A run that plans its own suites reports a requested journey it cannot start here as blocked.
+  const blocked = named ? [] : blockedByEnvironment(catalog, platform, subject, only);
+  for (const entry of blocked) {
+    const evidenceDir = join(workDir, entry.suite, "evidence");
+    await rm(evidenceDir, { recursive: true, force: true });
+    await mkdir(evidenceDir, { recursive: true });
+    await writeFile(
+      join(evidenceDir, "spec-results.json"),
+      JSON.stringify({ cases: blockedReport(entry).cases }, null, 2),
+    );
+    process.stderr.write(
+      `::warning title=journeys-blocked::${entry.cases.join(", ")} blocked: ${entry.reason}\n`,
+    );
+  }
+  const reports: readonly SuiteReport[] = [...ran, ...blocked.map(blockedReport)];
   await writeFile(join(workDir, "reports.json"), `${JSON.stringify(reports, null, 2)}\n`);
   await writeFile(
     join(workDir, "spec-results.json"),
@@ -343,8 +360,14 @@ async function commandRun(args: string[]) {
   // Sharded runs name their suites; the shard holding the first planned suite reports for all.
   const lead = selectSuites(catalog, { platform, subject, ...(only ? { only } : {}) })[0]?.name;
   if (!named || (lead !== undefined && named.includes(lead)))
-    reportUnplanned(unplannedJourneys(catalog, platform, subject, only));
+    reportUnplanned(
+      unplannedJourneys(catalog, platform, subject, only).filter(
+        (row) => !blocked.some((entry) => entry.cases.includes(row.id)),
+      ),
+    );
   failIfSuitesNotRun(reports);
+  // Like a suite that exits 77: nothing could run in this environment.
+  if (blocked.length && ran.length === 0 && !process.exitCode) process.exitCode = 77;
   if (!retest) return;
   failUnlessRetestPassed(retest, reports);
   if (process.env.QA_PUBLISH === "1") await reportRetest(retest, reports, subject);

@@ -53,7 +53,7 @@ def unclaimed_creates(claimed, events):
 
 def is_attention(path):
     route = (path or '').split('?')[0].rstrip('/')
-    return route.endswith('/v1/attention') or route.endswith('/v1/attention/snooze') or route.endswith('/v1/attention/unsnooze')
+    return route.endswith(('/v1/attention', '/v1/attention/snooze', '/v1/attention/dismiss', '/v1/attention/unsnooze'))
 
 
 def unsuccessful_calls(receipt, events):

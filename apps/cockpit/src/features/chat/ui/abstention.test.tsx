@@ -65,26 +65,20 @@ function render(node: React.ReactNode, locale: "de" | "en" = "de"): string {
   );
 }
 
-function message(
-  onSuggest?: (text: string) => void,
-  repeat: AbstentionRepeat | null = null,
-): string {
+function message(repeat: AbstentionRepeat | null = null): string {
   const scope = globalThis as { window?: unknown };
   const had = "window" in scope;
   const previous = scope.window;
   scope.window = { location: { origin: "https://cockpit.test" } };
   try {
-    return messageMarkup(onSuggest, repeat);
+    return messageMarkup(repeat);
   } finally {
     if (had) scope.window = previous;
     else delete scope.window;
   }
 }
 
-function messageMarkup(
-  onSuggest: ((text: string) => void) | undefined,
-  repeat: AbstentionRepeat | null,
-): string {
+function messageMarkup(repeat: AbstentionRepeat | null): string {
   return render(
     <ChatMessage
       message={abstention}
@@ -106,14 +100,13 @@ function messageMarkup(
       nameFor={() => null}
       workflowNameFor={() => null}
       repeatedAbstention={() => repeat}
-      {...(onSuggest ? { onSuggest } : {})}
     />,
   );
 }
 
 describe("an abstention in the chat", () => {
   test("shows only the details when the answer already says reason and suggestion", () => {
-    const html = message(() => {}, { reason: true, suggestion: true });
+    const html = message({ reason: true, suggestion: true });
     expect(html).not.toContain(REASON);
     expect(html).not.toContain(SUGGESTION);
     expect(html).not.toContain('data-testid="chat-message-0-cannot-help-0-line"');
@@ -122,34 +115,27 @@ describe("an abstention in the chat", () => {
   });
 
   test("keeps the suggestion when the answer only repeats the reason", () => {
-    const html = message(() => {}, { reason: true, suggestion: false });
+    const html = message({ reason: true, suggestion: false });
     expect(html).not.toContain('data-testid="chat-message-0-cannot-help-0-line"');
-    expect(html).toContain('data-testid="chat-message-0-cannot-help-0-suggestion-use"');
+    expect(html).toContain('data-testid="chat-message-0-cannot-help-0-suggestion"');
+    expect(html).toContain(SUGGESTION);
   });
 
   test("reads as the reason, not as the generic line", () => {
-    const html = message(() => {});
+    const html = message();
     expect(html).toContain(REASON);
     expect(html).not.toContain(translate("de", "tool.cannotHelp.line"));
   });
 
-  test("offers the suggestion as a button that fills the composer", () => {
-    const html = message(() => {});
-    expect(html).toContain('data-testid="chat-message-0-cannot-help-0-suggestion-use"');
-    expect(html).toContain(`>${SUGGESTION}</span></button>`);
-    expect(html).toContain(
-      `aria-label="${translate("de", "tool.cannotHelp.useSuggestion", { text: SUGGESTION })}"`,
-    );
-  });
-
-  test("without a composer the suggestion stays plain text", () => {
+  test("shows the suggestion as text to read, never as a message to send", () => {
     const html = message();
+    expect(html).toContain(`<p class="text-sm">${SUGGESTION}</p>`);
     expect(html).not.toContain("suggestion-use");
-    expect(html).toContain(SUGGESTION);
+    expect(html).not.toContain(`>${SUGGESTION}</span></button>`);
   });
 
   test("keeps its details under a quiet “Details” disclosure", () => {
-    const html = message(() => {});
+    const html = message();
     expect(html).toContain('data-testid="chat-message-0-cannot-help-0-technical"');
     expect(html).toContain(">Details</button>");
     expect(html).not.toMatch(/<h[1-6][^>]*>[^<]*Details/);

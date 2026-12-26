@@ -27,6 +27,7 @@ export const AuditAction = {
   USER_NOTIFICATIONS_PAUSED: "user.notifications_paused",
   USER_NOTIFICATIONS_RESUMED: "user.notifications_resumed",
   ATTENTION_SNOOZED: "attention.snoozed",
+  ATTENTION_DISMISSED: "attention.dismissed",
   ATTENTION_UNSNOOZED: "attention.unsnoozed",
   USER_INVITE_DELIVERY: "user.invite_delivery",
   WORKSPACE_EXTERNAL_APPROVALS_CHANGED: "workspace.external_approvals_changed",

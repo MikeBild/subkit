@@ -1,6 +1,6 @@
 # CLI journeys
 
-189 journeys, 107 automated. Generated from `qa/journeys/catalog.json`.
+189 journeys, 113 automated. Generated from `qa/journeys/catalog.json`.
 
 | Journey | Goal | Status |
 |---|---|---|
@@ -39,18 +39,18 @@
 | [cli-package-transfer-and-reconcile-local-changes](cli-package-transfer-and-reconcile-local-changes.md) | Transfer a workspace package and preserve a local change | automated |
 | [cli-recover-from-wrong-workflow-input-type](cli-recover-from-wrong-workflow-input-type.md) | Correct a wrong workflow input type after a refusal | automated |
 | [cli-rename-file-at-openapi-unicode-length-limit](cli-rename-file-at-openapi-unicode-length-limit.md) | Recover a valid Unicode file name at the exact character limit | automated |
-| [cli-reopen-observation-after-disconnected-workflow-follow](cli-reopen-observation-after-disconnected-workflow-follow.md) | Recover live workflow observation after a stream interruption | spec only |
+| [cli-reopen-observation-after-disconnected-workflow-follow](cli-reopen-observation-after-disconnected-workflow-follow.md) | Recover live workflow observation after a stream interruption | automated |
 | [cli-reopen-transformed-business-output](cli-reopen-transformed-business-output.md) | Reopen the final transformed dispatch report in a fresh CLI process | spec only |
-| [cli-replace-file-at-inline-byte-cap-preserving-history](cli-replace-file-at-inline-byte-cap-preserving-history.md) | Replace a file at the exact inline byte cap and retain its earlier content | spec only |
-| [cli-resave-identical-workflow-definition-without-version-rotation](cli-resave-identical-workflow-definition-without-version-rotation.md) | Reapply a repository definition without rotating the workflow version | spec only |
+| [cli-replace-file-at-inline-byte-cap-preserving-history](cli-replace-file-at-inline-byte-cap-preserving-history.md) | Replace a file at the exact inline byte cap and retain its earlier content | automated |
+| [cli-resave-identical-workflow-definition-without-version-rotation](cli-resave-identical-workflow-definition-without-version-rotation.md) | Reapply a repository definition without rotating the workflow version | automated |
 | [cli-reserve-fixed-workflow-id-for-admin](cli-reserve-fixed-workflow-id-for-admin.md) | Reserve operator-chosen workflow UUIDs for administrators | spec only |
 | [cli-result-download-list-distinguishes-uploaded-input](cli-result-download-list-distinguishes-uploaded-input.md) | Den erzeugten Workflow-Beleg über die CLI vom Eingabeanhang unterscheiden | spec only |
 | [cli-retain-last-complete-local-copy-during-interrupted-download](cli-retain-last-complete-local-copy-during-interrupted-download.md) | Preserve the last complete local export when refreshing it over an interrupted connection | spec only |
 | [cli-retire-active-profile-and-continue-in-surviving-workspace](cli-retire-active-profile-and-continue-in-surviving-workspace.md) | Aktives CLI-Profil entfernen und mit dem verbleibenden Workspace weiterarbeiten | automated |
 | [cli-retire-saved-engine-profile](cli-retire-saved-engine-profile.md) | Gespeichertes CLI-Profil gezielt entfernen | automated |
-| [cli-revoke-one-key-during-continuous-calls](cli-revoke-one-key-during-continuous-calls.md) | Revoke one credential used by a connected polling caller | spec only |
-| [cli-route-one-read-to-another-engine](cli-route-one-read-to-another-engine.md) | Einzelne Statusabfrage an eine andere Umgebung richten | spec only |
-| [cli-run-saved-workflow-with-local-document-input](cli-run-saved-workflow-with-local-document-input.md) | Deliver a local document as a named saved-workflow input | spec only |
+| [cli-revoke-one-key-during-continuous-calls](cli-revoke-one-key-during-continuous-calls.md) | Revoke one credential used by a connected polling caller | automated |
+| [cli-route-one-read-to-another-engine](cli-route-one-read-to-another-engine.md) | Route a single health read to another engine | automated |
+| [cli-run-saved-workflow-with-local-document-input](cli-run-saved-workflow-with-local-document-input.md) | Deliver a local document as a named saved-workflow input | automated |
 | [cli-runtime-log-window-recovers-after-limit-overflow](cli-runtime-log-window-recovers-after-limit-overflow.md) | Recover a retained runtime log read after an over-limit request | spec only |
 | [cli-share-existing-file-with-second-owner](cli-share-existing-file-with-second-owner.md) | Share one stored document with a second owning resource | spec only |
 | [cli-support-consume-documented-ndjson-logs](cli-support-consume-documented-ndjson-logs.md) | CLI-Logs als NDJSON verarbeiten | automated |
