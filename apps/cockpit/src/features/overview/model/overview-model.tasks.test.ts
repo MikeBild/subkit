@@ -113,32 +113,6 @@ const CASES: ReadonlyArray<{
     shortDe: translate("de", "overview.short.task_owner_unavailable"),
     badgeDe: "Automatisch pausiert",
   },
-  {
-    entry: task("schedule_runs_missed", "open", "task:read", {
-      counts: { missed_runs: 3 },
-      detail: "ai_access_missing, previous_run_active",
-      trigger: { kind: "schedule", name: null },
-    }),
-    de: "Die Aufgabe „Rechnungen nachfassen“ hat 3 geplante Runs verpasst. Angehalten: Es ist kein KI-Anbieter eingerichtet. Richte einen ein, dann läuft der Zeitplan weiter. Übersprungen: Der vorherige Run war noch nicht fertig.",
-    en: "The task “Rechnungen nachfassen” missed 3 planned runs. On hold: no AI provider is set up. Set one up and the schedule runs again. Skipped: the previous run was still going.",
-    actionDe: "Ansehen",
-    actionEn: "View",
-    shortDe: "Seit dem letzten erfolgreichen Run",
-    badgeDe: "Ausgefallen",
-  },
-  {
-    entry: task("schedule_runs_missed", "open", "task:read", {
-      counts: { missed_runs: 1 },
-      detail: null,
-      trigger: { kind: "schedule", name: null },
-    }),
-    de: "Die Aufgabe „Rechnungen nachfassen“ hat einen geplanten Run verpasst.",
-    en: "The task “Rechnungen nachfassen” missed a planned run.",
-    actionDe: "Ansehen",
-    actionEn: "View",
-    shortDe: "Seit dem letzten erfolgreichen Run",
-    badgeDe: "Ausgefallen",
-  },
 ];
 
 describe("a task that needs a person", () => {

@@ -209,9 +209,6 @@ export const EVENT_CATALOG = {
       workflow_id: "00000000-0000-4000-8000-000000000002",
       duration_ms: 1234,
     },
-    // A plain success needs nothing from anyone; a scheduled run that ran late carries
-    // the late-run note (added by notification dispatch) so the owner does not act on
-    // the result as if it were current.
     actionable: (payload) => typeof readField(payload, "late_run") === "string",
     resource: pointsAt("execution", "execution_id"),
   },

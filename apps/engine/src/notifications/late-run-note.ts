@@ -1,7 +1,6 @@
 import { latenessText } from "@shared/schedule-lateness.ts";
 import { tenantLanguage } from "../chat/index.ts";
 import { type SlackDecisionLocale, slackDecisionCopy } from "../chat/public/decision-copy.ts";
-import type { ChatDelivery } from "../chat/types.ts";
 import type { Db } from "../db/index.ts";
 import { type RunOccurrence, readRunOccurrences } from "../scheduler/public/missed-runs.ts";
 import type { NotificationEvent } from "./matcher.ts";
@@ -50,11 +49,20 @@ export async function readLateRunNote(db: Db, event: NotificationEvent): Promise
   return lateRunSentence(run, locale);
 }
 
-export function withLateRunNote(
-  delivery: ChatDelivery,
+interface NotedDelivery {
+  text?: string;
+  notification?: {
+    severity: string;
+    event_type: string;
+    event_payload?: Record<string, unknown> | null;
+  };
+}
+
+export function withLateRunNote<D extends NotedDelivery>(
+  delivery: D,
   note: string | null,
   cardCarriesNote: boolean,
-): ChatDelivery {
+): D {
   if (!note) return delivery;
   const notification = delivery.notification
     ? {

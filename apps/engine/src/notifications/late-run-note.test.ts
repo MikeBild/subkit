@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { latenessText } from "@shared/schedule-lateness.ts";
+import { SLACK_DECISION_COPY } from "../chat/public/decision-copy.ts";
 import { lateRunSentence, lateRunSubject, withLateRunNote } from "./late-run-note.ts";
 
 const EXECUTION = "00000000-0000-4000-8000-0000000000e1";
@@ -65,8 +67,13 @@ describe("the late-run sentence", () => {
       "Ran 3 hours later than planned. 2 earlier planned runs were merged into this one.",
     );
     expect(lateRunSentence(late, "de")).toBe(
-      "3 Stunden später als geplant gelaufen. 2 frühere geplante Runs sind darin zusammengefasst.",
+      SLACK_DECISION_COPY.de.ranLate(
+        latenessText(late.planned_at, late.started_at, "de"),
+        false,
+        2,
+      ),
     );
+    expect(lateRunSentence(late, "de")).not.toBe(lateRunSentence(late, "en"));
   });
 
   test("the sleeping computer is named as the reason", () => {

@@ -205,7 +205,6 @@ function occurrencesOf(text: string | undefined, sentence: string): number {
 }
 
 async function deliverTo(event: NotificationEvent) {
-  // The channel row decides the platform; the fake adapter only records what is sent.
   const adapter = new FakeAdapter();
   const result = await dispatchEvent(
     { db: ctx.db, resolveAdapter: () => adapter as unknown as NotificationAdapter },
