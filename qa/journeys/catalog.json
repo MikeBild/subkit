@@ -39075,7 +39075,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2033
+        "line": 2108
       },
       "suite": "desktop-nightly"
     },
@@ -39140,7 +39140,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2071
+        "line": 2146
       },
       "suite": "desktop-nightly"
     },
@@ -39161,7 +39161,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2086
+        "line": 2161
       },
       "suite": "desktop-nightly"
     },
@@ -39182,7 +39182,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2137
+        "line": 2212
       },
       "suite": "desktop-nightly"
     },
@@ -39203,7 +39203,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2151
+        "line": 2226
       },
       "suite": "desktop-nightly"
     },
@@ -39224,7 +39224,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2165
+        "line": 2240
       },
       "suite": "desktop-nightly"
     }
