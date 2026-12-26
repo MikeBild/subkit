@@ -131,6 +131,10 @@ export const overviewEn = {
     "AI test mode is selected. Switch to an AI provider for real responses.",
   "overview.reason.model_tools_missing":
     "You can chat with this model. For actions and workflow design, choose a model with tool support.",
+  "overview.reason.model_retiring":
+    "The provider shuts down {subject} on {date}. Switch to {replacement} before then.",
+  "overview.reason.model_retired":
+    "The provider shut down {subject} on {date}. Switch to {replacement}.",
   "overview.reason.risk_critical": "Critical operating signal: {signal}",
   "overview.reason.risk_criticalOther": "Critical operating signal",
   "overview.reason.task_run_failed": "{subject} failed",
@@ -162,6 +166,8 @@ export const overviewEn = {
   "overview.reason.knowledge_review_dueCount": "{count} knowledge sources are due for a review",
   "overview.reason.schedule_auto_paused":
     "{subject} was paused automatically after failing several times in a row",
+  "overview.reason.schedule_timezone_invalid":
+    "{subject} never starts because the time zone “{timezone}” is unknown",
   "overview.reason.schedule_runs_missed": "A planned run of {subject} did not happen",
   "overview.reason.schedule_runs_missedCount": "{count} planned runs of {subject} did not happen",
   "overview.reason.other": "{subject} needs you",
@@ -319,6 +325,7 @@ export const overviewEn = {
   "overview.short.ai_test_responses": "AI test mode is selected.",
   "overview.short.model_tools_missing":
     "Chat is available. Actions need a model with tool support.",
+  "overview.short.model_retiring": "Shutdown date: {date}",
   "overview.short.risk_critical": "Check the operating signal",
   "overview.short.task_run_failed": "Open the last run",
   "overview.short.task_result_ready": "See it in the chat",
@@ -338,6 +345,7 @@ export const overviewEn = {
   "overview.short.knowledge_review_due": "Review due",
   "overview.short.morning_brief_offer": "Morning brief available",
   "overview.short.schedule_auto_paused": "After repeated failures",
+  "overview.short.schedule_timezone_invalid": "Unknown time zone “{timezone}”",
   "overview.short.schedule_runs_missed": "Since the last successful run",
   "overview.state.missed": "Missed",
   "overview.action.openSchedule": "Open schedule",
@@ -512,6 +520,10 @@ export const overviewDe: Record<keyof typeof overviewEn, string> = {
     "Der KI-Testmodus ist ausgewählt. Wechsle für echte Antworten zu einem KI-Anbieter.",
   "overview.reason.model_tools_missing":
     "Du kannst mit diesem Modell chatten. Für Aktionen und Workflow-Entwürfe wähle ein Modell mit Werkzeugaufrufen.",
+  "overview.reason.model_retiring":
+    "Der Anbieter schaltet {subject} am {date} ab. Wechsle vorher zu {replacement}.",
+  "overview.reason.model_retired":
+    "Der Anbieter hat {subject} am {date} abgeschaltet. Wechsle zu {replacement}.",
   "overview.reason.risk_critical": "Kritisches Betriebssignal: {signal}",
   "overview.reason.risk_criticalOther": "Kritisches Betriebssignal",
   "overview.reason.task_run_failed": "{subject} ist fehlgeschlagen",
@@ -544,6 +556,8 @@ export const overviewDe: Record<keyof typeof overviewEn, string> = {
   "overview.reason.knowledge_review_dueCount": "{count} Wissensquellen sind zur Prüfung fällig",
   "overview.reason.schedule_auto_paused":
     "{subject} wurde nach mehreren Fehlern in Folge automatisch pausiert",
+  "overview.reason.schedule_timezone_invalid":
+    "{subject} startet nie, weil die Zeitzone „{timezone}“ unbekannt ist",
   "overview.reason.schedule_runs_missed": "Ein geplanter Run von {subject} ist ausgefallen",
   "overview.reason.schedule_runs_missedCount":
     "{count} geplante Runs von {subject} sind ausgefallen",
@@ -703,6 +717,7 @@ export const overviewDe: Record<keyof typeof overviewEn, string> = {
   "overview.short.ai_test_responses": "Der KI-Testmodus ist ausgewählt.",
   "overview.short.model_tools_missing":
     "Chat ist verfügbar. Aktionen brauchen ein Modell mit Werkzeugaufrufen.",
+  "overview.short.model_retiring": "Abschaltdatum: {date}",
   "overview.short.risk_critical": "Betriebssignal prüfen",
   "overview.short.task_run_failed": "Letzten Run öffnen",
   "overview.short.task_result_ready": "Im Chat ansehen",
@@ -722,6 +737,7 @@ export const overviewDe: Record<keyof typeof overviewEn, string> = {
   "overview.short.knowledge_review_due": "Prüfung fällig",
   "overview.short.morning_brief_offer": "Morgen-Briefing verfügbar",
   "overview.short.schedule_auto_paused": "Nach wiederholten Fehlern",
+  "overview.short.schedule_timezone_invalid": "Unbekannte Zeitzone „{timezone}“",
   "overview.short.schedule_runs_missed": "Seit dem letzten erfolgreichen Run",
   "overview.state.missed": "Ausgefallen",
   "overview.action.openSchedule": "Zeitplan öffnen",

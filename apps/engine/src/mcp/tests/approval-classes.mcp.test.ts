@@ -162,14 +162,20 @@ describe("approval settings over a real MCP connection", () => {
     expect(await branding()).toBe(before + 1);
   });
 
-  test("an API key cannot read or change the workspace setting", async () => {
-    for (const method of ["GET", "PUT"] as const) {
-      const res = await fetch(`${suite.http.baseUrl}/v1/workspace/approval-classes`, {
-        method,
-        headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-        ...(method === "PUT" ? { body: JSON.stringify({ profile: "quick" }) } : {}),
-      });
-      expect(res.status).toBe(403);
-    }
+  test("an administrator's API key reads the workspace setting but cannot change it directly", async () => {
+    const endpoint = `${suite.http.baseUrl}/v1/workspace/approval-classes`;
+    const headers = { authorization: `Bearer ${key}`, "content-type": "application/json" };
+    const read = await fetch(endpoint, { headers });
+    expect(read.status).toBe(200);
+    expect(await read.json()).toMatchObject({ profile: "standard" });
+    const change = await fetch(endpoint, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({ profile: "quick" }),
+    });
+    expect(change.status).toBe(409);
+    expect(await change.json()).toMatchObject({ code: "approval_required" });
+    const after = await fetch(endpoint, { headers });
+    expect(await after.json()).toMatchObject({ profile: "standard" });
   });
 });
