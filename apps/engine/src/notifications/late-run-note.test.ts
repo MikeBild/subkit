@@ -99,7 +99,7 @@ describe("a delivery with the note", () => {
     notification: {
       severity: "info",
       event_type: "execution.succeeded",
-      event_payload: { execution_id: EXECUTION },
+      event_payload: { execution_id: EXECUTION } as Record<string, unknown>,
     },
   };
 
