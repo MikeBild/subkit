@@ -1,4 +1,4 @@
-# PROJ-5: The engine audit rejects import cycles and environment reads outside the config layer
+# PROJ-11: The engine audit rejects import cycles and environment reads outside the config layer
 
 ## Context
 - `apps/engine/scripts/audit-invariants.ts` has checks for route and internal layering (`:130`, `:198`), AI SDK and JSONata locality, tenant filters, file size, a single audit-log writer and others. Exceptions live in `apps/engine/scripts/audit/allowlists/*.txt`.
