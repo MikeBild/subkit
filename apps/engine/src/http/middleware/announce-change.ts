@@ -34,6 +34,7 @@ export const CHANGE_ANNOUNCEMENTS: readonly ChangeAnnouncement[] = [
       "/v1/workspace/spend-limit",
       "/v1/identity/workspace/ai-access",
       "/v1/identity/me/setup",
+      "/v1/settings",
     ],
   },
 ];

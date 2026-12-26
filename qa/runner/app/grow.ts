@@ -9,6 +9,7 @@ import {
   renderSpec,
   requestSummary,
   specPath,
+  withoutPassCondition,
 } from "../core/grow.ts";
 
 export const GROWTH_LABEL = "journey-growth";
@@ -50,6 +51,9 @@ export async function grow(
   const slots = Math.max(0, settings.maxOpen - open.length);
   if (slots === 0)
     return { planned: [], created: [], reason: `${open.length} growth tasks are still open` };
+  const skipped = withoutPassCondition(catalog).length;
+  if (skipped)
+    ports.log(`${skipped} spec-only journeys are skipped: their criteria only repeat the goal`);
   const claimed = new Set(
     open.flatMap((issue) => [...issue.body.matchAll(JOURNEY_ID)].map((match) => match[1]!)),
   );

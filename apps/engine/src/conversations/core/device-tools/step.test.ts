@@ -276,12 +276,16 @@ describe("computer steps", () => {
     expect(facts("computer_press", { ref: "@s1:e1" }).step.target).toBeNull();
   });
 
-  test("a menu item in an app prepares", () => {
+  test("a harmless menu item in an app prepares, an unnamed one does not", () => {
     const menu = facts(
       "computer_press",
       { ref: "@s1:e1" },
-      { element: { role: "menuitem", name: "" } },
+      { element: { role: "menuitem", name: "Zoom" } },
     );
+    expect(
+      facts("computer_press", { ref: "@s1:e1" }, { element: { role: "menuitem", name: "" } }).step
+        .phase,
+    ).toBe("commit");
     expect(menu.step.phase).toBe("prepare");
     expect(menu.other_paths).toEqual([]);
     expect(

@@ -32,6 +32,7 @@ export * from "./identity-links.ts";
 export * from "./pending-spaces.ts";
 export { cardRef } from "./persistence/card-messages.ts";
 export * from "./registry.ts";
+export * from "./reply-delivery.ts";
 export { SubkitCliAdapter } from "./subkit-cli/adapter.ts";
 export * from "./sync-turn.ts";
 export { startTelegramPolling, TelegramPoller } from "./telegram/adapters/poller.ts";

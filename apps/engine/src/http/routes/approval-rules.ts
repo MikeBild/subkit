@@ -1,6 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import {
   getApprovalClasses,
+  getEffectiveApproval,
   getExternalApprovals,
   putApprovalClasses,
   putExternalApprovals,
@@ -17,6 +18,7 @@ import type { AppEnv } from "../openapi.ts";
 
 export function registerApprovalRuleRoutes(app: OpenAPIHono<AppEnv>): void {
   toHonoRoute(app, getExternalApprovals);
+  toHonoRoute(app, getEffectiveApproval);
   toHonoRoute(app, putExternalApprovals);
   toHonoRoute(app, getApprovalClasses);
   toHonoRoute(app, putApprovalClasses);

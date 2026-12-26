@@ -28,6 +28,7 @@ import { withDeviceAttention, withDeviceFacts } from "./device-attention.ts";
 import { withPairApprovals, withPendingPairRequests } from "./pair-approval-attention.ts";
 import { withMissedSchedules } from "./schedule-missed-attention.ts";
 import { withPausedSchedules } from "./schedule-pause-attention.ts";
+import { withInvalidTimeZones } from "./schedule-timezone-attention.ts";
 import {
   readTaskAttention,
   retargetRunConversations,
@@ -99,7 +100,7 @@ async function enrichedTenantFacts(
   const environments = await withExecutionEnvironments(
     db,
     tenantId,
-    await withMissedSchedules(db, tenantId, paused),
+    await withInvalidTimeZones(db, tenantId, await withMissedSchedules(db, tenantId, paused)),
   );
   const paired = await withPendingPairRequests(db, tenantId, environments, now);
   return withDeviceFacts(db, tenantId, paired, now);

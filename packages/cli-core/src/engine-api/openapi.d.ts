@@ -30732,6 +30732,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Administrators read the rules with any credential: a browser session, an API key or an MCP OAuth token. */
         get: {
             parameters: {
                 query?: never;
@@ -30761,6 +30762,7 @@ export interface paths {
                 };
             };
         };
+        /** @description From an administrator browser session the change applies at once. From an API key, an MCP OAuth token or the CLI it is validated and stored as a proposal: the answer is `409 approval_required` with `approval_id`, `approval_url` and a plain-language `summary`, and nothing changes until an administrator approves it in the browser. */
         put: {
             parameters: {
                 query?: never;
@@ -30808,7 +30810,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Stale revision */
+                /** @description Stale revision, or approval_required: the change is stored as a proposal */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -30828,6 +30830,68 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspace/approval-rules/effective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read which approval rule decides one connector action, and at which level
+         * @description The row that decides the action for the operational class and for Egress, with its level (action, connector, driver or workspace). Without a matching row the default applies: Egress asks, a write asks, a read runs. A connector that existed before the rules were first saved and was not adopted follows the default for the operational class (`decided_by: not_adopted`).
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The connector the action runs on. */
+                    connector_id: string;
+                    /** @description The action, e.g. `POST /v1/messages` (relative to the connector), an exact URL, a driver operation or an MCP tool. Omitted: the connector as a whole. */
+                    operation?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceEffectiveApproval"];
+                    };
+                };
+                /** @description Administrator required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unknown target */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -30900,6 +30964,15 @@ export interface paths {
                 };
                 /** @description Administrator required */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description approval_required: from an API key, an MCP OAuth token or the CLI the change is stored as a proposal an administrator approves in the browser */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -40591,7 +40664,7 @@ export interface components {
                  * @description Why the run failed, in the same classes the run page uses.
                  * @enum {string}
                  */
-                cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error";
+                cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | "model_output_mismatch";
                 /** @description The step that failed; null when unknown. */
                 step_id: string | null;
                 /** @description True when the run stopped because it ran out of time. */
@@ -41105,7 +41178,7 @@ export interface components {
             failure: {
                 step_key: string | null;
                 /** @enum {string|null} */
-                cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | null;
+                cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | "model_output_mismatch" | null;
                 /** @enum {string|null} */
                 refusal_reason: "not_json_raw" | "not_base64url" | "not_utf8" | "header_control_byte" | "header_folded" | "header_not_allowed" | "header_duplicate" | "missing_headers" | "sender_invalid" | "recipient_invalid" | "extra_recipients" | "multipart_unsupported" | "content_type_unsupported" | "transfer_encoding_unsupported" | "body_not_base64" | "recipient_differs" | "sender_differs" | "content_type_differs" | null;
                 connector: {
@@ -41193,7 +41266,7 @@ export interface components {
                 kind: string;
             } | null;
             /** @enum {string|null} */
-            cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | null;
+            cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | "model_output_mismatch" | null;
             /**
              * @description Class of the upstream answer that stopped the run: 4xx for sign-in or validation, 5xx for the service, network or timeout. Present when the stopping step reached or tried to reach a service. Never the exact status.
              * @enum {string}
@@ -42712,7 +42785,7 @@ export interface components {
                 /** @description Low-cardinality failure code: the status class (`4xx_auth`, `5xx`, …), `network_error` for a call with no status, `remote_error` for an MCP tool that answered with an error. */
                 code: string;
                 /** @enum {string} */
-                cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error";
+                cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | "model_output_mismatch";
             } | null;
             /** @description Whether this connector's driver records every call in the audit log. False means the absence of calls says nothing. */
             recorded: boolean;
@@ -44798,7 +44871,7 @@ export interface components {
             step_key: string;
             error_kind: string;
             /** @enum {string} */
-            cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error";
+            cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | "model_output_mismatch";
             count: number;
             lookback_days: number;
         };
@@ -46552,7 +46625,7 @@ export interface components {
             guidance: string | null;
         };
         /** @enum {string} */
-        FailureCauseClass: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error";
+        FailureCauseClass: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | "model_output_mismatch";
         OperatorDigestPatch: {
             id: string;
             workflow_id: string | null;
@@ -46640,7 +46713,7 @@ export interface components {
                 environment?: "dev" | "prod";
             } | null;
             /** @enum {string} */
-            reason: "awaiting_answer" | "execution_authority_required" | "execution_authority_expired" | "execution_authority_exhausted" | "execution_authority_revoked" | "execution_authority_changed" | "input_required" | "version_awaiting_approval" | "version_needs_repair" | "approval_expiring" | "schedule_auto_paused" | "schedule_runs_missed" | "scheduler_stale" | "failing" | "patch_proposed" | "needs_reauth" | "needs_update" | "degraded" | "unhealthy" | "refresh_refused" | "refresh_failed" | "expired_no_refresh" | "secret_unreadable" | "secret_prepared" | "skills_proposed" | "intake_collected" | "spend_warning" | "spend_limit_reached" | "spend_limit_unset" | "ai_access_missing" | "ai_test_responses" | "model_tools_missing" | "risk_critical" | "task_run_failed" | "task_result_ready" | "task_grant_required" | "task_grant_expiring" | "task_owner_unavailable" | "pair_approval_requested" | "device_offline_waiting" | "local_confirmation_needed" | "device_permission_missing" | "device_handover_waiting" | "knowledge_review_due" | "folder_changed" | "payment_approval_needed" | "sign_in_confirmation_needed" | "morning_brief_offer";
+            reason: "awaiting_answer" | "execution_authority_required" | "execution_authority_expired" | "execution_authority_exhausted" | "execution_authority_revoked" | "execution_authority_changed" | "input_required" | "version_awaiting_approval" | "version_needs_repair" | "approval_expiring" | "schedule_auto_paused" | "schedule_runs_missed" | "schedule_timezone_invalid" | "scheduler_stale" | "failing" | "patch_proposed" | "needs_reauth" | "needs_update" | "degraded" | "unhealthy" | "refresh_refused" | "refresh_failed" | "expired_no_refresh" | "secret_unreadable" | "secret_prepared" | "skills_proposed" | "intake_collected" | "spend_warning" | "spend_limit_reached" | "spend_limit_unset" | "ai_access_missing" | "ai_test_responses" | "model_tools_missing" | "model_retiring" | "risk_critical" | "task_run_failed" | "task_result_ready" | "task_grant_required" | "task_grant_expiring" | "task_owner_unavailable" | "pair_approval_requested" | "device_offline_waiting" | "local_confirmation_needed" | "device_permission_missing" | "device_handover_waiting" | "knowledge_review_due" | "folder_changed" | "payment_approval_needed" | "sign_in_confirmation_needed" | "morning_brief_offer";
             /** @description What starts the workflow. Null unless it is held or the item is about its approval. */
             trigger: {
                 /** @enum {string} */
@@ -46669,7 +46742,7 @@ export interface components {
                 execution_id: string | null;
             };
             /** @enum {string|null} */
-            cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | null;
+            cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | "model_output_mismatch" | null;
             counts: {
                 patches?: number;
                 failures?: number;
@@ -46946,7 +47019,7 @@ export interface components {
                         /** @description Residual engine free text (a failing group's cause, a connector's health reason), or null. Show it as the engine's wording. */
                         detail: string | null;
                         /** @enum {string|null} */
-                        cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | null;
+                        cause_class: "ok" | "auth_failed" | "placeholder_unresolved" | "schema_mismatch" | "timeout" | "aborted" | "connector_missing" | "budget_exhausted" | "connector_unavailable" | "refused_before_start" | "authority_mismatch" | "payload_invalid" | "driver_error" | "preview_unsupported" | "unknown" | "incomplete_read" | "rate_limited" | "step_error" | "model_output_mismatch" | null;
                         drilldown: {
                             path: string;
                             label_id: string;
@@ -47309,6 +47382,67 @@ export interface components {
             }[];
             uses: {
                 [key: string]: number;
+            };
+        };
+        WorkspaceEffectiveApproval: {
+            /** Format: uuid */
+            tenant_id: string;
+            revision: number;
+            target: {
+                area: string;
+                /** Format: uuid */
+                connector_id: string;
+                operation: string | null;
+            };
+            operational: {
+                /**
+                 * @description rule: a stored row decides. default: no row matches and the built-in default applies. not_adopted: the connector existed before the rules were first saved and was not adopted, so the operational rows do not reach it and the built-in default applies (Egress rows reach every connector).
+                 * @enum {string}
+                 */
+                decided_by: "rule" | "default" | "not_adopted";
+                /** @enum {string} */
+                mode: "ask" | "allow";
+                /**
+                 * @description The level of the deciding row; null for the default.
+                 * @enum {string|null}
+                 */
+                level: "action" | "connector" | "driver" | "workspace" | null;
+                rule: {
+                    /** @enum {string} */
+                    class?: "egress";
+                    /** @enum {string} */
+                    area: "workspace" | "http" | "postgres" | "s3" | "sftp" | "graphql" | "mcp" | "local_files" | "local_browser" | "local_computer";
+                    /** Format: uuid */
+                    connector_id: string | null;
+                    operation: string | null;
+                    /** @enum {string} */
+                    mode: "ask" | "allow";
+                } | null;
+            };
+            egress: {
+                /**
+                 * @description rule: a stored row decides. default: no row matches and the built-in default applies. not_adopted: the connector existed before the rules were first saved and was not adopted, so the operational rows do not reach it and the built-in default applies (Egress rows reach every connector).
+                 * @enum {string}
+                 */
+                decided_by: "rule" | "default" | "not_adopted";
+                /** @enum {string} */
+                mode: "ask" | "allow";
+                /**
+                 * @description The level of the deciding row; null for the default.
+                 * @enum {string|null}
+                 */
+                level: "action" | "connector" | "driver" | "workspace" | null;
+                rule: {
+                    /** @enum {string} */
+                    class?: "egress";
+                    /** @enum {string} */
+                    area: "workspace" | "http" | "postgres" | "s3" | "sftp" | "graphql" | "mcp" | "local_files" | "local_browser" | "local_computer";
+                    /** Format: uuid */
+                    connector_id: string | null;
+                    operation: string | null;
+                    /** @enum {string} */
+                    mode: "ask" | "allow";
+                } | null;
             };
         };
         WorkspaceApprovalClasses: {

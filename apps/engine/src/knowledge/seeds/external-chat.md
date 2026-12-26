@@ -72,6 +72,8 @@ Outbound auth is separate from inbound verify: Google uses a signed service-acco
 
 The `chat.event` queue job is `{event: ChatEvent}`, schema-validated at the worker boundary (`ChatEventJobSchema`) so an enqueue/dequeue drift across deploys fails loudly instead of dispatching a malformed event. Queue name constant: `chat.event` (`CHAT_EVENT_QUEUE`).
 
+The same queue also carries `{tenant_id, reply}` (`ChatReplyJobSchema`): a finished reply or decision card the platform did not take, or that the rate limit held back. Only its delivery is tried again, with backoff; the turn never runs twice, and a card that was settled meanwhile is not posted.
+
 # Async Dispatch Pipeline
 
 Platforms expect a fast HTTP ack, so real work happens out-of-band. The route enqueues `chat.event`; the queue handler calls `handleChatEvent(deps, event)`. Dispatcher steps:

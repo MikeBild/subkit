@@ -56,6 +56,7 @@ export {
   MODEL_PRICE_CATALOG,
   MODEL_PRICE_CATALOG_CURRENCY,
 } from "./model-price-catalog.ts";
+export { type ModelRetirement, modelRetirement } from "./model-retirements.ts";
 export { hostsNamedInHistory, hostsOpenedInTurn } from "./output-guard/named-hosts.ts";
 export {
   bindAiConnectionToWorkspaceCredential,
@@ -134,6 +135,7 @@ export {
 } from "./runtime/creation-deliverable.ts";
 export * from "./runtime/invoke.ts";
 export * from "./runtime/model-init.ts";
+export { envOpenAiWireApi } from "./runtime/openai-language-model.ts";
 export { isBusinessDecisionTool } from "./runtime/permitted-remedy.ts";
 export {
   loadPilotLanguageModel,
