@@ -1,4 +1,4 @@
-import { AuditAction, auditAwait } from "../../audit/index.ts";
+import { AuditAction, auditAwait, recordRuleDecision } from "../../audit/index.ts";
 import type { Db } from "../../db/index.ts";
 import type { FileActor } from "../../files/index.ts";
 import { resolveFileEgress } from "../../identity/index.ts";
@@ -26,6 +26,17 @@ export async function guardFileEgress(db: Db, actor: FileActor, fileId: string):
       },
       db,
     );
+    if (egress.rule_id)
+      await recordRuleDecision(
+        {
+          tenant_id: principal.tenant_id,
+          actor_id: principal.id,
+          actor_type: principal.kind,
+          rule_id: egress.rule_id,
+          outcome: "allowed",
+        },
+        db,
+      );
     return;
   }
   const reason = {

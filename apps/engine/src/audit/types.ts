@@ -32,6 +32,7 @@ export const AuditAction = {
   USER_INVITE_DELIVERY: "user.invite_delivery",
   WORKSPACE_EXTERNAL_APPROVALS_CHANGED: "workspace.external_approvals_changed",
   WORKSPACE_EXTERNAL_APPROVAL_USED: "workspace.external_approval_used",
+  WORKSPACE_APPROVAL_RULE_DECIDED: "workspace.approval_rule_decided",
   WORKSPACE_APPROVAL_POLICY_CHANGED: "workspace.approval_policy_changed",
   WORKSPACE_APPROVAL_CLASSES_CHANGED: "workspace.approval_classes_changed",
   WORKSPACE_SPEND_LIMIT_CHANGED: "workspace.spend_limit_changed",

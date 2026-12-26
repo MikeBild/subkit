@@ -18,9 +18,11 @@ import {
   withTenantScope,
   workflows,
 } from "../../db/index.ts";
+import { emitResourceChange } from "../../pubsub/resource-changes.ts";
 import { askBeforeWritingFor } from "../ask-before-writing.ts";
 import { approvalRuleId, type DeclaredEffect, governingRule } from "../core/approval-rule-match.ts";
 import type { RuleParticipation } from "../core/effective-approval.ts";
+import { RULE_DECISION_WINDOW_DAYS, ruleDecisionCounts } from "../core/rule-decisions.ts";
 
 type Participation = { id: string; created_at: Date };
 type Policy = Pick<
@@ -390,11 +392,17 @@ export async function externalPolicyView(db: Executor, tenant: string) {
   const usage = await db.execute<{ id: string; uses: number }>(
     sql`SELECT rule_id AS id, count(*)::int AS uses FROM ${auditLog}, jsonb_array_elements_text(CASE WHEN jsonb_typeof(${auditLog.metadata}->'rule_ids') = 'array' THEN ${auditLog.metadata}->'rule_ids' ELSE '[]'::jsonb END) AS rule_id WHERE ${auditLog.tenant_id} = ${tenant} AND ${auditLog.action} = ${AuditAction.WORKSPACE_EXTERNAL_APPROVAL_USED} GROUP BY rule_id`,
   );
+  const decided = await db.execute<{ rule_id: string; outcome: string; count: number }>(
+    sql`SELECT ${auditLog.metadata}->>'rule_id' AS rule_id, ${auditLog.metadata}->>'outcome' AS outcome, count(*)::int AS count FROM ${auditLog} WHERE ${auditLog.tenant_id} = ${tenant} AND ${auditLog.action} = ${AuditAction.WORKSPACE_APPROVAL_RULE_DECIDED} AND ${auditLog.ts} >= now() - make_interval(days => ${RULE_DECISION_WINDOW_DAYS}) AND ${auditLog.metadata}->>'rule_id' IS NOT NULL GROUP BY 1, 2`,
+  );
   return {
     areas: DriverEnum.options,
     tenant_id: tenant,
     revision: policy.revision,
     uses: Object.fromEntries(usage.rows.map((row) => [row.id, Number(row.uses)])),
+    decisions: ruleDecisionCounts(
+      decided.rows.map((row) => ({ ...row, count: Number(row.count) })),
+    ),
     rules: policy.rules.filter(
       (r) => !r.connector_id || catalog.some((c) => c.id === r.connector_id),
     ),
@@ -512,4 +520,5 @@ export async function saveExternalPolicy(
     .insert(externalApprovalPolicies)
     .values({ tenant_id: tenant, ...values })
     .onConflictDoUpdate({ target: externalApprovalPolicies.tenant_id, set: values });
+  await emitResourceChange(db, { tenant_id: tenant, type: "approval_rules.changed", ids: {} });
 }

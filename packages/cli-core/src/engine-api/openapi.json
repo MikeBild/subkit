@@ -54727,6 +54727,27 @@
               "type": "integer",
               "minimum": 0
             }
+          },
+          "decisions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "held": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "allowed": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "held",
+                "allowed"
+              ]
+            },
+            "description": "Per rule id: calls the row held for approval and let through in the last 7 days, this workspace only."
           }
         },
         "required": [
@@ -54736,7 +54757,8 @@
           "areas",
           "catalog",
           "legacy",
-          "uses"
+          "uses",
+          "decisions"
         ]
       },
       "WorkspaceEffectiveApproval": {

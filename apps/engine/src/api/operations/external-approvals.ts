@@ -85,6 +85,17 @@ const output = z
     ),
     legacy: z.array(z.object({ id: z.string().uuid(), name: z.string(), kind: z.string() })),
     uses: z.record(z.string(), z.number().int().nonnegative()),
+    decisions: z
+      .record(
+        z.string(),
+        z.object({
+          held: z.number().int().nonnegative(),
+          allowed: z.number().int().nonnegative(),
+        }),
+      )
+      .describe(
+        "Per rule id: calls the row held for approval and let through in the last 7 days, this workspace only.",
+      ),
   })
   .openapi("WorkspaceExternalApprovals");
 export const RulesUpdateSchema = z.object({

@@ -47383,6 +47383,13 @@ export interface components {
             uses: {
                 [key: string]: number;
             };
+            /** @description Per rule id: calls the row held for approval and let through in the last 7 days, this workspace only. */
+            decisions: {
+                [key: string]: {
+                    held: number;
+                    allowed: number;
+                };
+            };
         };
         WorkspaceEffectiveApproval: {
             /** Format: uuid */

@@ -34,6 +34,7 @@ describe("subkit settings approvals — human output", () => {
         ],
         legacy: [],
         uses: {},
+        decisions: {},
       }),
     );
     expect(out).toContain("revision 3");

@@ -77,6 +77,11 @@ export {
   recordChatPaletteSurfaceEnforced,
   recordToolPolicyConfirmationRequired,
 } from "./policy.ts";
+export {
+  type RecordRuleDecisionParams,
+  type RuleOutcome,
+  recordRuleDecision,
+} from "./rule-decision.ts";
 export type { AuditOutcome, RecordedEntry, RecorderBase } from "./types.ts";
 export { resolveActor } from "./types.ts";
 export {

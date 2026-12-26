@@ -1,6 +1,9 @@
 import { and, eq, sql } from "drizzle-orm";
 import { auditAwait } from "../audit/audit.ts";
-import { recordToolPolicyConfirmationRequired } from "../audit/recorders/index.ts";
+import {
+  recordRuleDecision,
+  recordToolPolicyConfirmationRequired,
+} from "../audit/recorders/index.ts";
 import { AuditAction } from "../audit/types.ts";
 import type { ResolvedPrincipal } from "../auth/types.ts";
 import type { Db } from "../db/client.ts";
@@ -212,6 +215,17 @@ export async function recordWorkspaceRuleApproval(
     },
     db,
   );
+  for (const rule_id of p.cover.rule_ids)
+    await recordRuleDecision(
+      {
+        tenant_id: p.tenant_id,
+        actor_id: p.principal.id,
+        actor_type: p.principal.kind,
+        rule_id,
+        outcome: "allowed",
+      },
+      db,
+    );
 }
 
 export interface ConfirmGateInput extends PolicyDecideInput {
@@ -682,6 +696,17 @@ export async function runConfirmGate(input: ConfirmGateInput): Promise<ConfirmGa
         },
         input.db,
       );
+      if (skippedRule.rule_id)
+        await recordRuleDecision(
+          {
+            tenant_id: input.tenant_id,
+            actor_id: input.principal.id,
+            actor_type: input.principal.kind,
+            rule_id: skippedRule.rule_id,
+            outcome: "allowed",
+          },
+          input.db,
+        );
     }
     if (
       input.principal &&

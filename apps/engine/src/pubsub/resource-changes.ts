@@ -16,6 +16,7 @@ export const RESOURCE_CHANGE_TYPES = [
   "rbac.changed",
   "api_key.changed",
   "settings.changed",
+  "approval_rules.changed",
   "task.changed",
   "task.grant_changed",
   "task_run.changed",

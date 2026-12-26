@@ -45,6 +45,7 @@ const LIST_CHANGE_FAMILIES = [
   { permission: "rbac:read", type: "rbac.changed" },
   { permission: "api_key:read", type: "api_key.changed" },
   { permission: "settings:read", type: "settings.changed" },
+  { permission: "rbac:read", type: "approval_rules.changed" },
 ] as const satisfies readonly { permission: string; type: ResourceChangeType }[];
 
 export const COCKPIT_STREAM_FAMILIES: readonly StreamFamily[] = [

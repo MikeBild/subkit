@@ -1,5 +1,5 @@
 import type { z } from "@hono/zod-openapi";
-import { AuditAction, auditAwait } from "../../audit/index.ts";
+import { AuditAction, auditAwait, recordRuleDecision } from "../../audit/index.ts";
 import { type CallConnectorMethod, callConnector } from "../../connectors/index.ts";
 import {
   askBeforeWritingFor,
@@ -136,6 +136,17 @@ export const callConnectorOperation = defineOperation<CallInput, CallBody>({
                   },
                   scope.db,
                 );
+                if (receipt.rule_id)
+                  await recordRuleDecision(
+                    {
+                      tenant_id: scope.tenant_id,
+                      actor_id: principal.id,
+                      actor_type: principal.kind,
+                      rule_id: receipt.rule_id,
+                      outcome: "allowed",
+                    },
+                    scope.db,
+                  );
               }
               if (policy) {
                 await auditAwait(
