@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { ERROR_CAUSE_LABELS } from "@shared/error-catalog.ts";
 import { connectorHref } from "@/app/links";
 import { causeClassLabel } from "@/lib/cause-class";
 import { type Locale, translate } from "@/lib/i18n";
@@ -187,6 +188,7 @@ describe("causeClassLabel", () => {
       "preview_unsupported",
       "unknown",
       "step_error",
+      "model_output_mismatch",
     ];
     for (const value of classes)
       for (const t of [de, en]) {
@@ -208,6 +210,35 @@ describe("causeClassLabel", () => {
       causeClassLabel("driver_error", de).text,
     );
     expect(causeClassLabel("step_error", en).text).toBe("Error in the step's code");
+  });
+});
+
+describe("bug #1675: a model answer that misses its output_schema", () => {
+  const modelOutcome = outcome({
+    failed_step: { step_key: "generate_report", kind: "model" },
+    cause_class: "model_output_mismatch" as ExecutionOutcome["cause_class"],
+    error_code: "model_output_invalid",
+  });
+
+  test("names the AI answer's format as the cause, not the external system", () => {
+    expect(runOutcomeSentence(modelOutcome, en).plain).toBe(
+      "Stopped at step “generate_report” — cause: The AI answer did not match the expected format. Completed before that: 2 of 3 steps.",
+    );
+    const german = runOutcomeSentence(modelOutcome, de);
+    expect(german.cause).toEqual({
+      text: ERROR_CAUSE_LABELS.de.model_output_mismatch,
+      machine: false,
+    });
+    expect(german.plain).toContain(ERROR_CAUSE_LABELS.de.model_output_mismatch);
+    expect(german.plain).not.toContain(ERROR_CAUSE_LABELS.de.driver_error);
+  });
+
+  test("an external system's failure keeps its own words", () => {
+    expect(causeClassLabel("driver_error", en).text).toBe("Error in the external system");
+    expect(causeClassLabel("driver_error", de).text).toBe(ERROR_CAUSE_LABELS.de.driver_error);
+    expect(causeClassLabel("model_output_mismatch", de).text).not.toBe(
+      causeClassLabel("driver_error", de).text,
+    );
   });
 });
 

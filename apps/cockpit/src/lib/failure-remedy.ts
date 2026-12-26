@@ -38,6 +38,7 @@ const BY_CAUSE: Record<CauseClass, FailureRemedyKind | null> = {
   payload_invalid: "chat",
   preview_unsupported: "chat",
   step_error: "chat",
+  model_output_mismatch: "chat",
   unknown: "chat",
 };
 

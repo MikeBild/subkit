@@ -315,6 +315,7 @@ export const ERROR_CAUSE_LABELS: Readonly<
     incomplete_read: "Nicht vollständig gelesen",
     rate_limited: "Abrufgrenze des Anbieters erreicht",
     step_error: "Fehler im Code des Schritts",
+    model_output_mismatch: "Die Antwort der KI passte nicht zum vorgegebenen Format",
     version_unsupported: "Version nicht unterstützt",
   },
   en: {
@@ -335,6 +336,7 @@ export const ERROR_CAUSE_LABELS: Readonly<
     incomplete_read: "Not read completely",
     rate_limited: "Provider rate limit reached",
     step_error: "Error in the step's code",
+    model_output_mismatch: "The AI answer did not match the expected format",
     version_unsupported: "Version not supported",
   },
 };
