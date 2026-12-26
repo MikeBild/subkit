@@ -30,7 +30,7 @@ export const approvalSettingsEn = {
     "No connectors yet. Rules for single connectors and actions appear here once you add one.",
   "approvalSettings.table.unknownRule":
     "The rule from your link no longer exists. The table shows the current rules.",
-  "approvalSettings.table.proposal": "Open change proposal",
+  "approvalSettings.table.proposal": "Change proposal from {via} waits for an administrator",
   "approvalSettings.offered.title": "Saved from chat",
   "approvalSettings.confirmed.title": "Confirmed workflows",
   "approvalSettings.confirmed.hint":
@@ -102,7 +102,7 @@ export const approvalSettingsDe: Record<keyof typeof approvalSettingsEn, string>
     "Noch keine Konnektoren. Regeln für einzelne Konnektoren und Aktionen erscheinen hier, sobald du einen hinzufügst.",
   "approvalSettings.table.unknownRule":
     "Die Regel aus deinem Link gibt es nicht mehr. Die Tabelle zeigt die aktuellen Regeln.",
-  "approvalSettings.table.proposal": "Offener Änderungsvorschlag",
+  "approvalSettings.table.proposal": "Änderungsvorschlag über {via} wartet auf einen Administrator",
   "approvalSettings.offered.title": "Aus dem Chat",
   "approvalSettings.confirmed.title": "Bestätigte Workflows",
   "approvalSettings.confirmed.hint":

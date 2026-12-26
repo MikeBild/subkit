@@ -11,7 +11,7 @@ import {
   httpRuleTarget,
   ruleCoverageLines,
 } from "./external-approvals-model";
-import { type RuleProposalLink, RulesTable, ruleControlId } from "./rules-table";
+import { RulesTable, ruleControlId } from "./rules-table";
 import { rulesTableRows, type TableRow } from "./rules-table-model";
 import { type Rule, useExternalApprovals } from "./use-external-approvals";
 
@@ -216,7 +216,6 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
     ),
     search,
   );
-  const proposals: Record<string, RuleProposalLink> = {};
   const connectorOf = (row: TableRow) =>
     row.level === "connector"
       ? view.catalog.find((c) => c.id === row.target.connector_id)
@@ -471,7 +470,7 @@ export function ExternalApprovals({ tenant }: { tenant: string }) {
             }))}
             rules={current.rules}
             decisions={view.decisions ?? {}}
-            proposals={proposals}
+            proposals={view.proposals ?? {}}
             highlighted={highlighted}
             disabled={save.isPending}
             onChoose={(target, choice) => {

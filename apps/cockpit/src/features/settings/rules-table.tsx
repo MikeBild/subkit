@@ -23,8 +23,10 @@ export interface RuleCounts {
   readonly allowed: number;
 }
 
-export interface RuleProposalLink {
-  readonly url: string;
+export interface RuleProposal {
+  readonly approval_id: string;
+  readonly proposed_via: string;
+  readonly summary: string;
 }
 
 export function ruleControlId(target: RowTarget): string {
@@ -121,7 +123,7 @@ export function RulesTable({
   entries: readonly RulesTableEntry[];
   rules: readonly TableRule[];
   decisions: Readonly<Record<string, RuleCounts>>;
-  proposals: Readonly<Record<string, RuleProposalLink>>;
+  proposals: Readonly<Record<string, readonly RuleProposal[]>>;
   highlighted: string | null;
   disabled: boolean;
   onChoose: (target: RowTarget, choice: RuleChoice) => void;
@@ -158,7 +160,7 @@ export function RulesTable({
             const name = egress ? `${t("workspace.approvals.egress")} · ${label}` : label;
             const state = rowState(rules, target);
             const counts = decisions[id] ?? { held: 0, allowed: 0 };
-            const proposal = proposals[id];
+            const open = proposals[id] ?? [];
             const lit = highlighted === id;
             return (
               <tr
@@ -175,15 +177,19 @@ export function RulesTable({
                   className={`${CELL} text-left font-normal [overflow-wrap:anywhere] ${row.level === "connector" ? "md:pl-5" : row.level === "action" ? "md:pl-8" : ""} ${row.level === "workspace" || row.level === "driver" ? "font-medium" : ""}`}
                 >
                   {name}
-                  {proposal ? (
-                    <a
-                      href={proposal.url}
-                      className="ml-2 text-xs underline underline-offset-2"
+                  {open.map((proposal) => (
+                    <span
+                      key={proposal.approval_id}
+                      className="mt-1 block text-xs text-muted-foreground"
+                      title={proposal.summary}
                       data-testid="approval-rule-proposal"
+                      data-approval-id={proposal.approval_id}
                     >
-                      {t("approvalSettings.table.proposal")}
-                    </a>
-                  ) : null}
+                      {t("approvalSettings.table.proposal", {
+                        via: proposal.proposed_via.toUpperCase(),
+                      })}
+                    </span>
+                  ))}
                   {!egress && extra ? <div className="pt-1">{extra}</div> : null}
                 </th>
                 <td className={`${CELL} text-muted-foreground`} data-testid="approval-rule-state">

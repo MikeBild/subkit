@@ -208,6 +208,28 @@ describe("PROJ-9: one Rules table", () => {
     expect(de).toContain("2 durchgelassen");
   });
 
+  test("AC-7: an open change proposal shows on the row its change names", async () => {
+    const id = `egress|http|${A}|*`;
+    const html = await renderEditor("en", {
+      catalog: CATALOG,
+      proposals: {
+        [id]: [
+          {
+            approval_id: "44444444-4444-4444-8444-444444444444",
+            expires_at: "2026-12-27T00:00:00.000Z",
+            proposed_via: "mcp",
+            summary: "Egress · Alpha Mail: default → ask",
+          },
+        ],
+      },
+    });
+    const row = html.slice(html.indexOf(`data-rule-id="${id}"`));
+    expect(row.slice(0, row.indexOf("</tr>"))).toContain(
+      "Change proposal from MCP waits for an administrator",
+    );
+    expect(html.match(/data-testid="approval-rule-proposal"/g)).toHaveLength(1);
+  });
+
   test("edge case: a workspace without connectors shows the default rows and a short empty state", async () => {
     const html = await renderEditor("en", { catalog: [] });
     expect(html).toContain('data-testid="approval-rules-no-connectors"');
