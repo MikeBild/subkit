@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { modelRetirement } from "../llm/model-retirements.ts";
-import { retiringModelCandidate, retiringModels } from "./model-retirement-attention.ts";
+import {
+  retiringModelCandidate,
+  retiringModels,
+  settingsModelUses,
+} from "./model-retirement-attention.ts";
 
 const use = (provider: string, model: string, base_url: string | null = null) => ({
   provider,
@@ -25,6 +29,25 @@ describe("models a provider shuts down", () => {
       [],
     );
     expect(retiringModels([use("openai", "gpt-4.1", "https://api.openai.com/v1")])).toHaveLength(1);
+  });
+
+  test("every vendor's own address counts, as the setup form stores it", () => {
+    for (const [provider, model, url] of [
+      ["anthropic", "claude-sonnet-4-5", "https://api.anthropic.com/v1"],
+      ["gemini", "gemini-2.5-flash", "https://generativelanguage.googleapis.com/v1beta"],
+    ] as const)
+      expect(retiringModels([use(provider, model, url)])).toHaveLength(1);
+  });
+
+  test("the model set for the provider counts only while no general model is chosen", () => {
+    const settings = (model: string) =>
+      ({
+        provider: "openai",
+        model,
+        providers: { openai: { model: "gpt-4.1-mini" } },
+      }) as unknown as Parameters<typeof settingsModelUses>[0];
+    expect(settingsModelUses(settings(""), null)).toEqual([use("openai", "gpt-4.1-mini")]);
+    expect(retiringModels(settingsModelUses(settings("gpt-6-luna"), null))).toEqual([]);
   });
 
   test("the entry keeps the shutdown date as its deadline and turns urgent once it has passed", () => {

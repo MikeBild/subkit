@@ -1,7 +1,7 @@
+import { WORKSPACE_AI_PRESETS } from "@shared/llm-providers.ts";
 import { getConfig } from "../config/index.ts";
 import type { Db } from "../db/index.ts";
 import {
-  envOpenAiWireApi,
   type ModelRetirement,
   modelDisplayName,
   modelRetirement,
@@ -18,7 +18,10 @@ interface ModelUse {
 
 function ownEndpoint(use: ModelUse): boolean {
   if (!use.base_url) return false;
-  return use.provider !== "openai" || envOpenAiWireApi(use.base_url) !== "responses";
+  const presets: Record<string, { defaultBaseUrl: string } | undefined> = WORKSPACE_AI_PRESETS;
+  const official = presets[use.provider]?.defaultBaseUrl;
+  if (!official || !URL.canParse(use.base_url)) return true;
+  return new URL(use.base_url).origin !== new URL(official).origin;
 }
 
 export function retiringModels(uses: readonly ModelUse[]): ModelRetirement[] {
@@ -63,20 +66,24 @@ export function retiringModelCandidate(
   };
 }
 
-function settingsModelUses(tenantId: string, detected: string | null): ModelUse[] {
-  const { llm } = getConfig(tenantId);
+type LlmSettings = ReturnType<typeof getConfig>["llm"];
+
+export function settingsModelUses(llm: LlmSettings, detected: string | null): ModelUse[] {
   const provider = llm.provider || detected;
-  const targets: Array<[string | null | undefined, string | undefined]> = [
-    [provider, llm.model],
+  const providers = llm.providers as Record<
+    string,
+    { base_url?: unknown; model?: unknown } | undefined
+  >;
+  const text = (value: unknown) => (typeof value === "string" && value ? value : null);
+  const targets: Array<[string | null | undefined, string | null | undefined]> = [
+    [provider, llm.model || (provider ? text(providers[provider]?.model) : null)],
     [llm.fallback_provider || provider, llm.fallback_model],
     [llm.summarize_provider || provider, llm.summarize_model],
     [provider, llm.suggestion_model],
   ];
-  const endpoints = llm.providers as Record<string, { base_url?: unknown } | undefined>;
   return targets.flatMap(([target, model]) => {
     if (!target || !model) return [];
-    const base_url = endpoints[target]?.base_url;
-    return [{ provider: target, model, base_url: typeof base_url === "string" ? base_url : null }];
+    return [{ provider: target, model, base_url: text(providers[target]?.base_url) }];
   });
 }
 
@@ -94,7 +101,7 @@ export async function readRetiringModels(
   }));
   const settings = routes.some((route) => route.role === "chat")
     ? []
-    : settingsModelUses(tenantId, detected);
+    : settingsModelUses(getConfig(tenantId).llm, detected);
   return retiringModels([...uses, ...settings]).map((retirement) =>
     retiringModelCandidate(tenantId, retirement, now),
   );
