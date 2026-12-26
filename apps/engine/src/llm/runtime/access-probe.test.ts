@@ -176,7 +176,7 @@ describe("probeModel — which model the first-start check uses", () => {
 
   test("llm.model counts only for the provider it belongs to", () => {
     expect(probeModel("openai")).toBe("gpt-primary");
-    expect(probeModel("gemini")).toBe("gemini-2.5-flash");
+    expect(probeModel("gemini")).toBe("gemini-3.5-flash-lite");
   });
 
   test("azure and bedrock have no default and say which subkit init flag to pass", async () => {

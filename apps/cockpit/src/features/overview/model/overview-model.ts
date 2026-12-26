@@ -42,6 +42,7 @@ const REASON_KEYS = {
   approval_expiring: "overview.reason.approval_expiring",
   schedule_auto_paused: "overview.reason.schedule_auto_paused",
   schedule_runs_missed: "overview.reason.schedule_runs_missed",
+  schedule_timezone_invalid: "overview.reason.schedule_timezone_invalid",
   scheduler_stale: "overview.reason.scheduler_stale",
   failing: "overview.reason.failing",
   patch_proposed: "overview.reason.patch_proposed",
@@ -62,6 +63,7 @@ const REASON_KEYS = {
   ai_access_missing: "overview.reason.ai_access_missing",
   ai_test_responses: "overview.reason.ai_test_responses",
   model_tools_missing: "overview.reason.model_tools_missing",
+  model_retiring: "overview.reason.model_retiring",
   risk_critical: "overview.reason.risk_critical",
   task_run_failed: "overview.reason.task_run_failed",
   task_result_ready: "overview.reason.task_result_ready",
@@ -92,6 +94,10 @@ const REAPPROVAL_REASONS: ReadonlySet<AttentionItem["reason"]> = new Set([
   "execution_authority_revoked",
   "execution_authority_changed",
 ]);
+
+function modelRetired(item: Pick<AttentionItem, "deadline">, now: number): boolean {
+  return item.deadline != null && Date.parse(item.deadline) <= now;
+}
 
 export const PAIR_WAITING_KIND = "pair_approval_waiting";
 
@@ -349,6 +355,22 @@ export function attentionSentence(
         machine: null,
         since,
       };
+    case "schedule_timezone_invalid":
+      return {
+        lead: t(reasonKey, { subject, timezone: item.detail ?? "" }),
+        machine: null,
+        since,
+      };
+    case "model_retiring":
+      return {
+        lead: t(modelRetired(item, now) ? "overview.reason.model_retired" : reasonKey, {
+          subject,
+          date: item.deadline?.slice(0, 10) ?? "",
+          replacement: item.detail ?? "",
+        }),
+        machine: null,
+        since,
+      };
     case "schedule_runs_missed": {
       const count = item.counts.missed_runs ?? 1;
       const reasons = (item.detail ?? "")
@@ -494,7 +516,8 @@ export function actionLabelKey(action: AttentionAction, item: AttentionItem): Tr
         return autoPauseRemedy({ failure_class: item.detail ?? "" }) === "renew_approval"
           ? "scheduleAutoPause.renew"
           : "scheduleAutoPause.resume";
-      if (item.reason === "schedule_runs_missed") return "overview.action.openSchedule";
+      if (item.reason === "schedule_runs_missed" || item.reason === "schedule_timezone_invalid")
+        return "overview.action.openSchedule";
       if (item.reason === "secret_prepared") return "overview.action.openSettings";
       if (item.reason === "spend_warning") return "overview.action.openUsage";
       if (item.reason === "spend_limit_reached" && action.href.includes("spend="))
@@ -504,7 +527,8 @@ export function actionLabelKey(action: AttentionAction, item: AttentionItem): Tr
       if (item.reason === "ai_access_missing") return "overview.action.setUp";
       if (item.reason === "morning_brief_offer") return "overview.action.setUp";
       if (item.reason === "ai_test_responses") return "overview.action.switchAiProvider";
-      if (item.reason === "model_tools_missing") return "overview.action.openSettings";
+      if (item.reason === "model_tools_missing" || item.reason === "model_retiring")
+        return "overview.action.openSettings";
       if (item.kind.startsWith("llm_provider_")) return "overview.action.openSettings";
       if (item.subject?.kind === "connector") return "overview.action.openConnector";
       return "overview.action.openOperations";
@@ -622,6 +646,7 @@ const SHORT_REASON_KEYS = {
   approval_expiring: "overview.short.approval_expiring",
   schedule_auto_paused: "overview.short.schedule_auto_paused",
   schedule_runs_missed: "overview.short.schedule_runs_missed",
+  schedule_timezone_invalid: "overview.short.schedule_timezone_invalid",
   scheduler_stale: "overview.short.scheduler_stale",
   needs_reauth: "overview.short.needs_reauth",
   needs_update: "overview.short.needs_update",
@@ -638,6 +663,7 @@ const SHORT_REASON_KEYS = {
   ai_access_missing: "overview.short.ai_access_missing",
   ai_test_responses: "overview.short.ai_test_responses",
   model_tools_missing: "overview.short.model_tools_missing",
+  model_retiring: "overview.short.model_retiring",
   risk_critical: "overview.short.risk_critical",
   task_run_failed: "overview.short.task_run_failed",
   task_result_ready: "overview.short.task_result_ready",
@@ -677,6 +703,7 @@ const STATE_OF_REASON: Record<AttentionItem["reason"], { state: string; label: T
   approval_expiring: { state: "expiring", label: "workflowStrip.state.expiring" },
   schedule_auto_paused: { state: "needs_attention", label: "overview.state.autoPaused" },
   schedule_runs_missed: { state: "needs_attention", label: "overview.state.missed" },
+  schedule_timezone_invalid: { state: "needs_attention", label: "automation.state.repair" },
   scheduler_stale: { state: "degraded", label: "overview.state.stale" },
   failing: { state: "failed", label: "workflowStrip.state.failing" },
   patch_proposed: { state: "proposed", label: "workflowStrip.state.repairPrepared" },
@@ -697,6 +724,7 @@ const STATE_OF_REASON: Record<AttentionItem["reason"], { state: string; label: T
   ai_access_missing: { state: "pending", label: "settings.status.waiting" },
   ai_test_responses: { state: "pending", label: "overview.state.decide" },
   model_tools_missing: { state: "pending", label: "overview.state.decide" },
+  model_retiring: { state: "needs_update", label: "connectors.healthState.retiring" },
   risk_critical: { state: "critical", label: "overview.state.risk" },
   task_run_failed: { state: "failed", label: "status.failed" },
   task_result_ready: { state: "pending", label: "overview.state.taskResult" },
@@ -827,7 +855,12 @@ export function attentionRow(
   const short = retiring
     ? retiringReason(item, t, day)
     : key
-      ? t(key, { count, step: item.repair?.step_id ?? "" })
+      ? t(key, {
+          count,
+          step: item.repair?.step_id ?? "",
+          date: item.reason === "model_retiring" && item.deadline ? day(item.deadline) : "",
+          timezone: item.reason === "schedule_timezone_invalid" ? (item.detail ?? "") : "",
+        })
       : t("overview.short.other");
   return {
     name: `${name}${version}`,

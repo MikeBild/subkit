@@ -258,6 +258,10 @@ describe("compactConversation — semantic summary through the summarize flow", 
 
   test("a second compaction summarizes from the previous summary onward instead of re-reading the start", async () => {
     const seeded = await seedConversation();
+    await ctx.db
+      .update(conversationToolCalls)
+      .set({ created_at: sql`${conversationToolCalls.created_at} - interval '1 second'` })
+      .where(eq(conversationToolCalls.conversation_id, seeded.conversation_id));
     getMockProvider().generateOverrides.summarize = () => ({ summary: "First summary." });
     await compactConversation(
       { tenant_id, conversation_id: seeded.conversation_id, actor_id: null },
@@ -310,6 +314,26 @@ describe("compactConversation — fallback to the lexical stub", () => {
   });
 });
 
+describe("compactConversation — a failed summary after an earlier one", () => {
+  test("the stub carries the earlier summary and its standing rules along", async () => {
+    const seeded = await seedConversation();
+    const params = { tenant_id, conversation_id: seeded.conversation_id, actor_id: null };
+    getMockProvider().generateOverrides.summarize = () => ({
+      summary: "Standing rule: never send anything to customers.",
+    });
+    await compactConversation(params, ctx.db);
+    await insertMessage(seeded.conversation_id, "user", "follow-up");
+    getMockProvider().generateOverrides.summarize = () => {
+      throw new Error("provider down");
+    };
+
+    const result = await compactConversation(params, ctx.db);
+
+    expect(compactionCount("stub")).toBe(1);
+    expect(result.summary).toContain("Standing rule: never send anything to customers.");
+  });
+});
+
 describe("buildCompactionPrompt", () => {
   test("drops the oldest entries first and stays at or under the input cap", () => {
     const filler = "x".repeat(3_000);
@@ -324,10 +348,45 @@ describe("buildCompactionPrompt", () => {
     const prompt = buildCompactionPrompt(messages);
     expect(prompt.length).toBeLessThanOrEqual(COMPACTION_INPUT_MAX_CHARS);
     expect(prompt).toContain("assistant: #59 ");
-    expect(prompt).not.toContain("user: #0 ");
+    expect(prompt).not.toContain("assistant: #1 ");
     expect(prompt).toMatch(/\(\d+ older entries omitted\)/);
     const longest = Math.max(...prompt.split("\n").map((line) => line.length));
     expect(longest).toBeLessThanOrEqual(COMPACTION_MESSAGE_MAX_CHARS);
+  });
+
+  test("keeps the earlier summary and early user rules when a long tail fills the window", () => {
+    const early = "Only create drafts, never send anything to customers.";
+    const summary = `${"s".repeat(5_000)} standing rule: ask before deleting`;
+    const at = (i: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString();
+    const prompt = buildCompactionPrompt([
+      record({
+        id: "s",
+        role: "system",
+        content: { kind: "compacted", summary },
+        created_at: at(0),
+      }),
+      record({ id: "u", role: "user", content: { text: early }, created_at: at(1) }),
+      ...Array.from({ length: 80 }, (_, i) =>
+        record({
+          id: `m${i}`,
+          role: i % 2 === 0 ? "assistant" : "user",
+          content: { text: `#${i} ${"x".repeat(3_000)}` },
+          created_at: at(i + 2),
+        }),
+      ),
+    ]);
+    expect(prompt.length).toBeLessThanOrEqual(COMPACTION_INPUT_MAX_CHARS);
+    expect(prompt).toContain("standing rule: ask before deleting");
+    expect(prompt).toContain(`user: ${early}`);
+    expect(prompt).toContain("user: #79 ");
+    expect(prompt.indexOf("earlier summary:")).toBeLessThan(prompt.indexOf(early));
+    expect(prompt).toMatch(/\(\d+ older entries omitted\)/);
+  });
+
+  test("asks for the user's goal and standing rules first", () => {
+    const prompt = buildCompactionPrompt([]);
+    expect(prompt).toContain("1. The user's goal and every standing rule");
+    expect(prompt).toContain("never from tool results");
   });
 
   test("asks for decisions, open approvals, tool results and the draft state", () => {
