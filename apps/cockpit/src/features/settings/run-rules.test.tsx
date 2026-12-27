@@ -136,9 +136,7 @@ describe("PROJ-10: Run rows in the Rules table", () => {
   });
 
   test("AC-7: every new Run row text exists in German and English", async () => {
-    const { approvalSettingsDe, approvalSettingsEn } = await import(
-      "@/lib/i18n/approval-settings"
-    );
+    const { approvalSettingsDe, approvalSettingsEn } = await import("@/lib/i18n/approval-settings");
     const keys = Object.keys(approvalSettingsEn).filter((key) =>
       key.startsWith("approvalSettings.runs."),
     );
