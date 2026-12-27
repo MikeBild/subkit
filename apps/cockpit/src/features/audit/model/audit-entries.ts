@@ -210,6 +210,7 @@ export function auditReasonLabel(
 const RESOURCE_KEYS: Record<string, TranslationKey> = {
   personal_note: "audit.resource.personalNote",
   tool_approval_rule: "audit.resource.toolApprovalRule",
+  approval_rule: "audit.resource.approvalRule",
   task: "audit.resource.task",
   task_run: "audit.resource.taskRun",
   task_grant: "audit.resource.taskGrant",

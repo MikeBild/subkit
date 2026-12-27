@@ -23992,7 +23992,7 @@
       "channel": "Signed macOS Desktop via native Accessibility on hosted arm64",
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 1603
+        "line": 1604
       },
       "status": "automated",
       "criteria": [
@@ -39090,7 +39090,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2033
+        "line": 2067
       },
       "suite": "desktop-nightly"
     },
@@ -39155,7 +39155,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2071
+        "line": 2105
       },
       "suite": "desktop-nightly"
     },
@@ -39176,7 +39176,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2086
+        "line": 2120
       },
       "suite": "desktop-nightly"
     },
@@ -39197,7 +39197,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2137
+        "line": 2171
       },
       "suite": "desktop-nightly"
     },
@@ -39218,7 +39218,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2151
+        "line": 2185
       },
       "suite": "desktop-nightly"
     },
@@ -39239,7 +39239,7 @@
       ],
       "source": {
         "path": "qa/desktop/nightly/journeys.py",
-        "line": 2165
+        "line": 2199
       },
       "suite": "desktop-nightly"
     }

@@ -16,10 +16,6 @@ export const shellEn = {
   "palette.agent": "Agent",
   "palette.conversation": "Conversation",
   "workspace.approvals.loadFailed": "Could not load your rules.",
-  "workspace.approvals.inheritAllow": "Default · allow without asking",
-  "workspace.approvals.inheritAsk": "Default · ask before writes",
-  "workspace.approvals.ask": "Always ask",
-  "workspace.approvals.allow": "Allow without asking",
   "workspace.approvals.help":
     "Applies to everything created after you save. Add existing connectors, workflows and tasks below.",
   "workspace.approvals.search": "Search actions",
@@ -28,7 +24,6 @@ export const shellEn = {
   "workspace.approvals.browser": "Desktop · browser",
   "workspace.approvals.files": "Desktop · files",
   "workspace.approvals.adoptConnector": "Apply rules to this existing connector",
-  "workspace.approvals.connector": "Whole connector",
   "workspace.approvals.httpTarget": "HTTP method and URL",
   "workspace.approvals.httpTargetInvalid":
     "Enter a method and a path on this connector, such as “POST /notes”, or a full URL on {origin}.",
@@ -55,7 +50,6 @@ export const shellEn = {
   "workspace.approvals.covers.adopt": "Apply rules here too",
   "workspace.approvals.covers.adoptSelected": "Selected. Save to apply your rules.",
   "workspace.approvals.covers.unknownConnector": "(removed connector)",
-  "workspace.approvals.egressDefaultAsk": "Default · ask before disclosure",
   "workspace.approvals.egress": "Egress",
   "workspace.approvals.egressHelp":
     "Egress controls full connector data sent to AI clients and API-key callers. It includes existing connectors. In-app conversations and tasks follow Read rules.",
@@ -336,7 +330,6 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.covers.adoptSelected":
     "Ausgewählt. Speichere, damit deine Regeln hier gelten.",
   "workspace.approvals.covers.unknownConnector": "(entfernter Konnektor)",
-  "workspace.approvals.egressDefaultAsk": "Standard · vor Weitergabe nachfragen",
   "workspace.approvals.egress": "Egress",
   "workspace.approvals.egressHelp":
     "Egress regelt vollständige Konnektor-Daten an KI-Clients und API-Key-Aufrufer, auch für bestehende Konnektoren. Unterhaltungen in der App und Aufgaben folgen den Leseregeln.",
@@ -359,10 +352,6 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.covers.usedOnce": "Einmal genutzt",
   "workspace.approvals.covers.usedTimes": "{count}-mal genutzt",
   "workspace.approvals.covers.unused": "Noch nicht genutzt",
-  "workspace.approvals.inheritAllow": "Standard · ohne Rückfrage",
-  "workspace.approvals.inheritAsk": "Standard · vor dem Schreiben fragen",
-  "workspace.approvals.ask": "Jedes Mal fragen",
-  "workspace.approvals.allow": "Ohne Rückfrage",
   "workspace.approvals.help":
     "Gilt für alles, was nach dem Speichern neu entsteht. Bestehende Konnektoren, Workflows und Aufgaben nimmst du unten dazu.",
   "workspace.approvals.search": "Aktionen suchen",
@@ -371,7 +360,6 @@ export const shellDe: Record<keyof typeof shellEn, string> = {
   "workspace.approvals.browser": "Desktop · Browser",
   "workspace.approvals.files": "Desktop · Dateien",
   "workspace.approvals.adoptConnector": "Regeln auf diesen bestehenden Konnektor anwenden",
-  "workspace.approvals.connector": "Ganzer Konnektor",
   "workspace.approvals.httpTarget": "HTTP-Methode und URL",
   "workspace.approvals.httpTargetInvalid":
     "Gib eine Methode und einen Pfad auf diesem Konnektor an, etwa „POST /notes“, oder eine volle URL auf {origin}.",

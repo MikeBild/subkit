@@ -300,6 +300,7 @@ export const setupEn = {
   "audit.reason.userInstruction": "The person asked for it in their own words",
   "audit.reason.standingRule": "A rule the person saved covers it",
   "audit.resource.toolApprovalRule": "Approval rule",
+  "audit.resource.approvalRule": "Workspace approval rule",
 } as const;
 
 export const setupDe: Record<keyof typeof setupEn, string> = {
@@ -615,4 +616,5 @@ export const setupDe: Record<keyof typeof setupEn, string> = {
   "audit.reason.userInstruction": "Die Person hat es mit eigenen Worten verlangt",
   "audit.reason.standingRule": "Eine gespeicherte Regel der Person deckt es",
   "audit.resource.toolApprovalRule": "Regel",
+  "audit.resource.approvalRule": "Freigaberegel des Arbeitsbereichs",
 };
