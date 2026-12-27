@@ -2,8 +2,8 @@ import {
   type KnowledgeRef,
   knowledgeAlreadyAboveLine,
   partitionPreload,
-} from "../../../knowledge/index.ts";
-import { countTokens } from "../../accounting/index.ts";
+} from "../../../knowledge/public/preload.ts";
+import { countTokens } from "../../accounting/count.ts";
 import type { EnhancedPrompt } from "../../types.ts";
 import { formatKnowledgeChunk } from "./formatters.ts";
 
