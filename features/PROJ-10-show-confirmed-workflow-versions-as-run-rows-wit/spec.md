@@ -17,10 +17,10 @@ Target: Settings
 
 ## Acceptance criteria
 - AC-1: Each confirmed workflow version appears as a Run row in the Rules table from PROJ-9 with workflow name, version, who confirmed it, since when, until when or "until revoked", remaining runs when limited, and the covered effects (reads, writes, targets) from the stored approval. No new storage or migration: the row reads the existing approval record.
-- AC-2: **Revoke** on a Run row ends the approval as today; the next run asks again and its writes wait under **Held runs**. Proof: an integration test confirms, revokes, starts a run and reads one held run and one open confirmation.
+- AC-2: **Revoke** on a Run row ends the approval as today; the next run asks again and its writes wait under **Held runs**: after confirm, revoke and a new run, the API returns one held run and one open confirmation. Proof: test apps/engine/src/http/tests/workflow-run-rules.test.ts#AC-2, AC-4: after Revoke a run asks again: one held run, one open confirmation naming the Run row
 - AC-3: A workflow whose new version or changed effects need a fresh decision shows a Run row in the state "asks again" with the reason in plain words, for example "writes to a new target: <target>", taken from the difference between the approved and the new effect manifest.
 - AC-4: Every `needs_confirm` for a workflow run carries `reason` with `class: "run"`, `rule_id` = the approval id or the workflow id when none exists, `scope: "workflow"` and `change_url` = `/cockpit/settings?area=rules&rule_id=<rule_id>`. The link lands on the Run row as in PROJ-9 AC-5.
-- AC-5: Setting the approval class `runs` to `allow` does not start an unconfirmed, revoked, expired or invalidated workflow version. Proof: one test per state with `runs=allow`.
+- AC-5: Setting the approval class `runs` to `allow` does not start an unconfirmed, revoked, expired or invalidated workflow version. Proof: test apps/engine/src/http/tests/workflow-run-rules.test.ts#AC-5: with runs=allow an
 - AC-6: The UI-24 tests pass unchanged.
 - AC-7: German and English strings exist for every new text, and the reference `when-subkit-asks` names the new row fields and the `class: "run"` reason in both languages.
 
